@@ -1,0 +1,80 @@
+# Nunchuck Kit
+
+The starter kit for every Nunchuck Studios game: browser games for up to **7 friends**, from one link, on **PC** (mouse and keyboard), **Xbox controller** and **phone** (touch).
+
+What's inside, each in `src/kit/`:
+
+| File | What it gives you |
+| --- | --- |
+| `net.js` | Rooms with a 5-letter code and invite links, up to 7 players, host-authoritative. PeerJS (WebRTC) with free TURN support, a fast channel for snapshots, heartbeats, room-full handling, and `Interp` for smooth remote movement |
+| `physics.js` | Rapier physics at a fixed 60 Hz: static level boxes and meshes, crates and balls, a walking character (stairs, slopes, pushing), ray casts |
+| `input.js` | One set of actions for keyboard and mouse (pointer lock), Xbox controller (deadzones, curves, rumble) and touch (floating stick, drag to look, buttons). Prompts that switch with the device. Controller navigation in menus |
+| `quality.js` | Auto / Low / Medium / High with pixel-ratio caps and auto step-down, `instanced()` and `mergeStatic()` to cut draw calls, and an fps / draw-call meter (F3 or `?stats=1`) |
+| `lobby.js` | Name and color, solo, host, join, copy or share invite link, player list, start, fullscreen, landscape lock on Android and a "turn your phone" screen on iPhone |
+| `splash.js` | The Nunchuck Studios splash, brand Option 12 "Volt in ember" |
+| `assets.js` | Load GLB models (cached, animated ones cloned properly), textures and animations |
+| `config.js` | The settings each game changes first: title, game id, player count, TURN |
+
+`src/game.js` is a sample physics playground that uses all of it. Replace it with your game.
+
+## Start a new game
+
+1. On GitHub, open this repo and press **Use this template > Create a new repository**. Name it after the game, make it **Public**.
+2. In the new repo: **Settings > Pages > Source: GitHub Actions**. Every push to `main` now publishes to `https://ethanlittlefield3-tech.github.io/<repo>/`.
+3. In `src/kit/config.js` set `title` and a unique `gameId` (so rooms never cross between games).
+4. Replace `src/game.js` with the game. Keep the shape: `createGame(...)` returning `start`, `frame`, `resize`, `onQuality`.
+
+## Commands
+
+```bash
+npm install            # once
+npm run dev            # http://localhost:8080, rebuilds on save. Add ?net=local to play a room across tabs with no internet
+npm run build          # dist/index.html (one file) + dist/assets/
+npm test               # build, then a headless room of 7: 4 keyboard players, 1 controller, 1 phone, and an 8th turned away
+```
+
+`npm test` needs Playwright with Chromium (`npm i -D playwright && npx playwright install chromium` on your own machine). It writes screenshots to `tests/out/`.
+
+## How a match works
+
+- The **host's browser runs the world**. Everyone else sends what they do; the host sends snapshots 20 times a second.
+- Each player **moves their own character at once** in their own copy of the level, then tells the host where they are. No waiting on the network to walk.
+- Things that must agree for everyone (crates, enemies, scores) are **simulated only by the host**. Other players draw them 110 ms in the past, between two snapshots, so they move smoothly.
+- If the host leaves, the match ends. Pick the friend with the best connection to host.
+
+### Talking over the network
+
+```js
+net.send({ t: 'shove', x, z });              // anyone -> host (the host hears its own too)
+net.on('msg', (from, m) => { ... });          // on the host: every player's messages
+net.broadcast({ t: 'boom', x, z });           // host -> everyone, in order
+net.broadcast({ t: 'snap', ... }, { fast: true, self: false });  // host -> everyone, late ones dropped
+net.on('hostmsg', m => { ... });              // everyone: what the host sent
+```
+
+### Input
+
+```js
+const ACTIONS = { jump: { keys: ['Space'], pad: 'A', touch: 'JUMP' }, fire: { mouse: 0, pad: 'RT', touch: 'FIRE', drag: true } };
+input.update(dt);  input.move.x / .y;  input.look.x / .y;  input.pressed('jump');  input.down('fire');  input.glyph('jump');  input.rumble(0.5, 0.3, 120);
+```
+
+Pad buttons use the standard layout names: `A B X Y LB RB LT RT VIEW MENU L3 R3 UP DOWN LEFT RIGHT`. On Xbox, the console's Edge browser runs the games with the controller.
+
+## Test switches (add to the address)
+
+`?nosplash=1` skip the splash · `?net=local` rooms across tabs, no internet · `?stats=1` meter · `?room=CODE&autojoin=1` join straight away · `?autohost=1` host straight away · `?name=Ana` · `?turn=<url>` try a TURN credentials URL · `?peerhost=127.0.0.1&peerport=9000` a local broker (`npm run peer`)
+
+## Multiplayer across homes: TURN
+
+Most players connect directly. A few (strict routers, phones on mobile data) need a relay. Make a free account at [Metered](https://www.metered.ca/tools/openrelay/), create a TURN app, and paste its credentials URL into `CONFIG.turn.meteredUrl`. The free tier is 20 GB a month. See [docs/DECISIONS.md](docs/DECISIONS.md) for why PeerJS, Rapier and three.js, and what was weighed against them.
+
+## Assets
+
+Free CC0 sources (Kenney, Quaternius, Poly Haven, Poly Pizza) and the rules are in [assets/README.md](assets/README.md). Every file gets a line in [assets/LICENSES.md](assets/LICENSES.md).
+
+## Rules for every studio game
+
+- Runs from one GitHub Pages link on PC, Xbox controller and phone. Test all three before calling it done.
+- Original art only, or CC0 / licensed and listed. No other game's names, characters or music.
+- No accounts, ads or trackers.

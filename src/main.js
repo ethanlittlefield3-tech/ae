@@ -1,0 +1,55 @@
+// ---------- boot: splash, then the lobby, then the game ----------
+import { CONFIG } from './kit/config.js';
+import { Net } from './kit/net.js';
+import { createInput } from './kit/input.js';
+import { createRenderer, createQuality, statsMeter } from './kit/quality.js';
+import { createPhysics } from './kit/physics.js';
+import { createLobby } from './kit/lobby.js';
+import { splash } from './kit/splash.js';
+import { createGame, ACTIONS } from './game.js';
+
+const canvas = document.getElementById('cv');
+const renderer = createRenderer(canvas);
+let game = null;
+const quality = createQuality(renderer, { onChange: (...a) => game && game.onQuality(...a) });
+const input = createInput(canvas, { actions: ACTIONS });
+const net = new Net();
+const stats = statsMeter(renderer, quality);
+
+const fit = () => { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); game && game.resize(w, h); };
+addEventListener('resize', fit);
+
+// pause: Esc or the Menu button. The match keeps running for everyone else.
+const pause = document.getElementById('nk-pause');
+const setPause = on => { pause.classList.toggle('hide', !on); input.menu(on ? pause : null); input.enabled = !on; input.showTouch(!on); if (on) input.unlockPointer(); };
+document.getElementById('nk-resume').onclick = () => { setPause(false); input.lockPointer(); };
+document.getElementById('nk-quit').onclick = () => { net.leave(); location.href = location.pathname; };
+pause.addEventListener('nk-back', () => setPause(false)); pause.addEventListener('nk-menu', () => setPause(false));
+// leaving pointer lock with Esc pauses too (browsers swallow that Esc keypress)
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && game && game.running && input.device === 'kbm') setPause(true); });
+
+(async () => {
+  const [physics] = await Promise.all([createPhysics(), splash()]);
+  game = createGame({ renderer, physics, net, input, quality, me: null });
+  game.onQuality(quality.level, quality.L(), true); fit();
+  const hud = document.getElementById('nk-hud');
+  const lobby = createLobby({ net, input, quality, onStart: opts => { game.start(opts); fit(); hud.classList.remove('hide'); }, onLeave: () => { if (game.running) location.href = location.pathname; } });
+  window.KIT = { net, game, input, quality, physics, lobby, CONFIG }; // for the console and the headless tests
+  // the prompts change with the device in use: keys, controller buttons or touch labels
+  const hints = () => { hud.innerHTML = `${input.device === 'touch' ? 'Left thumb moves · right thumb looks' : input.device === 'pad' ? '<kbd class="gp gs">LS</kbd> move · <kbd class="gp gs">RS</kbd> look' : '<kbd>WASD</kbd> move · <kbd>Mouse</kbd> look'} · ${input.glyph('jump')} jump · ${input.glyph('shove')} shove · ${input.glyph('sprint')} run`; };
+  input.onDevice(hints); hints();
+  let last = performance.now();
+  const frame = now => {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    input.update(dt);
+    if (game.running) {
+      if (input.pressed('pause')) setPause(pause.classList.contains('hide'));
+      quality.tick(dt, true); game.frame(dt);
+    } else renderer.clear();
+    stats(dt);
+  };
+  requestAnimationFrame(frame);
+  // keep the host's world running while its tab is hidden (browsers pause animation frames there)
+  setInterval(() => { if (document.hidden && game.running && net.host) { input.update(0.1); game.frame(0.1); } }, 100);
+})();
