@@ -61,9 +61,12 @@ try {
   // ---- keyboard: Friend1 holds W ----
   const f1 = friends[0], f1id = await kit(f1, () => KIT.net.myId);
   const seen = id => kit(host, id => { const P = KIT.game.players.get(id); return P && P.last ? [P.last.x, P.last.z] : null; }, f1id);
-  const before = await seen(); await f1.bringToFront(); await f1.keyboard.down('KeyW'); await f1.waitForTimeout(1500 * SLOW); await f1.keyboard.up('KeyW'); await f1.waitForTimeout(600 * SLOW);
+  const own = () => kit(f1, () => { const f = KIT.game.me.feet(); return [f.x, f.z]; });
+  const before = await seen(), own0 = await own(); await f1.bringToFront(); await f1.keyboard.down('KeyW'); await f1.waitForTimeout(1500 * SLOW);
+  const diag = await kit(f1, () => [document.activeElement && document.activeElement.tagName, document.hasFocus(), document.hidden, [...KIT.input._keys].join('+')].join(' '));
+  const own1 = await own(); await f1.keyboard.up('KeyW'); await f1.waitForTimeout(600 * SLOW);
   const after = await seen(); const moved = before && after ? Math.hypot(after[0] - before[0], after[1] - before[1]) : 0;
-  ok('A keyboard player walks and the host sees them move', moved > 1, moved.toFixed(2) + ' m');
+  ok('A keyboard player walks and the host sees them move', moved > 1, `${moved.toFixed(2)} m; own ${Math.hypot(own1[0] - own0[0], own1[1] - own0[1]).toFixed(2)} m; ${diag}`);
   // and a third player sees it through the host's snapshots
   const f2view = await kit(friends[1], id => { const P = KIT.game.players.get(id); return P ? [P.g.position.x, P.g.position.z] : null; }, f1id);
   ok('Other players see that move through the host', f2view && Math.hypot(f2view[0] - after[0], f2view[1] - after[1]) < 0.6);
