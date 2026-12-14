@@ -8,6 +8,10 @@ import { Interp } from './kit/net.js';
 import { instanced, mergeStatic } from './kit/quality.js';
 import { showResults } from './kit/ui.js';
 import { sfx } from './kit/audio.js';
+import { lib, animator, fitHeight } from './kit/assets.js';
+
+// each seat gets a Kenney mini character from the studio library (CC0); the capsule shows until it loads
+const CHARS = ['character-male-a', 'character-female-a', 'character-robot', 'character-male-c', 'character-female-c', 'character-alien', 'character-knight'];
 
 const ROUND = +(new URLSearchParams(location.search).get('round') || 120); // seconds a round lasts
 
@@ -71,10 +75,17 @@ export function createGame({ renderer, physics, net, input, quality, hud, settin
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(2, 0.5, 1); s.position.y = 1.55; s.renderOrder = 5; return s;
   }
   function addPlayer(p) {
-    const g = new THREE.Group(), body = new THREE.Mesh(capG, new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.5 })); body.castShadow = true; g.add(body);
-    const nose = new THREE.Mesh(noseG, new THREE.MeshStandardMaterial({ color: 0x0e1512 })); nose.position.set(0, 0.45, -0.4); g.add(nose);
+    const g = new THREE.Group(); let body = new THREE.Mesh(capG, new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.5 })); body.castShadow = true; g.add(body);
+    let nose = new THREE.Mesh(noseG, new THREE.MeshStandardMaterial({ color: 0x0e1512 })); nose.position.set(0, 0.45, -0.4); g.add(nose);
     if (p.id !== net.myId) g.add(tag(p.name, p.color)); scene.add(g);
-    const P = { id: p.id, g, interp: new Interp(110), x: 0, y: 0, z: 0, yaw: 0 };
+    const P = { id: p.id, g, interp: new Interp(110), x: 0, y: 0, z: 0, yaw: 0, prev: new THREE.Vector3(), spd: 0 };
+    // a ring in the player's color at their feet, then their character
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.5, 24), new THREE.MeshBasicMaterial({ color: p.color })); ring.rotation.x = -Math.PI / 2; ring.position.y = -0.88; g.add(ring);
+    const seat = Math.max(0, [...net.players.keys()].indexOf(p.id));
+    lib(`kenney-mini-characters/${CHARS[seat % CHARS.length]}.glb`).then(obj => {
+      if (!G.players.has(p.id)) return; fitHeight(obj, 1.6); obj.position.y -= 0.9; obj.rotation.y = Math.PI; // Kenney faces +Z, our forward is -Z
+      g.add(obj); body.visible = false; nose.visible = false; P.anim = animator(obj); P.anim.play('idle');
+    }, e => console.warn('[game] character model', e));
     if (net.host && p.id !== net.myId) P.kin = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0)), physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.4), P.kin);
     G.players.set(p.id, P); return P;
   }
@@ -180,6 +191,11 @@ export function createGame({ renderer, physics, net, input, quality, hud, settin
     }
     // draw the others where they were 110 ms ago, smoothly
     for (const P of G.players.values()) { if (P.id === net.myId) continue; const s = P.interp.sample(lerpP); if (s) { P.g.position.set(s.x, s.y + 0.9, s.z); P.g.rotation.y = s.yaw; } }
+    // pick each character's animation from how fast it moves
+    for (const P of G.players.values()) {
+      if (!P.anim) continue; const v = P.g.position.distanceTo(P.prev) / Math.max(dt, 1e-3), vy = (P.g.position.y - P.prev.y) / Math.max(dt, 1e-3); P.prev.copy(P.g.position);
+      P.spd += (v - P.spd) * Math.min(1, dt * 10); P.anim.play(Math.abs(vy) > 2.5 ? 'jump' : P.spd > 7 ? 'sprint' : P.spd > 0.6 ? 'walk' : 'idle'); P.anim.update(dt);
+    }
     if (!net.host) for (const C of G.crates) { const s = C.interp.sample(lerpC); if (s) { C.body.setNextKinematicTranslation({ x: s[0], y: s[1], z: s[2] }); C.body.setNextKinematicRotation({ x: s[3], y: s[4], z: s[5], w: s[6] }); } }
     // third-person camera behind and above
     const d = 6, cp = Math.cos(G.pitch);

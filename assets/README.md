@@ -1,5 +1,7 @@
 # Free asset library
 
+**Already in the kit:** 393 models in `assets/library/` (Kenney Furniture, Toy Car Kit and Mini Characters, Quaternius' 52 animated characters, and a Mixamo Y Bot with walk, run, jump and climb). Browse them, spin them and play their animations at **viewer.html** (`https://ethanlittlefield3-tech.github.io/nunchuck-kit/viewer.html`), which also gives the line of code to load each one: `await lib('kenney-furniture/loungeSofa.glb')`. After adding files, run `node tools/catalog.mjs`.
+
 Everything below is free and **CC0** (public domain: use it in anything, no credit required, no money owed), except where noted.
 Put files under `assets/models/`, `assets/textures/`, `assets/audio/` and add a line to [LICENSES.md](LICENSES.md).
 

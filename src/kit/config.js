@@ -7,6 +7,9 @@ export const CONFIG = {
   maxPlayers: 7,                 // the studio's target: up to 7 friends, the host included
   joinMidGame: true,             // false: the room locks when the host presses Start
   tickRate: 20,                  // host snapshots a second (20 is plenty with interpolation)
+  // the studio's model library (assets/library, browse it at viewer.html). A game can delete its own copy and load
+  // the kit's instead: 'https://ethanlittlefield3-tech.github.io/nunchuck-kit/assets/library/'
+  library: 'assets/library/',
   colors: [0xff6a2b, 0x3fd0ff, 0x9dff5a, 0xffd23f, 0xd96bff, 0xff4f7b, 0xf2f2f2], // one per seat, readable on dark; the host hands out a free one if two pick the same
   turn: {
     // Free TURN so players in different homes, and phones on mobile data, always connect.
