@@ -22,7 +22,7 @@ What's inside, each in `src/kit/`:
 ## Start a new game
 
 1. On GitHub, open this repo and press **Use this template > Create a new repository**. Name it after the game, make it **Public**.
-2. In the new repo: **Settings > Pages > Source: GitHub Actions**. Every push to `main` now publishes to `https://ethanlittlefield3-tech.github.io/<repo>/`.
+2. In the new repo: **Settings > Pages > Source: GitHub Actions**. Every push runs `npm test` on GitHub (`.github/workflows/ci.yml`); a push to `main` publishes to `https://ethanlittlefield3-tech.github.io/<repo>/` only if the tests pass, so a broken build never goes live.
 3. In `src/kit/config.js` set `title` and a unique `gameId` (so rooms never cross between games).
 4. Replace `src/game.js` with the game. Keep the shape: `createGame(...)` returning `start`, `frame`, `resize`, `onQuality`.
 
