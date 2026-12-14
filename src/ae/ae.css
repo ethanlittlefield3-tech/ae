@@ -65,6 +65,12 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 .ae-card p { margin: 0; font: 600 clamp(13px, 1.35vw, 22px)/1.3 var(--font); color: var(--ink); }
 .ae-card .tags { margin-top: auto; display: flex; flex-wrap: wrap; gap: .5vw; }
 .ae-card .tags span { font: 700 clamp(10px, .95vw, 15px)/1 var(--font); letter-spacing: .12em; border: 2px solid var(--line); border-radius: 99px; padding: .45em .8em; color: var(--dim); text-transform: uppercase; }
+/* more than three games: smaller cards in rows of three */
+.ae-cards.many { top: 17vh; gap: 1.6vh 1.6vw; }
+.ae-cards.many .ae-card { min-height: 0; padding: 1.4vh 1.2vw 1.3vh; border-radius: 18px; gap: .6vh; }
+.ae-cards.many .ae-card h2 { font-size: clamp(16px, 2vw, 34px); } .ae-cards.many .ae-card p { font-size: clamp(11px, 1.05vw, 18px); } .ae-cards.many .ae-card .no { font-size: clamp(48px, 6vw, 100px); }
+.ae-cards.many .ae-card .tags span { font-size: clamp(8px, .75vw, 12px); padding: .35em .6em; }
+.ae-cards.many .ae-card:nth-child(4) { --tilt: 1deg; animation-delay: .24s; } .ae-cards.many .ae-card:nth-child(5) { --tilt: -1.2deg; animation-delay: .32s; } .ae-cards.many .ae-card:nth-child(6) { --tilt: .8deg; animation-delay: .4s; }
 .ae-card.hot { outline-width: 7px; animation: bop .6s ease-in-out infinite; }
 .ae-soon { position: absolute; left: 4.2vw; right: 4.2vw; top: 52.6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 700 clamp(9px, .85vw, 14px)/1.2 var(--font); letter-spacing: .08em; color: #6C7C72; }
 .ae-soon b { letter-spacing: .16em; color: var(--dim); margin-right: .8vw; }
@@ -151,3 +157,46 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 .hud-redone .flash.go { animation: bang 1.6s ease-out both; }
 @keyframes bang { 0% { opacity: 1; } 30% { opacity: 1; background: #FFD23A; } 100% { opacity: 0; background: #FF6A2B; } }
 .hud-redone .ae-banner { color: #FF3B30; } .hud-redone.calm .ae-banner { color: #9DFF5A; }
+
+/* ---------- CRACK HEAD ALLEY: a local news chopper feed ---------- */
+.hud-alley::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000 0 3px, #00000014 3px 4px); }
+.hud-alley .bug { position: absolute; left: 2.2vw; top: 3vh; display: flex; align-items: center; gap: .5em; font: 800 clamp(14px, 1.7vw, 28px)/1 var(--font); letter-spacing: .1em; color: #fff; background: #0E1512d0; border-radius: 10px; padding: .45em .7em; }
+.hud-alley .bug i { width: .6em; height: .6em; border-radius: 50%; background: #FF2A2A; animation: blink 1s infinite; }
+.hud-alley .bug b { background: #FF2A2A; color: #fff; padding: .12em .4em; border-radius: 6px; }
+.hud-alley .board { position: absolute; right: 2.2vw; top: 3vh; display: flex; flex-direction: column; align-items: flex-end; gap: .7vh; }
+.hud-alley .board span { font: 800 clamp(11px, 1.15vw, 19px)/1 var(--font); letter-spacing: .08em; color: var(--ink); background: #0E1512d9; border-left: 6px solid var(--pc); padding: .4em .7em; border-radius: 6px; min-width: 7em; text-align: left; }
+.hud-alley .board span b { color: #FFD23A; margin-left: .5em; } .hud-alley .board span.out { opacity: .5; }
+.hud-alley .third { position: absolute; left: 0; right: 0; bottom: 4vh; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; }
+.hud-alley .third .tag { grid-row: 1 / span 2; display: flex; align-items: center; padding: 0 1.4vw 0 2.2vw; background: #D11F1F; color: #fff; font: 800 clamp(14px, 1.7vw, 28px)/1 var(--font); letter-spacing: .12em; }
+.hud-alley .third .head { background: #F4F1E6; color: #14181c; font: 800 clamp(15px, 1.9vw, 31px)/1.1 var(--font); padding: .45em 1em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-alley .third .tick { background: #14181c; color: #FFB21F; font: 700 clamp(11px, 1.15vw, 19px)/1 var(--font); letter-spacing: .08em; padding: .5em 0; overflow: hidden; white-space: nowrap; }
+.hud-alley .third .tick span { display: inline-block; padding-left: 100%; animation: tick 60s linear infinite; }
+@keyframes tick { to { transform: translateX(-100%); } }
+.hud-alley .ae-banner { color: #FFB21F; }
+
+/* ---------- BEAR CAMP: a camcorder somebody left recording ---------- */
+.hud-bear::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, transparent 55%, #000c 100%); }
+.hud-bear::after { content: ''; position: absolute; inset: 2.4vh 1.8vw; pointer-events: none; border: 3px solid #EDF3EA55; border-radius: 6px; clip-path: polygon(0 0, 6% 0, 6% 3px, 3px 3px, 3px 9%, 0 9%, 0 91%, 3px 91%, 3px calc(100% - 3px), 6% calc(100% - 3px), 6% 100%, 94% 100%, 94% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 91%, 100% 91%, 100% 9%, calc(100% - 3px) 9%, calc(100% - 3px) 3px, 94% 3px, 94% 0); }
+.hud-bear .rec { position: absolute; left: 3.4vw; top: 4.6vh; display: flex; align-items: center; gap: .45em; font: 800 clamp(16px, 2vw, 32px)/1 var(--font); letter-spacing: .12em; color: #FF3B30; }
+.hud-bear .rec i { width: .7em; height: .7em; border-radius: 50%; background: #FF3B30; animation: blink 1s steps(1) infinite; }
+.hud-bear .stamp { position: absolute; left: 3.4vw; bottom: 5vh; font: 700 clamp(13px, 1.5vw, 24px)/1 'Courier New', monospace; color: #EDF3EA; letter-spacing: .08em; text-shadow: 0 0 6px #000; }
+.hud-bear .mode { position: absolute; right: 3.4vw; bottom: 5vh; font: 700 clamp(11px, 1.15vw, 18px)/1 var(--font); color: #9DFF5A; letter-spacing: .18em; }
+.hud-bear .batt { position: absolute; right: 3.4vw; top: 4.6vh; width: 3.4vw; min-width: 36px; height: 1.6vw; min-height: 16px; border: 3px solid #EDF3EA; border-radius: 4px; padding: 2px; } .hud-bear .batt b { display: block; height: 100%; background: #EDF3EA; }
+.hud-bear .roster { position: absolute; left: 3.4vw; top: 10vh; display: flex; flex-direction: column; gap: .6vh; }
+.hud-bear .roster span { font: 800 clamp(11px, 1.15vw, 18px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 0 0 6px #000; } .hud-bear .roster span.out { opacity: .55; text-decoration: line-through; } .hud-bear .roster span b { color: #FFD23A; text-decoration: none; }
+.hud-bear .say { position: absolute; left: 0; right: 0; top: 9vh; text-align: center; font: 800 clamp(18px, 2.6vw, 42px)/1 var(--font); letter-spacing: .1em; color: #FFD23A; text-shadow: 3px 3px 0 #000; opacity: 0; transition: opacity .3s; }
+.hud-bear .say.pop { opacity: 1; animation: pin .3s ease-out both; }
+.hud-bear .ae-banner { color: #7BD389; }
+
+/* ---------- DYNAMITE FISHING: a lake postcard with a chalk weigh-in board ---------- */
+.hud-fishing .card { position: absolute; left: 2.4vw; top: 3vh; --tilt: -4deg; transform: rotate(var(--tilt)); background: #FFF6DC; border: 4px solid #14181c; border-radius: 10px; padding: .5em 1em .6em; box-shadow: 6px 6px 0 #14181c66; }
+.hud-fishing .card small { display: block; font: 700 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .2em; color: #2a6a8a; }
+.hud-fishing .card b { display: block; font: 800 clamp(22px, 3vw, 50px)/1 var(--font); letter-spacing: .04em; color: #FF6A2B; text-shadow: 3px 3px 0 #14181c; }
+.hud-fishing .cast { position: absolute; left: 50%; top: 3.4vh; transform: translateX(-50%); font: 800 clamp(14px, 1.7vw, 28px)/1 var(--font); letter-spacing: .14em; color: #14181c; background: #FFD23A; border: 3px solid #14181c; border-radius: 99px; padding: .4em 1em; }
+.hud-fishing .board { position: absolute; right: 2.4vw; top: 3vh; display: flex; flex-direction: column; gap: .5vh; background: #1d2a22; border: 6px solid #8a6a48; border-radius: 8px; padding: 1vh .9vw; min-width: 15vw; box-shadow: 6px 6px 0 #14181c66; }
+.hud-fishing .board div { display: flex; align-items: baseline; gap: .5em; font: 700 clamp(11px, 1.15vw, 19px)/1.1 var(--font); color: #EDF3EA; }
+.hud-fishing .board span { flex: 1; color: var(--pc); letter-spacing: .08em; } .hud-fishing .board b { font-size: 1.15em; } .hud-fishing .board i { font-style: normal; color: var(--dim); font-size: .8em; }
+.hud-fishing .pop { position: absolute; left: 0; right: 0; top: 16vh; text-align: center; font: 800 clamp(20px, 3vw, 50px)/1.05 var(--font); color: #FF6A2B; text-shadow: 3px 3px 0 #14181c; opacity: 0; transition: opacity .3s; }
+.hud-fishing .pop small { display: block; font-size: .5em; color: #14181c; text-shadow: none; letter-spacing: .08em; margin-top: .3em; }
+.hud-fishing .pop.on { opacity: 1; animation: pin .3s ease-out both; }
+.hud-fishing .ae-banner { color: #FF6A2B; }

@@ -230,6 +230,8 @@ export function makeChar(spec, { shadows = true } = {}) {
       lean = -0.3; aX = [-1.3, -1.3]; aZ = [0.1, 0.1]; lX = [0.35, -0.25]; bob = Math.sin(T * 9) * 0.01;
     } else if (m === 'sit') {          // knocked on your backside, legs out, seeing stars
       drop = hip - 0.06; lX = [-1.45, -1.45]; lZ = [0.25, 0.25]; lean = -0.22; hZ = Math.sin(T * 5) * 0.3; hX = Math.sin(T * 3.3) * 0.15; aZ = [0.7, 0.7]; aX = [0.5, 0.5];
+    } else if (m === 'drive') {        // sat in something with wheels, both hands on whatever steers it
+      drop = hip - 0.06; lX = [-1.45, -1.45]; lZ = [0.12, 0.12]; aX = [-1.25, -1.25]; aZ = [0.18, 0.18]; lean = 0.08; hZ = (st.steer || 0) * 0.35 + Math.sin(T * 7) * 0.04; twist = (st.steer || 0) * 0.25;
     } else if (m === 'swing') {        // a big overhead swing with the right arm; st.swingT runs 0..1
       const k = st.swingT, w = k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65; aX = [0.3, -3.0 * w + 0.9 * (1 - w)]; aZ = [0.3, 0.1]; lean = 0.25 * (k > 0.35 ? 1 : -0.6); twist = -0.5 * w + (k > 0.35 ? 0.5 : 0); lX = [0.3, -0.3];
     } else if (m === 'air') {          // mid jump

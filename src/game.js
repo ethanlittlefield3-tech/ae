@@ -13,9 +13,12 @@ import { openCard, give, finish, nextPicker } from './ae/drinks.js';
 import bluelights from './ae/games/bluelights.js';
 import will from './ae/games/will.js';
 import redone from './ae/games/redone.js';
+import alley from './ae/games/alley.js';
+import bear from './ae/games/bear.js';
+import fishing from './ae/games/fishing.js';
 
-export const GAMES = [bluelights, will, redone];
-const SOON = ['FIELD SOBRIETY', 'BEAR CAMP', 'ZOMBIE PROM', 'THE FLOOR IS QUESO', 'CRACK HEAD ALLEY', 'BLACK FRIDAY', 'BIG DUMB ROBOT', 'GETAWAY VAN', 'DR. NOBODY', 'DYNAMITE FISHING', 'SHAPE UP', 'KAIJU NIGHT', 'ABDUCTION', 'BABYSITTER', 'LAST PARACHUTE', 'PALLBEARERS', 'BAD TRIP', 'STANDOFF'];
+export const GAMES = [bluelights, will, redone, alley, bear, fishing];
+const SOON = ['FIELD SOBRIETY', 'ZOMBIE PROM', 'THE FLOOR IS QUESO', 'BLACK FRIDAY', 'BIG DUMB ROBOT', 'GETAWAY VAN', 'DR. NOBODY', 'SHAPE UP', 'KAIJU NIGHT', 'ABDUCTION', 'BABYSITTER', 'LAST PARACHUTE', 'PALLBEARERS', 'BAD TRIP', 'STANDOFF'];
 const MUSIC = n => libUrl(`audio/music/${n}.ogg`);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = id => document.getElementById(id);
@@ -109,6 +112,7 @@ export function createGame({ renderer, net, couch, quality }) {
       <div class="how"><h3>HOW IT WORKS</h3><ul id="ae-how"></ul><div class="dr" id="ae-dr"></div></div></div>
     <div class="go" id="ae-go"></div><div class="bar"><i id="ae-bar"></i></div></section>
   <section id="ae-drinks"><div class="head"><h1 class="ae-h1" id="ae-dh">Bottoms <em>up</em></h1><div class="line" id="ae-dline"></div></div><div class="foot" id="ae-dfoot"></div></section>`;
+  $('ae-cards').classList.toggle('many', GAMES.length > 3);
   $('ae-cards').innerHTML = GAMES.map((g, i) => `<div class="ae-card" data-g="${g.id}" style="--kc:${g.color}"><div class="no">${i + 1}</div><h2>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`).join('');
   function showRoom() {
     if (!net.code || !net.online) return; const link = net.padLink();
