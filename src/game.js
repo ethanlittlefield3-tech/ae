@@ -1,231 +1,274 @@
-// ---------- the sample game: a physics playground for up to 7 friends ----------
-// Everything here is meant to be replaced. It shows each part of the kit working together:
-//   input actions on all three devices, Rapier character + crates, host-authoritative crates with snapshots,
-//   client-moved players with interpolation, quality levels, instancing and static merging,
-//   and phones as controllers (kit/couch.js): the host moves a phone player's character from its sticks and buttons.
+// ---------- AE: the TV side. A line-up, a game menu, a story card, a mini game, a drinks card, and round again ----------
+// The TV hosts the room and plays nothing itself: every player is a phone (kit/couch.js), a seat in ae/seats.js.
+// A mini game is a module in ae/games/ (see ae/games/README in the repo's README): the shell here gives it the
+// players and draws its scene; the game says when it is done and who drinks.
 import * as THREE from 'three';
-import { CONFIG, TEST } from './kit/config.js';
-import { Interp } from './kit/net.js';
-import { instanced, mergeStatic } from './kit/quality.js';
-import { showResults } from './kit/ui.js';
-import { sfx } from './kit/audio.js';
-import { lib, animator, fitHeight, libMaterial, libSky } from './kit/assets.js';
+import { CONFIG, QS, TEST } from './kit/config.js';
+import { qrSvg } from './kit/qr.js';
+import { sfx, music, tone, noise, libSound, hasSound } from './kit/audio.js';
+import { lib, libUrl } from './kit/assets.js';
+import { makeChar, COLORS, HEADS, ARMS, LEGS, nameTag } from './ae/chars.js';
+import { createSeats } from './ae/seats.js';
+import { openCard, give, finish, nextPicker } from './ae/drinks.js';
+import bluelights from './ae/games/bluelights.js';
+import will from './ae/games/will.js';
+import redone from './ae/games/redone.js';
 
-// each seat gets a Kenney mini character from the studio library (CC0); the capsule shows until it loads
-const CHARS = ['character-male-a', 'character-female-a', 'character-robot', 'character-male-c', 'character-female-c', 'character-alien', 'character-knight'];
+export const GAMES = [bluelights, will, redone];
+const SOON = ['FIELD SOBRIETY', 'BEAR CAMP', 'ZOMBIE PROM', 'THE FLOOR IS QUESO', 'CRACK HEAD ALLEY', 'BLACK FRIDAY', 'BIG DUMB ROBOT', 'GETAWAY VAN', 'DR. NOBODY', 'DYNAMITE FISHING', 'SHAPE UP', 'KAIJU NIGHT', 'ABDUCTION', 'BABYSITTER', 'LAST PARACHUTE', 'PALLBEARERS', 'BAD TRIP', 'STANDOFF'];
+const MUSIC = n => libUrl(`audio/music/${n}.ogg`);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const $ = id => document.getElementById(id);
+const lerp = (a, b, k) => a + (b - a) * k;
 
-const ROUND = +(new URLSearchParams(location.search).get('round') || 120); // seconds a round lasts
+export function createGame({ renderer, net, couch, quality }) {
+  const seats = createSeats({ net, couch, max: CONFIG.maxPlayers - 1 });
+  const ui = $('ae-ui'), hud = $('ae-hud'), tags = $('ae-tags'), canvas = renderer.domElement;
+  let state = 'boot', t = 0, game = null, def = null, picker = null, card = null, storyT = 0, drinksOn = QS.get('drinks') !== 'off', W = innerWidth, H = innerHeight, netErr = '';
+  const auto = { game: QS.get('game'), need: +(QS.get('autostart') || 0), done: false };
 
-// deterministic random from the match seed, so every player builds the same level
-export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-
-export const ACTIONS = {
-  jump: { keys: ['Space'], pad: 'A', touch: 'JUMP' },
-  shove: { keys: ['KeyE'], mouse: 0, pad: 'RT', touch: 'SHOVE', drag: true },
-  sprint: { keys: ['ShiftLeft', 'ShiftRight'], pad: 'LB', touch: 'RUN' },
-  pause: { keys: ['Escape'], pad: 'MENU' },
-};
-
-export function createGame({ renderer, physics, net, input, quality, hud, settings, couch }) {
-  const G = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(70, 1, 0.1, 400), players: new Map(), crates: [], t: 0, snapT: 0, sendT: 0, yaw: 0, pitch: -0.25, running: false, hp: 1, heat: 0, hot: false, shake: 0, scores: {}, endAt: 0, over: false };
-  const { scene, cam } = G; const { world, RAPIER } = physics;
-  scene.background = new THREE.Color(0x1a2420); scene.fog = new THREE.Fog(0x1a2420, 40, 120);
-
-  // light: one shadowed sun, sky fill
-  scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x2a2018, 1.2));
-  const sun = new THREE.DirectionalLight(0xffe2c4, 2.4); sun.position.set(20, 30, 12); sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 90 }); sun.shadow.bias = -0.0005; scene.add(sun, sun.target);
-  G.onQuality = (level, L, shChanged) => {
-    sun.shadow.mapSize.set(L.map, L.map); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-    cam.far = 400 * L.dist; scene.fog.far = 120 * L.dist; cam.updateProjectionMatrix();
-    if (shChanged) scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
-  };
-
-  // ----- the level: same on every machine. Built from boxes, then merged into a few draw calls -----
-  G.build = seed => {
-    const R = rng(seed), lvl = new THREE.Group(), mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
-    const floorM = TEST ? mat(0x2f3d35) : libMaterial('herringbone_concrete_tile_03', { repeat: [24, 24], color: 0x9aa79c }), wallM = mat(0x46564c), accent = mat(0xff6a2b);
-    const box = (w, h, d, x, y, z, m = wallM, ry = 0, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, 0); b.castShadow = b.receiveShadow = true; lvl.add(b); physics.staticBox({ mesh: b }); return b; };
-    box(60, 1, 60, 0, -0.5, 0, floorM);
-    for (const [x, z, w, d] of [[0, -30, 60, 1], [0, 30, 60, 1], [-30, 0, 1, 60], [30, 0, 1, 60]]) box(w, 3, d, x, 1.5, z);
-    box(8, 0.5, 14, -12, 1.8, -6, wallM, 0, -0.28);          // ramp
-    box(8, 3.6, 8, -12, 1.8, -17);                          // platform the ramp leads to
-    for (let i = 0; i < 6; i++) box(6, 0.4 * (i + 1), 1.2, 12, 0.2 * (i + 1), -4 - i * 1.2, i % 2 ? wallM : accent); // stairs
-    box(6, 2.4, 6, 12, 1.2, -13);
-    for (let i = 0; i < 5; i++) box(1.2, 0.8, 1.2, -4 + i * 2.2, 0.4 + (i % 2) * 0.1, 14, accent); // stepping blocks
-    if (!TEST) libSky(renderer, scene, 'meadow_2', { intensity: 0.45 }).catch(e => console.warn('[game] sky', e)); // soft light and reflections from a Poly Haven sky
-    const merged = mergeStatic(lvl); scene.add(merged); G.level = merged;
-    // decoration: 80 pillars round the edge, one draw call
-    const tr = []; for (let i = 0; i < 80; i++) { const a = (i / 80) * Math.PI * 2, r = 36 + R() * 10; tr.push({ p: [Math.cos(a) * r, 2 + R() * 2, Math.sin(a) * r], s: [1, 1 + R() * 2, 1], r: [0, R() * 3, 0] }); }
-    scene.add(instanced(new THREE.CylinderGeometry(0.6, 0.9, 4, 7), mat(0x55665c), tr));
-    // crates: the host simulates them, everyone else holds kinematic copies
-    const crateM = mat(0xc08a4a), crateG = new THREE.BoxGeometry(1, 1, 1);
-    for (let i = 0; i < 24; i++) {
-      const m = new THREE.Mesh(crateG, crateM); m.castShadow = m.receiveShadow = true; scene.add(m);
-      const pos = [-6 + (i % 4) * 1.05, 0.5 + Math.floor(i / 8) * 1.02, -2 + Math.floor((i % 8) / 4) * 1.05];
-      m.position.fromArray(pos);
-      const body = physics.box({ mesh: m, size: [1, 1, 1], pos, mass: 8, kinematic: !net.host });
-      G.crates.push({ m, body, interp: new Interp(110), home: pos });
-    }
-  };
-
-  // ----- players -----
-  const capG = new THREE.CapsuleGeometry(0.4, 1.0, 4, 10), noseG = new THREE.BoxGeometry(0.25, 0.2, 0.4);
-  function tag(name, color) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
-    x.font = '700 36px Oxanium, sans-serif'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#0E1512'; x.strokeText(name, 128, 44); x.fillStyle = '#' + color.toString(16).padStart(6, '0'); x.fillText(name, 128, 44);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(2, 0.5, 1); s.position.y = 1.55; s.renderOrder = 5; return s;
+  // ================= the stage: a curtain, a floor, and everyone in a row =================
+  const stage = new THREE.Scene(); stage.background = new THREE.Color(0x0b110e); stage.fog = new THREE.Fog(0x0b110e, 14, 30);
+  const cam = new THREE.PerspectiveCamera(34, W / H, 0.1, 60); const view = { x: 0, y: 0, z: 8.4, ty: 1.05 }, want = { ...view };
+  stage.add(new THREE.HemisphereLight(0xeaf5ee, 0x1a2a20, 1.15));
+  const key = new THREE.DirectionalLight(0xfff0e0, 2.1); key.position.set(3.5, 7, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -7, right: 7, top: 5, bottom: -2, near: 1, far: 20 }); key.shadow.bias = -0.0004; stage.add(key);
+  const rim = new THREE.PointLight(0xff6a2b, 30, 14); rim.position.set(0, 3.2, -2.6); stage.add(rim);
+  {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#15211b' : '#101a15'; x.fillRect(i * 32, j * 32, 32, 32); }
+    const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(5, 5); tx.colorSpace = THREE.SRGBColorSpace;
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(11, 40), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; stage.add(floor);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(5.4, 0.05, 6, 64), new THREE.MeshBasicMaterial({ color: 0xff6a2b })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.02; stage.add(ring);
+    const cc = document.createElement('canvas'); cc.width = 256; cc.height = 8; const y = cc.getContext('2d');
+    for (let i = 0; i < 16; i++) { y.fillStyle = i % 2 ? '#17261e' : '#0f1914'; y.fillRect(i * 16, 0, 16, 8); }
+    const ct = new THREE.CanvasTexture(cc); ct.wrapS = THREE.RepeatWrapping; ct.repeat.set(3, 1); ct.colorSpace = THREE.SRGBColorSpace;
+    const curtain = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 9, 40, 1, true, Math.PI * 0.5, Math.PI), new THREE.MeshStandardMaterial({ map: ct, side: THREE.BackSide, roughness: 1 })); curtain.position.y = 4.5; stage.add(curtain);
   }
-  function addPlayer(p) {
-    const g = new THREE.Group(); let body = new THREE.Mesh(capG, new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.5 })); body.castShadow = true; g.add(body);
-    let nose = new THREE.Mesh(noseG, new THREE.MeshStandardMaterial({ color: 0x0e1512 })); nose.position.set(0, 0.45, -0.4); g.add(nose);
-    if (p.id !== net.myId) g.add(tag(p.name, p.color)); scene.add(g);
-    const P = { id: p.id, g, interp: new Interp(110), x: 0, y: 0, z: 0, yaw: 0, prev: new THREE.Vector3(), spd: 0 };
-    // a ring in the player's color at their feet, then their character
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.5, 24), new THREE.MeshBasicMaterial({ color: p.color })); ring.rotation.x = -Math.PI / 2; ring.position.y = -0.88; g.add(ring);
-    const seat = Math.max(0, [...net.players.keys()].indexOf(p.id));
-    if (!TEST) lib(`kenney-mini-characters/${CHARS[seat % CHARS.length]}.glb`).then(obj => {
-      if (!G.players.has(p.id)) return; fitHeight(obj, 1.6); obj.position.y -= 0.9; obj.rotation.y = Math.PI; // Kenney faces +Z, our forward is -Z
-      g.add(obj); body.visible = false; nose.visible = false; P.anim = animator(obj); P.anim.play('idle');
-    }, e => console.warn('[game] character model', e));
-    if (net.host && p.pad) { const a = (seat / CONFIG.maxPlayers) * Math.PI * 2; P.ch = physics.character({ pos: [Math.cos(a) * 8, 0.2, Math.sin(a) * 8 + 6] }); P.yaw = a; P.heat = 0; } // a phone player: the host moves it
-    else if (net.host && p.id !== net.myId) P.kin = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0)), physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.4), P.kin);
-    G.players.set(p.id, P); return P;
+  function body(s) { // (re)build a seat's character on the stage
+    const old = s.ch; if (old) { stage.remove(old.root); old.dispose(); }
+    s.ch = makeChar(s.spec, { shadows: true }); if (old) s.ch.root.position.copy(old.root.position); else s.ch.root.position.set(8, 0, 0);
+    stage.add(s.ch.root); s._spec = JSON.stringify(s.spec);
   }
-  function dropPlayer(id) { const P = G.players.get(id); if (!P) return; scene.remove(P.g); if (P.kin) physics.world.removeRigidBody(P.kin); if (P.ch) P.ch.free(); G.players.delete(id); }
-  const syncRoster = () => { for (const p of net.players.values()) if (!G.players.has(p.id)) addPlayer(p); for (const id of [...G.players.keys()]) if (!net.players.has(id)) dropPlayer(id); };
-
-  // ----- network -----
-  // host: hears every player's position and shove; clients: hear snapshots. The host hears its own sends too.
-  net.on('msg', (from, m) => {
-    if (!G.running) return;
-    if (m.t === 'me') { const P = G.players.get(from); if (P && from !== net.myId) { P.interp.push(m); P.last = m; } }
-    if (m.t === 'shove') shove(from, m);
-  });
-  net.on('hostmsg', m => {
-    if (!G.running) return;
-    if (m.t === 'feed') { hud.feed(m.html); return; }
-    if (m.t === 'score') { G.scores = m.s; return; }
-    if (m.t === 'end') { roundOver(m.rows); return; }
-    if (m.t === 'again') { showResults.close && showResults.close(); G.over = false; G.endAt = performance.now() + m.dur * 1000; G.scores = {}; G.hp = 1; hud.feed('New round!'); return; }
-    if (m.t !== 'snap' || net.host) return;
-    const now = performance.now();
-    for (const [id, x, y, z, yaw] of m.p) { if (id === net.myId) continue; const P = G.players.get(id); if (P) P.interp.push({ x, y, z, yaw }, now); }
-    m.c.forEach((c, i) => { const C = G.crates[i]; if (C) C.interp.push(c, now); });
-  });
-  net.on('roster', () => G.running && syncRoster());
-  net.on('join', id => { if (G.running && net.started) net.sendTo(id, { t: 'start', seed: G.seed, dur: Math.max(5, (G.endAt - performance.now()) / 1000) }); }); // late joiners jump straight in
-  net.on('join', id => G.running && net.host && net.broadcast({ t: 'feed', html: `<b>${esc(name(id))}</b> joined` }));
-  net.on('leave', id => G.running && net.host && net.broadcast({ t: 'feed', html: `${esc(G.names[id] || 'A player')} left` }));
-  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-  G.names = {}; const name = id => (G.names[id] = (net.players.get(id) || {}).name || G.names[id] || 'Player');
-  // the host scores every shove: a point per crate it moves
-  function shove(from, m) {
-    if (!net.host || G.over) return; let hits = 0;
-    for (const C of G.crates) { const t = C.body.translation(), dx = t.x - m.x, dz = t.z - m.z, d = Math.hypot(dx, dz); if (d > 3 || Math.abs(t.y - m.y) > 2.5) continue; if ((dx * m.dx + dz * m.dz) / (d || 1) < 0.3) continue; C.body.applyImpulse({ x: m.dx * 70, y: 35, z: m.dz * 70 }, true); hits++; }
-    const sc = G.scores[from] ||= { score: 0, shoves: 0, best: 0 }; sc.shoves++; sc.score += hits; sc.best = Math.max(sc.best, hits);
-    net.broadcast({ t: 'score', s: G.scores });
-    if (hits >= 3) net.broadcast({ t: 'feed', html: `<b>${esc(name(from))}</b> sent ${hits} crates flying` });
-    return hits;
-  }
-  const rowsNow = () => [...net.players.values()].map(p => { const s = G.scores[p.id] || { score: 0, shoves: 0, best: 0 }; return { id: p.id, name: p.name, color: p.color, score: s.score, stats: { Shoves: s.shoves, 'Best shove': s.best } }; });
-  async function roundOver(rows) {
-    if (G.over) return; G.over = true; input.unlockPointer(); sfx('ding');
-    const pick = await showResults({ title: 'Round over', subtitle: 'Crate shove', rows, input, canReplay: net.host, you: net.myId });
-    if (pick === 'again' && net.host) { resetCrates(); G.scores = {}; G.over = false; G.endAt = performance.now() + ROUND * 1000; net.broadcast({ t: 'again', dur: ROUND }); }
-    else if (pick === 'leave') { net.leave(); location.href = location.pathname; }
-    else if (pick !== 'closed') G.over = false;
-  }
-  function resetCrates() { for (const C of G.crates) { C.body.setTranslation({ x: C.home[0], y: C.home[1], z: C.home[2] }, true); C.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); C.body.setLinvel({ x: 0, y: 0, z: 0 }, true); C.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } }
-
-  // ----- start -----
-  G.start = ({ seed, dur = ROUND }) => {
-    G.endAt = performance.now() + dur * 1000; for (const p of net.players.values()) name(p.id);
-    G.seed = seed; G.build(seed); syncRoster(); G.running = true; document.body.classList.add('nk-ingame');
-    const i = [...net.players.keys()].indexOf(net.myId), a = (i / CONFIG.maxPlayers) * Math.PI * 2;
-    G.me = physics.character({ pos: [Math.cos(a) * 8, 0.2, Math.sin(a) * 8 + 6] }); G.yaw = a;
-    input.wantLock = true; input.showTouch(true);
-  };
-
-  const lerpP = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + (((b.yaw - a.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * k });
-  const Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion();
-  const lerpC = (a, b, k) => { Qa.fromArray(a, 3); Qb.fromArray(b, 3); Qa.slerp(Qb, k); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, Qa.x, Qa.y, Qa.z, Qa.w]; };
-  const r3 = v => Math.round(v * 1000) / 1000;
-
-  // ----- every frame -----
-  G.frame = dt => {
-    if (!G.running) return;
-    G.t += dt;
-    // look
-    G.yaw -= input.look.x; G.pitch = Math.max(-1.2, Math.min(0.5, G.pitch - input.look.y));
-    // move my own character, in my own world, right away
-    const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw), speed = input.down('sprint') ? 9 : 5.5;
-    const vx = (fx * input.move.y + -fz * input.move.x) * speed, vz = (fz * input.move.y + fx * input.move.x) * speed;
-    const jump = input.pressed('jump') ? 8 : 0; let jumped = jump;
-    // phone players (host only): the same moves, from the phone's stick and buttons
-    const phones = []; if (net.host && couch) for (const P of G.players.values()) {
-      const pad = P.ch && couch.pad(P.id); if (!pad) continue;
-      P.yaw -= pad.look.x; const px = -Math.sin(P.yaw), pz = -Math.cos(P.yaw), sp = pad.down('sprint') ? 9 : 5.5;
-      phones.push({ P, pad, px, pz, vx: (px * pad.move.y + -pz * pad.move.x) * sp, vz: (pz * pad.move.y + px * pad.move.x) * sp, jump: pad.pressed('jump') ? 8 : 0 });
-    }
-    physics.step(dt, step => {
-      G.me.move(vx, vz, step, jumped); jumped = 0;
-      for (const o of phones) { o.P.ch.move(o.vx, o.vz, step, o.jump); o.jump = 0; }
-      if (net.host) for (const P of G.players.values()) if (P.kin && P.last) P.kin.setNextKinematicTranslation({ x: P.last.x, y: P.last.y + 0.9, z: P.last.z });
+  function chip(s) { if (!s.tag) { s.tag = document.createElement('div'); s.tag.className = 'ae-chip'; tags.appendChild(s.tag); } return s.tag; }
+  function unseat(s) { if (s.ch) { stage.remove(s.ch.root); s.ch.dispose(); s.ch = null; } if (s.tag) { s.tag.remove(); s.tag = null; } }
+  const v3 = new THREE.Vector3();
+  function stageFrame(dt) {
+    const n = seats.list.length, gap = Math.min(1.3, 7.6 / Math.max(1, n));
+    seats.list.forEach((s, i) => {
+      if (!s.ch || s._spec !== JSON.stringify(s.spec)) body(s);
+      const x = (i - (n - 1) / 2) * gap, p = s.ch.root.position; p.x = lerp(p.x, x, Math.min(1, dt * 6)); p.z = lerp(p.z, state === 'lobby' && !s.ready ? -0.5 : 0, Math.min(1, dt * 6));
+      const row = card && card.rows.find(r => r.id === s.uid);
+      s.ch.st.move = !s.on ? 'sulk' : state === 'drinks' && row ? (drinksOn && row.take + row.got > 0 ? 'drink' : row.give > 0 || row.win ? 'cheer' : 'stand') : state === 'lobby' ? (s.ready ? 'dance' : 'stand') : state === 'menu' && s === picker ? 'cheer' : 'stand';
+      s.ch.update(t, dt);
     });
-    const f = G.me.feet();
-    for (const { P, pad, px, pz } of phones) {
-      const pf = P.ch.feet(); if (pf.y < -20) P.ch.teleport(0, 3, 0);
-      P.last = { x: r3(pf.x), y: r3(pf.y), z: r3(pf.z), yaw: r3(P.yaw) }; P.g.position.set(pf.x, pf.y + 0.9, pf.z); P.g.rotation.y = P.yaw;
-      P.heat = Math.max(0, P.heat - dt * 0.35);
-      if (pad.pressed('shove') && P.heat < 0.7) { P.heat += 0.3; const hits = shove(P.id, { x: pf.x, y: pf.y, z: pf.z, dx: px, dz: pz }); couch.vibrate(P.id, hits ? 60 : 20); }
-      const sc = G.scores[P.id]; couch.status(P.id, { msg: G.over ? 'Round over' : `Score ${sc ? sc.score : 0} · ${Math.max(0, Math.ceil((G.endAt - performance.now()) / 1000))} s`, hp: 1 - P.heat });
+    if (state === 'lobby') want.z = 8.4 + Math.max(0, n - 3) * 0.95; // step back as the row fills up
+    for (const k of ['x', 'y', 'z', 'ty']) view[k] = lerp(view[k], want[k], Math.min(1, dt * 4));
+    cam.position.set(0, 1.7, view.z); cam.lookAt(0, view.ty, 0);
+    cam.setViewOffset(W, H, -view.x * W, -view.y * H, W, H);
+    renderer.render(stage, cam);
+    // the chips over their heads
+    const show = state === 'lobby' || state === 'drinks' || state === 'menu';
+    for (const s of seats.list) {
+      const el = chip(s); if (!show || !s.ch) { el.style.opacity = 0; continue; }
+      v3.set(s.ch.root.position.x, s.ch.height + 0.22, s.ch.root.position.z).project(cam);
+      el.style.opacity = 1; el.style.left = ((v3.x * 0.5 + 0.5) * W).toFixed(1) + 'px'; el.style.top = ((0.5 - v3.y * 0.5) * H).toFixed(1) + 'px';
+      const html = chipHtml(s); if (el._h !== html) { el._h = html; el.innerHTML = html; el.className = 'ae-chip' + (state === 'drinks' ? ' dr' : ''); el.style.setProperty('--mine', seats.color(s)); }
     }
-    // shoving heats you up; overheat and you wait until you cool to half
-    G.heat = Math.max(0, G.heat - dt * 0.35); if (G.hot && G.heat < 0.5) G.hot = false;
-    if (input.pressed('shove')) {
-      if (G.hot) sfx('buzz', 0.5);
-      else { net.send({ t: 'shove', x: f.x, y: f.y, z: f.z, dx: fx, dz: fz }); input.rumble(0.4, 0.3, 90); sfx('thud'); hud.hit(); G.shake = 0.25; G.heat += 0.3; if (G.heat >= 1) { G.heat = 1; G.hot = true; hud.feed('Overheated: cool down'); } }
+  }
+  function chipHtml(s) {
+    const nm = `<span class="nm">${esc(s.name)}</span>${s.on ? '' : '<span class="off">PHONE ASLEEP</span>'}`;
+    if (state === 'lobby') return (s.ready ? '<span class="rd">READY</span>' : '') + nm;
+    if (state === 'drinks' && card) {
+      const r = card.rows.find(r => r.id === s.uid); if (!r) return nm;
+      const note = r.note ? `<span class="note">${esc(r.note)}</span>` : '';
+      if (!drinksOn) return `${note}${r.win ? '<span class="big give">WINNER</span>' : ''}${nm}<span class="tot">${s.wins} WIN${s.wins === 1 ? '' : 'S'}</span>`;
+      const sips = r.take + r.got, big = card.phase === 'give'
+        ? (r.left > 0 ? `<span class="big give">GIVES ${r.left}</span>` : '') + (sips > 0 ? `<span class="big take">DRINKS ${sips}</span>` : r.left > 0 ? '' : '<span class="big dry">DRY</span>')
+        : (sips > 0 ? `<span class="big take">DRINKS ${sips}</span>` : r.give > 0 ? `<span class="big give">GAVE ${r.give}</span>` : '<span class="big dry">DRY</span>');
+      return `${note}${big}${nm}<span class="tot">${s.sips} TONIGHT</span>`;
     }
-    // landing hard hurts (a stand-in for whatever damages players in your game)
-    if (G.me.grounded && G.lastVy < -14) { G.hp = Math.max(0, G.hp + (G.lastVy + 14) * 0.04); input.rumble(0.7, 0.4, 160); G.shake = 0.5; if (G.hp <= 0) { G.me.teleport(0, 3, 0); G.hp = 1; hud.feed('You got scrapped. Back in!'); } }
-    G.lastVy = G.me.vy; G.hp = Math.min(1, G.hp + dt * 0.02);
-    // HUD: bars, compass with a dot per friend, the shove prompt, the round clock
-    hud.bar('hp', { label: 'Health', color: '#9dff5a' }).set(G.hp); hud.bar('heat', { label: G.hot ? 'Overheated' : 'Heat', color: '#ff6a2b', high: true }).set(G.heat);
-    const marks = []; for (const P of G.players.values()) if (P.id !== net.myId) { const p = net.players.get(P.id); marks.push({ yaw: Math.atan2(-(P.g.position.x - f.x), -(P.g.position.z - f.z)), color: p ? p.color : 0xffffff }); }
-    hud.compass(G.yaw, marks);
-    let near = false; for (const C of G.crates) { const dx = C.m.position.x - f.x, dz = C.m.position.z - f.z, d = Math.hypot(dx, dz); if (d < 2.6 && (dx * fx + dz * fz) / (d || 1) > 0.3) { near = true; break; } }
-    hud.prompt(near && !G.hot ? 'shove' : null, 'Shove'); const left = (G.endAt - performance.now()) / 1000; hud.timer(left);
-    if (net.host && !G.over && left <= 0) net.broadcast({ t: 'end', rows: rowsNow() });
-    const mine = G.players.get(net.myId); if (mine) { mine.g.position.set(f.x, f.y + 0.9, f.z); mine.g.rotation.y = G.yaw; }
-    // tell the host where I am, 20 times a second
-    if ((G.sendT += dt) > 1 / CONFIG.tickRate) { G.sendT = 0; if (!net.host) net.send({ t: 'me', x: r3(f.x), y: r3(f.y), z: r3(f.z), yaw: r3(G.yaw) }, true); }
-    // host: snapshot of everyone and every crate
-    if (net.host && net.online && (G.snapT += dt) > 1 / CONFIG.tickRate) {
-      G.snapT = 0; const p = [[net.myId, r3(f.x), r3(f.y), r3(f.z), r3(G.yaw)]];
-      for (const P of G.players.values()) if (P.last && P.id !== net.myId) p.push([P.id, P.last.x, P.last.y, P.last.z, P.last.yaw]);
-      const c = G.crates.map(C => { const t = C.body.translation(), q = C.body.rotation(); return [r3(t.x), r3(t.y), r3(t.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)]; });
-      net.broadcast({ t: 'snap', p, c }, { fast: true, self: false });
+    return nm;
+  }
+
+  // ================= the TV's pages =================
+  ui.innerHTML = `
+  <section id="ae-lobby"><div class="left">
+      <div><span class="ae-logo">AE</span></div>
+      <div class="ae-tag">One TV · <b>up to 7 phones</b> · bad decisions</div>
+      <div class="ae-qr"><div class="q" id="ae-q"></div><div><h3>SCAN TO PLAY</h3><div class="code" id="ae-code">·····</div><small id="ae-link"></small></div></div>
+      <div class="err" id="ae-err"></div><div class="ae-quiet" id="ae-quiet">Press any key on this screen to turn the sound on</div>
+      <div class="ae-steps"><span><b>1</b>Scan the code</span><span><b>2</b>Build your body</span><span><b>3</b>Hit READY</span></div>
+      <div class="ae-keys">On this screen: <b>F</b> full screen · <b>M</b> mute · <b>K</b> play from this keyboard · <b>B</b> add a bot</div>
+    </div><div class="ae-sticker">NO APP<br>NO SIGN-UP<br>NO SHAME</div><div class="who" id="ae-who"></div></section>
+  <section id="ae-menu"><div class="head"><h1 class="ae-h1">Pick your <em>poison</em></h1><div class="ae-sub" id="ae-picker"></div></div>
+    <div class="ae-cards" id="ae-cards"></div>
+    <div class="ae-soon"><b>STILL BREWING</b>${SOON.map(n => `<span>${n}</span>`).join('')}</div>
+    <div class="ae-flag hide" id="ae-dry">NO-DRINKS MODE: PLAYING FOR WINS</div><div class="ae-room">JOIN ANY TIME · ROOM <b id="ae-code2"></b></div></section>
+  <section id="ae-story"><div class="card"><div><div class="kick" id="ae-kick"></div><h1 id="ae-title"></h1><div class="tale" id="ae-tale"></div></div>
+      <div class="how"><h3>HOW IT WORKS</h3><ul id="ae-how"></ul><div class="dr" id="ae-dr"></div></div></div>
+    <div class="go" id="ae-go"></div><div class="bar"><i id="ae-bar"></i></div></section>
+  <section id="ae-drinks"><div class="head"><h1 class="ae-h1" id="ae-dh">Bottoms <em>up</em></h1><div class="line" id="ae-dline"></div></div><div class="foot" id="ae-dfoot"></div></section>`;
+  $('ae-cards').innerHTML = GAMES.map((g, i) => `<div class="ae-card" data-g="${g.id}" style="--kc:${g.color}"><div class="no">${i + 1}</div><h2>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`).join('');
+  function showRoom() {
+    if (!net.code || !net.online) return; const link = net.padLink();
+    $('ae-q').innerHTML = qrSvg(link); $('ae-code').textContent = net.code; $('ae-code2').textContent = net.code; $('ae-link').textContent = link.replace(/^https?:\/\//, '').replace(/\?.*$/, '') + ' · code ' + net.code;
+  }
+
+  // ================= states =================
+  // who picks the next game: the thirstiest player. While the table is dry it is the captain. A bot picks only when nobody else can.
+  function whoPicks() { const live = seats.list.filter(s => s.on), people = live.filter(s => !s.bot), from = people.length ? people : live; return from.some(s => s.sips > 0) ? seats.byUid(nextPicker(from)) : seats.captain || from[0] || null; }
+  function set(s) { for (const c of [...document.body.classList]) if (c.startsWith('st-')) document.body.classList.remove(c); document.body.classList.add('st-' + s); state = s; }
+  const NAMEROWS = [{ id: 'head', label: 'Head', options: HEADS.map(h => h.name) }, { id: 'arms', label: 'Arms', options: ARMS.map(h => h.name) }, { id: 'legs', label: 'Legs', options: LEGS.map(h => h.name) }];
+  function lobbyScreen(s, fresh) {
+    seats.status(s, { name: s.name, color: seats.color(s), msg: '' });
+    if (!s.ready) { if (fresh || !s.ui || s.ui.kind !== 'form') seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: 'Looks only. Nobody is faster for having chicken legs.' }); return; }
+    const cap = seats.captain, mine = cap === s;
+    seats.screen(s, { kind: 'pick', title: `You're in, ${s.name}`, body: mine ? 'You are the captain. Start when the line-up looks right.' : `${cap ? cap.name : 'The captain'} starts the night.`, options: [...(mine ? [{ id: 'start', label: 'START THE NIGHT' }] : []), { id: '_edit', label: 'CHANGE MY BODY' }], keep: true });
+  }
+  function goLobby() {
+    set('lobby'); want.x = 0.21; want.y = 0.03; want.ty = 1.05; music(MUSIC('menu'), 0.45); card = null;
+    for (const s of seats.list) lobbyScreen(s, true); who();
+  }
+  function who() {
+    const n = seats.list.length, r = seats.list.filter(s => s.ready).length, cap = seats.captain;
+    $('ae-who').innerHTML = !n ? '<span class="wait">Waiting for the first phone…</span>' : r < n ? `${r} of ${n} ready <span class="wait">· still dressing</span>` : `Everybody's in. <b>${esc(cap.name)}</b>, press START on your phone`;
+    $('ae-err').textContent = netErr;
+  }
+  function goMenu() {
+    for (const s of seats.list) s.ready = true;
+    set('menu'); want.x = 0; want.y = 0.31; want.z = 12.5; want.ty = 1.0; music(MUSIC('menu'), 0.45); card = null;
+    picker = whoPicks();
+    menuScreens();
+  }
+  function menuScreens() {
+    $('ae-picker').innerHTML = picker ? `<b>${esc(picker.name)}</b> picks${picker.sips > 0 ? ' (thirstiest so far)' : ''}.<br>The menu is on their phone.` : '';
+    $('ae-dry').classList.toggle('hide', drinksOn);
+    for (const s of seats.list) {
+      if (s === picker) seats.screen(s, { kind: 'pick', title: 'Pick the game', cols: 1, keep: true, options: [...GAMES.map(g => ({ id: g.id, label: g.title, sub: g.tagline, color: g.color })), { id: '_drinks', label: drinksOn ? 'DRINKS: ON' : 'DRINKS: OFF', sub: 'tap to switch' }, { id: '_lobby', label: 'BACK TO THE LINE-UP', sub: 'change bodies, add a friend' }] });
+      else seats.screen(s, { kind: 'wait', title: `${picker ? picker.name : 'Somebody'} is picking`, body: 'Heckle them.' });
     }
-    // draw the others where they were 110 ms ago, smoothly
-    for (const P of G.players.values()) { if (P.id === net.myId || P.ch) continue; const s = P.interp.sample(lerpP); if (s) { P.g.position.set(s.x, s.y + 0.9, s.z); P.g.rotation.y = s.yaw; } }
-    // pick each character's animation from how fast it moves
-    for (const P of G.players.values()) {
-      if (!P.anim) continue; const v = P.g.position.distanceTo(P.prev) / Math.max(dt, 1e-3), vy = (P.g.position.y - P.prev.y) / Math.max(dt, 1e-3); P.prev.copy(P.g.position);
-      P.spd += (v - P.spd) * Math.min(1, dt * 10); P.anim.play(Math.abs(vy) > 2.5 ? 'jump' : P.spd > 7 ? 'sprint' : P.spd > 0.6 ? 'walk' : 'idle'); P.anim.update(dt);
+  }
+  function goStory(g) {
+    def = g; set('story'); storyT = TEST ? 8 : 16; music(MUSIC('menu'), 0.25);
+    ui.style.setProperty('--kc', g.color); $('ae-kick').textContent = g.tags.join(' · ').toUpperCase(); $('ae-title').textContent = g.title; $('ae-tale').textContent = g.story;
+    $('ae-how').innerHTML = g.how.map(h => `<li>${esc(h)}</li>`).join(''); $('ae-dr').textContent = (drinksOn ? 'DRINKS: ' : 'WINS: ') + (drinksOn ? g.drinks : g.wins || g.drinks);
+    $('ae-go').innerHTML = picker ? `<b>${esc(picker.name)}</b>: press START on your phone` : '';
+    for (const s of seats.list) seats.screen(s, { kind: s === picker ? 'pick' : 'text', title: g.title, body: g.phone, sub: s === picker ? '' : 'Starting in a moment…', options: [{ id: 'go', label: 'START' }, { id: '_back', label: 'BACK' }], keep: true });
+    sfx('ding', 0.6);
+  }
+  const ctxFor = (g, players) => ({
+    THREE, renderer, canvas, hud, players, seats, test: TEST, quality, drinksOn,
+    ctl: s => seats.ctl(s), screen: (s, u) => seats.screen(s, { ...u, theme: { acc: g.color, bg: g.phoneBg || '#0E1512', ...(u.theme || {}) } }), status: (s, st) => seats.status(s, st), vibrate: (s, ms) => seats.vibrate(s, ms),
+    opt: (k, d) => QS.get(k) != null && isFinite(+QS.get(k)) ? +QS.get(k) : d,
+    banner(text, small = '', secs = 1.8) { hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); const b = document.createElement('div'); b.className = 'ae-banner'; b.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); hud.appendChild(b); setTimeout(() => b.remove(), secs * 1000); },
+    color: s => seats.color(s), sfx, tone, noise, lib, hasSound, sound: (name, path) => TEST ? Promise.resolve() : libSound(name, path).catch(() => { }), nameTag, makeChar,
+  });
+  function startGame(g) {
+    def = g; set('game'); hud.className = 'hud-' + g.id; hud.innerHTML = ''; canvas.style.filter = '';
+    for (const s of seats.list) { seats.status(s, { name: s.name, color: seats.color(s), msg: g.title }); if (s.tag) s.tag.style.opacity = 0; }
+    game = g.create(ctxFor(g, seats.list.slice())); game.def = g; music(TEST ? null : MUSIC(g.music), g.musicVol ?? 0.4);
+    resize(W, H);
+  }
+  function endGame() {
+    const res = game.results || [], line = game.headline || ''; try { game.dispose(); } catch (e) { console.warn(e); }
+    game = null; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); goDrinks(res, line);
+  }
+  function goDrinks(results, line) {
+    set('drinks'); want.x = 0; want.y = 0.12; want.z = 10.4; want.ty = 1.25; music(MUSIC('drinks'), 0.45);
+    card = { rows: openCard(results, seats.list.map(s => s.uid)), phase: 'give', t: TEST ? 9 : 18, line, applied: false };
+    for (const r of results) { const row = card.rows.find(x => x.id === r.id); if (row && r.win) row.win = true; }
+    $('ae-dh').innerHTML = drinksOn ? 'Bottoms <em>up</em>' : 'The <em>damage</em>'; $('ae-dline').textContent = line;
+    if (!drinksOn || seats.list.length < 2 || !card.rows.some(r => r.left > 0)) tally(); else { giveScreens(); sfx('ding', 0.7); }
+  }
+  function giveScreens() {
+    for (const s of seats.list) {
+      const r = card.rows.find(r => r.id === s.uid);
+      if (r && r.left > 0) seats.screen(s, { kind: 'pick', title: `Hand out ${r.left} sip${r.left === 1 ? '' : 's'}`, body: 'One tap, one sip. Be cruel.', keep: true, options: seats.list.filter(o => o !== s).map(o => ({ id: 'to:' + o.uid, label: o.name, color: seats.color(o) })) });
+      else seats.screen(s, { kind: 'wait', title: r && r.take + r.got > 0 ? `Drink ${r.take + r.got}` : 'Safe… so far', body: 'Sips are still being handed out.' });
     }
-    if (!net.host) for (const C of G.crates) { const s = C.interp.sample(lerpC); if (s) { C.body.setNextKinematicTranslation({ x: s[0], y: s[1], z: s[2] }); C.body.setNextKinematicRotation({ x: s[3], y: s[4], z: s[5], w: s[6] }); } }
-    // third-person camera behind and above
-    const d = 6, cp = Math.cos(G.pitch);
-    cam.position.set(f.x + Math.sin(G.yaw) * d * cp, f.y + 1.6 - Math.sin(G.pitch) * d, f.z + Math.cos(G.yaw) * d * cp);
-    cam.lookAt(f.x, f.y + 1.4, f.z);
-    if (G.shake > 0 && G.shakeOn) { cam.position.x += (Math.random() - 0.5) * G.shake * 0.3; cam.position.y += (Math.random() - 0.5) * G.shake * 0.3; } G.shake = Math.max(0, G.shake - dt * 2);
-    sun.position.set(f.x + 20, 30, f.z + 12); sun.target.position.set(f.x, 0, f.z);
-    if (f.y < -20) G.me.teleport(0, 3, 0); // fell out of the world
-    renderer.render(scene, cam); G.lastDraws = renderer.info.render.calls;
+    $('ae-dfoot').innerHTML = `Handing out sips… <b>${Math.ceil(card.t)}</b>`;
+  }
+  function tally() {
+    finish(card.rows); card.phase = 'tally'; card.t = 45;
+    if (!card.applied) { card.applied = true; for (const r of card.rows) { const s = seats.byUid(r.id); if (!s) continue; if (drinksOn) { s.sips += r.take + r.got; s.given += r.give; } if (r.win) s.wins++; } }
+    picker = whoPicks();
+    for (const s of seats.list) {
+      const r = card.rows.find(r => r.id === s.uid) || { take: 0, got: 0, give: 0 }, n = r.take + r.got;
+      const title = !drinksOn ? (r.win ? 'You won that one' : 'Not your game') : n > 0 ? `Drink ${n}` : 'Dry. Lucky you';
+      seats.screen(s, s === picker ? { kind: 'pick', title, body: r.note || '', options: [{ id: 'next', label: 'NEXT GAME' }], keep: true } : { kind: 'wait', title, body: r.note || '', sub: picker ? `${picker.name} picks the next game.` : '' });
+      if (n > 0 && drinksOn) seats.vibrate(s, 200);
+    }
+    $('ae-dfoot').innerHTML = picker ? `<b>${esc(picker.name)}</b>: press NEXT on your phone` : ''; sfx('ding');
+  }
+
+  // ----- what the phones say -----
+  seats.on('join', s => {
+    body(s); sfx('ding', 0.5);
+    if (state === 'lobby') { lobbyScreen(s, true); for (const o of seats.list) if (o !== s && o.ready) lobbyScreen(o); who(); }
+    else { s.ready = true; seats.status(s, { name: s.name, color: seats.color(s) }); seats.screen(s, { kind: 'wait', title: `You're in, ${s.name}`, body: 'You got a random body. You play from the next game.' }); if (state === 'menu') menuScreens(); }
+  });
+  seats.on('back', s => { if (state === 'lobby') { lobbyScreen(s, true); who(); } });
+  seats.on('gone', () => { if (state === 'lobby') who(); });
+  seats.on('removed', s => { unseat(s); if (state === 'lobby') { for (const o of seats.list) if (o.ready) lobbyScreen(o); who(); } });
+  seats.on('form', (s, v, done) => {
+    if (state !== 'lobby') return; const was = s.ready; seats.setBody(s, v); s.ready = done;
+    seats.status(s, { name: s.name, color: seats.color(s) });
+    if (done) { lobbyScreen(s); if (!was) sfx('ding', 0.7); } for (const o of seats.list) if (o !== s && o.ready) lobbyScreen(o); who();
+  });
+  seats.on('pick', (s, id) => {
+    if (state === 'lobby') { if (id === '_edit') { s.ready = false; lobbyScreen(s, true); who(); } else if (id === 'start' && s === seats.captain && s.ready) goMenu(); }
+    else if (state === 'menu' && s === picker) {
+      if (id === '_drinks') { drinksOn = !drinksOn; menuScreens(); } else if (id === '_lobby') goLobby();
+      else { const g = GAMES.find(g => g.id === id); if (g) goStory(g); }
+    } else if (state === 'story' && s === picker) { if (id === 'go') startGame(def); else if (id === '_back') goMenu(); }
+    else if (state === 'game' && game && game.onPick) game.onPick(s, id);
+    else if (state === 'drinks' && card) {
+      if (card.phase === 'give' && id.startsWith('to:')) { if (give(card.rows, s.uid, id.slice(3))) { sfx('click', 0.8); giveScreens(); if (!card.rows.some(r => r.left > 0)) tally(); } }
+      else if (card.phase === 'tally' && id === 'next' && s === picker) goMenu();
+    }
+  });
+  net.on('roster', showRoom);
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => $('ae-quiet').classList.add('hide'), { once: true }); // a browser plays no sound until its own page is touched
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.repeat) return;
+    if (e.code === 'KeyF') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (x) { } }
+    else if (state === 'lobby' && e.code === 'KeyK') seats.addKeyboard();
+    else if (state === 'lobby' && e.code === 'KeyB') seats.addBot();
+    else if (state === 'lobby' && e.code === 'KeyN') { const b = [...seats.list].reverse().find(s => s.bot); if (b) seats.remove(b); }
+  });
+
+  function frame(dt, draw = true) {
+    t += dt; seats.update(dt);
+    if (state === 'game' && game) {
+      game.update(dt);
+      if (draw) renderer.render(game.scene, game.camera);
+      if (game.done) endGame();
+      return;
+    }
+    if (state === 'lobby') {
+      const now = performance.now(); for (const s of [...seats.list]) if (!s.on && now - s.goneAt > 20000) seats.remove(s);
+      if (auto.need && !auto.done && seats.list.filter(s => s.ready).length >= auto.need) { auto.done = true; const g = GAMES.find(g => g.id === auto.game); for (const s of seats.list) s.ready = true; picker = seats.captain; if (g) startGame(g); else goMenu(); return; }
+    } else if (state === 'story') {
+      storyT -= dt; $('ae-bar').style.transform = `scaleX(${Math.max(0, storyT / 16)})`; if (storyT <= 0) { startGame(def); return; }
+    } else if (state === 'drinks' && card) {
+      card.t -= dt;
+      if (card.phase === 'give') { const el = $('ae-dfoot').querySelector('b'); if (el) el.textContent = Math.max(0, Math.ceil(card.t)); if (card.t <= 0) tally(); }
+      else if (card.t <= 0) goMenu();
+    }
+    if (draw) stageFrame(dt);
+  }
+  function resize(w, h) { W = w; H = h; cam.aspect = w / h; cam.updateProjectionMatrix(); if (game) { if (game.camera.isPerspectiveCamera) { game.camera.aspect = w / h; game.camera.updateProjectionMatrix(); } game.resize && game.resize(w, h); } }
+  function onQuality(level, L) { key.castShadow = L.sh; key.shadow.mapSize.set(L.map, L.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } if (game && game.onQuality) game.onQuality(level, L); }
+  function start({ error } = {}) {
+    netErr = error ? 'No connection, so phones cannot join. Check the internet and reload. (K adds a keyboard seat.)' : ''; showRoom(); goLobby();
+    for (let i = 0; i < +(QS.get('bots') || 0); i++) seats.addBot();
+    if (QS.has('kb')) seats.addKeyboard();
+  }
+  const G = {
+    start, frame, resize, onQuality, running: true, seats, GAMES,
+    get state() { return state; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; },
+    go(id) { const g = GAMES.find(g => g.id === id); if (g) { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; startGame(g); } }, menu: goMenu, lobby: goLobby,
   };
-  G.stop = () => { G.running = false; document.body.classList.remove('nk-ingame'); input.wantLock = false; input.showTouch(false); input.unlockPointer(); };
-  G.onSettings = S => { cam.fov = S.fov; cam.updateProjectionMatrix(); G.shakeOn = S.shake; };
-  G.resize = (w, h) => { cam.aspect = w / h; cam.updateProjectionMatrix(); };
   return G;
 }

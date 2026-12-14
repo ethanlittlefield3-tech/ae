@@ -1,44 +1,51 @@
 // ---------- couch: phones as controllers for a game on a TV or laptop ----------
 // The TV (or laptop) hosts the room and shows a QR code. A phone scans it, opens pad.html and joins the room as a
-// player with pad: true. The phone runs no game: it sends its sticks and buttons ~30 times a second, and the host
+// player with pad: true. The phone runs no game: it sends its sticks and buttons ~40 times a second, and the host
 // moves that player in its own world, like any other thing it simulates.
 //
-//   const couch = createCouch({ net, actions: ACTIONS });   // on every machine; only the host uses it
+//   const couch = createCouch({ net });                     // on the host
 //   every frame, after input.update(dt): couch.update(dt)
 //   const p = couch.pad(id)       // null unless that player is a phone
-//   p.move.x / p.move.y (-1..1, y forward), p.look.x / p.look.y (radians this frame), p.down('jump'), p.pressed('jump'), p.released('jump')
+//   p.move.x / p.move.y (-1..1, y forward), p.aim.x / p.aim.y (the second stick), p.down(0), p.pressed(0), p.released(0)
 //   couch.status(id, { msg: 'Score 3', hp: 0.6, color })   // the phone's top bar; sent at most 5 times a second
 //   couch.vibrate(id, 40)                                   // buzz the phone (Android; iPhone browsers can't)
 //
-// The phone shows one button per action that has a touch label (pause is left out), in ACTIONS order.
+// The host chooses what each phone shows, one screen at a time:
+//   couch.screen(id, { kind: 'stick', buttons: ['JUMP'] })              // left half a stick, right half one big button (or two)
+//   couch.screen(id, { kind: 'two' })                                   // two sticks: move and aim
+//   couch.screen(id, { kind: 'one', label: 'THROW' })                   // one button, the whole screen
+//   couch.screen(id, { kind: 'pick', title, body, options: [{ id, label, sub, color }] })   // big private choices
+//   couch.screen(id, { kind: 'text', title, body })                     // something to read out loud
+//   couch.screen(id, { kind: 'form', title, rows: [{ id, label, options: [..] }], colors: [..], name: true, submit: 'READY', values })
+//   couch.on('pick', (id, optionId) => ...)   couch.on('form', (id, values, submitted) => ...)
+// A screen stays until the next one. A phone that joins again is sent its last screen.
 import { CONFIG } from './config.js';
 
 const clamp = v => Math.max(-1, Math.min(1, +v || 0));
 
-export function createCouch({ net, actions = {}, look = true, lookSpeed = 2.6 } = {}) {
-  const buttons = Object.entries(actions).filter(([k, a]) => a.touch && k !== 'pause').slice(0, 6).map(([k, a]) => ({ a: k, label: a.touch }));
-  const index = Object.fromEntries(buttons.map((b, i) => [b.a, i]));
-  const bit = a => (index[a] == null ? 0 : 1 << index[a]);
-  const pads = new Map();
+export function createCouch({ net, lookSpeed = 2.6 } = {}) {
+  const pads = new Map(), handlers = {};
+  const emit = (ev, ...a) => { for (const f of handlers[ev] || []) f(...a); };
 
   function make(id) {
     const P = {
-      id, move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, seen: 0,
-      _lx: 0, _ly: 0, _b: 0, _prev: 0, _taps: 0, _press: 0, _rel: 0, _cnt: [], _status: '', _sentAt: 0,
-      down: a => !!(P._b & bit(a)), pressed: a => !!(P._press & bit(a)), released: a => !!(P._rel & bit(a)),
+      id, move: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, look: { x: 0, y: 0 }, seen: 0,
+      _b: 0, _prev: 0, _taps: 0, _press: 0, _rel: 0, _cnt: [], _status: '', _sentAt: 0, _ui: null, _v: 0,
+      down: i => !!(P._b & (1 << i)), pressed: i => !!(P._press & (1 << i)), released: i => !!(P._rel & (1 << i)),
     };
     pads.set(id, P); return P;
   }
   const C = {
-    pads, buttons,
+    pads,
+    on(ev, fn) { (handlers[ev] ||= []).push(fn); return C; },
     pad: id => pads.get(id) || null,
     isPad: id => !!(net.players.get(id) || {}).pad,
-    // the room's join page and its QR code
     link: () => net.padLink(),
-    // what the phone needs to draw itself
-    config(id) {
-      const p = net.players.get(id); if (!p) return;
-      net.sendTo(id, { t: 'padcfg', title: CONFIG.title, buttons, look, name: p.name, color: p.color });
+    // what the phone shows. The same screen sent twice is sent once.
+    screen(id, ui) {
+      const P = pads.get(id); if (!P) return; const j = JSON.stringify(ui);
+      if (j === P._uij) return; P._uij = j; P._ui = ui; P._v++;
+      net.sendTo(id, { t: 'padui', v: P._v, ui, title: CONFIG.title });
     },
     status(id, s) {
       const P = pads.get(id); if (!P) return; const j = JSON.stringify(s);
@@ -49,17 +56,23 @@ export function createCouch({ net, actions = {}, look = true, lookSpeed = 2.6 } 
       const now = performance.now();
       for (const P of pads.values()) {
         P._press = ((P._b | P._taps) & ~P._prev) | P._taps; P._rel = P._prev & ~P._b; P._prev = P._b; P._taps = 0;
-        P.look.x = P._lx * lookSpeed * dt; P.look.y = P._ly * lookSpeed * 0.7 * dt;
+        P.look.x = P.aim.x * lookSpeed * dt; P.look.y = -P.aim.y * lookSpeed * 0.7 * dt;
         if (P._dirty && now - P._sentAt > 200) { net.sendTo(P.id, { t: 'padfb', ...P._dirty }); P._dirty = null; P._sentAt = now; }
       }
     },
   };
-  net.on('join', id => { if (net.host && C.isPad(id)) { if (!pads.has(id)) make(id); C.config(id); } });
-  net.on('leave', id => pads.delete(id));
+  net.on('join', id => { if (net.host && C.isPad(id)) { if (!pads.has(id)) make(id); emit('join', id); } });
+  net.on('leave', id => { if (pads.delete(id)) emit('leave', id); });
   net.on('msg', (from, m) => {
-    if (m.t !== 'pad' || !net.host) return;
+    if (!net.host || !m || (m.t !== 'pad' && m.t !== 'padev')) return;
     const P = pads.get(from) || (C.isPad(from) ? make(from) : null); if (!P) return;
-    P.move.x = clamp(m.x); P.move.y = clamp(m.y); P._lx = clamp(m.lx); P._ly = clamp(m.ly); P._b = m.b | 0; P.seen = performance.now();
+    if (m.t === 'padev') {
+      if (m.e === 'hello' && P._ui) net.sendTo(from, { t: 'padui', v: P._v, ui: P._ui, title: CONFIG.title }); // the phone's page is ready: send its screen (again)
+      else if (m.e === 'pick') emit('pick', from, m.id, m.v);
+      else if (m.e === 'form') emit('form', from, m.values || {}, !!m.done);
+      return;
+    }
+    P.move.x = clamp(m.x); P.move.y = clamp(m.y); P.aim.x = clamp(m.lx); P.aim.y = clamp(m.ly); P._b = m.b | 0; P.seen = performance.now();
     // each button also sends how many times it was pressed, so a tap shorter than one packet still counts
     if (Array.isArray(m.c)) m.c.forEach((n, i) => { const was = P._cnt[i]; if (was != null && n !== was) P._taps |= 1 << i; P._cnt[i] = n; });
   });

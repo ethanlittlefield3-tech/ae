@@ -1,17 +1,17 @@
 {
-  "name": "nunchuck-kit",
+  "name": "ae",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Nunchuck Studios starter kit: browser games for up to 7 friends on PC, Xbox controller and phone.",
+  "description": "AE: a Nunchuck Studios drinking party pack. One TV, up to 7 phones, a pile of story mini games.",
   "scripts": {
     "dev": "node tools/dev.mjs",
     "build": "node tools/build.mjs",
     "peer": "node tools/peerserver.cjs",
-    "test": "node tools/build.mjs && node tests/multiclient.mjs && node tests/couch.mjs"
+    "test": "node --test tests/logic.test.mjs && node tools/build.mjs && node tests/ae.mjs",
+    "test:logic": "node --test tests/logic.test.mjs"
   },
   "dependencies": {
-    "@dimforge/rapier3d-compat": "0.21.0",
     "peerjs": "1.5.5",
     "qrcode-generator": "^2.0.4",
     "three": "0.187.0"

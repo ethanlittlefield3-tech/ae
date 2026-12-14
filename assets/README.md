@@ -38,4 +38,4 @@ Put files under `assets/models/`, `assets/textures/`, `assets/audio/` and add a 
 
 ## How we add more
 
-For each new game, Claude suggests the packs that fit it; Ethan downloads them (these sites are blocked from Claude's machine) and drops the zips in the game's thread. Claude shrinks them for the web (1K textures, 1K skies, GLB models), adds them here with their licenses, and reruns `node tools/catalog.mjs`.
+For each new game, Claude suggests the packs that fit it; the owner downloads them (these sites are blocked from Claude's machine) and drops the zips in the game's thread. Claude shrinks them for the web (1K textures, 1K skies, GLB models), adds them here with their licenses, and reruns `node tools/catalog.mjs`.

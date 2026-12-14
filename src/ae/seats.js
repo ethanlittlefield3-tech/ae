@@ -1,0 +1,110 @@
+// ---------- seats: who is playing. One seat per phone, kept by the phone's own id so a dropped phone gets its seat back ----------
+// The TV is not a player. Up to 7 phones sit down; each seat has a name, a body (head, arms, legs, colour) and a sip count.
+// A seat is steered by a phone (kit/couch.js), by the TV's keyboard (press K: for trying things without a phone),
+// or by a bot (press B: a dummy that wanders and mashes its button, for trying a game alone).
+//   seats.ctl(seat)            { x, y, down(i), pressed(i) }   the same for a phone, the keyboard and a bot
+//   seats.screen(seat, ui)     what that player's phone shows (see kit/couch.js for the screens)
+//   seats.on('join' | 'back' | 'gone' | 'pick' | 'form', fn)
+import { COLORS, HEADS, ARMS, LEGS, randomSpec, cleanSpec } from './chars.js';
+
+const NAMES = ['MOOSE', 'PICKLE', 'GRAVY', 'BISCUIT', 'NOODLE', 'TURBO', 'WAFFLE', 'GOOSE', 'SPUD'];
+const ZERO = { x: 0, y: 0, down: () => false, pressed: () => false };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+export function createSeats({ net, couch, max = 7 }) {
+  const list = [], handlers = {}, keys = new Set(), taps = new Set();
+  const emit = (ev, ...a) => { for (const f of handlers[ev] || []) f(...a); };
+  const freeColor = () => { const used = new Set(list.map(s => s.spec.color)); const i = COLORS.findIndex((_, i) => !used.has(i)); return i < 0 ? Math.floor(Math.random() * COLORS.length) : i; };
+  const cleanName = (n, fallback) => (String(n || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 10)) || fallback;
+  function sit(uid, id, name, extra = {}) {
+    if (list.length >= max) return null;
+    const fallback = NAMES.find(n => !list.some(s => s.name === n)) || 'P' + (list.length + 1);
+    const s = { uid, id, name: cleanName(name, fallback), spec: randomSpec(freeColor()), ready: false, on: true, sips: 0, given: 0, wins: 0, idx: list.length, ui: null, _b: [0, 0], _p: [0, 0], ...extra };
+    list.push(s); emit('join', s); return s;
+  }
+  const S = {
+    list, max,
+    on(ev, fn) { (handlers[ev] ||= []).push(fn); return S; },
+    byUid: uid => list.find(s => s.uid === uid) || null,
+    byId: id => list.find(s => s.id === id && s.on) || null,
+    get captain() { return list.find(s => s.on && !s.bot) || list[0] || null; },
+    color: s => COLORS[s.spec.color],
+    remove(s) { const i = list.indexOf(s); if (i < 0) return; list.splice(i, 1); list.forEach((x, k) => x.idx = k); emit('removed', s); },
+    setBody(s, v) { s.spec = cleanSpec({ ...s.spec, ...v }); if (v.name != null) s.name = cleanName(v.name, s.name); },
+    // ----- what a player is holding down, whatever they hold it on -----
+    ctl(s) { return s && s._ctl || ZERO; },
+    screen(s, ui) { if (!s) return; s.ui = ui; if (s.kb) paintKb(); else if (s.bot) botSees(s); else couch.screen(s.id, ui); },
+    status(s, st) { if (s && !s.kb && !s.bot) couch.status(s.id, st); },
+    vibrate(s, ms) { if (s && !s.kb && !s.bot) couch.vibrate(s.id, ms); },
+    addBot() { const n = list.filter(s => s.bot).length; const s = sit('bot' + Date.now() + n, 'bot' + n, 'BOT ' + (n + 1), { bot: true, ready: true, _t: 0, _x: 0, _y: 0 }); return s; },
+    addKeyboard() { if (S.byUid('kb')) return null; return sit('kb', 'kb', 'KEYS', { kb: true }); },
+    update(dt) {
+      for (const s of list) {
+        if (s.kb) {
+          const k = c => keys.has(c) ? 1 : 0, b = [k('Space'), k('KeyE') | k('ShiftLeft')];
+          s._ctl = mk(k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown'), b, [b[0] && !s._b[0] || taps.has('Space'), b[1] && !s._b[1]]); s._b = b;
+        } else if (s.bot) {
+          s._t -= dt; const press = [false, false];
+          if (s._t <= 0) { s._t = 0.35 + Math.random() * 0.7; const a = Math.random() * 6.283; s._x = Math.cos(a); s._y = Math.sin(a); press[0] = Math.random() < 0.6; }
+          s._ctl = mk(s._x, s._y, [0, 0], press);
+        } else {
+          const p = s.on ? couch.pad(s.id) : null;
+          s._ctl = p ? { x: p.move.x, y: p.move.y, ax: p.aim.x, ay: p.aim.y, down: p.down, pressed: p.pressed } : ZERO;
+        }
+      }
+      taps.clear();
+    },
+  };
+  const mk = (x, y, b, p) => ({ x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)), down: i => !!b[i], pressed: i => !!p[i] });
+
+  // ----- phones -----
+  couch.on('join', id => {
+    const pl = net.players.get(id) || {}, uid = pl.uid || id, old = S.byUid(uid);
+    if (old) { old.id = id; old.on = true; if (old.ui) couch.screen(id, old.ui); couch.status(id, { name: old.name, color: COLORS[old.spec.color] }); emit('back', old); return; }
+    const s = sit(uid, id, pl.name === 'Player' ? '' : pl.name);
+    if (!s) couch.screen(id, { kind: 'wait', title: 'FULL HOUSE', body: 'Seven is the limit. Fight someone for their phone.' });
+  });
+  couch.on('leave', id => { const s = list.find(s => s.id === id && !s.kb && !s.bot); if (s) { s.on = false; s.goneAt = performance.now(); emit('gone', s); } });
+  couch.on('pick', (id, opt, v) => { const s = S.byId(id), p = couch.pad(id); if (!s || (v != null && p && p._v !== v)) return; emit('pick', s, String(opt)); });
+  couch.on('form', (id, values, done) => { const s = S.byId(id); if (s) emit('form', s, values || {}, !!done); });
+
+  // ----- a bot answers its "phone" by itself: any choice after a moment, and READY at once -----
+  function botSees(s) {
+    clearTimeout(s._pick); const ui = s.ui; if (!ui || ui.kind !== 'pick') return;
+    const opts = (ui.options || []).filter(o => !o.off && !String(o.id).startsWith('_')); if (!opts.length) return;
+    s._pick = setTimeout(() => { if (s.ui === ui && list.includes(s)) emit('pick', s, String(opts[Math.floor(Math.random() * opts.length)].id)); }, 900 + Math.random() * 1600);
+  }
+
+  // ----- the TV's keyboard as a seat -----
+  const kbEl = document.createElement('div'); kbEl.id = 'ae-kb'; kbEl.className = 'hide'; document.body.appendChild(kbEl);
+  function paintKb() {
+    const s = S.byUid('kb'); if (!s) { kbEl.classList.add('hide'); return; } kbEl.classList.remove('hide');
+    const ui = s.ui || { kind: 'wait' }; let h = `<h4>${esc(s.name)} · KEYBOARD SEAT</h4>`;
+    if (ui.title) h += `<p><b>${esc(ui.title)}</b></p>`;
+    for (const p of ui.pages || []) h += `<div class="pg">${esc(p.text)}</div>`;
+    if (ui.body) h += `<p>${esc(ui.body)}</p>`;
+    if (ui.kind === 'pick') h += (ui.options || []).map((o, i) => `<p style="${o.off ? 'opacity:.4' : ''}"><kbd>${i + 1}</kbd>${esc(o.label)}${o.id === ui.sel ? ' ◀' : ''}</p>`).join('');
+    else if (ui.kind === 'form') h += `<p><kbd>1</kbd><kbd>2</kbd>head: ${esc(HEADS[s.spec.head].name)}</p><p><kbd>3</kbd><kbd>4</kbd>arms: ${esc(ARMS[s.spec.arms].name)}</p><p><kbd>5</kbd><kbd>6</kbd>legs: ${esc(LEGS[s.spec.legs].name)}</p><p><kbd>7</kbd>colour <kbd>R</kbd>random <kbd>Enter</kbd>${s.ready ? 'not ready' : 'READY'}</p>`;
+    else if (ui.kind === 'stick' || ui.kind === 'two') h += `<p><kbd>WASD</kbd>move ${(ui.buttons || []).map((b, i) => `<kbd>${i ? 'E' : 'Space'}</kbd>${esc(typeof b === 'string' ? b : b.label)}`).join(' ')}</p>`;
+    else if (ui.kind === 'one') h += `<p><kbd>Space</kbd>${esc(typeof ui.label === 'object' ? ui.label.label : ui.label || 'GO')}</p>`;
+    kbEl.innerHTML = h;
+  }
+  addEventListener('keydown', e => {
+    if (e.repeat || e.target.tagName === 'INPUT') return; keys.add(e.code); taps.add(e.code);
+    const s = S.byUid('kb'); if (!s) return; const ui = s.ui || {};
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    const d = /^Digit([1-9])$/.exec(e.code);
+    if (ui.kind === 'pick' && d) { const o = (ui.options || [])[+d[1] - 1]; if (o && !o.off) emit('pick', s, String(o.id)); }
+    else if (ui.kind === 'form') {
+      const v = { ...s.spec, name: s.name }; let done = s.ready, hit = true;
+      if (d) { const n = +d[1]; if (n <= 6) { const k = ['head', 'arms', 'legs'][(n - 1) >> 1], len = [HEADS, ARMS, LEGS][(n - 1) >> 1].length; v[k] = (v[k] + (n % 2 ? -1 : 1) + len) % len; done = false; } else if (n === 7) { v.color = (v.color + 1) % COLORS.length; done = false; } else hit = false; }
+      else if (e.code === 'KeyR') { Object.assign(v, randomSpec(v.color)); done = false; }
+      else if (e.code === 'Enter') done = !done; else hit = false;
+      if (hit) { emit('form', s, v, done); paintKb(); }
+    }
+  });
+  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  S.paintKb = paintKb;
+  return S;
+}

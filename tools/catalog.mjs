@@ -5,14 +5,12 @@ import { join } from 'node:path';
 const LIB = 'assets/library', out = { packs: {}, models: [] };
 const PACKS = {
   'kenney-furniture': { name: 'Kenney Furniture Kit', license: 'CC0', url: 'https://kenney.nl/assets/furniture-kit' },
-  'kenney-toy-car': { name: 'Kenney Toy Car Kit', license: 'CC0', url: 'https://kenney.nl/assets/toy-car-kit' },
-  'kenney-mini-characters': { name: 'Kenney Mini Characters', license: 'CC0', url: 'https://kenney.nl/assets/mini-characters' },
-  'quaternius-characters': { name: 'Quaternius Ultimate Animated Character Pack', license: 'CC0', url: 'https://quaternius.com' },
   'kenney-nature': { name: 'Kenney Nature Kit', license: 'CC0', url: 'https://kenney.nl/assets/nature-kit' },
   'kenney-suburban': { name: 'Kenney City Kit (Suburban)', license: 'CC0', url: 'https://kenney.nl/assets/city-kit-suburban' },
   'kenney-survival': { name: 'Kenney Survival Kit', license: 'CC0', url: 'https://kenney.nl/assets/survival-kit' },
+  'kenney-graveyard': { name: 'Kenney Graveyard Kit', license: 'CC0', url: 'https://kenney.nl/assets/graveyard-kit' },
+  'kenney-car-kit': { name: 'Kenney Car Kit', license: 'CC0', url: 'https://kenney.nl/assets/car-kit' },
   'kenney-food': { name: 'Kenney Food Kit', license: 'CC0', url: 'https://kenney.nl/assets/food-kit' },
-  'mixamo': { name: 'Mixamo Y Bot and animations', license: 'Mixamo (Adobe): free in our games, never shared as raw files', url: 'https://www.mixamo.com' },
 };
 function glbJson(file) { const b = readFileSync(file); if (b.readUInt32LE(0) !== 0x46546c67) return null; const len = b.readUInt32LE(12); return JSON.parse(b.toString('utf8', 20, 20 + len)); }
 const SPECIAL = ['textures', 'hdri', 'audio'];

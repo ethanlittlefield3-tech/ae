@@ -1,0 +1,219 @@
+// ---------- BLUE LIGHTS: a side-scrolling backyard chase that only gets faster. Last one not in handcuffs wins. ----------
+// Everyone runs by themselves in their own lane. Stick left/right: drop back or push ahead. Stick down: duck. Button: jump.
+// A hit throws you back toward the flashlights on the left; reach them and you are busted. Busted players share a police dog.
+import * as THREE from 'three';
+import { P, Gp, bake } from '../chars.js';
+import { HEADS, LEGS, ARMS } from '../chars.js';
+
+const LANES = 7, LANE_GAP = 0.85, LANE_Z0 = 0.8, COPS = -8.1, FRONT = 7.2;
+const KIND = {
+  fence: { hw: 0.12, clear: 0.42, push: 7, word: 'JUMP' },
+  hedge: { hw: 0.42, clear: 0.5, push: 7, word: 'JUMP' },
+  pool: { hw: 0.8, clear: 0.16, push: 3.4, soft: true, word: 'JUMP' },
+  line: { hw: 0.1, duck: true, push: 7, word: 'DUCK' },
+};
+const CHATTER = [
+  p => `ALL UNITS: ${p.n} SUSPECT${p.n === 1 ? '' : 'S'} STILL ON FOOT`,
+  p => `SUSPECT ${p.name} HAS A ${HEADS[p.spec.head].name.toUpperCase()} FOR A HEAD`,
+  p => `BE ADVISED: ${p.name} IS FLEEING ON ${LEGS[p.spec.legs].name.toUpperCase()}`,
+  p => `${p.name} IS ARMED WITH ${ARMS[p.spec.arms].name.toUpperCase()}`,
+  () => 'NOISE COMPLAINT UPGRADED TO "WHAT IS WRONG WITH THESE PEOPLE"',
+  () => 'NEIGHBOR REPORTS FIREWORKS. INDOORS.',
+];
+
+export default {
+  id: 'bluelights', title: 'BLUE LIGHTS', color: '#3FA0FF', phoneBg: '#081020', music: 'bluelights', musicVol: 0.42,
+  tagline: 'The party got loud. The cops got called. Run.',
+  tags: ['Side-scroller', 'Last one running', '3 runs'],
+  story: 'Somebody set off fireworks indoors, and now the whole street is flashing red and blue. Cut through the backyards in the dark. It only gets faster, and the last one not in handcuffs wins the run.',
+  how: ['You run by yourself. Stick LEFT and RIGHT to drop back or push ahead.', 'JUMP the fences, hedges and kiddie pools. Stick DOWN to duck the clotheslines.', 'Every hit throws you back toward the flashlights. Reach them and you are busted.', 'Busted? You get the police dog. Send it after your friends.'],
+  phone: 'Stick: left and right, pull DOWN to duck.\nButton: JUMP.',
+  drinks: 'Busted in a run: 1 sip. Whoever gets away the most hands out 2.',
+  wins: 'Whoever gets away the most wins.',
+
+  create(ctx) {
+    const { players, hud } = ctx, n = players.length, RUNS = Math.max(1, ctx.opt('runs', 3)), rich = !ctx.test;
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x070b18); scene.fog = new THREE.Fog(0x070b18, 26, 62);
+    const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 140);
+    scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x0c1424, 1.25));
+    const moon = new THREE.DirectionalLight(0xc8d6ff, 1.5); moon.castShadow = ctx.quality.L().sh; moon.shadow.mapSize.set(1024, 1024);
+    Object.assign(moon.shadow.camera, { left: -13, right: 13, top: 8, bottom: -6, near: 1, far: 40 }); moon.shadow.bias = -0.0005; scene.add(moon, moon.target);
+    const red = new THREE.PointLight(0xff2a2a, 0, 30, 1.5), blue = new THREE.PointLight(0x2a5bff, 0, 30, 1.5); scene.add(red, blue);
+    const own = []; const keep = o => { own.push(o); return o; }; // things to throw away at the end
+
+    const sky = new THREE.Group(); scene.add(sky); // the stars and the moon ride along with the camera
+    // ----- the ground: mown stripes so the speed shows -----
+    {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
+      x.fillStyle = '#143220'; x.fillRect(0, 0, 128, 64); x.fillStyle = '#1b4129'; x.fillRect(0, 0, 64, 64);
+      x.fillStyle = '#1d4a2d'; for (let i = 0; i < 40; i++) x.fillRect(Math.random() * 128, Math.random() * 64, 2, 5);
+      const tx = keep(new THREE.CanvasTexture(c)); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(3200 / 5, 6); tx.colorSpace = THREE.SRGBColorSpace;
+      const g = new THREE.Mesh(keep(new THREE.PlaneGeometry(3200, 30)), keep(new THREE.MeshStandardMaterial({ map: tx, roughness: 1 }))); g.rotation.x = -Math.PI / 2; g.position.set(1500, 0, -6); g.receiveShadow = true; scene.add(g);
+      const stars = new Float32Array(160 * 3); for (let i = 0; i < 160; i++) { stars[i * 3] = (Math.random() - 0.5) * 90; stars[i * 3 + 1] = 9 + Math.random() * 22; stars[i * 3 + 2] = -34; }
+      const sg = keep(new THREE.BufferGeometry()); sg.setAttribute('position', new THREE.BufferAttribute(stars, 3));
+      sky.add(new THREE.Points(sg, keep(new THREE.PointsMaterial({ color: 0xdfe8ff, size: 0.22, fog: false }))));
+      const mo = new THREE.Mesh(keep(new THREE.CircleGeometry(1.7, 24)), keep(new THREE.MeshBasicMaterial({ color: 0xf4f1d8, fog: false }))); mo.position.set(11, 15.5, -33); sky.add(mo);
+    }
+    // ----- the street behind the yards: houses, trees and a back fence, in chunks that are reused as they scroll off -----
+    const CH = 13, chunks = [];
+    for (let i = 0; i < 5; i++) {
+      const g = new THREE.Group(), parts = new THREE.Group();
+      if (!rich) { const w = 5.5 + Math.random() * 2, h = 3.4 + Math.random() * 1.6; parts.add(P(new THREE.BoxGeometry(w, h, 4), 0x3a4468, [0, h / 2, -14]), P(new THREE.ConeGeometry(w * 0.78, 2, 4), 0x2a3150, [0, h + 1, -14], { r: [0, Math.PI / 4, 0] })); }
+      for (let k = 0; k < 2; k++) { const tx = -5 + k * 8.5 + Math.random() * 2, th = 2.7 + Math.random() * 1.4; parts.add(P(new THREE.CylinderGeometry(0.14, 0.2, 1.6, 6), 0x5a4030, [tx, 0.8, -9.4]), P(new THREE.SphereGeometry(1.2, 8, 6), 0x2c7a45, [tx, th, -9.4], { s: [1, 1.25, 1] }), P(new THREE.SphereGeometry(0.8, 7, 5), 0x39935a, [tx + 0.5, th + 0.9, -9.2])); }
+      parts.add(P(new THREE.BoxGeometry(CH, 1.2, 0.12), 0x6a5a48, [0, 0.6, -6.2])); for (let k = 0; k < 6; k++) parts.add(P(new THREE.BoxGeometry(0.16, 1.4, 0.16), 0x574838, [-CH / 2 + k * (CH / 6), 0.7, -6.15]));
+      g.add(bake(parts, [], { shadows: false })); g.position.x = i * CH - CH; scene.add(g); chunks.push(g);
+    }
+    // the library's houses replace the plain boxes once they are in (never in the headless test)
+    if (rich) {
+      const types = ['a', 'c', 'f', 'h', 'k'];
+      types.forEach((ty, i) => ctx.lib(`kenney-suburban/building-type-${ty}.glb`, { shadows: false }).then(m => { if (dead) return; m.scale.setScalar(5.6); m.position.set(0, 0, -13.5); m.traverse(o => { if (o.isMesh) { o.receiveShadow = false; } }); chunks[i].add(m); }).catch(() => { }));
+      ctx.lib('kenney-car-kit/police.glb', { shadows: false }).then(m => { if (dead) return; m.scale.setScalar(1.25); m.rotation.y = Math.PI / 2; car.add(m); carBox.visible = false; }).catch(() => { });
+      for (const [nm, f] of [['bl-hit', 'kenney-impact/impactWood_medium_001.ogg'], ['bl-soft', 'kenney-impact/impactSoft_heavy_001.ogg'], ['bl-bust', 'kenney-impact/impactMetal_heavy_002.ogg'], ['bl-win', 'kenney-jingles/jingles_SAX07.ogg']]) ctx.sound(nm, f);
+    }
+    // the squad car, ploughing along behind the yards with its lights on
+    const car = new THREE.Group(), carBox = bake(Gp(P(new THREE.BoxGeometry(3.4, 0.8, 1.7), 0xf2f2f2, [0, 0.75, 0]), P(new THREE.BoxGeometry(1.8, 0.6, 1.5), 0x1a1a1a, [-0.1, 1.4, 0])), [], { shadows: false });
+    const bar = new THREE.Mesh(keep(new THREE.BoxGeometry(0.3, 0.2, 1.1)), keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a }))); bar.position.set(0, 1.95, 0); car.add(carBox, bar); car.position.z = -7.9; scene.add(car);
+    // two officers on foot at the left edge: reach them and it is over
+    const beamM = keep(new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending })), beamG = keep(new THREE.ConeGeometry(0.9, 4.2, 12, 1, true));
+    const cops = [1, 5].map((lane, i) => {
+      const ch = ctx.makeChar({ head: 0, arms: 1, legs: 4, color: 3 }, { shadows: false }); ch.root.rotation.y = Math.PI / 2;
+      ch.body.add(bake(Gp(P(new THREE.CylinderGeometry(0.2, 0.24, 0.16, 12), 0x16244a, [0, 1.3, 0]), P(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 12), 0x16244a, [0, 1.23, 0.08]), P(new THREE.SphereGeometry(0.05, 6, 5), 0xffd23a, [0, 1.3, 0.2])), [], { shadows: false }));
+      const beam = new THREE.Mesh(beamG, beamM); beam.rotation.x = Math.PI / 2 + 0.28; beam.position.set(0, 0.55, 2.5); ch.root.add(beam);
+      ch.st.move = 'run'; scene.add(ch.root); return { ch, z: LANE_Z0 - lane * LANE_GAP, ph: i * 2 };
+    });
+    // ----- obstacles: three of each kind, built once and reused -----
+    const Z_MID = LANE_Z0 - (LANES - 1) * LANE_GAP / 2, SPAN = LANES * LANE_GAP + 0.6;
+    function build(kind) {
+      const g = new THREE.Group();
+      if (kind === 'fence') { for (const y of [0.25, 0.6]) g.add(P(new THREE.BoxGeometry(0.06, 0.09, SPAN), 0xf4f1e6, [0, y, Z_MID])); for (let z = -SPAN / 2; z <= SPAN / 2; z += 0.3) g.add(P(new THREE.BoxGeometry(0.07, 0.78, 0.14), 0xfbf8ee, [0.04, 0.39, Z_MID + z])); }
+      else if (kind === 'hedge') { g.add(P(new THREE.BoxGeometry(0.85, 0.8, SPAN), 0x2a7a3c, [0, 0.4, Z_MID])); for (let z = -SPAN / 2 + 0.4; z < SPAN / 2; z += 0.75) g.add(P(new THREE.SphereGeometry(0.42, 8, 6), 0x349447, [(Math.random() - 0.5) * 0.3, 0.8, Z_MID + z])); }
+      else if (kind === 'pool') { for (let i = 0; i < 3; i++) { const z = Z_MID + (i - 1) * (SPAN / 3); g.add(P(new THREE.CylinderGeometry(0.86, 0.86, 0.3, 18), 0x39b7ff, [0, 0.15, z], { s: [1, 1, 0.98] }), P(new THREE.CylinderGeometry(0.74, 0.74, 0.32, 18), 0x9fe3ff, [0, 0.15, z]), P(new THREE.SphereGeometry(0.16, 8, 6), 0xffd23a, [0.3, 0.38, z + 0.2])); } }
+      else { for (const z of [SPAN / 2, -SPAN / 2]) g.add(P(new THREE.CylinderGeometry(0.05, 0.05, 2, 6), 0x9a9a9a, [0, 1, Z_MID + z]), P(new THREE.BoxGeometry(0.06, 0.06, 0.7), 0x9a9a9a, [0, 1.95, Z_MID + z])); g.add(P(new THREE.BoxGeometry(0.03, 0.03, SPAN), 0xeeeeee, [0, 1.72, Z_MID])); const cols = [0xff6fb5, 0xffffff, 0xffd23a, 0x57d26b, 0xff6a2b, 0x3aa8ff, 0xf4f4f4]; for (let i = 0; i < LANES; i++) g.add(P(new THREE.BoxGeometry(0.05, 0.62 + (i % 3) * 0.08, 0.5), cols[i], [0, 1.72 - 0.34 - (i % 3) * 0.04, LANE_Z0 - i * LANE_GAP])); }
+      bake(g, [], { shadows: true }); g.visible = false; scene.add(g); return g;
+    }
+    const pool = {}; for (const k of Object.keys(KIND)) pool[k] = [build(k), build(k), build(k)];
+    const obs = []; // { kind, x, mesh, hit: Set }
+    // ----- the dog -----
+    const dog = { on: false, px: 0, lane: 0, hit: false, cool: 0, by: '' };
+    dog.g = bake(Gp(P(new THREE.BoxGeometry(0.75, 0.34, 0.3), 0x6b4a2f, [0, 0.42, 0]), P(new THREE.BoxGeometry(0.3, 0.3, 0.28), 0x6b4a2f, [0.46, 0.62, 0]), P(new THREE.BoxGeometry(0.2, 0.12, 0.16), 0x2a1c12, [0.66, 0.56, 0]), P(new THREE.BoxGeometry(0.4, 0.2, 0.34), 0x1c3faa, [0, 0.5, 0]),
+      ...[[-0.28, 0.1], [0.28, 0.1], [-0.28, -0.1], [0.28, -0.1]].map(([x, z]) => P(new THREE.BoxGeometry(0.1, 0.3, 0.08), 0x4a3320, [x, 0.15, z])), P(new THREE.BoxGeometry(0.08, 0.26, 0.06), 0x6b4a2f, [-0.42, 0.62, 0], { r: [0, 0, 0.6] })), [], { shadows: true });
+    dog.g.visible = false; scene.add(dog.g);
+
+    // ----- the runners -----
+    const blob = keep(new THREE.CircleGeometry(0.42, 14)), blobM = keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+    const R = players.map((seat, i) => {
+      const ch = ctx.makeChar(seat.spec, { shadows: moon.castShadow }); ch.root.rotation.y = Math.PI / 2;
+      const lane = i + Math.floor((LANES - n) / 2), tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 0.95 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
+      if (!moon.castShadow) { const b = new THREE.Mesh(blob, blobM); b.rotation.x = -Math.PI / 2; b.position.y = 0.02; ch.root.add(b); }
+      scene.add(ch.root); return { seat, ch, lane, z: LANE_Z0 - lane * LANE_GAP, px: 0, out: false, stun: 0, push: 0, duck: false, wins: 0, busts: 0, miss: Math.random() };
+    });
+
+    // ----- the scanner -----
+    hud.innerHTML = `<div class="cops"></div><div class="scan"><i class="led"></i><div class="msg"></div><div class="run"></div><div class="mph">0<small>MPH</small></div></div><div class="perps">${R.map(p => `<span style="--pc:${ctx.color(p.seat)}">${p.seat.name}<b></b></span>`).join('')}</div>`;
+    const el = { msg: hud.querySelector('.msg'), run: hud.querySelector('.run'), mph: hud.querySelector('.mph'), cops: hud.querySelector('.cops'), perps: [...hud.querySelectorAll('.perps span')] };
+    const say = m => { el.msg.textContent = m; };
+
+    let dead = false, phase = 'intro', pt = 0, run = 0, camX = 0, v = 0, tRun = 0, nextX = 0, T = 0, chat = 0, lastKind = '';
+    const G = { scene, camera, done: false, results: [], headline: '', R, obs, dog, get phase() { return phase; }, get run() { return run; }, get speed() { return v; }, get camX() { return camX; } };
+
+    function startRun() {
+      run++; phase = 'intro'; pt = ctx.test ? 1 : 3; camX = 0; v = 0; tRun = 0; nextX = 24; dog.on = false; dog.g.visible = false; dog.cool = 2;
+      for (const o of obs) o.mesh.visible = false; obs.length = 0;
+      R.forEach((p, i) => { p.out = false; p.stun = 0; p.push = 0; p.px = n === 1 ? 0 : -1.6 + i * (3.2 / (n - 1)); p.ch.st.spin = 0; p.ch.st.y = 0; p.ch.st.vy = 0; p.ch.root.visible = true; p.miss = Math.random(); ctx.screen(p.seat, { kind: 'stick', hint: 'Back / ahead · down to duck', buttons: ['JUMP'] }); ctx.status(p.seat, { msg: `RUN ${run} OF ${RUNS}` }); });
+      el.run.textContent = `RUN ${run}/${RUNS}`; el.perps.forEach((e, i) => { e.classList.remove('out'); e.querySelector('b').textContent = R[i].wins ? '★'.repeat(R[i].wins) : ''; });
+      say('NOISE COMPLAINT. UNITS RESPONDING.'); ctx.banner(run === 1 ? 'GET READY' : `RUN ${run}`, 'jump the fences · duck the clotheslines', ctx.test ? 0.8 : 2.4);
+    }
+    function spawn() {
+      const kinds = tRun < 6 ? ['fence', 'hedge'] : ['fence', 'hedge', 'pool', 'line', 'line', 'fence'];
+      let kind = kinds[Math.floor(Math.random() * kinds.length)]; if (kind === lastKind && Math.random() < 0.6) kind = kinds[(kinds.indexOf(kind) + 1) % kinds.length]; lastKind = kind;
+      const mesh = pool[kind].find(m => !m.visible); if (!mesh) return;
+      mesh.visible = true; mesh.position.x = nextX; obs.push({ kind, x: nextX, mesh, hit: new Set() });
+    }
+    function bust(p) {
+      p.out = true; p.busts++; p.ch.st.move = 'sit'; el.perps[R.indexOf(p)].classList.add('out'); ctx.vibrate(p.seat, 300);
+      ctx.sfx(ctx.hasSound('bl-bust') ? 'bl-bust' : 'buzz', 0.8); say(`${p.seat.name} IS IN CUSTODY`); chat = 3;
+      ctx.screen(p.seat, { kind: 'one', label: { label: 'SIC \'EM', sub: 'send the dog after a friend' } }); ctx.status(p.seat, { msg: 'BUSTED' });
+    }
+    function knock(p, kind) {
+      const K = KIND[kind] || { push: 7 }; p.stun = K.soft ? 0.4 : 0.5; p.push = K.push; p.ch.st.squash = 1; ctx.vibrate(p.seat, K.soft ? 40 : 90);
+      ctx.sfx(K.soft ? (ctx.hasSound('bl-soft') ? 'bl-soft' : 'thud') : (ctx.hasSound('bl-hit') ? 'bl-hit' : 'thud'), 0.8, 0.9 + Math.random() * 0.3);
+    }
+    function endRun() {
+      const left = R.filter(p => !p.out); phase = 'over'; pt = ctx.test ? 1.2 : 3.2;
+      if (left.length) { for (const p of left) { p.wins++; p.ch.st.move = 'cheer'; } ctx.banner(`${left.map(p => p.seat.name).join(' & ')} GOT AWAY`, n > 1 ? 'everyone else: that is a sip' : '', pt); ctx.sfx(ctx.hasSound('bl-win') ? 'bl-win' : 'ding', 0.8); say('SUSPECT LOST. REPEAT, SUSPECT LOST.'); }
+      else { ctx.banner('EVERYBODY IS BUSTED', '', pt); say('ALL SUSPECTS IN CUSTODY. GOOD WORK.'); }
+      for (const p of R) ctx.screen(p.seat, { kind: 'wait', title: p.out ? 'Busted' : 'You got away', body: p.out ? 'The back of a squad car is not that bad.' : 'Like a greased raccoon.' });
+    }
+    function finish() {
+      const best = Math.max(...R.map(p => p.wins)), top = R.filter(p => p.wins === best && best > 0);
+      G.results = R.map(p => ({ id: p.seat.uid, take: p.busts, give: top.includes(p) ? 2 : 0, win: top.includes(p), note: top.includes(p) ? `Got away ${p.wins}×` : p.busts ? `Busted ${p.busts}×` : 'Never caught' }));
+      G.headline = top.length ? `${top.map(p => p.seat.name).join(' & ')} got away the most` : 'Nobody got away. Not once.';
+      G.done = true;
+    }
+    // what a bot does: jump and duck on time, most of the time
+    function botCtl(p) {
+      const x = camX + p.px, o = obs.find(o => o.x > x - 0.3 && !o.hit.has(p)), c = { x: p.px < 1 + p.lane * 0.5 ? 0.7 : -0.1, y: 0, jump: false };
+      if (o && p.miss > 0.14) { const d = o.x - x, K = KIND[o.kind]; if (K.duck) { if (d < v * 0.35 + 0.6) c.y = -1; } else if (d < v * 0.26 + K.hw + 0.2 && d > 0) c.jump = true; }
+      if (dog.on && !dog.hit && dog.lane === p.lane && Math.abs(dog.px - p.px) < 1.4 && p.miss > 0.3) c.jump = true;
+      return c;
+    }
+
+    G.update = dt => {
+      T += dt; pt -= dt;
+      // the blue lights
+      const fl = Math.floor(T * 5) % 2; red.intensity = fl ? 0 : 170; blue.intensity = fl ? 170 : 0; bar.material.color.setHex(fl ? 0x2a5bff : 0xff2a2a); el.cops.style.setProperty('--cop', fl ? '#2F6BFF' : '#FF2A2A');
+      if (phase === 'intro') { v = 0; if (pt <= 0) { phase = 'run'; ctx.banner('RUN!', '', 0.9); ctx.sfx('ding'); } }
+      else if (phase === 'run') {
+        tRun += dt; v = Math.min(15, 6 + tRun * 0.17) + Math.max(0, tRun - 75) * 0.5; camX += v * dt;
+        while (nextX < camX + 26) { spawn(); nextX += v * (Math.max(0.95, 2.1 - tRun * 0.022) + Math.random() * 0.55); }
+        while (obs.length && obs[0].x < camX - 14) { obs[0].mesh.visible = false; obs.shift(); }
+        dog.cool -= dt;
+        if (dog.on) {
+          dog.px += 6.8 * dt; dog.g.position.set(camX + dog.px, Math.abs(Math.sin(T * 14)) * 0.12, LANE_Z0 - dog.lane * LANE_GAP); dog.g.rotation.z = Math.sin(T * 14) * 0.12;
+          if (dog.px > 11) { dog.on = false; dog.g.visible = false; }
+        }
+        if ((chat -= dt) <= 0) { chat = 4.5; const alive = R.filter(p => !p.out), p = alive[Math.floor(Math.random() * alive.length)]; if (p) say(CHATTER[Math.floor(Math.random() * CHATTER.length)]({ n: alive.length, name: p.seat.name, spec: p.seat.spec })); }
+      } else if (phase === 'over') { v = Math.max(0, v - dt * 12); camX += v * dt; if (pt <= 0) { if (run >= RUNS) finish(); else startRun(); } }
+
+      for (const p of R) {
+        const st = p.ch.st, c = ctx.ctl(p.seat), bot = p.seat.bot ? botCtl(p) : null, air = st.y > 0.001;
+        if (p.out) {
+          p.px -= (v * 0.9 + 1) * dt; if (p.px < -13) p.ch.root.visible = false;
+          if (phase === 'run' && c.pressed(0) || (p.seat.bot && phase === 'run' && Math.random() < dt * 0.4)) {
+            const alive = R.filter(q => !q.out);
+            if (dog.cool <= 0 && !dog.on && alive.length) { const tgt = alive[Math.floor(Math.random() * alive.length)]; Object.assign(dog, { on: true, px: -10.5, lane: tgt.lane, hit: false, cool: 4.2, by: p.seat.name }); dog.g.visible = true; say(`K-9 UNIT RELEASED BY ${p.seat.name}. TARGET: ${tgt.seat.name}`); chat = 3; ctx.tone({ type: 'square', f0: 520, f1: 300, dur: 0.12, vol: 0.2 }); ctx.tone({ type: 'square', f0: 560, f1: 300, dur: 0.12, vol: 0.2, at: 0.18 }); }
+          }
+        } else if (phase === 'run') {
+          const sx = bot ? bot.x : c.x, sy = bot ? bot.y : c.y, jump = bot ? bot.jump : c.pressed(0);
+          if (p.stun > 0) { p.stun -= dt; p.px -= p.push * dt; st.move = 'tumble'; st.spin += dt * 13; if (p.stun <= 0) st.spin = 0; }
+          else {
+            p.px += (sx * 5.6 - 0.35) * dt; p.duck = !air && sy < -0.5;
+            if (jump && !air) { p.ch.jump(5.5); p.duck = false; ctx.tone({ type: 'sine', f0: 300, f1: 620, dur: 0.12, vol: 0.08 }); }
+            st.move = air ? 'air' : p.duck ? 'duck' : 'run'; st.rate = 9 + v * 0.55;
+          }
+          p.px = Math.min(FRONT, p.px);
+          const x = camX + p.px;
+          for (const o of obs) {
+            const K = KIND[o.kind]; if (o.hit.has(p) || Math.abs(x - o.x) > K.hw + 0.27) continue;
+            if (K.duck ? !(p.duck && !air) : st.y < K.clear) { o.hit.add(p); if (p.stun <= 0) knock(p, o.kind); }
+          }
+          if (dog.on && !dog.hit && dog.lane === p.lane && Math.abs(dog.px - p.px) < 0.55 && st.y < 0.35) { dog.hit = true; knock(p, 'dog'); say(`K-9 GOT A PIECE OF ${p.seat.name}`); chat = 3; }
+          if (p.px < COPS) bust(p);
+        } else if (phase === 'intro') { st.move = 'panic'; }
+        p.ch.root.position.set(camX + p.px, 0, p.z); p.ch.update(T, dt);
+      }
+      if (phase === 'run') { const left = R.filter(p => !p.out).length; if (left <= (n > 1 ? 1 : 0)) endRun(); }
+      // the street scrolls by in chunks
+      for (const g of chunks) if (g.position.x < camX - CH * 2.2) g.position.x += CH * chunks.length;
+      car.position.x = camX - 8.6 + Math.sin(T * 1.7) * 0.5; car.position.y = Math.abs(Math.sin(T * 9)) * 0.08; red.position.set(camX - 10.5, 3.4, -3); blue.position.copy(red.position);
+      cops.forEach(c => { c.ch.st.rate = 8 + v * 0.5; c.ch.st.move = v > 0.5 ? 'run' : 'stomp'; c.ch.root.position.set(camX + COPS - 0.9 + Math.sin(T * 1.3 + c.ph) * 0.3, 0, c.z); c.ch.update(T + c.ph, dt); });
+      sky.position.x = camX;
+      camera.position.set(camX + 0.6, 9, 13); camera.lookAt(camX + 0.6, 0.9, -1.9);
+      moon.position.set(camX + 7, 13, 9); moon.target.position.set(camX, 0, -2);
+      el.mph.firstChild.textContent = Math.round(v * 2.237);
+    };
+    G.dispose = () => { dead = true; for (const p of R) p.ch.dispose(); for (const c of cops) c.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); };
+    startRun();
+    return G;
+  },
+};

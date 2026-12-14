@@ -1,0 +1,194 @@
+// ---------- headless test: a whole night of AE. One TV, seven phones, the line-up, all three games, the drinks card ----------
+// The TV page hosts a room on a local PeerJS broker; seven phone pages (each its own browser profile) join from the
+// pad link, build their bodies and play. Usage: npm test (or node tests/ae.mjs after npm run build).
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { serve } from '../tools/serve.mjs';
+const require = createRequire(import.meta.url);
+let playwright; try { playwright = require('playwright'); } catch { playwright = await import('playwright'); }
+const { chromium, devices } = playwright;
+
+const PORT = 8097, PEER = 9002, CODE = 'AETST', NET = `nosplash=1&nofs=1&peerhost=127.0.0.1&peerport=${PEER}&turn=off`;
+const SLOW = Math.max(1, +process.env.TEST_SLOW || 1), NAMES = ['ANNA', 'BO', 'CAZ', 'DEX', 'EDIE', 'FINN', 'GUS'];
+mkdirSync('tests/out', { recursive: true });
+const peer = spawn(process.execPath, ['tools/peerserver.cjs'], { stdio: 'ignore', env: { ...process.env, PORT: String(PEER) } });
+const http = serve('dist', PORT);
+await new Promise(r => setTimeout(r, 800));
+
+const results = []; const ok = (name, pass, info = '') => { results.push(!!pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  (' + info + ')' : ''}`); };
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const errors = [];
+async function open(name, url, ctxOpts = {}, ctx = null) {
+  ctx = ctx || await browser.newContext({ viewport: { width: 1280, height: 720 }, ...ctxOpts });
+  await ctx.addInitScript(() => { if (!localStorage.getItem('nk-quality')) localStorage.setItem('nk-quality', 'low'); });
+  const page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
+  await page.goto(url, { timeout: 60000 * SLOW }); return page;
+}
+const waitFor = async (page, fn, arg, ms = 30000) => { try { await page.waitForFunction(fn, arg, { timeout: ms * SLOW, polling: 100 }); return true; } catch { return false; } };
+const tv$ = (fn, arg) => tv.evaluate(fn, arg);
+const tapOpt = (p, id) => p.locator(`.opts button[data-id="${id}"]`).click({ timeout: 8000 * SLOW });
+const draws = () => tv$(() => KIT.renderer.info.render.calls);
+let tv, phones = [];
+
+try {
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7`);
+  ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
+  ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
+  const link = await tv$(() => KIT.net.padLink());
+  ok('The QR code opens pad.html with the room code', /\/pad\.html\?room=AETST/.test(link), link);
+
+  // ----- seven phones scan the code -----
+  const phoneUrl = `http://127.0.0.1:${PORT}/pad.html?room=${CODE}&${NET}`;
+  // (one at a time, so phone 1 is seat 1: the first to sit down is the captain)
+  for (let i = 0; i < 7; i++) { phones.push(await open('phone' + (i + 1), phoneUrl, i % 2 ? devices['iPhone 13'] : devices['Pixel 7 landscape'])); await waitFor(tv, n => AE.seats.list.length === n, i + 1); }
+  ok('Seven phones sit down', await waitFor(tv, () => AE.seats.list.length === 7));
+  ok('Every phone gets the body builder', (await Promise.all(phones.map(p => waitFor(p, () => !!document.querySelector('.frow[data-r="head"]') && !!document.querySelector('[data-go]'))))).every(Boolean));
+  const eighth = await open('phone8', phoneUrl, devices['iPhone 13']);
+  ok('An eighth phone is told the house is full', await waitFor(eighth, () => /full house/i.test(document.getElementById('pjerr').textContent)));
+  await eighth.context().close();
+
+  // each phone types a name; phone 1 also changes its head and colour
+  for (let i = 0; i < 7; i++) await phones[i].locator('#fname').fill(NAMES[i]);
+  const before = await tv$(() => ({ ...AE.seats.list[0].spec }));
+  await phones[0].locator('.frow[data-r="head"] button[data-d="1"]').click(); await phones[0].locator('.fcols button[data-c="4"]').click();
+  ok('A name typed on the phone shows on the TV', await waitFor(tv, n => AE.seats.list.map(s => s.name).join() === n.join() && [...document.querySelectorAll('.ae-chip .nm')].some(e => e.textContent === 'ANNA'), NAMES));
+  ok('Changing head and colour on the phone rebuilds the body on the TV', await waitFor(tv, b => { const s = AE.seats.list[0]; return s.spec.head === (b.head + 1) % 12 && s.spec.color === 4 && s.ch && s.ch.spec.head === s.spec.head; }, before));
+  await phones[2].locator('[data-rand]').click();
+  await phones[0].screenshot({ path: 'tests/out/phone-maker-landscape.png' }); await phones[1].screenshot({ path: 'tests/out/phone-maker-portrait.png' });
+  for (const p of phones) await p.locator('[data-go]').click();
+  ok('READY on every phone readies every seat', await waitFor(tv, () => AE.seats.list.every(s => s.ready)));
+  ok('The TV says who starts the night', await waitFor(tv, () => /ANNA/.test(document.getElementById('ae-who').textContent)));
+  await tv.waitForTimeout(600); await tv.screenshot({ path: 'tests/out/tv-lineup.png' });
+  ok('Only the captain gets START', await waitFor(phones[0], () => !!document.querySelector('.opts button[data-id="start"]')) && !(await phones[1].locator('.opts button[data-id="start"]').count()));
+  ok('The line-up draws in under 150 draw calls', (await draws()) < 150, await draws());
+
+  // a phone that drops and scans again gets its own seat back
+  const ctx3 = phones[3].context(); await phones[3].close();
+  ok('A phone that drops is marked asleep, and keeps its seat', await waitFor(tv, () => AE.seats.list.length === 7 && AE.seats.list[3].on === false));
+  phones[3] = await open('phone4', phoneUrl, {}, ctx3);
+  ok('The same phone joining again gets its seat and its body back', await waitFor(tv, () => AE.seats.list.length === 7 && AE.seats.list[3].on && AE.seats.list[3].name === 'DEX' && AE.seats.list[3].ready));
+
+  // ----- the menu -----
+  await tapOpt(phones[0], 'start');
+  ok('START opens the game menu, and the captain picks first', await waitFor(tv, () => AE.state === 'menu' && AE.picker && AE.picker.name === 'ANNA'));
+  ok('The picker\'s phone lists the three games', await waitFor(phones[0], () => ['bluelights', 'will', 'redone'].every(id => document.querySelector(`.opts button[data-id="${id}"]`))));
+  ok('Everyone else is told who is picking', await waitFor(phones[4], () => /ANNA is picking/i.test(document.getElementById('scr').textContent)));
+  await tapOpt(phones[0], '_drinks'); const dry = await waitFor(tv, () => AE.drinksOn === false && !document.getElementById('ae-dry').classList.contains('hide'));
+  await waitFor(phones[0], () => /DRINKS: OFF/.test(document.getElementById('scr').textContent)); await tapOpt(phones[0], '_drinks');
+  ok('The no-drinks switch turns drinks off and on again', dry && await waitFor(tv, () => AE.drinksOn === true));
+  await tv.screenshot({ path: 'tests/out/tv-menu.png' }); await phones[0].screenshot({ path: 'tests/out/phone-menu.png' });
+
+  // ================= BLUE LIGHTS =================
+  await tapOpt(phones[0], 'bluelights');
+  ok('Picking a game shows its story card', await waitFor(tv, () => AE.state === 'story' && document.getElementById('ae-title').textContent === 'BLUE LIGHTS'));
+  await tv.screenshot({ path: 'tests/out/tv-story.png' }); await tapOpt(phones[0], 'go');
+  ok('BLUE LIGHTS starts with all seven running', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'bluelights' && AE.game.R.length === 7 && AE.game.phase === 'run'));
+  ok('Every phone gets a stick and a JUMP button', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && /JUMP/.test(document.querySelector('.bigb').textContent))))).every(Boolean));
+  // phone 2 pushes ahead: hold the stick right
+  const px0 = await tv$(() => AE.game.R[1].px), z = await phones[1].locator('#zl').boundingBox(), cx = z.x + z.width / 2, cy = z.y + z.height / 2;
+  await phones[1].mouse.move(cx, cy); await phones[1].mouse.down(); await phones[1].mouse.move(cx + 60, cy, { steps: 4 });
+  ok('Holding the stick right pushes that runner ahead', await waitFor(tv, a => AE.game.R[1].px > a + 3.5, px0));
+  await phones[1].mouse.up();
+  // phone 3 jumps
+  await tv$(() => { window.__air = 0; const p = AE.game.R[2]; const t = setInterval(() => { if (!AE.game || AE.game.def.id !== 'bluelights') return clearInterval(t); window.__air = Math.max(window.__air, p.ch.st.y); }, 16); });
+  await phones[2].locator('.bigb').dispatchEvent('pointerdown', { pointerId: 5, pointerType: 'touch', bubbles: true }); await phones[2].locator('.bigb').dispatchEvent('pointerup', { pointerId: 5, pointerType: 'touch', bubbles: true });
+  ok('A quick tap on JUMP jumps', await waitFor(tv, () => window.__air > 0.3), await tv$(() => window.__air.toFixed(2)));
+  ok('The chase gets faster as it goes', await waitFor(tv, () => AE.game.speed > 6.6));
+  ok('Fences and hedges come at the runners', await waitFor(tv, () => AE.game.obs.length > 0));
+  ok('Nobody jumping means somebody gets busted', await waitFor(tv, () => AE.game.R.some(p => p.out), null, 60000));
+  const bustedI = await tv$(() => AE.game.R.findIndex(p => p.out));
+  ok('A busted player\'s phone turns into the dog button', await waitFor(phones[bustedI], () => /SIC/.test(document.getElementById('scr').textContent)));
+  await tv.screenshot({ path: 'tests/out/tv-bluelights.png' }); await phones[1].screenshot({ path: 'tests/out/phone-stick.png' });
+  ok('BLUE LIGHTS draws in under 200 draw calls', (await draws()) < 200, await draws());
+  await tv$(() => { AE.game.dog.cool = 0; });
+  // the run may already be over by now (then the phone has moved on to the drinks card)
+  try { const b = phones[bustedI].locator('.bigb'); await b.dispatchEvent('pointerdown', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); await b.dispatchEvent('pointerup', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); } catch { }
+  ok('The dog button sends the police dog after a runner', await waitFor(tv, () => AE.game && AE.game.dog && AE.game.dog.on) || await tv$(() => AE.state !== 'game' || AE.game.R.filter(p => !p.out).length < 2));
+  // let the run end by itself: with nobody jumping, the last one standing wins
+  ok('The run ends when one runner is left, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 90000));
+  const c1 = await tv$(() => ({ rows: AE.card.rows.map(r => ({ ...r })), names: AE.seats.list.map(s => s.name), phase: AE.card.phase }));
+  const giver = c1.rows.findIndex(r => r.give > 0), takers = c1.rows.filter(r => r.take > 0).length;
+  ok('Whoever got away hands out 2, everyone busted drinks 1', giver >= 0 && c1.rows[giver].give === 2 && takers === 6 && c1.rows.every((r, i) => i === giver || r.take === 1), JSON.stringify(c1.rows.map(r => [r.take, r.give])));
+  ok('The winner\'s phone lists the six friends to hand sips to', await waitFor(phones[giver], () => document.querySelectorAll('.opts button[data-id^="to:"]').length === 6 && /Hand out 2 sips/i.test(document.getElementById('scr').textContent)));
+  const victim = (giver + 1) % 7; let sips = 0; const cardSips = () => tv$(() => AE.card.rows.reduce((a, r) => a + r.take + r.got, 0));
+  await phones[giver].locator('.opts button').nth(victim > giver ? victim - 1 : victim).click();
+  ok('After one sip the phone asks for the other one', await waitFor(phones[giver], () => /Hand out 1 sip/i.test(document.getElementById('scr').textContent)));
+  await phones[giver].locator('.opts button').nth(victim > giver ? victim - 1 : victim).click();
+  ok('Two taps on one friend: that friend drinks 3 and is the thirstiest', await waitFor(tv, v => AE.card.phase === 'tally' && AE.seats.list[v].sips === 3 && AE.picker === AE.seats.list[v], victim));
+  ok('The TV shows the sips over their heads', await waitFor(tv, () => [...document.querySelectorAll('.ae-chip.dr .big.take')].some(e => /DRINKS 3/.test(e.textContent))));
+  sips += await cardSips(); await tv.waitForTimeout(700); await tv.screenshot({ path: 'tests/out/tv-drinks.png' });
+  ok('The thirstiest player gets NEXT GAME on their phone', await waitFor(phones[victim], () => !!document.querySelector('.opts button[data-id="next"]')));
+  await tapOpt(phones[victim], 'next');
+  ok('NEXT goes back to the menu, and the thirstiest picks', await waitFor(tv, v => AE.state === 'menu' && AE.picker === AE.seats.list[v], victim));
+
+  // ================= THE WILL =================
+  await tapOpt(phones[victim], 'will'); await waitFor(tv, () => AE.state === 'story'); await waitFor(phones[victim], () => !!document.querySelector('.opts button[data-id="go"]')); await tapOpt(phones[victim], 'go');
+  ok('THE WILL starts with the whole family in the room', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'will' && AE.game.F.length === 7 && AE.game.phase === 'play'));
+  ok('The picture goes black and white', /grayscale/.test(await tv$(() => document.getElementById('cv').style.filter)));
+  // phone 1 walks to the will: hold the stick toward it
+  const dir = await tv$(() => { const f = AE.game.F[0], w = AE.game.will, d = Math.hypot(w.x - f.x, w.z - f.z); return [(w.x - f.x) / d, (w.z - f.z) / d]; });
+  const zb = await phones[0].locator('#zl').boundingBox(), bx = zb.x + zb.width / 2, by = zb.y + zb.height / 2;
+  await phones[0].mouse.move(bx, by); await phones[0].mouse.down(); await phones[0].mouse.move(bx + dir[0] * 60, by + dir[1] * 60, { steps: 4 });
+  const got = await waitFor(tv, () => AE.game.will.holder === AE.game.F[0], null, 20000); await phones[0].mouse.up();
+  ok('Walking into the will picks it up', got);
+  await tv$(() => { window.__holds = []; const t = setInterval(() => { if (!AE.game || AE.game.def.id !== 'will') return clearInterval(t); window.__holds = AE.game.F.map(f => f.hold); }, 50); });
+  ok('The holder\'s phone says so', await waitFor(phones[0], () => /HAVE THE WILL/i.test(document.getElementById('pmsg').textContent)));
+  ok('Holding the will runs up the ledger', await waitFor(tv, () => AE.game.F[0].hold > 0.8 && /^[1-9]/.test(document.querySelector('.hud-will .ledger div em').textContent)));
+  // phone 2 is put on a prop, then next to the holder, and swings
+  await tv$(() => { const f = AE.game.F[1], p = AE.game.props.find(p => !p.by && p.away <= 0); f.x = p.x; f.z = p.z; });
+  ok('Walking into a prop picks it up', await waitFor(tv, () => !!AE.game.F[1].prop));
+  await tv$(() => { const a = AE.game.F[1], h = AE.game.F[0]; a.x = h.x - 1.0; a.z = h.z; a.face = Math.PI / 2; a.vx = a.vz = 0; h.inv = 0; });
+  await phones[1].locator('.bigb').dispatchEvent('pointerdown', { pointerId: 7, pointerType: 'touch', bubbles: true }); await phones[1].locator('.bigb').dispatchEvent('pointerup', { pointerId: 7, pointerType: 'touch', bubbles: true });
+  ok('A prop to the head sits the holder down and the will flies', await waitFor(tv, () => AE.game.F[0].stun > 0 && AE.game.will.holder !== AE.game.F[0]));
+  await tv.screenshot({ path: 'tests/out/tv-will.png' });
+  ok('THE WILL draws in under 200 draw calls', (await draws()) < 200, await draws());
+  ok('Time runs out and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 50000));
+  const w = await tv$(() => ({ holds: window.__holds, rows: AE.card.rows.map(r => [r.take, r.give, !!r.win]) })), top = Math.max(...w.holds), low = Math.min(...w.holds);
+  const lows = w.holds.filter(h => h === low).length;
+  ok('The longest hold hands out 2; the shortest drinks 2, or 1 each on a tie', w.rows.every((r, i) => (r[1] === 2) === (w.holds[i] === top) && r[2] === (w.holds[i] === top) && r[0] === (w.holds[i] === low ? (lows === 1 ? 2 : 1) : 0)), JSON.stringify(w.rows.map((r, i) => [w.holds[i].toFixed(1), r[0], r[1]])));
+  ok('The picture is back in colour for the drinks card', (await tv$(() => document.getElementById('cv').style.filter)) === '');
+  await waitFor(tv, () => AE.card.phase === 'tally', null, 12000); // nobody hands the sips out: time runs out and they land at random
+  ok('Sips nobody handed out land on friends at random', await tv$(() => AE.card.rows.reduce((a, r) => a + r.got, 0) === AE.card.rows.reduce((a, r) => a + r.give, 0) && AE.card.rows.every(r => r.left === 0)));
+  sips += await cardSips();
+  const picker2 = await tv$(() => AE.seats.list.indexOf(AE.picker)); await tapOpt(phones[picker2], 'next'); await waitFor(tv, () => AE.state === 'menu');
+
+  // ================= CUT THE RED ONE =================
+  await tapOpt(phones[picker2], 'redone'); await waitFor(tv, () => AE.state === 'story'); await waitFor(phones[picker2], () => !!document.querySelector('.opts button[data-id="go"]')); await tapOpt(phones[picker2], 'go');
+  ok('CUT THE RED ONE starts with a bomb and a cutter', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'redone' && AE.game.phase === 'live' && AE.game.stage));
+  const b1 = await tv$(() => ({ cutter: AE.seats.list.indexOf(AE.game.cutter.seat), safe: AE.game.stage.safe, live: AE.game.live.slice(), scraps: AE.game.stage.scraps.map(s => s.text), wires: AE.game.bomb.wires.length }));
+  ok('The cutter\'s phone has one button per wire and no manual', await waitFor(phones[b1.cutter], n => document.querySelectorAll('.opts button[data-id^="w"]').length === n && !document.querySelector('.page'), b1.wires));
+  const pages = (await Promise.all(phones.map((p, i) => i === b1.cutter ? [] : p.evaluate(() => [...document.querySelectorAll('.page')].map(e => e.textContent.replace(/^SCRAP \d+/, ''))))));
+  ok('Every reader holds a scrap, and together they hold the whole manual', pages.every((pg, i) => i === b1.cutter || pg.length >= 1) && pages.flat().sort().join('|') === b1.scraps.slice().sort().join('|'), `${pages.flat().length} scraps for 6 readers`);
+  await phones[(b1.cutter + 1) % 7].screenshot({ path: 'tests/out/phone-scrap.png' });
+  const reader = (b1.cutter + 1) % 7;
+  ok('A reader cannot cut: their phone has no wires', (await phones[reader].locator('.opts button').count()) === 0);
+  await tapOpt(phones[b1.cutter], 'w' + b1.safe);
+  ok('One tap only aims the cutters', await waitFor(tv, s => AE.game.aim === s && AE.game.phase === 'live', b1.safe));
+  await phones[b1.cutter].screenshot({ path: 'tests/out/phone-cutter.png' }); await tv.screenshot({ path: 'tests/out/tv-redone.png' });
+  ok('CUT THE RED ONE draws in under 200 draw calls', (await draws()) < 200, await draws());
+  await waitFor(phones[b1.cutter], () => /AGAIN/i.test(document.getElementById('scr').textContent)); await tapOpt(phones[b1.cutter], 'w' + b1.safe);
+  ok('The second tap cuts, and the right wire defuses bomb 1', await waitFor(tv, () => AE.game.phase === 'safe' || AE.game.bombNo === 2));
+  ok('Bomb 2 has a new cutter and needs two cuts', await waitFor(tv, c => AE.game.bombNo === 2 && AE.game.phase === 'live' && AE.seats.list.indexOf(AE.game.cutter.seat) === (c + 1) % 7 && document.querySelectorAll('.hud-redone .dots i').length === 2, b1.cutter, 20000));
+  const b2 = await tv$(() => ({ cutter: AE.seats.list.indexOf(AE.game.cutter.seat), safe: AE.game.stage.safe, live: AE.game.live.slice(), kinds: AE.game.stage.scraps.map(s => s.kind) }));
+  ok('From bomb 2 the true rule is split over two scraps', b2.kinds.includes('pointer') && b2.kinds.filter(k => k === 'marked').length >= 2, b2.kinds.join());
+  await waitFor(phones[b2.cutter], n => document.querySelectorAll('.opts button[data-id^="w"]').length === n, b2.live.length);
+  await tapOpt(phones[b2.cutter], 'w' + b2.safe); await waitFor(tv, s => AE.game.aim === s, b2.safe); await waitFor(phones[b2.cutter], () => /AGAIN/i.test(document.getElementById('scr').textContent)); await tapOpt(phones[b2.cutter], 'w' + b2.safe);
+  ok('A right cut on bomb 2 brings new scraps and one wire fewer', await waitFor(tv, o => AE.game.phase === 'live' && AE.game.live.length === o.live.length - 1 && !AE.game.live.includes(o.safe) && document.querySelectorAll('.hud-redone .dots i.ok').length === 1, b2));
+  const wrong = await tv$(() => AE.game.live.find(i => i !== AE.game.stage.safe));
+  await waitFor(phones[b2.cutter], n => document.querySelectorAll('.opts button[data-id^="w"]').length === n, b2.live.length - 1);
+  await tapOpt(phones[b2.cutter], 'w' + wrong); await waitFor(tv, s => AE.game.aim === s, wrong); await waitFor(phones[b2.cutter], () => /AGAIN/i.test(document.getElementById('scr').textContent)); await tapOpt(phones[b2.cutter], 'w' + wrong);
+  ok('The wrong wire: BANG', await waitFor(tv, () => AE.game && AE.game.phase === 'boom'));
+  await tv.waitForTimeout(250); await tv.screenshot({ path: 'tests/out/tv-bang.png' });
+  ok('After the last bomb the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 20000));
+  const c3 = await tv$(() => AE.card.rows.map(r => [r.take, r.give]));
+  ok('The one who defused hands out 1; the one who blew it drinks 2, everyone else 1', c3[b1.cutter][1] === 1 && c3[b2.cutter][0] === 2 && c3.every((r, i) => i === b2.cutter || r[0] === 1), JSON.stringify(c3));
+  await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
+  sips += await cardSips(); const sums = await tv$(() => AE.seats.list.map(s => s.sips));
+  ok('The sip sheet adds up across the night', sums.reduce((a, b) => a + b, 0) === sips && sips > 15, `${sums.join()} = ${sips}`);
+  ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+} catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
+finally { await browser.close(); http.close(); peer.kill(); }
+const pass = results.filter(Boolean).length;
+console.log(`\n${pass}/${results.length} AE checks passed`);
+process.exit(pass === results.length ? 0 : 1);

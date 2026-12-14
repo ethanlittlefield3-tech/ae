@@ -1,0 +1,89 @@
+// Rules that need no browser: the bomb manual of CUT THE RED ONE and the drinks card. Run with: node --test tests/logic.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { rng } from '../src/ae/rng.js';
+import { makeBomb, makeStage, solve, deal, evalCond, resolve, scrapText, COLORS } from '../src/ae/games/redone-logic.js';
+import { openCard, give, finish, totals, nextPicker } from '../src/ae/drinks.js';
+
+test('a bomb has the wires, serial, light, batteries and sticker the manual talks about', () => {
+  for (let s = 1; s <= 200; s++) {
+    const b = makeBomb(4 + s % 3, rng(s));
+    assert.equal(b.wires.length, 4 + s % 3);
+    assert.ok(b.wires.every(w => COLORS.some(c => c.id === w)));
+    assert.ok(new Set(b.wires).size >= 3, 'at least three colours of wire, so the bomb is never four of the same');
+    assert.match(b.serial, /^[A-Z][0-9][A-Z][0-9]$/);
+    assert.ok(b.batteries >= 1 && b.batteries <= 3);
+    assert.ok(b.light && b.sticker);
+  }
+});
+
+test('every stage of the manual names exactly one wire, and it is the safe one', () => {
+  let n = 0;
+  for (let s = 1; s <= 400; s++) for (let level = 0; level <= 2; level++) for (let k = 3; k <= 6; k++) {
+    const r = rng(s * 31 + level * 7 + k), b = makeBomb(4 + (s + level) % 3, r);
+    let live = b.wires.map((_, i) => i);
+    for (let cut = 0; cut < 3 && live.length > 2; cut++) {
+      const st = makeStage(b, live, { scraps: k, level, rnd: r });
+      assert.ok(live.includes(st.safe), 'the safe wire is still in one piece');
+      assert.ok(st.scraps.length >= k && st.scraps.length <= k + 1, `asked for ${k} scraps, got ${st.scraps.length}`);
+      const named = solve(st, b, live);
+      assert.deepEqual(named, [st.safe], `seed ${s} level ${level} k ${k} cut ${cut}: the scraps name ${named}, the safe wire is ${st.safe}`);
+      for (const sc of st.scraps) assert.ok(scrapText(sc).length > 12);
+      live = live.filter(i => i !== st.safe); n++;
+    }
+  }
+  assert.ok(n > 3000);
+});
+
+test('level 1 and up splits the true rule over two scraps, so two readers have to talk', () => {
+  const r = rng(5), b = makeBomb(5, r), st = makeStage(b, [0, 1, 2, 3, 4], { scraps: 5, level: 1, rnd: r });
+  const ptr = st.scraps.filter(s => s.kind === 'pointer'), marked = st.scraps.filter(s => s.kind === 'marked');
+  assert.ok(ptr.length >= 1 && marked.length >= 2);
+  assert.ok(ptr.some(p => evalCond(p.cond, b, [0, 1, 2, 3, 4]) && marked.some(m => m.mark === p.mark)));
+});
+
+test('a wire description that fits no wire, or two wires, names nothing', () => {
+  const view = ['red', 'blue', 'red', 'green'];
+  assert.equal(resolve({ k: 'only', c: 'red' }, view), -1);
+  assert.equal(resolve({ k: 'only', c: 'blue' }, view), 1);
+  assert.equal(resolve({ k: 'firstOf', c: 'red' }, view), 0);
+  assert.equal(resolve({ k: 'lastOf', c: 'red' }, view), 2);
+  assert.equal(resolve({ k: 'rightOf', c: 'blue' }, view), 2);
+  assert.equal(resolve({ k: 'leftOf', c: 'blue' }, view), 0);
+  assert.equal(resolve({ k: 'rightOf', c: 'green' }, view), -1);
+  assert.equal(resolve({ k: 'nth', n: 2, from: 'right' }, view), 2);
+  assert.equal(resolve({ k: 'middle' }, view), -1);
+  assert.equal(resolve({ k: 'middle' }, ['red', 'blue', 'red']), 1);
+});
+
+test('the scraps are dealt so every reader holds one, and no scrap is lost', () => {
+  for (let readers = 1; readers <= 6; readers++) for (let k = 3; k <= 7; k++) {
+    const hands = deal(Array.from({ length: k }, (_, i) => ({ i })), readers, rng(readers * 10 + k));
+    assert.equal(hands.length, readers);
+    assert.equal(hands.flat().length, k);
+    if (k >= readers) assert.ok(hands.every(h => h.length >= 1));
+  }
+});
+
+test('the drinks card: sips taken, sips handed out, and a giver never drinks their own', () => {
+  const rows = openCard([{ id: 'a', take: 2, note: 'Busted twice' }, { id: 'b', give: 2, note: 'Got away' }], ['a', 'b', 'c']);
+  assert.equal(rows.length, 3);
+  assert.equal(give(rows, 'b', 'b'), false);
+  assert.equal(give(rows, 'a', 'c'), false, 'a has nothing to hand out');
+  assert.equal(give(rows, 'b', 'c'), true);
+  finish(rows, rng(3));
+  const t = Object.fromEntries(totals(rows).map(r => [r.id, r.sips]));
+  assert.equal(t.a + t.c, 4); assert.equal(t.b, 0);
+  assert.ok(rows.every(r => r.left === 0));
+});
+
+test('a lone player has nobody to hand sips to, so none are handed out', () => {
+  const rows = openCard([{ id: 'a', give: 3 }], ['a']); finish(rows, rng(1));
+  assert.equal(totals(rows)[0].sips, 0);
+});
+
+test('the biggest drinker picks the next game; the first seat picks when nobody has drunk or on a tie', () => {
+  assert.equal(nextPicker([{ uid: 'a', sips: 0, idx: 0 }, { uid: 'b', sips: 0, idx: 1 }]), 'a');
+  assert.equal(nextPicker([{ uid: 'a', sips: 1, idx: 0 }, { uid: 'b', sips: 4, idx: 1 }, { uid: 'c', sips: 4, idx: 2 }]), 'b');
+  assert.equal(nextPicker([]), null);
+});

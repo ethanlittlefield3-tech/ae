@@ -1,11 +1,13 @@
-# Nunchuck Kit
+# AE
 
-Starter template for Nunchuck Studios browser games (up to 7 friends, PC + Xbox controller + phone). Read README.md first, then docs/DECISIONS.md before changing a library.
+A Nunchuck Studios party pack made from the nunchuck-kit template: TV hosts and shows the game, up to 7 phones are the controllers. Read README.md first.
 
-- `src/kit/` is the shared kit; `src/game.js` is the game. Games made from the template change `src/kit/config.js` and replace `src/game.js`; fixes to the kit go back to this repo.
+- `src/kit/` is the shared kit; fixes to it also go back to the nunchuck-kit repo. The shell is `src/game.js`, AE code is in `src/ae/`, each mini game is `src/ae/games/<id>.js`.
 - Use `three/addons/...` imports (three r187 is ES modules only). Build with `npm run build`; never commit `dist/`.
-- Every gameplay path must work with keyboard+mouse, a standard gamepad and touch. Add each new action to the game's ACTIONS with `keys`, `pad` and `touch`.
-- Host-authoritative: only the host simulates shared things; players move their own character locally.
-- Run `npm test` (headless room of 7) before pushing changes to `src/kit/`. Headless Chromium uses SwiftShader, so judge speed by draw calls, not fps.
+- Host-authoritative: the TV runs every game; phones only send sticks, buttons and picks, and show the screen the TV sends them.
+- Every game must also work with bots and the keyboard seat (`?bots=N`, `K` on the TV), so it can be tested without phones.
+- Keep it smooth: judge speed by draw calls (headless Chromium uses SwiftShader). Characters are baked; aim under 150 draw calls per game.
+- Titles and menus use Oxanium, ember #FF6A2B on dark green #0E1512. Each game gets its own HUD look.
+- Run `npm test` (TV + 7 phones) before pushing. Pushes go straight to main (the owner said yes); each push deploys to GitHub Pages when the test passes.
 - Assets: CC0 or listed in assets/LICENSES.md, in the same commit.
 - No personal information in files or commits.

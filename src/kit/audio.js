@@ -4,12 +4,14 @@
 import { CONFIG } from './config.js';
 const A = { ctx: null, master: null, vol: 0.8, buf: new Map() };
 function ctx() {
+  if (!live) return null;
   if (!A.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; A.ctx = new C(); A.master = A.ctx.createGain(); A.master.gain.value = A.vol; A.master.connect(A.ctx.destination); }
   if (A.ctx.state === 'suspended') A.ctx.resume(); return A.ctx;
 }
 // sounds wait for the first gesture before decoding, so the page never makes an audio context the browser refuses
 let unlock; const unlocked = new Promise(r => unlock = r);
-for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { ctx(); unlock(); }, { once: true });
+let live = false; // true once the page has been touched: before that a browser refuses an audio context, so nothing asks for one
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { live = true; ctx(); unlock(); }, { once: true });
 export function setVolume(v) { A.vol = v; if (A.master) A.master.gain.value = v; }
 // a Kenney interface sound from the library: await libSound('click', 'kenney-interface/click_001.ogg')
 export const libSound = (name, path) => loadSound(name, CONFIG.library + 'audio/' + path);
@@ -30,3 +32,32 @@ export function sfx(name, gain = 1, rate = 1) {
     g.gain.setValueAtTime(vol * gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(A.master); o.start(t); o.stop(t + dur + 0.02);
   }
 }
+
+// ---------- music: one looping track at a time, with a short fade between tracks ----------
+//   music('assets/library/audio/music/menu.ogg', 0.5) · music(null) stops it. A track loads once and is kept.
+const MUS = { url: null, node: null, gain: null, cache: new Map(), want: null };
+export async function music(url, vol = 0.5) {
+  MUS.want = url; if (url === MUS.url) { if (MUS.gain) MUS.gain.gain.value = vol; return; }
+  const stop = () => { const c = A.ctx; if (MUS.node && c) { const g = MUS.gain, n = MUS.node; g.gain.setTargetAtTime(0, c.currentTime, 0.15); setTimeout(() => { try { n.stop(); } catch (e) { } }, 700); } MUS.node = MUS.gain = null; MUS.url = null; };
+  if (!url) { stop(); return; }
+  try {
+    if (!MUS.cache.has(url)) MUS.cache.set(url, fetch(url).then(r => r.arrayBuffer()));
+    const raw = await MUS.cache.get(url); await unlocked; const c = ctx(); if (!c) return;
+    let buf = MUS.cache.get(url + '#buf'); if (!buf) { buf = await c.decodeAudioData(raw.slice(0)); MUS.cache.set(url + '#buf', buf); }
+    if (MUS.want !== url) return; stop();
+    const n = c.createBufferSource(), g = c.createGain(); n.buffer = buf; n.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(vol, c.currentTime, 0.3); n.connect(g).connect(A.master); n.start();
+    MUS.node = n; MUS.gain = g; MUS.url = url;
+  } catch (e) { console.warn('[audio] music', url, e); }
+}
+// a tone or a burst of noise made on the spot: tone({ type: 'square', f0: 700, f1: 500, dur: 0.3, vol: 0.2 }) · noise({ dur: 0.2, vol: 0.3, f: 800 })
+export function tone({ type = 'sine', f0 = 440, f1 = f0, dur = 0.2, vol = 0.2, at = 0 } = {}) {
+  const c = ctx(); if (!c || !A.vol) return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(A.master); o.start(t); o.stop(t + dur + 0.02);
+}
+export function noise({ dur = 0.2, vol = 0.3, f = 1200, at = 0 } = {}) {
+  const c = ctx(); if (!c || !A.vol) return; const t = c.currentTime + at, n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f; s.buffer = b; g.gain.value = vol; s.connect(lp).connect(g).connect(A.master); s.start(t);
+}
+export const hasSound = name => A.buf.has(name);

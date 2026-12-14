@@ -2,9 +2,10 @@
 export const QS = new URLSearchParams(location.search);
 
 export const CONFIG = {
-  title: 'KIT PLAYGROUND',       // shown under the studio splash and on the lobby
-  gameId: 'nk-playground',       // unique per game: room ids are "<gameId>-<code>" on the PeerJS broker
-  maxPlayers: 7,                 // the studio's target: up to 7 friends, the host included
+  title: 'AE',                    // shown under the studio splash and on the lobby
+  gameId: 'nk-ae',               // unique per game: room ids are "<gameId>-<code>" on the PeerJS broker
+  maxPlayers: 8,                 // AE: the TV hosts and does not play, so 7 phones + the TV
+  fullText: 'Full house. Seven phones are already in.', // what a phone is told when the room has no seat left
   joinMidGame: true,             // false: the room locks when the host presses Start
   couch: true,                   // phones as controllers: the host's room shows a QR code that opens pad.html (see kit/couch.js)
   tickRate: 20,                  // host snapshots a second (20 is plenty with interpolation)
