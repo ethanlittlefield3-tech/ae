@@ -104,7 +104,7 @@ try {
   await tv$(() => { if (AE.game && AE.game.dog) AE.game.dog.cool = 0; });
   // the run may already be over by now (then the phone has moved on to the drinks card)
   try { const b = phones[bustedI].locator('.bigb'); await b.dispatchEvent('pointerdown', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); await b.dispatchEvent('pointerup', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); } catch { }
-  ok('The dog button sends the police dog after a runner', await waitFor(tv, () => AE.game && AE.game.dog && AE.game.dog.on) || await tv$(() => AE.state !== 'game' || AE.game.R.filter(p => !p.out).length < 2));
+  ok('The dog button sends the police dog after a runner', await waitFor(tv, () => AE.state !== 'game' || !AE.game || (AE.game.dog && AE.game.dog.on) || AE.game.R.filter(p => !p.out).length < 2));
   // let the run end by itself: with nobody jumping, the last one standing wins
   ok('The run ends when one runner is left, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 90000));
   const c1 = await tv$(() => ({ rows: AE.card.rows.map(r => ({ ...r })), names: AE.seats.list.map(s => s.name), phase: AE.card.phase }));
