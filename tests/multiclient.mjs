@@ -20,16 +20,18 @@ await new Promise(r => setTimeout(r, 800));
 
 const results = []; const ok = (name, pass, info = '') => { results.push({ name, pass }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${info ? '  (' + info + ')' : ''}`); };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+// CI runners draw slower than a desktop: TEST_SLOW=3 gives every wait three times as long
+const SLOW = Math.max(1, +process.env.TEST_SLOW || 1);
 const errors = [];
 async function open(name, url, ctxOpts = {}, init) {
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, ...ctxOpts });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
-  await page.goto(url); return page;
+  await page.goto(url, { timeout: 60000 * SLOW });
+  try { await page.waitForFunction(() => window.KIT && KIT.net, null, { timeout: 30000 * SLOW }); } catch { } // let each page finish loading before the next opens
+  return page;
 }
 const kit = (page, fn, arg) => page.evaluate(fn, arg);
-// CI runners draw slower than a desktop: TEST_SLOW=3 gives every wait three times as long
-const SLOW = Math.max(1, +process.env.TEST_SLOW || 1);
 const waitFor = async (page, fn, arg, ms = 20000) => { try { await page.waitForFunction(fn, arg, { timeout: ms * SLOW, polling: 200 }); return true; } catch { return false; } };
 
 try {
