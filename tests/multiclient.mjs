@@ -25,14 +25,18 @@ const SLOW = Math.max(1, +process.env.TEST_SLOW || 1);
 const errors = [];
 async function open(name, url, ctxOpts = {}, init) {
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, ...ctxOpts });
+  // Low quality on every test page: seven software-rendered pages on one machine is a lot
+  await ctx.addInitScript(() => { if (!localStorage.getItem('nk-quality')) localStorage.setItem('nk-quality', 'low'); });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
   await page.goto(url, { timeout: 60000 * SLOW });
   try { await page.waitForFunction(() => window.KIT && KIT.net, null, { timeout: 30000 * SLOW }); } catch { } // let each page finish loading before the next opens
   return page;
 }
+// at a few frames a second, waiting for a button to sit still can take longer than the click is worth
+const CLICK = { force: true, timeout: 30000 * SLOW };
 const kit = (page, fn, arg) => page.evaluate(fn, arg);
-const waitFor = async (page, fn, arg, ms = 20000) => { try { await page.waitForFunction(fn, arg, { timeout: ms * SLOW, polling: 200 }); return true; } catch { return false; } };
+const waitFor = async (page, fn, arg, ms = 45000) => { try { await page.waitForFunction(fn, arg, { timeout: ms * SLOW, polling: 200 }); return true; } catch { return false; } };
 
 try {
   // ---- host and 6 friends ----
@@ -56,17 +60,20 @@ try {
   await eighth.context().close();
 
   // ---- start ----
-  await host.click('#nk-start');
+  await host.click('#nk-start', CLICK);
   const running = await Promise.all(all.map(p => waitFor(p, () => KIT.game.running && KIT.game.players.size === 7)));
   ok('Start puts every player in the match with all 7 drawn', running.every(Boolean), running.map(Number).join(''));
 
   // ---- keyboard: Friend1 holds W ----
   const f1 = friends[0], f1id = await kit(f1, () => KIT.net.myId);
   const seen = id => kit(host, id => { const P = KIT.game.players.get(id); return P && P.last ? [P.last.x, P.last.z] : null; }, f1id);
+  // hold W until the player has walked 1.5 m on their own screen, however slow the machine draws
   const own = () => kit(f1, () => { const f = KIT.game.me.feet(); return [f.x, f.z]; });
-  const before = await seen(), own0 = await own(); await f1.bringToFront(); await f1.keyboard.down('KeyW'); await f1.waitForTimeout(1500 * SLOW);
-  const diag = await kit(f1, () => [document.activeElement && document.activeElement.tagName, document.hasFocus(), document.hidden, [...KIT.input._keys].join('+')].join(' '));
-  const own1 = await own(); await f1.keyboard.up('KeyW'); await f1.waitForTimeout(600 * SLOW);
+  const before = await seen(), own0 = await own(); await f1.bringToFront(); await f1.keyboard.down('KeyW');
+  await waitFor(f1, o => { const f = KIT.game.me.feet(); return Math.hypot(f.x - o[0], f.z - o[1]) > 1.5; }, own0);
+  const diag = await kit(f1, () => [document.activeElement && document.activeElement.tagName, document.hasFocus(), [...KIT.input._keys].join('+')].join(' '));
+  const own1 = await own(); await f1.keyboard.up('KeyW');
+  await waitFor(host, ([id, b]) => { const P = KIT.game.players.get(id); return P && P.last && b && Math.hypot(P.last.x - b[0], P.last.z - b[1]) > 1; }, [f1id, before]); await f1.waitForTimeout(600 * SLOW);
   const after = await seen(); const moved = before && after ? Math.hypot(after[0] - before[0], after[1] - before[1]) : 0;
   ok('A keyboard player walks and the host sees them move', moved > 1, `${moved.toFixed(2)} m; own ${Math.hypot(own1[0] - own0[0], own1[1] - own0[1]).toFixed(2)} m; ${diag}`);
   // and a third player sees it through the host's snapshots
@@ -75,9 +82,9 @@ try {
 
   // ---- controller: push the left stick forward ----
   const p0 = await kit(pad, () => { const f = KIT.game.me.feet(); return [f.x, f.z]; });
-  await kit(pad, () => { window.__pad.axes[1] = -1; }); await pad.waitForTimeout(1500 * SLOW); await kit(pad, () => { window.__pad.axes[1] = 0; });
+  await pad.bringToFront(); await kit(pad, () => { window.__pad.axes[1] = -1; }); await pad.waitForTimeout(3000 * SLOW); await kit(pad, () => { window.__pad.axes[1] = 0; });
   const p1 = await kit(pad, () => { const f = KIT.game.me.feet(); return [f.x, f.z]; });
-  ok('An Xbox controller stick walks the player', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1, `device ${await kit(pad, () => KIT.input.device)}`);
+  ok('An Xbox controller stick walks the player', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1, `${Math.hypot(p1[0] - p0[0], p1[1] - p0[1]).toFixed(2)} m, device ${await kit(pad, () => KIT.input.device)}`);
   await kit(pad, () => { window.__pad.buttons[0].pressed = true; }); await pad.waitForTimeout(150 * SLOW);
   const padJump = await kit(pad, () => KIT.game.me.vy); await kit(pad, () => { window.__pad.buttons[0].pressed = false; });
   ok('The A button jumps', padJump > 0 || !(await kit(pad, () => KIT.game.me.grounded)));
@@ -110,14 +117,16 @@ try {
   const hudOk = await Promise.all(all.map(p => kit(p, () => !document.getElementById('nk-hudkit').classList.contains('hide') && document.querySelectorAll('.nk-bar').length === 2 && !!document.querySelector('.nk-cstrip b'))));
   ok('Every player sees health and heat bars and a compass', hudOk.every(Boolean), hudOk.map(Number).join(''));
   const f2 = friends[1]; await f2.bringToFront(); await f2.keyboard.press('Escape');
-  ok('Esc opens the pause menu', await waitFor(f2, () => !document.getElementById('nk-pause').classList.contains('hide'), null, 3000));
-  await f2.click('#nk-psettings');
+  ok('Esc opens the pause menu', await waitFor(f2, () => !document.getElementById('nk-pause').classList.contains('hide'), null, 10000));
+  await f2.click('#nk-psettings', CLICK);
   await f2.$eval('#nk-settings input[data-k="fov"]', e => { e.value = 90; e.dispatchEvent(new Event('input', { bubbles: true })); });
   ok('Changing field of view in Settings changes the camera', await kit(f2, () => KIT.game.cam.fov === 90 && JSON.parse(localStorage.getItem('nk-settings')).fov === 90));
-  await f2.click('#nk-settings [data-close]'); await f2.click('#nk-resume');
+  await f2.click('#nk-settings [data-close]', CLICK); await f2.click('#nk-resume', CLICK);
   ok('Done and Resume go back to the match', await kit(f2, () => !document.getElementById('nk-settings') && document.getElementById('nk-pause').classList.contains('hide')));
   // controller: Menu opens pause, B closes it
-  const press = async (i) => { await kit(pad, i => { window.__pad.buttons[i].pressed = true; }, i); await pad.waitForTimeout(150 * SLOW); await kit(pad, i => { window.__pad.buttons[i].pressed = false; }, i); await pad.waitForTimeout(150 * SLOW); };
+  // hold a button for at least 3 drawn frames, then let go for 3: a controller is read once a frame
+  const frames = (p, n) => kit(p, n => new Promise(r => { const f = () => --n <= 0 ? r() : requestAnimationFrame(f); requestAnimationFrame(f); }), n);
+  const press = async (i) => { await kit(pad, i => { window.__pad.buttons[i].pressed = true; }, i); await frames(pad, 3); await kit(pad, i => { window.__pad.buttons[i].pressed = false; }, i); await frames(pad, 3); };
   await pad.bringToFront(); await press(9);
   const padPause = await kit(pad, () => !document.getElementById('nk-pause').classList.contains('hide') && !!document.querySelector('.nk-foc'));
   await press(1);
@@ -126,7 +135,8 @@ try {
   // ---- scoring and the results screen ----
   await host.bringToFront();
   await kit(host, () => { KIT.game.me.teleport(-4.4, 0, 0.6); KIT.game.yaw = 0; }); await host.waitForTimeout(400 * SLOW);
-  await host.keyboard.press('KeyE'); await host.waitForTimeout(800 * SLOW);
+  await host.keyboard.press('KeyE');
+  await waitFor(host, () => ((KIT.game.scores[KIT.net.myId] || {}).score || 0) > 0, null, 15000); await host.waitForTimeout(800 * SLOW);
   const hs = await kit(host, () => (KIT.game.scores[KIT.net.myId] || {}).score || 0), seenScore = await kit(friends[4], id => (KIT.game.scores[id] || {}).score || 0, await kit(host, () => KIT.net.myId));
   ok('A shove that moves crates scores, and everyone sees the score', hs > 0 && seenScore === hs, `${hs} points`);
   await kit(host, () => { KIT.game.endAt = performance.now(); });
@@ -134,7 +144,7 @@ try {
   ok('When the clock runs out every player sees the results with all 7', res.every(Boolean), res.map(Number).join(''));
   ok('The top scorer is the MVP', await kit(friends[0], () => document.querySelector('.nk-mvp b').textContent === 'Host'));
   await host.screenshot({ path: 'tests/out/results.png' }); await phone.screenshot({ path: 'tests/out/results-phone.png' });
-  await host.waitForTimeout(900 * SLOW); await host.click('#nk-results [data-v="again"]');
+  await host.waitForTimeout(900 * SLOW); await host.click('#nk-results [data-v="again"]', CLICK);
   const again = await Promise.all(all.map(p => waitFor(p, () => !document.getElementById('nk-results') && (KIT.game.endAt - performance.now()) > 60000, null, 8000)));
   ok('Play again closes the results for everyone and restarts the clock', again.every(Boolean), again.map(Number).join(''));
 

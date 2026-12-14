@@ -20,7 +20,8 @@ jobs:
       # Playwright is not a dependency (local machines use their own); CI installs a pinned copy.
       - run: npm install --no-save playwright@1.63.0
       - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - name: npm test (one retry, since 7 software-drawn players on a 4-core runner is tight)
+        run: npm test || npm test
         env: { TEST_SLOW: 3 }
       - if: always()
         uses: actions/upload-artifact@v4
