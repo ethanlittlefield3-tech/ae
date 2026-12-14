@@ -7,7 +7,7 @@ export const COLORS = CONFIG.colors;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
-export function createLobby({ net, input, quality, onStart, onLeave }) {
+export function createLobby({ net, input, settings, onStart, onLeave }) {
   const saved = JSON.parse(localStorage.getItem('nk-me') || '{}');
   const me = { name: QS.get('name') || saved.name || 'Player' + Math.floor(Math.random() * 90 + 10), color: saved.color ?? COLORS[Math.floor(Math.random() * COLORS.length)] };
   const save = () => localStorage.setItem('nk-me', JSON.stringify(me));
@@ -21,7 +21,7 @@ export function createLobby({ net, input, quality, onStart, onLeave }) {
     <div class="nk-row"><button id="nk-host" class="nk-main" data-default>Host a room</button><button id="nk-solo">Play solo</button></div>
     <div class="nk-row"><input id="nk-code" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" autocapitalize="characters"><button id="nk-join">Join</button></div>
     <p class="nk-err" id="nk-err"></p>
-    <div class="nk-row nk-small"><label>Quality <select id="nk-q"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><button id="nk-full">Fullscreen</button></div>
+    <div class="nk-row"><button id="nk-setb">Settings</button><button id="nk-full">Fullscreen</button></div>
     <p class="nk-hint" id="nk-hint"></p>
   </div>
   <div class="nk-panel hide" id="nk-room">
@@ -42,7 +42,7 @@ export function createLobby({ net, input, quality, onStart, onLeave }) {
   const paintColors = () => { $('nk-colors').innerHTML = COLORS.map(c => `<button class="sw${c === me.color ? ' on' : ''}" style="--c:${hex(c)}" data-c="${c}" aria-label="Color"></button>`).join(''); };
   $('nk-colors').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; me.color = +b.dataset.c; save(); paintColors(); }); paintColors();
   // quality and fullscreen
-  $('nk-q').value = quality.pick; $('nk-q').addEventListener('change', e => quality.set(e.target.value));
+  $('nk-setb').onclick = () => settings.open(home);
   $('nk-full').onclick = () => toggleFullscreen();
   document.addEventListener('fullscreenchange', () => { $('nk-full').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
   $('nk-hint').innerHTML = IS_TOUCH ? 'Tip: play sideways in fullscreen. A Bluetooth controller works too.' : 'Mouse and keyboard, or plug in an Xbox controller.';

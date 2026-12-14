@@ -6,6 +6,8 @@ import { createRenderer, createQuality, statsMeter } from './kit/quality.js';
 import { createPhysics } from './kit/physics.js';
 import { createLobby } from './kit/lobby.js';
 import { splash } from './kit/splash.js';
+import { createSettings, createHud } from './kit/ui.js';
+import { setVolume, sfx } from './kit/audio.js';
 import { createGame, ACTIONS } from './game.js';
 
 const canvas = document.getElementById('cv');
@@ -15,6 +17,10 @@ const quality = createQuality(renderer, { onChange: (...a) => game && game.onQua
 const input = createInput(canvas, { actions: ACTIONS });
 const net = new Net();
 const stats = statsMeter(renderer, quality);
+const settings = createSettings({ quality, input, onChange: S => { setVolume(S.volume); game && game.onSettings(S); } });
+const hud = createHud(input);
+// a soft click on every button, for mouse, touch and controller alike
+addEventListener('click', e => { if (e.target.closest('button')) sfx('click', 0.5); }, true);
 
 const fit = () => { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); game && game.resize(w, h); };
 addEventListener('resize', fit);
@@ -23,20 +29,22 @@ addEventListener('resize', fit);
 const pause = document.getElementById('nk-pause');
 const setPause = on => { pause.classList.toggle('hide', !on); input.menu(on ? pause : null); input.enabled = !on; input.showTouch(!on); if (on) input.unlockPointer(); };
 document.getElementById('nk-resume').onclick = () => { setPause(false); input.lockPointer(); };
+document.getElementById('nk-psettings').onclick = () => settings.open(pause);
 document.getElementById('nk-quit').onclick = () => { net.leave(); location.href = location.pathname; };
-pause.addEventListener('nk-back', () => setPause(false)); pause.addEventListener('nk-menu', () => setPause(false));
+pause.addEventListener('nk-back', () => setPause(false));
+addEventListener('keydown', e => { if (e.code === 'Escape' && !pause.classList.contains('hide') && !document.getElementById('nk-settings')) setPause(false); }); pause.addEventListener('nk-menu', () => setPause(false));
 // leaving pointer lock with Esc pauses too (browsers swallow that Esc keypress)
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && game && game.running && input.device === 'kbm') setPause(true); });
 
 (async () => {
   const [physics] = await Promise.all([createPhysics(), splash()]);
-  game = createGame({ renderer, physics, net, input, quality, me: null });
-  game.onQuality(quality.level, quality.L(), true); fit();
-  const hud = document.getElementById('nk-hud');
-  const lobby = createLobby({ net, input, quality, onStart: opts => { game.start(opts); fit(); hud.classList.remove('hide'); }, onLeave: () => { if (game.running) location.href = location.pathname; } });
-  window.KIT = { net, game, input, quality, physics, lobby, CONFIG }; // for the console and the headless tests
+  game = createGame({ renderer, physics, net, input, quality, hud, settings });
+  game.onQuality(quality.level, quality.L(), true); game.onSettings(settings.get()); fit();
+  const hint = document.getElementById('nk-hud');
+  const lobby = createLobby({ net, input, settings, onStart: opts => { game.start(opts); fit(); hint.classList.remove('hide'); hud.show(true); }, onLeave: () => { if (game.running) location.href = location.pathname; } });
+  window.KIT = { net, game, input, quality, physics, lobby, settings, hud, CONFIG }; // for the console and the headless tests
   // the prompts change with the device in use: keys, controller buttons or touch labels
-  const hints = () => { hud.innerHTML = `${input.device === 'touch' ? 'Left thumb moves · right thumb looks' : input.device === 'pad' ? '<kbd class="gp gs">LS</kbd> move · <kbd class="gp gs">RS</kbd> look' : '<kbd>WASD</kbd> move · <kbd>Mouse</kbd> look'} · ${input.glyph('jump')} jump · ${input.glyph('shove')} shove · ${input.glyph('sprint')} run`; };
+  const hints = () => { hint.innerHTML = `${input.device === 'touch' ? 'Left thumb moves · right thumb looks' : input.device === 'pad' ? '<kbd class="gp gs">LS</kbd> move · <kbd class="gp gs">RS</kbd> look' : '<kbd>WASD</kbd> move · <kbd>Mouse</kbd> look'} · ${input.glyph('jump')} jump · ${input.glyph('shove')} shove · ${input.glyph('sprint')} run`; };
   input.onDevice(hints); hints();
   let last = performance.now();
   const frame = now => {

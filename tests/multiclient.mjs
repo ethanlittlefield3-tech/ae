@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = await import('playwright'); }
 const { chromium, devices } = playwright;
 
-const PORT = 8099, BASE = `http://127.0.0.1:${PORT}/?nosplash=1&nofs=1&peerhost=127.0.0.1&peerport=9000`, CODE = 'TESTQ';
+const PORT = 8099, BASE = `http://127.0.0.1:${PORT}/?nosplash=1&nofs=1&peerhost=127.0.0.1&peerport=9000&turn=off`, CODE = 'TESTQ';
 mkdirSync('tests/out', { recursive: true });
 const peer = spawn(process.execPath, ['tools/peerserver.cjs'], { stdio: 'ignore' });
 const http = serve('dist', PORT);
@@ -98,6 +98,38 @@ try {
   const draws = await kit(host, () => new Promise(res => requestAnimationFrame(() => res(KIT.game.lastDraws ?? null))));
   ok('Quality switches to High on request', (await kit(host, () => KIT.quality.level)) === 'high', draws != null ? draws + ' draw calls' : '');
   await host.screenshot({ path: 'tests/out/match-host.png' });
+
+  // ---- HUD, settings, pause ----
+  const hudOk = await Promise.all(all.map(p => kit(p, () => !document.getElementById('nk-hudkit').classList.contains('hide') && document.querySelectorAll('.nk-bar').length === 2 && !!document.querySelector('.nk-cstrip b'))));
+  ok('Every player sees health and heat bars and a compass', hudOk.every(Boolean), hudOk.map(Number).join(''));
+  const f2 = friends[1]; await f2.bringToFront(); await f2.keyboard.press('Escape');
+  ok('Esc opens the pause menu', await waitFor(f2, () => !document.getElementById('nk-pause').classList.contains('hide'), null, 3000));
+  await f2.click('#nk-psettings');
+  await f2.$eval('#nk-settings input[data-k="fov"]', e => { e.value = 90; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok('Changing field of view in Settings changes the camera', await kit(f2, () => KIT.game.cam.fov === 90 && JSON.parse(localStorage.getItem('nk-settings')).fov === 90));
+  await f2.click('#nk-settings [data-close]'); await f2.click('#nk-resume');
+  ok('Done and Resume go back to the match', await kit(f2, () => !document.getElementById('nk-settings') && document.getElementById('nk-pause').classList.contains('hide')));
+  // controller: Menu opens pause, B closes it
+  const press = async (i) => { await kit(pad, i => { window.__pad.buttons[i].pressed = true; }, i); await pad.waitForTimeout(150); await kit(pad, i => { window.__pad.buttons[i].pressed = false; }, i); await pad.waitForTimeout(150); };
+  await pad.bringToFront(); await press(9);
+  const padPause = await kit(pad, () => !document.getElementById('nk-pause').classList.contains('hide') && !!document.querySelector('.nk-foc'));
+  await press(1);
+  ok('On a controller, Menu opens pause with a focus ring and B closes it', padPause && await kit(pad, () => document.getElementById('nk-pause').classList.contains('hide')));
+
+  // ---- scoring and the results screen ----
+  await host.bringToFront();
+  await kit(host, () => { KIT.game.me.teleport(-4.4, 0, 0.6); KIT.game.yaw = 0; }); await host.waitForTimeout(400);
+  await host.keyboard.press('KeyE'); await host.waitForTimeout(800);
+  const hs = await kit(host, () => (KIT.game.scores[KIT.net.myId] || {}).score || 0), seenScore = await kit(friends[4], id => (KIT.game.scores[id] || {}).score || 0, await kit(host, () => KIT.net.myId));
+  ok('A shove that moves crates scores, and everyone sees the score', hs > 0 && seenScore === hs, `${hs} points`);
+  await kit(host, () => { KIT.game.endAt = performance.now(); });
+  const res = await Promise.all(all.map(p => waitFor(p, () => document.querySelectorAll('#nk-results tbody tr').length === 7, null, 8000)));
+  ok('When the clock runs out every player sees the results with all 7', res.every(Boolean), res.map(Number).join(''));
+  ok('The top scorer is the MVP', await kit(friends[0], () => document.querySelector('.nk-mvp b').textContent === 'Host'));
+  await host.screenshot({ path: 'tests/out/results.png' }); await phone.screenshot({ path: 'tests/out/results-phone.png' });
+  await host.waitForTimeout(900); await host.click('#nk-results [data-v="again"]');
+  const again = await Promise.all(all.map(p => waitFor(p, () => !document.getElementById('nk-results') && (KIT.game.endAt - performance.now()) > 60000, null, 8000)));
+  ok('Play again closes the results for everyone and restarts the clock', again.every(Boolean), again.map(Number).join(''));
 
   // ---- leaving ----
   await friends[3].context().close();

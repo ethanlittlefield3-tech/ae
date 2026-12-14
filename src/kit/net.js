@@ -17,7 +17,7 @@ const peerId = code => `${CONFIG.gameId}-${code.toLowerCase()}`;
 async function iceServers() {
   const list = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
   try {
-    if (CONFIG.turn.meteredUrl) { // Metered Open Relay: free 20 GB a month, credentials fetched from the browser
+    if (CONFIG.turn.meteredUrl && CONFIG.turn.meteredUrl !== 'off') { // Metered Open Relay: free 20 GB a month, credentials fetched from the browser
       const r = await fetch(CONFIG.turn.meteredUrl); if (r.ok) list.push(...(await r.json()));
     } else if (CONFIG.turn.servers) list.push(...CONFIG.turn.servers);
   } catch (e) { console.warn('[net] TURN unavailable, direct connections only', e); }

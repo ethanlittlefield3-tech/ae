@@ -12,10 +12,12 @@ What's inside, each in `src/kit/`:
 | `quality.js` | Auto / Low / Medium / High with pixel-ratio caps and auto step-down, `instanced()` and `mergeStatic()` to cut draw calls, and an fps / draw-call meter (F3 or `?stats=1`) |
 | `lobby.js` | Name and color, solo, host, join, copy or share invite link, player list, start, fullscreen, landscape lock on Android and a "turn your phone" screen on iPhone |
 | `splash.js` | The Nunchuck Studios splash, brand Option 12 "Volt in ember" |
+| `ui.js` | The studio's shared screens: Settings (quality, field of view, mouse and controller look speed, invert look, volume, HUD size, screen shake, saved per browser), HUD pieces (bars for health or heat, a compass with markers, a kill/event feed, a round clock, a hit-marker crosshair, prompts that show the right key, button or touch label), the results screen with an MVP card, and toasts. Mouse, touch and controller all work on every screen |
+| `audio.js` | Master volume, little synthesized sounds (`click`, `thud`, `ding`, `buzz`, `back`) and sound files from `assets/` |
 | `assets.js` | Load GLB models (cached, animated ones cloned properly), textures and animations |
 | `config.js` | The settings each game changes first: title, game id, player count, TURN |
 
-`src/game.js` is a sample physics playground that uses all of it. Replace it with your game.
+`src/game.js` is a sample game that uses all of it: a 2-minute crate-shoving round with health and heat bars, a compass with a dot per friend, a feed, a pause menu with settings, and a results screen with Play again. Replace it with your game.
 
 ## Start a new game
 
@@ -30,7 +32,7 @@ What's inside, each in `src/kit/`:
 npm install            # once
 npm run dev            # http://localhost:8080, rebuilds on save. Add ?net=local to play a room across tabs with no internet
 npm run build          # dist/index.html (one file) + dist/assets/
-npm test               # build, then a headless room of 7: 4 keyboard players, 1 controller, 1 phone, and an 8th turned away
+npm test               # build, then a headless room of 7: 4 keyboard players, 1 controller, 1 phone, an 8th turned away, pause and settings, scoring, results and Play again (23 checks)
 ```
 
 `npm test` needs Playwright with Chromium (`npm i -D playwright && npx playwright install chromium` on your own machine). It writes screenshots to `tests/out/`.
@@ -61,9 +63,21 @@ input.update(dt);  input.move.x / .y;  input.look.x / .y;  input.pressed('jump')
 
 Pad buttons use the standard layout names: `A B X Y LB RB LT RT VIEW MENU L3 R3 UP DOWN LEFT RIGHT`. On Xbox, the console's Edge browser runs the games with the controller.
 
+### Screens and HUD
+
+```js
+const settings = createSettings({ quality, input, onChange: S => { cam.fov = S.fov; } });  settings.open(backPanel);
+const hud = createHud(input);  hud.show(true);
+hud.bar('hp', { label: 'Armor', color: '#9dff5a' }).set(0.7);   hud.bar('heat', { label: 'Heat', color: '#ff6a2b', high: true }).set(0.4);
+hud.compass(yaw, [{ yaw: towardFriend, color: friend.color }]);  hud.feed('<b>Ana</b> scrapped Bo');  hud.prompt('use', 'Pick up');  hud.timer(secondsLeft);  hud.hit();
+const pick = await showResults({ title: 'Round over', rows, input, canReplay: net.host, you: net.myId });  // 'again' | 'leave'
+```
+
+Any panel works with a controller once it is handed to `input.menu(panel)`: the d-pad or stick moves a focus ring, A picks, left/right change sliders, B sends `nk-back`.
+
 ## Test switches (add to the address)
 
-`?nosplash=1` skip the splash · `?net=local` rooms across tabs, no internet · `?stats=1` meter · `?room=CODE&autojoin=1` join straight away · `?autohost=1` host straight away · `?name=Ana` · `?turn=<url>` try a TURN credentials URL · `?peerhost=127.0.0.1&peerport=9000` a local broker (`npm run peer`)
+`?nosplash=1` skip the splash · `?net=local` rooms across tabs, no internet · `?stats=1` meter · `?room=CODE&autojoin=1` join straight away · `?autohost=1` host straight away · `?name=Ana` · `?turn=<url>` try a TURN credentials URL (`off` for none) · `?round=30` a 30-second round · `?peerhost=127.0.0.1&peerport=9000` a local broker (`npm run peer`)
 
 ## Multiplayer across homes: TURN
 

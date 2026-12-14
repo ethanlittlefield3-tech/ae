@@ -6,6 +6,10 @@ import * as THREE from 'three';
 import { CONFIG } from './kit/config.js';
 import { Interp } from './kit/net.js';
 import { instanced, mergeStatic } from './kit/quality.js';
+import { showResults } from './kit/ui.js';
+import { sfx } from './kit/audio.js';
+
+const ROUND = +(new URLSearchParams(location.search).get('round') || 120); // seconds a round lasts
 
 // deterministic random from the match seed, so every player builds the same level
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -17,8 +21,8 @@ export const ACTIONS = {
   pause: { keys: ['Escape'], pad: 'MENU' },
 };
 
-export function createGame({ renderer, physics, net, input, quality, me }) {
-  const G = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(70, 1, 0.1, 400), players: new Map(), crates: [], t: 0, snapT: 0, sendT: 0, yaw: 0, pitch: -0.25, running: false };
+export function createGame({ renderer, physics, net, input, quality, hud, settings }) {
+  const G = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(70, 1, 0.1, 400), players: new Map(), crates: [], t: 0, snapT: 0, sendT: 0, yaw: 0, pitch: -0.25, running: false, hp: 1, heat: 0, hot: false, shake: 0, scores: {}, endAt: 0, over: false };
   const { scene, cam } = G; const { world, RAPIER } = physics;
   scene.background = new THREE.Color(0x1a2420); scene.fog = new THREE.Fog(0x1a2420, 40, 120);
 
@@ -55,7 +59,7 @@ export function createGame({ renderer, physics, net, input, quality, me }) {
       const pos = [-6 + (i % 4) * 1.05, 0.5 + Math.floor(i / 8) * 1.02, -2 + Math.floor((i % 8) / 4) * 1.05];
       m.position.fromArray(pos);
       const body = physics.box({ mesh: m, size: [1, 1, 1], pos, mass: 8, kinematic: !net.host });
-      G.crates.push({ m, body, interp: new Interp(110) });
+      G.crates.push({ m, body, interp: new Interp(110), home: pos });
     }
   };
 
@@ -82,23 +86,46 @@ export function createGame({ renderer, physics, net, input, quality, me }) {
   net.on('msg', (from, m) => {
     if (!G.running) return;
     if (m.t === 'me') { const P = G.players.get(from); if (P && from !== net.myId) { P.interp.push(m); P.last = m; } }
-    if (m.t === 'shove') shove(m);
+    if (m.t === 'shove') shove(from, m);
   });
   net.on('hostmsg', m => {
-    if (!G.running || m.t !== 'snap' || net.host) return;
+    if (!G.running) return;
+    if (m.t === 'feed') { hud.feed(m.html); return; }
+    if (m.t === 'score') { G.scores = m.s; return; }
+    if (m.t === 'end') { roundOver(m.rows); return; }
+    if (m.t === 'again') { showResults.close && showResults.close(); G.over = false; G.endAt = performance.now() + m.dur * 1000; G.scores = {}; G.hp = 1; hud.feed('New round!'); return; }
+    if (m.t !== 'snap' || net.host) return;
     const now = performance.now();
     for (const [id, x, y, z, yaw] of m.p) { if (id === net.myId) continue; const P = G.players.get(id); if (P) P.interp.push({ x, y, z, yaw }, now); }
     m.c.forEach((c, i) => { const C = G.crates[i]; if (C) C.interp.push(c, now); });
   });
   net.on('roster', () => G.running && syncRoster());
-  net.on('join', id => { if (G.running && net.started) net.sendTo(id, { t: 'start', seed: G.seed }); }); // late joiners jump straight in
-  function shove(m) {
-    if (!net.host) return;
-    for (const C of G.crates) { const t = C.body.translation(), dx = t.x - m.x, dz = t.z - m.z, d = Math.hypot(dx, dz); if (d > 3 || Math.abs(t.y - m.y) > 2.5) continue; if ((dx * m.dx + dz * m.dz) / (d || 1) < 0.3) continue; C.body.applyImpulse({ x: m.dx * 70, y: 35, z: m.dz * 70 }, true); }
+  net.on('join', id => { if (G.running && net.started) net.sendTo(id, { t: 'start', seed: G.seed, dur: Math.max(5, (G.endAt - performance.now()) / 1000) }); }); // late joiners jump straight in
+  net.on('join', id => G.running && net.host && net.broadcast({ t: 'feed', html: `<b>${esc(name(id))}</b> joined` }));
+  net.on('leave', id => G.running && net.host && net.broadcast({ t: 'feed', html: `${esc(G.names[id] || 'A player')} left` }));
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  G.names = {}; const name = id => (G.names[id] = (net.players.get(id) || {}).name || G.names[id] || 'Player');
+  // the host scores every shove: a point per crate it moves
+  function shove(from, m) {
+    if (!net.host || G.over) return; let hits = 0;
+    for (const C of G.crates) { const t = C.body.translation(), dx = t.x - m.x, dz = t.z - m.z, d = Math.hypot(dx, dz); if (d > 3 || Math.abs(t.y - m.y) > 2.5) continue; if ((dx * m.dx + dz * m.dz) / (d || 1) < 0.3) continue; C.body.applyImpulse({ x: m.dx * 70, y: 35, z: m.dz * 70 }, true); hits++; }
+    const sc = G.scores[from] ||= { score: 0, shoves: 0, best: 0 }; sc.shoves++; sc.score += hits; sc.best = Math.max(sc.best, hits);
+    net.broadcast({ t: 'score', s: G.scores });
+    if (hits >= 3) net.broadcast({ t: 'feed', html: `<b>${esc(name(from))}</b> sent ${hits} crates flying` });
   }
+  const rowsNow = () => [...net.players.values()].map(p => { const s = G.scores[p.id] || { score: 0, shoves: 0, best: 0 }; return { id: p.id, name: p.name, color: p.color, score: s.score, stats: { Shoves: s.shoves, 'Best shove': s.best } }; });
+  async function roundOver(rows) {
+    if (G.over) return; G.over = true; input.unlockPointer(); sfx('ding');
+    const pick = await showResults({ title: 'Round over', subtitle: 'Crate shove', rows, input, canReplay: net.host, you: net.myId });
+    if (pick === 'again' && net.host) { resetCrates(); G.scores = {}; G.over = false; G.endAt = performance.now() + ROUND * 1000; net.broadcast({ t: 'again', dur: ROUND }); }
+    else if (pick === 'leave') { net.leave(); location.href = location.pathname; }
+    else if (pick !== 'closed') G.over = false;
+  }
+  function resetCrates() { for (const C of G.crates) { C.body.setTranslation({ x: C.home[0], y: C.home[1], z: C.home[2] }, true); C.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); C.body.setLinvel({ x: 0, y: 0, z: 0 }, true); C.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } }
 
   // ----- start -----
-  G.start = ({ seed }) => {
+  G.start = ({ seed, dur = ROUND }) => {
+    G.endAt = performance.now() + dur * 1000; for (const p of net.players.values()) name(p.id);
     G.seed = seed; G.build(seed); syncRoster(); G.running = true; document.body.classList.add('nk-ingame');
     const i = [...net.players.keys()].indexOf(net.myId), a = (i / CONFIG.maxPlayers) * Math.PI * 2;
     G.me = physics.character({ pos: [Math.cos(a) * 8, 0.2, Math.sin(a) * 8 + 6] }); G.yaw = a;
@@ -125,7 +152,22 @@ export function createGame({ renderer, physics, net, input, quality, me }) {
       if (net.host) for (const P of G.players.values()) if (P.kin && P.last) P.kin.setNextKinematicTranslation({ x: P.last.x, y: P.last.y + 0.9, z: P.last.z });
     });
     const f = G.me.feet();
-    if (input.pressed('shove')) { net.send({ t: 'shove', x: f.x, y: f.y, z: f.z, dx: fx, dz: fz }); input.rumble(0.4, 0.3, 90); }
+    // shoving heats you up; overheat and you wait until you cool to half
+    G.heat = Math.max(0, G.heat - dt * 0.35); if (G.hot && G.heat < 0.5) G.hot = false;
+    if (input.pressed('shove')) {
+      if (G.hot) sfx('buzz', 0.5);
+      else { net.send({ t: 'shove', x: f.x, y: f.y, z: f.z, dx: fx, dz: fz }); input.rumble(0.4, 0.3, 90); sfx('thud'); hud.hit(); G.shake = 0.25; G.heat += 0.3; if (G.heat >= 1) { G.heat = 1; G.hot = true; hud.feed('Overheated: cool down'); } }
+    }
+    // landing hard hurts (a stand-in for whatever damages players in your game)
+    if (G.me.grounded && G.lastVy < -14) { G.hp = Math.max(0, G.hp + (G.lastVy + 14) * 0.04); input.rumble(0.7, 0.4, 160); G.shake = 0.5; if (G.hp <= 0) { G.me.teleport(0, 3, 0); G.hp = 1; hud.feed('You got scrapped. Back in!'); } }
+    G.lastVy = G.me.vy; G.hp = Math.min(1, G.hp + dt * 0.02);
+    // HUD: bars, compass with a dot per friend, the shove prompt, the round clock
+    hud.bar('hp', { label: 'Health', color: '#9dff5a' }).set(G.hp); hud.bar('heat', { label: G.hot ? 'Overheated' : 'Heat', color: '#ff6a2b', high: true }).set(G.heat);
+    const marks = []; for (const P of G.players.values()) if (P.id !== net.myId) { const p = net.players.get(P.id); marks.push({ yaw: Math.atan2(-(P.g.position.x - f.x), -(P.g.position.z - f.z)), color: p ? p.color : 0xffffff }); }
+    hud.compass(G.yaw, marks);
+    let near = false; for (const C of G.crates) { const dx = C.m.position.x - f.x, dz = C.m.position.z - f.z, d = Math.hypot(dx, dz); if (d < 2.6 && (dx * fx + dz * fz) / (d || 1) > 0.3) { near = true; break; } }
+    hud.prompt(near && !G.hot ? 'shove' : null, 'Shove'); const left = (G.endAt - performance.now()) / 1000; hud.timer(left);
+    if (net.host && !G.over && left <= 0) net.broadcast({ t: 'end', rows: rowsNow() });
     const mine = G.players.get(net.myId); if (mine) { mine.g.position.set(f.x, f.y + 0.9, f.z); mine.g.rotation.y = G.yaw; }
     // tell the host where I am, 20 times a second
     if ((G.sendT += dt) > 1 / CONFIG.tickRate) { G.sendT = 0; if (!net.host) net.send({ t: 'me', x: r3(f.x), y: r3(f.y), z: r3(f.z), yaw: r3(G.yaw) }, true); }
@@ -143,11 +185,13 @@ export function createGame({ renderer, physics, net, input, quality, me }) {
     const d = 6, cp = Math.cos(G.pitch);
     cam.position.set(f.x + Math.sin(G.yaw) * d * cp, f.y + 1.6 - Math.sin(G.pitch) * d, f.z + Math.cos(G.yaw) * d * cp);
     cam.lookAt(f.x, f.y + 1.4, f.z);
+    if (G.shake > 0 && G.shakeOn) { cam.position.x += (Math.random() - 0.5) * G.shake * 0.3; cam.position.y += (Math.random() - 0.5) * G.shake * 0.3; } G.shake = Math.max(0, G.shake - dt * 2);
     sun.position.set(f.x + 20, 30, f.z + 12); sun.target.position.set(f.x, 0, f.z);
     if (f.y < -20) G.me.teleport(0, 3, 0); // fell out of the world
     renderer.render(scene, cam); G.lastDraws = renderer.info.render.calls;
   };
   G.stop = () => { G.running = false; document.body.classList.remove('nk-ingame'); input.wantLock = false; input.showTouch(false); input.unlockPointer(); };
+  G.onSettings = S => { cam.fov = S.fov; cam.updateProjectionMatrix(); G.shakeOn = S.shake; };
   G.resize = (w, h) => { cam.aspect = w / h; cam.updateProjectionMatrix(); };
   return G;
 }
