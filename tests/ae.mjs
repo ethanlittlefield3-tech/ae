@@ -100,9 +100,16 @@ try {
   ok('Holding the stick right pushes that runner ahead', await waitFor(tv, a => AE.game.R[1].px > a + 3.5, px0));
   await phones[1].mouse.up();
   // phone 3 jumps
-  await tv$(() => { window.__air = 0; const p = AE.game.R[2]; const t = setInterval(() => { if (!AE.game || AE.game.def.id !== 'bluelights') return clearInterval(t); window.__air = Math.max(window.__air, p.ch.st.y); if (window.__busted == null) { const i = AE.game.R.findIndex(r => r.out); if (i >= 0) window.__busted = i; } }, 16); });
-  await phones[2].locator('.bigb').dispatchEvent('pointerdown', { pointerId: 5, pointerType: 'touch', bubbles: true }); await phones[2].locator('.bigb').dispatchEvent('pointerup', { pointerId: 5, pointerType: 'touch', bubbles: true });
+  await tv$(() => { window.__air = 0; const p = AE.game.R[2]; const t = setInterval(() => { if (!AE.game || AE.game.def.id !== 'bluelights') return clearInterval(t); window.__air = Math.max(window.__air, p.ch.st.y); if (window.__busted == null) { const i = AE.game.R.findIndex(r => r.out); if (i >= 0) window.__busted = i; } if (AE.game.taser.on) window.__tased = true; }, 16); });
+  await phones[2].locator('.bigb[data-i="0"]').dispatchEvent('pointerdown', { pointerId: 5, pointerType: 'touch', bubbles: true }); await phones[2].locator('.bigb[data-i="0"]').dispatchEvent('pointerup', { pointerId: 5, pointerType: 'touch', bubbles: true });
   ok('A quick tap on JUMP jumps', await waitFor(tv, () => window.__air > 0.3), await tv$(() => window.__air.toFixed(2)));
+  ok('Every phone also gets a DUCK button', await waitFor(phones[4], () => /DUCK/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || '')));
+  // phone 4 flicks the stick up: one lane further back
+  { const l0 = await tv$(() => AE.game.R[3].lane), z4 = await phones[3].locator('#zl').boundingBox(), x4 = z4.x + z4.width / 2, y4 = z4.y + z4.height / 2;
+    await phones[3].mouse.move(x4, y4); await phones[3].mouse.down(); await phones[3].mouse.move(x4, y4 - 60, { steps: 4 });
+    ok('Flicking the stick up moves that runner one lane over', await waitFor(tv, a => AE.game.R[3].lane === a + 1, l0)); await phones[3].mouse.up(); }
+  ok('A one-run chase brings out the helicopter', await tv$(() => AE.game.level === 2 && AE.game.heli.on));
+  ok('Trampolines, donuts and energy drinks lie in the lanes', await waitFor(tv, () => AE.game.items.length > 0));
   ok('The chase gets faster as it goes', await waitFor(tv, () => AE.game.speed > 6.6));
   ok('Fences and hedges come at the runners', await waitFor(tv, () => AE.game.obs.length > 0));
   ok('Nobody jumping means somebody gets busted', await waitFor(tv, () => AE.game.R.some(p => p.out), null, 60000));
@@ -112,10 +119,11 @@ try {
   ok('BLUE LIGHTS draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => { if (AE.game && AE.game.dog) AE.game.dog.cool = 0; });
   // the run may already be over by now (then the phone has moved on to the drinks card)
-  try { const b = phones[bustedI].locator('.bigb'); await b.dispatchEvent('pointerdown', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); await b.dispatchEvent('pointerup', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); } catch { }
+  try { const b = phones[bustedI].locator('.bigb').first(); await b.dispatchEvent('pointerdown', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); await b.dispatchEvent('pointerup', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); } catch { }
   ok('The dog button sends the police dog after a runner', await waitFor(tv, () => AE.state !== 'game' || !AE.game || (AE.game.dog && AE.game.dog.on) || AE.game.R.filter(p => !p.out).length < 2));
   // let the run end by itself: with nobody jumping, the last one standing wins
   ok('The run ends when one runner is left, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 90000));
+  ok('The taser lit up a lane during the run', await tv$(() => !!window.__tased));
   const c1 = await tv$(() => ({ rows: AE.card.rows.map(r => ({ ...r })), names: AE.seats.list.map(s => s.name), phase: AE.card.phase }));
   const giver = c1.rows.findIndex(r => r.give > 0), takers = c1.rows.filter(r => r.take > 0).length;
   ok('Whoever got away hands out 2, everyone busted drinks 1', giver >= 0 && c1.rows[giver].give === 2 && takers === 6 && c1.rows.every((r, i) => i === giver || r.take === 1), JSON.stringify(c1.rows.map(r => [r.take, r.give])));
