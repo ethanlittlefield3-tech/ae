@@ -21,5 +21,8 @@ export const CONFIG = {
   },
 };
 
+// ?test=1: the headless tests' light mode. Skips the sky, textures, character models and sound files so 7 software-rendered pages keep up
+export const TEST = QS.has('test');
+
 export const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 export const IS_MOBILE = IS_TOUCH && Math.min(screen.width, screen.height) < 820;

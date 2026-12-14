@@ -77,7 +77,7 @@ Any panel works with a controller once it is handed to `input.menu(panel)`: the 
 
 ## Test switches (add to the address)
 
-`?nosplash=1` skip the splash · `?net=local` rooms across tabs, no internet · `?stats=1` meter · `?room=CODE&autojoin=1` join straight away · `?autohost=1` host straight away · `?name=Ana` · `?turn=<url>` try a TURN credentials URL (`off` for none) · `?round=30` a 30-second round · `?peerhost=127.0.0.1&peerport=9000` a local broker (`npm run peer`)
+`?nosplash=1` skip the splash · `?test=1` light mode for headless tests (no sky, textures, character models or sound files) · `?net=local` rooms across tabs, no internet · `?stats=1` meter · `?room=CODE&autojoin=1` join straight away · `?autohost=1` host straight away · `?name=Ana` · `?turn=<url>` try a TURN credentials URL (`off` for none) · `?round=30` a 30-second round · `?peerhost=127.0.0.1&peerport=9000` a local broker (`npm run peer`)
 
 ## Multiplayer across homes: TURN
 

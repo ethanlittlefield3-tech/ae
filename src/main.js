@@ -1,5 +1,5 @@
 // ---------- boot: splash, then the lobby, then the game ----------
-import { CONFIG } from './kit/config.js';
+import { CONFIG, TEST } from './kit/config.js';
 import { Net } from './kit/net.js';
 import { createInput } from './kit/input.js';
 import { createRenderer, createQuality, statsMeter } from './kit/quality.js';
@@ -20,7 +20,7 @@ const stats = statsMeter(renderer, quality);
 const settings = createSettings({ quality, input, onChange: S => { setVolume(S.volume); game && game.onSettings(S); } });
 const hud = createHud(input);
 // Kenney interface sounds replace the synthesized ones once they load (the synth plays until then, or if the browser can't play OGG)
-for (const [n, f] of [['click', 'click_002'], ['back', 'back_001'], ['ding', 'confirmation_002'], ['buzz', 'error_004']]) libSound(n, `kenney-interface/${f}.ogg`).catch(() => { });
+if (!TEST) for (const [n, f] of [['click', 'click_002'], ['back', 'back_001'], ['ding', 'confirmation_002'], ['buzz', 'error_004']]) libSound(n, `kenney-interface/${f}.ogg`).catch(() => { });
 // a soft click on every button, for mouse, touch and controller alike
 addEventListener('click', e => { if (e.target.closest('button')) sfx('click', 0.5); }, true);
 
@@ -43,7 +43,15 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
   game = createGame({ renderer, physics, net, input, quality, hud, settings });
   game.onQuality(quality.level, quality.L(), true); game.onSettings(settings.get()); fit();
   const hint = document.getElementById('nk-hud');
-  const lobby = createLobby({ net, input, settings, onStart: opts => { game.start(opts); fit(); hint.classList.remove('hide'); hud.show(true); }, onLeave: () => { if (game.running) location.href = location.pathname; } });
+  const lobby = createLobby({ net, input, settings, onStart: opts => { game.start(opts); fit(); hint.classList.remove('hide'); hud.show(true); }, onLeave: why => { if (!game.running) return; if (!why) { location.href = location.pathname; return; } lostScreen(why); } });
+  // the host left or the link dropped mid-match: say so, and go back to the menu only when the player presses the button
+  function lostScreen(why) {
+    game.stop(); hud.show(false); hint.classList.add('hide'); lobby.hide();
+    const d = document.createElement('div'); d.className = 'nk-overlay'; d.id = 'nk-lost';
+    d.innerHTML = `<div class="nk-panel"><h2>Connection lost</h2><p class="nk-hint"></p><div class="nk-row"><button class="nk-main" data-default>Back to menu</button></div></div>`;
+    d.querySelector('p').textContent = why; d.querySelector('button').onclick = () => { location.href = location.pathname; };
+    d.addEventListener('nk-back', () => d.querySelector('button').click()); document.body.appendChild(d); input.menu(d);
+  }
   window.KIT = { net, game, input, quality, physics, lobby, settings, hud, CONFIG }; // for the console and the headless tests
   // the prompts change with the device in use: keys, controller buttons or touch labels
   const hints = () => { hint.innerHTML = `${input.device === 'touch' ? 'Left thumb moves · right thumb looks' : input.device === 'pad' ? '<kbd class="gp gs">LS</kbd> move · <kbd class="gp gs">RS</kbd> look' : '<kbd>WASD</kbd> move · <kbd>Mouse</kbd> look'} · ${input.glyph('jump')} jump · ${input.glyph('shove')} shove · ${input.glyph('sprint')} run`; };
