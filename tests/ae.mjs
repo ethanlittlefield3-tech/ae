@@ -91,17 +91,17 @@ try {
   ok('Holding the stick right pushes that runner ahead', await waitFor(tv, a => AE.game.R[1].px > a + 3.5, px0));
   await phones[1].mouse.up();
   // phone 3 jumps
-  await tv$(() => { window.__air = 0; const p = AE.game.R[2]; const t = setInterval(() => { if (!AE.game || AE.game.def.id !== 'bluelights') return clearInterval(t); window.__air = Math.max(window.__air, p.ch.st.y); }, 16); });
+  await tv$(() => { window.__air = 0; const p = AE.game.R[2]; const t = setInterval(() => { if (!AE.game || AE.game.def.id !== 'bluelights') return clearInterval(t); window.__air = Math.max(window.__air, p.ch.st.y); if (window.__busted == null) { const i = AE.game.R.findIndex(r => r.out); if (i >= 0) window.__busted = i; } }, 16); });
   await phones[2].locator('.bigb').dispatchEvent('pointerdown', { pointerId: 5, pointerType: 'touch', bubbles: true }); await phones[2].locator('.bigb').dispatchEvent('pointerup', { pointerId: 5, pointerType: 'touch', bubbles: true });
   ok('A quick tap on JUMP jumps', await waitFor(tv, () => window.__air > 0.3), await tv$(() => window.__air.toFixed(2)));
   ok('The chase gets faster as it goes', await waitFor(tv, () => AE.game.speed > 6.6));
   ok('Fences and hedges come at the runners', await waitFor(tv, () => AE.game.obs.length > 0));
   ok('Nobody jumping means somebody gets busted', await waitFor(tv, () => AE.game.R.some(p => p.out), null, 60000));
-  const bustedI = await tv$(() => AE.game.R.findIndex(p => p.out));
+  const bustedI = await tv$(() => window.__busted != null ? window.__busted : AE.game.R.findIndex(p => p.out));
   ok('A busted player\'s phone turns into the dog button', await waitFor(phones[bustedI], () => /SIC/.test(document.getElementById('scr').textContent)));
   await tv.screenshot({ path: 'tests/out/tv-bluelights.png' }); await phones[1].screenshot({ path: 'tests/out/phone-stick.png' });
   ok('BLUE LIGHTS draws in under 200 draw calls', (await draws()) < 200, await draws());
-  await tv$(() => { AE.game.dog.cool = 0; });
+  await tv$(() => { if (AE.game && AE.game.dog) AE.game.dog.cool = 0; });
   // the run may already be over by now (then the phone has moved on to the drinks card)
   try { const b = phones[bustedI].locator('.bigb'); await b.dispatchEvent('pointerdown', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); await b.dispatchEvent('pointerup', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); } catch { }
   ok('The dog button sends the police dog after a runner', await waitFor(tv, () => AE.game && AE.game.dog && AE.game.dog.on) || await tv$(() => AE.state !== 'game' || AE.game.R.filter(p => !p.out).length < 2));
