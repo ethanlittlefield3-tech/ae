@@ -28,7 +28,9 @@ async function open(name, url, ctxOpts = {}, init) {
   await page.goto(url); return page;
 }
 const kit = (page, fn, arg) => page.evaluate(fn, arg);
-const waitFor = async (page, fn, arg, ms = 20000) => { try { await page.waitForFunction(fn, arg, { timeout: ms, polling: 200 }); return true; } catch { return false; } };
+// CI runners draw slower than a desktop: TEST_SLOW=3 gives every wait three times as long
+const SLOW = Math.max(1, +process.env.TEST_SLOW || 1);
+const waitFor = async (page, fn, arg, ms = 20000) => { try { await page.waitForFunction(fn, arg, { timeout: ms * SLOW, polling: 200 }); return true; } catch { return false; } };
 
 try {
   // ---- host and 6 friends ----
