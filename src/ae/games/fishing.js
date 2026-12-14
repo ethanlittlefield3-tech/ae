@@ -54,7 +54,7 @@ export default {
       for (let i = 0; i < 18; i++) { const x = -3 + rnd() * 26; g.add(P(new THREE.ConeGeometry(0.12, 1 + rnd() * 1.8, 5), 0x3a8a4a, [x, -DEEP + 0.6, -2 + rnd() * 5])); }
       for (let i = 0; i < 8; i++) g.add(P(new THREE.DodecahedronGeometry(0.3 + rnd() * 0.4), 0x8a8a80, [-2 + rnd() * 24, -DEEP + 0.1, -3 + rnd() * 6]));
       // the dock the crew stands on
-      for (let i = 0; i < 9; i++) g.add(P(new THREE.BoxGeometry(5.8, 0.12, 0.62), i % 2 ? 0xa0784a : 0x8f6a40, [-9.6 + 2.9 * 0, 0.06, -3.6 + i * 0.86], { s: [1, 1, 1] }));
+      for (let i = 0; i < 9; i++) g.add(P(new THREE.BoxGeometry(8.4, 0.12, 0.62), i % 2 ? 0xa0784a : 0x8f6a40, [-10.9, 0.06, -3.6 + i * 0.86]));
       for (const z of [-3.8, 3.6]) g.add(P(new THREE.CylinderGeometry(0.14, 0.14, 1.6, 8), 0x6b4a2f, [-6.9, -0.3, z]));
       bake(g, [], { shadows: false }); scene.add(g); g.children.forEach(m => { m.receiveShadow = true; });
     }
@@ -69,8 +69,15 @@ export default {
       else { g.add(P(new THREE.SphereGeometry(L2 / 2, 12, 8), def.col, [0, 0, 0], { s: [1, 0.45, 0.32] }), P(new THREE.ConeGeometry(L2 * 0.22, L2 * 0.3, 4), def.col, [-L2 * 0.55, 0, 0], { r: [0, 0, PI / 2] }), P(new THREE.SphereGeometry(L2 * 0.06, 6, 5), 0xffffff, [L2 * 0.32, L2 * 0.06, L2 * 0.12]), P(new THREE.SphereGeometry(L2 * 0.035, 6, 5), 0x111111, [L2 * 0.34, L2 * 0.06, L2 * 0.15]), P(new THREE.ConeGeometry(L2 * 0.1, L2 * 0.22, 4), def.col, [0, L2 * 0.22, 0]));
         if (def.stripe) for (let i = 0; i < 3; i++) g.add(P(new THREE.BoxGeometry(L2 * 0.06, L2 * 0.36, L2 * 0.34), def.stripe, [-L2 * 0.2 + i * L2 * 0.17, 0, 0]));
         if (def.whisk) for (const s of [-1, 1]) g.add(P(new THREE.BoxGeometry(L2 * 0.35, 0.02, 0.02), 0x222222, [L2 * 0.6, -L2 * 0.05, s * L2 * 0.08], { r: [0, s * 0.4, -0.3] })); }
-      bake(g, [], { shadows: false }); g.visible = false; scene.add(g); return g; };
-    const pool = FISH.map(def => ({ def, meshes: Array.from({ length: def.rare ? 1 : def.len > 1.2 ? 3 : 4 }, () => fishG(def)) }));
+      bake(g, [], { shadows: false }); return g; };
+    // one instanced mesh per kind of fish (one draw each); every fish is a plain Object3D that the update copies in
+    const pool = FISH.map(def => {
+      const g = fishG(def), m0 = g.children.find(o => o.isMesh), k = def.rare ? 1 : def.len > 1.2 ? 3 : 4;
+      const im = new THREE.InstancedMesh(m0.geometry, m0.material, k); im.frustumCulled = false; im.userData.baked = true; scene.add(im); own.push(im);
+      return { def, im, meshes: Array.from({ length: k }, () => { const o = new THREE.Object3D(); o.visible = false; return o; }) };
+    });
+    const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+    function syncFish() { for (const p of pool) { p.meshes.forEach((o, i) => { if (o.visible) { o.updateMatrix(); p.im.setMatrixAt(i, o.matrix); } else p.im.setMatrixAt(i, ZERO); }); p.im.instanceMatrix.needsUpdate = true; } }
     const fish = []; // { def, mesh, x, y, z, dir, sp, lb, dead, by, up }
     function dealFish() {
       for (const f of fish) f.mesh.visible = false; fish.length = 0;
@@ -87,8 +94,8 @@ export default {
     const makeStick = () => { const g = new THREE.Group(), body = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 8)), stickM), wick = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 4)), keep(new THREE.MeshBasicMaterial({ color: 0x222222 }))), sp = new THREE.Mesh(keep(new THREE.SphereGeometry(0.07, 6, 5)), sparkM); wick.position.y = 0.28; sp.position.y = 0.36; g.add(body, wick, sp); g.spark = sp; return g; };
     const barM = keep(new THREE.MeshBasicMaterial({ color: 0x9dff5a })), barBg = keep(new THREE.MeshBasicMaterial({ color: 0x0e1512 }));
     const C = players.map((seat, i) => {
-      const ch = ctx.makeChar(seat.spec, { shadows: L.sh }), x = -11.6 + (i % 4) * 1.25 + (i >= 4 ? 0.6 : 0), z = i >= 4 ? -1.8 : 1.6; ch.root.position.set(x, 0.12, z); ch.root.rotation.y = PI / 2 - 0.35; ch.root.scale.setScalar(1.25); scene.add(ch.root);
-      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.3 }); tag.position.y = ch.height + 0.7; ch.root.add(tag);
+      const span = Math.min(6, (n - 1) * 1.05), ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }), x = -11.2 - span / 2 + (n > 1 ? i * span / (n - 1) : 0), z = 0.4; ch.root.position.set(x, 0.12, z); ch.root.rotation.y = PI / 2 - 0.35; ch.root.scale.setScalar(1.25); scene.add(ch.root);
+      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.05 }); tag.position.y = ch.height + 0.55 + (i % 3) * 0.42; ch.root.add(tag); // tags sit on three heights so neighbours never overlap
       const hold = makeStick(); hold.visible = false; ch.hold(hold);
       const bar = new THREE.Group(), bg = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 0.14)), barBg), fg = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 0.1)), barM.clone()); own.push(fg.material); fg.position.z = 0.01; bar.add(bg, fg); bar.position.set(0, ch.height + 0.45, 0); bar.visible = false; ch.root.add(bar); bar.fg = fg;
       const thrown = makeStick(); thrown.visible = false; scene.add(thrown);
@@ -111,7 +118,7 @@ export default {
     const pad = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'HOLD', sub: 'let go to throw' } });
 
     function startCast() {
-      cast++; phase = 'intro'; pt = ctx.test ? 0.8 : 2.2; dealFish();
+      cast++; phase = 'intro'; pt = ctx.test ? 0.8 : 2.2; dealFish(); syncFish();
       for (const c of C) { Object.assign(c, { held: 0, lit: false, done: false, fly: null, wasDown: !c.seat.bot, botHold: 0.6 + Math.random() * 2.25, botAt: 0.3 + Math.random() * 1.8 }); c.hold.visible = false; c.bar.visible = false; c.thrown.visible = false; c.ch.st.move = 'stand'; pad(c); ctx.status(c.seat, { msg: `CAST ${cast} OF ${CASTS}` }); }
       el.cast.textContent = `CAST ${cast} / ${CASTS}`; board();
       ctx.banner(`CAST ${cast}`, cast === 1 ? 'hold to light · let go to throw' : cast === CASTS ? 'last one. go big.' : '', ctx.test ? 0.7 : 1.8);
@@ -183,6 +190,7 @@ export default {
       }
       for (const b of booms) if (b.t < 1) { b.t += dt * 1.6; b.m.scale.setScalar(0.4 + b.t * BLAST * 1.1); b.m.material.opacity = Math.max(0, 0.7 * (1 - b.t)); if (b.t >= 1) b.m.visible = false; }
       for (const s of splash) if (s.t < 1) { s.t += dt * 1.4; s.m.scale.set(1 + s.t, 0.4 + Math.sin(s.t * PI) * 2.6, 1 + s.t); s.m.position.y = 0.2 + s.m.scale.y / 2 - 0.4; s.m.material.opacity = Math.max(0, 0.85 * (1 - s.t)); if (s.t >= 1) s.m.visible = false; }
+      syncFish();
       for (const c of C) c.ch.update(T, dt);
       shake = Math.max(0, shake - dt * 1.4); fitCam(); camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
     };

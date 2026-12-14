@@ -27,13 +27,13 @@ export default {
   tagline: 'Junk cars. Back alleys. Live on Sky 6.',
   tags: ['Top-down race', 'Everyone for themselves', 'First to 3'],
   story: 'Sky 6 is live over the back alleys, where the neighbourhood crack heads are racing cars built out of shopping carts, bathtubs and one very brave fridge. The cars are fast, the steering is a suggestion, and anyone who falls off the back of the shot explodes on live television.',
-  how: ['Your car drives itself, flat out. Point the stick where you want it to go.', 'Grab the baggies on the road. The button uses what you got: THE RUSH, a TINFOIL HAT, a BAD BATCH to drop behind you, or a MYSTERY BAGGIE.', 'Trash fires and shopping carts get in the way. Walls bounce you.', 'Fall off the back of the screen and you explode. Last car left (or first to the end) wins the sprint. First to 3 sprints wins.'],
+  how: ['Your car drives itself, flat out. Point the stick where you want it to go.', 'Grab the baggies on the road. The button uses what you got: THE RUSH, a TINFOIL HAT, a BAD BATCH to drop behind you, or a MYSTERY BAGGIE.', 'Trash fires and shopping carts get in the way. Walls bounce you.', 'Fall off the back of the screen and you explode. Last car left, first to the end, or furthest along when the clock runs out wins the sprint. First to 3 sprints wins.'],
   phone: 'Stick: point where you want to go.\nButton: use your power-up.',
   drinks: 'Every explosion is a sip. The winner hands out 3.',
   wins: 'First to 3 sprints wins.',
 
   create(ctx) {
-    const { players, hud } = ctx, n = players.length, TARGET = Math.max(1, ctx.opt('wins', 3)), MAXS = Math.max(TARGET, ctx.opt('sprints', 7)), LEN = Math.max(80, ctx.opt('len', 330)), L = ctx.quality.L();
+    const { players, hud } = ctx, n = players.length, TARGET = Math.max(1, ctx.opt('wins', 3)), MAXS = Math.max(TARGET, ctx.opt('sprints', 7)), LEN = Math.max(80, ctx.opt('len', 330)), CAP = Math.max(5, ctx.opt('time', 50)), L = ctx.quality.L();
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2b2a28);
     const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 1, 120);
@@ -125,6 +125,13 @@ export default {
     const booms = Array.from({ length: 6 }, () => { const a = new THREE.Mesh(boomG, boomM.clone()), b = new THREE.Mesh(boomG, smokeM.clone()); own.push(a.material, b.material); a.visible = b.visible = false; scene.add(a, b); return { a, b, t: 9 }; });
     function boomAt(x, z, big = 1) { const b = booms.find(b => b.t > 1.2) || booms[0]; b.t = 0; b.big = big; b.a.position.set(x, 0.8, z); b.b.position.set(x, 1.2, z); b.a.visible = b.b.visible = true; shake = Math.max(shake, 0.6 * big); }
 
+    // ----- which way to go: big chevrons on the road at the start, and a WRONG WAY arrow for anyone driving backwards -----
+    const chev = (() => { const sh = new THREE.Shape(); sh.moveTo(0.6, 0); sh.lineTo(-0.2, 0.7); sh.lineTo(-0.6, 0.7); sh.lineTo(0.2, 0); sh.lineTo(-0.6, -0.7); sh.lineTo(-0.2, -0.7); sh.closePath(); const g = new THREE.ShapeGeometry(sh); g.rotateX(-PI / 2); return keep(g); })();
+    const arrowM = keep(new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.9, depthWrite: false })), wrongM = keep(new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.95, depthWrite: false }));
+    const startArrows = (() => { const gs = [0, 1.6, 3.2].map(x => chev.clone().scale(2.2, 1, 2.2).translate(x, 0, 0)); const m = new THREE.Mesh(mergeAll(gs), arrowM); m.renderOrder = 4; m.visible = false; scene.add(m); return m; })();
+    const wrongArrow = () => { const m = new THREE.Mesh(chev, wrongM); m.scale.setScalar(1.3); m.renderOrder = 4; m.visible = false; scene.add(m); return m; };
+    function pointArrows() { const s = S[Math.min(S.length - 1, 22)]; startArrows.position.set(s.x, 0.07, s.z); startArrows.rotation.y = -Math.atan2(s.tz, s.tx); startArrows.visible = true; }
+
     // ----- the cars -----
     function junk(kind, col) {
       const g = new THREE.Group(), c = new THREE.Color(col), dark = c.clone().multiplyScalar(0.55), W = 0x1a1a1a;
@@ -141,39 +148,39 @@ export default {
     const foilM = keep(new THREE.MeshStandardMaterial({ color: 0xd8dde2, metalness: 0.9, roughness: 0.25 }));
     const C = players.map((seat, i) => {
       const kind = (i + Math.floor(rnd() * JUNK.length)) % JUNK.length, root = new THREE.Group(), body = junk(kind, ctx.color(seat));
-      const ch = ctx.makeChar(seat.spec, { shadows: L.sh }); ch.root.scale.setScalar(0.62); ch.root.rotation.y = PI / 2; ch.root.position.set(kind === 4 ? 0.1 : -0.1, kind === 4 ? 0.25 : 0.45, 0); ch.st.move = 'drive';
+      const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(0.62); ch.root.rotation.y = PI / 2; ch.root.position.set(kind === 4 ? 0.1 : -0.1, kind === 4 ? 0.25 : 0.45, 0); ch.st.move = 'drive';
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.6 }); tag.position.set(0, 2.6, 0);
       const hat = new THREE.Mesh(keep(new THREE.ConeGeometry(0.28, 0.45, 6)), foilM); hat.position.y = ch.height * 0.62 + 0.75; hat.visible = false;
       const flame = new THREE.Mesh(keep(new THREE.ConeGeometry(0.5, 1.4, 7)), flameM); flame.position.y = 1.6; flame.visible = false;
       root.add(body, ch.root, tag, hat, flame); scene.add(root);
-      return { seat, ch, root, body, tag, hat, flame, kind, x: 0, z: 0, h: 0, v: 0, s: 0, out: false, stun: 0, power: null, foil: false, rush: 0, size: 1, sizeT: 0, fire: 0, wins: 0, booms: 0, jit: 0, botT: rnd() * 2, steer: 0 };
+      return { seat, ch, root, body, tag, hat, flame, wrong: wrongArrow(), wrongT: 0, kind, x: 0, z: 0, h: 0, v: 0, s: 0, out: false, stun: 0, power: null, foil: false, rush: 0, size: 1, sizeT: 0, fire: 0, wins: 0, booms: 0, jit: 0, botT: rnd() * 2, steer: 0 };
     });
 
     // ----- the news broadcast -----
-    hud.innerHTML = `<div class="bug"><i></i>SKY 6 <b>LIVE</b></div><div class="board">${C.map(c => `<span style="--pc:${ctx.color(c.seat)}">${c.seat.name}<b></b></span>`).join('')}</div>
+    hud.innerHTML = `<div class="bug"><i></i>SKY 6 <b>LIVE</b><em></em></div><div class="board">${C.map(c => `<span style="--pc:${ctx.color(c.seat)}">${c.seat.name}<b></b></span>`).join('')}</div>
       <div class="third"><div class="tag">BREAKING</div><div class="head"></div><div class="tick"><span></span></div></div>`;
-    const el = { head: hud.querySelector('.head'), tick: hud.querySelector('.tick span'), board: [...hud.querySelectorAll('.board span')] };
+    const el = { clock: hud.querySelector('.bug em'), head: hud.querySelector('.head'), tick: hud.querySelector('.tick span'), board: [...hud.querySelectorAll('.board span')] };
     el.tick.textContent = TICKER.join('   ·   ') + '   ·   ' + C.map(c => `${c.seat.name} IS DRIVING A ${JUNK[c.kind]}`).join('   ·   ');
     const head = t => { el.head.textContent = t; };
     const stars = () => el.board.forEach((e, i) => { e.querySelector('b').textContent = '★'.repeat(C[i].wins); e.classList.toggle('out', C[i].out); });
 
-    let T = 0, phase = 'intro', pt = 0, sprint = 0, shake = 0, lead = null, camX = 0, camZ = 0;
-    const G = { scene, camera, done: false, results: [], headline: '', C, get phase() { return phase; }, get sprint() { return sprint; }, get S() { return S; }, get lead() { return lead; }, fires: () => fires, bags, mines };
+    let T = 0, phase = 'intro', pt = 0, rt = 0, sprint = 0, shake = 0, lead = null, camX = 0, camZ = 0;
+    const G = { scene, camera, done: false, results: [], headline: '', C, get phase() { return phase; }, get sprint() { return sprint; }, get S() { return S; }, get lead() { return lead; }, get rt() { return rt; }, CAP, fires: () => fires, bags, mines };
 
     function padFor(c) { const pw = c.power && POWERS[c.power]; ctx.screen(c.seat, { kind: 'stick', hint: 'Point where you want to go', buttons: [pw ? { label: pw.name, sub: pw.sub } : { label: '…', sub: 'grab a baggie' }] }); }
     function startSprint() {
-      sprint++; phase = 'intro'; pt = ctx.test ? 1 : 3; buildTrack(); lead = null;
+      sprint++; phase = 'intro'; pt = ctx.test ? 1 : 3; rt = 0; buildTrack(); lead = null; pointArrows(); el.clock.textContent = ''; el.clock.classList.remove('low');
       const s0 = 6; C.forEach((c, i) => { const row = Math.floor(i / 4), col = i % 4, s = S[s0 - row * 3 > 0 ? s0 - row * 3 : 0], off = (col - 1.5) * 1.5;
-        Object.assign(c, { x: s.x + s.nx * off, z: s.z + s.nz * off, h: Math.atan2(s.tz, s.tx), v: 0, s: s0, out: false, stun: 0, power: null, foil: false, rush: 0, size: 1, sizeT: 0, fire: 0 }); c.root.visible = true; c.hat.visible = c.flame.visible = false; c.root.scale.setScalar(1); c.ch.st.move = 'drive'; c.ch.st.spin = 0; padFor(c); ctx.status(c.seat, { msg: `SPRINT ${sprint}` }); });
+        Object.assign(c, { x: s.x + s.nx * off, z: s.z + s.nz * off, h: Math.atan2(s.tz, s.tx), v: 0, s: s0, out: false, stun: 0, power: null, foil: false, rush: 0, size: 1, sizeT: 0, fire: 0 }); c.root.visible = true; c.hat.visible = c.flame.visible = c.wrong.visible = false; c.wrongT = 0; c.root.scale.setScalar(1); c.ch.st.move = 'drive'; c.ch.st.spin = 0; padFor(c); ctx.status(c.seat, { msg: `SPRINT ${sprint}` }); });
       for (const m of mines) { m.on = false; m.g.visible = false; }
-      stars(); head(`SPRINT ${sprint}: ${C.length} JUNK CARS, ONE ALLEY`); ctx.banner(sprint === 1 ? 'START YOUR JUNK' : `SPRINT ${sprint}`, 'point the stick where you want to go', ctx.test ? 0.8 : 2.4);
+      stars(); head(`SPRINT ${sprint}: ${C.length} JUNK CARS, ONE ALLEY`); ctx.banner(sprint === 1 ? 'START YOUR JUNK' : `SPRINT ${sprint}`, 'follow the arrows. point the stick where you want to go', ctx.test ? 0.8 : 2.4);
     }
     function explode(c, why) {
       if (c.out) return;
-      if (c.foil && why !== 'fire' && why !== 'behind') { c.foil = false; c.hat.visible = false; head(`${c.seat.name}'S TINFOIL HAT WORKED. SCIENCE IS BAFFLED.`); ctx.tone({ type: 'triangle', f0: 900, f1: 500, dur: 0.15, vol: 0.12 }); c.stun = 0.5; return; }
-      c.out = true; c.booms++; c.v = 0; c.fire = 0; c.flame.visible = false; boomAt(c.x, c.z, 1.2); c.ch.st.move = 'panic';
+      if (c.foil && why !== 'fire' && why !== 'behind' && why !== 'clock') { c.foil = false; c.hat.visible = false; head(`${c.seat.name}'S TINFOIL HAT WORKED. SCIENCE IS BAFFLED.`); ctx.tone({ type: 'triangle', f0: 900, f1: 500, dur: 0.15, vol: 0.12 }); c.stun = 0.5; return; }
+      c.out = true; c.booms++; c.v = 0; c.fire = 0; c.flame.visible = c.wrong.visible = false; boomAt(c.x, c.z, 1.2); c.ch.st.move = 'panic';
       ctx.sfx(ctx.hasSound('al-boom') ? (Math.random() < 0.5 ? 'al-boom' : 'al-boom2') : 'buzz', 0.9); ctx.vibrate(c.seat, 400);
-      head(why === 'behind' ? `${c.seat.name} FELL OUT OF THE SHOT AND EXPLODED` : why === 'fire' ? `${c.seat.name} WAS ON FIRE FOR TOO LONG` : `${c.seat.name} EXPLODED. LIVE. ON AIR.`);
+      head(why === 'clock' ? `${c.seat.name} RAN OUT OF TIME. AND THEN EXPLODED.` : why === 'behind' ? `${c.seat.name} FELL OUT OF THE SHOT AND EXPLODED` : why === 'fire' ? `${c.seat.name} WAS ON FIRE FOR TOO LONG` : `${c.seat.name} EXPLODED. LIVE. ON AIR.`);
       ctx.screen(c.seat, { kind: 'one', label: { label: 'THROW TRASH', sub: 'drop a flaming can on the leader' } }); ctx.status(c.seat, { msg: 'KABOOM' }); stars();
     }
     function spin(c, t = 0.9) { if (c.foil) { c.foil = false; c.hat.visible = false; head(`${c.seat.name}'S TINFOIL HAT WORKED. SCIENCE IS BAFFLED.`); return; } c.stun = t; c.v *= 0.3; ctx.vibrate(c.seat, 120); ctx.sfx(ctx.hasSound('al-bump') ? 'al-bump' : 'thud', 0.7); }
@@ -186,7 +193,7 @@ export default {
       padFor(c);
     }
     function endSprint(winner) {
-      phase = 'over'; pt = ctx.test ? 1.4 : 3.4;
+      phase = 'over'; pt = ctx.test ? 1.4 : 3.4; startArrows.visible = false; for (const c of C) c.wrong.visible = false;
       if (winner) { winner.wins++; ctx.banner(`${winner.seat.name} WINS THE SPRINT`, `${winner.wins} of ${TARGET}`, pt); head(`${winner.seat.name} WINS SPRINT ${sprint} IN A ${JUNK[winner.kind]}`); ctx.sfx(ctx.hasSound('al-win') ? 'al-win' : 'ding', 0.8); winner.ch.st.move = 'cheer'; }
       else { ctx.banner('NOBODY MADE IT', 'that is a lot of explosions', pt); head('NO SURVIVORS. BACK TO YOU IN THE STUDIO.'); }
       stars(); for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: winner === c ? 'You won the sprint' : c.out ? 'Kaboom' : 'Next sprint coming', body: winner ? `${winner.seat.name} has ${winner.wins} of ${TARGET}.` : 'Everybody blew up.' });
@@ -242,6 +249,9 @@ export default {
         // stay on the road: the walls bounce you back
         c.s = near(c, c.s); const s = S[c.s], d = (c.x - s.x) * s.nx + (c.z - s.z) * s.nz, r = CR * c.size, lim = HW - r;
         if (Math.abs(d) > lim) { const back = Math.abs(d) - lim, sg = Math.sign(d); c.x -= s.nx * back * sg; c.z -= s.nz * back * sg; const vx = Math.cos(c.h), vz = Math.sin(c.h), dn = vx * s.nx + vz * s.nz; if (dn * sg > 0) { c.h = Math.atan2(vz - 2 * dn * s.nz * 0.8, vx - 2 * dn * s.nx * 0.8); c.v *= 0.72; if (c.v > 5) { ctx.sfx(ctx.hasSound('al-bump') ? 'al-bump' : 'thud', 0.5); shake = Math.max(shake, 0.15); } } }
+        // driving against the alley for a moment: a red arrow on the road points the right way
+        if (s.tx * Math.cos(c.h) + s.tz * Math.sin(c.h) < -0.3) c.wrongT += dt; else c.wrongT = 0;
+        c.wrong.visible = c.wrongT > 0.7; if (c.wrong.visible) { c.wrong.position.set(c.x + s.tx * 1.8, 0.08, c.z + s.tz * 1.8); c.wrong.rotation.y = -Math.atan2(s.tz, s.tx); c.wrong.material.opacity = 0.55 + Math.abs(Math.sin(T * 8)) * 0.45; if (c.wrongT < 0.75) head(`${c.seat.name} IS GOING THE WRONG WAY`); }
         // fires, carts, baggies, mines
         for (const f of fires) if ((f.x - c.x) ** 2 + (f.z - c.z) ** 2 < (0.5 + r) ** 2 && c.stun <= 0) { spin(c, 1); head(`${c.seat.name} DROVE THROUGH A TRASH FIRE`); }
         for (const q of carts) if (q.on) { const dx = q.x - c.x, dz = q.z - c.z, dd = Math.hypot(dx, dz); if (dd < 0.6 + r && dd > 0) { if (q.fire > 0 && c.stun <= 0) spin(c, 1); q.vx = dx / dd * (c.v * 0.9 + 3); q.vz = dz / dd * (c.v * 0.9 + 3); c.v *= 0.8; } }
@@ -268,7 +278,12 @@ export default {
         lead = live.reduce((m, c) => !m || c.s > m.s ? c : m, null);
         if (lead) for (const c of live) if ((lead.s - c.s) * SEG > BEHIND) explode(c, 'behind');
         const left = C.filter(c => !c.out);
-        if (lead && lead.s >= S.length - 9) endSprint(lead);
+        rt += dt; if (rt > 3) startArrows.visible = false;
+        const tl = Math.max(0, CAP - rt); const sec = Math.ceil(tl); el.clock.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; el.clock.classList.toggle('low', tl < 10);
+        if (rt >= CAP && !(lead && lead.s >= S.length - 9)) { // out of time: the furthest car wins; a car alone has to beat the clock or it blows
+          if (n === 1) { for (const c of left) explode(c, 'clock'); endSprint(null); } else endSprint(lead);
+        }
+        else if (lead && lead.s >= S.length - 9) endSprint(lead);
         else if (n > 1 && left.length <= 1) endSprint(left[0] || null);
         else if (!left.length) endSprint(null);
         if (Math.random() < dt * 0.15 && lead) head([`${lead.seat.name} IS IN THE LEAD IN A ${JUNK[lead.kind]}`, `${left.length} CARS STILL ON THE ROAD`, 'WE ARE BEING TOLD THAT IS NOT A REAL CAR'][Math.floor(Math.random() * 3)]);

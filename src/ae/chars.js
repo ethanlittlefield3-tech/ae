@@ -199,6 +199,8 @@ export const cleanSpec = s => ({ head: ((s.head | 0) % HEADS.length + HEADS.leng
    st.rate is the run speed of the legs; st.swingT (0..1) drives a swing; st.spin tumbles the body. */
 export function makeChar(spec, { shadows = true } = {}) {
   spec = cleanSpec(spec);
+  // shadows: true = every part casts; 'lite' = only the torso and head cast (about half the shadow draws); false = none
+  const limbs = shadows === true; shadows = !!shadows;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const col = new THREE.Color(COLORS[spec.color]);
   const c = { col, skin: col.clone().lerp(new THREE.Color(0xffffff), 0.4), dark: col.clone().multiplyScalar(0.4) };
@@ -206,8 +208,8 @@ export function makeChar(spec, { shadows = true } = {}) {
   const torso = Gp(P(G.cap(0.25, 0.26), col, [0, 0.36, 0], { s: [1.08, 1, 0.86] }), P(new THREE.SphereGeometry(0.262, 16, 8, 0, PI * 2, PI / 2, PI / 2), c.dark, [0, 0.235, 0], { s: [1.1, 1, 0.88] }));
   body.add(bake(torso, [], { shadows }));
   const head = HEADS[spec.head].make(c); head.g.position.y = 0.7; body.add(head.g); bake(head.g, [...(head.movers || []), ...(head.p ? [head.p] : [])], { shadows });
-  const arms = [-1, 1].map(s => { const a = A.make(c, s); const piv = at(Gp(a.g), s * 0.31, 0.56, 0); body.add(piv); bake(a.g, a.movers || [], { shadows }); return Object.assign(a, { piv, s }); });
-  const legs = [-1, 1].map(s => { const l = L.make(c, s); const piv = at(Gp(l.g), s * 0.14, 0.02, 0); body.add(piv); bake(l.g, l.movers || [], { shadows }); return Object.assign(l, { piv, s }); });
+  const arms = [-1, 1].map(s => { const a = A.make(c, s); const piv = at(Gp(a.g), s * 0.31, 0.56, 0); body.add(piv); bake(a.g, a.movers || [], { shadows: limbs }); return Object.assign(a, { piv, s }); });
+  const legs = [-1, 1].map(s => { const l = L.make(c, s); const piv = at(Gp(l.g), s * 0.14, 0.02, 0); body.add(piv); bake(l.g, l.movers || [], { shadows: limbs }); return Object.assign(l, { piv, s }); });
   const hand = new THREE.Group(); hand.position.set(0, -arms[1].len - 0.02, 0.04); arms[1].g.add(hand);
   const st = { move: 'stand', rate: 11, y: 0, vy: 0, swingT: 0, spin: 0, squash: 0 }, ph = Math.random() * 10;
   const fl = A.floppy || 1, sw = A.swing ?? 1;

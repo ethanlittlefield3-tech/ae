@@ -184,7 +184,7 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 .hud-bear .batt { position: absolute; right: 3.4vw; top: 4.6vh; width: 3.4vw; min-width: 36px; height: 1.6vw; min-height: 16px; border: 3px solid #EDF3EA; border-radius: 4px; padding: 2px; } .hud-bear .batt b { display: block; height: 100%; background: #EDF3EA; }
 .hud-bear .roster { position: absolute; left: 3.4vw; top: 10vh; display: flex; flex-direction: column; gap: .6vh; }
 .hud-bear .roster span { font: 800 clamp(11px, 1.15vw, 18px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 0 0 6px #000; } .hud-bear .roster span.out { opacity: .55; text-decoration: line-through; } .hud-bear .roster span b { color: #FFD23A; text-decoration: none; }
-.hud-bear .say { position: absolute; left: 0; right: 0; top: 9vh; text-align: center; font: 800 clamp(18px, 2.6vw, 42px)/1 var(--font); letter-spacing: .1em; color: #FFD23A; text-shadow: 3px 3px 0 #000; opacity: 0; transition: opacity .3s; }
+.hud-bear .say { --tilt: -2deg; position: absolute; left: 12vw; right: 12vw; top: 4.4vh; text-align: center; font: 800 clamp(15px, 1.9vw, 30px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .1em; color: #FFD23A; text-shadow: 3px 3px 0 #000; opacity: 0; transition: opacity .3s; }
 .hud-bear .say.pop { opacity: 1; animation: pin .3s ease-out both; }
 .hud-bear .ae-banner { color: #7BD389; }
 
@@ -200,3 +200,5 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 .hud-fishing .pop small { display: block; font-size: .5em; color: #14181c; text-shadow: none; letter-spacing: .08em; margin-top: .3em; }
 .hud-fishing .pop.on { opacity: 1; animation: pin .3s ease-out both; }
 .hud-fishing .ae-banner { color: #FF6A2B; }
+body:has(.hud-alley) #ae-kb { bottom: auto; top: 11vh; } /* keep the keyboard seat off the news ticker */
+.hud-alley .bug em { font-style: normal; color: #FFB21F; margin-left: .3em; min-width: 2.6em; } .hud-alley .bug em.low { color: #FF2A2A; animation: blink .5s steps(1) infinite; }

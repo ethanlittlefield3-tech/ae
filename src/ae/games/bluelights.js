@@ -134,7 +134,7 @@ export default {
     // ----- the runners -----
     const blob = keep(new THREE.CircleGeometry(0.42, 14)), blobM = keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
     const R = players.map((seat, i) => {
-      const ch = ctx.makeChar(seat.spec, { shadows: moon.castShadow }); ch.root.rotation.y = Math.PI / 2;
+      const ch = ctx.makeChar(seat.spec, { shadows: moon.castShadow && 'lite' }); ch.root.rotation.y = Math.PI / 2;
       const lane = i + Math.floor((LANES - n) / 2), tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 0.95 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
       if (!moon.castShadow) { const b = new THREE.Mesh(blob, blobM); b.rotation.x = -Math.PI / 2; b.position.y = 0.02; ch.root.add(b); }
       scene.add(ch.root); const donut = bake(Gp(P(new THREE.TorusGeometry(0.16, 0.07, 8, 14), 0xd9a066, [0, 0, 0], { r: [Math.PI / 2, 0, 0] }), P(new THREE.TorusGeometry(0.16, 0.045, 6, 14), 0xff6fb5, [0, 0.04, 0], { r: [Math.PI / 2, 0, 0] })), [], { shadows: false }); donut.position.y = ch.height + 0.18; donut.visible = false; ch.root.add(donut);

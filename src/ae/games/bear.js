@@ -31,8 +31,10 @@ export default {
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020403); scene.fog = new THREE.Fog(0x020403, 22, 40);
     const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 80); camera.position.set(0, 18, 9.6); camera.lookAt(0, 0, -0.7);
     scene.add(new THREE.HemisphereLight(0x7f95c8, 0x10160f, 1.15));
-    const moon = new THREE.DirectionalLight(0x9db4ec, 0.9); moon.position.set(-8, 20, -6); scene.add(moon);
-    const fire = new THREE.PointLight(0xff8a3a, 60, 16, 1.6); fire.position.set(0, 1.4, 0); fire.castShadow = L.sh; fire.shadow.mapSize.set(512, 512); scene.add(fire);
+    const moon = new THREE.DirectionalLight(0x9db4ec, 0.9); moon.position.set(-8, 20, -6); moon.castShadow = L.sh; moon.shadow.mapSize.set(L.map, L.map);
+    Object.assign(moon.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 }); moon.shadow.bias = -0.0008; scene.add(moon);
+    // the campfire lights the camp but casts no shadow: a point light's shadow draws everything six times
+    const fire = new THREE.PointLight(0xff8a3a, 60, 16, 1.6); fire.position.set(0, 1.4, 0); scene.add(fire);
     const own = [], keep = o => { own.push(o); return o; }; let dead = false;
     ctx.canvas.style.filter = 'contrast(1.08) saturate(.9)';
     if (!ctx.test) for (const [nm, f] of [['bc-roar', 'kenney-impact/impactSoft_heavy_004.ogg'], ['bc-shove', 'kenney-impact/impactSoft_medium_002.ogg'], ['bc-win', 'kenney-jingles/jingles_PIZZI09.ogg']]) ctx.sound(nm, f);
@@ -78,7 +80,7 @@ export default {
     const coonG = () => bake(Gp(P(new THREE.SphereGeometry(0.3, 10, 8), 0x8a8a8a, [0, 0.3, 0], { s: [1, 0.8, 1.4] }), P(new THREE.SphereGeometry(0.2, 10, 8), 0x9a9a9a, [0, 0.42, 0.4]), P(new THREE.BoxGeometry(0.36, 0.08, 0.1), 0x111111, [0, 0.46, 0.52]), P(new THREE.SphereGeometry(0.05, 6, 5), 0x111111, [0, 0.4, 0.6]), ...[-1, 1].map(s => P(new THREE.ConeGeometry(0.07, 0.14, 5), 0x6a6a6a, [s * 0.12, 0.62, 0.36])), ...[0, 1, 2, 3].map(i => P(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), i % 2 ? 0x222222 : 0x9a9a9a, [0, 0.4, -0.45 - i * 0.13], { r: [PI / 2 - 0.5, 0, 0] }))), [], { shadows: true });
     const ringG = keep(new THREE.RingGeometry(0.42, 0.56, 24));
     const Cs = players.map((seat, i) => {
-      const ch = ctx.makeChar(seat.spec, { shadows: L.sh }); ch.root.scale.setScalar(1);
+      const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(1);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.7 }); tag.position.y = ch.height + 0.5; ch.root.add(tag);
       const beam = new THREE.Group(), bm = new THREE.Mesh(beamG, beamM); bm.rotation.x = -PI / 2; beam.add(bm); beam.position.y = 0.04; scene.add(beam);
       const coon = new THREE.Group(); coon.add(coonG()); const ctag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.05 }); ctag.position.y = 1; coon.add(ctag); coon.visible = false; scene.add(coon, ch.root);

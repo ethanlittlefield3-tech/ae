@@ -59,7 +59,7 @@ npm test        # logic tests, build, then a whole night: TV + 7 phones on a loc
 
 ## Test switches (add to the address)
 
-`?nosplash=1` · `?net=local` · `?test=1` light mode · `?mute=1` · `?bots=N` · `?kb` keyboard seat · `?game=bluelights|will|redone|alley|bear|fishing&autostart=N` straight into a game · `?drinks=off` · `?seed=N` · `?code=XXXXX` room code · BLUE LIGHTS `?runs=N` · THE WILL `?round=S` · CUT THE RED ONE `?bombs=N&fuse=S` · CRACK HEAD ALLEY `?wins=N&sprints=N&len=N` · BEAR CAMP `?rounds=N&round=S` · DYNAMITE FISHING `?casts=N`
+`?nosplash=1` · `?net=local` · `?test=1` light mode · `?mute=1` · `?bots=N` · `?kb` keyboard seat · `?game=bluelights|will|redone|alley|bear|fishing&autostart=N` straight into a game · `?drinks=off` · `?seed=N` · `?code=XXXXX` room code · BLUE LIGHTS `?runs=N` · THE WILL `?round=S` · CUT THE RED ONE `?bombs=N&fuse=S` · CRACK HEAD ALLEY `?wins=N&sprints=N&len=N&time=S` · BEAR CAMP `?rounds=N&round=S` · DYNAMITE FISHING `?casts=N`
 
 ## Rules
 
