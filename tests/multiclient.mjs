@@ -61,7 +61,7 @@ try {
   // ---- keyboard: Friend1 holds W ----
   const f1 = friends[0], f1id = await kit(f1, () => KIT.net.myId);
   const seen = id => kit(host, id => { const P = KIT.game.players.get(id); return P && P.last ? [P.last.x, P.last.z] : null; }, f1id);
-  const before = await seen(); await f1.bringToFront(); await f1.keyboard.down('KeyW'); await f1.waitForTimeout(1500); await f1.keyboard.up('KeyW'); await f1.waitForTimeout(600);
+  const before = await seen(); await f1.bringToFront(); await f1.keyboard.down('KeyW'); await f1.waitForTimeout(1500 * SLOW); await f1.keyboard.up('KeyW'); await f1.waitForTimeout(600 * SLOW);
   const after = await seen(); const moved = before && after ? Math.hypot(after[0] - before[0], after[1] - before[1]) : 0;
   ok('A keyboard player walks and the host sees them move', moved > 1, moved.toFixed(2) + ' m');
   // and a third player sees it through the host's snapshots
@@ -70,10 +70,10 @@ try {
 
   // ---- controller: push the left stick forward ----
   const p0 = await kit(pad, () => { const f = KIT.game.me.feet(); return [f.x, f.z]; });
-  await kit(pad, () => { window.__pad.axes[1] = -1; }); await pad.waitForTimeout(1500); await kit(pad, () => { window.__pad.axes[1] = 0; });
+  await kit(pad, () => { window.__pad.axes[1] = -1; }); await pad.waitForTimeout(1500 * SLOW); await kit(pad, () => { window.__pad.axes[1] = 0; });
   const p1 = await kit(pad, () => { const f = KIT.game.me.feet(); return [f.x, f.z]; });
   ok('An Xbox controller stick walks the player', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1, `device ${await kit(pad, () => KIT.input.device)}`);
-  await kit(pad, () => { window.__pad.buttons[0].pressed = true; }); await pad.waitForTimeout(150);
+  await kit(pad, () => { window.__pad.buttons[0].pressed = true; }); await pad.waitForTimeout(150 * SLOW);
   const padJump = await kit(pad, () => KIT.game.me.vy); await kit(pad, () => { window.__pad.buttons[0].pressed = false; });
   ok('The A button jumps', padJump > 0 || !(await kit(pad, () => KIT.game.me.grounded)));
 
@@ -82,21 +82,21 @@ try {
   const cdp = await phone.context().newCDPSession(phone);
   const t0 = await kit(phone, () => { const f = KIT.game.me.feet(); return [f.x, f.z]; });
   const tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
-  await tp('touchStart', 150, 300); for (let i = 1; i <= 6; i++) { await tp('touchMove', 150, 300 - i * 10); await phone.waitForTimeout(30); }
-  await phone.waitForTimeout(1500); await tp('touchEnd');
+  await tp('touchStart', 150, 300); for (let i = 1; i <= 6; i++) { await tp('touchMove', 150, 300 - i * 10); await phone.waitForTimeout(30 * SLOW); }
+  await phone.waitForTimeout(1500 * SLOW); await tp('touchEnd');
   const t1 = await kit(phone, () => { const f = KIT.game.me.feet(); return [f.x, f.z]; });
   ok('The touch stick walks the player', Math.hypot(t1[0] - t0[0], t1[1] - t0[1]) > 1, Math.hypot(t1[0] - t0[0], t1[1] - t0[1]).toFixed(2) + ' m');
   await phone.screenshot({ path: 'tests/out/phone.png' });
 
   // ---- crates: the host knocks one, everyone sees it land in the same place ----
-  await kit(host, () => KIT.game.crates[0].body.applyImpulse({ x: 60, y: 60, z: 0 }, true)); await host.waitForTimeout(2500);
+  await kit(host, () => KIT.game.crates[0].body.applyImpulse({ x: 60, y: 60, z: 0 }, true)); await host.waitForTimeout(2500 * SLOW);
   const hc = await kit(host, () => { const t = KIT.game.crates[0].body.translation(); return [t.x, t.y, t.z]; });
   const cc = await kit(friends[2], () => { const t = KIT.game.crates[0].m.position; return [t.x, t.y, t.z]; });
   const cd = Math.hypot(hc[0] - cc[0], hc[1] - cc[1], hc[2] - cc[2]);
   ok('Crates the host simulates land in the same place for everyone', cd < 0.3, cd.toFixed(3) + ' m apart');
 
   // ---- quality and draw calls ----
-  await kit(host, () => KIT.quality.set('high')); await host.waitForTimeout(500);
+  await kit(host, () => KIT.quality.set('high')); await host.waitForTimeout(500 * SLOW);
   const draws = await kit(host, () => new Promise(res => requestAnimationFrame(() => res(KIT.game.lastDraws ?? null))));
   ok('Quality switches to High on request', (await kit(host, () => KIT.quality.level)) === 'high', draws != null ? draws + ' draw calls' : '');
   await host.screenshot({ path: 'tests/out/match-host.png' });
@@ -112,7 +112,7 @@ try {
   await f2.click('#nk-settings [data-close]'); await f2.click('#nk-resume');
   ok('Done and Resume go back to the match', await kit(f2, () => !document.getElementById('nk-settings') && document.getElementById('nk-pause').classList.contains('hide')));
   // controller: Menu opens pause, B closes it
-  const press = async (i) => { await kit(pad, i => { window.__pad.buttons[i].pressed = true; }, i); await pad.waitForTimeout(150); await kit(pad, i => { window.__pad.buttons[i].pressed = false; }, i); await pad.waitForTimeout(150); };
+  const press = async (i) => { await kit(pad, i => { window.__pad.buttons[i].pressed = true; }, i); await pad.waitForTimeout(150 * SLOW); await kit(pad, i => { window.__pad.buttons[i].pressed = false; }, i); await pad.waitForTimeout(150 * SLOW); };
   await pad.bringToFront(); await press(9);
   const padPause = await kit(pad, () => !document.getElementById('nk-pause').classList.contains('hide') && !!document.querySelector('.nk-foc'));
   await press(1);
@@ -120,8 +120,8 @@ try {
 
   // ---- scoring and the results screen ----
   await host.bringToFront();
-  await kit(host, () => { KIT.game.me.teleport(-4.4, 0, 0.6); KIT.game.yaw = 0; }); await host.waitForTimeout(400);
-  await host.keyboard.press('KeyE'); await host.waitForTimeout(800);
+  await kit(host, () => { KIT.game.me.teleport(-4.4, 0, 0.6); KIT.game.yaw = 0; }); await host.waitForTimeout(400 * SLOW);
+  await host.keyboard.press('KeyE'); await host.waitForTimeout(800 * SLOW);
   const hs = await kit(host, () => (KIT.game.scores[KIT.net.myId] || {}).score || 0), seenScore = await kit(friends[4], id => (KIT.game.scores[id] || {}).score || 0, await kit(host, () => KIT.net.myId));
   ok('A shove that moves crates scores, and everyone sees the score', hs > 0 && seenScore === hs, `${hs} points`);
   await kit(host, () => { KIT.game.endAt = performance.now(); });
@@ -129,7 +129,7 @@ try {
   ok('When the clock runs out every player sees the results with all 7', res.every(Boolean), res.map(Number).join(''));
   ok('The top scorer is the MVP', await kit(friends[0], () => document.querySelector('.nk-mvp b').textContent === 'Host'));
   await host.screenshot({ path: 'tests/out/results.png' }); await phone.screenshot({ path: 'tests/out/results-phone.png' });
-  await host.waitForTimeout(900); await host.click('#nk-results [data-v="again"]');
+  await host.waitForTimeout(900 * SLOW); await host.click('#nk-results [data-v="again"]');
   const again = await Promise.all(all.map(p => waitFor(p, () => !document.getElementById('nk-results') && (KIT.game.endAt - performance.now()) > 60000, null, 8000)));
   ok('Play again closes the results for everyone and restarts the clock', again.every(Boolean), again.map(Number).join(''));
 
