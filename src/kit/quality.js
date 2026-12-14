@@ -43,7 +43,7 @@ export function createQuality(renderer, { onChange } = {}) {
 export function createRenderer(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE, powerPreference: 'high-performance', stencil: false });
   r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1;
-  r.shadowMap.type = THREE.PCFSoftShadowMap;
+  r.shadowMap.type = THREE.PCFShadowMap; // r187 folded PCFSoft into PCF
   return r;
 }
 

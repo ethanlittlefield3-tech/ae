@@ -8,7 +8,7 @@ import { Interp } from './kit/net.js';
 import { instanced, mergeStatic } from './kit/quality.js';
 import { showResults } from './kit/ui.js';
 import { sfx } from './kit/audio.js';
-import { lib, animator, fitHeight } from './kit/assets.js';
+import { lib, animator, fitHeight, libMaterial, libSky } from './kit/assets.js';
 
 // each seat gets a Kenney mini character from the studio library (CC0); the capsule shows until it loads
 const CHARS = ['character-male-a', 'character-female-a', 'character-robot', 'character-male-c', 'character-female-c', 'character-alien', 'character-knight'];
@@ -43,7 +43,7 @@ export function createGame({ renderer, physics, net, input, quality, hud, settin
   // ----- the level: same on every machine. Built from boxes, then merged into a few draw calls -----
   G.build = seed => {
     const R = rng(seed), lvl = new THREE.Group(), mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
-    const floorM = mat(0x2f3d35), wallM = mat(0x46564c), accent = mat(0xff6a2b);
+    const floorM = libMaterial('herringbone_concrete_tile_03', { repeat: [24, 24], color: 0x9aa79c }), wallM = mat(0x46564c), accent = mat(0xff6a2b);
     const box = (w, h, d, x, y, z, m = wallM, ry = 0, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, 0); b.castShadow = b.receiveShadow = true; lvl.add(b); physics.staticBox({ mesh: b }); return b; };
     box(60, 1, 60, 0, -0.5, 0, floorM);
     for (const [x, z, w, d] of [[0, -30, 60, 1], [0, 30, 60, 1], [-30, 0, 1, 60], [30, 0, 1, 60]]) box(w, 3, d, x, 1.5, z);
@@ -52,6 +52,7 @@ export function createGame({ renderer, physics, net, input, quality, hud, settin
     for (let i = 0; i < 6; i++) box(6, 0.4 * (i + 1), 1.2, 12, 0.2 * (i + 1), -4 - i * 1.2, i % 2 ? wallM : accent); // stairs
     box(6, 2.4, 6, 12, 1.2, -13);
     for (let i = 0; i < 5; i++) box(1.2, 0.8, 1.2, -4 + i * 2.2, 0.4 + (i % 2) * 0.1, 14, accent); // stepping blocks
+    libSky(renderer, scene, 'meadow_2', { intensity: 0.45 }).catch(e => console.warn('[game] sky', e)); // soft light and reflections from a Poly Haven sky
     const merged = mergeStatic(lvl); scene.add(merged); G.level = merged;
     // decoration: 80 pillars round the edge, one draw call
     const tr = []; for (let i = 0; i < 80; i++) { const a = (i / 80) * Math.PI * 2, r = 36 + R() * 10; tr.push({ p: [Math.cos(a) * r, 2 + R() * 2, Math.sin(a) * r], s: [1, 1 + R() * 2, 1], r: [0, R() * 3, 0] }); }

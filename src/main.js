@@ -7,7 +7,7 @@ import { createPhysics } from './kit/physics.js';
 import { createLobby } from './kit/lobby.js';
 import { splash } from './kit/splash.js';
 import { createSettings, createHud } from './kit/ui.js';
-import { setVolume, sfx } from './kit/audio.js';
+import { setVolume, sfx, libSound } from './kit/audio.js';
 import { createGame, ACTIONS } from './game.js';
 
 const canvas = document.getElementById('cv');
@@ -19,6 +19,8 @@ const net = new Net();
 const stats = statsMeter(renderer, quality);
 const settings = createSettings({ quality, input, onChange: S => { setVolume(S.volume); game && game.onSettings(S); } });
 const hud = createHud(input);
+// Kenney interface sounds replace the synthesized ones once they load (the synth plays until then, or if the browser can't play OGG)
+for (const [n, f] of [['click', 'click_002'], ['back', 'back_001'], ['ding', 'confirmation_002'], ['buzz', 'error_004']]) libSound(n, `kenney-interface/${f}.ogg`).catch(() => { });
 // a soft click on every button, for mouse, touch and controller alike
 addEventListener('click', e => { if (e.target.closest('button')) sfx('click', 0.5); }, true);
 

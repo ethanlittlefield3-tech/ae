@@ -1,6 +1,6 @@
 # Free asset library
 
-**Already in the kit:** 393 models in `assets/library/` (Kenney Furniture, Toy Car Kit and Mini Characters, Quaternius' 52 animated characters, and a Mixamo Y Bot with walk, run, jump and climb). Browse them, spin them and play their animations at **viewer.html** (`https://ethanlittlefield3-tech.github.io/nunchuck-kit/viewer.html`), which also gives the line of code to load each one: `await lib('kenney-furniture/loungeSofa.glb')`. After adding files, run `node tools/catalog.mjs`.
+**Already in the kit:** 1,042 models in `assets/library/` (Kenney Furniture, Toy Car, Mini Characters, Nature, Suburban, Survival and Food; Quaternius' 52 animated characters; a Mixamo Y Bot with 10 moves), 13 Poly Haven texture sets (`libMaterial('oak_veneer_01')`), 2 skies (`libSky(renderer, scene, 'meadow_2')`) and 100 Kenney interface sounds (`libSound('click', 'kenney-interface/click_002.ogg')`). Browse them, spin them and play their animations at **viewer.html** (`https://ethanlittlefield3-tech.github.io/nunchuck-kit/viewer.html`), which also gives the line of code to load each one: `await lib('kenney-furniture/loungeSofa.glb')`. After adding files, run `node tools/catalog.mjs`.
 
 Everything below is free and **CC0** (public domain: use it in anything, no credit required, no money owed), except where noted.
 Put files under `assets/models/`, `assets/textures/`, `assets/audio/` and add a line to [LICENSES.md](LICENSES.md).
@@ -35,3 +35,7 @@ Put files under `assets/models/`, `assets/textures/`, `assets/audio/` and add a 
 
 - **No** ripped, fan-made or "free download" files of other games' characters, logos, music or maps.
 - Every file gets a row in [LICENSES.md](LICENSES.md) in the same commit.
+
+## How we add more
+
+For each new game, Claude suggests the packs that fit it; Ethan downloads them (these sites are blocked from Claude's machine) and drops the zips in the game's thread. Claude shrinks them for the web (1K textures, 1K skies, GLB models), adds them here with their licenses, and reruns `node tools/catalog.mjs`.

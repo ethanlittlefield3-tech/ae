@@ -23,12 +23,14 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const errors = [];
 async function open(name, url, ctxOpts = {}, init) {
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, ...ctxOpts });
+  // Low quality on every test page: seven software-rendered pages on one machine is a lot
+  await ctx.addInitScript(() => { if (!localStorage.getItem('nk-quality')) localStorage.setItem('nk-quality', 'low'); });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
   await page.goto(url); return page;
 }
 const kit = (page, fn, arg) => page.evaluate(fn, arg);
-const waitFor = async (page, fn, arg, ms = 20000) => { try { await page.waitForFunction(fn, arg, { timeout: ms, polling: 200 }); return true; } catch { return false; } };
+const waitFor = async (page, fn, arg, ms = 45000) => { try { await page.waitForFunction(fn, arg, { timeout: ms, polling: 200 }); return true; } catch { return false; } };
 
 try {
   // ---- host and 6 friends ----
@@ -68,9 +70,9 @@ try {
 
   // ---- controller: push the left stick forward ----
   const p0 = await kit(pad, () => { const f = KIT.game.me.feet(); return [f.x, f.z]; });
-  await kit(pad, () => { window.__pad.axes[1] = -1; }); await pad.waitForTimeout(1500); await kit(pad, () => { window.__pad.axes[1] = 0; });
+  await pad.bringToFront(); await kit(pad, () => { window.__pad.axes[1] = -1; }); await pad.waitForTimeout(3000); await kit(pad, () => { window.__pad.axes[1] = 0; });
   const p1 = await kit(pad, () => { const f = KIT.game.me.feet(); return [f.x, f.z]; });
-  ok('An Xbox controller stick walks the player', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1, `device ${await kit(pad, () => KIT.input.device)}`);
+  ok('An Xbox controller stick walks the player', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1, `${Math.hypot(p1[0] - p0[0], p1[1] - p0[1]).toFixed(2)} m, device ${await kit(pad, () => KIT.input.device)}`);
   await kit(pad, () => { window.__pad.buttons[0].pressed = true; }); await pad.waitForTimeout(150);
   const padJump = await kit(pad, () => KIT.game.me.vy); await kit(pad, () => { window.__pad.buttons[0].pressed = false; });
   ok('The A button jumps', padJump > 0 || !(await kit(pad, () => KIT.game.me.grounded)));

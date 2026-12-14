@@ -5,6 +5,7 @@
 // Every file in assets/ must be CC0 (or a license we wrote down) and listed in assets/LICENSES.md.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { CONFIG } from './config.js';
 
@@ -36,4 +37,18 @@ export function animator(obj, clips = obj.userData.clips || []) {
     play(name, fade = 0.2, once = false) { const a = acts.get(name); if (!a || a === cur) return; a.reset().setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.play(); if (cur) cur.crossFadeTo(a, fade, false); cur = a; },
     update: dt => mixer.update(dt), mixer,
   };
+}
+
+// a ready material from a library texture set: libMaterial('oak_veneer_01', { repeat: [4, 4] })
+export function libMaterial(name, { repeat = [1, 1], color, normalScale = 1 } = {}) {
+  const base = `textures/${name}/${name}_`, o = { repeat };
+  const m = new THREE.MeshStandardMaterial({ map: texture(libUrl(base + 'diff_1k.jpg'), o), normalMap: texture(libUrl(base + 'nor_1k.jpg'), { ...o, srgb: false }), roughnessMap: texture(libUrl(base + 'rough_1k.jpg'), { ...o, srgb: false }), roughness: 1, metalness: 0 });
+  m.normalScale.setScalar(normalScale); if (color !== undefined) m.color.set(color); return m;
+}
+// a library sky for lighting (reflections and soft fill): await libSky(renderer, scene, 'meadow_2', { background: true })
+export async function libSky(renderer, scene, name, { background = false, intensity = 1 } = {}) {
+  const hdr = await new HDRLoader().loadAsync(libUrl(`hdri/${name}_1k.hdr`)); hdr.mapping = THREE.EquirectangularReflectionMapping;
+  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(hdr).texture; pm.dispose();
+  scene.environment = env; scene.environmentIntensity = intensity; if (background) { scene.background = hdr; scene.backgroundBlurriness = 0.1; } else hdr.dispose();
+  return env;
 }

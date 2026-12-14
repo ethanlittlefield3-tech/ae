@@ -101,10 +101,10 @@ export class Net {
   }
   sendTo(id, m, fast) { if (id === this.myId) this.emit('hostmsg', m); else this._raw(id, m, fast); }
   kick(id) { this._raw(id, { t: '_kicked' }); setTimeout(() => { const r = this.conns.get(id); if (r) r.rel.close(); this._left(id); }, 200); }
-  // call every second or two: measures ping, and drops anyone silent for 6 s (a closed tab can take 30 s to time out in WebRTC)
+  // call every second or two: measures ping, and drops anyone silent for 15 s (a closed tab can take 30 s to time out in WebRTC)
   pingAll() {
     if (!this.host || !this.online) return; const now = performance.now();
-    for (const p of [...this.players.values()]) if (p.id !== this.myId && p.seen && now - p.seen > 6000) { const r = this.conns.get(p.id); this.conns.delete(p.id); try { r && r.rel.close(); } catch (e) { } this._left(p.id); }
+    for (const p of [...this.players.values()]) if (p.id !== this.myId && p.seen && now - p.seen > 15000) { const r = this.conns.get(p.id); this.conns.delete(p.id); try { r && r.rel.close(); } catch (e) { } this._left(p.id); }
     this.broadcast({ t: '_ping', s: now }, { fast: true, self: false });
   }
 
