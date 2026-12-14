@@ -80,7 +80,7 @@ export default {
     function startTest() {
       test++; tt = 0; phase = 'count'; pt = ctx.test ? 0.8 : 2.6; const t = TESTS[test];
       el.test.innerHTML = `TEST ${test + 1}: ${t.name}<small>${test + 1} of 3</small>`; say(t.say);
-      for (const f of F) { Object.assign(f, { bg: 0.55 + Math.random() * 0.8, d: 0, x: 0, th: (Math.random() - 0.5) * 0.06, w: 0, push: 0, pt: 0, miss: 0, off: false, state: 'walk', fallT: 0 }); f.st = null; ctx.status(f.seat, { msg: t.name }); }
+      for (const f of F) { Object.assign(f, { bg: 0.4 + Math.random() * 0.85, d: 0, x: 0, th: (Math.random() - 0.5) * 0.06, w: 0, push: 0, pt: 0, miss: 0, off: false, state: 'walk', fallT: 0 }); f.st = null; ctx.status(f.seat, { msg: t.name }); }
       el.stamps.forEach(s => { s.className = 'stamp'; s.textContent = ''; });
     }
     function fail(f, why) {
@@ -93,8 +93,8 @@ export default {
     }
     // a bot: a lazy balancer that reacts late and sometimes overdoes it
     const botLean = (f, dt) => {
-      if ((f.bobs = (f.bobs || 0) - dt) <= 0) { f.bobs = 0.16 + Math.random() * 0.22; f.bth = f.th; f.bw = f.w; f.bx = f.x; }
-      return Math.max(-1, Math.min(1, -(f.bth * 3.4 * f.bg + f.bw * 0.7 + f.bx * 1.2) + Math.sin(T * 1.7 + f.bt) * 0.35));
+      if ((f.bobs = (f.bobs || 0) - dt) <= 0) { f.bobs = 0.24 + Math.random() * 0.3; f.bth = f.th; f.bw = f.w; f.bx = f.x; }
+      return Math.max(-1, Math.min(1, -(f.bth * 3.4 * f.bg + f.bw * 0.7 + f.bx * 1.2) + Math.sin(T * 1.7 + f.bt) * 0.5));
     };
 
     const v3 = new THREE.Vector3();
@@ -114,9 +114,9 @@ export default {
         if ((f.excT -= dt) <= 0) el.exc[F.indexOf(f)].classList.remove('on');
         if (f.state === 'walk' && walking) {
           // the body: an upside-down pendulum with a mind of its own
-          if ((f.pt -= dt) <= 0) { f.pt = 0.5 + Math.random() * 0.9; f.push = (Math.random() - 0.5) * 2.6 * t.k * f.drunk * HARD; }
-          const lean = f.seat.bot ? botLean(f, dt) : c.x;
-          const acc = Math.sin(f.th) * 2.4 * t.k * f.drunk * HARD + f.push + sway * 14 + lean * 5.2 - f.w * 1.4;
+          if ((f.pt -= dt) <= 0) { f.pt = 0.5 + Math.random() * 0.9; f.push = (Math.random() - 0.5) * 3.4 * t.k * f.drunk * HARD; }
+          const lean = f.seat.bot ? botLean(f, dt) : Math.max(-1, Math.min(1, c.rx ?? c.x)); // raw stick: no glide lag in a balance game
+          const acc = Math.sin(f.th) * 2.9 * t.k * f.drunk * HARD + f.push + sway * 14 + lean * 5.2 - f.w * 1.4;
           f.w += acc * dt; f.th += f.w * dt;
           f.x += f.th * 1.5 * dt; f.d = Math.min(LEN, f.d + dt * (0.95 - Math.min(0.5, Math.abs(f.th))));
           const offNow = Math.abs(f.x) > OFF; if (offNow && !f.off) { f.miss++; ctx.vibrate(f.seat, 80); ctx.tone({ type: 'square', f0: 220, f1: 160, dur: 0.12, vol: 0.05 }); const s = el.stamps[F.indexOf(f)]; s.textContent = `OFF THE LINE ${f.miss}/3`; s.className = 'stamp warn'; } f.off = offNow;
@@ -128,7 +128,7 @@ export default {
         const start = t.dir < 0 ? Z0 : Z0 - LEN, z = start + t.dir * f.d;
         f.pivot.position.set(f.lane + f.x, 0, z); f.pivot.rotation.z = -f.th - sway; f.ch.root.rotation.y = PI; f.ch.update(T, dt);
         v3.set(f.lane + f.x, f.ch.height + 0.95, z).project(camera);
-        for (const e of [el.stamps[F.indexOf(f)], el.exc[F.indexOf(f)]]) { e.style.left = ((v3.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px'; e.style.top = ((0.5 - v3.y * 0.5) * innerHeight).toFixed(1) + 'px'; }
+        const fi = F.indexOf(f), lift = n > 4 && fi % 2 ? 0.055 * innerHeight : 0; for (const e of [el.stamps[fi], el.exc[fi]]) { e.style.left = ((v3.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px'; e.style.top = ((0.5 - v3.y * 0.5) * innerHeight - lift).toFixed(1) + 'px'; }
       }
       if (walking && F.every(f => f.state !== 'walk')) {
         phase = 'verdict'; pt = ctx.test ? 1.2 : 3.4; const ok = F.filter(f => f.state === 'pass').length;

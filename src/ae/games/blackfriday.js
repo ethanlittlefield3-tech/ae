@@ -29,7 +29,7 @@ const SKINS = [0xf1c7a5, 0xd9a47c, 0xb07650, 0x7a4b31, 0xffdcc0, 0x5a3a26].map(c
 const WEAPONS = [
   { k: 'gun', name: 'PRICE-TAG GUN', cd: 0.13, range: 10.5 },
   { k: 'cannon', name: 'T-SHIRT CANNON', cd: 0.72, range: 11.5 },
-  { k: 'mop', name: 'MOP', cd: 0.42, range: 2.2 },
+  { k: 'mop', name: 'MOP', cd: 0.34, range: 2.5 },
   { k: 'blower', name: 'LEAF BLOWER', cd: 0.1, range: 5 },
 ];
 const POWERS = [
@@ -220,7 +220,7 @@ export default {
       else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
       if (play) {
         // the horde comes faster and faster; a doorbuster rush every 45 s
-        const rate = (1.2 + T * 0.055) * (0.55 + n * 0.22) * HORDE; spawnAcc += dt * rate;
+        const TE = Math.min(T, 140) + Math.max(0, T - 140) * 0.35, rate = (1.2 + TE * 0.055) * (0.55 + n * 0.22) * HORDE; spawnAcc += dt * rate;
         while (spawnAcc >= 1) { spawnAcc -= 1; const r = Math.random(), t = T > 50 && r < 0.05 + T * 0.0004 ? TYPES[3] : r < 0.4 ? TYPES[0] : r < 0.75 ? TYPES[1] : TYPES[2]; spawn(t); }
         if (T >= nextBust) { nextBust += 45; for (let i = 0; i < (20 + n * 6) * HORDE; i++) spawn(TYPES[i % 7 === 0 ? 3 : 1]); title('DOORBUSTER DEAL', 'here they come', 1.8); ctx.sfx('ding', 0.6, 0.7); }
         if ((crateT -= dt) <= 0) { crateT = 14 + Math.random() * 6; spawnCrate(); }
@@ -247,7 +247,7 @@ export default {
           // the weapon
           const aimed = !bot && Math.hypot(c.ax || 0, c.ay || 0) > 0.35, ax = aimed ? c.ax : 0, az = aimed ? -c.ay : 0, am = Math.hypot(ax, az) || 1;
           f.cd -= dt * (f.boost > 0 && f.w.k !== 'blower' ? 2 : 1);
-          const tg = target(f, ax / am, az / am, aimed); let fire = false, dx = 0, dz = 0;
+          const tg = target(f, ax / am, az / am, aimed && f.w.k !== 'mop'); let fire = false, dx = 0, dz = 0;
           if (tg) { dx = tg.x - f.x; dz = tg.z - f.z; if (aimed) { dx = ax; dz = az; } fire = true; }
           if (fire) { f.aimT = 0.35; let d = Math.atan2(dx, dz) - f.face; d = Math.atan2(Math.sin(d), Math.cos(d)); f.face += d * Math.min(1, dt * 18); }
           else if (Math.hypot(f.vx, f.vz) > 0.4 && (f.aimT -= dt) <= 0) { let d = Math.atan2(f.vx, f.vz) - f.face; d = Math.atan2(Math.sin(d), Math.cos(d)); f.face += d * Math.min(1, dt * 12); }
@@ -256,8 +256,8 @@ export default {
             f.cd = f.w.cd; const fx = Math.sin(f.face), fz = Math.cos(f.face);
             if (f.w.k === 'gun') shoot(f, 'tag', fx, fz);
             else if (f.w.k === 'cannon') { shoot(f, 'shirt', fx, fz); ctx.tone({ type: 'sine', f0: 200, f1: 90, dur: 0.12, vol: 0.05 }); }
-            else if (f.w.k === 'mop') { f.sw = 0.001; near(f.x, f.z, 2.4, s => { const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < 2.2 && (ex * fx + ez * fz) / (d || 1) > 0.3) hurt(s, 2, f, ex / (d || 1) * 5, ez / (d || 1) * 5); }); }
-            else near(f.x, f.z, 5.2, s => { const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < 5 && (ex * fx + ez * fz) / (d || 1) > 0.86) hurt(s, 0.3, f, fx * 1.6, fz * 1.6); });
+            else if (f.w.k === 'mop') { f.sw = 0.001; near(f.x, f.z, 2.7, s => { const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < 2.5 && (ex * fx + ez * fz) / (d || 1) > -0.2) hurt(s, 3, f, ex / (d || 1) * 6, ez / (d || 1) * 6); }); }
+            else near(f.x, f.z, 5.2, s => { const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < 5 && (ex * fx + ez * fz) / (d || 1) > 0.86) hurt(s, 0.5, f, fx * 1.8, fz * 1.8); });
           }
           if (f.sw > 0) { f.sw += dt; st.move = 'swing'; st.swingT = Math.min(1, f.sw / 0.3); if (f.sw >= 0.3) f.sw = 0; }
           else st.move = f.jack > 0 ? 'drive' : Math.hypot(f.vx, f.vz) > 0.5 ? 'run' : 'stand';

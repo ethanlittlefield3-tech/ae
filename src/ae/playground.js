@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { createPhysics } from '../kit/physics.js';
 import { P, Gp, bake } from './chars.js';
 
-const AREA = { left: -2.6, right: 3.3, back: -3.2, front: 2.5 }, MIDX = (AREA.left + AREA.right) / 2, HALFX = (AREA.right - AREA.left) / 2, SPEED = 4.2, PI = Math.PI;
+const AREA = { left: -2.8, right: 2.6, back: -3.2, front: 2.5 }, MIDX = (AREA.left + AREA.right) / 2, HALFX = (AREA.right - AREA.left) / 2, SPEED = 4.2, PI = Math.PI;
 
 export async function createPlayground({ stage, sfx = () => { }, tone = () => { }, vibrate = () => { }, onHold = () => { } }) {
   const ph = await createPhysics({ gravity: -20 }), R = ph.RAPIER;
@@ -28,7 +28,7 @@ export async function createPlayground({ stage, sfx = () => { }, tone = () => { 
   ];
   const props = KINDS.map((k, i) => {
     const g = k.make(); bake(g, [], { shadows: true }); g.visible = false; stage.add(g);
-    const home = [AREA.left + 0.9 + (i % 4) * 1.35 + (i > 3 ? 0.65 : 0), 0.6, i > 3 ? -1.9 : 0.6];
+    const home = [AREA.left + 0.9 + (i % 4) * 1.2 + (i > 3 ? 0.6 : 0), 0.6, i > 3 ? -1.9 : 0.6];
     const desc = R.RigidBodyDesc.dynamic().setTranslation(...home).setCcdEnabled(true).setLinearDamping(0.3).setAngularDamping(0.4);
     const body = ph.world.createRigidBody(desc);
     const col = ph.world.createCollider((k.ball ? R.ColliderDesc.ball(k.ball).setRestitution(0.6) : R.ColliderDesc.cuboid(k.size[0] / 2, k.size[1] / 2, k.size[2] / 2).setRestitution(0.2)).setMass(k.mass).setFriction(0.6), body);

@@ -131,11 +131,11 @@ export default {
     let titleT = 0; function title(a, b = '', secs = 1.8) { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
     const meter = y => Math.max(0, Math.min(100, (y + 0.2) / (NF * FH) * 100));
 
-    let T = 0, phase = 'intro', pt = ctx.test ? 1 : 3.4, climb = 0, ct = 0, camY = 3.5, shake = 0, order = [];
+    let surge = false, T = 0, phase = 'intro', pt = ctx.test ? 1 : 3.4, climb = 0, ct = 0, camY = 3.5, shake = 0, order = [];
     const G = { scene, camera, done: false, results: [], headline: '', F, STAIRS, BLOCKS, groundAt, get cheese() { return cheese; }, set cheese(v) { cheese = v; }, get phase() { return phase; }, get climb() { return climb; } };
 
     function startClimb() {
-      climb++; ct = 0; cheese = -2.4; order = []; camY = 3.5; el.climb.textContent = `CLIMB ${climb} OF ${CLIMBS}`;
+      climb++; ct = 0; cheese = -2.4; surge = false; order = []; camY = 3.5; el.climb.textContent = `CLIMB ${climb} OF ${CLIMBS}`;
       F.forEach((f, i) => { const [x, z] = SPAWN[i % SPAWN.length]; Object.assign(f, { x, z, y: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, in: false, best: 0, face: PI / 2, popCd: 0 }); f.ch.root.visible = true; f.bub.visible = false; ctx.screen(f.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'JUMP', sub: 'hop over the furniture' }] }); ctx.status(f.seat, { msg: 'CLIMB!' }); });
     }
     function catchIn(f) {
@@ -177,7 +177,7 @@ export default {
       else if (phase === 'between') { if ((pt -= dt) <= 0) { if (climb < CLIMBS) { phase = 'play'; startClimb(); ctx.banner(`CLIMB ${climb}`, '', 0.9); } else end(); } }
       else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
       const play = phase === 'play';
-      if (play) { ct += dt; cheese += dt * (0.3 + ct * 0.005) * RISE * (ct < 2.5 ? 0.3 : 1); }
+      if (play) { ct += dt; const roof = F.some(f => !f.in && f.y > (NF - 1) * FH - 0.2); if (roof && !surge) { surge = true; title('THE CHEESE SURGES', 'someone made the roof', 1.6); ctx.noise({ dur: 0.6, vol: 0.12, f: 300 }); } cheese += dt * (0.3 + ct * 0.005) * RISE * (ct < 2.5 ? 0.3 : 1) * (surge ? 2.4 : 1); }
 
       for (const f of F) {
         const st = f.ch.st, c = ctx.ctl(f.seat), bot = f.seat.bot && play && !f.in ? botCtl(f) : null; let sx = bot ? bot.x : c.x, sy = bot ? bot.y : c.y; const sm = Math.hypot(sx, sy); if (sm > 1) { sx /= sm; sy /= sm; }
@@ -224,7 +224,7 @@ export default {
       body.scale.y = Math.max(0.01, cheese - FLOOR_Y); body.position.y = (cheese + FLOOR_Y) / 2; top.position.y = cheese + 0.001;
       const pa = topG.attributes.position; for (let k = 0; k < pa.count; k++) { const x = topBase[k * 3], z = topBase[k * 3 + 2]; pa.array[k * 3 + 1] = Math.sin(x * 1.3 + T * 2.2) * 0.06 + Math.cos(z * 2 + x * 0.5 - T * 1.7) * 0.05; } pa.needsUpdate = true;
       glow.position.set(Math.sin(T * 0.4) * 4, cheese + 1.2, 1.2);
-      const aim = Math.max(3.2, Math.min(15.5, cheese + 3.6)); camY += (aim - camY) * Math.min(1, dt * 2.5); shake = Math.max(0, shake - dt);
+      const topDry = Math.max(cheese, ...F.filter(f => !f.in).map(f => f.y)); const aim = Math.max(3.2, Math.min(16.5, Math.max(cheese + 3.6, Math.min(cheese + 5.4, (cheese + topDry + 1.6) / 2)))); camY += (aim - camY) * Math.min(1, dt * 2.5); shake = Math.max(0, shake - dt);
       camera.position.set(Math.sin(T * 50) * shake * 0.3, camY + 0.6 + Math.cos(T * 47) * shake * 0.2, 15.8); camera.lookAt(0, camY - 0.6, 0); sun.position.set(4, camY + 8, 12); sun.target.position.set(0, camY - 1, 0);
 
       // the measuring stick

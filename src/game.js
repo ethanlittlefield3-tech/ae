@@ -221,7 +221,7 @@ export function createGame({ renderer, net, couch, quality }) {
       seats.screen(s, s === picker ? { kind: 'pick', title, body: r.note || '', options: [{ id: 'next', label: 'NEXT GAME' }], keep: true } : { kind: 'wait', title, body: r.note || '', sub: picker ? `${picker.name} picks the next game.` : '' });
       if (buzz && n > 0 && drinksOn) seats.vibrate(s, 200);
     }
-    $('ae-dfoot').innerHTML = picker ? `<b>${esc(picker.name)}</b>: press NEXT on your phone` : '';
+    $('ae-dfoot').innerHTML = picker ? `<b>${esc(picker.name)}</b>: ${picker.kb ? 'press 1 (NEXT)' : 'press NEXT on your phone'}` : '';
   }
 
   // ----- what the phones say -----
