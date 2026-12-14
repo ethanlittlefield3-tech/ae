@@ -94,7 +94,7 @@ export default {
     const pool = {}; for (const k of Object.keys(KIND)) pool[k] = [build(k), build(k), build(k)];
     const obs = []; // { kind, x, mesh, hit: Set }
     // ----- the dog -----
-    const dog = { on: false, px: 0, lane: 0, hit: false, cool: 0, by: '' };
+    const dog = { on: false, px: 0, lane: 0, hit: false, cool: 0, by: '' }; const caught = [];
     dog.g = bake(Gp(P(new THREE.BoxGeometry(0.75, 0.34, 0.3), 0x6b4a2f, [0, 0.42, 0]), P(new THREE.BoxGeometry(0.3, 0.3, 0.28), 0x6b4a2f, [0.46, 0.62, 0]), P(new THREE.BoxGeometry(0.2, 0.12, 0.16), 0x2a1c12, [0.66, 0.56, 0]), P(new THREE.BoxGeometry(0.4, 0.2, 0.34), 0x1c3faa, [0, 0.5, 0]),
       ...[[-0.28, 0.1], [0.28, 0.1], [-0.28, -0.1], [0.28, -0.1]].map(([x, z]) => P(new THREE.BoxGeometry(0.1, 0.3, 0.08), 0x4a3320, [x, 0.15, z])), P(new THREE.BoxGeometry(0.08, 0.26, 0.06), 0x6b4a2f, [-0.42, 0.62, 0], { r: [0, 0, 0.6] })), [], { shadows: true });
     dog.g.visible = false; scene.add(dog.g);
@@ -119,7 +119,7 @@ export default {
     function startRun() {
       run++; phase = 'intro'; pt = ctx.test ? 1 : 3; camX = 0; v = 0; tRun = 0; nextX = 24; dog.on = false; dog.g.visible = false; dog.cool = 2;
       for (const o of obs) o.mesh.visible = false; obs.length = 0;
-      R.forEach((p, i) => { p.out = false; p.stun = 0; p.push = 0; p.px = n === 1 ? 0 : -1.6 + i * (3.2 / (n - 1)); p.ch.st.spin = 0; p.ch.st.y = 0; p.ch.st.vy = 0; p.ch.root.visible = true; p.miss = Math.random(); ctx.screen(p.seat, { kind: 'stick', hint: 'Back / ahead · down to duck', buttons: ['JUMP'] }); ctx.status(p.seat, { msg: `RUN ${run} OF ${RUNS}` }); });
+      R.forEach((p, i) => { p.out = false; p.stun = 0; p.push = 0; p.px = n === 1 ? 0 : -2.4 + i * (4.8 / (n - 1)); p.ch.st.spin = 0; p.ch.st.y = 0; p.ch.st.vy = 0; p.ch.root.visible = true; p.miss = Math.random(); ctx.screen(p.seat, { kind: 'stick', hint: 'Back / ahead · down to duck', buttons: ['JUMP'] }); ctx.status(p.seat, { msg: `RUN ${run} OF ${RUNS}` }); });
       el.run.textContent = `RUN ${run}/${RUNS}`; el.perps.forEach((e, i) => { e.classList.remove('out'); e.querySelector('b').textContent = R[i].wins ? '★'.repeat(R[i].wins) : ''; });
       say('NOISE COMPLAINT. UNITS RESPONDING.'); ctx.banner(run === 1 ? 'GET READY' : `RUN ${run}`, 'jump the fences · duck the clotheslines', ctx.test ? 0.8 : 2.4);
     }
@@ -152,7 +152,7 @@ export default {
     }
     // what a bot does: jump and duck on time, most of the time
     function botCtl(p) {
-      const x = camX + p.px, o = obs.find(o => o.x > x - 0.3 && !o.hit.has(p)), c = { x: p.px < 1 + p.lane * 0.5 ? 0.7 : -0.1, y: 0, jump: false };
+      const x = camX + p.px, o = obs.find(o => o.x > x - 0.3 && !o.hit.has(p)), c = { x: p.px < -1.2 + p.lane * 0.75 ? 0.7 : -0.1, y: 0, jump: false };
       if (o && p.miss > 0.14) { const d = o.x - x, K = KIND[o.kind]; if (K.duck) { if (d < v * 0.35 + 0.6) c.y = -1; } else if (d < v * 0.26 + K.hw + 0.2 && d > 0) c.jump = true; }
       if (dog.on && !dog.hit && dog.lane === p.lane && Math.abs(dog.px - p.px) < 1.4 && p.miss > 0.3) c.jump = true;
       return c;
@@ -198,10 +198,12 @@ export default {
             if (K.duck ? !(p.duck && !air) : st.y < K.clear) { o.hit.add(p); if (p.stun <= 0) knock(p, o.kind); }
           }
           if (dog.on && !dog.hit && dog.lane === p.lane && Math.abs(dog.px - p.px) < 0.55 && st.y < 0.35) { dog.hit = true; knock(p, 'dog'); say(`K-9 GOT A PIECE OF ${p.seat.name}`); chat = 3; }
-          if (p.px < COPS) bust(p);
+          if (p.px < COPS) caught.push(p);
         } else if (phase === 'intro') { st.move = 'panic'; }
         p.ch.root.position.set(camX + p.px, 0, p.z); p.ch.update(T, dt);
       }
+      // several caught in the same moment: the one furthest ahead slips away if nobody else is left
+      if (caught.length) { const free = R.filter(p => !p.out).length - caught.length; if (n > 1 && free <= 0) { caught.sort((a, b) => b.px - a.px); const lucky = caught.shift(); lucky.px = COPS + 0.4; } for (const p of caught) bust(p); caught.length = 0; }
       if (phase === 'run') { const left = R.filter(p => !p.out).length; if (left <= (n > 1 ? 1 : 0)) endRun(); }
       // the street scrolls by in chunks
       for (const g of chunks) if (g.position.x < camX - CH * 2.2) g.position.x += CH * chunks.length;

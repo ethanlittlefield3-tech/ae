@@ -84,8 +84,8 @@ export function createGame({ renderer, net, couch, quality }) {
       const note = r.note ? `<span class="note">${esc(r.note)}</span>` : '';
       if (!drinksOn) return `${note}${r.win ? '<span class="big give">WINNER</span>' : ''}${nm}<span class="tot">${s.wins} WIN${s.wins === 1 ? '' : 'S'}</span>`;
       const sips = r.take + r.got, big = card.phase === 'give'
-        ? (r.left > 0 ? `<span class="big give">GIVES ${r.left}</span>` : '') + (sips > 0 ? `<span class="big take">DRINKS ${sips}</span>` : r.left > 0 ? '' : '<span class="big dry">DRY</span>')
-        : (sips > 0 ? `<span class="big take">DRINKS ${sips}</span>` : r.give > 0 ? `<span class="big give">GAVE ${r.give}</span>` : '<span class="big dry">DRY</span>');
+        ? (r.left > 0 ? `<span class="big give"><i>GIVES</i>${r.left}</span>` : '') + (sips > 0 ? `<span class="big take"><i>DRINKS</i>${sips}</span>` : r.left > 0 ? '' : '<span class="big dry">DRY</span>')
+        : (sips > 0 ? `<span class="big take"><i>DRINKS</i>${sips}</span>` : r.give > 0 ? `<span class="big give"><i>GAVE</i>${r.give}</span>` : '<span class="big dry">DRY</span>');
       return `${note}${big}${nm}<span class="tot">${s.sips} TONIGHT</span>`;
     }
     return nm;
@@ -117,7 +117,7 @@ export function createGame({ renderer, net, couch, quality }) {
 
   // ================= states =================
   // who picks the next game: the thirstiest player. While the table is dry it is the captain. A bot picks only when nobody else can.
-  function whoPicks() { const live = seats.list.filter(s => s.on), people = live.filter(s => !s.bot), from = people.length ? people : live; return from.some(s => s.sips > 0) ? seats.byUid(nextPicker(from)) : seats.captain || from[0] || null; }
+  function whoPicks() { const live = seats.list.filter(s => s.on), people = live.filter(s => !s.bot), from = people.length ? people : live; return from.some(s => s.sips > 0) ? seats.byUid(nextPicker(from)) : (seats.captain && seats.captain.on ? seats.captain : from[0]) || null; }
   function set(s) { for (const c of [...document.body.classList]) if (c.startsWith('st-')) document.body.classList.remove(c); document.body.classList.add('st-' + s); state = s; }
   const NAMEROWS = [{ id: 'head', label: 'Head', options: HEADS.map(h => h.name) }, { id: 'arms', label: 'Arms', options: ARMS.map(h => h.name) }, { id: 'legs', label: 'Legs', options: LEGS.map(h => h.name) }];
   function lobbyScreen(s, fresh) {
@@ -153,9 +153,11 @@ export function createGame({ renderer, net, couch, quality }) {
     def = g; set('story'); storyT = TEST ? 8 : 16; music(MUSIC('menu'), 0.25);
     ui.style.setProperty('--kc', g.color); $('ae-kick').textContent = g.tags.join(' · ').toUpperCase(); $('ae-title').textContent = g.title; $('ae-tale').textContent = g.story;
     $('ae-how').innerHTML = g.how.map(h => `<li>${esc(h)}</li>`).join(''); $('ae-dr').textContent = (drinksOn ? 'DRINKS: ' : 'WINS: ') + (drinksOn ? g.drinks : g.wins || g.drinks);
-    $('ae-go').innerHTML = picker ? `<b>${esc(picker.name)}</b>: press START on your phone` : '';
+    storyScreens(); sfx('ding', 0.6);
+  }
+  function storyScreens() {
+    const g = def; $('ae-go').innerHTML = picker ? `<b>${esc(picker.name)}</b>: press START on your phone` : '';
     for (const s of seats.list) seats.screen(s, { kind: s === picker ? 'pick' : 'text', title: g.title, body: g.phone, sub: s === picker ? '' : 'Starting in a moment…', options: [{ id: 'go', label: 'START' }, { id: '_back', label: 'BACK' }], keep: true });
-    sfx('ding', 0.6);
   }
   const ctxFor = (g, players) => ({
     THREE, renderer, canvas, hud, players, seats, test: TEST, quality, drinksOn,
@@ -192,14 +194,16 @@ export function createGame({ renderer, net, couch, quality }) {
   function tally() {
     finish(card.rows); card.phase = 'tally'; card.t = 45;
     if (!card.applied) { card.applied = true; for (const r of card.rows) { const s = seats.byUid(r.id); if (!s) continue; if (drinksOn) { s.sips += r.take + r.got; s.given += r.give; } if (r.win) s.wins++; } }
-    picker = whoPicks();
+    picker = whoPicks(); tallyScreens(true); sfx('ding');
+  }
+  function tallyScreens(buzz) {
     for (const s of seats.list) {
       const r = card.rows.find(r => r.id === s.uid) || { take: 0, got: 0, give: 0 }, n = r.take + r.got;
       const title = !drinksOn ? (r.win ? 'You won that one' : 'Not your game') : n > 0 ? `Drink ${n}` : 'Dry. Lucky you';
       seats.screen(s, s === picker ? { kind: 'pick', title, body: r.note || '', options: [{ id: 'next', label: 'NEXT GAME' }], keep: true } : { kind: 'wait', title, body: r.note || '', sub: picker ? `${picker.name} picks the next game.` : '' });
-      if (n > 0 && drinksOn) seats.vibrate(s, 200);
+      if (buzz && n > 0 && drinksOn) seats.vibrate(s, 200);
     }
-    $('ae-dfoot').innerHTML = picker ? `<b>${esc(picker.name)}</b>: press NEXT on your phone` : ''; sfx('ding');
+    $('ae-dfoot').innerHTML = picker ? `<b>${esc(picker.name)}</b>: press NEXT on your phone` : '';
   }
 
   // ----- what the phones say -----
@@ -208,8 +212,15 @@ export function createGame({ renderer, net, couch, quality }) {
     if (state === 'lobby') { lobbyScreen(s, true); for (const o of seats.list) if (o !== s && o.ready) lobbyScreen(o); who(); }
     else { s.ready = true; seats.status(s, { name: s.name, color: seats.color(s) }); seats.screen(s, { kind: 'wait', title: `You're in, ${s.name}`, body: 'You got a random body. You play from the next game.' }); if (state === 'menu') menuScreens(); }
   });
-  seats.on('back', s => { if (state === 'lobby') { lobbyScreen(s, true); who(); } });
-  seats.on('gone', () => { if (state === 'lobby') who(); });
+  seats.on('back', s => { if (state === 'lobby') { lobbyScreen(s, true); who(); } else if (state === 'menu') menuScreens(); });
+  // the picker's phone slept or died: hand the pick to someone still here, so the night never stalls
+  seats.on('gone', s => {
+    if (state === 'lobby') who();
+    else if (s === picker && (state === 'menu' || state === 'story' || (state === 'drinks' && card && card.phase === 'tally'))) {
+      picker = whoPicks();
+      if (state === 'menu') menuScreens(); else if (state === 'story') storyScreens(); else tallyScreens();
+    }
+  });
   seats.on('removed', s => { unseat(s); if (state === 'lobby') { for (const o of seats.list) if (o.ready) lobbyScreen(o); who(); } });
   seats.on('form', (s, v, done) => {
     if (state !== 'lobby') return; const was = s.ready; seats.setBody(s, v); s.ready = done;

@@ -29,7 +29,7 @@ function plate(bomb) {
   else if (bomb.sticker === 'SKULL') { x.fillStyle = '#14181c'; x.beginPath(); x.arc(0, -8, 34, 0, 7); x.fill(); x.fillRect(-20, 14, 40, 24); x.fillStyle = '#f4f1e6'; x.beginPath(); x.arc(-13, -10, 10, 0, 7); x.arc(13, -10, 10, 0, 7); x.fill(); x.fillRect(-11, 22, 4, 16); x.fillRect(-2, 22, 4, 16); x.fillRect(7, 22, 4, 16); }
   else { x.fillStyle = '#FFD23A'; x.beginPath(); x.ellipse(-6, 14, 34, 24, 0, 0, 7); x.fill(); x.beginPath(); x.arc(18, -16, 20, 0, 7); x.fill(); x.fillStyle = '#FF7A1A'; x.beginPath(); x.moveTo(34, -18); x.lineTo(54, -10); x.lineTo(34, -4); x.fill(); x.fillStyle = '#14181c'; x.beginPath(); x.arc(22, -22, 4, 0, 7); x.fill(); }
   x.restore(); lab(bomb.sticker, 262, 500 - 44, 20, '#c9d1d8');
-  lab('DO NOT CUT THE WRONG ONE', 520, 494, 18, '#8a949e');
+  lab('DO NOT CUT', 886, 428, 20, '#8a949e'); lab('THE WRONG ONE', 886, 454, 20, '#8a949e');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -92,11 +92,11 @@ export default {
     // smoke for the bad ending
     const puffG = keep(new THREE.SphereGeometry(0.3, 10, 8)), puffM = keep(new THREE.MeshBasicMaterial({ color: 0x1a1a1a, transparent: true, opacity: 0.85 })), puffs = Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(puffG, puffM); m.visible = false; m.userData.a = i / 7 * PI * 2; scene.add(m); return m; });
     // everyone, peering over the bomb
-    const W = players.map((seat, i) => { const ch = ctx.makeChar(seat.spec, { shadows: false }); ch.root.scale.setScalar(0.56); const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.15 }); tag.position.y = ch.height + 0.4; ch.root.add(tag); scene.add(ch.root); return { seat, ch, take: 0, give: 0, win: false, note: '', time: null }; });
+    const W = players.map((seat, i) => { const ch = ctx.makeChar(seat.spec, { shadows: false }); ch.root.scale.setScalar(0.56); const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 0.62 }); tag.position.y = ch.height + 0.12; ch.root.add(tag); scene.add(ch.root); return { seat, ch, take: 0, give: 0, win: false, note: '', time: null }; });
     if (!ctx.test) for (const [nm, f] of [['r-bang', 'kenney-scifi/explosionCrunch_000.ogg'], ['r-low', 'kenney-scifi/lowFrequency_explosion_000.ogg'], ['r-snip', 'kenney-impact/impactMetal_light_002.ogg'], ['r-ok', 'kenney-jingles/jingles_STEEL07.ogg'], ['r-new', 'kenney-scifi/computerNoise_001.ogg']]) ctx.sound(nm, f);
 
-    hud.innerHTML = `<div class="alarm"></div><div class="side"><div class="tagx"></div><div class="cut"></div><div class="rule"></div></div><div class="dots"><span>CUTS</span><div></div></div><div class="flash"></div>`;
-    const el = { tag: hud.querySelector('.tagx'), cut: hud.querySelector('.cut'), rule: hud.querySelector('.rule'), dots: hud.querySelector('.dots div'), flash: hud.querySelector('.flash') };
+    hud.innerHTML = `<div class="alarm"></div><div class="side"><div class="tagx"></div><div class="cut"></div><div class="rule"></div><div class="solo"></div></div><div class="dots"><span>CUTS</span><div></div></div><div class="flash"></div>`;
+    const el = { tag: hud.querySelector('.tagx'), cut: hud.querySelector('.cut'), rule: hud.querySelector('.rule'), dots: hud.querySelector('.dots div'), flash: hud.querySelector('.flash'), solo: hud.querySelector('.solo') };
 
     let T = 0, idx = -1, first = Math.floor(rnd() * n), phase = 'brief', pt = 0, bomb = null, plan = null, live = [], stage = null, cuts = 0, left = 0, aim = -1, cutter = null, snip = 0, shake = 0, tick = 0, defused = 0, used = 0, hands = [];
     const G = { scene, camera, done: false, results: [], headline: '', W, get phase() { return phase; }, get stage() { return stage; }, get bomb() { return bomb; }, get live() { return live; }, get cutter() { return cutter; }, get aim() { return aim; }, get left() { return left; }, get hands() { return hands; }, get bombNo() { return idx + 1; } };
@@ -106,7 +106,7 @@ export default {
       lidM.map && lidM.map.dispose(); lidM.map = plate(bomb); lidM.needsUpdate = true; buildWires(bomb); bulbM.emissive.setHex(LIGHT_HEX[bomb.light]); batts.forEach((b, i) => b.visible = i < bomb.batteries);
       rig.visible = true; puffs.forEach(p => p.visible = false); hud.classList.remove('calm'); setGlove(cutter.seat); shown = ''; drawClock(left);
       // the readers stand in a row behind the table; the cutter is the one holding the cutters
-      const others = W.filter(w => w !== cutter); others.forEach((w, i) => { w.ch.root.visible = true; w.ch.root.position.set((i - (others.length - 1) / 2) * Math.min(0.6, 3.3 / Math.max(1, others.length)), 0.3, -1.2); w.ch.st.move = 'panic'; }); cutter.ch.root.visible = false;
+      const others = W.filter(w => w !== cutter); others.forEach((w, i) => { w.ch.root.visible = true; w.ch.root.position.set((i - (others.length - 1) / 2) * Math.min(0.6, 3.3 / Math.max(1, others.length)), 0.16, -1.2); w.ch.st.move = 'panic'; }); cutter.ch.root.visible = false;
       el.tag.textContent = `BOMB ${idx + 1} OF ${BOMBS}`; el.cut.innerHTML = `CUTTER: <b style="--pc:${ctx.color(cutter.seat)}">${cutter.seat.name}</b>`; dots();
       phase = 'brief'; pt = ctx.test ? 0.8 : 3.4; ctx.banner(`BOMB ${idx + 1}`, `${cutter.seat.name} has the cutters`, pt);
       for (const w of W) ctx.screen(w.seat, w === cutter ? { kind: 'wait', title: 'You have the cutters', body: 'You cannot see the manual. Make them read it to you.' } : { kind: 'wait', title: 'You have the manual', body: 'A scrap of it, anyway. Read it OUT LOUD when it shows up.' });
@@ -122,6 +122,8 @@ export default {
       stage = makeStage(bomb, live, { scraps: want, level: plan.level, rnd }); hands = deal(stage.scraps, readers.length, rnd); aim = -1;
       readers.forEach((w, i) => ctx.screen(w.seat, { kind: 'text', title: 'Read it out loud', pages: hands[i].map(s => ({ head: 'SCRAP ' + s.n, text: s.text })), sub: 'Only one scrap in the room is true. Count only the wires that are still in one piece.' }));
       for (const w of readers) ctx.vibrate(w.seat, 60);
+      // alone, there is nobody to read: the manual scraps go up on the TV as well as on the phone
+      if (n === 1) el.solo.innerHTML = stage.scraps.map(sc => `<p><b>SCRAP ${sc.n}</b>${sc.text.replace(/[<>&]/g, '')}</p>`).join('');
       cutterScreen(); dots();
     }
     function bang(why) {

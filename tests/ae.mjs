@@ -79,6 +79,15 @@ try {
   ok('The no-drinks switch turns drinks off and on again', dry && await waitFor(tv, () => AE.drinksOn === true));
   await tv.screenshot({ path: 'tests/out/tv-menu.png' }); await phones[0].screenshot({ path: 'tests/out/phone-menu.png' });
 
+  // the picker's phone dies on the menu: the pick passes on, so the night never stalls
+  const ctx0 = phones[0].context(); await phones[0].close();
+  ok('If the picker\'s phone dies on the menu, someone else gets the pick', await waitFor(tv, () => AE.state === 'menu' && AE.picker && AE.picker.on && AE.picker.name !== 'ANNA'));
+  const newPicker = await tv$(() => AE.seats.list.indexOf(AE.picker));
+  ok('The new picker\'s phone gets the game list', newPicker > 0 && await waitFor(phones[newPicker], () => !!document.querySelector('.opts button[data-id="bluelights"]')));
+  phones[0] = await open('phone1', phoneUrl, {}, ctx0);
+  await waitFor(tv, () => AE.seats.list[0].on && AE.seats.list[0].ready); await tv$(() => AE.menu());
+  await waitFor(tv, () => AE.picker && AE.picker.name === 'ANNA');
+
   // ================= BLUE LIGHTS =================
   await tapOpt(phones[0], 'bluelights');
   ok('Picking a game shows its story card', await waitFor(tv, () => AE.state === 'story' && document.getElementById('ae-title').textContent === 'BLUE LIGHTS'));
@@ -116,7 +125,7 @@ try {
   ok('After one sip the phone asks for the other one', await waitFor(phones[giver], () => /Hand out 1 sip/i.test(document.getElementById('scr').textContent)));
   await phones[giver].locator('.opts button').nth(victim > giver ? victim - 1 : victim).click();
   ok('Two taps on one friend: that friend drinks 3 and is the thirstiest', await waitFor(tv, v => AE.card.phase === 'tally' && AE.seats.list[v].sips === 3 && AE.picker === AE.seats.list[v], victim));
-  ok('The TV shows the sips over their heads', await waitFor(tv, () => [...document.querySelectorAll('.ae-chip.dr .big.take')].some(e => /DRINKS 3/.test(e.textContent))));
+  ok('The TV shows the sips over their heads', await waitFor(tv, () => [...document.querySelectorAll('.ae-chip.dr .big.take')].some(e => /DRINKS\s*3/.test(e.textContent))));
   sips += await cardSips(); await tv.waitForTimeout(700); await tv.screenshot({ path: 'tests/out/tv-drinks.png' });
   ok('The thirstiest player gets NEXT GAME on their phone', await waitFor(phones[victim], () => !!document.querySelector('.opts button[data-id="next"]')));
   await tapOpt(phones[victim], 'next');
