@@ -20,7 +20,7 @@ TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; di
 | BLUE LIGHTS | side-scroller chase, cop scanner HUD | stick (flick up or down to change lane) + JUMP and DUCK; busted players get the police dog button | busted drink 1, the one who got away hands out 2 |
 | THE WILL | black-and-white funeral parlour, top-down | stick + SWING | longest hold hands out 2, shortest drinks 2 |
 | CUT THE RED ONE | first person at the bomb | cutter picks wires; readers get the manual scraps | BANG: everyone 1, cutter 2; defuse hands out 1 |
-| CRACK HEAD ALLEY | top-down junk-car race, live news HUD | stick steers + power-up button; blown-up players get THROW TRASH | every explosion is a sip, sprint winner hands out 3 |
+| CRACK HEAD ALLEY | chopper cam behind the pack, live news HUD | stick steers left and right + HOP; boost arrows, baggies, ramps, oil and burning trash on the road; blown-up players get THROW OIL | every explosion is a sip, sprint winner hands out 3 |
 | BEAR CAMP | high top-down night forest, camcorder HUD | stick + SHOVE; eaten players become raccoons with TRIP | first eaten drinks 1, survivors hand out 2 |
 | DYNAMITE FISHING | side cutaway of the lake, postcard HUD | one HOLD button: hold to light, let go to throw | heaviest catch hands out 2, lightest drinks 2, a blast in your hand is a sip |
 

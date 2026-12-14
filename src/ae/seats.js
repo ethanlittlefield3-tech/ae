@@ -42,7 +42,8 @@ export function createSeats({ net, couch, max = 7 }) {
       for (const s of list) {
         if (s.kb) {
           const k = c => keys.has(c) ? 1 : 0, b = [k('Space'), k('KeyE') | k('ShiftLeft')];
-          s._ctl = mk(k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown'), b, [b[0] && !s._b[0] || taps.has('Space'), b[1] && !s._b[1]]); s._b = b;
+          const kx = Math.max(-1, Math.min(1, k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'))), ky = Math.max(-1, Math.min(1, k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown'))), kl = Math.max(1, Math.hypot(kx, ky));
+          s._ctl = mk(kx / kl, ky / kl, b, [b[0] && !s._b[0] || taps.has('Space'), b[1] && !s._b[1]]); s._b = b;
         } else if (s.bot) {
           s._t -= dt; const press = [false, false];
           if (s._t <= 0) { s._t = 0.35 + Math.random() * 0.7; const a = Math.random() * 6.283; s._x = Math.cos(a); s._y = Math.sin(a); press[0] = Math.random() < 0.6; }
@@ -51,10 +52,22 @@ export function createSeats({ net, couch, max = 7 }) {
           const p = s.on ? couch.pad(s.id) : null;
           s._ctl = p ? { x: p.move.x, y: p.move.y, ax: p.aim.x, ay: p.aim.y, down: p.down, pressed: p.pressed } : ZERO;
         }
+        if (s._ctl !== ZERO) feel(s, dt);
       }
       taps.clear();
     },
   };
+  // ----- the shared stick feel, for every game: a round dead zone, finer control near the middle, and a short glide
+  // (about 50 ms on a phone, a little longer on keys) so steps from the network or from on/off keys turn into smooth moves.
+  // Games read x and y; rx and ry are the raw stick.
+  const DEAD = 0.12;
+  function feel(s, dt) {
+    const c = s._ctl, rx = c.x, ry = c.y, m = Math.min(1, Math.hypot(rx, ry));
+    let tx = 0, ty = 0; if (m > DEAD) { const k = Math.pow((m - DEAD) / (1 - DEAD), 1.25) / m; tx = rx * k; ty = ry * k; }
+    const rate = s.kb ? 12 : 20, a = Math.min(1, dt * rate); s._sx = (s._sx || 0) + (tx - (s._sx || 0)) * a; s._sy = (s._sy || 0) + (ty - (s._sy || 0)) * a;
+    if (Math.abs(s._sx) < 0.01 && !tx) s._sx = 0; if (Math.abs(s._sy) < 0.01 && !ty) s._sy = 0;
+    s._ctl = { ...c, x: s._sx, y: s._sy, rx, ry };
+  }
   const mk = (x, y, b, p) => ({ x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)), down: i => !!b[i], pressed: i => !!p[i] });
 
   // ----- phones -----

@@ -155,7 +155,7 @@ export default {
       for (const o of obs) o.mesh.visible = false; obs.length = 0; for (const it of items) it.mesh.visible = false; items.length = 0;
       sprinkler.on = false; sprinkler.g.visible = sprinkler.sheet.visible = false; taser.on = false; taser.mesh.visible = false; taser.cool = ctx.test ? 1 : 6;
       heli.on = level >= 1; heli.g.visible = heli.beam.visible = heli.ring.visible = heli.on; heli.px = 3; heli.t = 0;
-      R.forEach((p, i) => { p.out = false; p.stun = 0; p.push = 0; p.px = n === 1 ? 0 : -2.4 + i * (4.8 / (n - 1)); p.lane = p.home; p.z = LANE_Z0 - p.lane * LANE_GAP; p.shield = false; p.donut.visible = false; p.boost = 0; p.wet = 0; p.ch.st.spin = 0; p.ch.st.y = 0; p.ch.st.vy = 0; p.ch.root.visible = true; p.miss = Math.random(); ctx.screen(p.seat, { kind: 'stick', hint: 'Back / ahead · up / down: lane', buttons: ['JUMP', 'DUCK'] }); ctx.status(p.seat, { msg: `RUN ${run} OF ${RUNS}` }); });
+      R.forEach((p, i) => { p.out = false; p.stun = 0; p.push = 0; p.px = n === 1 ? 0 : -2.4 + i * (4.8 / (n - 1)); p.lane = p.home; p.z = LANE_Z0 - p.lane * LANE_GAP; p.vz = 0; p.vx = 0; p.flick = 0; p.held = false; p.ch.root.rotation.x = 0; p.shield = false; p.donut.visible = false; p.boost = 0; p.wet = 0; p.ch.st.spin = 0; p.ch.st.y = 0; p.ch.st.vy = 0; p.ch.root.visible = true; p.miss = Math.random(); ctx.screen(p.seat, { kind: 'stick', hint: 'Back / ahead · up / down: lane', buttons: ['JUMP', 'DUCK'] }); ctx.status(p.seat, { msg: `RUN ${run} OF ${RUNS}` }); });
       el.run.textContent = `RUN ${run}/${RUNS}`; el.perps.forEach((e, i) => { e.classList.remove('out'); e.querySelector('b').textContent = R[i].wins ? '★'.repeat(R[i].wins) : ''; });
       say(level >= 2 ? 'TASER AUTHORIZED. HE HAS BEEN WAITING ALL NIGHT.' : level >= 1 ? 'AIR UNIT IS UP. STAY OUT OF THE LIGHT.' : 'NOISE COMPLAINT. UNITS RESPONDING.');
       ctx.banner(run === 1 ? 'GET READY' : `RUN ${run}`, level >= 2 ? 'the taser is out · jump when your lane glows red' : level >= 1 ? 'helicopter up · sprinklers on' : 'jump the fences · duck the clotheslines', ctx.test ? 0.8 : 2.4);
@@ -166,7 +166,7 @@ export default {
       let kind = kinds[Math.floor(Math.random() * kinds.length)]; if (kind === lastKind && Math.random() < 0.6) kind = kinds[(kinds.indexOf(kind) + 1) % kinds.length]; lastKind = kind;
       const mesh = pool[kind].find(m => !m.visible); if (!mesh) return;
       if (KIND[kind].lane) { // gnomes stand in two or three lanes: change lanes to go round them
-        const lanes = new Set(); const k = 2 + Math.floor(Math.random() * 2); while (lanes.size < k) lanes.add(Math.floor(Math.random() * LANES));
+        const lanes = new Set(); const k = 2 + Math.floor(Math.random() * 2) + (v > 11 ? 1 : 0); while (lanes.size < k) lanes.add(Math.floor(Math.random() * LANES));
         for (const lane of lanes) { const m = pool[kind].find(m => !m.visible); if (!m) break; m.visible = true; m.position.set(nextX, 0, LANE_Z0 - lane * LANE_GAP); obs.push({ kind, x: nextX, lane, mesh: m, hit: new Set() }); }
         return;
       }
@@ -184,7 +184,7 @@ export default {
     function knock(p, kind) {
       if (p.shield && kind !== 'water' && kind !== 'light') { p.shield = false; p.donut.visible = false; say(`${p.seat.name} BRIBED AN OFFICER WITH A DONUT`); chat = 3; ctx.tone({ type: 'triangle', f0: 700, f1: 900, dur: 0.12, vol: 0.12 }); return; }
       const K = KIND[kind] || { push: kind === 'taser' ? 8 : kind === 'water' ? 3 : 7, soft: kind === 'water' };
-      if (kind === 'taser') { p.ch.st.spin = 0; say(`${p.seat.name} GOT TASED. HE IS VERY HAPPY ABOUT IT.`); chat = 3; } p.stun = K.soft ? 0.4 : 0.5; p.push = K.push; p.ch.st.squash = 1; ctx.vibrate(p.seat, K.soft ? 40 : 90);
+      if (kind === 'taser') { p.ch.st.spin = 0; say(`${p.seat.name} GOT TASED. HE IS VERY HAPPY ABOUT IT.`); chat = 3; } p.stun = K.soft ? 0.4 : 0.5; p.push = K.push * Math.max(1, v / 9); p.ch.st.squash = 1; ctx.vibrate(p.seat, K.soft ? 40 : 90);
       ctx.sfx(K.soft ? (ctx.hasSound('bl-soft') ? 'bl-soft' : 'thud') : (ctx.hasSound('bl-hit') ? 'bl-hit' : 'thud'), 0.8, 0.9 + Math.random() * 0.3);
     }
     function endRun() {
@@ -216,7 +216,7 @@ export default {
       if (phase === 'intro') { v = 0; if (pt <= 0) { phase = 'run'; ctx.banner('RUN!', '', 0.9); ctx.sfx('ding'); } }
       else if (phase === 'run') {
         tRun += dt; v = Math.min(15, 6 + tRun * 0.17) + Math.max(0, tRun - 75) * 0.5; camX += v * dt;
-        while (nextX < camX + 26) { spawn(); const gap = v * (Math.max(0.95, 2.1 - tRun * 0.022) + Math.random() * 0.55); if (Math.random() < 0.55) spawnItem(nextX + gap / 2); nextX += gap; }
+        while (nextX < camX + 26) { spawn(); if (v > 10.5 && Math.random() < Math.min(0.5, (v - 10.5) * 0.12)) { nextX += v * 0.46; spawn(); } const gap = v * (Math.max(0.62, 2.0 - tRun * 0.026) + Math.random() * 0.45); if (Math.random() < (v > 11 ? 0.3 : 0.55)) spawnItem(nextX + gap / 2); nextX += gap; } // at top speed: tighter gaps, jump-then-duck combos, fewer goodies
         while (obs.length && obs[0].x < camX - 14) { obs[0].mesh.visible = false; obs.shift(); }
         while (items.length && items[0].x < camX - 14) { items[0].mesh.visible = false; items.shift(); }
         for (const it of items) if (!it.used) { it.mesh.rotation.y = T * 2.5; if (it.kind !== 'tramp') it.mesh.position.y = Math.sin(T * 4 + it.x) * 0.06; }
@@ -267,13 +267,14 @@ export default {
         } else if (phase === 'run') {
           const sx = bot ? bot.x : c.x, sy = bot ? bot.y : c.y, jump = bot ? bot.jump : c.pressed(0), duck = bot ? bot.duck : c.down(1);
           // flick the stick up or down to change lanes
-          if (!p.flick && Math.abs(sy) > 0.6) { p.flick = 1; const nl = Math.max(0, Math.min(LANES - 1, p.lane + Math.sign(sy))); if (nl !== p.lane) { p.lane = nl; ctx.tone({ type: 'sine', f0: 420, f1: 500, dur: 0.05, vol: 0.04 }); } }
-          else if (Math.abs(sy) < 0.3) p.flick = 0;
-          p.z += (LANE_Z0 - p.lane * LANE_GAP - p.z) * Math.min(1, dt * 14);
+          const ly = bot ? sy : (c.ry ?? c.y); p.flick -= dt; // hold up or down to keep changing lanes: one right away, then one every 0.17 s
+          if (Math.abs(ly) > 0.5 && p.flick <= 0) { p.flick = p.held ? 0.17 : 0.24; p.held = true; const nl = Math.max(0, Math.min(LANES - 1, p.lane + Math.sign(ly))); if (nl !== p.lane) { p.lane = nl; ctx.tone({ type: 'sine', f0: 420, f1: 500, dur: 0.05, vol: 0.04 }); } }
+          else if (Math.abs(ly) < 0.35) { p.flick = 0; p.held = false; }
+          { const tz = LANE_Z0 - p.lane * LANE_GAP, dz = tz - p.z; p.vz = (p.vz || 0) + (dz * 160 - (p.vz || 0) * 22) * Math.min(dt, 0.05); p.z += p.vz * dt; if (Math.abs(dz) < 0.002 && Math.abs(p.vz) < 0.05) { p.z = tz; p.vz = 0; } p.ch.root.rotation.x = Math.max(-0.3, Math.min(0.3, -p.vz * 0.05)); } // a quick spring between lanes, leaning into it
           if (p.boost > 0) { p.boost -= dt; p.px += 3.4 * dt; } p.wet = Math.max(0, p.wet - dt);
           if (p.stun > 0) { p.stun -= dt; p.px -= p.push * dt; st.move = 'tumble'; st.spin += dt * 13; if (p.stun <= 0) st.spin = 0; }
           else {
-            p.px += (sx * 5.6 - 0.35) * dt; p.duck = !air && duck;
+            p.vx = (p.vx || 0) + (sx * 5.6 - (p.vx || 0)) * Math.min(1, dt * 10); p.px += (p.vx - 0.35) * dt; p.duck = !air && duck;
             if (jump && !air) { p.ch.jump(5.5); p.duck = false; ctx.tone({ type: 'sine', f0: 300, f1: 620, dur: 0.12, vol: 0.08 }); }
             st.move = air ? 'air' : p.duck ? 'duck' : 'run'; st.rate = 9 + v * 0.55;
           }

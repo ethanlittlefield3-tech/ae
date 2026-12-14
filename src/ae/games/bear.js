@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
 import { rng } from '../rng.js';
 
-const R_ARENA = 8.6, RAD = 0.4, PI = Math.PI;
+const R_ARENA = 10.6, RAD = 0.4, PI = Math.PI;
 const SAY = {
   start: ['IT SMELLS THE HOT DOGS', 'NOBODY PANIC', 'WHO BROUGHT THE HONEY'],
   eat: n => [`${n} GOT EATEN`, `THE BEAR ATE ${n}`, `${n} IS NOW BEAR FOOD`, `RIP ${n}. MOSTLY.`],
@@ -26,15 +26,15 @@ export default {
   wins: 'Most rounds survived wins.',
 
   create(ctx) {
-    const { players, hud } = ctx, n = players.length, ROUNDS = Math.max(1, ctx.opt('rounds', 3)), LIMIT = Math.max(10, ctx.opt('round', 75)), L = ctx.quality.L();
+    const { players, hud } = ctx, n = players.length, ROUNDS = Math.max(1, ctx.opt('rounds', 3)), LIMIT = Math.max(10, ctx.opt('round', 90)), L = ctx.quality.L();
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020403); scene.fog = new THREE.Fog(0x020403, 22, 40);
-    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 80); camera.position.set(0, 18, 9.6); camera.lookAt(0, 0, -0.7);
-    scene.add(new THREE.HemisphereLight(0x7f95c8, 0x10160f, 1.15));
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020403); scene.fog = new THREE.Fog(0x020403, 27, 48);
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 80); camera.position.set(0, 25, 13.2); camera.lookAt(0, 0, 0.9);
+    scene.add(new THREE.HemisphereLight(0x7f95c8, 0x10160f, 1.4));
     const moon = new THREE.DirectionalLight(0x9db4ec, 0.9); moon.position.set(-8, 20, -6); moon.castShadow = L.sh; moon.shadow.mapSize.set(L.map, L.map);
-    Object.assign(moon.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 }); moon.shadow.bias = -0.0008; scene.add(moon);
+    Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); moon.shadow.bias = -0.0008; scene.add(moon);
     // the campfire lights the camp but casts no shadow: a point light's shadow draws everything six times
-    const fire = new THREE.PointLight(0xff8a3a, 60, 16, 1.6); fire.position.set(0, 1.4, 0); scene.add(fire);
+    const fire = new THREE.PointLight(0xff8a3a, 85, 22, 1.5); fire.position.set(0, 1.4, 0); scene.add(fire);
     const own = [], keep = o => { own.push(o); return o; }; let dead = false;
     ctx.canvas.style.filter = 'contrast(1.08) saturate(.9)';
     if (!ctx.test) for (const [nm, f] of [['bc-roar', 'kenney-impact/impactSoft_heavy_004.ogg'], ['bc-shove', 'kenney-impact/impactSoft_medium_002.ogg'], ['bc-win', 'kenney-jingles/jingles_PIZZI09.ogg']]) ctx.sound(nm, f);
@@ -48,14 +48,14 @@ export default {
       const g = new THREE.Mesh(keep(new THREE.CircleGeometry(30, 48)), keep(new THREE.MeshStandardMaterial({ map: tx, roughness: 1 }))); g.rotation.x = -PI / 2; g.receiveShadow = true; scene.add(g);
       const woods = new THREE.Group(), pine = (x, z, s, dark) => { woods.add(P(new THREE.CylinderGeometry(0.12 * s, 0.18 * s, 0.9 * s, 6), 0x3a2a1c, [x, 0.45 * s, z]), P(new THREE.ConeGeometry(0.95 * s, 1.5 * s, 7), dark ? 0x0f2a17 : 0x163a20, [x, 1.4 * s, z]), P(new THREE.ConeGeometry(0.75 * s, 1.3 * s, 7), dark ? 0x12321b : 0x1b4627, [x, 2.2 * s, z]), P(new THREE.ConeGeometry(0.5 * s, 1.1 * s, 7), dark ? 0x153a1f : 0x21522d, [x, 2.9 * s, z])); };
       for (let i = 0; i < 70; i++) { const a = rnd() * PI * 2, r = R_ARENA + 0.6 + rnd() * 9; pine(Math.cos(a) * r, Math.sin(a) * r, 1.1 + rnd() * 0.8, rnd() < 0.6); }
-      for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + rnd() * 0.5, r = 3.6 + rnd() * 3.8, x = Math.cos(a) * r, z = Math.sin(a) * r; pine(x, z, 0.9 + rnd() * 0.3, false); trees.push({ x, z, r: 0.42 }); }
+      for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + rnd() * 0.4, r = 3.6 + rnd() * 5.6, x = Math.cos(a) * r, z = Math.sin(a) * r; pine(x, z, 0.9 + rnd() * 0.3, false); trees.push({ x, z, r: 0.42 }); }
       // logs round the fire, and the fire itself
       for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2 + 0.4; woods.add(P(new THREE.CylinderGeometry(0.22, 0.22, 1.6, 8), 0x5a3e28, [Math.cos(a) * 2, 0.22, Math.sin(a) * 2], { r: [0, -a, PI / 2] })); }
       for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; woods.add(P(new THREE.DodecahedronGeometry(0.22), 0x6a6a66, [Math.cos(a) * 0.7, 0.12, Math.sin(a) * 0.7])); }
       woods.add(P(new THREE.BoxGeometry(1.1, 0.14, 0.14), 0x4a2e1a, [0, 0.2, 0], { r: [0, 0.5, 0.3] }), P(new THREE.BoxGeometry(1.1, 0.14, 0.14), 0x4a2e1a, [0, 0.2, 0], { r: [0, -0.7, -0.3] }));
       // two tents and a cooler with the hot dogs
-      woods.add(P(new THREE.ConeGeometry(1.3, 1.5, 4), 0xd96a2b, [-6.5, 0.75, -4.6], { r: [0, PI / 4, 0] }), P(new THREE.ConeGeometry(1.1, 1.3, 4), 0x2b7fd9, [6.8, 0.65, -3.8], { r: [0, PI / 4 + 0.3, 0] }), P(new THREE.BoxGeometry(0.7, 0.45, 0.45), 0x3aa8ff, [1.6, 0.23, 1.4]), P(new THREE.BoxGeometry(0.72, 0.1, 0.47), 0xf4f4f4, [1.6, 0.5, 1.4]));
-      trees.push({ x: 0, z: 0, r: 0.75 }, { x: -6.5, z: -4.6, r: 1 }, { x: 6.8, z: -3.8, r: 0.9 });
+      woods.add(P(new THREE.ConeGeometry(1.3, 1.5, 4), 0xd96a2b, [-8.2, 0.75, -5.6], { r: [0, PI / 4, 0] }), P(new THREE.ConeGeometry(1.1, 1.3, 4), 0x2b7fd9, [8.4, 0.65, -4.8], { r: [0, PI / 4 + 0.3, 0] }), P(new THREE.BoxGeometry(0.7, 0.45, 0.45), 0x3aa8ff, [1.6, 0.23, 1.4]), P(new THREE.BoxGeometry(0.72, 0.1, 0.47), 0xf4f4f4, [1.6, 0.5, 1.4]));
+      trees.push({ x: 0, z: 0, r: 0.75 }, { x: -8.2, z: -5.6, r: 1 }, { x: 8.4, z: -4.8, r: 0.9 });
       bake(woods, [], { shadows: true }); scene.add(woods); woods.children.forEach(m => { m.receiveShadow = true; });
     }
     const flameM = keep(new THREE.MeshBasicMaterial({ color: 0xffa040 })), flames = new THREE.Group();
@@ -72,7 +72,7 @@ export default {
       for (const s of [-1, 1]) b.add(P(new THREE.SphereGeometry(0.18, 8, 6), D, [s * 0.42, 1.92, 1.05]), P(new THREE.CylinderGeometry(0.22, 0.2, 0.75, 8), D, [s * 0.5, 0.38, 0.6]), P(new THREE.CylinderGeometry(0.22, 0.2, 0.75, 8), D, [s * 0.5, 0.38, -0.65]));
       bake(b, [], { shadows: true }); bear.g.add(b); bear.body = b;
       const eyeM = keep(new THREE.MeshBasicMaterial({ color: 0xfff27a })); for (const s of [-1, 1]) { const e = new THREE.Mesh(keep(new THREE.SphereGeometry(0.11, 8, 6)), eyeM); e.position.set(s * 0.22, 1.58, 1.62); bear.g.add(e); }
-      bear.g.scale.setScalar(1.25); scene.add(bear.g);
+      bear.g.scale.setScalar(1.35); scene.add(bear.g);
     }
     // ----- the campers: a flashlight beam each (a lit patch on the ground, no real lights) -----
     const beamM = keep(new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -80,8 +80,8 @@ export default {
     const coonG = () => bake(Gp(P(new THREE.SphereGeometry(0.3, 10, 8), 0x8a8a8a, [0, 0.3, 0], { s: [1, 0.8, 1.4] }), P(new THREE.SphereGeometry(0.2, 10, 8), 0x9a9a9a, [0, 0.42, 0.4]), P(new THREE.BoxGeometry(0.36, 0.08, 0.1), 0x111111, [0, 0.46, 0.52]), P(new THREE.SphereGeometry(0.05, 6, 5), 0x111111, [0, 0.4, 0.6]), ...[-1, 1].map(s => P(new THREE.ConeGeometry(0.07, 0.14, 5), 0x6a6a6a, [s * 0.12, 0.62, 0.36])), ...[0, 1, 2, 3].map(i => P(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), i % 2 ? 0x222222 : 0x9a9a9a, [0, 0.4, -0.45 - i * 0.13], { r: [PI / 2 - 0.5, 0, 0] }))), [], { shadows: true });
     const ringG = keep(new THREE.RingGeometry(0.42, 0.56, 24));
     const Cs = players.map((seat, i) => {
-      const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(1);
-      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.7 }); tag.position.y = ch.height + 0.5; ch.root.add(tag);
+      const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(1.12);
+      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.9 }); tag.position.y = ch.height + 0.5; ch.root.add(tag);
       const beam = new THREE.Group(), bm = new THREE.Mesh(beamG, beamM); bm.rotation.x = -PI / 2; beam.add(bm); beam.position.y = 0.04; scene.add(beam);
       const coon = new THREE.Group(); coon.add(coonG()); const ctag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.05 }); ctag.position.y = 1; coon.add(ctag); coon.visible = false; scene.add(coon, ch.root);
       const warn = ctx.nameTag('!!', '#FF3B30', { scale: 1.3 }); warn.position.y = ch.height + 1.05; warn.visible = false; ch.root.add(warn);
@@ -152,7 +152,7 @@ export default {
         const live = Cs.filter(c => !c.out);
         if (!bear.tgt || bear.tgt.out || Math.random() < dt * 0.8) { const prev = bear.tgt; bear.tgt = live.sort((a, b) => Math.hypot(a.x - bear.x, a.z - bear.z) - (b === prev ? 1.2 : 0) - Math.hypot(b.x - bear.x, b.z - bear.z) + (a === prev ? 1.2 : 0))[0] || null; if (bear.tgt && bear.tgt !== prev) ctx.vibrate(bear.tgt.seat, 60); }
         for (const c of Cs) c.warn.visible = c === bear.tgt && !c.out;
-        const top = Math.min(6.6, 3.5 + tR * 0.045 + bear.eats * 0.35);
+        const top = Math.min(6.4, 2.5 + tR * 0.05 + bear.eats * 0.25); // starts slower than a camper (4.3), catches up after about half a minute
         if (bear.roar > 0) { bear.roar -= dt; bear.v = 0; }
         else if (bear.tgt) { const dx = bear.tgt.x - bear.x, dz = bear.tgt.z - bear.z, d = Math.hypot(dx, dz) || 1, want = Math.atan2(dx, dz); let dh = want - bear.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); bear.h += Math.max(-dt * 3.2, Math.min(dt * 3.2, dh)); bear.v += (top - bear.v) * Math.min(1, dt * 2); bear.x += Math.sin(bear.h) * bear.v * dt; bear.z += Math.cos(bear.h) * bear.v * dt; if (Math.hypot(bear.x, bear.z) < R_ARENA + 0.5) circleOut(bear, 0.7); if (d < 1.05) eat(bear.tgt); }
         const left = Cs.filter(c => !c.out).length; if (left <= (n > 1 ? 1 : 0) || tR >= LIMIT) endRound();
