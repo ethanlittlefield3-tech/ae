@@ -203,3 +203,66 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 .hud-fishing .ae-banner { color: #FF6A2B; }
 body:has(.hud-alley) #ae-kb { bottom: auto; top: 11vh; } /* keep the keyboard seat off the news ticker */
 .hud-alley .bug em { font-style: normal; color: #FFB21F; margin-left: .3em; min-width: 2.6em; } .hud-alley .bug em.low { color: #FF2A2A; animation: blink .5s steps(1) infinite; }
+
+/* ---------- BLACK FRIDAY: price tags and store signage ---------- */
+.hud-blackfriday .sign { position: absolute; left: 50%; top: 2.2vh; transform: translateX(-50%) rotate(-2deg); background: #FFD23A; color: #C8231C; border: 4px solid #C8231C; border-radius: 10px 10px 10px 34px; padding: .5vh 2.2vw .7vh 2.8vw; text-align: center; box-shadow: 6px 6px 0 #0008; font: 800 clamp(22px, 3.2vw, 52px)/1 var(--font); letter-spacing: .04em; }
+.hud-blackfriday .sign::before { content: ''; position: absolute; left: .7vw; top: 50%; width: .9vw; height: .9vw; min-width: 9px; min-height: 9px; margin-top: -.45vw; border-radius: 50%; background: #0E1512; }
+.hud-blackfriday .sign small { display: block; font-size: .32em; letter-spacing: .25em; color: #0E1512; margin-bottom: .2em; }
+.hud-blackfriday .sign.low b { animation: blink .6s steps(1) infinite; }
+.hud-blackfriday .inside { position: absolute; left: 2.4vw; top: 2.6vh; background: #C8231C; color: #fff; border: 3px solid #FFD23A; border-radius: 8px; padding: .5vh 1vw; font: 800 clamp(20px, 2.6vw, 42px)/1 var(--font); text-align: center; box-shadow: 4px 4px 0 #0008; }
+.hud-blackfriday .inside small { display: block; font-size: .3em; letter-spacing: .2em; color: #FFD23A; margin-top: .2em; }
+.hud-blackfriday .best { position: absolute; right: 2.4vw; top: 3vh; font: 800 clamp(11px, 1.15vw, 18px)/1 var(--font); letter-spacing: .16em; color: #FFD23A; text-shadow: 2px 2px 0 #000; }
+.hud-blackfriday .pa { position: absolute; left: 50%; top: 14vh; transform: translateX(-50%); white-space: nowrap; background: #3AA8FF; color: #0E1512; padding: .5vh 1.4vw; border-radius: 6px; font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); letter-spacing: .14em; opacity: 0; transition: opacity .2s; }
+.hud-blackfriday .pa.on { opacity: 1; animation: blink .5s steps(1) 4; }
+.hud-blackfriday .crew { position: absolute; left: 50%; bottom: 1.6vh; transform: translateX(-50%); display: flex; gap: .8vw; }
+.hud-blackfriday .crew div { position: relative; width: 11.5vw; min-width: 110px; background: #F6F1E3; border: 3px solid #0E1512; border-left: 1.1vw solid var(--pc); border-radius: 6px 6px 6px 18px; padding: .6vh .6vw .7vh; box-shadow: 4px 4px 0 #0009; font-family: var(--font); color: #0E1512; }
+.hud-blackfriday .crew span { display: block; font: 800 clamp(11px, 1.15vw, 18px)/1 var(--font); letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 2.2em; }
+.hud-blackfriday .crew i { display: block; height: .8vh; min-height: 5px; background: #0E151233; border-radius: 3px; margin: .5vh 0 .4vh; overflow: hidden; } .hud-blackfriday .crew i b { display: block; height: 100%; background: #2FB34A; transform-origin: left; }
+.hud-blackfriday .crew em { display: block; font: 700 clamp(9px, .8vw, 13px)/1 var(--font); letter-spacing: .12em; font-style: normal; color: #C8231C; }
+.hud-blackfriday .crew u { position: absolute; right: .5vw; top: .5vh; text-decoration: none; font: 800 clamp(13px, 1.4vw, 22px)/1 var(--font); color: #C8231C; }
+.hud-blackfriday .crew div.down { background: #C8231C; color: #fff; animation: blink .5s steps(1) infinite; } .hud-blackfriday .crew div.down em, .hud-blackfriday .crew div.down u { color: #FFD23A; }
+.hud-blackfriday .crew div.pow { box-shadow: 0 0 0 3px #39FF6A, 4px 4px 0 #0009; }
+.hud-blackfriday .title { --tilt: -3deg; position: absolute; left: 50%; top: 19vh; transform: translateX(-50%); text-align: center; white-space: nowrap; font: 800 clamp(20px, 2.8vw, 46px)/1.05 var(--font); color: #FFD23A; letter-spacing: .06em; text-shadow: 3px 3px 0 #C8231C, 6px 6px 0 #000; opacity: 0; transition: opacity .25s; }
+.hud-blackfriday .title.on { opacity: 1; }
+.hud-blackfriday .title small { display: block; font-size: .45em; letter-spacing: .22em; color: #fff; text-shadow: 2px 2px 0 #000; margin-top: .3em; }
+.hud-blackfriday .ae-banner { color: #FFD23A; }
+body:has(.hud-blackfriday) #ae-kb { top: 14vh; bottom: auto; }
+
+/* ---------- THE FLOOR IS QUESO: dripping cheese lettering and a measuring stick ---------- */
+.hud-queso .drip { position: absolute; left: 50%; top: 2.2vh; transform: translateX(-50%); text-align: center; }
+.hud-queso .drip b { display: block; font: 800 clamp(20px, 2.6vw, 42px)/1 var(--font); letter-spacing: .06em; color: #FFF3D6; text-shadow: 3px 3px 0 #7A3A00; }
+.hud-queso .drip b em { font-style: normal; color: #FFB020; text-shadow: 0 .14em 0 #FF8A00, 0 .26em 0 #E06A00, 3px .3em 0 #7A3A00; }
+.hud-queso .drip .climb { display: inline-block; margin-top: 1.4vh; font: 800 clamp(11px, 1.1vw, 17px)/1 var(--font); letter-spacing: .2em; color: #1E1306; background: #FFB020; border-radius: 0 0 14px 14px; padding: .35em .9em .55em; }
+.hud-queso .stick { position: absolute; left: 2vw; top: 12vh; bottom: 8vh; width: 1.4vw; min-width: 14px; background: #0E1512cc; border: 3px solid #FFF3D6; border-radius: 8px; }
+.hud-queso .stick .fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#FFC04A, #FF8A00); border-radius: 0 0 5px 5px; box-shadow: 0 0 14px #FF8A00; }
+.hud-queso .stick label { position: absolute; left: 2.2vw; transform: translateY(50%); font: 800 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .14em; color: #FFF3D6; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
+.hud-queso .stick i { position: absolute; left: 50%; width: 1.1vw; height: 1.1vw; min-width: 11px; min-height: 11px; transform: translate(-50%, 50%); border-radius: 50%; background: var(--pc); border: 2px solid #0E1512; transition: bottom .15s linear; }
+.hud-queso .stick i.in { opacity: .45; border-color: #FF8A00; }
+.hud-queso .dry { position: absolute; right: 2.4vw; top: 3vh; font: 800 clamp(16px, 2vw, 32px)/1 var(--font); color: #FFB020; letter-spacing: .1em; text-shadow: 3px 3px 0 #000; }
+.hud-queso .title { --tilt: -2deg; position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); text-align: center; white-space: nowrap; font: 800 clamp(20px, 2.7vw, 44px)/1.05 var(--font); color: #FFF3D6; letter-spacing: .05em; text-shadow: 3px 3px 0 #E06A00, 6px 6px 0 #000; opacity: 0; transition: opacity .25s; }
+.hud-queso .title.on { opacity: 1; } .hud-queso .title small { display: block; font-size: .45em; letter-spacing: .22em; color: #FFB020; text-shadow: 2px 2px 0 #000; margin-top: .3em; }
+.hud-queso .ae-banner { color: #FFB020; }
+body:has(.hud-queso) #ae-kb { left: auto; right: 12px; bottom: 12px; }
+
+/* ---------- FIELD SOBRIETY: a bodycam ---------- */
+.hud-sobriety::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 50%, #000d 100%); }
+.hud-sobriety .grain { position: absolute; inset: -50%; pointer-events: none; opacity: .06; background-image: repeating-radial-gradient(circle at 17% 32%, #fff 0 1px, transparent 1px 3px), repeating-radial-gradient(circle at 71% 64%, #fff 0 1px, transparent 1px 4px); background-size: 13px 13px, 19px 19px; animation: grain .25s steps(3) infinite; mix-blend-mode: screen; }
+@keyframes grain { 0% { transform: translate(0, 0); } 33% { transform: translate(-3%, 2%); } 66% { transform: translate(2%, -3%); } 100% { transform: translate(0, 0); } }
+.hud-sobriety .glare { position: absolute; right: 6vw; top: 8vh; width: 26vw; height: 26vw; pointer-events: none; background: radial-gradient(circle, #fff6dc55 0, #fff6dc18 30%, transparent 62%); mix-blend-mode: screen; animation: glare 6s ease-in-out infinite alternate; }
+@keyframes glare { to { transform: translate(-4vw, 3vh) scale(1.15); } }
+.hud-sobriety .rec { position: absolute; left: 3vw; top: 4vh; display: flex; align-items: center; gap: .45em; font: 800 clamp(15px, 1.8vw, 28px)/1 'Courier New', monospace; letter-spacing: .12em; color: #FF3B30; }
+.hud-sobriety .rec i { width: .7em; height: .7em; border-radius: 50%; background: #FF3B30; animation: blink 1s steps(1) infinite; }
+.hud-sobriety .cam { position: absolute; right: 3vw; top: 4vh; text-align: right; font: 700 clamp(11px, 1.25vw, 20px)/1.35 'Courier New', monospace; color: #FFE14D; letter-spacing: .08em; text-shadow: 0 0 5px #000; }
+.hud-sobriety .test { position: absolute; left: 50%; top: 4vh; transform: translateX(-50%); text-align: center; font: 800 clamp(18px, 2.4vw, 40px)/1 var(--font); letter-spacing: .14em; color: #EDF3EA; text-shadow: 3px 3px 0 #000; white-space: nowrap; }
+.hud-sobriety .test small { display: block; margin-top: .4em; font: 700 .42em/1 'Courier New', monospace; letter-spacing: .3em; color: #9DB3FF; }
+.hud-sobriety .say { position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); max-width: 78vw; text-align: center; font: 700 clamp(14px, 1.65vw, 26px)/1.3 'Courier New', monospace; color: #fff; background: #000c; padding: .35em .8em; opacity: 0; }
+.hud-sobriety .say::before { content: '[OFFICER] '; color: #FFE14D; }
+.hud-sobriety .say.on { opacity: 1; transition: opacity .2s; }
+.hud-sobriety .stamp { position: absolute; transform: translate(-50%, -100%) rotate(-8deg); font: 800 clamp(11px, 1.25vw, 20px)/1 var(--font); letter-spacing: .1em; padding: .3em .5em; border: 3px solid; border-radius: 6px; white-space: nowrap; opacity: 0; }
+.hud-sobriety .stamp.pass { opacity: 1; color: #57D26B; border-color: #57D26B; background: #0E1512cc; animation: pin .3s ease-out both; --tilt: -8deg; }
+.hud-sobriety .stamp.fail { opacity: 1; color: #FF3B30; border-color: #FF3B30; background: #0E1512cc; animation: pin .3s ease-out both; --tilt: 6deg; }
+.hud-sobriety .stamp.warn { opacity: 1; color: #FFD23A; border-color: transparent; font-size: clamp(9px, .9vw, 14px); }
+.hud-sobriety .exc { position: absolute; transform: translate(-50%, -260%); max-width: 16vw; text-align: center; font: 700 clamp(10px, 1vw, 16px)/1.2 var(--font); color: #0E1512; background: #fff; border-radius: 12px; padding: .4em .6em; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.hud-sobriety .exc.on { opacity: 1; }
+.hud-sobriety .ae-banner { color: #EDF3EA; }
+body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }

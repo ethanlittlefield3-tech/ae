@@ -9,6 +9,7 @@ import { rng } from '../rng.js';
 
 const SEG = 0.5, HW = 3.6, VMAX = 13, LATV = 7.5, BEHIND = 13, CR = 0.6, GRAV = 22, PI = Math.PI;
 const JUNK = ['SHOPPING CART', 'BATHTUB', 'COUCH', 'FRIDGE', 'PORTA-POTTY', 'OFFICE CHAIR', 'WHEELBARROW'];
+const aJunk = k => (/^[AEIOU]/.test(JUNK[k]) ? 'AN ' : 'A ') + JUNK[k];
 const GRIP = [8, 5.5, 6.5, 6, 7, 9, 7.5]; // how quickly each kind of junk answers the stick
 const TICKER = [
   'POLICE ADVISE RESIDENTS TO STAY INDOORS AND HIDE THEIR SHOPPING CARTS',
@@ -30,7 +31,7 @@ export default {
   wins: 'First to 3 sprints wins.',
 
   create(ctx) {
-    const { players, hud } = ctx, n = players.length, TARGET = Math.max(1, ctx.opt('wins', 3)), MAXS = Math.max(TARGET, ctx.opt('sprints', 7)), LEN = Math.max(80, ctx.opt('len', 330)), CAP = Math.max(5, ctx.opt('time', 50)), L = ctx.quality.L();
+    const { players, hud } = ctx, n = players.length, TARGET = Math.max(1, ctx.opt('wins', 3)), MAXS = Math.max(TARGET, ctx.opt('sprints', 7)), LEN = Math.max(80, ctx.opt('len', 330)), CAP = Math.max(5, ctx.opt('time', players.length === 1 ? 27 : 50)), L = ctx.quality.L();
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2b2a28); scene.fog = new THREE.Fog(0x2b2a28, 34, 70);
     const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 90);
@@ -190,7 +191,7 @@ export default {
     }
     function endSprint(winner) {
       phase = 'over'; pt = ctx.test ? 1.4 : 3.4; startArrows.visible = false;
-      if (winner) { winner.wins++; ctx.banner(`${winner.seat.name} WINS THE SPRINT`, `${winner.wins} of ${TARGET}`, pt); head(`${winner.seat.name} WINS SPRINT ${sprint} IN A ${JUNK[winner.kind]}`, 9); ctx.sfx(ctx.hasSound('al-win') ? 'al-win' : 'ding', 0.8); winner.ch.st.move = 'cheer'; }
+      if (winner) { winner.wins++; ctx.banner(`${winner.seat.name} WINS THE SPRINT`, `${winner.wins} of ${TARGET}`, pt); head(`${winner.seat.name} WINS SPRINT ${sprint} IN ${aJunk(winner.kind)}`, 9); ctx.sfx(ctx.hasSound('al-win') ? 'al-win' : 'ding', 0.8); winner.ch.st.move = 'cheer'; }
       else { ctx.banner('NOBODY MADE IT', 'that is a lot of explosions', pt); head('NO SURVIVORS. BACK TO YOU IN THE STUDIO.', 9); }
       stars(); for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: winner === c ? 'You won the sprint' : c.out ? 'Kaboom' : 'Next sprint coming', body: winner ? `${winner.seat.name} has ${winner.wins} of ${TARGET}.` : 'Everybody blew up.' });
     }
@@ -274,7 +275,7 @@ export default {
         else if (rt >= CAP) { if (n === 1) { for (const c of left) explode(c, 'clock'); endSprint(null); } else endSprint(lead); }
         else if (n > 1 && left.length <= 1) endSprint(left[0] || null);
         else if (!left.length) endSprint(null);
-        if (Math.random() < dt * 0.2 && lead) head([`${lead.seat.name} IS IN THE LEAD IN A ${JUNK[lead.kind]}`, `${left.length} ${left.length === 1 ? 'CAR' : 'CARS'} STILL ON THE ROAD`, 'WE ARE BEING TOLD THAT IS NOT A REAL CAR'][Math.floor(Math.random() * 3)], 2);
+        if (Math.random() < dt * 0.2 && lead) head([`${lead.seat.name} IS IN THE LEAD IN ${aJunk(lead.kind)}`, `${left.length} ${left.length === 1 ? 'CAR' : 'CARS'} STILL ON THE ROAD`, 'WE ARE BEING TOLD THAT IS NOT A REAL CAR'][Math.floor(Math.random() * 3)], 2);
       }
       // place everything
       for (const c of C) {

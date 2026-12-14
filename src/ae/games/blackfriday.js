@@ -1,0 +1,376 @@
+// ---------- BLACK FRIDAY: the crew works the night shift, and the doors open at midnight ----------
+// A tabletop view of the whole superstore. Hundreds of shoppers pour through the three front doors and walk the aisles
+// toward the staff. Every employee has a silly weapon that fires by itself at the nearest shopper (the right stick aims
+// it on a phone). Crates drop power-ups. Down a friend? Stand next to them to get them back up. Last until closing.
+// The horde is three instanced meshes and a flow field on a 1-unit grid: about 3 draw calls for 300 shoppers.
+import * as THREE from 'three';
+import { P, Gp, bake } from '../chars.js';
+
+const HX = 17, HZ = 10.5, ZMIN = -14.5, CELL = 1, GW = 34, GH = 25, PI = Math.PI, RAD = 0.4, SRAD = 0.3;
+const DOORS = [-10, 0, 10], DOOR_W = 1.6;
+const G_ = { box: (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl: (a, b, h, s = 10) => new THREE.CylinderGeometry(a, b, h, s), sph: r => new THREE.SphereGeometry(r, 10, 8) };
+// solid things in the store (centre and half sizes). Shelves run up and down the screen, checkouts along the bottom.
+const BLOCKS = [
+  ...[-13.6, -8.4, 8.4, 13.6].map(x => ({ x, z: -2.3, hx: 0.75, hz: 4.2, k: 'shelf' })),
+  { x: -3.4, z: -5.6, hx: 0.9, hz: 0.9, k: 'table' }, { x: 3.4, z: -5.6, hx: 0.9, hz: 0.9, k: 'table' }, { x: 0, z: -0.6, hx: 1.6, hz: 0.7, k: 'tvs' },
+  ...[-12, -6, 6, 12].map(x => ({ x, z: 6.6, hx: 1.3, hz: 0.5, k: 'till' })),
+];
+// the front wall, in pieces around the doors
+const WALL = []; { let a = -HX - 1; for (const d of DOORS) { WALL.push({ x: (a + d - DOOR_W) / 2, z: -10.75, hx: (d - DOOR_W - a) / 2, hz: 0.25, k: 'wall' }); a = d + DOOR_W; } WALL.push({ x: (a + HX + 1) / 2, z: -10.75, hx: (HX + 1 - a) / 2, hz: 0.25, k: 'wall' }); }
+const SOLID = [...BLOCKS, ...WALL];
+// who is coming through the doors
+const TYPES = [
+  { k: 'coupon', name: 'COUPON HOARDER', hp: 3, sp: 2.9, dps: 9, body: 0x5d8a4a, acc: 0xf4e04d, s: 1 },
+  { k: 'crasher', name: 'DOOR-CRASHER', hp: 2, sp: 4.4, dps: 7, body: 0xd8352a, acc: 0xffffff, s: 0.95 },
+  { k: 'influencer', name: 'INFLUENCER', hp: 4, sp: 2.2, dps: 5, body: 0xff6fb5, acc: 0x15151a, s: 1 },
+  { k: 'manager', name: 'WANTS THE MANAGER', hp: 14, sp: 1.75, dps: 22, body: 0x7d5bbf, acc: 0xf2cf6a, s: 1.4 },
+];
+const SKINS = [0xf1c7a5, 0xd9a47c, 0xb07650, 0x7a4b31, 0xffdcc0, 0x5a3a26].map(c => new THREE.Color(c));
+const WEAPONS = [
+  { k: 'gun', name: 'PRICE-TAG GUN', cd: 0.13, range: 10.5 },
+  { k: 'cannon', name: 'T-SHIRT CANNON', cd: 0.72, range: 11.5 },
+  { k: 'mop', name: 'MOP', cd: 0.42, range: 2.2 },
+  { k: 'blower', name: 'LEAF BLOWER', cd: 0.1, range: 5 },
+];
+const POWERS = [
+  { k: 'drink', name: 'ENERGY DRINK', col: 0x39ff6a, say: 'double fire rate' },
+  { k: 'jack', name: 'PALLET JACK', col: 0xffa126, say: 'ride it into them' },
+  { k: 'wet', name: 'WET FLOOR SIGN', col: 0xffe14d, say: 'shoppers slip' },
+  { k: 'pa', name: 'PA ANNOUNCEMENT', col: 0x3aa8ff, say: 'free TVs in aisle 9' },
+];
+const STAFF_SPOTS = [[0, 4.2], [-2.2, 4.6], [2.2, 4.6], [-4.4, 3.6], [4.4, 3.6], [-1.1, 2.6], [1.1, 2.6]];
+const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+function weaponProp(k) { // each stands upright, handle at the bottom (the hand turns it forward)
+  if (k === 'gun') return Gp(P(G_.box(0.12, 0.3, 0.1), 0xff6a2b, [0, 0.15, 0]), P(G_.box(0.16, 0.12, 0.34), 0xff6a2b, [0, 0.32, 0.08]), P(G_.box(0.1, 0.06, 0.1), 0xf4e04d, [0, 0.42, 0.18]));
+  if (k === 'cannon') return Gp(P(G_.cyl(0.13, 0.13, 0.85, 12), 0x3aa8ff, [0, 0.5, 0]), P(G_.cyl(0.16, 0.16, 0.1, 12), 0x15151a, [0, 0.93, 0]), P(G_.box(0.1, 0.2, 0.1), 0x15151a, [0, 0.12, 0]));
+  if (k === 'mop') return Gp(P(G_.cyl(0.03, 0.03, 1.3, 8), 0xc9a26a, [0, 0.65, 0]), P(G_.box(0.4, 0.08, 0.12), 0x2a8fd6, [0, 1.3, 0]), ...[-0.15, -0.05, 0.05, 0.15].map(x => P(G_.box(0.06, 0.26, 0.06), 0xeeeeee, [x, 1.44, 0])));
+  return Gp(P(G_.box(0.28, 0.3, 0.24), 0xe8c21f, [0, 0.2, 0]), P(G_.cyl(0.07, 0.1, 0.8, 10), 0x2b2b2b, [0, 0.75, 0]), P(G_.sph(0.06), 0x15151a, [0, 1.15, 0]));
+}
+
+export default {
+  id: 'blackfriday', title: 'BLACK FRIDAY', color: '#FFD23A', phoneBg: '#1A0E0C', music: 'blackfriday', musicVol: 0.38,
+  tagline: 'The doors open at midnight. Hold the store.',
+  tags: ['Horde defence', 'Everyone together', 'Until closing'],
+  story: 'Corporate put the whole crew on the night shift. At midnight the doors open and a few hundred shoppers want the same forty TVs. Nobody gets past the registers. Nobody touches the manager.',
+  how: ['Left stick walks. Your weapon fires BY ITSELF at the closest shopper. The right stick aims it.', 'Price-tag gun, T-shirt cannon, mop, leaf blower: everyone gets a different one.', 'Walk over a crate: energy drink, pallet jack, wet floor sign or a PA announcement.', 'Get knocked down? A friend stands next to you to get you back up. Last until the store closes.'],
+  phone: 'Left stick: walk.\nRight stick: aim (it fires by itself).\nWalk over crates to grab them.',
+  drinks: 'Every time you go down, drink 1. The best shopper-stopper hands out 1, or 3 if the crew lasts until closing or beats its best time.',
+  wins: 'Most shoppers stopped wins. Last until closing for a bonus.',
+
+  create(ctx) {
+    const { players, hud } = ctx, n = players.length, CLOSE = Math.max(10, ctx.opt('close', 240)), L = ctx.quality.L(), rich = !ctx.test;
+    let CAP = Math.max(20, ctx.opt('cap', 300)); const HORDE = ctx.opt('horde', 1);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0d14); scene.fog = new THREE.Fog(0x0b0d14, 40, 70);
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 90); camera.position.set(0, 27.5, 15.2); camera.lookAt(0, 0, 0.2);
+    scene.add(new THREE.HemisphereLight(0xf4f8ff, 0x4a4438, 1.35));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-6, 22, 9); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
+    Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 14, bottom: -14, near: 2, far: 50 }); sun.shadow.bias = -0.0006; scene.add(sun);
+    const own = [], keep = o => { own.push(o); return o; };
+
+    // ----- the store -----
+    {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#d9dcd6' : '#eceee8'; x.fillRect(i * 32, j * 32, 32, 32); }
+      x.fillStyle = '#c3c6bf'; for (let i = 0; i <= 4; i++) { x.fillRect(i * 32 - 1, 0, 2, 128); x.fillRect(0, i * 32 - 1, 128, 2); }
+      const tx = keep(new THREE.CanvasTexture(c)); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(HX / 2, HZ / 2); tx.colorSpace = THREE.SRGBColorSpace;
+      const floor = new THREE.Mesh(keep(new THREE.PlaneGeometry(HX * 2, HZ * 2 + 0.5)), keep(new THREE.MeshStandardMaterial({ map: tx, roughness: 0.55 }))); floor.rotation.x = -PI / 2; floor.position.z = 0.25; floor.receiveShadow = true; scene.add(floor);
+      const lot = new THREE.Mesh(keep(new THREE.PlaneGeometry(HX * 2 + 12, 12)), keep(new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: 0.95 }))); lot.rotation.x = -PI / 2; lot.position.set(0, -0.01, -16.5); scene.add(lot);
+      const st = new THREE.Group(), PROD = [0xff6a2b, 0xffd23a, 0x57d26b, 0x3aa8ff, 0xb07cff, 0xff6fb5, 0xeeeeee, 0xd8352a];
+      for (const b of WALL) st.add(P(G_.box(b.hx * 2, 2.2, 0.5), 0x8d1d1d, [b.x, 1.1, b.z]), P(G_.box(b.hx * 2, 0.3, 0.55), 0xffd23a, [b.x, 2.1, b.z]));
+      for (const d of DOORS) st.add(P(G_.box(0.12, 2.3, 0.6), 0xbfc5cc, [d - DOOR_W, 1.15, -10.75]), P(G_.box(0.12, 2.3, 0.6), 0xbfc5cc, [d + DOOR_W, 1.15, -10.75]), P(G_.box(DOOR_W * 2 + 0.2, 0.25, 0.6), 0xbfc5cc, [d, 2.3, -10.75]), P(G_.box(DOOR_W * 2, 0.02, 1.4), 0x2b2b2b, [d, 0.012, -10.2]));
+      st.add(P(G_.box(0.4, 1.4, HZ * 2 + 0.6), 0x6e1717, [-HX - 0.2, 0.7, 0.2]), P(G_.box(0.4, 1.4, HZ * 2 + 0.6), 0x6e1717, [HX + 0.2, 0.7, 0.2]), P(G_.box(HX * 2 + 0.8, 1.0, 0.4), 0x6e1717, [0, 0.5, HZ + 0.6]));
+      // parking lot lines and a few abandoned carts
+      for (let i = -8; i <= 8; i++) st.add(P(G_.box(0.1, 0.02, 3), 0xe6e6e6, [i * 2.2, 0.01, -19]));
+      for (const b of BLOCKS) {
+        if (b.k === 'shelf') {
+          st.add(P(G_.box(b.hx * 2, 1.5, b.hz * 2), 0x3b4a5a, [b.x, 0.75, b.z]), P(G_.box(b.hx * 2 + 0.1, 0.12, b.hz * 2 + 0.1), 0x2a3440, [b.x, 1.52, b.z]));
+          for (let z = -b.hz + 0.35, k = 0; z < b.hz - 0.2; z += 0.62, k++) for (const s of [-1, 1]) st.add(P(G_.box(0.42, 0.34 + (k % 3) * 0.1, 0.5), PROD[(k * 3 + (s > 0 ? 1 : 0) + Math.abs(b.x | 0)) % PROD.length], [b.x + s * 0.34, 1.7 + (k % 3) * 0.05, b.z + z]));
+          st.add(P(G_.box(1.1, 0.5, 0.06), 0xd8352a, [b.x, 2.25, b.z - b.hz]), P(G_.box(0.9, 0.12, 0.07), 0xffd23a, [b.x, 2.25, b.z - b.hz]));
+        } else if (b.k === 'table') {
+          st.add(P(G_.cyl(b.hx, b.hx, 0.8, 16), 0xd8352a, [b.x, 0.4, b.z]));
+          for (let i = 0; i < 7; i++) st.add(P(G_.box(0.4, 0.3, 0.4), PROD[i], [b.x + Math.cos(i) * 0.5, 0.95 + (i % 2) * 0.3, b.z + Math.sin(i) * 0.5]));
+        } else if (b.k === 'tvs') {
+          st.add(P(G_.box(b.hx * 2, 0.6, b.hz * 2), 0x2a3440, [b.x, 0.3, b.z]));
+          for (const x of [-1.05, 0, 1.05]) st.add(P(G_.box(0.95, 0.6, 0.1), 0x111111, [b.x + x, 0.95, b.z]), P(G_.box(0.85, 0.5, 0.02), 0x3aa8ff, [b.x + x, 0.95, b.z + 0.06]));
+        } else if (b.k === 'till') {
+          st.add(P(G_.box(b.hx * 2, 0.9, b.hz * 2), 0x50565e, [b.x, 0.45, b.z]), P(G_.box(b.hx * 2 - 0.3, 0.04, 0.5), 0x15151a, [b.x - 0.1, 0.92, b.z]), P(G_.box(0.4, 0.3, 0.35), 0x222428, [b.x + b.hx - 0.3, 1.05, b.z]), P(G_.cyl(0.03, 0.03, 1.4, 6), 0xbfc5cc, [b.x + b.hx - 0.1, 1.6, b.z - 0.3]), P(G_.box(0.4, 0.3, 0.05), 0xffd23a, [b.x + b.hx - 0.1, 2.3, b.z - 0.3]));
+        }
+      }
+      // the employees-only door behind the registers
+      st.add(P(G_.box(2.4, 0.03, 1.2), 0xffd23a, [0, 0.015, 9.2]), P(G_.box(2, 0.035, 0.8), 0x15151a, [0, 0.02, 9.2]));
+      scene.add(bake(st, [], { shadows: true }));
+      const tag = new THREE.Mesh(keep(new THREE.PlaneGeometry(6, 1.3)), keep(new THREE.MeshBasicMaterial({ map: keep(banner('BLACK FRIDAY · DOORBUSTERS')), transparent: true }))); tag.position.set(0, 3.2, -10.9); tag.rotation.x = -0.4; scene.add(tag);
+    }
+    function banner(text) { const c = document.createElement('canvas'); c.width = 512; c.height = 112; const x = c.getContext('2d'); x.fillStyle = '#d8352a'; x.fillRect(0, 0, 512, 112); x.fillStyle = '#ffd23a'; x.fillRect(6, 6, 500, 100); x.fillStyle = '#d8352a'; x.fillRect(12, 12, 488, 88); x.font = '800 50px Oxanium, system-ui, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#ffd23a'; x.fillText(text, 256, 74, 480); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+
+    // ----- the walkable grid and the flow field toward the staff -----
+    const solid = new Uint8Array(GW * GH), dist = new Int16Array(GW * GH), Q = new Int32Array(GW * GH);
+    const cx = x => Math.max(0, Math.min(GW - 1, Math.floor((x + HX) / CELL))), cz = z => Math.max(0, Math.min(GH - 1, Math.floor((z - ZMIN) / CELL)));
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const x = -HX + i + 0.5, z = ZMIN + j + 0.5; solid[j * GW + i] = SOLID.some(b => Math.abs(x - b.x) < b.hx + 0.35 && Math.abs(z - b.z) < b.hz + 0.35) ? 1 : 0; }
+    function flow(targets) { // breadth-first from every target cell
+      dist.fill(32000); let h = 0, t = 0;
+      for (const [x, z] of targets) { const k = cz(z) * GW + cx(x); if (dist[k] !== 0) { dist[k] = 0; Q[t++] = k; } }
+      while (h < t) { const k = Q[h++], i = k % GW, j = (k / GW) | 0, d = dist[k] + 1; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= GW || b >= GH) continue; const q = b * GW + a; if (solid[q] || dist[q] <= d) continue; dist[q] = d; Q[t++] = q; } }
+    }
+
+    // ----- the horde: three instanced meshes -----
+    const MAXS = 320, S = [], free = [];
+    const bodyM = new THREE.InstancedMesh(keep(new THREE.CapsuleGeometry(0.27, 0.5, 3, 8).translate(0, 0.55, 0)), keep(new THREE.MeshLambertMaterial()), MAXS);
+    const headM = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.21, 10, 8).translate(0, 1.27, 0)), keep(new THREE.MeshLambertMaterial()), MAXS);
+    const accM = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(1, 1, 1)), keep(new THREE.MeshLambertMaterial()), MAXS);
+    for (const m of [bodyM, headM, accM]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = L.sh; m.frustumCulled = false; m.count = 0; scene.add(m); }
+    for (let i = 0; i < MAXS; i++) { S.push({ on: false, i }); free.push(MAXS - 1 - i); }
+    const dum = new THREE.Object3D(), accD = new THREE.Object3D(), col = new THREE.Color();
+    const ACC = { coupon: [[0.5, 0.06, 0.3], [0.32, 0.75, 0.15]], crasher: [[0.3, 0.12, 0.42], [0, 0.06, 0.05]], influencer: [[0.12, 0.22, 0.04], [0.12, 1.45, 0.34]], manager: [[0.5, 0.22, 0.48], [0, 1.42, -0.05]] };
+    let live = 0;
+    function spawn(type, door) {
+      if (!free.length || live >= CAP) return null; const s = S[free.pop()], d = DOORS[door ?? (Math.random() * 3) | 0];
+      Object.assign(s, { on: true, t: type, hp: type.hp * (1 + T / 400), x: d + (Math.random() - 0.5) * 2.4, z: -13.6 + Math.random() * 1.2, vx: 0, vz: 0, kx: 0, kz: 0, face: 0, slip: 0, fall: 0, wet: false, by: null, ph: Math.random() * 6, sk: SKINS[(Math.random() * SKINS.length) | 0] }); live++;
+      return s;
+    }
+    function kill(s, by) {
+      if (s.fall) return; s.fall = 0.001; s.hp = 0; if (by) { by.ko++; if (s.t.k === 'manager') { by.ko += 2; title(`${by.seat.name} handled the manager request`, 'store credit issued'); } }
+      if (Math.random() < 0.35) ctx.tone({ type: 'square', f0: 900, f1: 1300, dur: 0.05, vol: 0.035 });
+    }
+    function hurt(s, dmg, by, kx = 0, kz = 0) { if (!s.on || s.fall) return; s.hp -= dmg * (by && by.boost > 0 && by.w.k === 'blower' ? 2 : 1); s.kx += kx; s.kz += kz; if (s.hp <= 0) kill(s, by); }
+
+    // spatial hash for the horde
+    const HEAD = new Int32Array(GW * GH), NEXT = new Int32Array(MAXS);
+    function hash() { HEAD.fill(-1); for (const s of S) if (s.on && !s.fall) { const k = cz(s.z) * GW + cx(s.x); NEXT[s.i] = HEAD[k]; HEAD[k] = s.i; } }
+    function near(x, z, r, fn) { const i0 = cx(x - r), i1 = cx(x + r), j0 = cz(z - r), j1 = cz(z + r); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let q = HEAD[j * GW + i]; q >= 0; q = NEXT[q]) fn(S[q]); }
+
+    // ----- shots: price tags and T-shirts -----
+    const MAXB = 160, B = [];
+    const tagM = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.2, 0.05, 0.3)), keep(new THREE.MeshBasicMaterial({ color: 0xffd23a })), MAXB);
+    const shirtM = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.55, 0.08, 0.5)), keep(new THREE.MeshLambertMaterial()), 40);
+    for (const m of [tagM, shirtM]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; scene.add(m); }
+    const shoot = (f, k, dx, dz) => { if (B.length >= MAXB) return; const sp = k === 'tag' ? 24 : 15, a = Math.atan2(dx, dz) + (Math.random() - 0.5) * (k === 'tag' ? 0.12 : 0.05); B.push({ k, f, x: f.x + Math.sin(a) * 0.5, z: f.z + Math.cos(a) * 0.5, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, life: f.w.range / sp, a, c: new THREE.Color().setHSL(Math.random(), 0.8, 0.55) }); };
+    function boom(b) { near(b.x, b.z, 1.8, s => { const dx = s.x - b.x, dz = s.z - b.z, d = Math.hypot(dx, dz); if (d < 1.7) hurt(s, 3, b.f, dx / (d || 1) * 4, dz / (d || 1) * 4); }); ctx.noise && ctx.noise({ dur: 0.12, vol: 0.05, f: 900 }); }
+
+    // ----- the crew -----
+    const F = players.map((seat, i) => {
+      const ch = ctx.makeChar(seat.spec, { shadows: L.sh ? 'lite' : false }); scene.add(ch.root); const w = WEAPONS[i % WEAPONS.length];
+      const prop = bake(weaponProp(w.k), [], { shadows: false }); prop.rotation.set(PI / 2, 0, 0); ch.hold(prop);
+      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.55 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
+      const help = ctx.nameTag('HELP!', '#FF3B30', { scale: 1.4 }); help.position.y = ch.height + 1.0; help.visible = false; ch.root.add(help);
+      const [x, z] = STAFF_SPOTS[i % STAFF_SPOTS.length];
+      return { seat, ch, w, prop, tag, help, x, z, vx: 0, vz: 0, face: PI, hp: 100, hurtT: 9, down: false, rev: 0, downs: 0, ko: 0, cd: Math.random() * 0.3, boost: 0, jack: 0, inv: 0, sw: 0, aimT: 0, bt: Math.random() };
+    });
+    // the leaf blowers' gust and the pallet jacks
+    const gustG = keep(new THREE.ConeGeometry(1.3, 5, 14, 1, true).rotateX(-PI / 2).translate(0, 0.8, 2.6)), gustMat = keep(new THREE.MeshBasicMaterial({ color: 0xe9f6ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    const jackG = () => bake(Gp(P(G_.box(0.9, 0.12, 1.3), 0xffa126, [0, 0.12, 0.3]), P(G_.box(0.12, 0.9, 0.12), 0x2b2b2b, [0, 0.6, -0.4]), P(G_.box(0.6, 0.08, 0.08), 0x2b2b2b, [0, 1.05, -0.45])), [], { shadows: false });
+    for (const f of F) { if (f.w.k === 'blower') { f.gust = new THREE.Mesh(gustG, gustMat); f.gust.visible = false; f.ch.root.add(f.gust); } f.jackM = jackG(); f.jackM.visible = false; f.ch.root.add(f.jackM); }
+
+    // ----- crates and puddles -----
+    const crateG = keep(new THREE.BoxGeometry(0.8, 0.8, 0.8)), crates = [], puddles = [];
+    function spawnCrate(kind, x, z) {
+      if (crates.length >= 2) return null; const p = kind ? POWERS.find(p => p.k === kind) : POWERS[(Math.random() * POWERS.length) | 0];
+      if (x == null) for (let k = 0; k < 30; k++) { x = (Math.random() - 0.5) * (HX * 2 - 4); z = -6 + Math.random() * 11; if (!solid[cz(z) * GW + cx(x)] && !F.some(f => Math.hypot(f.x - x, f.z - z) < 2)) break; }
+      const m = new THREE.Mesh(crateG, keep(new THREE.MeshStandardMaterial({ color: p.col, emissive: p.col, emissiveIntensity: 0.45, roughness: 0.4 }))); m.castShadow = L.sh; m.position.set(x, 0.5, z); scene.add(m);
+      const t = ctx.nameTag(p.name, '#' + p.col.toString(16).padStart(6, '0'), { scale: 1.6 }); t.position.y = 0.9; m.add(t);
+      const c = { p, x, z, m }; crates.push(c); title(`${p.name} on the floor`, p.say, 1.6); return c;
+    }
+    const puddleG = keep(new THREE.CircleGeometry(2.8, 28).rotateX(-PI / 2)), signG = () => bake(Gp(P(G_.box(0.5, 0.75, 0.05), 0xffe14d, [0, 0.38, 0.14], { r: [-0.25, 0, 0] }), P(G_.box(0.5, 0.75, 0.05), 0xffe14d, [0, 0.38, -0.14], { r: [0.25, 0, 0] }), P(G_.box(0.3, 0.1, 0.06), 0x15151a, [0, 0.5, 0.17], { r: [-0.25, 0, 0] })), [], { shadows: false });
+    function puddle(x, z) { const m = new THREE.Mesh(puddleG, keep(new THREE.MeshBasicMaterial({ color: 0x7fd3ff, transparent: true, opacity: 0.35, depthWrite: false }))); m.position.set(x, 0.02, z); const s = signG(); s.position.set(x, 0, z); scene.add(m, s); puddles.push({ x, z, m, s, t: 12 }); if (puddles.length > 2) dropPuddle(puddles[0]); }
+    function dropPuddle(p) { p.m.removeFromParent(); p.s.removeFromParent(); p.s.traverse(o => o.isMesh && o.geometry.dispose()); puddles.splice(puddles.indexOf(p), 1); }
+    let paT = 0, paX = 0;
+    function power(f, c) {
+      const k = c.p.k; ctx.vibrate(f.seat, 120); ctx.sfx('ding', 0.5, 1.3);
+      if (k === 'drink') { f.boost = 10; title(`${f.seat.name} chugged an energy drink`, 'double fire rate'); }
+      else if (k === 'jack') { f.jack = 7; title(`${f.seat.name} found a pallet jack`, 'ram them'); }
+      else if (k === 'wet') { puddle(f.x, f.z - 1.5); title(`${f.seat.name} mopped the floor`, 'caution: wet'); }
+      else { paT = 7; const mx = F.reduce((a, g) => a + g.x, 0) / n; paX = mx > 0 ? -14 : 14; title('ATTENTION SHOPPERS', 'free TVs in aisle 9', 2.4); el.pa.classList.add('on'); }
+      ctx.status(f.seat, { msg: c.p.name });
+    }
+
+    // ----- the HUD -----
+    hud.insertAdjacentHTML('beforeend', `<div class="sign"><small>STORE CLOSES IN</small><b>${fmt(CLOSE)}</b></div><div class="inside"><b>0</b><small>SHOPPERS INSIDE</small></div><div class="best"></div><div class="pa">ATTENTION SHOPPERS: FREE TVs IN AISLE 9</div>
+      <div class="crew">${F.map(f => `<div style="--pc:${ctx.color(f.seat)}"><span>${f.seat.name}</span><i><b></b></i><em>${f.w.name}</em><u>0</u></div>`).join('')}</div><div class="title"></div>`);
+    const el = { clock: hud.querySelector('.sign b'), sign: hud.querySelector('.sign'), inside: hud.querySelector('.inside b'), best: hud.querySelector('.best'), pa: hud.querySelector('.pa'), rows: [...hud.querySelectorAll('.crew div')], title: hud.querySelector('.title') };
+    let titleT = 0; function title(a, b = '', secs = 1.8) { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
+    let best = 0; try { best = +localStorage.getItem('ae-bf-best') || 0; } catch (e) { }
+    el.best.textContent = best ? `CREW BEST ${fmt(best)}` : 'NO CREW BEST YET';
+
+    let T = 0, phase = 'intro', pt = ctx.test ? 1 : 3.4, spawnAcc = 0, flowT = 0, crateT = 9 + Math.random() * 5, nextBust = 45, slowT = 0, won = false;
+    const G = { scene, camera, done: false, results: [], headline: '', F, S, crates, puddles, spawnCrate, spawn: (k, door) => spawn(TYPES.find(t => t.k === k) || TYPES[0], door), TYPES, get phase() { return phase; }, get live() { return live; }, get T() { return T; }, get pa() { return paT; }, get cap() { return CAP; } };
+    for (const f of F) { ctx.screen(f.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim (fires by itself)' }); ctx.status(f.seat, { msg: f.w.name }); }
+    title('The doors open at midnight', 'hold the store', pt);
+    if (rich) for (const [nm, f] of [['bf-thud', 'kenney-impact/impactSoft_medium_002.ogg'], ['bf-boom', 'kenney-impact/impactPunch_heavy_001.ogg'], ['bf-down', 'kenney-impact/impactBell_heavy_000.ogg']]) ctx.sound(nm, f);
+    const snd = (name, vol = 0.7) => ctx.sfx(ctx.hasSound(name) ? name : 'thud', vol, 0.9 + Math.random() * 0.2);
+    let sndT = 0;
+
+    function botCtl(f) {
+      const c = { x: 0, y: 0 }; let tx = f.x, tz = f.z;
+      const downed = F.find(o => o !== f && o.down); const crate = crates.find(k => Math.hypot(k.x - f.x, k.z - f.z) < 7);
+      if (downed) { tx = downed.x; tz = downed.z; } else if (crate) { tx = crate.x; tz = crate.z; }
+      else { const [sx, sz] = STAFF_SPOTS[F.indexOf(f) % STAFF_SPOTS.length]; tx = sx + Math.sin(T * 0.4 + f.bt * 7) * 2.5; tz = sz + Math.cos(T * 0.5 + f.bt * 5) * 1.2; }
+      let ax = tx - f.x, az = tz - f.z; const m = Math.hypot(ax, az); if (m > 0.3) { ax /= m; az /= m; } else ax = az = 0;
+      let rx = 0, rz = 0; near(f.x, f.z, 2.6, s => { const dx = f.x - s.x, dz = f.z - s.z, d = Math.hypot(dx, dz) || 1; if (d < 2.6) { rx += dx / d / d; rz += dz / d / d; } });
+      ax += rx * 1.6; az += rz * 1.6; const q = Math.hypot(ax, az); if (q > 1) { ax /= q; az /= q; } c.x = ax; c.y = -az; return c;
+    }
+    function target(f, ax, az, aimed) { // the closest shopper in range (in the aimed direction when the right stick is held)
+      let best = null, bd = f.w.range; near(f.x, f.z, f.w.range, s => { const dx = s.x - f.x, dz = s.z - f.z, d = Math.hypot(dx, dz); if (d >= bd) return; if (aimed && (dx * ax + dz * az) / (d || 1) < 0.5) return; bd = d; best = s; }); return best;
+    }
+
+    G.update = dt => {
+      T += dt; if ((titleT -= dt) <= 0) el.title.classList.remove('on');
+      const play = phase === 'play';
+      if (phase === 'intro') { if ((pt -= dt) <= 0) { phase = 'play'; T = 0; ctx.banner('DOORS OPEN!', '', 1); ctx.sfx('ding'); } }
+      else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
+      if (play) {
+        // the horde comes faster and faster; a doorbuster rush every 45 s
+        const rate = (1.2 + T * 0.055) * (0.55 + n * 0.22) * HORDE; spawnAcc += dt * rate;
+        while (spawnAcc >= 1) { spawnAcc -= 1; const r = Math.random(), t = T > 50 && r < 0.05 + T * 0.0004 ? TYPES[3] : r < 0.4 ? TYPES[0] : r < 0.75 ? TYPES[1] : TYPES[2]; spawn(t); }
+        if (T >= nextBust) { nextBust += 45; for (let i = 0; i < (20 + n * 6) * HORDE; i++) spawn(TYPES[i % 7 === 0 ? 3 : 1]); title('DOORBUSTER DEAL', 'here they come', 1.8); ctx.sfx('ding', 0.6, 0.7); }
+        if ((crateT -= dt) <= 0) { crateT = 14 + Math.random() * 6; spawnCrate(); }
+        if (T >= CLOSE) end(true);
+        // a slow machine draws fewer shoppers
+        slowT = dt > 1 / 32 ? slowT + dt : Math.max(0, slowT - dt); if (slowT > 3 && CAP > 120 && !ctx.test) { CAP -= 40; slowT = 0; }
+      }
+      if ((paT -= dt) <= 0) el.pa.classList.remove('on');
+      if ((flowT -= dt) <= 0) { flowT = 0.25; const up = F.filter(f => !f.down); flow(paT > 0 ? [[paX, -7], [paX, -4]] : up.length ? up.map(f => [f.x, f.z]) : [[0, 8]]); }
+      hash();
+
+      // ----- the crew -----
+      for (const f of F) {
+        const st = f.ch.st, c = ctx.ctl(f.seat), bot = f.seat.bot ? botCtl(f) : null; let sx = bot ? bot.x : c.x, sy = bot ? bot.y : c.y; const sm = Math.hypot(sx, sy); if (sm > 1) { sx /= sm; sy /= sm; }
+        f.boost -= dt; f.jack -= dt; f.inv -= dt; f.hurtT += dt; f.jackM.visible = f.jack > 0;
+        if (f.down) {
+          st.move = 'tumble'; f.vx = f.vz = 0; const helper = F.find(o => o !== f && !o.down && Math.hypot(o.x - f.x, o.z - f.z) < 1.6);
+          f.rev = helper ? f.rev + dt : Math.max(0, f.rev - dt * 0.5); f.help.visible = Math.floor(T * 4) % 2 === 0 || !!helper;
+          if (f.rev >= 2) { f.down = false; f.hp = 55; f.inv = 2; f.rev = 0; f.help.visible = false; title(`${helper.seat.name} got ${f.seat.name} back up`, 'back to work'); ctx.status(f.seat, { msg: 'Back on shift' }); ctx.vibrate(f.seat, 80); }
+        } else if (!play) { st.move = phase === 'over' ? (won ? 'cheer' : 'sulk') : 'stand'; f.vx = f.vz = 0; if (f.gust) f.gust.visible = false; }
+        else {
+          const sp = f.jack > 0 ? 8.2 : 5.2;
+          f.vx += (sx * sp - f.vx) * Math.min(1, dt * 12); f.vz += (-sy * sp - f.vz) * Math.min(1, dt * 12);
+          // the weapon
+          const aimed = !bot && Math.hypot(c.ax || 0, c.ay || 0) > 0.35, ax = aimed ? c.ax : 0, az = aimed ? -c.ay : 0, am = Math.hypot(ax, az) || 1;
+          f.cd -= dt * (f.boost > 0 && f.w.k !== 'blower' ? 2 : 1);
+          const tg = target(f, ax / am, az / am, aimed); let fire = false, dx = 0, dz = 0;
+          if (tg) { dx = tg.x - f.x; dz = tg.z - f.z; if (aimed) { dx = ax; dz = az; } fire = true; }
+          if (fire) { f.aimT = 0.35; let d = Math.atan2(dx, dz) - f.face; d = Math.atan2(Math.sin(d), Math.cos(d)); f.face += d * Math.min(1, dt * 18); }
+          else if (Math.hypot(f.vx, f.vz) > 0.4 && (f.aimT -= dt) <= 0) { let d = Math.atan2(f.vx, f.vz) - f.face; d = Math.atan2(Math.sin(d), Math.cos(d)); f.face += d * Math.min(1, dt * 12); }
+          if (f.gust) f.gust.visible = fire;
+          if (fire && f.cd <= 0) {
+            f.cd = f.w.cd; const fx = Math.sin(f.face), fz = Math.cos(f.face);
+            if (f.w.k === 'gun') shoot(f, 'tag', fx, fz);
+            else if (f.w.k === 'cannon') { shoot(f, 'shirt', fx, fz); ctx.tone({ type: 'sine', f0: 200, f1: 90, dur: 0.12, vol: 0.05 }); }
+            else if (f.w.k === 'mop') { f.sw = 0.001; near(f.x, f.z, 2.4, s => { const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < 2.2 && (ex * fx + ez * fz) / (d || 1) > 0.3) hurt(s, 2, f, ex / (d || 1) * 5, ez / (d || 1) * 5); }); }
+            else near(f.x, f.z, 5.2, s => { const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < 5 && (ex * fx + ez * fz) / (d || 1) > 0.86) hurt(s, 0.3, f, fx * 1.6, fz * 1.6); });
+          }
+          if (f.sw > 0) { f.sw += dt; st.move = 'swing'; st.swingT = Math.min(1, f.sw / 0.3); if (f.sw >= 0.3) f.sw = 0; }
+          else st.move = f.jack > 0 ? 'drive' : Math.hypot(f.vx, f.vz) > 0.5 ? 'run' : 'stand';
+          st.rate = 12;
+          // the pallet jack rams whatever is in front
+          if (f.jack > 0) { const fx = Math.sin(f.face), fz = Math.cos(f.face); near(f.x + fx * 0.8, f.z + fz * 0.8, 1, s => { const ex = s.x - f.x, ez = s.z - f.z; if (Math.hypot(ex, ez) < 1.3) hurt(s, 6 * dt * 10, f, fx * 8, fz * 8); }); }
+          // crates
+          for (const k of crates) if (Math.hypot(k.x - f.x, k.z - f.z) < 0.9) { crates.splice(crates.indexOf(k), 1); k.m.removeFromParent(); k.m.traverse(o => { if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); power(f, k); break; }
+        }
+        f.x += f.vx * dt; f.z += f.vz * dt;
+        for (const b of SOLID) { const dx = f.x - b.x, dz = f.z - b.z, ox = b.hx + RAD - Math.abs(dx), oz = b.hz + RAD - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) f.x += Math.sign(dx || 1) * ox; else f.z += Math.sign(dz || 1) * oz; } }
+        f.x = Math.max(-HX + RAD, Math.min(HX - RAD, f.x)); f.z = Math.max(-10.1, Math.min(HZ - RAD, f.z));
+      }
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = F[i], b = F[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < RAD * 2 && d > 1e-4) { const k = (RAD * 2 - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
+
+      // ----- the horde -----
+      const up = F.filter(f => !f.down); const hit = new Float32Array(n);
+      let bi = 0, hi = 0, ai = 0;
+      for (const s of S) {
+        if (!s.on) continue;
+        if (s.fall) { // knocked out: tip over, then sink away
+          s.fall += dt; const k = Math.min(1, s.fall / 0.3);
+          if (s.fall > 1.1) { s.on = false; free.push(s.i); live--; continue; }
+          dum.position.set(s.x, -Math.max(0, s.fall - 0.6) * 1.6, s.z); dum.rotation.set(-k * PI / 2, s.face, 0, 'YXZ');
+        } else {
+          const t = s.t; s.ph += dt * (s.slip > 0 ? 0 : 9);
+          let tx = 0, tz = 0;
+          // straight at the closest employee when close; otherwise follow the flow field
+          let tgt = null, td = 3.2; if (paT <= 0) for (const f of up) { const d = Math.hypot(f.x - s.x, f.z - s.z); if (d < td) { td = d; tgt = f; } }
+          if (tgt) { tx = tgt.x - s.x; tz = tgt.z - s.z; }
+          else {
+            const i = cx(s.x), j = cz(s.z), here = dist[j * GW + i]; let bd = here, bx = 0, bz = 1;
+            for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= GW || b >= GH) continue; if (di && dj && (solid[j * GW + a] || solid[b * GW + i])) continue; const q = dist[b * GW + a] + (di && dj ? 0.4 : 0); if (q < bd) { bd = q; bx = di; bz = dj; } }
+            tx = (-HX + i + bx + 0.5) - s.x; tz = (ZMIN + j + bz + 0.5) - s.z;
+          }
+          const tm = Math.hypot(tx, tz) || 1, wet = puddles.some(p => Math.hypot(p.x - s.x, p.z - s.z) < 2.8);
+          if (wet && !s.wet && Math.random() < 0.4) s.slip = 1.3; s.wet = wet; s.slip -= dt;
+          const sp = s.slip > 0 ? 0 : t.sp * (1 + T * 0.0025) * (wet ? 0.4 : 1) * (paT > 0 ? 1.25 : 1);
+          s.vx += (tx / tm * sp - s.vx) * Math.min(1, dt * 6); s.vz += (tz / tm * sp - s.vz) * Math.min(1, dt * 6);
+          if (s.slip > 0) { s.vx *= 0.9; s.vz *= 0.9; }
+          // shove apart from the shoppers around
+          let px = 0, pz = 0; near(s.x, s.z, 0.7, o => { if (o === s) return; const dx = s.x - o.x, dz = s.z - o.z, d2 = dx * dx + dz * dz; if (d2 < 0.36 && d2 > 1e-6) { const d = Math.sqrt(d2), k = (0.6 - d) / d; px += dx * k; pz += dz * k; } });
+          s.x += (s.vx + s.kx) * dt + px * 0.5; s.z += (s.vz + s.kz) * dt + pz * 0.5; const damp = Math.exp(-dt * 6); s.kx *= damp; s.kz *= damp;
+          for (const b of SOLID) { const dx = s.x - b.x, dz = s.z - b.z, ox = b.hx + SRAD - Math.abs(dx), oz = b.hz + SRAD - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) s.x += Math.sign(dx || 1) * ox; else s.z += Math.sign(dz || 1) * oz; } }
+          s.x = Math.max(-HX + SRAD, Math.min(HX - SRAD, s.x)); s.z = Math.max(ZMIN + 0.3, Math.min(HZ - SRAD, s.z));
+          if (Math.hypot(s.vx, s.vz) > 0.3) { let d = Math.atan2(s.vx, s.vz) - s.face; d = Math.atan2(Math.sin(d), Math.cos(d)); s.face += d * Math.min(1, dt * 8); }
+          // grab at the staff
+          if (play) for (let q = 0; q < n; q++) { const f = F[q]; if (f.down) continue; const dx = f.x - s.x, dz = f.z - s.z, d = Math.hypot(dx, dz); if (d < 0.78) { if (f.jack <= 0 && f.inv <= 0) hit[q] += t.dps; if (d > 1e-3) { const k = (0.78 - d) / d * 0.25; f.x += dx * k; f.z += dz * k; s.x -= dx * k; s.z -= dz * k; } } }
+          dum.position.set(s.x, Math.abs(Math.sin(s.ph)) * 0.08, s.z); dum.rotation.set(s.slip > 0 ? -1.2 : 0, s.face, s.slip > 0 ? 0 : Math.sin(s.ph) * 0.08, 'YXZ');
+        }
+        dum.scale.setScalar(s.t.s); dum.updateMatrix();
+        bodyM.setMatrixAt(bi, dum.matrix); bodyM.setColorAt(bi, col.setHex(s.t.body)); bi++;
+        headM.setMatrixAt(hi, dum.matrix); headM.setColorAt(hi, s.sk); hi++;
+        const [sz, ps] = ACC[s.t.k]; accD.position.set(ps[0], ps[1], ps[2]); accD.scale.set(sz[0], sz[1], sz[2]); accD.updateMatrix(); accD.matrix.premultiply(dum.matrix);
+        accM.setMatrixAt(ai, accD.matrix); accM.setColorAt(ai, col.setHex(s.t.acc)); ai++;
+      }
+      for (const [m, c] of [[bodyM, bi], [headM, hi], [accM, ai]]) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+
+      // ----- damage to the crew -----
+      sndT -= dt;
+      F.forEach((f, q) => {
+        if (f.down || !play) return;
+        if (hit[q] > 0) { f.hp -= Math.min(hit[q], 60) * dt; f.hurtT = 0; if (Math.random() < dt * 3) ctx.vibrate(f.seat, 40); }
+        else if (f.hurtT > 2.5) f.hp = Math.min(100, f.hp + 12 * dt);
+        if (f.hp <= 0) {
+          f.hp = 0; f.down = true; f.downs++; f.rev = 0; f.sw = 0; if (f.gust) f.gust.visible = false; snd('bf-down', 0.6); ctx.vibrate(f.seat, 300);
+          ctx.status(f.seat, { msg: 'DOWN! A friend has to stand next to you' }); title(`${f.seat.name} got trampled`, n > 1 ? 'stand next to them' : 'that is the night');
+          // the shoppers who trampled them back off a little
+          near(f.x, f.z, 2.4, s => { const dx = s.x - f.x, dz = s.z - f.z, d = Math.hypot(dx, dz) || 1; s.kx += dx / d * 6; s.kz += dz / d * 6; });
+          if (F.every(o => o.down)) end(false);
+        }
+      });
+
+      // ----- shots -----
+      let ti = 0, si = 0;
+      for (let k = B.length - 1; k >= 0; k--) {
+        const b = B[k]; b.life -= dt; b.x += b.vx * dt; b.z += b.vz * dt; let gone = b.life <= 0 || SOLID.some(o => Math.abs(b.x - o.x) < o.hx && Math.abs(b.z - o.z) < o.hz && o.k !== 'till' && o.k !== 'table');
+        if (!gone) near(b.x, b.z, 0.6, s => { if (gone || s.fall) return; if (Math.hypot(s.x - b.x, s.z - b.z) < 0.42 * s.t.s) { gone = true; if (b.k === 'tag') hurt(s, 1, b.f, b.vx * 0.04, b.vz * 0.04); else boom(b); } });
+        if (gone) { if (b.k === 'shirt' && b.life <= 0) boom(b); B.splice(k, 1); continue; }
+        dum.position.set(b.x, 0.9, b.z); dum.rotation.set(0, b.a + (b.k === 'shirt' ? T * 12 : 0), 0); dum.scale.setScalar(1); dum.updateMatrix();
+        if (b.k === 'tag') tagM.setMatrixAt(ti++, dum.matrix); else { shirtM.setMatrixAt(si, dum.matrix); shirtM.setColorAt(si++, b.c); }
+      }
+      tagM.count = ti; shirtM.count = si; tagM.instanceMatrix.needsUpdate = shirtM.instanceMatrix.needsUpdate = true; if (shirtM.instanceColor) shirtM.instanceColor.needsUpdate = true;
+
+      for (const f of F) { f.ch.root.position.set(f.x, 0, f.z); f.ch.root.rotation.y = f.face; f.ch.root.visible = !(f.inv > 0 && Math.floor(T * 14) % 2 === 0); f.ch.update(T, dt); }
+      for (const k of crates) { k.m.rotation.y = T * 1.5; k.m.position.y = 0.5 + Math.sin(T * 3) * 0.1; }
+      for (let k = puddles.length - 1; k >= 0; k--) if ((puddles[k].t -= dt) <= 0) dropPuddle(puddles[k]);
+
+      // ----- the HUD -----
+      el.clock.textContent = phase === 'over' ? (won ? 'CLOSED' : fmt(CLOSE - T)) : fmt(CLOSE - (play ? T : 0)); el.sign.classList.toggle('low', play && CLOSE - T < 30);
+      el.inside.textContent = S.reduce((a, s) => a + (s.on && !s.fall && s.z > -10.5 ? 1 : 0), 0);
+      F.forEach((f, i) => { const r = el.rows[i]; r.children[1].firstChild.style.transform = `scaleX(${(f.hp / 100).toFixed(3)})`; r.children[3].textContent = f.ko; r.classList.toggle('down', f.down); r.classList.toggle('pow', f.boost > 0 || f.jack > 0); });
+    };
+
+    function end(closed) {
+      if (phase === 'over') return; phase = 'over'; won = closed; pt = ctx.test ? 1.2 : 4; for (const f of F) if (f.gust) f.gust.visible = false;
+      const lasted = Math.min(T, CLOSE), newBest = lasted > best + 0.5; if (newBest) try { localStorage.setItem('ae-bf-best', String(Math.round(lasted))); } catch (e) { }
+      const top = Math.max(...F.map(f => f.ko)), tops = F.filter(f => f.ko === top && top > 0), big = closed || (newBest && best > 0);
+      if (closed) for (const s of S) if (s.on && !s.fall) { s.slip = 99; }
+      ctx.sfx('ding', 0.7, closed ? 1.2 : 0.6);
+      title(closed ? 'THE STORE IS CLOSED' : 'The store fell', closed ? 'you survived Black Friday' : `you lasted ${fmt(lasted)}${newBest ? ', a new crew best' : ''}`, pt);
+      G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(3, f.downs), give: tops.includes(f) ? (big ? 3 : 1) : 0, win: tops.includes(f), note: `Stopped ${f.ko} · down ${f.downs}x` }));
+      G.headline = closed ? `The crew held the store until closing${tops.length ? `, ${tops.map(f => f.seat.name).join(' & ')} stopped the most` : ''}` : `The shoppers took the store after ${fmt(lasted)}${newBest ? ' (a new crew best)' : ''}`;
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: closed ? 'Store closed!' : 'Overrun', body: `You stopped ${f.ko} shoppers and went down ${f.downs} time${f.downs === 1 ? '' : 's'}.` });
+    }
+    G.dispose = () => {
+      for (const f of F) { f.ch.hold(null); f.ch.dispose(); f.prop.traverse(o => o.isMesh && o.geometry.dispose()); f.jackM.traverse(o => o.isMesh && o.geometry.dispose()); for (const t of [f.tag, f.help]) { t.material.map.dispose(); t.material.dispose(); } }
+      for (const k of crates) k.m.traverse(o => { if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } });
+      for (const p of [...puddles]) dropPuddle(p);
+      scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });
+      for (const m of [bodyM, headM, accM, tagM, shirtM]) m.dispose();
+      for (const o of own) o.dispose && o.dispose();
+    };
+    return G;
+  },
+};

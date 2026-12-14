@@ -17,9 +17,12 @@ import redone from './ae/games/redone.js';
 import alley from './ae/games/alley.js';
 import bear from './ae/games/bear.js';
 import fishing from './ae/games/fishing.js';
+import blackfriday from './ae/games/blackfriday.js';
+import queso from './ae/games/queso.js';
+import sobriety from './ae/games/sobriety.js';
 
-export const GAMES = [bluelights, will, redone, alley, bear, fishing];
-const SOON = ['FIELD SOBRIETY', 'ZOMBIE PROM', 'THE FLOOR IS QUESO', 'BLACK FRIDAY', 'BIG DUMB ROBOT', 'GETAWAY VAN', 'DR. NOBODY', 'SHAPE UP', 'KAIJU NIGHT', 'ABDUCTION', 'BABYSITTER', 'LAST PARACHUTE', 'PALLBEARERS', 'BAD TRIP', 'STANDOFF'];
+export const GAMES = [bluelights, will, redone, alley, bear, fishing, blackfriday, queso, sobriety];
+const SOON = ['ZOMBIE PROM', 'BIG DUMB ROBOT', 'GETAWAY VAN', 'DR. NOBODY', 'SHAPE UP', 'KAIJU NIGHT', 'ABDUCTION', 'BABYSITTER', 'LAST PARACHUTE', 'PALLBEARERS', 'BAD TRIP', 'STANDOFF'];
 const MUSIC = n => libUrl(`audio/music/${n}.ogg`);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = id => document.getElementById(id);
@@ -147,7 +150,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function who() {
     const n = seats.list.length, r = seats.list.filter(s => s.ready).length, cap = seats.captain;
-    $('ae-who').innerHTML = !n ? '<span class="wait">Waiting for the first phone…</span>' : r < n ? `${r} of ${n} ready <span class="wait">· still dressing</span>` : `Everybody's in. <b>${esc(cap.name)}</b>, press START on your phone`;
+    $('ae-who').innerHTML = !n ? '<span class="wait">Waiting for the first phone…</span>' : r < n ? `${r} of ${n} ready <span class="wait">· still dressing</span>` : `Everybody's in. <b>${esc(cap.name)}</b>, ${cap.kb ? 'press 1 (START THE NIGHT)' : 'press START on your phone'}`;
     $('ae-err').textContent = netErr;
   }
   function goMenu() {

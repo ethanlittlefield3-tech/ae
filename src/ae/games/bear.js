@@ -29,7 +29,7 @@ export default {
     const { players, hud } = ctx, n = players.length, ROUNDS = Math.max(1, ctx.opt('rounds', 3)), LIMIT = Math.max(10, ctx.opt('round', 90)), L = ctx.quality.L();
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020403); scene.fog = new THREE.Fog(0x020403, 27, 48);
-    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 80); camera.position.set(0, 25, 13.2); camera.lookAt(0, 0, 0.9);
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 80); camera.position.set(0, 26.2, 14.4); camera.lookAt(0, 0, 1.25);
     scene.add(new THREE.HemisphereLight(0x7f95c8, 0x10160f, 1.4));
     const moon = new THREE.DirectionalLight(0x9db4ec, 0.9); moon.position.set(-8, 20, -6); moon.castShadow = L.sh; moon.shadow.mapSize.set(L.map, L.map);
     Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); moon.shadow.bias = -0.0008; scene.add(moon);
