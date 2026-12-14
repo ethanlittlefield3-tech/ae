@@ -72,6 +72,10 @@ function draw() {
     const btns = (ui.buttons || []).slice(0, 2);
     scr.innerHTML = `<div class="zone l" id="zl"><div class="stk" id="sl"><b></b></div><div class="zhint">${esc(ui.hint || 'Move')}</div></div>
       <div class="zone r${btns.length === 2 ? ' two' : ''}" id="zr">${ui.kind === 'two' ? `<div class="stk" id="sr"><b></b></div><div class="zhint">${esc(ui.hint2 || 'Aim')}</div>` : btns.map((b, i) => `<div class="bigb" data-i="${i}">${label(b)}</div>`).join('')}</div>`;
+    if (ui.links && ui.links.length) { // small buttons along the top (START, CHANGE MY BODY): they send a pick like a menu does
+      const l = document.createElement('div'); l.className = 'opts links'; l.innerHTML = ui.links.map(o => `<button data-id="${esc(o.id)}">${esc(o.label)}</button>`).join(''); scr.appendChild(l);
+      l.addEventListener('pointerdown', e => e.stopPropagation()); l.onclick = e => { const b = e.target.closest('button[data-id]'); if (!b) return; if (navigator.vibrate) navigator.vibrate(10); ev('pick', { id: b.dataset.id, v: S.v }); };
+    }
     zone($('zl'), $('sl'), (x, y) => { S.mx = x; S.my = y; });
     if (ui.kind === 'two') zone($('zr'), $('sr'), (x, y) => { S.lx = x; S.ly = y; }); else buttons($('zr'));
   } else if (ui.kind === 'one') {

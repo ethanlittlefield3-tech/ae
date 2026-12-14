@@ -32,6 +32,7 @@ TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; di
 | `src/ae/seats.js` | Seats for phones, bots and the keyboard seat; each seat's body, phone screen and controls |
 | `src/ae/chars.js` | The body builder: 12 heads, 8 arms, 8 legs, baked into a few meshes each; `makeChar` with its moves |
 | `src/ae/drinks.js` | The drinks card: who takes, who gives, handing out, leftovers, next picker |
+| `src/ae/playground.js` | The lobby playground: ready players walk the stage, GRAB/THROW props and SMACK each other. Rapier physics (`src/kit/physics.js`), TV only |
 | `src/ae/games/*.js` | One file per game (logic that can be tested without a browser goes in its own `*-logic.js`) |
 | `src/ae/ae.css` | Menus and each game's own HUD (Oxanium, ember on dark green) |
 | `src/pad.html`, `src/pad.js` | The phone page: body builder, stick, buttons, picks, text pages |

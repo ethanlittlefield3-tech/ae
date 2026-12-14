@@ -62,6 +62,23 @@ try {
   await tv.waitForTimeout(600); await tv.screenshot({ path: 'tests/out/tv-lineup.png' });
   ok('Only the captain gets START', await waitFor(phones[0], () => !!document.querySelector('.opts button[data-id="start"]')) && !(await phones[1].locator('.opts button[data-id="start"]').count()));
   ok('The line-up draws in under 150 draw calls', (await draws()) < 150, await draws());
+  const tapB = async (ph, i = 0, id = 20) => { const b = ph.locator(`.bigb[data-i="${i}"]`); await b.dispatchEvent('pointerdown', { pointerId: id, pointerType: 'touch', bubbles: true }); await b.dispatchEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true }); };
+  // ----- the lobby playground -----
+  ok('Ready players are loose on the stage (the playground)', await waitFor(tv, () => AE.pg && AE.pg.count === 7, null, 20000));
+  ok('Their phones get a stick with GRAB and SMACK', await waitFor(phones[1], () => /GRAB/.test(document.getElementById('scr').textContent) && /SMACK/.test(document.getElementById('scr').textContent)));
+  { const x0 = await tv$(() => AE.pg.feet(AE.seats.list[1]).x), za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 60, ay, { steps: 4 });
+    ok('The stick walks them around', await waitFor(tv, a => AE.pg.feet(AE.seats.list[1]).x > a + 0.5, x0, 10000), JSON.stringify([x0, await tv$(() => [AE.pg.feet(AE.seats.list[1]), AE.seats.ctl(AE.seats.list[1]).x, AE.seats.list[1].ui && AE.seats.list[1].ui.kind])])); await phones[1].mouse.up(); }
+  await tv$(() => { const s = AE.seats.list[2], p = AE.pg.props[3]; AE.pg.place(s, 0.5, 0.8, 0); const f = AE.pg.feet(s); p.body.setTranslation({ x: f.x, y: 0.3, z: f.z + 0.75 }, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); });
+  await tapB(phones[2], 0, 31);
+  ok('GRAB picks up the thing in front', await waitFor(tv, () => !!AE.pg.holding(AE.seats.list[2]), null, 8000));
+  ok('...and the button turns into THROW', await waitFor(phones[2], () => /THROW/.test(document.getElementById('scr').textContent), null, 8000));
+  await tapB(phones[2], 0, 32);
+  ok('THROW sends it flying', await waitFor(tv, () => !AE.pg.holding(AE.seats.list[2]) && AE.pg.props.some(p => p.thrown > 0), null, 8000));
+  await tv$(() => { AE.pg.place(AE.seats.list[4], 3, -1.5, 0); AE.pg.place(AE.seats.list[5], 3, -0.7, Math.PI); });
+  await tapB(phones[4], 1, 33);
+  ok('SMACK knocks over whoever is in front', await waitFor(tv, () => AE.pg.tumbling(AE.seats.list[5]), null, 8000));
+  ok('The playground draws in under 150 draw calls', (await draws()) < 150, await draws());
 
   // a phone that drops and scans again gets its own seat back
   const ctx3 = phones[3].context(); await phones[3].close();
@@ -203,7 +220,6 @@ try {
   await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
   sips += await cardSips(); const sums = await tv$(() => AE.seats.list.map(s => s.sips));
   ok('The sip sheet adds up across the night', sums.reduce((a, b) => a + b, 0) === sips && sips > 15, `${sums.join()} = ${sips}`);
-  const tapB = async (ph, i = 0, id = 20) => { const b = ph.locator(`.bigb[data-i="${i}"]`); await b.dispatchEvent('pointerdown', { pointerId: id, pointerType: 'touch', bubbles: true }); await b.dispatchEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true }); };
   const play = async id => { const pk = await tv$(() => AE.seats.list.indexOf(AE.picker)); await tapOpt(phones[pk], 'next'); await waitFor(tv, () => AE.state === 'menu'); await waitFor(phones[pk], g => !!document.querySelector(`.opts button[data-id="${g}"]`), id); await tapOpt(phones[pk], id); await waitFor(tv, () => AE.state === 'story'); await waitFor(phones[pk], () => !!document.querySelector('.opts button[data-id="go"]')); await tapOpt(phones[pk], 'go'); };
 
   // ================= CRACK HEAD ALLEY =================

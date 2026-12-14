@@ -99,6 +99,7 @@ export function createSeats({ net, couch, max = 7 }) {
     if (ui.kind === 'pick') h += (ui.options || []).map((o, i) => `<p style="${o.off ? 'opacity:.4' : ''}"><kbd>${i + 1}</kbd>${esc(o.label)}${o.id === ui.sel ? ' ◀' : ''}</p>`).join('');
     else if (ui.kind === 'form') h += `<p><kbd>1</kbd><kbd>2</kbd>head: ${esc(HEADS[s.spec.head].name)}</p><p><kbd>3</kbd><kbd>4</kbd>arms: ${esc(ARMS[s.spec.arms].name)}</p><p><kbd>5</kbd><kbd>6</kbd>legs: ${esc(LEGS[s.spec.legs].name)}</p><p><kbd>7</kbd>colour <kbd>R</kbd>random <kbd>Enter</kbd>${s.ready ? 'not ready' : 'READY'}</p>`;
     else if (ui.kind === 'stick' || ui.kind === 'two') h += `<p><kbd>WASD</kbd>move ${(ui.buttons || []).map((b, i) => `<kbd>${i ? 'E' : 'Space'}</kbd>${esc(typeof b === 'string' ? b : b.label)}`).join(' ')}</p>`;
+    if (ui.links) h += `<p>${ui.links.map((o, i) => `<kbd>${i + 1}</kbd>${esc(o.label)}`).join(' ')}</p>`;
     else if (ui.kind === 'one') h += `<p><kbd>Space</kbd>${esc(typeof ui.label === 'object' ? ui.label.label : ui.label || 'GO')}</p>`;
     kbEl.innerHTML = h;
   }
@@ -108,6 +109,7 @@ export function createSeats({ net, couch, max = 7 }) {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     const d = /^Digit([1-9])$/.exec(e.code);
     if (ui.kind === 'pick' && d) { const o = (ui.options || [])[+d[1] - 1]; if (o && !o.off) emit('pick', s, String(o.id)); }
+    else if (ui.links && d) { const o = ui.links[+d[1] - 1]; if (o) emit('pick', s, String(o.id)); }
     else if (ui.kind === 'form') {
       const v = { ...s.spec, name: s.name }; let done = s.ready, hit = true;
       if (d) { const n = +d[1]; if (n <= 6) { const k = ['head', 'arms', 'legs'][(n - 1) >> 1], len = [HEADS, ARMS, LEGS][(n - 1) >> 1].length; v[k] = (v[k] + (n % 2 ? -1 : 1) + len) % len; done = false; } else if (n === 7) { v.color = (v.color + 1) % COLORS.length; done = false; } else hit = false; }

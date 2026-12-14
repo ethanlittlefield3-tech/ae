@@ -9,6 +9,7 @@ import { sfx, music, tone, noise, libSound, hasSound } from './kit/audio.js';
 import { lib, libUrl } from './kit/assets.js';
 import { makeChar, COLORS, HEADS, ARMS, LEGS, nameTag } from './ae/chars.js';
 import { createSeats } from './ae/seats.js';
+import { createPlayground } from './ae/playground.js';
 import { openCard, give, finish, nextPicker } from './ae/drinks.js';
 import bluelights from './ae/games/bluelights.js';
 import will from './ae/games/will.js';
@@ -32,7 +33,7 @@ export function createGame({ renderer, net, couch, quality }) {
 
   // ================= the stage: a curtain, a floor, and everyone in a row =================
   const stage = new THREE.Scene(); stage.background = new THREE.Color(0x0b110e); stage.fog = new THREE.Fog(0x0b110e, 14, 30);
-  const cam = new THREE.PerspectiveCamera(34, W / H, 0.1, 60); const view = { x: 0, y: 0, z: 8.4, ty: 1.05 }, want = { ...view };
+  const cam = new THREE.PerspectiveCamera(34, W / H, 0.1, 60); const view = { x: 0, y: 0, z: 8.4, ty: 1.05, cy: 1.7 }, want = { ...view };
   stage.add(new THREE.HemisphereLight(0xeaf5ee, 0x1a2a20, 1.15));
   const key = new THREE.DirectionalLight(0xfff0e0, 2.1); key.position.set(3.5, 7, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
   Object.assign(key.shadow.camera, { left: -7, right: 7, top: 5, bottom: -2, near: 1, far: 20 }); key.shadow.bias = -0.0004; stage.add(key);
@@ -48,6 +49,11 @@ export function createGame({ renderer, net, couch, quality }) {
     const ct = new THREE.CanvasTexture(cc); ct.wrapS = THREE.RepeatWrapping; ct.repeat.set(3, 1); ct.colorSpace = THREE.SRGBColorSpace;
     const curtain = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 9, 40, 1, true, Math.PI * 0.5, Math.PI), new THREE.MeshStandardMaterial({ map: ct, side: THREE.BackSide, roughness: 1 })); curtain.position.y = 4.5; stage.add(curtain);
   }
+  // the lobby playground (physics): ready players walk around, grab, throw and smack. Loads in the background.
+  let pg = null;
+  const pgOn = () => pg && state === 'lobby';
+  createPlayground({ stage, sfx, tone, vibrate: (s, ms) => seats.vibrate(s, ms), onHold: s => { if (state === 'lobby' && s.ready) lobbyScreen(s); } })
+    .then(p => { pg = p; if (state === 'lobby') { pg.show(true); for (const s of seats.list) if (s.ready) lobbyScreen(s); } }).catch(e => console.warn('playground', e));
   function body(s) { // (re)build a seat's character on the stage
     const old = s.ch; if (old) { stage.remove(old.root); old.dispose(); }
     s.ch = makeChar(s.spec, { shadows: true }); if (old) s.ch.root.position.copy(old.root.position); else s.ch.root.position.set(8, 0, 0);
@@ -59,15 +65,17 @@ export function createGame({ renderer, net, couch, quality }) {
   function stageFrame(dt) {
     const n = seats.list.length, gap = Math.min(1.3, 7.6 / Math.max(1, n));
     seats.list.forEach((s, i) => {
-      if (!s.ch || s._spec !== JSON.stringify(s.spec)) body(s);
-      const x = (i - (n - 1) / 2) * gap, p = s.ch.root.position; p.x = lerp(p.x, x, Math.min(1, dt * 6)); p.z = lerp(p.z, state === 'lobby' && !s.ready ? -0.5 : 0, Math.min(1, dt * 6));
+      if (!s.ch || s._spec !== JSON.stringify(s.spec)) { const free = pg && pg.has(s); if (free) pg.leave(s); body(s); if (free) pg.join(s); }
       const row = card && card.rows.find(r => r.id === s.uid);
+      if (pgOn() && s.ready && !pg.has(s)) pg.join(s);
+      if (pgOn() && pg.has(s)) { s.ch.update(t, dt); return; } // the playground moves this one
+      const x = (i - (n - 1) / 2) * gap, p = s.ch.root.position; p.x = lerp(p.x, x, Math.min(1, dt * 6)); p.z = lerp(p.z, state === 'lobby' && !s.ready ? (pg ? -3.9 : -0.5) : 0, Math.min(1, dt * 6));
       s.ch.st.move = !s.on ? 'sulk' : state === 'drinks' && row ? (drinksOn && row.take + row.got > 0 ? 'drink' : row.give > 0 || row.win ? 'cheer' : 'stand') : state === 'lobby' ? (s.ready ? 'dance' : 'stand') : state === 'menu' && s === picker ? 'cheer' : 'stand';
       s.ch.update(t, dt);
     });
-    if (state === 'lobby') want.z = 8.4 + Math.max(0, n - 3) * 0.95; // step back as the row fills up
-    for (const k of ['x', 'y', 'z', 'ty']) view[k] = lerp(view[k], want[k], Math.min(1, dt * 4));
-    cam.position.set(0, 1.7, view.z); cam.lookAt(0, view.ty, 0);
+    if (state === 'lobby') { want.z = pg ? 11.2 : 8.4 + Math.max(0, n - 3) * 0.95; want.cy = pg ? 4.2 : 1.7; want.ty = pg ? 0.55 : 1.05; } else { want.cy = 1.7; } // the playground needs a higher camera
+    for (const k of ['x', 'y', 'z', 'ty', 'cy']) view[k] = lerp(view[k], want[k], Math.min(1, dt * 4));
+    cam.position.set(0, view.cy, view.z); cam.lookAt(0, view.ty, 0);
     cam.setViewOffset(W, H, -view.x * W, -view.y * H, W, H);
     renderer.render(stage, cam);
     // the chips over their heads
@@ -81,7 +89,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function chipHtml(s) {
     const nm = `<span class="nm">${esc(s.name)}</span>${s.on ? '' : '<span class="off">PHONE ASLEEP</span>'}`;
-    if (state === 'lobby') return (s.ready ? '<span class="rd">READY</span>' : '') + nm;
+    if (state === 'lobby') return (s.ready && !pg ? '<span class="rd">READY</span>' : !s.ready && pg ? '<span class="rd">DRESSING</span>' : '') + nm;
     if (state === 'drinks' && card) {
       const r = card.rows.find(r => r.id === s.uid); if (!r) return nm;
       const note = r.note ? `<span class="note">${esc(r.note)}</span>` : '';
@@ -97,11 +105,11 @@ export function createGame({ renderer, net, couch, quality }) {
   // ================= the TV's pages =================
   ui.innerHTML = `
   <section id="ae-lobby"><div class="left">
-      <div><span class="ae-logo">AE</span></div>
+      <div class="ae-name"><span class="ae-logo">AE</span><span class="pk">THE PARTY<b>PACK</b></span></div>
       <div class="ae-tag">One TV · <b>up to 7 phones</b> · bad decisions</div>
       <div class="ae-qr"><div class="q" id="ae-q"></div><div><h3>SCAN TO PLAY</h3><div class="code" id="ae-code">·····</div><small id="ae-link"></small></div></div>
       <div class="err" id="ae-err"></div><div class="ae-quiet" id="ae-quiet">Press any key on this screen to turn the sound on</div>
-      <div class="ae-steps"><span><b>1</b>Scan the code</span><span><b>2</b>Build your body</span><span><b>3</b>Hit READY</span></div>
+      <div class="ae-steps"><span><b>1</b>Scan the code</span><span><b>2</b>Build your body</span><span><b>3</b>Hit READY</span><span><b>4</b>Mess around</span></div>
       <div class="ae-keys">On this screen: <b>F</b> full screen · <b>M</b> mute · <b>K</b> play from this keyboard · <b>B</b> add a bot</div>
     </div><div class="ae-sticker">NO APP<br>NO SIGN-UP<br>NO SHAME</div><div class="who" id="ae-who"></div></section>
   <section id="ae-menu"><div class="head"><h1 class="ae-h1">Pick your <em>poison</em></h1><div class="ae-sub" id="ae-picker"></div></div>
@@ -122,16 +130,19 @@ export function createGame({ renderer, net, couch, quality }) {
   // ================= states =================
   // who picks the next game: the thirstiest player. While the table is dry it is the captain. A bot picks only when nobody else can.
   function whoPicks() { const live = seats.list.filter(s => s.on), people = live.filter(s => !s.bot), from = people.length ? people : live; return from.some(s => s.sips > 0) ? seats.byUid(nextPicker(from)) : (seats.captain && seats.captain.on ? seats.captain : from[0]) || null; }
-  function set(s) { for (const c of [...document.body.classList]) if (c.startsWith('st-')) document.body.classList.remove(c); document.body.classList.add('st-' + s); state = s; }
+  function set(s) { if (state === 'lobby' && s !== 'lobby' && pg) { pg.reset(); pg.show(false); } for (const c of [...document.body.classList]) if (c.startsWith('st-')) document.body.classList.remove(c); document.body.classList.add('st-' + s); state = s; }
   const NAMEROWS = [{ id: 'head', label: 'Head', options: HEADS.map(h => h.name) }, { id: 'arms', label: 'Arms', options: ARMS.map(h => h.name) }, { id: 'legs', label: 'Legs', options: LEGS.map(h => h.name) }];
   function lobbyScreen(s, fresh) {
     seats.status(s, { name: s.name, color: seats.color(s), msg: '' });
+    if (pg && state === 'lobby') { if (s.ready) pg.join(s); else pg.leave(s); }
     if (!s.ready) { if (fresh || !s.ui || s.ui.kind !== 'form') seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: 'Looks only. Nobody is faster for having chicken legs.' }); return; }
-    const cap = seats.captain, mine = cap === s;
-    seats.screen(s, { kind: 'pick', title: `You're in, ${s.name}`, body: mine ? 'You are the captain. Start when the line-up looks right.' : `${cap ? cap.name : 'The captain'} starts the night.`, options: [...(mine ? [{ id: 'start', label: 'START THE NIGHT' }] : []), { id: '_edit', label: 'CHANGE MY BODY' }], keep: true });
+    const cap = seats.captain, mine = cap === s, links = [...(mine ? [{ id: 'start', label: 'START THE NIGHT' }] : []), { id: '_edit', label: 'CHANGE MY BODY' }];
+    if (!pg) { seats.screen(s, { kind: 'pick', title: `You're in, ${s.name}`, body: mine ? 'You are the captain. Start when the line-up looks right.' : `${cap ? cap.name : 'The captain'} starts the night.`, options: links, keep: true }); return; }
+    const held = pg.holding(s); // on the stage: walk around, pick stuff up, smack people
+    seats.screen(s, { kind: 'stick', hint: 'Walk around', buttons: [held ? { label: 'THROW', sub: held } : { label: 'GRAB', sub: 'pick stuff up' }, { label: 'SMACK', sub: 'hit whoever is in front' }], links });
   }
   function goLobby() {
-    set('lobby'); want.x = 0.21; want.y = 0.03; want.ty = 1.05; music(MUSIC('menu'), 0.45); card = null;
+    set('lobby'); want.x = 0.21; want.y = 0.03; want.ty = 1.05; music(MUSIC('menu'), 0.45); card = null; if (pg) pg.show(true);
     for (const s of seats.list) lobbyScreen(s, true); who();
   }
   function who() {
@@ -225,7 +236,7 @@ export function createGame({ renderer, net, couch, quality }) {
       if (state === 'menu') menuScreens(); else if (state === 'story') storyScreens(); else tallyScreens();
     }
   });
-  seats.on('removed', s => { unseat(s); if (state === 'lobby') { for (const o of seats.list) if (o.ready) lobbyScreen(o); who(); } });
+  seats.on('removed', s => { if (pg) pg.leave(s); unseat(s); if (state === 'lobby') { for (const o of seats.list) if (o.ready) lobbyScreen(o); who(); } });
   seats.on('form', (s, v, done) => {
     if (state !== 'lobby') return; const was = s.ready; seats.setBody(s, v); s.ready = done;
     seats.status(s, { name: s.name, color: seats.color(s) });
@@ -263,6 +274,7 @@ export function createGame({ renderer, net, couch, quality }) {
     }
     if (state === 'lobby') {
       const now = performance.now(); for (const s of [...seats.list]) if (!s.on && now - s.goneAt > 20000) seats.remove(s);
+      if (pg) pg.update(dt, t, s => seats.ctl(s));
       if (auto.need && !auto.done && seats.list.filter(s => s.ready).length >= auto.need) { auto.done = true; const g = GAMES.find(g => g.id === auto.game); for (const s of seats.list) s.ready = true; picker = seats.captain; if (g) startGame(g); else goMenu(); return; }
     } else if (state === 'story') {
       storyT -= dt; $('ae-bar').style.transform = `scaleX(${Math.max(0, storyT / 16)})`; if (storyT <= 0) { startGame(def); return; }
@@ -282,7 +294,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   const G = {
     start, frame, resize, onQuality, running: true, seats, GAMES,
-    get state() { return state; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; },
+    get state() { return state; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; },
     go(id) { const g = GAMES.find(g => g.id === id); if (g) { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; startGame(g); } }, menu: goMenu, lobby: goLobby,
   };
   return G;
