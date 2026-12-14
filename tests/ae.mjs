@@ -66,6 +66,7 @@ try {
   // ----- the lobby playground -----
   ok('Ready players are loose on the stage (the playground)', await waitFor(tv, () => AE.pg && AE.pg.count === 7, null, 20000));
   ok('Their phones get a stick with GRAB and SMACK', await waitFor(phones[1], () => /GRAB/.test(document.getElementById('scr').textContent) && /SMACK/.test(document.getElementById('scr').textContent)));
+  await tv$(() => AE.pg.place(AE.seats.list[1], -2.0, -0.65, 0)); await tv.waitForTimeout(400); // open floor between the rows of props, away from the crowd
   { const x0 = await tv$(() => AE.pg.feet(AE.seats.list[1]).x), za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
     await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 60, ay, { steps: 4 });
     ok('The stick walks them around', await waitFor(tv, a => AE.pg.feet(AE.seats.list[1]).x > a + 0.5, x0, 10000), JSON.stringify([x0, await tv$(() => [AE.pg.feet(AE.seats.list[1]), AE.seats.ctl(AE.seats.list[1]).x, AE.seats.list[1].ui && AE.seats.list[1].ui.kind])])); await phones[1].mouse.up(); }
