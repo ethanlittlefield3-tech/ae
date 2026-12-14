@@ -6,6 +6,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { CONFIG } from './config.js';
+
+// a model from the studio library by its catalog path: await lib('kenney-furniture/loungeSofa.glb')
+export const libUrl = path => CONFIG.library + path;
+export const lib = (path, opts) => model(libUrl(path), opts);
+export const catalog = () => fetch(libUrl('catalog.json')).then(r => r.json());
+// scale a model so it stands `height` metres tall with its feet at y = 0
+export function fitHeight(obj, height) { const b = new THREE.Box3().setFromObject(obj), h = b.max.y - b.min.y || 1; obj.scale.multiplyScalar(height / h); obj.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(obj); obj.position.y -= b2.min.y; return obj; }
 
 const gltf = new GLTFLoader(), tex = new THREE.TextureLoader(), cache = new Map();
 // a model, loaded once however often it is asked for. Returns a fresh copy each call (skinned meshes cloned properly)
@@ -24,6 +32,7 @@ export function animator(obj, clips = obj.userData.clips || []) {
   const mixer = new THREE.AnimationMixer(obj), acts = new Map(clips.map(c => [c.name, mixer.clipAction(c)])); let cur = null;
   return {
     names: [...acts.keys()],
+    has: name => acts.has(name),
     play(name, fade = 0.2, once = false) { const a = acts.get(name); if (!a || a === cur) return; a.reset().setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.play(); if (cur) cur.crossFadeTo(a, fade, false); cur = a; },
     update: dt => mixer.update(dt), mixer,
   };

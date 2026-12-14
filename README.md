@@ -14,7 +14,7 @@ What's inside, each in `src/kit/`:
 | `splash.js` | The Nunchuck Studios splash, brand Option 12 "Volt in ember" |
 | `ui.js` | The studio's shared screens: Settings (quality, field of view, mouse and controller look speed, invert look, volume, HUD size, screen shake, saved per browser), HUD pieces (bars for health or heat, a compass with markers, a kill/event feed, a round clock, a hit-marker crosshair, prompts that show the right key, button or touch label), the results screen with an MVP card, and toasts. Mouse, touch and controller all work on every screen |
 | `audio.js` | Master volume, little synthesized sounds (`click`, `thud`, `ding`, `buzz`, `back`) and sound files from `assets/` |
-| `assets.js` | Load GLB models (cached, animated ones cloned properly), textures and animations |
+| `assets.js` | Load GLB models (cached, animated ones cloned properly) and library models by name (`lib`), scale to a height (`fitHeight`), textures and animations |
 | `config.js` | The settings each game changes first: title, game id, player count, TURN |
 
 `src/game.js` is a sample game that uses all of it: a 2-minute crate-shoving round with health and heat bars, a compass with a dot per friend, a feed, a pause menu with settings, and a results screen with Play again. Replace it with your game.
@@ -31,7 +31,7 @@ What's inside, each in `src/kit/`:
 ```bash
 npm install            # once
 npm run dev            # http://localhost:8080, rebuilds on save. Add ?net=local to play a room across tabs with no internet
-npm run build          # dist/index.html (one file) + dist/assets/
+npm run build          # dist/index.html (the game, one file), dist/viewer.html (asset browser) + dist/assets/
 npm test               # build, then a headless room of 7: 4 keyboard players, 1 controller, 1 phone, an 8th turned away, pause and settings, scoring, results and Play again (23 checks)
 ```
 
@@ -85,7 +85,7 @@ Most players connect directly. A few (strict routers, phones on mobile data) nee
 
 ## Assets
 
-Free CC0 sources (Kenney, Quaternius, Poly Haven, Poly Pizza) and the rules are in [assets/README.md](assets/README.md). Every file gets a line in [assets/LICENSES.md](assets/LICENSES.md).
+The kit ships a library of 393 ready models: furniture, toy cars and tracks, and animated characters (Kenney, Quaternius and a Mixamo bot). Browse it at `viewer.html` on the kit's Pages site, then load one with `await lib('pack/name.glb')` and animate it with `animator(obj).play('walk')`. A game that wants a slim repo can delete `assets/library/` and set `CONFIG.library` to the kit's Pages address. Free CC0 sources (Kenney, Quaternius, Poly Haven, Poly Pizza) and the rules are in [assets/README.md](assets/README.md). Every file gets a line in [assets/LICENSES.md](assets/LICENSES.md).
 
 ## Rules for every studio game
 
