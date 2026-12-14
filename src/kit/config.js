@@ -13,7 +13,7 @@ export const CONFIG = {
     // Metered Open Relay (20 GB a month free): make a free account at metered.ca, create a TURN app,
     // and paste its credentials URL here, e.g. 'https://YOURAPP.metered.live/api/v1/turn/credentials?apiKey=KEY'.
     // The key only hands out TURN logins, so it is fine in a public page; lock it to your Pages domain in Metered if offered.
-    meteredUrl: QS.get('turn') || '',
+    meteredUrl: QS.get('turn') || 'https://nunchuckstudios.metered.live/api/v1/turn/credentials?apiKey=a07372d3966915301c94911c72e29431247a', // the studio's Metered app; games may share it
     servers: null,                // or a fixed list: [{ urls: 'turn:host:3478', username, credential }]
   },
 };

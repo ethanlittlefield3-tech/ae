@@ -67,7 +67,7 @@ Pad buttons use the standard layout names: `A B X Y LB RB LT RT VIEW MENU L3 R3 
 
 ## Multiplayer across homes: TURN
 
-Most players connect directly. A few (strict routers, phones on mobile data) need a relay. Make a free account at [Metered](https://www.metered.ca/tools/openrelay/), create a TURN app, and paste its credentials URL into `CONFIG.turn.meteredUrl`. The free tier is 20 GB a month. See [docs/DECISIONS.md](docs/DECISIONS.md) for why PeerJS, Rapier and three.js, and what was weighed against them.
+Most players connect directly. A few (strict routers, phones on mobile data) need a relay. The studio's free [Metered](https://www.metered.ca/tools/openrelay/) relay (20 GB a month, shared by every game) is already set in `CONFIG.turn.meteredUrl`. If the page can't reach it, players still connect directly. See [docs/DECISIONS.md](docs/DECISIONS.md) for why PeerJS, Rapier and three.js, and what was weighed against them.
 
 ## Assets
 
