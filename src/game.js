@@ -1,7 +1,8 @@
 // ---------- the sample game: a physics playground for up to 7 friends ----------
 // Everything here is meant to be replaced. It shows each part of the kit working together:
 //   input actions on all three devices, Rapier character + crates, host-authoritative crates with snapshots,
-//   client-moved players with interpolation, quality levels, instancing and static merging.
+//   client-moved players with interpolation, quality levels, instancing and static merging,
+//   and phones as controllers (kit/couch.js): the host moves a phone player's character from its sticks and buttons.
 import * as THREE from 'three';
 import { CONFIG, TEST } from './kit/config.js';
 import { Interp } from './kit/net.js';
@@ -25,7 +26,7 @@ export const ACTIONS = {
   pause: { keys: ['Escape'], pad: 'MENU' },
 };
 
-export function createGame({ renderer, physics, net, input, quality, hud, settings }) {
+export function createGame({ renderer, physics, net, input, quality, hud, settings, couch }) {
   const G = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(70, 1, 0.1, 400), players: new Map(), crates: [], t: 0, snapT: 0, sendT: 0, yaw: 0, pitch: -0.25, running: false, hp: 1, heat: 0, hot: false, shake: 0, scores: {}, endAt: 0, over: false };
   const { scene, cam } = G; const { world, RAPIER } = physics;
   scene.background = new THREE.Color(0x1a2420); scene.fog = new THREE.Fog(0x1a2420, 40, 120);
@@ -87,10 +88,11 @@ export function createGame({ renderer, physics, net, input, quality, hud, settin
       if (!G.players.has(p.id)) return; fitHeight(obj, 1.6); obj.position.y -= 0.9; obj.rotation.y = Math.PI; // Kenney faces +Z, our forward is -Z
       g.add(obj); body.visible = false; nose.visible = false; P.anim = animator(obj); P.anim.play('idle');
     }, e => console.warn('[game] character model', e));
-    if (net.host && p.id !== net.myId) P.kin = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0)), physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.4), P.kin);
+    if (net.host && p.pad) { const a = (seat / CONFIG.maxPlayers) * Math.PI * 2; P.ch = physics.character({ pos: [Math.cos(a) * 8, 0.2, Math.sin(a) * 8 + 6] }); P.yaw = a; P.heat = 0; } // a phone player: the host moves it
+    else if (net.host && p.id !== net.myId) P.kin = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0)), physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.4), P.kin);
     G.players.set(p.id, P); return P;
   }
-  function dropPlayer(id) { const P = G.players.get(id); if (!P) return; scene.remove(P.g); if (P.kin) physics.world.removeRigidBody(P.kin); G.players.delete(id); }
+  function dropPlayer(id) { const P = G.players.get(id); if (!P) return; scene.remove(P.g); if (P.kin) physics.world.removeRigidBody(P.kin); if (P.ch) P.ch.free(); G.players.delete(id); }
   const syncRoster = () => { for (const p of net.players.values()) if (!G.players.has(p.id)) addPlayer(p); for (const id of [...G.players.keys()]) if (!net.players.has(id)) dropPlayer(id); };
 
   // ----- network -----
@@ -124,6 +126,7 @@ export function createGame({ renderer, physics, net, input, quality, hud, settin
     const sc = G.scores[from] ||= { score: 0, shoves: 0, best: 0 }; sc.shoves++; sc.score += hits; sc.best = Math.max(sc.best, hits);
     net.broadcast({ t: 'score', s: G.scores });
     if (hits >= 3) net.broadcast({ t: 'feed', html: `<b>${esc(name(from))}</b> sent ${hits} crates flying` });
+    return hits;
   }
   const rowsNow = () => [...net.players.values()].map(p => { const s = G.scores[p.id] || { score: 0, shoves: 0, best: 0 }; return { id: p.id, name: p.name, color: p.color, score: s.score, stats: { Shoves: s.shoves, 'Best shove': s.best } }; });
   async function roundOver(rows) {
@@ -159,11 +162,25 @@ export function createGame({ renderer, physics, net, input, quality, hud, settin
     const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw), speed = input.down('sprint') ? 9 : 5.5;
     const vx = (fx * input.move.y + -fz * input.move.x) * speed, vz = (fz * input.move.y + fx * input.move.x) * speed;
     const jump = input.pressed('jump') ? 8 : 0; let jumped = jump;
+    // phone players (host only): the same moves, from the phone's stick and buttons
+    const phones = []; if (net.host && couch) for (const P of G.players.values()) {
+      const pad = P.ch && couch.pad(P.id); if (!pad) continue;
+      P.yaw -= pad.look.x; const px = -Math.sin(P.yaw), pz = -Math.cos(P.yaw), sp = pad.down('sprint') ? 9 : 5.5;
+      phones.push({ P, pad, px, pz, vx: (px * pad.move.y + -pz * pad.move.x) * sp, vz: (pz * pad.move.y + px * pad.move.x) * sp, jump: pad.pressed('jump') ? 8 : 0 });
+    }
     physics.step(dt, step => {
       G.me.move(vx, vz, step, jumped); jumped = 0;
+      for (const o of phones) { o.P.ch.move(o.vx, o.vz, step, o.jump); o.jump = 0; }
       if (net.host) for (const P of G.players.values()) if (P.kin && P.last) P.kin.setNextKinematicTranslation({ x: P.last.x, y: P.last.y + 0.9, z: P.last.z });
     });
     const f = G.me.feet();
+    for (const { P, pad, px, pz } of phones) {
+      const pf = P.ch.feet(); if (pf.y < -20) P.ch.teleport(0, 3, 0);
+      P.last = { x: r3(pf.x), y: r3(pf.y), z: r3(pf.z), yaw: r3(P.yaw) }; P.g.position.set(pf.x, pf.y + 0.9, pf.z); P.g.rotation.y = P.yaw;
+      P.heat = Math.max(0, P.heat - dt * 0.35);
+      if (pad.pressed('shove') && P.heat < 0.7) { P.heat += 0.3; const hits = shove(P.id, { x: pf.x, y: pf.y, z: pf.z, dx: px, dz: pz }); couch.vibrate(P.id, hits ? 60 : 20); }
+      const sc = G.scores[P.id]; couch.status(P.id, { msg: G.over ? 'Round over' : `Score ${sc ? sc.score : 0} · ${Math.max(0, Math.ceil((G.endAt - performance.now()) / 1000))} s`, hp: 1 - P.heat });
+    }
     // shoving heats you up; overheat and you wait until you cool to half
     G.heat = Math.max(0, G.heat - dt * 0.35); if (G.hot && G.heat < 0.5) G.hot = false;
     if (input.pressed('shove')) {
@@ -191,7 +208,7 @@ export function createGame({ renderer, physics, net, input, quality, hud, settin
       net.broadcast({ t: 'snap', p, c }, { fast: true, self: false });
     }
     // draw the others where they were 110 ms ago, smoothly
-    for (const P of G.players.values()) { if (P.id === net.myId) continue; const s = P.interp.sample(lerpP); if (s) { P.g.position.set(s.x, s.y + 0.9, s.z); P.g.rotation.y = s.yaw; } }
+    for (const P of G.players.values()) { if (P.id === net.myId || P.ch) continue; const s = P.interp.sample(lerpP); if (s) { P.g.position.set(s.x, s.y + 0.9, s.z); P.g.rotation.y = s.yaw; } }
     // pick each character's animation from how fast it moves
     for (const P of G.players.values()) {
       if (!P.anim) continue; const v = P.g.position.distanceTo(P.prev) / Math.max(dt, 1e-3), vy = (P.g.position.y - P.prev.y) / Math.max(dt, 1e-3); P.prev.copy(P.g.position);

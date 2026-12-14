@@ -39,3 +39,7 @@ WebGL 2 runs on every target (Chrome and Edge on PC, Edge on Xbox, Safari on iPh
 ## One file
 
 The build inlines everything into `dist/index.html`, so a game is one link, works from GitHub Pages, and nothing loads from other websites at play time (only `assets/` beside it, and the PeerJS broker and TURN when online).
+
+## Phones as controllers: our own pad page over the same PeerJS room
+
+LAST LIGHT, ONE BIG ROBOT, FLAVOR BROS and ALEX's party screen all put one big screen in the room and use phones as controllers. Rather than a hosted service such as AirConsole (closed, its own store and rules), the phone joins the same PeerJS room as everyone else, as a player marked `pad: true`, from a QR code drawn in the page by `qrcode-generator` (MIT, no outside service). The phone page bundles only PeerJS and the kit's net code, about 120 KB, so it opens fast on mobile data. Inputs go on the unordered channel ~30 Hz, with a press count per button so short taps survive a lost packet; the host sends the phone a status line at most 5 Hz and never the game's snapshots.

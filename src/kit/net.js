@@ -76,7 +76,7 @@ export class Net {
       if (this.started && !CONFIG.joinMidGame) { this._raw(from, { t: '_started' }); return; }
       const taken = new Set([...this.players.values()].map(p => p.color)); let color = m.color | 0;
       if (taken.has(color)) color = CONFIG.colors.find(c => !taken.has(c)) ?? color; // no two players share a color
-      this.players.set(from, { id: from, name: String(m.name || 'Player').slice(0, 16), color, ping: 0, seen: performance.now() });
+      this.players.set(from, { id: from, name: String(m.name || 'Player').slice(0, 16), color, ping: 0, seen: performance.now(), ...(m.pad ? { pad: true } : {}) }); // pad: a phone used as a controller (see couch.js)
       this._raw(from, { t: '_welcome', id: from, code: this.code });
       this._roster(); this.emit('join', from); return;
     }
@@ -92,11 +92,12 @@ export class Net {
     const r = this.conns.get(id); if (!r) return; const c = fast && r.fast && r.fast.open ? r.fast : r.rel; if (c && c.open) c.send(m);
   }
   // host -> everyone. fast: snapshots (dropped if late). The host's own copy goes through 'msg' too, so one handler serves all.
-  broadcast(m, { fast = false, except = null, self = true } = {}) {
+  // Phone controllers (players with pad: true) get only the kit's own messages, never game snapshots: couch.js talks to them.
+  broadcast(m, { fast = false, except = null, self = true, pads = m.t[0] === '_' } = {}) {
     if (!this.host) return;
     if (fast) m.q = ++this.seqOut;
     if (this.bc) this.bc.postMessage({ to: '*', skip: except, m });
-    else for (const id of this.conns.keys()) if (id !== except && this.players.has(id)) this._raw(id, m, fast);
+    else for (const id of this.conns.keys()) { const p = this.players.get(id); if (id !== except && p && (pads || !p.pad)) this._raw(id, m, fast); }
     if (self && except !== this.myId && m.t[0] !== '_') this.emit('hostmsg', m);
   }
   sendTo(id, m, fast) { if (id === this.myId) this.emit('hostmsg', m); else this._raw(id, m, fast); }
@@ -117,7 +118,7 @@ export class Net {
       this.bc = new BroadcastChannel(`${CONFIG.gameId}-${this.code}`);
       this.bc.onmessage = e => { const d = e.data; if ((d.to === '*' && d.skip !== this.myId) || d.to === this.myId) this._clientGot(d.m); };
       addEventListener('beforeunload', () => this.leave());
-      this.send({ t: '_hello', name: me.name, color: me.color });
+      this.send({ t: '_hello', name: me.name, color: me.color, pad: !!me.pad });
       return welcome;
     }
     const opts = await peerOpts();
@@ -128,7 +129,7 @@ export class Net {
       this.myId = id;
       const c = p.connect(peerId(this.code), { reliable: true, serialization: 'json' }); this.hostConn = c;
       c.on('open', () => {
-        this.send({ t: '_hello', name: me.name, color: me.color });
+        this.send({ t: '_hello', name: me.name, color: me.color, pad: !!me.pad });
         const f = p.connect(peerId(this.code), { reliable: false, serialization: 'json', metadata: { ch: 'fast' } }); this.fastConn = f;
         f.on('data', m => this._clientGot(m, true));
       });
@@ -171,6 +172,8 @@ export class Net {
     try { this.peer && this.peer.destroy(); } catch (e) { }
     this.bc = this.peer = this.hostConn = this.fastConn = null; this.conns.clear(); this.seqIn.clear(); this.online = false; this.host = false; this.started = false; this.players.clear();
   }
+  // the phone-controller page for this room (pad.html beside the game): what the TV's QR code holds
+  padLink() { const u = new URL('pad.html', location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', this.code); for (const k of ['net', 'peerhost', 'peerport', 'turn']) if (QS.get(k)) u.searchParams.set(k, QS.get(k)); return u.toString(); }
   inviteLink() { const u = new URL(location.href); u.search = ''; u.searchParams.set('room', this.code); for (const k of ['net', 'peerhost', 'peerport']) if (QS.get(k)) u.searchParams.set(k, QS.get(k)); return u.toString(); }
 }
 

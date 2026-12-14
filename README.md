@@ -63,6 +63,23 @@ input.update(dt);  input.move.x / .y;  input.look.x / .y;  input.pressed('jump')
 
 Pad buttons use the standard layout names: `A B X Y LB RB LT RT VIEW MENU L3 R3 UP DOWN LEFT RIGHT`. On Xbox, the console's Edge browser runs the games with the controller.
 
+### Phones as controllers (couch mode)
+
+For party games on one big screen. The host's room shows a QR code (turn it off with `couch: false` in `config.js`). A phone that scans it opens `pad.html`, a small page with no 3D, and joins the room as a player marked `pad: true`. It shows a move stick, a look stick and one button for each action with a `touch` label (up to 6, Pause left out), and sends them about 30 times a second.
+
+The phone runs no game. The host moves that player's character in its own world:
+
+```js
+const pad = couch.pad(id);            // null unless that player is a phone
+pad.move.x, pad.move.y                // -1..1, y is forward
+pad.look.x, pad.look.y                // radians this frame
+pad.down('jump'), pad.pressed('jump') // a tap shorter than one packet still counts
+couch.status(id, { msg: 'Score 3', hp: 0.6 }) // the phone's top bar, at most 5 times a second
+couch.vibrate(id, 40)                 // buzzes Android phones; iPhone browsers can't vibrate
+```
+
+Phones never get the game's snapshots. Only the host talks to them, through `couch.js`. The sample game shows the whole loop, and `tests/couch.mjs` checks it: a TV and two phones join, walk and shove.
+
 ### Screens and HUD
 
 ```js

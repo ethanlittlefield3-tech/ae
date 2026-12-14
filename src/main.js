@@ -5,6 +5,7 @@ import { createInput } from './kit/input.js';
 import { createRenderer, createQuality, statsMeter } from './kit/quality.js';
 import { createPhysics } from './kit/physics.js';
 import { createLobby } from './kit/lobby.js';
+import { createCouch } from './kit/couch.js';
 import { splash } from './kit/splash.js';
 import { createSettings, createHud } from './kit/ui.js';
 import { setVolume, sfx, libSound } from './kit/audio.js';
@@ -16,6 +17,7 @@ let game = null;
 const quality = createQuality(renderer, { onChange: (...a) => game && game.onQuality(...a) });
 const input = createInput(canvas, { actions: ACTIONS });
 const net = new Net();
+const couch = createCouch({ net, actions: ACTIONS }); // phones as controllers (pad.html); only the host uses it
 const stats = statsMeter(renderer, quality);
 const settings = createSettings({ quality, input, onChange: S => { setVolume(S.volume); game && game.onSettings(S); } });
 const hud = createHud(input);
@@ -40,7 +42,7 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 
 (async () => {
   const [physics] = await Promise.all([createPhysics(), splash()]);
-  game = createGame({ renderer, physics, net, input, quality, hud, settings });
+  game = createGame({ renderer, physics, net, input, quality, hud, settings, couch });
   game.onQuality(quality.level, quality.L(), true); game.onSettings(settings.get()); fit();
   const hint = document.getElementById('nk-hud');
   const lobby = createLobby({ net, input, settings, onStart: opts => { game.start(opts); fit(); hint.classList.remove('hide'); hud.show(true); }, onLeave: why => { if (!game.running) return; if (!why) { location.href = location.pathname; return; } lostScreen(why); } });
@@ -52,7 +54,7 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
     d.querySelector('p').textContent = why; d.querySelector('button').onclick = () => { location.href = location.pathname; };
     d.addEventListener('nk-back', () => d.querySelector('button').click()); document.body.appendChild(d); input.menu(d);
   }
-  window.KIT = { net, game, input, quality, physics, lobby, settings, hud, CONFIG }; // for the console and the headless tests
+  window.KIT = { net, couch, game, input, quality, physics, lobby, settings, hud, CONFIG }; // for the console and the headless tests
   // the prompts change with the device in use: keys, controller buttons or touch labels
   const hints = () => { hint.innerHTML = `${input.device === 'touch' ? 'Left thumb moves · right thumb looks' : input.device === 'pad' ? '<kbd class="gp gs">LS</kbd> move · <kbd class="gp gs">RS</kbd> look' : '<kbd>WASD</kbd> move · <kbd>Mouse</kbd> look'} · ${input.glyph('jump')} jump · ${input.glyph('shove')} shove · ${input.glyph('sprint')} run`; };
   input.onDevice(hints); hints();
@@ -60,7 +62,7 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
   const frame = now => {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    input.update(dt);
+    input.update(dt); couch.update(dt);
     if (game.running) {
       if (input.pressed('pause')) setPause(pause.classList.contains('hide'));
       quality.tick(dt, true); game.frame(dt);
@@ -69,5 +71,5 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
   };
   requestAnimationFrame(frame);
   // keep the host's world running while its tab is hidden (browsers pause animation frames there)
-  setInterval(() => { if (document.hidden && game.running && net.host) { input.update(0.1); game.frame(0.1); } }, 100);
+  setInterval(() => { if (document.hidden && game.running && net.host) { input.update(0.1); couch.update(0.1); game.frame(0.1); } }, 100);
 })();

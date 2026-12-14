@@ -2,6 +2,7 @@
 // URL switches: ?room=CODE fills the code (invite links), ?autojoin=1 joins it, ?autohost=1 hosts, ?name=Ana sets the name.
 import { CONFIG, QS, IS_TOUCH } from './config.js';
 import { LOGO_SVG } from './splash.js';
+import { qrSvg } from './qr.js';
 
 export const COLORS = CONFIG.colors;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -28,6 +29,7 @@ export function createLobby({ net, input, settings, onStart, onLeave }) {
     <div class="nk-brand">${LOGO_SVG}<span>NUNCHUCK STUDIOS</span></div>
     <p class="nk-lbl">Room code</p><div class="nk-bigcode" id="nk-bigcode"></div>
     <div class="nk-row"><button id="nk-invite">Copy invite link</button></div>
+    <div id="nk-qr" class="hide"><div id="nk-qrimg"></div><p>No controller? Scan with a phone to use it as one.<br><small id="nk-qrurl"></small></p></div>
     <p class="nk-lbl"><span id="nk-count"></span></p><ul id="nk-list"></ul>
     <div class="nk-row"><button id="nk-start" class="nk-main" data-default>Start</button><button id="nk-leave">Leave</button></div>
     <p class="nk-hint" id="nk-wait">Waiting for the host to start</p>
@@ -68,7 +70,9 @@ export function createLobby({ net, input, settings, onStart, onLeave }) {
   const roster = () => {
     const list = [...net.players.values()];
     $('nk-count').textContent = `Players ${list.length} / ${CONFIG.maxPlayers}`;
-    $('nk-list').innerHTML = list.map(p => `<li><i style="background:${hex(p.color)}"></i>${esc(p.name)}${p.host ? ' <b>host</b>' : ''}${p.id === net.myId ? ' <em>you</em>' : ''}${net.host && p.ping ? ` <small>${p.ping} ms</small>` : ''}</li>`).join('');
+    $('nk-list').innerHTML = list.map(p => `<li><i style="background:${hex(p.color)}"></i>${esc(p.name)}${p.host ? ' <b>host</b>' : ''}${p.pad ? ' <b>phone</b>' : ''}${p.id === net.myId ? ' <em>you</em>' : ''}${net.host && p.ping ? ` <small>${p.ping} ms</small>` : ''}</li>`).join('');
+    const qr = net.host && net.online && CONFIG.couch; $('nk-qr').classList.toggle('hide', !qr);
+    if (qr && $('nk-qr').dataset.code !== net.code) { const u = net.padLink(); $('nk-qrimg').innerHTML = qrSvg(u); $('nk-qrurl').textContent = u.replace(/^https?:\/\//, '').replace(/[?].*$/, '') + ' · code ' + net.code; $('nk-qr').dataset.code = net.code; }
     $('nk-bigcode').textContent = net.code; $('nk-start').classList.toggle('hide', !net.host); $('nk-wait').classList.toggle('hide', net.host);
   };
   net.on('roster', () => { if (!room.classList.contains('hide')) roster(); });

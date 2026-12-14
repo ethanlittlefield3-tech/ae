@@ -6,6 +6,7 @@ export const CONFIG = {
   gameId: 'nk-playground',       // unique per game: room ids are "<gameId>-<code>" on the PeerJS broker
   maxPlayers: 7,                 // the studio's target: up to 7 friends, the host included
   joinMidGame: true,             // false: the room locks when the host presses Start
+  couch: true,                   // phones as controllers: the host's room shows a QR code that opens pad.html (see kit/couch.js)
   tickRate: 20,                  // host snapshots a second (20 is plenty with interpolation)
   // the studio's model library (assets/library, browse it at viewer.html). A game can delete its own copy and load
   // the kit's instead: 'https://ethanlittlefield3-tech.github.io/nunchuck-kit/assets/library/'
