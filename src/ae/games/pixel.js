@@ -326,7 +326,7 @@ export default {
     const beams = []; // { k: 'lance' | 'aim' | 'zap' | 'flash', ... }
 
     // ----- the game state -----
-    let firstBlood = false, T = 0, phase = 'intro', pt = TEST ? 1 : 3.4, left = TL, champ = null, finale = false, introStep = 0, hazT = TEST ? 999 : 40, pickT = TEST ? 999 : 6, sndShot = 0;
+    let stopT = 0, firstBlood = false, T = 0, phase = 'intro', pt = TEST ? 1 : 3.4, left = TL, champ = null, finale = false, introStep = 0, hazT = TEST ? 999 : 40, pickT = TEST ? 999 : 6, sndShot = 0;
     const shots = [], picks = [], hazards = [];
     const G = { scene, camera, done: false, results: [], headline: '', M, blocks, pylons, shots, picks, hazards, MK,
       get phase() { return phase; }, get left() { return left; }, get champ() { return champ; }, get calls() { return calls; }, get px() { return [rt.width, rt.height]; } };
@@ -373,7 +373,7 @@ export default {
       // the mech falls apart into its own pixels
       const sc = MK[m.k].sc, bits = Math.round((26 + m.k * 8) * Math.max(0.6, L.draw));
       for (let i = 0; i < bits; i++) { const a = rnd() * PI * 2, sp = 3 + rnd() * 6; bit(true, m.x + (rnd() - 0.5) * 0.6 * sc, 0.4 + rnd() * 1.4 * sc, m.z + (rnd() - 0.5) * 0.6 * sc, Math.cos(a) * sp, 4 + rnd() * 7, Math.sin(a) * sp, (0.14 + rnd() * 0.16) * sc, 1.4 + rnd() * 1.2, rnd() < 0.55 ? m.col : rnd() < 0.5 ? 0x3a4152 : 0x14161d, 18); }
-      boom(m.x, m.z, 1.6 * sc, m.col, true); snd(rnd() < 0.5 ? 'px-boom' : 'px-boom2', 0.9, 0.9 + rnd() * 0.2); snd('px-glitch', 0.35); flashK = Math.max(flashK, 0.22);
+      boom(m.x, m.z, 1.6 * sc, m.col, true); if (phase === 'fight') stopT = 0.07; snd(rnd() < 0.5 ? 'px-boom' : 'px-boom2', 0.9, 0.9 + rnd() * 0.2); snd('px-glitch', 0.35); flashK = Math.max(flashK, 0.22);
       if (m.seat && phase !== 'over') { ctx.vibrate(m.seat, 400); ctx.screen(m.seat, { kind: 'wait', title: 'REBOOTING…', body: by ? `${by.name} ${pickOf(VERBS)} you.` : how || 'The grid ate you.', sub: 'Back in a few seconds. No upgrade lost.' }); }
       const killer = by; // (a dead killer still gets the kill: a rocket in the air)
       if (killer) {
@@ -429,7 +429,7 @@ export default {
         m.gunT = 1 / (S.gun.rate * boost); const side = S.gun.n > 1 ? (m.gunSide = 1 - m.gunSide) : 0;
         const [x, y, z] = muzzle(m, side ? -0.6 : 0.6, 0.38, 0.62), h = m.aimH + (rnd() - 0.5) * 0.06;
         shots.push({ k: 'b', x, y, z, vx: Math.sin(h) * 26, vz: Math.cos(h) * 26, h, own: m, dmg: S.gun.dmg, life: 0.75, c: m.col });
-        sparks(x, y, z, m.col, 1, 1.5, 0.12, 0);
+        sparks(x, y, z, m.col, 1, 1.5, 0.12, 0); bit(false, x, y, z, Math.sin(h) * 2, 0, Math.cos(h) * 2, 0.32 * MK[m.k].sc, 0.05, WHITE, 0);
         if ((sndShot += 1) < 9) ctx.tone({ type: 'square', f0: 1500 - m.k * 160 + rnd() * 120, f1: 260, dur: 0.06, vol: 0.022 });
       }
       if (S.rocket && m.rocketT <= 0) {
@@ -570,7 +570,8 @@ export default {
     function startFight() { phase = 'fight'; shout('FIGHT', 'EVERY KILL IS AN UPGRADE', 1.3, '#FFD23A', true); snd('px-glitch', 0.5); glitchK = 0.6; for (const m of M) status(m); }
     // ----- the frame -----
     const tmpV = new THREE.Vector3();
-    G.update = dt => {
+    G.update = dt0 => {
+      const dt = stopT > 0 ? dt0 * 0.12 : dt0; stopT -= dt0; // a kill freezes the world for a blink (hit stop)
       T += dt; pt -= dt; sndShot = Math.max(0, sndShot - dt * 30);
       floorM.uniforms.time.value = T; post.uniforms.time.value = T;
       for (const r of rip) if (r.w > 0) { r.z += dt; if (r.z > 1.1) r.w = 0; }
