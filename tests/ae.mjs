@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&abr=1&abt=120`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -537,6 +537,44 @@ try {
   ok('Reaching the bar first calls LAST CALL', await waitFor(tv, () => AE.game.Cs[0].place === 1 && AE.game.callT > 0, null, 6000));
   ok('LAST CALL runs out, the leg ends, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('First in hands out 3; everyone who missed last call drinks, a splat costs one more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => x[0] >= 1 && !x[2]) && r[3][0] >= 2, JSON.stringify(r)); }
+  // ================= ABDUCTION =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('abduction');
+  ok('ABDUCTION starts: a herd of real cows with six friends hidden in it, and one pilot', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'abduction' && AE.game.F.length === 7 && AE.game.F.filter(f => f.role === 'cow').length === 6 && AE.game.cows.length >= 20 && AE.game.phase === 'hunt', null, 20000));
+  { const PL = await tv$(() => AE.game.pilot), H = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== PL);
+    ok('The pilot\'s phone gets a stick and BEAM', PL >= 0 && await waitFor(phones[PL], () => /BEAM/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
+    ok('Every cow\'s phone gets GRAZE and says which cow is theirs, and where it is', (await Promise.all(H.map(i => waitFor(phones[i], () => /GRAZE/.test(document.querySelector('.bigb')?.textContent || '') && /YOU: /.test(document.querySelector('.zhint')?.textContent || '') && /NEAR|FIELD/.test(document.getElementById('pmsg').textContent), null, 8000)))).every(Boolean));
+    { const h = H[0], c0 = await tv$(i => { const c = AE.game.cowOf(i); AE.game.place(i, 0, 0); return [c.x, c.z]; }, h), za = await phones[h].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await phones[h].mouse.move(ax, ay); await phones[h].mouse.down(); await phones[h].mouse.move(ax + 60, ay, { steps: 4 });
+      ok('A cow\'s stick walks their cow (it turns, then plods)', await waitFor(tv, ([i, x0]) => AE.game.cowOf(i).x > x0 + 0.6, [h, c0[0]], 10000), JSON.stringify(await tv$(i => { const c = AE.game.cowOf(i); return [c.x, c.z, c.v, c.h]; }, h))); await phones[h].mouse.up();
+      const b = phones[h].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 61, pointerType: 'touch', bubbles: true });
+      ok('Holding GRAZE puts its head down', await waitFor(tv, i => AE.game.cowOf(i).g > 0.5, h, 6000)); await b.dispatchEvent('pointerup', { pointerId: 61, pointerType: 'touch', bubbles: true }); }
+    { const x0 = await tv$(() => { AE.game.aim(0, 0); return AE.game.ufo.x; }), za = await phones[PL].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await phones[PL].mouse.move(ax, ay); await phones[PL].mouse.down(); await phones[PL].mouse.move(ax - 60, ay, { steps: 4 });
+      ok('The pilot\'s stick flies the saucer', await waitFor(tv, x => AE.game.ufo.x < x - 1, x0, 8000)); await phones[PL].mouse.up(); }
+    // beam up a friend: their cow goes up, the TV says HUMAN, and they come back down as bait in some other cow
+    const h1 = H[1]; await tv$(i => { const c = AE.game.cowOf(i); AE.game.place(i, 6, -1); for (const o of AE.game.cows) if (o !== c && !o.gone && Math.hypot(o.x - 6, o.z + 1) < 2.6) { o.x = -6; o.z = 2; } AE.game.aim(6, -1); }, h1);
+    await tapB(phones[PL], 0, 62);
+    ok('BEAM over a friend\'s cow lifts it into the saucer', await waitFor(tv, i => !!AE.game.beam && AE.game.beam.cow && AE.game.beam.cow.F === AE.game.F[i], h1, 6000));
+    ok('...the TV shows HUMAN, and that friend is caught', await waitFor(tv, i => AE.game.F[i].caught === 1 && /HUMAN/.test(document.querySelector('.ab-card')?.textContent || ''), h1, 10000));
+    ok('...and their phone says they are BAIT in a new cow', await waitFor(phones[h1], () => /BAIT: /.test(document.querySelector('.zhint')?.textContent || ''), null, 8000));
+    await tv.screenshot({ path: 'tests/out/tv-abduction.png' }); await phones[h1].screenshot({ path: 'tests/out/phone-abduction.png' });
+    ok('ABDUCTION draws in under 150 draw calls', (await draws()) < 150, await draws());
+    // a friend in the beam mashes WRIGGLE and falls back out
+    await waitFor(tv, () => AE.game.ready, null, 8000);
+    const h2 = H[2]; await tv$(i => { const c = AE.game.cowOf(i); AE.game.place(i, -6, -3); for (const o of AE.game.cows) if (o !== c && !o.gone && Math.hypot(o.x + 6, o.z + 3) < 2.6) { o.x = 6; o.z = 3; } AE.game.aim(-6, -3); }, h2);
+    await tv.waitForTimeout(300); await tapB(phones[PL], 0, 63);
+    await waitFor(phones[h2], () => /WRIGGLE/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000);
+    for (let k = 0; k < 12 && !(await tv$(i => AE.game.F[i].escapes > 0, h2)); k++) { await tapB(phones[h2], 0, 70 + k); await phones[h2].waitForTimeout(90); }
+    ok('Mashing WRIGGLE in the beam drops you back in the field', await waitFor(tv, i => AE.game.F[i].escapes === 1 && AE.game.F[i].role === 'cow', h2, 6000), JSON.stringify(await tv$(i => [AE.game.F[i].mash, AE.game.F[i].role, AE.game.beam && AE.game.beam.st], h2)));
+    // beam a real cow: the pilot owes a drink
+    await waitFor(tv, () => AE.game.ready, null, 8000);
+    await tv$(() => { const c = AE.game.cows.find(o => !o.gone && !o.F); c.x = 9; c.z = -2; for (const o of AE.game.cows) if (o !== c && !o.gone && Math.hypot(o.x - 9, o.z + 2) < 2.6) { o.x = -9; o.z = -1; } c.freeze = 9; AE.game.aim(9, -2); });
+    await tv.waitForTimeout(300); await tapB(phones[PL], 0, 64);
+    ok('Beaming up a real cow says COW, and the pilot owes a drink', await waitFor(tv, p => AE.game.F[p].wasted === 1 && /COW/.test(document.querySelector('.ab-card')?.textContent || ''), PL, 10000));
+    await tv$(() => AE.game.skip());
+    ok('Time up: the pass ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
+    { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The beamed-up friend drinks; the pilot drinks for the real cow', r[h1][0] >= 1 && r[PL][0] >= 1 && r.some(x => x[2]), JSON.stringify(r)); } }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
