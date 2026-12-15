@@ -3,15 +3,15 @@
 
 // the movie, in order. len: seconds at full length (the TV page scales them with ?hjlen=)
 export const SCENES = [
-  { id: 'drop', no: 1, name: 'THE DROP', tag: '30,000 FEET. NO REFUNDS.', obj: 'JUMP ON GREEN', len: 11 },
+  { id: 'drop', no: 1, name: 'THE DROP', tag: '30,000 FEET. NO REFUNDS.', obj: 'JUMP ON GREEN', len: 12 },
   { id: 'fall', no: 2, name: 'FREEFALL', tag: 'THE TARGET IS THE BIG WHITE PLANE.', obj: 'LAND ON THE JET · PULL ON GREEN', len: 27 },
-  { id: 'roof', no: 3, name: 'THE ROOF', tag: 'IT IS VERY WINDY UP HERE.', obj: 'CRAWL TO THE HATCH · PLANT THE BOMB', len: 32 },
-  { id: 'hold', no: 4, name: 'CARGO HOLD', tag: 'UNINVITED GUESTS.', obj: 'PUNCH OUT THE GOONS', len: 32 },
-  { id: 'bank', no: 5, name: 'HARD BANK', tag: 'PLEASE STOW YOUR PIANO.', obj: 'DODGE THE CARGO', len: 22 },
-  { id: 'door', no: 6, name: 'THE DOOR', tag: 'SOMEBODY SHOT THE DOOR.', obj: 'MASH TO HOLD ON', len: 14 },
-  { id: 'aisle', no: 7, name: 'THE AISLE', tag: 'CHICKEN OR FISH?', obj: 'SHOOT THE GOONS', len: 36 },
-  { id: 'boss', no: 8, name: 'THE GENERAL', tag: 'HE HAS THE PRESIDENT. AND A CIGAR.', obj: 'TAKE DOWN THE GENERAL', len: 40 },
-  { id: 'pull', no: 9, name: 'PULL UP', tag: 'NOBODY IS FLYING THE PLANE.', obj: 'EVERYBODY PULL BACK', len: 18 },
+  { id: 'roof', no: 3, name: 'THE ROOF', tag: 'IT IS VERY WINDY UP HERE.', obj: 'CRAWL TO THE HATCH · PLANT THE BOMB', len: 34 },
+  { id: 'hold', no: 4, name: 'CARGO HOLD', tag: 'UNINVITED GUESTS.', obj: 'PUNCH OUT THE GOONS', len: 36 },
+  { id: 'bank', no: 5, name: 'HARD BANK', tag: 'PLEASE STOW YOUR PIANO.', obj: 'DODGE THE CARGO', len: 26 },
+  { id: 'door', no: 6, name: 'THE DOOR', tag: 'SOMEBODY SHOT THE DOOR.', obj: 'MASH TO HOLD ON', len: 16 },
+  { id: 'aisle', no: 7, name: 'THE AISLE', tag: 'CHICKEN OR FISH?', obj: 'SHOOT THE GOONS', len: 42 },
+  { id: 'boss', no: 8, name: 'THE GENERAL', tag: 'HE HAS THE PRESIDENT. AND A CIGAR.', obj: 'TAKE DOWN THE GENERAL', len: 46 },
+  { id: 'pull', no: 9, name: 'PULL UP', tag: 'NOBODY IS FLYING THE PLANE.', obj: 'EVERYBODY PULL BACK', len: 20 },
   { id: 'end', no: 10, name: 'MR. PRESIDENT', tag: 'SOMEHOW, A HAPPY ENDING.', obj: 'ASK HIM ANYTHING', len: 34 },
 ];
 export const sceneIndex = id => SCENES.findIndex(s => s.id === id);
