@@ -670,3 +670,60 @@ body:has(.hud-gorilla) #ae-kb { top: 12vh; bottom: auto; }
 .hud-gorilla.gw-raging .gw-bill small::after { content: " · x2 RAMPAGE"; color: #FF6A50; }
 @keyframes gw-rage { from { opacity: .25; } to { opacity: .7; } }
 @media (prefers-reduced-motion: reduce) { .hud-gorilla.gw-raging .gw-rage { animation: none; opacity: .45; } }
+
+/* ---------- BATTLE: a tactical holo display. Cut corners, thin glowing lines, scanlines; red left, blue right ---------- */
+.hud-battle { --bt-red: #FF4A3D; --bt-blue: #3FA0FF; --bt-holo: #5AE0FF; --bt-ink: #E6FBFF; --bt-keg: #FFC23A; --bt-cut: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); font-family: var(--font); color: var(--bt-ink); }
+.hud-battle .bt-scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #5ae0ff08 0 2px, transparent 2px 4px); mix-blend-mode: screen; pointer-events: none; }
+.hud-battle .bt-top { position: absolute; left: 2vw; right: 2vw; top: 2vh; display: grid; grid-template-columns: 1fr auto 1fr; gap: 1.6vw; align-items: start; }
+.hud-battle .bt-st { --tc: var(--bt-red); padding: .45em .8em .5em; background: linear-gradient(180deg, #050a14e6, #050a14b0); clip-path: var(--bt-cut); border-top: 2px solid var(--tc); box-shadow: inset 0 0 18px color-mix(in srgb, var(--tc) 35%, transparent); }
+.hud-battle .bt-st.blue { --tc: var(--bt-blue); text-align: right; }
+.hud-battle .bt-st .tn { font: 800 clamp(13px, 1.5vw, 26px)/1 var(--font); letter-spacing: .2em; color: var(--tc); text-shadow: 0 0 10px var(--tc); }
+.hud-battle .bt-st small { display: block; margin-top: .25em; font: 700 clamp(8px, .7vw, 12px)/1 var(--font); letter-spacing: .4em; opacity: .7; }
+.hud-battle .bt-st .bar { position: relative; height: clamp(9px, 1.25vh, 16px); margin-top: .4em; background: #ffffff14; border: 1px solid color-mix(in srgb, var(--tc) 60%, transparent); }
+.hud-battle .bt-st .bar i { position: absolute; top: 0; bottom: 0; left: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 70%, #000), var(--tc)); box-shadow: 0 0 12px var(--tc); transition: width .25s; }
+.hud-battle .bt-st.blue .bar i { left: auto; right: 0; background: linear-gradient(270deg, color-mix(in srgb, var(--tc) 70%, #000), var(--tc)); }
+.hud-battle .bt-st .bar u { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #050a14 calc(10% - 2px) 10%); }
+.hud-battle .bt-st.hit .bar { border-color: #fff; } .hud-battle .bt-st.hit .bar i { background: #fff; }
+.hud-battle .bt-st.low .tn { animation: bt-blink .5s steps(2) infinite; }
+@keyframes bt-blink { 50% { opacity: .35; } }
+.hud-battle .bt-mid { display: flex; flex-direction: column; align-items: center; min-width: 24vw; }
+.hud-battle .bt-clock { padding: .1em .7em; font: 900 clamp(22px, 2.7vw, 46px)/1.05 var(--font); letter-spacing: .1em; color: var(--bt-ink); text-shadow: 0 0 12px var(--bt-holo); background: #050a14cc; clip-path: var(--bt-cut); border-bottom: 2px solid var(--bt-holo); }
+.hud-battle .bt-clock.low { color: #FFE27A; text-shadow: 0 0 14px #FF4A3D; }
+.hud-battle .bt-keg { display: flex; align-items: center; gap: .5em; margin-top: .5em; width: 100%; font-size: clamp(10px, 1vw, 16px); }
+.hud-battle .bt-keg .l { color: var(--bt-red); } .hud-battle .bt-keg .r { color: var(--bt-blue); }
+.hud-battle .kbar { position: relative; flex: 1; height: clamp(10px, 1.4vh, 18px); background: #050a14d0; border: 1px solid #ffc23a88; box-shadow: 0 0 10px #ffc23a44; }
+.hud-battle .kbar::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: var(--bt-keg); }
+.hud-battle .kbar i { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--bt-red); box-shadow: 0 0 12px var(--bt-red); }
+.hud-battle .kbar i.blue { background: var(--bt-blue); box-shadow: 0 0 12px var(--bt-blue); }
+.hud-battle .kbar b { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 1.5em; filter: drop-shadow(0 0 6px var(--bt-keg)); transition: left .15s linear; }
+.hud-battle .bt-kegtxt { margin-top: .5em; font: 800 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .3em; color: var(--bt-keg); text-shadow: 0 0 8px var(--bt-keg); }
+.hud-battle .bt-side { position: absolute; bottom: 1.6vh; display: flex; gap: .5vw; }
+.hud-battle .bt-side.red { left: 2vw; } .hud-battle .bt-side.blue { right: 2vw; flex-direction: row-reverse; }
+.hud-battle .bt-adm { position: relative; width: clamp(110px, 10.5vw, 190px); padding: .4em .55em .45em; background: #050a14d8; clip-path: var(--bt-cut); border-left: 3px solid var(--pc); font-size: clamp(9px, .82vw, 14px); }
+.hud-battle .bt-side.red .bt-adm { box-shadow: inset 0 -2px 0 var(--bt-red); } .hud-battle .bt-side.blue .bt-adm { box-shadow: inset 0 -2px 0 var(--bt-blue); }
+.hud-battle .bt-adm .nm span { display: block; font: 800 1.15em/1.05 var(--font); letter-spacing: .08em; color: var(--pc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-battle .bt-adm.ai .nm span { color: #9AA6A0; } .hud-battle .bt-adm.ai .nm span::after { content: " · AI"; font-size: .75em; opacity: .7; }
+.hud-battle .bt-adm .nm i { display: block; font: 700 .78em/1.2 var(--font); font-style: normal; letter-spacing: .16em; opacity: .65; }
+.hud-battle .bt-adm .hp { height: 5px; margin: .35em 0 .3em; background: #ffffff18; }
+.hud-battle .bt-adm .hp i { display: block; height: 100%; background: var(--pc); box-shadow: 0 0 8px var(--pc); transition: width .2s; }
+.hud-battle .bt-adm .sp { position: relative; height: 1.45em; border: 1px solid #5ae0ff44; overflow: hidden; }
+.hud-battle .bt-adm .sp b { position: absolute; top: 0; bottom: 0; left: 0; background: #5ae0ff30; }
+.hud-battle .bt-adm .sp em { position: relative; z-index: 1; display: block; font: 800 .82em/1.75 var(--font); font-style: normal; letter-spacing: .14em; text-align: center; opacity: .55; }
+.hud-battle .bt-adm .sp.ready { border-color: var(--bt-holo); box-shadow: 0 0 10px #5ae0ff66; } .hud-battle .bt-adm .sp.ready b { background: #5ae0ff55; } .hud-battle .bt-adm .sp.ready em { opacity: 1; color: #fff; text-shadow: 0 0 6px var(--bt-holo); }
+.hud-battle .bt-adm .sp.on { border-color: #fff; animation: bt-blink .25s steps(2) infinite; }
+.hud-battle .bt-adm .dead { display: none; position: absolute; inset: 0; z-index: 2; place-items: center; background: #050a14f7; font: 900 1.2em/1 var(--font); letter-spacing: .2em; color: #FF8A6A; }
+.hud-battle .bt-adm.sunk .dead { display: grid; } .hud-battle .bt-adm .dead b { color: #fff; margin-left: .3em; }
+.hud-battle .bt-feed { position: absolute; left: 50%; top: 15vh; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .25em; pointer-events: none; }
+.hud-battle .bt-feed div { padding: .15em .8em; background: #050a14b8; border-left: 2px solid var(--bt-holo); font: 700 clamp(10px, .95vw, 16px)/1.2 var(--font); letter-spacing: .06em; animation: bt-in .25s ease-out both; white-space: nowrap; }
+@keyframes bt-in { from { opacity: 0; transform: translateY(-6px); } }
+.hud-battle .bt-say { position: absolute; left: 50%; bottom: 13vh; transform: translateX(-50%); max-width: 80vw; padding: .2em .9em; font: 900 clamp(16px, 2.1vw, 34px)/1.1 var(--font); letter-spacing: .1em; color: #fff; text-shadow: 0 0 10px var(--bt-holo), 0 0 22px var(--bt-holo), 3px 3px 0 #050a14; opacity: 0; white-space: nowrap; pointer-events: none; }
+.hud-battle .bt-say.pop { opacity: 1; animation: bt-pop .25s ease-out both; }
+@keyframes bt-pop { 0% { transform: translateX(-50%) scale(1.5); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
+.hud-battle .ae-banner { color: #E6FBFF; -webkit-text-stroke: 3px #050a14; text-shadow: 0 0 16px #5AE0FF, 0 0 34px #5AE0FF, 6px 6px 0 #050a14; letter-spacing: .1em; }
+body:has(.hud-battle) #ae-kb { top: 13vh; bottom: auto; }
+.hud-battle .bt-flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+.hud-battle .bt-flash.go { animation: bt-flash .45s ease-out both; }
+@keyframes bt-flash { 0% { opacity: var(--fo, .5); } 100% { opacity: 0; } }
+.hud-battle.surge .bt-clock { color: #FFE27A; border-bottom-color: #FF4A3D; animation: bt-beat .5s ease-in-out infinite; }
+.hud-battle.surge .bt-kegtxt::after { content: " ×2"; color: #fff; }
+@keyframes bt-beat { 50% { transform: scale(1.08); } }
