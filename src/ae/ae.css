@@ -590,3 +590,10 @@ body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
 @keyframes ru-pop { 0% { transform: scale(2.6) rotate(-12deg); opacity: 0; } 12% { transform: scale(1) rotate(-5deg); opacity: 1; } 70% { opacity: 1; } 100% { transform: scale(1.05) rotate(-5deg); opacity: 0; } }
 .hud-russian .ae-banner { color: #F2E6CF; -webkit-text-stroke-color: #E0313B; text-shadow: 8px 8px 0 #170B0B; }
 body:has(.hud-russian) #ae-kb { bottom: auto; top: 22vh; }
+.hud-russian .ru-plus { position: absolute; transform: translate(-50%, -100%); font: 900 clamp(22px, 2.8vw, 48px)/1 var(--font); opacity: 0; pointer-events: none; text-shadow: 3px 3px 0 #000; -webkit-text-stroke: 2px #170B0B; paint-order: stroke fill; }
+.hud-russian .ru-plus.up { color: #9DFF5A; } .hud-russian .ru-plus.no { color: #E0313B; font-size: clamp(16px, 1.8vw, 30px); }
+.hud-russian .ru-plus.on { animation: ru-plus 1.7s ease-out both; }
+@keyframes ru-plus { 0% { opacity: 0; margin-top: 20px; } 12% { opacity: 1; margin-top: 0; } 75% { opacity: 1; } 100% { opacity: 0; margin-top: -30px; } }
+.hud-russian .ru-odds { transition: background .3s, transform .08s; }
+.hud-russian.showdown .ru-turn { background: #170B0B; color: #E0313B; box-shadow: 0 0 0 3px #E0313B, 0 6px 0 #000a; } .hud-russian.showdown .ru-turn .what { color: #F2E6CF; }
+.hud-russian.showdown::before { box-shadow: inset 0 0 9vw #E0313B55; }

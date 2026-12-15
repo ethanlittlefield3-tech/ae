@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -549,12 +549,15 @@ try {
     ok('A bet tapped on a phone shows on the TV', await waitFor(tv, ([a, b]) => AE.game.Cs[a].bet === 'click' && AE.game.Cs[b].bet === 'bang', [RB, RB2], 6000));
     const p0 = await tv$(i => AE.game.Cs[i].pts, RS); await tv$(() => AE.game.rig(false));
     await tapOpt(phones[RS], 'pull');
+    ok("After PULL the shooter's phone is one big SQUEEZE button, and nothing fires until it is pressed", await waitFor(phones[RS], () => /SQUEEZE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000) && await tv.waitForTimeout(1500).then(() => tv$(() => AE.game.phase === 'tension')));
+    await tapB(phones[RS], 0, 60);
     ok('PULL on an empty chamber: click, the shooter scores, a CLICK bet pays 1, a BANG bet pays nothing', await waitFor(tv, ([s, a, b, p]) => AE.game.phase === 'reveal' && AE.game.Cs[s].pts > p && !AE.game.Cs[s].out && AE.game.Cs[a].last && AE.game.Cs[a].last.gain === 1 && AE.game.Cs[b].last && !AE.game.Cs[b].last.right, [RS, RB, RB2, p0], 15000), JSON.stringify(await tv$(() => [AE.game.phase, AE.game.Cs.map(c => [c.pts, c.bet, c.last])])));
     ok('...and the gun slides to the next chair', await waitFor(tv, a => AE.game.turn && AE.game.turn.s.i === a && AE.game.phase === 'choose', RB, 15000));
     await waitFor(phones[RB2], () => !!document.querySelector('.opts button[data-id="bang"]'), null, 6000); await tapOpt(phones[RB2], 'bang');
     await waitFor(phones[RB], () => !!document.querySelector('.opts button[data-id="spin"]'), null, 6000); await tv$(() => AE.game.rig(true));
     await tapOpt(phones[RB], 'spin');
     ok('SPIN spins the drum (and costs a sip)', await waitFor(tv, a => AE.game.Cs[a].spins === 1, RB, 6000));
+    await waitFor(phones[RB], () => /SQUEEZE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000); await tapB(phones[RB], 0, 61);
     ok('A loaded chamber: BANG, out of the chair, and the BANG bet pays 3', await waitFor(tv, ([a, b]) => AE.game.Cs[a].out && AE.game.Cs[b].last && AE.game.Cs[b].last.gain === 3, [RB, RB2], 15000), JSON.stringify(await tv$(() => AE.game.Cs.map(c => [c.out, c.bet, c.last]))));
     await tv.waitForTimeout(500); await tv.screenshot({ path: 'tests/out/tv-russian-bang.png' });
     ok('The one on the floor still bets from their phone', await waitFor(phones[RB], () => /from the floor/i.test(document.getElementById('scr').textContent), null, 15000));
@@ -563,6 +566,7 @@ try {
     await tapOpt(phones[RB2], 'aim');
     ok('AIM AT A FRIEND lists only who is still sitting', await waitFor(phones[RB2], s => !!document.querySelector(`.opts button[data-id="t:${s}"]`) && document.querySelectorAll('.opts button').length === 6, RS, 6000));
     await tapOpt(phones[RB2], 't:' + RS);
+    await waitFor(phones[RB2], () => /SQUEEZE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000); await tapB(phones[RB2], 0, 62);
     ok('Aimed, and it clicked: the gun turns round and the shooter pulls again', await waitFor(tv, b => AE.game.turn && AE.game.turn.s.i === b && AE.game.turn.forced, RB2, 15000));
     await tv.waitForTimeout(400); await tv.screenshot({ path: 'tests/out/tv-russian.png' });
     ok('RUSSIAN draws in under 150 draw calls', (await draws()) < 150, await draws());
