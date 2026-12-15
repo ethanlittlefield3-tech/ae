@@ -19,4 +19,5 @@ export const CATALOG = [
   { id: 'highjack', title: 'HIGHJACK', color: '#9F7AFF', tagline: 'Jump out of one plane. Take over another. Save the President.', tags: ['Co-op movie', 'Everyone together', '10 scenes'], load: () => import('./games/highjack.js') },
   { id: 'narc', title: 'THE NARC', color: '#B07CFF', tagline: 'Everyone came as a bedsheet. One of them is a cop.', tags: ['Who did it', 'Narcs vs guests', '5 minutes'], load: () => import('./games/narc.js') },
   { id: 'strungout', title: 'STRUNG OUT', color: '#FF4FD8', tagline: 'Two cans of party string. One bar across town. Last call is at 2.', tags: ['Swing race', 'Everyone for themselves', '3 legs'], load: () => import('./games/strungout.js') },
+  { id: 'pixel', title: 'PIXEL', color: '#2BF5FF', tagline: 'Pixel mechs. One grid. Every kill is an upgrade.', tags: ['Mech brawl', 'Everyone for themselves', 'Win with a TITAN'], load: () => import('./games/pixel.js') },
 ];

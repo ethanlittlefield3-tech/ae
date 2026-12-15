@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&pxt=150`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -537,6 +537,36 @@ try {
   ok('Reaching the bar first calls LAST CALL', await waitFor(tv, () => AE.game.Cs[0].place === 1 && AE.game.callT > 0, null, 6000));
   ok('LAST CALL runs out, the leg ends, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('First in hands out 3; everyone who missed last call drinks, a splat costs one more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => x[0] >= 1 && !x[2]) && r[3][0] >= 2, JSON.stringify(r)); }
+  // ================= PIXEL =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('pixel');
+  ok('PIXEL starts: seven pixel mechs drop onto the grid and the fight is on', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'pixel' && AE.game.M.length === 7 && AE.game.phase === 'fight' && AE.game.M.every(m => m.alive), null, 20000));
+  ok('Every phone gets two sticks (walk and aim)', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && !!document.getElementById('sr'))))).every(Boolean));
+  ok('The world is drawn small and blown up into real pixels (288 tall)', (await tv$(() => AE.game.px[1])) === 288, JSON.stringify(await tv$(() => AE.game.px)));
+  { const zr = await phones[1].locator('#zr').boundingBox(), ax = zr.x + zr.width / 2, ay = zr.y + zr.height / 2;
+    await tv$(() => { AE.game.place(1, 0, 2); for (const i of [0, 2, 3, 4, 5, 6]) AE.game.place(i, -11 + i, -6); });
+    await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 70, ay, { steps: 4 });
+    ok('Holding the right stick turns the mech\'s guns that way', await waitFor(tv, () => { const h = AE.game.M[1].aimH; return Math.abs(Math.atan2(Math.sin(h - Math.PI / 2), Math.cos(h - Math.PI / 2))) < 0.45; }, null, 6000), await tv$(() => AE.game.M[1].aimH.toFixed(2)));
+    await phones[1].mouse.up(); }
+  ok('The guns fire by themselves and hurt somebody', await waitFor(tv, () => AE.state !== 'game' || AE.game.M.some(m => m.hp < m.max || m.deaths > 0), null, 20000));
+  { await tv$(() => { const G = AE.game; G.setKills(1, G.NEED[1] - 1); G.place(2, 4, 4); G.M[2].inv = 0; G.M[2].shield = 0; G.hit(2, 1, 999); });
+    ok('A kill upgrades the killer\'s mech (MK I to MK II)', await waitFor(tv, () => AE.game.M[1].k === 1 && AE.game.M[2].deaths >= 1, null, 5000), JSON.stringify(await tv$(() => [AE.game.M[1].k, AE.game.M[1].kills, AE.game.M[2].deaths])));
+    ok('The blown-up mech\'s phone says it is rebooting', await waitFor(phones[2], () => /REBOOTING/i.test(document.getElementById('scr').textContent), null, 5000));
+    ok('...and it drops back in with two sticks again', await waitFor(tv, () => AE.game.M[2].alive, null, 10000) && await waitFor(phones[2], () => !!document.getElementById('sr'), null, 6000)); }
+  await tv$(() => { const G = AE.game, m = G.M[0]; G.place(0, -4, 3); m.shield = 0; G.spawnPick('shield', -3.6, 3); });
+  ok('Walking onto a blue cube gives a shield', await waitFor(tv, () => AE.game.M[0].shield > 0, null, 6000));
+  { const before = await tv$(() => { const G = AE.game, m = G.M[3]; G.place(3, 5, -3); m.inv = 0; m.shield = 0; m.hp = m.max; G.glitch(5, -3); return m.deaths; });
+    ok('Standing on a glitching square hurts', await waitFor(tv, b => { const m = AE.game.M[3]; return m.hp < m.max || m.deaths > b; }, before, 6000)); }
+  ok('A broken block falls to pixels', await tv$(() => { const b = AE.game.breakBlock(0); return !b || b.up === 0; }));
+  await tv.screenshot({ path: 'tests/out/tv-pixel.png' });
+  ok('PIXEL draws in under 150 draw calls', (await draws()) < 150, await draws());
+  { await tv$(() => { const G = AE.game; G.setKills(0, G.NEED[4]); }); 
+    ok('Enough kills make a MK V TITAN', await waitFor(tv, () => AE.game.M[0].k === 4, null, 4000));
+    await tv$(() => { const G = AE.game, v = G.M[5]; if (!v.alive) return; G.place(5, 6, 5); v.inv = 0; v.shield = 0; G.hit(5, 0, 999); });
+    ok('A kill as a TITAN wins: the champion stands alone', await waitFor(tv, () => AE.state !== 'game' || (AE.game.phase === 'over' && AE.game.champ === AE.game.M[0]), null, 8000)); }
+  ok('The fight ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The champion hands out 3; every blow-up is a sip (3 at most)', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => !x[2] && x[1] === 0 && x[0] <= 3) && r[2][0] >= 1, JSON.stringify(r)); }
+  ok('The pixel HUD is gone after PIXEL', await tv$(() => !document.querySelector('.px-board')));
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
