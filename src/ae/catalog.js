@@ -20,4 +20,5 @@ export const CATALOG = [
   { id: 'narc', title: 'THE NARC', color: '#B07CFF', tagline: 'Everyone came as a bedsheet. One of them is a cop.', tags: ['Who did it', 'Narcs vs guests', '5 minutes'], load: () => import('./games/narc.js') },
   { id: 'strungout', title: 'STRUNG OUT', color: '#FF4FD8', tagline: 'Two cans of party string. One bar across town. Last call is at 2.', tags: ['Swing race', 'Everyone for themselves', '3 legs'], load: () => import('./games/strungout.js') },
   { id: 'russian', title: 'RUSSIAN', color: '#E0313B', tagline: 'One table. One revolver. One flag that says BANG.', tags: ['Round the table', 'Last one sitting', 'Bets on every pull'], load: () => import('./games/russian.js') },
+  { id: 'gorilla', title: 'GORILLA WARFARE', color: '#A6FF3B', tagline: 'One of you is forty storeys of gorilla. The rest of you live here.', tags: ['City smash', 'One gorilla vs everyone', 'Everyone gets a turn'], load: () => import('./games/gorilla.js') },
 ];
