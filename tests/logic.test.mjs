@@ -133,3 +133,33 @@ test('the drinks card notes are short (they sit under each player)', () => {
   const all = [{}, { kos: 9 }, { hits: 12 }, { bull: 1 }, { finish: 1 }, { boss: 30 }, { booted: 1 }, { sucked: 1 }, { missed: 1 }, { charred: 1 }, { off: 1 }, { flat: 3 }, { splat: 1 }, { blown: 4 }, { plant: 9 }, { kos: 1 }, { hits: 1 }];
   for (const s of all) assert.ok(credit(s).length <= 15, credit(s));
 });
+
+// ----- LIQUID: the mountain -----
+import { makeCourse, GW as LQ_GW, WALL as LQ_WALL } from '../src/ae/games/liquid-course.js';
+test('LIQUID: the mountain only goes down, from the summit to the punch bowl', () => {
+  for (const len of [600, 900, 2400]) {
+    const C = makeCourse(len);
+    for (let s = 0; s < C.FIN; s += 5) assert.ok(C.base(s + 5) <= C.base(s) + 1e-6, `length ${len}: the profile climbs at ${s}`);
+    for (let s = 20; s < C.FIN - 40; s += 40) assert.ok(C.g(C.c(s + 40), s + 40) < C.g(C.c(s), s), `length ${len}: the creek does not drop from ${s} to ${s + 40}`);
+  }
+});
+test('LIQUID: the creek winds inside the valley walls and runs into the bowl', () => {
+  const C = makeCourse(2400);
+  for (let s = 0; s < C.FIN; s += 3) assert.ok(Math.abs(C.c(s)) + LQ_GW < LQ_WALL, `the creek hits the wall at ${s}`);
+  assert.ok(Math.abs(C.c(C.FIN)) < 3, 'the creek ends in the middle, at the bowl');
+  assert.ok(C.surf(C.c(C.secs[2].s0 + 30), C.secs[2].s0 + 30) === 7, 'the middle of the creek is water');
+});
+test('LIQUID: a cliff is sheer on the ridges and rapids (or a waterfall) in the creek', () => {
+  const C = makeCourse(2400);
+  for (const cl of C.cliffs) {
+    let x = 30; while (Math.abs(x - C.c(cl.s)) < LQ_GW + 8) x -= 12;
+    const ridge = C.h(x, cl.s - 0.5) - C.h(x, cl.s + 0.5), creek = C.h(C.c(cl.s), cl.s - 0.5) - C.h(C.c(cl.s), cl.s + 0.5);
+    assert.ok(ridge > cl.d * 0.85, `the ${cl.name} at ${cl.s.toFixed(0)} is not sheer on the ridge (${ridge.toFixed(1)} of ${cl.d})`);
+    assert.ok(creek < cl.d * 0.5, `the ${cl.name} at ${cl.s.toFixed(0)} is a wall in the creek too`);
+  }
+});
+test('LIQUID: a short test mountain has the same sections in the same order', () => {
+  const a = makeCourse(900).secs.map(s => s.id), b = makeCourse(2400).secs.map(s => s.id);
+  assert.deepEqual(a, b);
+  const C = makeCourse(2400); assert.ok(C.secs.every((s, i) => i === 0 || s.s0 > C.secs[i - 1].s0));
+});
