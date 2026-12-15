@@ -324,6 +324,32 @@ try {
   ok('After three tests the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 120000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Every failed test is a sip', r.reduce((a, x) => a + x[0], 0) >= 7 && r.every(x => x[1] === (x[0] === 0 ? 2 : 0)), JSON.stringify(r)); }
   ok('The bodycam filter is gone afterwards', (await tv$(() => document.getElementById('cv').style.filter)) === '');
+
+  // ================= PALLBEARERS =================
+  await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
+  await play('pallbearers');
+  ok('PALLBEARERS starts: seven pallbearers lift the coffin, physics loaded', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'pallbearers' && AE.game.F.length === 7 && AE.game.phase === 'climb' && AE.game.ready, null, 20000));
+  ok('Every phone gets a stick and DIG IN', (await Promise.all(phones.map(p => waitFor(p, () => /DIG IN/.test(document.querySelector('.bigb')?.textContent || ''))))).every(Boolean));
+  { const za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, lat0 = await tv$(() => AE.game.lat);
+    await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 45, ay - 45, { steps: 4 });
+    ok('Pushing the stick up makes the crew climb harder', await waitFor(tv, () => AE.game.push > 0.05 || AE.game.phase !== 'climb', null, 6000));
+    ok('Leaning right steers the coffin right', await waitFor(tv, l => AE.game.lat > l + 0.15 || AE.game.phase !== 'climb', lat0, 8000), JSON.stringify(await tv$(() => [AE.game.lat, AE.game.phase])));
+    await phones[1].mouse.up(); }
+  { const sv = await tv$(() => AE.game.F[2].saves); await tv$(() => AE.game.slip(2)); await tapB(phones[2], 0, 41);
+    ok('A slip buzzes the phone, and DIG IN in time saves it', await waitFor(tv, n => AE.game.F[2].saves > n || AE.game.phase !== 'climb', sv, 5000)); }
+  { const sl = await tv$(() => AE.game.F[3].slips); await tv$(() => { const f = AE.game.F[3]; f.plant = 0; f.fallT = 0; f.slipT = 0; AE.game.slip(3); });
+    ok('Missing DIG IN is a slip (a sip), and the coffin tips', await waitFor(tv, n => AE.game.F[3].slips > n || AE.game.phase !== 'climb', sl, 5000)); }
+  { const z0 = await tv$(() => { const k = AE.game.rock(AE.game.lat, AE.game.s + 8, 0.6); return k ? k.body.translation().z : null; });
+    ok('Rocks roll down the mountain (Rapier)', z0 !== null && await waitFor(tv, z => AE.game.rocks.some(k => k.body.translation().z > z + 1.5) || AE.game.F.some(f => f.hits > 0), z0, 6000), z0); }
+  await tv.screenshot({ path: 'tests/out/tv-pallbearers.png' });
+  ok('PALLBEARERS draws in under 200 draw calls', (await draws()) < 200, await draws());
+  { const z0 = await tv$(() => { if (AE.game.phase === 'climb') AE.game.tilt = 1.2; return AE.game.coffinZ(); });
+    ok('Tipping the GRAMPA-O-METER drops him, and he slides back down', await waitFor(tv, z => AE.game.phase === 'drop' && AE.game.coffinZ() > z + 1, z0, 6000));
+    ok('...and the crew picks him up again', await waitFor(tv, () => AE.game.phase === 'climb' && AE.game.drops >= 1, null, 12000)); }
+  await tv$(() => { AE.game.s = AE.game.TOP - 0.2; });
+  ok('Reaching the grave opens the drinks card', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 30000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('A drop costs everyone a sip, plus a toast; the steadiest hands out 2', r.every(x => x[0] >= 2 && x[2]) && r.filter(x => x[1] === 2).length === 1, JSON.stringify(r)); }
+  ok('The black and white filter is gone afterwards', (await tv$(() => document.getElementById('cv').style.filter)) === '');
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
