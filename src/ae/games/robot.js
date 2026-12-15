@@ -1,0 +1,601 @@
+// ---------- BIG DUMB ROBOT: the whole crew pilots one giant robot through a toy town, from inside its head ----------
+// First person out of the robot's eyes. The crew sit in a row at the console (the backs of their heads at the bottom of
+// the TV), and every phone runs ONE part of the robot: a leg, an arm, the head, the waist, the horn. The stick moves your
+// part, the button uses it. Three jobs of 90 seconds: make a sandwich, pet a dog, catch the bus.
+//
+// The arms are claw-machine arms: the stick slides your claw over the ground in front of the robot (it floats over
+// whatever is under it), the button drops it and grabs, and the next press lets go. The robot cannot fall over.
+// The sandwich bits are real tumbling bodies (Rapier, TV only); the dog, the bus and the cars are simple movers.
+// With fewer than 7 players, parts are doubled up (see ROLES); a part nobody holds runs on the autopilot, and a bot
+// seat runs its own part on the autopilot too.
+import * as THREE from 'three';
+import { createPhysics } from '../../kit/physics.js';
+import { P, Gp, bake } from '../chars.js';
+
+const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const WAIST = 2.7, SHOULDER = 1.25, SH_X = 1.6, EYE = 2.45, VMIN = 1.0, VMAX = 4.7, UMAX = 3.6, HAND_V = 4.4, WALK = 3.4, TURN = 1.35, R_BODY = 1.3;
+const G_ = { box: (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl: (a, b, h, s = 12) => new THREE.CylinderGeometry(a, b, h, s), sph: (r, w = 12, h = 9) => new THREE.SphereGeometry(r, w, h), cone: (r, h, s = 10) => new THREE.ConeGeometry(r, h, s), cap: (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10) };
+const LABEL = { lleg: 'LEFT LEG', rleg: 'RIGHT LEG', legs: 'LEGS', larm: 'LEFT ARM', rarm: 'RIGHT ARM', arms: 'ARMS', head: 'HEAD', waist: 'WAIST', horn: 'HORN' };
+const VERB = { lleg: 'STOMP', rleg: 'STOMP', legs: 'STOMP', larm: 'GRAB', rarm: 'GRAB', arms: 'GRAB', head: 'LASER', waist: 'DANCE', horn: 'HONK' };
+const HINT = { lleg: 'Push up: step', rleg: 'Push up: step', legs: 'Walk · turn', larm: 'Slide your claw', rarm: 'Slide your claw', arms: 'Slide the claws', head: 'Look around', waist: 'Twist · bend', horn: 'Pitch' };
+const SUB = { lleg: 'scare stuff', rleg: 'scare stuff', legs: 'scare stuff', larm: 'drop the claw', rarm: 'drop the claw', arms: 'drop the claws', head: 'eye beams', waist: 'bust a move', horn: 'beep beep' };
+// who runs what: [stick part, button part] for each player, by how many play
+const ROLES = {
+  1: [['legs', 'arms']],
+  2: [['legs', 'horn'], ['arms', 'arms']],
+  3: [['legs', 'horn'], ['larm', 'larm'], ['rarm', 'rarm']],
+  4: [['legs', 'horn'], ['larm', 'larm'], ['rarm', 'rarm'], ['head', 'head']],
+  5: [['legs', 'legs'], ['larm', 'larm'], ['rarm', 'rarm'], ['head', 'head'], ['waist', 'horn']],
+  6: [['legs', 'legs'], ['larm', 'larm'], ['rarm', 'rarm'], ['head', 'head'], ['waist', 'waist'], ['horn', 'horn']],
+  7: [['lleg', 'lleg'], ['rleg', 'rleg'], ['larm', 'larm'], ['rarm', 'rarm'], ['head', 'head'], ['waist', 'waist'], ['horn', 'horn']],
+};
+const JOBS = [
+  { id: 'sandwich', name: 'MAKE A SANDWICH', say: 'Both slices of bread and three of anything on the plate.', win: 'SANDWICH MADE', start: [0, 5, 0], area: [-17, 17, -17, 13] },
+  { id: 'dog', name: 'PET A DOG', say: 'Slide an open claw over the good boy. Gently. HONK and he comes running.', win: 'GOOD BOY', start: [60, 9, 0], area: [46, 74, -14, 13] },
+  { id: 'bus', name: 'CATCH THE BUS', say: 'Get to the stop and grab the bus with a claw. It will not wait long.', win: 'BUS CAUGHT', start: [-6, -45, 0], area: [-34, 34, -65, -38] },
+];
+const ROAD = -60, NEAR = -57.8, FAR = -62.2, STOP_X = 8, BUS_L = 7.2;
+const ALERTS = { crush: ['CRUNCH. Was that a car?', 'Insurance will not cover this', 'Parking ticket: paid', 'One less Prius'], slap: ['THE DOG HAS SEEN TOO MUCH', 'Unhand that dog', 'That is not petting'], miss: ['The claw is a lie', 'Nothing there, genius', 'Grabbed: air'], plate: ['On the plate!', 'Order up', 'Gourmet'], honk: ['HOOONK', 'beep beep', 'Robot rage'] };
+
+export default {
+  id: 'robot', title: 'BIG DUMB ROBOT', color: '#FFC93C', phoneBg: '#12171F', music: 'robot', musicVol: 0.38,
+  tagline: 'One robot. Seven pilots. Zero brains.',
+  tags: ['Co-op', 'One body', '3 jobs'],
+  story: 'You built a giant robot to do your chores, and none of you read the manual. Everyone runs one part. The legs walk, the arms grab, the head looks, the waist bends, the horn honks. Three jobs before lunch: make a sandwich, pet a dog, catch the bus.',
+  how: ['Your phone runs ONE part of the robot. The TV says which.', 'ARMS: slide your claw, press to drop it and grab, press again to let go.', 'LEGS walk the whole robot. The HEAD is the camera: look where the arms are working.', 'Three jobs, 90 seconds each. Fail one and everyone drinks.'],
+  phone: 'Stick: move your part.\nButton: use it (grab, stomp, laser, dance, honk).',
+  drinks: 'Every failed job: everyone drinks 1. Finish all three and the weakest part drinks 2, alone.',
+  wins: 'Finish all three jobs.',
+
+  create(ctx) {
+    const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), JOBT = Math.max(8, ctx.opt('jobt', 90)), rich = !ctx.test;
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd8ff); scene.fog = new THREE.Fog(0x9fd8ff, 34, 75);
+    const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 120); camera.rotation.order = 'YXZ'; scene.add(camera);
+    scene.add(new THREE.HemisphereLight(0xe8f6ff, 0x5a7a4a, 1.25));
+    const sun = new THREE.DirectionalLight(0xfff2d8, 2.1); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
+    Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
+    const own = [], keep = o => { own.push(o); return o; }; let dead = false;
+    const metal = c => keep(new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.35 }));
+
+    // ================= the toy town (one baked mesh) =================
+    const BLOCK = []; // boxes the robot cannot walk through: { x, z, hx, hz }
+    {
+      const town = new THREE.Group(), add = (...m) => m.forEach(x => town.add(x));
+      add(P(G_.box(240, 0.2, 240), 0x7cc36a, [0, -0.1, 0]));
+      // the park (job 1): paths and a picnic table with a big plate
+      add(P(G_.box(3, 0.03, 40), 0xe6d7b0, [0, 0.015, 0]), P(G_.box(40, 0.03, 3), 0xe6d7b0, [0, 0.015, 6]));
+      add(P(G_.box(4.2, 0.22, 2.6), 0xb7793f, [0, 1.3, -4]), ...[[-1.8, -1.1], [1.8, -1.1], [-1.8, 1.1], [1.8, 1.1]].map(([x, z]) => P(G_.box(0.25, 1.2, 0.25), 0x8a5a2b, [x, 0.6, -4 + z])));
+      add(P(G_.box(4.2, 0.15, 0.7), 0xb7793f, [0, 0.7, -5.9]), P(G_.box(4.2, 0.15, 0.7), 0xb7793f, [0, 0.7, -2.1]));
+      add(P(G_.cyl(1.35, 1.2, 0.1, 28), 0xf6f3ea, [0, 1.46, -4]), P(G_.cyl(1.1, 1.1, 0.02, 28), 0xe0ddd2, [0, 1.52, -4]));
+      BLOCK.push({ x: 0, z: -4, hx: 2.1, hz: 1.7 });
+      // the yard (job 2): a fence, a doghouse, a sandbox
+      for (const [x, z, w, d] of [[60, -13, 26, 0.2], [60, 13, 26, 0.2], [47, 0, 0.2, 26], [73, 0, 0.2, 26]]) { add(P(G_.box(w, 0.12, d), 0xf4f4f4, [x, 0.75, z]), P(G_.box(w, 0.12, d), 0xf4f4f4, [x, 0.35, z])); for (let i = -12; i <= 12; i += 2) add(P(G_.box(0.18, 1.0, 0.18), 0xffffff, w > 1 ? [x + i, 0.5, z] : [x, 0.5, z + i])); }
+      add(P(G_.box(26, 0.02, 26), 0x8fd16f, [60, 0.01, 0]), P(G_.box(2.6, 1.6, 2.2), 0xd2453a, [68, 0.8, -9]), P(G_.cone(2.1, 1.1, 4), 0x6b3a22, [68, 2.15, -9], { r: [0, PI / 4, 0] }), P(G_.box(1, 1, 0.1), 0x2a1a12, [68, 0.6, -7.86]));
+      add(P(G_.box(4, 0.3, 4), 0xc9a66b, [52, 0.15, 8]), P(G_.box(3.4, 0.1, 3.4), 0xf1dca0, [52, 0.32, 8]), P(G_.cyl(0.25, 0.25, 0.5), 0x3aa8ff, [53, 0.6, 8.5]), P(G_.cyl(0.6, 0.5, 0.15), 0xff5a5a, [66, 0.08, 6]));
+      BLOCK.push({ x: 68, z: -9, hx: 1.4, hz: 1.2 });
+      // the road (job 3): two lanes, a stop, houses across the street
+      add(P(G_.box(200, 0.04, 9), 0x4a4d55, [0, 0.02, ROAD]), P(G_.box(200, 0.06, 2.2), 0xc9c6bd, [0, 0.03, ROAD + 5.5]), P(G_.box(200, 0.06, 2.2), 0xc9c6bd, [0, 0.03, ROAD - 5.5]));
+      for (let x = -96; x < 100; x += 6) add(P(G_.box(2.6, 0.05, 0.25), 0xffd23a, [x, 0.05, ROAD]));
+      add(P(G_.box(7.4, 0.06, 2.8), 0xffd23a, [STOP_X, 0.05, NEAR]), P(G_.cyl(0.09, 0.09, 3.4), 0x8a8f99, [STOP_X + 4, 1.7, ROAD + 5.3]), P(G_.box(1.3, 1.0, 0.1), 0x2f8bff, [STOP_X + 4, 3.2, ROAD + 5.3]), P(G_.box(0.9, 0.35, 0.12), 0xffffff, [STOP_X + 4, 3.2, ROAD + 5.33]));
+      add(P(G_.box(4, 2.4, 0.1), 0x9fd8ff, [STOP_X - 1, 1.3, ROAD + 6.4]), P(G_.box(4.4, 0.15, 1.6), 0x3a3f48, [STOP_X - 1, 2.55, ROAD + 5.8]), P(G_.box(3, 0.15, 0.6), 0x8a5a2b, [STOP_X - 1, 0.55, ROAD + 6]));
+      // little houses all over: the robot is taller than every one of them
+      const HOUSE = [0xffb3a7, 0xffe08a, 0xa9e3ff, 0xc5f2a2, 0xe3c6ff, 0xfff4e0, 0xffc58a];
+      const house = (x, z, ry, k) => {
+        const w = 3.4 + (k % 3) * 0.6, d = 3, h = 2.2 + (k % 2) * 0.8, c = HOUSE[k % HOUSE.length], g = Gp(P(G_.box(w, h, d), c, [0, h / 2, 0]), P(G_.cone(Math.max(w, d) * 0.78, 1.6, 4), k % 2 ? 0xc0463a : 0x5a5f6a, [0, h + 0.8, 0], { r: [0, PI / 4, 0], s: [w / Math.max(w, d), 1, d / Math.max(w, d)] }), P(G_.box(0.8, 1.3, 0.08), 0x6b3a22, [0, 0.65, d / 2 + 0.02]));
+        for (const s of [-1, 1]) g.add(P(G_.box(0.7, 0.6, 0.08), 0x2a3a52, [s * w * 0.3, h * 0.62, d / 2 + 0.02]));
+        g.position.set(x, 0, z); g.rotation.y = ry; town.add(g);
+        const c2 = Math.abs(Math.cos(ry)), s2 = Math.abs(Math.sin(ry)); BLOCK.push({ x, z, hx: (w * c2 + d * s2) / 2 + 0.2, hz: (w * s2 + d * c2) / 2 + 0.2 });
+      };
+      let k = 0;
+      for (const x of [-15, -9, 9, 15]) house(x, -19, 0, k++);
+      for (const z of [-12, -4, 4]) { house(-21, z, PI / 2, k++); house(21, z, -PI / 2, k++); }
+      for (const x of [50, 58, 66, 74]) house(x, -19, 0, k++);
+      for (let x = -42; x <= 42; x += 7) { if (Math.abs(x - STOP_X) < 3) continue; house(x, -70, 0, k++); }
+      for (const x of [-26, -19, 22, 28]) house(x, -38, PI, k++);
+      // trees and bushes
+      const tree = (x, z, s = 1) => { add(P(G_.cyl(0.18 * s, 0.24 * s, 1.4 * s, 7), 0x7a4a2a, [x, 0.7 * s, z]), P(G_.sph(1.05 * s, 9, 7), k % 2 ? 0x3f9a4a : 0x58b04e, [x, 1.9 * s, z])); k++; };
+      for (const [x, z] of [[-12, 9], [12, 10], [-13, -10], [13, -11], [-7, -13], [8, 12], [49, -10], [71, 10], [-30, -50], [30, -48], [-20, -48], [16, -47]]) tree(x, z, 1 + (k % 3) * 0.15);
+      for (let x = -80; x <= 80; x += 11) if (Math.abs(x) > 34) tree(x, -50, 1.1);
+      bake(town, [], { shadows: true }); town.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); scene.add(town);
+      if (rich) for (const [f, x, z, s] of [['tree-large', -17, 14, 2.4], ['tree-large', 18, -15, 2.4], ['tree-small', 70, -12, 2.2]]) ctx.lib(`kenney-suburban/${f}.glb`).then(m => { if (dead) return; m.scale.setScalar(s); m.position.set(x, 0, z); scene.add(m); }).catch(() => { });
+    }
+
+    // ================= the robot =================
+    const R = { x: 0, z: 5, h: 0, w: 0, b: 0.15, hy: 0, hp: -0.55, ph: 0, sp: 0, turn: 0, shake: 0, dance: 0, bob: 0, steps: [0, 0], walked: 0 };
+    const rob = { torso: new THREE.Group(), hips: new THREE.Group() }; scene.add(rob.torso, rob.hips);
+    rob.torso.rotation.order = 'YXZ'; sun.shadow.camera.layers.enable(1);
+    rob.torso.add(bake(Gp(P(G_.box(3.2, 1.9, 1.8), 0xe8ecf2, [0, 1.05, 0.25]), P(G_.box(3.25, 0.35, 1.85), 0xffc93c, [0, 0.25, 0.25]), P(G_.box(1.2, 0.7, 0.08), 0x22303a, [0, 1.15, -0.67]), P(G_.sph(0.12), 0xff4a3d, [-0.3, 1.15, -0.73]), P(G_.sph(0.12), 0x57d26b, [0.05, 1.15, -0.73]), P(G_.sph(0.12), 0x3aa8ff, [0.4, 1.15, -0.73]), P(G_.box(0.7, 0.18, 0.08), 0xffc93c, [0, 1.8, -0.66])), [], { shadows: true }));
+    rob.hips.add(bake(Gp(P(G_.box(2.2, 0.8, 1.4), 0x9aa3ad, [0, 0, 0.2]), P(G_.box(2.3, 0.2, 1.45), 0x2c333b, [0, 0.45, 0.2])), [], { shadows: true }));
+    // two legs: thigh, shin and a big boot, posed every frame
+    const segMesh = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; scene.add(m); return m; };
+    for (const g of [rob.torso, rob.hips]) g.traverse(o => o.layers.set(1));
+    const legMat = metal(0xb9c2cc), bootMat = metal(0xffc93c), armMat = metal(0xd5dbe3);
+    const LEGS = [-1, 1].map(s => ({ s, thigh: segMesh(keep(G_.cyl(0.38, 0.32, 1, 10)), legMat), shin: segMesh(keep(G_.cyl(0.33, 0.42, 1, 10)), legMat), boot: segMesh(keep(G_.box(1.1, 0.6, 1.8)), bootMat), x: 0, z: 0, lift: 0, down: true }));
+    // two claw arms
+    const HANDS = [-1, 1].map((s, i) => {
+      const upper = segMesh(keep(G_.cyl(0.2, 0.17, 1, 10)), armMat), fore = segMesh(keep(G_.cyl(0.17, 0.15, 1, 10)), armMat), sh = segMesh(keep(G_.sph(0.34)), metal(0x9aa3ad)), el = segMesh(keep(G_.sph(0.24)), metal(0x9aa3ad));
+      const claw = new THREE.Group(); scene.add(claw);
+      const base = Gp(P(G_.cyl(0.45, 0.55, 0.4, 12), 0x5a636e, [0, 0.2, 0]), P(G_.cyl(0.56, 0.56, 0.12, 12), 0xffffff, [0, 0.05, 0])); claw.add(bake(base, [], { shadows: true })); claw.children[0].children.forEach(m => { m.castShadow = true; });
+      const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(0.56, 0.08, 6, 20)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff }))); ring.rotation.x = PI / 2; ring.position.y = 0.05; claw.add(ring);
+      const fingers = [0, 1, 2].map(j => { const f = new THREE.Group(), hinge = new THREE.Group(); f.rotation.y = j * PI * 2 / 3; hinge.position.set(0, 0, 0.42); const m = new THREE.Mesh(keep(G_.box(0.16, 0.85, 0.22)), metal(0x6b7480)); m.position.set(0, -0.42, 0); hinge.add(m); f.add(hinge); claw.add(f); m.castShadow = true; return hinge; });
+      sh.layers.set(1);
+      return { s, i, u: s * 1.4, v: 2.6, x: 0, y: 2.5, z: 0, vx: 0, vz: 0, vy: 0, speed: 0, hold: null, drop: 0, grip: 0, upper, fore, sh, el, claw, ring, fingers, body: null, by: -1, pet: 0 };
+    });
+    const v3 = new THREE.Vector3(), q4 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+    function between(m, a, b, len) { v3.subVectors(b, a); const d = v3.length(); m.position.copy(a).addScaledVector(v3, 0.5); m.scale.set(1, d, 1); m.quaternion.setFromUnitVectors(UP, v3.normalize()); return d; }
+    function ik(a, t, l1, l2, pole, out) { // knee or elbow between a and t, bent toward pole
+      const d = Math.min(a.distanceTo(t), l1 + l2 - 0.001), dir = v3.subVectors(t, a).normalize(), x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), hgt = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+      const side = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize(); return out.copy(a).addScaledVector(dir, x).addScaledVector(side, hgt);
+    }
+    // frames: the hips face R.h, the torso faces R.h + R.w; forward is -z
+    const fw = a => [-Math.sin(a), -Math.cos(a)], rt = a => [Math.cos(a), -Math.sin(a)];
+    const waistPos = new THREE.Vector3(), eye = new THREE.Vector3();
+    function shoulder(s, out) { const a = R.h + R.w, [fx, fz] = fw(a), [rx, rz] = rt(a), up = Math.cos(R.b) * SHOULDER, fo = Math.sin(R.b) * SHOULDER; return out.set(R.x + rx * s * SH_X + fx * fo, WAIST + R.bob + up, R.z + rz * s * SH_X + fz * fo); }
+    const reach = () => R.b * 2.0;
+    function handXZ(h) { const a = R.h + R.w, [fx, fz] = fw(a), [rx, rz] = rt(a), v = h.v + reach(); return [R.x + rx * h.u + fx * v, R.z + rz * h.u + fz * v]; }
+    function toPlane(x, z) { const a = R.h + R.w, [fx, fz] = fw(a), [rx, rz] = rt(a), dx = x - R.x, dz = z - R.z; return [dx * rx + dz * rz, dx * fx + dz * fz - reach()]; }
+    function local(x, z) { const [fx, fz] = fw(R.h), [rx, rz] = rt(R.h), dx = x - R.x, dz = z - R.z; return [dx * rx + dz * rz, dx * fx + dz * fz]; }
+
+    // ================= the crew at the console (backs of their heads, bottom of the screen) =================
+    const roles = (ROLES[Math.min(7, n)] || ROLES[7]).map(([s, b]) => ({ s, b }));
+    const order = players.map((_, i) => i).sort(() => Math.random() - 0.5);
+    const C = players.map((seat, k) => {
+      const role = roles[order.indexOf(k)], ch = ctx.makeChar(seat.spec, { shadows: false });
+      return { seat, role, ch, i: k, score: 0, stat: {}, act: 0, lamp: 0, name: role.s === role.b ? LABEL[role.s] : `${LABEL[role.s]} + ${LABEL[role.b]}` };
+    });
+    const seatsInOrder = order.map(k => C[k]); // console order = role order
+    const cs = new THREE.Scene(), cc = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 10), cockpit = new THREE.Group(); cs.add(cockpit);
+    cs.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6)); { const d = new THREE.DirectionalLight(0xfff2d8, 1.6); d.position.set(1, 2, 2); cs.add(d); }
+    scene.onAfterRender = r => { const ac = r.autoClear, ar = r.info.autoReset; r.autoClear = false; r.info.autoReset = false; r.clearDepth(); r.render(cs, cc); r.autoClear = ac; r.info.autoReset = ar; };
+    const desk = bake(Gp(P(G_.box(6, 0.6, 0.3), 0x2c333b, [0, -0.3, 0]), P(G_.box(6, 0.05, 0.32), 0xffc93c, [0, 0.0, 0])), [], { shadows: false });
+    cockpit.add(desk);
+    for (const c of C) { c.ch.root.rotation.y = PI; c.ch.root.scale.setScalar(n > 5 ? 0.46 : 0.52); c.ch.st.move = 'drive'; cockpit.add(c.ch.root); }
+    function layoutCockpit() {
+      cc.aspect = camera.aspect = innerWidth / innerHeight; cc.updateProjectionMatrix(); const d = 1.6, hh = Math.tan(camera.fov * PI / 360) * d, hw = hh * camera.aspect;
+      const dd = 2.2, dh = Math.tan(camera.fov * PI / 360) * dd; desk.position.set(0, -dh * 0.8, -dd); desk.scale.set(dh * camera.aspect * 2.2 / 6, 1, 1);
+      seatsInOrder.forEach((c, i) => { const x = ((i + 0.5) / n * 0.84 - 0.42) * 2 * hw; c.ch.root.position.set(x, -hh * 0.62 - 0.7 * c.ch.root.scale.y / 0.5, -d); });
+    }
+    layoutCockpit();
+
+    // ================= HUD =================
+    hud.insertAdjacentHTML('beforeend', `<div class="visor"><i></i><i></i><i></i><i></i></div><div class="job"><b class="n"></b><span class="t"></span><div class="goal"></div></div><div class="clock">1:30</div><div class="arrow"><b>➜</b><span></span></div><div class="ticker"></div><div class="crew">${seatsInOrder.map(c => `<div class="slot" style="--mine:${ctx.color(c.seat)}"><i class="lamp"></i><b>${c.name}</b><span>${esc(c.seat.name)}</span></div>`).join('')}</div><div class="card"></div>`);
+    const el = { n: hud.querySelector('.job .n'), t: hud.querySelector('.job .t'), goal: hud.querySelector('.job .goal'), clock: hud.querySelector('.clock'), arrow: hud.querySelector('.arrow'), tick: hud.querySelector('.ticker'), card: hud.querySelector('.card'), slots: [...hud.querySelectorAll('.crew .slot')] };
+    let tickT = 0; const alert = (k, txt) => { const a = ALERTS[k]; el.tick.textContent = txt || a[Math.floor(Math.random() * a.length)]; el.tick.classList.add('on'); tickT = 2.2; };
+    const card = (html, cls = '') => { el.card.className = 'card on ' + cls; el.card.innerHTML = html; };
+    const snd = (name, vol = 0.8, rate = 1) => ctx.sfx(ctx.hasSound(name) ? name : 'thud', vol, rate * (0.92 + Math.random() * 0.16));
+    if (rich) for (const [nm, f] of [['r-step', 'kenney-impact/impactMetal_heavy_001.ogg'], ['r-stomp', 'kenney-scifi/lowFrequency_explosion_000.ogg'], ['r-crunch', 'kenney-scifi/explosionCrunch_002.ogg'], ['r-grab', 'kenney-impact/impactMetal_light_002.ogg'], ['r-laser', 'kenney-scifi/forceField_000.ogg'], ['r-servo', 'kenney-scifi/computerNoise_001.ogg'], ['r-win', 'kenney-jingles/jingles_SAX07.ogg'], ['r-fail', 'kenney-jingles/jingles_SAX10.ogg'], ['r-plop', 'kenney-impact/impactSoft_medium_001.ogg']]) ctx.sound(nm, f);
+
+    // ================= loose things: sandwich bits (Rapier), the dog, the bus, the cars =================
+    let ph = null; const items = [];
+    const ITEMS = [
+      { name: 'BREAD', bread: 1, box: [1.6, 0.32, 1.6], make: () => Gp(P(G_.box(1.6, 0.32, 1.6), 0xf3d9a4, [0, 0, 0]), P(G_.box(1.66, 0.26, 1.66), 0xc58a3e, [0, 0, 0]), P(G_.box(1.5, 0.34, 1.5), 0xf6e2b8, [0, 0, 0])) },
+      { name: 'BREAD', bread: 1, box: [1.6, 0.32, 1.6], make: () => Gp(P(G_.box(1.6, 0.32, 1.6), 0xf3d9a4, [0, 0, 0]), P(G_.box(1.66, 0.26, 1.66), 0xc58a3e, [0, 0, 0]), P(G_.box(1.5, 0.34, 1.5), 0xf6e2b8, [0, 0, 0])) },
+      { name: 'HAM', cyl: [0.8, 0.16], make: () => Gp(P(G_.cyl(0.8, 0.8, 0.16, 18), 0xf29aa6, [0, 0, 0]), P(G_.cyl(0.7, 0.7, 0.17, 18), 0xf7b6be, [0, 0, 0])) },
+      { name: 'CHEESE', box: [1.5, 0.14, 1.5], make: () => Gp(P(G_.box(1.5, 0.14, 1.5), 0xffd23a, [0, 0, 0]), P(G_.cyl(0.12, 0.12, 0.15, 8), 0xe8b020, [0.3, 0, 0.2]), P(G_.cyl(0.09, 0.09, 0.15, 8), 0xe8b020, [-0.35, 0, -0.3])) },
+      { name: 'LETTUCE', cyl: [0.85, 0.18], make: () => Gp(P(G_.cyl(0.85, 0.75, 0.18, 9), 0x7ed957, [0, 0, 0]), P(G_.cyl(0.55, 0.5, 0.19, 7), 0xb5f27a, [0.1, 0, 0])) },
+      { name: 'TOMATO', cyl: [0.6, 0.22], make: () => Gp(P(G_.cyl(0.6, 0.6, 0.22, 16), 0xe8382d, [0, 0, 0]), P(G_.cyl(0.42, 0.42, 0.23, 12), 0xff7a5a, [0, 0, 0])) },
+      { name: 'A SHOE', junk: 1, box: [1.2, 0.55, 0.55], make: () => Gp(P(G_.box(1.2, 0.3, 0.55), 0xf4f4f4, [0, -0.12, 0]), P(G_.box(0.6, 0.5, 0.5), 0x3aa8ff, [-0.28, 0.02, 0]), P(G_.box(0.5, 0.2, 0.5), 0x3aa8ff, [0.3, 0.02, 0])) },
+      { name: 'A DUCK', junk: 1, ball: 0.45, make: () => Gp(P(G_.sph(0.45), 0xffd23a, [0, 0, 0], { s: [1.15, 0.9, 1] }), P(G_.sph(0.28), 0xffd23a, [0.3, 0.38, 0]), P(G_.cone(0.1, 0.25, 6), 0xff8a1f, [0.6, 0.36, 0], { r: [0, 0, -PI / 2] })) },
+      { name: 'A CONE', junk: 1, box: [0.8, 1.1, 0.8], make: () => Gp(P(G_.cone(0.38, 1.0, 12), 0xff6a1f, [0, 0.05, 0]), P(G_.cyl(0.26, 0.3, 0.14, 12), 0xf4f4f4, [0, 0.05, 0]), P(G_.box(0.8, 0.1, 0.8), 0xff6a1f, [0, -0.5, 0])) },
+    ];
+    const SPOTS = [[-6, -7], [6, -8], [-7, -1], [7, 0], [-4, 2.5], [4.5, 3], [-9, -4], [9.5, -4], [0, -10.5]];
+    const hh = d => d.box ? d.box[1] / 2 : d.cyl ? d.cyl[1] / 2 : d.ball;
+    const rad = d => d.box ? Math.max(d.box[0], d.box[2]) / 2 : d.cyl ? d.cyl[0] : d.ball;
+    createPhysics({ gravity: -22 }).then(p => {
+      if (dead) return; ph = p; const RA = ph.RAPIER;
+      ph.staticBox({ size: [240, 1, 240], pos: [0, -0.5, 0] });
+      ph.staticBox({ size: [4.2, 1.4, 2.6], pos: [0, 0.7, -4] }); ph.staticBox({ size: [2.6, 0.1, 2.6], pos: [0, 1.46, -4], friction: 1.2 });
+      for (const [sx, sz, x, z] of [[2.9, 0.12, 0, -5.4], [2.9, 0.12, 0, -2.6], [0.12, 2.9, -1.4, -4], [0.12, 2.9, 1.4, -4]]) ph.staticBox({ size: [sx, 0.25, sz], pos: [x, 1.62, z] }); // the plate's lip (it keeps a stack on)
+      ITEMS.forEach((d, i) => {
+        const g = bake(d.make(), [], { shadows: true }); g.children.forEach(m => { m.castShadow = true; }); scene.add(g);
+        const body = ph.world.createRigidBody(RA.RigidBodyDesc.dynamic().setTranslation(SPOTS[i][0], 1, SPOTS[i][1]).setLinearDamping(0.25).setAngularDamping(0.8).setCcdEnabled(true));
+        const cd = d.box ? RA.ColliderDesc.cuboid(d.box[0] / 2, d.box[1] / 2, d.box[2] / 2) : d.cyl ? RA.ColliderDesc.cylinder(d.cyl[1] / 2, d.cyl[0]) : RA.ColliderDesc.ball(d.ball);
+        const col = ph.world.createCollider(cd.setMass(1).setFriction(1.0).setRestitution(0.05), body); ph.link(body, g);
+        items.push({ d, g, body, col, i, by: null, last: -1, on: false, home: SPOTS[i] });
+      });
+      for (const l of LEGS) { l.body = ph.world.createRigidBody(RA.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0.3, 0)); ph.world.createCollider(RA.ColliderDesc.cuboid(0.55, 0.3, 0.9), l.body); }
+    }).catch(e => console.warn('robot physics', e));
+
+    // the dog: a big golden goof
+    const dog = { x: 60, z: -3, y: 0, vy: 0, face: 0, st: 'wander', t: 0, tx: 60, tz: -3, sp: 0, pet: 0, by: null, petting: 0, yelp: 0 };
+    {
+      const body = Gp(P(G_.cap(0.55, 1.1), 0xe8b04a, [0, 1.0, 0], { r: [PI / 2, 0, 0] }), P(G_.sph(0.5), 0xe8b04a, [0, 1.55, 0.95]), P(G_.box(0.4, 0.3, 0.45), 0xf3d29a, [0, 1.42, 1.35]), P(G_.sph(0.1), 0x1a1a1a, [0, 1.55, 1.58]),
+        P(G_.sph(0.13), 0xffffff, [-0.2, 1.72, 1.3]), P(G_.sph(0.13), 0xffffff, [0.2, 1.72, 1.3]), P(G_.sph(0.07), 0x111111, [-0.2, 1.72, 1.42]), P(G_.sph(0.07), 0x111111, [0.2, 1.72, 1.42]),
+        P(G_.box(0.18, 0.55, 0.32), 0xb87a2a, [-0.48, 1.45, 0.85], { r: [0, 0, 0.3] }), P(G_.box(0.18, 0.55, 0.32), 0xb87a2a, [0.48, 1.45, 0.85], { r: [0, 0, -0.3] }), P(G_.box(0.3, 0.12, 0.25), 0xff6fa0, [0, 1.25, 1.42]),
+        P(G_.cyl(0.38, 0.38, 0.12, 14), 0xff3b30, [0, 1.25, 0.62], { r: [PI / 2.6, 0, 0] }), ...[[-0.3, 0.55], [0.3, 0.55], [-0.3, -0.55], [0.3, -0.55]].map(([x, z]) => P(G_.cyl(0.13, 0.15, 0.6, 7), 0xe8b04a, [x, 0.3, z])));
+      const tail = Gp(P(G_.cyl(0.08, 0.12, 0.8, 7), 0xe8b04a, [0, 0.4, 0])); tail.position.set(0, 1.1, -0.85); tail.rotation.x = -0.7; body.add(tail);
+      dog.g = bake(body, [tail], { shadows: true }); dog.tail = tail; dog.g.traverse(m => { if (m.isMesh) m.castShadow = true; }); scene.add(dog.g);
+      const heart = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: keep(heartTex()), transparent: true, depthWrite: false }))); heart.scale.set(0.9, 0.9, 1); heart.visible = false; scene.add(heart); dog.heart = heart;
+    }
+    // the bus, and toy cars (on the road and parked around town)
+    const bus = { x: -80, z: NEAR, v: 8, st: 'drive', t: 0, held: 0, slow: 0, stun: 0, brake: 0, laps: 0 };
+    bus.g = bake(Gp(P(G_.box(BUS_L, 2.3, 2.6), 0xff8a1f, [0, 1.55, 0]), P(G_.box(BUS_L + 0.04, 0.6, 2.64), 0xf4f4f4, [0, 1.0, 0]), P(G_.box(BUS_L - 1.4, 0.7, 2.66), 0x2a3a52, [-0.3, 2.1, 0]), P(G_.box(0.1, 1.0, 2.2), 0x2a3a52, [BUS_L / 2 + 0.01, 2.05, 0]),
+      P(G_.box(1.6, 0.4, 0.1), 0x111111, [BUS_L / 2 - 1.2, 2.55, 1.33]), P(G_.box(0.9, 1.6, 0.06), 0x3a4a62, [BUS_L / 2 - 1.2, 1.3, 1.31]), P(G_.box(BUS_L - 0.4, 0.15, 2.3), 0xffd23a, [0, 2.75, 0]),
+      ...[[-2.3, 1.3], [2.3, 1.3], [-2.3, -1.3], [2.3, -1.3]].map(([x, z]) => P(G_.cyl(0.5, 0.5, 0.4, 12), 0x1a1a1a, [x, 0.5, z], { r: [PI / 2, 0, 0] }))), [], { shadows: true });
+    bus.g.children.forEach(m => { m.castShadow = true; }); scene.add(bus.g);
+    const CAR_COL = [0x3aa8ff, 0xff4a3d, 0x57d26b, 0xb07cff, 0xffd23a, 0xf4f4f4];
+    const cars = [];
+    const makeCar = (col) => { const g = bake(Gp(P(G_.box(2.2, 0.6, 1.1), col, [0, 0.5, 0]), P(G_.box(1.2, 0.5, 1.0), col, [-0.1, 1.0, 0]), P(G_.box(1.0, 0.36, 1.04), 0x2a3a52, [-0.1, 1.02, 0]), ...[[-0.7, 0.55], [0.7, 0.55], [-0.7, -0.55], [0.7, -0.55]].map(([x, z]) => P(G_.cyl(0.25, 0.25, 0.2, 10), 0x1a1a1a, [x, 0.25, z], { r: [PI / 2, 0, 0] }))), [], { shadows: true }); g.children.forEach(m => { m.castShadow = true; }); scene.add(g); return g; };
+    for (const [x, z, ry, lane] of [[-8, 11, 0.2, 0], [10, -13, -0.4, 0], [-14, 1, 1.4, 0], [55, 11, 0, 0], [6, -46, 0.1, 0], [50, -60, 0, FAR], [10, -60, 0, FAR], [-30, -60, 0, FAR]]) {
+      const c = { g: makeCar(CAR_COL[cars.length % CAR_COL.length]), x, z: lane || z, ry: lane ? PI : ry, lane, v: lane ? 7 + cars.length % 3 : 0, crushed: 0, y: 0, vy: 0, by: null, fly: false }; cars.push(c);
+    }
+    // eye beams and scorch marks
+    const beamMat = keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const beams = [-1, 1].map(() => { const m = new THREE.Mesh(keep(G_.cyl(0.07, 0.07, 1, 6)), beamMat); m.visible = false; scene.add(m); return m; });
+    const scorchMat = keep(new THREE.MeshBasicMaterial({ color: 0x1a1410, transparent: true, opacity: 0.7, depthWrite: false }));
+    const scorch = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(keep(new THREE.CircleGeometry(0.6, 12)), scorchMat); m.rotation.x = -PI / 2; m.visible = false; scene.add(m); return m; }); let scorchI = 0, laserT = 0, laserCd = 0; const hit = new THREE.Vector3();
+
+    // ================= the jobs =================
+    let job = -1, phase = 'load', pt = 0, left = JOBT, T = 0; const done = [false, false, false];
+    const G = { scene, camera, done: false, results: [], headline: '', R, HANDS, LEGS, C, items, dog, bus, cars, roles, get phase() { return phase; }, get job() { return job; }, get left() { return left; }, get ready() { return !!ph && items.length > 0; }, get laserT() { return laserT; }, jobs: done };
+    const onPlate = it => { if (it.by) return false; const t = it.body.translation(), v = it.body.linvel(), there = Math.hypot(t.x, t.z + 4) < 1.5 && t.y > 1.4 && t.y < 6; return there && (it.on || Math.hypot(v.x, v.y, v.z) < 1.5); }; // once it has settled, a wobble does not knock it off
+    const goal = () => {
+      const J = JOBS[job]?.id;
+      if (J === 'sandwich') { const on = items.filter(it => it.on), br = on.filter(it => it.d.bread).length, fill = on.length - br; return { br, fill, on, ok: br >= 2 && fill >= 3 }; }
+      if (J === 'dog') return { ok: dog.pet >= 100 };
+      if (J === 'bus') return { ok: bus.held >= 0.8 };
+      return { ok: false };
+    };
+    function place(j) {
+      const J = JOBS[j]; R.x = J.start[0]; R.z = J.start[1]; R.h = J.start[2]; R.w = 0; R.b = 0.15; R.hy = 0; R.hp = -0.55; R.sp = 0;
+      for (const h of HANDS) { release(h, false); h.u = h.s * 1.4; h.v = 2.6; const [x, z] = handXZ(h); h.x = x; h.z = z; h.y = 2.6; }
+      for (const l of LEGS) { const [rx, rz] = rt(R.h); l.x = R.x + rx * l.s * 0.9; l.z = R.z + rz * l.s * 0.9; l.lift = 0; }
+      if (J.id === 'dog') Object.assign(dog, { x: 60, z: -3, y: 0, vy: 0, st: 'wander', t: 1, pet: 0, by: null });
+      if (J.id === 'bus') Object.assign(bus, { x: -48, v: 8, st: 'drive', t: 0, held: 0, slow: 0, stun: 0, stopped: false });
+    }
+    function brief(j) {
+      job = j; phase = 'brief'; pt = ctx.test ? 1 : 4; left = JOBT; place(j); const J = JOBS[j];
+      card(`<small>JOB ${j + 1} OF 3</small><h2>${J.name}</h2><p>${J.say}</p>`, 'brief'); el.n.textContent = `JOB ${j + 1}/3`; el.t.textContent = J.name; snd('r-servo', 0.6);
+      for (const c of C) ctx.status(c.seat, { msg: `${c.name} · ${J.name}` });
+    }
+    function finishJob(ok) {
+      done[job] = ok; phase = 'result'; pt = ctx.test ? 1.2 : 3.2; for (const h of HANDS) release(h, false);
+      card(ok ? `<h2>${JOBS[job].win}!</h2><p>Job ${job + 1} done.</p>` : `<h2>JOB FAILED</h2><p>${ctx.drinksOn ? 'Everybody drinks.' : 'Everybody loses.'}</p>`, ok ? 'win' : 'fail');
+      snd(ok ? 'r-win' : 'r-fail', 0.7); if (!ok) ctx.tone({ type: 'sawtooth', f0: 220, f1: 70, dur: 0.6, vol: 0.08 });
+      for (const c of C) ctx.vibrate(c.seat, ok ? 80 : 300);
+    }
+    G.skip = (ok = true) => { if (phase === 'job' || phase === 'brief') finishJob(ok); }; // tests
+
+    // ================= controls: every part's stick and button, from a phone or the autopilot =================
+    const covers = (p, q) => p === q || (p === 'legs' && (q === 'lleg' || q === 'rleg')) || (p === 'arms' && (q === 'larm' || q === 'rarm'));
+    const stickOf = q => C.find(c => !c.seat.bot && covers(c.role.s, q)), btnOf = q => C.find(c => !c.seat.bot && covers(c.role.b, q));
+    const has = (c, q) => covers(c.role.s, q) || covers(c.role.b, q) || covers(q, c.role.s) || covers(q, c.role.b);
+    const credit = (q, pts, stat) => { const c = C.find(c => has(c, q)); if (c) { c.score += pts; if (stat) c.stat[stat] = (c.stat[stat] || 0) + 1; } };
+    const lampOn = q => { for (const c of C) if (has(c, q)) c.lamp = 0.35; };
+    function screens() {
+      for (const c of C) {
+        const holding = (c.role.b === 'larm' && HANDS[0].hold) || (c.role.b === 'rarm' && HANDS[1].hold) || (c.role.b === 'arms' && (HANDS[0].hold || HANDS[1].hold));
+        const key = c.name + (holding ? 1 : 0); if (c._scr === key) continue; c._scr = key;
+        ctx.screen(c.seat, { kind: 'stick', hint: HINT[c.role.s], buttons: [{ label: holding ? 'LET GO' : VERB[c.role.b], sub: c.role.s === c.role.b ? SUB[c.role.b] : `${LABEL[c.role.b]}: ${SUB[c.role.b]}` }] });
+      }
+    }
+    let honkCd = 0, autoHonk = 0;
+    function autopilot(dt) { // what a sensible part would do right now (for empty parts and bots)
+      const A = { vl: 0, vr: 0, hand: [{ x: 0, y: 0, p: false }, { x: 0, y: 0, p: false }], head: { x: 0, y: 0 }, waist: { x: R.w * 2, y: 0 }, horn: { y: 0, p: false }, stomp: false, laser: false, dance: false };
+      if (phase !== 'job' && phase !== 'brief') return A;
+      const J = JOBS[job].id; let fx = R.x, fz = R.z - 3, want = 2.9; const tgt = [null, null], rel = [false, false], grab = [false, false];
+      if (J === 'sandwich' && items.length) {
+        const need = items.filter(it => { const t = it.body.translation(); return !it.by && !it.d.junk && Math.hypot(t.x, t.z + 4) > 1.7; }), taken = new Set();
+        HANDS.forEach((h, i) => {
+          if (h.hold) { tgt[i] = [0 + h.s * 0.25, -4]; const [hx, hz] = handXZ(h); rel[i] = Math.hypot(hx - tgt[i][0], hz - tgt[i][1]) < 0.5; return; }
+          let best = null, bd = 99; for (const it of need) { if (taken.has(it)) continue; const t = it.body.translation(), [u, v] = toPlane(t.x, t.z); if (v < VMIN - 0.3 || v > VMAX + 0.3 || Math.abs(u) > UMAX || u * h.s < -1.2) continue; const d = Math.hypot(u - h.u, v - h.v); if (d < bd) { bd = d; best = it; } }
+          if (best) { taken.add(best); const t = best.body.translation(); tgt[i] = [t.x, t.z]; grab[i] = bd < 0.35; }
+        });
+        const holding = HANDS.find(h => h.hold);
+        if (holding) { fx = 0; fz = -4; want = 3.6; }
+        else { let best = null, bd = 99; for (const it of need) { const t = it.body.translation(), d = Math.hypot(t.x - R.x, t.z - R.z); if (d < bd) { bd = d; best = it; } } if (best) { const t = best.body.translation(); fx = t.x; fz = t.z; } }
+      } else if (J === 'dog') {
+        fx = dog.x; fz = dog.z; want = 3.2; HANDS.forEach((h, i) => { const [rx, rz] = rt(R.h + R.w); const k = Math.sin(T * 4 + i) * 0.6; tgt[i] = [dog.x + rx * (k + h.s * 0.3), dog.z + rz * (k + h.s * 0.3)]; if (h.hold) rel[i] = true; });
+        if (Math.hypot(dog.x - R.x, dog.z - R.z) > 8 && honkCd <= 0) A.horn.p = true;
+      } else if (J === 'bus') {
+        fx = STOP_X - 1; fz = ROAD; want = 5.2; if (bus.st !== 'gone' && Math.abs(bus.x - R.x) < 16) { fx = clamp(R.x, bus.x - 2, bus.x + 2); fz = bus.z; want = 3.3; }
+        if (bus.st !== 'gone') HANDS.forEach((h, i) => { const tx = clamp(handXZ(h)[0], bus.x - BUS_L / 2 + 0.8, bus.x + BUS_L / 2 - 0.8), [u, v] = toPlane(tx, bus.z); if (v < VMAX + 0.5 && Math.abs(u) < UMAX + 0.5) { tgt[i] = [tx, bus.z]; const [hx, hz] = handXZ(h); grab[i] = !h.hold && Math.hypot(hx - tx, hz - bus.z) < 0.9; } });
+        if (bus.st === 'drive' && bus.x < STOP_X - 6 && bus.x > STOP_X - 30 && honkCd <= 0) A.horn.p = true;
+      }
+      // legs: face the focus and stand `want` away from it
+      const [lx, ld] = local(fx, fz), ang = Math.atan2(lx, ld), d = Math.hypot(lx, ld), turn = clamp(ang * 2.2, -1, 1), fwd = clamp((d - want) * 0.7, -1, 1) * (Math.abs(ang) < 0.5 ? 1 : 0.15);
+      A.vl = clamp(fwd + turn * 0.6, -1, 1); A.vr = clamp(fwd - turn * 0.6, -1, 1);
+      // arms: slide toward the target, grab or let go when there
+      HANDS.forEach((h, i) => {
+        const t = tgt[i]; let tu = h.s * 1.4, tv = 2.6; if (t) { [tu, tv] = toPlane(t[0], t[1]); }
+        A.hand[i].x = clamp((tu - h.u) * 2.6, -1, 1); A.hand[i].y = clamp((tv - h.v) * 2.6, -1, 1); A.hand[i].p = (grab[i] && !h.hold && h.drop <= 0) || (rel[i] && !!h.hold);
+        if (tv > VMAX && t) A.waist.y = -1;
+      });
+      // head: look between the claws (or at the focus)
+      const mx = (HANDS[0].x + HANDS[1].x) / 2, mz = (HANDS[0].z + HANDS[1].z) / 2, my = (HANDS[0].y + HANDS[1].y) / 2 - 0.6;
+      const [la, lb] = (() => { const a = R.h + R.w, [ffx, ffz] = fw(a), [rrx, rrz] = rt(a), dx = mx - eye.x, dz = mz - eye.z; return [dx * rrx + dz * rrz, dx * ffx + dz * ffz]; })();
+      const yaw = Math.atan2(-la, Math.max(0.5, lb)), pit = Math.atan2(my - eye.y, Math.hypot(la, lb)) + R.b;
+      A.head.x = clamp(-(yaw - R.hy) * 2.5, -1, 1); A.head.y = clamp((pit - R.hp) * 2.5, -1, 1);
+      return A;
+    }
+    function inputs(dt) {
+      const A = autopilot(dt), I = { ...A, hand: A.hand.map(h => ({ ...h })), head: { ...A.head }, waist: { ...A.waist }, horn: { ...A.horn } }; let active = 0;
+      for (const c of C) {
+        if (c.seat.bot) { if ((c.role.s === 'head' || c.role.b === 'head') && JOBS[job]?.id === 'bus' && bus.x > R.x - 10 && bus.x < R.x + 10 && Math.random() < dt * 0.5) I.laser = true; continue; }
+        const k = ctx.ctl(c.seat), mv = Math.hypot(k.x, k.y) > 0.15, pr = k.pressed(0); if (mv) { c.act += dt; c.score += dt * 0.1; active++; } if (pr || mv) c.lamp = Math.max(c.lamp, pr ? 0.35 : 0.06);
+        c.ch.st.steer = k.x; c.ch.st.move = pr ? 'cheer' : 'drive';
+        const s = c.role.s, b = c.role.b;
+        if (s === 'legs') { I.vl = clamp(k.y + k.x * 0.65, -1, 1); I.vr = clamp(k.y - k.x * 0.65, -1, 1); }
+        else if (s === 'lleg') I.vl = clamp(k.y + k.x * 0.35, -1, 1); else if (s === 'rleg') I.vr = clamp(k.y - k.x * 0.35, -1, 1);
+        else if (s === 'larm' || s === 'arms') { I.hand[0].x = k.x; I.hand[0].y = k.y; if (s === 'arms') { I.hand[1].x = k.x; I.hand[1].y = k.y; } }
+        else if (s === 'rarm') { I.hand[1].x = k.x; I.hand[1].y = k.y; }
+        else if (s === 'head') { I.head.x = k.x; I.head.y = k.y; } else if (s === 'waist') { I.waist.x = k.x; I.waist.y = k.y; } else if (s === 'horn') I.horn.y = k.y;
+        if (b === 'larm' || b === 'rarm' || b === 'arms') { for (const i of b === 'arms' ? [0, 1] : [b === 'larm' ? 0 : 1]) I.hand[i].p = false; if (pr) { if (b === 'arms') { const any = HANDS.some(h => h.hold); I.hand[0].p = !!HANDS[0].hold === any; I.hand[1].p = !!HANDS[1].hold === any; } else I.hand[b === 'larm' ? 0 : 1].p = true; } }
+        else if (b === 'horn') I.horn.p = pr; else if (b === 'head') I.laser = pr; else if (b === 'waist') I.dance = pr; else if (b === 'legs' || b === 'lleg' || b === 'rleg') I.stomp = pr;
+      }
+      // a leg nobody plays when the other is played: it copies the played one, so one leg alone still walks
+      if (n === 7) { const lh = stickOf('lleg'), rh = stickOf('rleg'); if (lh && !rh) I.vr = I.vl; if (rh && !lh) I.vl = I.vr; }
+      return I;
+    }
+
+    // ================= what the parts do =================
+    function surface(x, z, skip) { // the height of whatever is under (x, z)
+      let y = 0; if (Math.abs(x) < 2.1 && Math.abs(z + 4) < 1.3) y = Math.hypot(x, z + 4) < 1.35 ? 1.52 : 1.41;
+      for (const it of items) { if (it === skip || it.by) continue; const t = it.body.translation(); if (Math.hypot(t.x - x, t.z - z) < rad(it.d) * 0.9) y = Math.max(y, t.y + hh(it.d)); }
+      if (dog.by == null && Math.hypot(dog.x - x, dog.z - z) < 1.1) y = Math.max(y, dog.y + 1.5);
+      if (bus.st !== 'gone' && Math.abs(x - bus.x) < BUS_L / 2 && Math.abs(z - bus.z) < 1.3) y = Math.max(y, 2.8);
+      for (const c of cars) if (c !== skip && !c.by && Math.hypot(c.x - x, c.z - z) < 1.1) y = Math.max(y, c.y + (c.crushed ? 0.5 : 1.25));
+      return y;
+    }
+    function grabAt(h) { // the claw has come down: take the nearest thing under it
+      let best = null, bd = 1.15;
+      for (const it of items) { if (it.by) continue; const t = it.body.translation(), d = Math.hypot(t.x - h.x, t.z - h.z); if (d < Math.max(bd, rad(it.d) * 0.8) && t.y < h.y + 0.5) { bd = d; best = { k: 'item', it }; } }
+      if (dog.by == null && Math.hypot(dog.x - h.x, dog.z - h.z) < 1.25) best = { k: 'dog' };
+      for (const c of cars) if (!c.by && Math.hypot(c.x - h.x, c.z - h.z) < 1.2) best = { k: 'car', c };
+      if (bus.st !== 'gone' && Math.abs(h.x - bus.x) < BUS_L / 2 + 0.6 && Math.abs(h.z - bus.z) < 1.9) best = { k: 'bus' };
+      return best;
+    }
+    function take(h, w) {
+      h.hold = w; snd('r-grab', 0.6); lampOn(h.i ? 'rarm' : 'larm');
+      if (w.k === 'item') { const it = w.it; it.by = h; it.last = h.i; it.on = false; it.body.setBodyType(ph.RAPIER.RigidBodyType.KinematicPositionBased, true); it.col.setSensor(true); credit(h.i ? 'rarm' : 'larm', it.d.junk ? 0.5 : 2, 'grabs'); if (it.d.junk && Math.random() < 0.6) alert('x', `Grabbed: ${it.d.name.toLowerCase()}. Bold choice.`); }
+      else if (w.k === 'dog') { dog.by = h; dog.st = 'held'; dog.pet = Math.max(0, dog.pet - 12); alert('slap'); ctx.tone({ type: 'square', f0: 900, f1: 1400, dur: 0.18, vol: 0.06 }); }
+      else if (w.k === 'car') { w.c.by = h; w.c.v = 0; alert('x', 'Free car!'); }
+      else if (w.k === 'bus') { credit(h.i ? 'rarm' : 'larm', 6, 'bus'); alert('x', 'HOLD THAT BUS'); }
+    }
+    function release(h, toss = true) {
+      const w = h.hold; if (!w) return; h.hold = null;
+      if (w.k === 'item') { const it = w.it; it.by = null; it.body.setBodyType(ph.RAPIER.RigidBodyType.Dynamic, true); it.col.setSensor(false); const k = toss ? 0.5 : 0; it.body.setLinvel({ x: clamp(h.vx * k, -5, 5), y: 0, z: clamp(h.vz * k, -5, 5) }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
+      else if (w.k === 'dog') { dog.by = null; dog.vy = 0; dog.st = 'drop'; }
+      else if (w.k === 'car') { const c = w.c; c.by = null; c.fly = true; c.vy = 1; c.vx = clamp(h.vx, -10, 10); c.vz = clamp(h.vz, -10, 10); }
+      if (toss) ctx.tone({ type: 'sine', f0: 600, f1: 300, dur: 0.12, vol: 0.05 });
+    }
+    function stomp() {
+      R.shake = 0.6; snd('r-stomp', 0.8); lampOn('legs'); let any = false;
+      for (const it of items) { if (it.by) continue; const t = it.body.translation(); if (Math.hypot(t.x - R.x, t.z - R.z) < 7) it.body.applyImpulse({ x: (Math.random() - 0.5) * 2, y: 6.5, z: (Math.random() - 0.5) * 2 }, true); }
+      if (JOBS[job]?.id === 'dog' && Math.hypot(dog.x - R.x, dog.z - R.z) < 10 && dog.by == null) { scare(2.6); any = true; }
+      if (JOBS[job]?.id === 'bus' && bus.st === 'drive' && Math.abs(bus.x - R.x) < 14) { bus.slow = 1.4; credit('legs', 1); }
+      for (const c of cars) if (!c.by && !c.crushed && Math.hypot(c.x - R.x, c.z - R.z) < 5) crush(c);
+      if (!any) credit('legs', 0.3);
+    }
+    function scare(t) { if (dog.st === 'held') return; dog.st = 'flee'; dog.t = t; dog.pet = Math.max(0, dog.pet - 8); dog.yelp = 0.6; ctx.tone({ type: 'square', f0: 1200, f1: 700, dur: 0.15, vol: 0.05 }); }
+    function honk(pitch) {
+      honkCd = 0.9; lampOn('horn'); const f = 330 * Math.pow(2, pitch * 0.8);
+      ctx.tone({ type: 'square', f0: f, f1: f * 0.98, dur: 0.45, vol: 0.09 }); ctx.tone({ type: 'sawtooth', f0: f * 1.26, f1: f * 1.24, dur: 0.45, vol: 0.05 }); alert('honk'); let good = false;
+      if (JOBS[job]?.id === 'dog' && dog.by == null && dog.st !== 'flee') { dog.st = 'come'; dog.t = 4; good = true; }
+      if (JOBS[job]?.id === 'bus' && bus.st === 'drive' && bus.x < STOP_X + 4 && bus.x > R.x - 40) { bus.slow = 2.2; good = true; alert('x', 'The driver heard you. Slowing down.'); }
+      credit('horn', good ? 3 : 0.3, good ? 'good honks' : 'honks');
+    }
+    function dance() { if (R.dance > 0) return; R.dance = 1.8; lampOn('waist'); snd('r-servo', 0.7); ctx.tone({ type: 'triangle', f0: 523, f1: 784, dur: 0.25, vol: 0.06 }); let good = false; if (JOBS[job]?.id === 'dog' && dog.by == null && Math.hypot(dog.x - R.x, dog.z - R.z) < 16) { dog.st = 'watch'; dog.t = 3.5; good = true; } if (JOBS[job]?.id === 'bus' && bus.st === 'drive') bus.slow = Math.max(bus.slow, 1); credit('waist', good ? 3 : 0.5, 'moves'); }
+    function laser() {
+      if (laserCd > 0) return; laserCd = 1.1; laserT = 0.3; lampOn('head'); snd('r-laser', 0.6); ctx.tone({ type: 'sawtooth', f0: 1600, f1: 200, dur: 0.3, vol: 0.05 });
+      camera.getWorldDirection(v3); const o = eye.clone(), dir = v3.clone(); let tmin = dir.y < -0.01 ? -o.y / dir.y : 60, what = 'ground';
+      const sphere = (cx, cy, cz, r) => { const ox = o.x - cx, oy = o.y - cy, oz = o.z - cz, b = ox * dir.x + oy * dir.y + oz * dir.z, c = ox * ox + oy * oy + oz * oz - r * r, d = b * b - c; if (d < 0) return -1; const t = -b - Math.sqrt(d); return t > 0 ? t : -1; };
+      for (const it of items) { if (it.by) continue; const p = it.body.translation(), t = sphere(p.x, p.y, p.z, rad(it.d) + 0.2); if (t > 0 && t < tmin) { tmin = t; what = it; } }
+      { const t = sphere(dog.x, dog.y + 1.1, dog.z, 1.1); if (t > 0 && t < tmin) { tmin = t; what = 'dog'; } }
+      if (bus.st !== 'gone') for (const dx of [-2.6, 0, 2.6]) { const t = sphere(bus.x + dx, 1.5, bus.z, 1.6); if (t > 0 && t < tmin) { tmin = t; what = 'bus'; } }
+      for (const c of cars) { const t = sphere(c.x, c.y + 0.6, c.z, 1.1); if (t > 0 && t < tmin) { tmin = t; what = c; } }
+      hit.copy(o).addScaledVector(dir, Math.min(tmin, 60));
+      if (what === 'dog') { scare(2.5); alert('x', 'Do NOT laser the dog'); }
+      else if (what === 'bus') { if (bus.st === 'drive') { bus.stun = 1.6; credit('head', 3, 'zaps'); alert('x', 'Tyres zapped! The bus stops.'); } }
+      else if (what && what.body) { what.body.applyImpulse({ x: dir.x * 4, y: 5, z: dir.z * 4 }, true); credit('head', 0.3); }
+      else if (what && what.g) crush(what);
+      else if (what === 'ground' && hit.y < 0.2) { const s = scorch[scorchI++ % scorch.length]; s.position.set(hit.x, 0.03 + scorchI * 0.001, hit.z); s.visible = true; credit('head', 0.1); }
+    }
+    function crush(c) { if (c.crushed) return; c.crushed = 6; c.v = 0; snd('r-crunch', 0.7); R.shake = Math.max(R.shake, 0.25); alert('crush'); credit('legs', 0.5, 'cars'); }
+
+    // ================= the frame =================
+    const sh = new THREE.Vector3(), el3 = new THREE.Vector3(), hand3 = new THREE.Vector3(), hip3 = new THREE.Vector3(), knee3 = new THREE.Vector3(), foot3 = new THREE.Vector3(), pole = new THREE.Vector3(), ft = new THREE.Vector3();
+    brief(0); phase = 'load';
+    G.update = dt => {
+      T += dt; if ((tickT -= dt) <= 0) el.tick.classList.remove('on');
+      if (phase === 'load') { if (G.ready) { brief(0); } else return; }
+      if (phase === 'brief') { if ((pt -= dt) <= 0) { phase = 'job'; el.card.className = 'card'; ctx.banner('GO!', '', 0.8); ctx.sfx('ding'); } }
+      else if (phase === 'job') { left -= dt; if (goal().ok) finishJob(true); else if (left <= 0) finishJob(false); }
+      else if (phase === 'result') { if ((pt -= dt) <= 0) { if (job < 2) brief(job + 1); else end(); } }
+      else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
+      const live = phase === 'job' || phase === 'brief';
+      honkCd -= dt; laserCd -= dt; R.dance = Math.max(0, R.dance - dt); R.shake = Math.max(0, R.shake - dt * 1.6);
+      screens();
+      const I = live ? inputs(dt) : null;
+
+      // legs and walking
+      if (I) {
+        const fwd = (I.vl + I.vr) / 2, turn = (I.vl - I.vr) / 1.2, sp = fwd * WALK;
+        R.sp = lerp(R.sp, sp, Math.min(1, dt * 5)); R.turn = lerp(R.turn, turn, Math.min(1, dt * 6)); R.h -= R.turn * TURN * dt;
+        const [fx, fz] = fw(R.h), ox = R.x, oz = R.z; R.x += fx * R.sp * dt; R.z += fz * R.sp * dt;
+        const A = JOBS[job].area; R.x = clamp(R.x, A[0], A[1]); R.z = clamp(R.z, A[2], A[3]);
+        for (const b of BLOCK) { const dx = R.x - b.x, dz = R.z - b.z, ox2 = b.hx + R_BODY - Math.abs(dx), oz2 = b.hz + R_BODY - Math.abs(dz); if (ox2 > 0 && oz2 > 0) { if (ox2 < oz2) R.x += Math.sign(dx || 1) * ox2; else R.z += Math.sign(dz || 1) * oz2; } }
+        const moved = Math.hypot(R.x - ox, R.z - oz); R.walked += moved; credit('legs', moved * 0.12);
+        if (I.stomp) stomp(); if (I.horn.p && honkCd <= 0) honk(I.horn.y); if (I.dance) dance(); if (I.laser) laser();
+        // waist and head
+        R.w = clamp(R.w - I.waist.x * 1.1 * dt, -1.2, 1.2); R.b = lerp(R.b, clamp(0.15 + Math.max(0, -I.waist.y) * 0.7 - Math.max(0, I.waist.y) * 0.3, -0.15, 0.85), Math.min(1, dt * 4));
+        R.hy = clamp(R.hy - I.head.x * 1.7 * dt, -1.15, 1.15); R.hp = clamp(R.hp + I.head.y * 1.3 * dt, -1.2, 0.35);
+        if (stickOf('waist') && Math.hypot(I.waist.x, I.waist.y) > 0.2) credit('waist', dt * 0.25);
+        if (stickOf('head') && Math.hypot(I.head.x, I.head.y) > 0.2) credit('head', dt * 0.25);
+        // claws
+        HANDS.forEach((h, i) => {
+          const c = I.hand[i]; h.u = clamp(h.u + c.x * HAND_V * dt, -UMAX, UMAX); h.v = clamp(h.v + c.y * HAND_V * dt, VMIN, VMAX);
+          if (c.p && h.drop <= 0) { if (h.hold) release(h); else { h.drop = 0.34; snd('r-servo', 0.25, 1.4); } }
+        });
+        if (HANDS[0].u > HANDS[1].u - 0.9) { const m = (HANDS[0].u + HANDS[1].u) / 2; HANDS[0].u = m - 0.45; HANDS[1].u = m + 0.45; }
+      } else { R.sp = lerp(R.sp, 0, Math.min(1, dt * 5)); R.turn = 0; }
+      R.ph += Math.abs(R.sp) * dt * 1.25 + Math.abs(R.turn) * dt * 2.2;
+      const swing = Math.sin(R.ph), moving = Math.abs(R.sp) > 0.15 || Math.abs(R.turn) > 0.15;
+      R.bob = moving ? -Math.abs(Math.cos(R.ph)) * 0.18 : 0;
+      if (R.dance > 0) { R.bob += Math.sin(T * 14) * 0.15; }
+      // feet: each boot plants and swings, and stamps when it lands
+      LEGS.forEach((l, k) => {
+        const s = k ? -1 : 1, lift = moving ? Math.max(0, Math.sin(R.ph + (k ? PI : 0))) * 0.75 : Math.max(0, l.lift - dt * 4), [fx, fz] = fw(R.h), [rx, rz] = rt(R.h);
+        const fo = moving ? Math.cos(R.ph + (k ? PI : 0)) * 0.9 * Math.sign(R.sp || 1) : 0, tx = R.x + rx * l.s * 0.9 + fx * fo, tz = R.z + rz * l.s * 0.9 + fz * fo;
+        if (lift > 0.05 || !moving) { l.x = lerp(l.x, tx, Math.min(1, dt * 12)); l.z = lerp(l.z, tz, Math.min(1, dt * 12)); }
+        if (l.lift > 0.15 && lift <= 0.05) { snd('r-step', 0.35, 0.8 + k * 0.1); R.shake = Math.max(R.shake, 0.12); for (const c of cars) if (!c.by && !c.crushed && Math.hypot(c.x - l.x, c.z - l.z) < 1.6) crush(c); }
+        l.lift = lift;
+        hip3.set(R.x + rx * l.s * 0.8, WAIST + R.bob - 0.2, R.z + rz * l.s * 0.8); foot3.set(l.x, 0.3 + lift, l.z);
+        pole.set(fx, 0.2, fz); ik(hip3, ft.set(l.x, 0.6 + lift, l.z), 1.25, 1.25, pole, knee3);
+        between(l.thigh, hip3, knee3); between(l.shin, knee3, ft); l.boot.position.copy(foot3); l.boot.rotation.set(0, R.h, 0);
+        if (l.body) l.body.setNextKinematicTranslation({ x: l.x, y: 0.3 + lift, z: l.z });
+      });
+      // torso, hips, head (the camera)
+      waistPos.set(R.x, WAIST + R.bob, R.z);
+      rob.hips.position.set(R.x, WAIST + R.bob - 0.1, R.z); rob.hips.rotation.y = R.h;
+      rob.torso.position.copy(waistPos); rob.torso.rotation.set(-R.b, R.h + R.w + (R.dance > 0 ? Math.sin(T * 10) * 0.25 : 0), R.dance > 0 ? Math.sin(T * 7) * 0.12 : 0);
+      { const a = R.h + R.w, [fx, fz] = fw(a); eye.set(R.x + fx * (Math.sin(R.b) * EYE + 0.35), WAIST + R.bob + Math.cos(R.b) * EYE, R.z + fz * (Math.sin(R.b) * EYE + 0.35)); }
+      const sk = R.shake * 0.25;
+      camera.position.set(eye.x + (Math.random() - 0.5) * sk, eye.y + (Math.random() - 0.5) * sk, eye.z + (Math.random() - 0.5) * sk);
+      camera.rotation.set(R.hp - R.b * 0.9 + (moving ? Math.sin(R.ph * 2) * 0.012 : 0), R.h + R.w + R.hy, (R.dance > 0 ? Math.sin(T * 7) * 0.12 : 0) + (moving ? Math.sin(R.ph) * 0.015 : 0));
+      // the claws: float over whatever is under them, drop to grab
+      HANDS.forEach((h, i) => {
+        const [x, z] = handXZ(h); if (R.dance > 0) h.u += Math.sin(T * 12 + i * PI) * dt * 3;
+        const skip = h.hold && h.hold.k === 'item' ? h.hold.it : h.hold && h.hold.k === 'car' ? h.hold.c : null, under = surface(x, z, skip);
+        let ty = under + (h.hold ? (h.hold.k === 'item' ? hh(h.hold.it.d) * 2 + 0.75 : h.hold.k === 'dog' ? 2.3 : h.hold.k === 'car' ? 1.6 : 0.2) : 0.85);
+        if (h.drop > 0) { const k = 1 - h.drop / 0.34; ty = k < 0.55 ? lerp(h.y, under + 0.25, k / 0.55) : ty; h.drop -= dt; if (k >= 0.5 && !h.grabbed) { h.grabbed = true; const w = grabAt(h); if (w) take(h, w); else { alert('miss'); ctx.tone({ type: 'triangle', f0: 200, f1: 120, dur: 0.1, vol: 0.05 }); } } if (h.drop <= 0) h.grabbed = false; }
+        if (h.hold && h.hold.k === 'bus') { ty = 2.9; if (bus.st === 'gone' || Math.abs(x - bus.x) > BUS_L / 2 + 1 || Math.abs(z - bus.z) > 2.2) { release(h, false); alert('x', 'Lost the bus!'); } }
+        const nx = x, nz = z, ny = h.drop > 0 ? ty : lerp(h.y, ty, Math.min(1, dt * 9));
+        h.vx = (nx - h.x) / Math.max(dt, 1e-3); h.vz = (nz - h.z) / Math.max(dt, 1e-3); h.speed = Math.hypot(h.vx, h.vz); h.x = nx; h.y = ny; h.z = nz;
+        if (h.hold && h.hold.k === 'item') { const it = h.hold.it; it.body.setNextKinematicTranslation({ x: h.x, y: h.y - 0.55 - hh(it.d), z: h.z }); it.body.setNextKinematicRotation({ x: 0, y: 0, z: 0, w: 1 }); }
+        if (h.hold && h.hold.k === 'car') { const c = h.hold.c; c.x = h.x; c.z = h.z; c.y = h.y - 1.5; }
+        // arm pose
+        shoulder(h.s, sh); hand3.set(h.x, h.y + 0.45, h.z); const a = R.h + R.w, [rx, rz] = rt(a);
+        pole.set(rx * h.s, 0.9, rz * h.s); ik(sh, hand3, 2.6, 2.6, pole, el3);
+        h.sh.position.copy(sh); h.el.position.copy(el3); between(h.upper, sh, el3); between(h.fore, el3, hand3);
+        h.claw.position.set(h.x, h.y, h.z); h.claw.rotation.y = a;
+        const shut = h.hold ? 1 : h.drop > 0 ? clamp((0.34 - h.drop) / 0.17, 0, 1) : 0; h.grip = lerp(h.grip, shut, Math.min(1, dt * 14));
+        for (const f of h.fingers) f.rotation.x = -0.55 + h.grip * 0.8;
+      });
+      // the claws' colours: whoever runs that arm
+      if (!G._rings) { G._rings = true; HANDS.forEach((h, i) => { const c = C.find(c => covers(c.role.s, i ? 'rarm' : 'larm')) || C.find(c => covers(c.role.b, i ? 'rarm' : 'larm')); h.ring.material.color.set(c ? ctx.color(c.seat) : '#ffffff'); }); }
+
+      // physics, then what is on the plate
+      if (ph) ph.step(dt);
+      for (const it of items) {
+        const was = it.on; it.on = onPlate(it);
+        if (it.on && !was && JOBS[job]?.id === 'sandwich' && phase === 'job') { snd('r-plop', 0.6); if (!it.said) { it.said = true; alert('plate'); if (it.last >= 0) credit(it.last ? 'rarm' : 'larm', 4, 'on the plate'); } }
+        const t = it.body.translation(); if (t.y < -3 || Math.abs(t.x) > 40 || t.z > 30 || t.z < -40) { it.body.setTranslation({ x: it.home[0], y: 2, z: it.home[1] }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
+      }
+      stepDog(dt); stepBus(dt); stepCars(dt);
+      // eye beams
+      if ((laserT -= dt) > 0) beams.forEach((m, i) => { const [rx, rz] = rt(R.h + R.w + R.hy); ft.set(eye.x + rx * (i ? 0.35 : -0.35), eye.y - 0.3, eye.z + rz * (i ? 0.35 : -0.35)); between(m, ft, hit); m.visible = true; m.scale.x = m.scale.z = 1 + laserT * 3; });
+      else beams.forEach(m => { m.visible = false; });
+      sun.position.set(R.x - 10, 26, R.z + 14); sun.target.position.set(R.x, 0, R.z - 5);
+      for (const c of C) { c.ch.update(T, dt); c.lamp = Math.max(0, c.lamp - dt); }
+      hudFrame(dt);
+    };
+
+    // ----- the dog -----
+    function stepDog(dt) {
+      const yard = JOBS[1].area, isJob = JOBS[job]?.id === 'dog', st = dog.st, near = Math.hypot(dog.x - R.x, dog.z - R.z);
+      let tx = dog.x, tz = dog.z, sp = 0; dog.t -= dt; dog.yelp -= dt;
+      if (st === 'held') { const h = dog.by; dog.x = h.x; dog.z = h.z; dog.y = h.y - 2.2; dog.pet = Math.max(0, dog.pet - dt * 6); }
+      else if (st === 'drop') { dog.vy -= 22 * dt; dog.y += dog.vy * dt; if (dog.y <= 0) { dog.y = 0; scare(2.5); } }
+      else {
+        dog.y = 0;
+        if (st === 'flee') { const m = near || 1; tx = dog.x + (dog.x - R.x) / m * 3; tz = dog.z + (dog.z - R.z) / m * 3; sp = 6; if (dog.t <= 0) dog.st = 'wander'; }
+        else if (st === 'come') { const [fx, fz] = fw(R.h); tx = R.x + fx * 3.4; tz = R.z + fz * 3.4; sp = 6.5; if (Math.hypot(tx - dog.x, tz - dog.z) < 0.8 || dog.t <= 0) { dog.st = 'sit'; dog.t = 2.5; } }
+        else if (st === 'watch' || st === 'sit') { tx = R.x; tz = R.z; sp = 0; if (dog.t <= 0) dog.st = 'wander'; }
+        else { if (dog.t <= 0 || Math.hypot(dog.tx - dog.x, dog.tz - dog.z) < 0.6) { dog.tx = lerp(yard[0] + 2, yard[1] - 2, Math.random()); dog.tz = lerp(yard[2] + 2, yard[3] - 2, Math.random()); dog.t = 2 + Math.random() * 3; dog.zoom = Math.random() < 0.25; } tx = dog.tx; tz = dog.tz; sp = dog.zoom ? 5.5 : 2.2; }
+        const dx = tx - dog.x, dz = tz - dog.z, d = Math.hypot(dx, dz);
+        if (d > 0.05) { const want = Math.atan2(dx, dz); let df = want - dog.face; df = Math.atan2(Math.sin(df), Math.cos(df)); dog.face += df * Math.min(1, dt * 8); }
+        if (sp > 0 && d > 0.3) { dog.x += Math.sin(dog.face) * sp * dt; dog.z += Math.cos(dog.face) * sp * dt; }
+        dog.sp = sp; dog.x = clamp(dog.x, yard[0] + 1, yard[1] - 1); dog.z = clamp(dog.z, yard[2] + 1, yard[3] - 1);
+        if (near < 1.8) { const m = near || 1; dog.x = R.x + (dog.x - R.x) / m * 1.8; dog.z = R.z + (dog.z - R.z) / m * 1.8; }
+        for (const l of LEGS) { const fd = Math.hypot(dog.x - l.x, dog.z - l.z); if (fd < 1.3) { const m = fd || 1; dog.x = l.x + (dog.x - l.x) / m * 1.3; dog.z = l.z + (dog.z - l.z) / m * 1.3; } }
+      }
+      // petting: an open claw over the dog, moving
+      dog.petting = 0;
+      if (isJob && phase === 'job' && dog.by == null && dog.y < 0.1) for (const h of HANDS) {
+        if (h.hold || h.drop > 0 || Math.hypot(h.x - dog.x, h.z - dog.z) > 1.35) continue;
+        const r = h.speed > 9 ? -20 : h.speed > 0.35 ? 14 : 5; dog.pet = clamp(dog.pet + r * dt, 0, 100); dog.petting = Math.max(dog.petting, r);
+        if (r > 0) credit(h.i ? 'rarm' : 'larm', dt * 1.2); else if (dog.yelp <= 0) { scare(1.5); alert('slap'); }
+        if (r > 0 && (dog.st === 'wander' || dog.st === 'come')) { dog.st = 'sit'; dog.t = 1.2; } else if (r > 0 && dog.st === 'sit') dog.t = Math.max(dog.t, 0.8);
+      }
+      if (isJob && phase === 'job' && dog.petting <= 0) dog.pet = Math.max(0, dog.pet - dt * 1.2);
+      const sit = dog.st === 'sit' || dog.st === 'watch', wag = dog.petting > 0 ? 26 : sit ? 12 : 7;
+      dog.g.position.set(dog.x, dog.y + (dog.sp > 0 ? Math.abs(Math.sin(T * (dog.sp > 4 ? 16 : 9))) * 0.18 : 0), dog.z); dog.g.rotation.set(sit ? -0.28 : 0, dog.face, dog.st === 'held' ? Math.sin(T * 18) * 0.4 : 0);
+      dog.tail.rotation.z = Math.sin(T * wag) * 0.7; dog.heart.visible = dog.petting > 0 || dog.st === 'watch'; dog.heart.position.set(dog.x, dog.y + 2.6 + Math.sin(T * 5) * 0.15, dog.z);
+    }
+    // ----- the bus: drives up the near lane, waits at the stop, leaves, comes round again -----
+    function stepBus(dt) {
+      bus.slow -= dt; bus.stun -= dt; bus.t -= dt; const isJob = JOBS[job]?.id === 'bus';
+      const holding = HANDS.some(h => h.hold && h.hold.k === 'bus');
+      if (holding && isJob && phase === 'job') bus.held += dt; else bus.held = Math.max(0, bus.held - dt * 0.5);
+      if (bus.st === 'gone') { if (bus.t <= 0) { bus.st = 'drive'; bus.x = -70; bus.v = 8; bus.stopped = false; } bus.g.visible = false; return; }
+      bus.g.visible = true;
+      let want = 8.5;
+      if (bus.st === 'stop') { want = 0; if (bus.t <= 0) bus.st = 'drive'; }
+      else if (!bus.stopped && bus.x < STOP_X) { want = Math.min(want, Math.max(0.6, (STOP_X - bus.x) * 1.1)); if (STOP_X - bus.x < 0.3) { bus.st = 'stop'; bus.t = 3.5; bus.stopped = true; want = 0; ctx.tone({ type: 'sine', f0: 700, f1: 500, dur: 0.2, vol: 0.04 }); } }
+      if (bus.slow > 0) want *= 0.35; if (bus.stun > 0 || holding) want = 0;
+      // somebody standing in the road: brake and lean on the horn
+      if (Math.abs(R.z - bus.z) < 2.4 && R.x > bus.x && R.x - bus.x < BUS_L / 2 + 3.5) { want = 0; if ((bus.brake -= dt) <= 0) { bus.brake = 1.4; ctx.tone({ type: 'square', f0: 392, f1: 392, dur: 0.3, vol: 0.05 }); } }
+      bus.v = lerp(bus.v, want, Math.min(1, dt * (want < bus.v ? 3.5 : 1.2))); bus.x += bus.v * dt;
+      if (bus.x > 70) { bus.st = 'gone'; bus.t = 4; bus.stopped = false; bus.laps++; if (isJob && phase === 'job') alert('x', 'Missed it. Next one soon.'); }
+      bus.g.position.set(bus.x, bus.v > 0.5 ? Math.sin(T * 9) * 0.03 : 0, bus.z);
+    }
+    function stepCars(dt) {
+      for (const c of cars) {
+        if (c.by) { /* rides in the claw */ }
+        else if (c.fly) { c.vy -= 22 * dt; c.x += c.vx * dt; c.z += c.vz * dt; c.y += c.vy * dt; if (c.y <= 0) { c.y = 0; c.fly = false; crush(c); } }
+        else if (c.crushed > 0) { c.crushed -= dt; if (c.crushed <= 0) { if (c.lane) { c.x = 75; c.z = c.lane; c.v = 7; } c.y = 0; } }
+        else if (c.lane) { if (Math.abs(R.z - c.z) < 2 && c.x > R.x && c.x - R.x < 2.6) crush(c); c.x -= c.v * dt; if (c.x < -75) c.x = 75; }
+        c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(0, c.ry, c.by ? Math.sin(T * 10) * 0.3 : 0); c.g.scale.set(1, c.crushed > 0 ? 0.3 : 1, c.crushed > 0 ? 1.15 : 1);
+      }
+    }
+
+    // ----- the dashboard -----
+    let lastGoal = '';
+    function hudFrame() {
+      const s = Math.max(0, Math.ceil(phase === 'job' ? left : JOBT)); el.clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; el.clock.classList.toggle('late', phase === 'job' && left < 15);
+      const J = JOBS[job]?.id; let g = '';
+      if (J === 'sandwich') { const q = goal(); g = `<span class="${q.br >= 2 ? 'ok' : ''}">BREAD ${Math.min(2, q.br)}/2</span><span class="${q.fill >= 3 ? 'ok' : ''}">FILLING ${Math.min(3, q.fill)}/3</span>${q.on.filter(it => it.d.junk).map(it => `<em>+ ${it.d.name}</em>`).join('')}`; }
+      else if (J === 'dog') g = `<span class="bar"><i style="transform:scaleX(${(dog.pet / 100).toFixed(3)})"></i></span><span>${dog.st === 'held' ? 'PUT HIM DOWN' : dog.petting > 0 ? 'GOOD BOY' : 'PETS'} ${Math.floor(dog.pet)}%</span>`;
+      else if (J === 'bus') g = bus.held > 0 ? `<span class="ok">HOLDING THE BUS</span>` : bus.st === 'gone' ? `<span>NEXT BUS ${Math.ceil(bus.t + 10)}s</span>` : bus.st === 'stop' ? `<span class="ok">BUS AT THE STOP!</span>` : `<span>BUS COMING</span>`;
+      if (g !== lastGoal) { el.goal.innerHTML = g; lastGoal = g; }
+      // the arrow to whatever the job is about, when it is off screen
+      let fx = null, fz = 0, fy = 1, lab = '';
+      if (J === 'sandwich') { fx = 0; fz = -4; fy = 1.5; lab = 'PLATE'; } else if (J === 'dog') { fx = dog.x; fz = dog.z; fy = 1; lab = 'DOG'; } else if (J === 'bus') { fx = bus.st === 'gone' ? STOP_X : bus.x; fz = bus.st === 'gone' ? ROAD + 5 : bus.z; fy = 1.5; lab = bus.st === 'gone' ? 'STOP' : 'BUS'; }
+      if (fx != null && (phase === 'job' || phase === 'brief')) {
+        v3.set(fx, fy, fz).project(camera); const behind = v3.z > 1, off = behind || Math.abs(v3.x) > 0.92 || v3.y > 0.9 || v3.y < -0.55;
+        el.arrow.classList.toggle('on', off);
+        if (off) { let ax = behind ? -v3.x : v3.x, ay = behind ? -v3.y : v3.y; const m = Math.max(Math.abs(ax) / 0.8, ay > 0 ? ay / 0.6 : -ay / 0.4, 0.001); ax /= m; ay /= m; el.arrow.style.left = ((ax * 0.5 + 0.5) * 100).toFixed(1) + '%'; el.arrow.style.top = ((0.5 - ay * 0.5) * 100).toFixed(1) + '%'; el.arrow.firstChild.style.transform = `rotate(${Math.atan2(-ay, ax)}rad)`; el.arrow.lastChild.textContent = lab; }
+      } else el.arrow.classList.remove('on');
+      seatsInOrder.forEach((c, i) => el.slots[i].classList.toggle('on', c.lamp > 0));
+    }
+    function end() {
+      phase = 'over'; pt = ctx.test ? 1.2 : 4; const fails = done.filter(x => !x).length, all = fails === 0;
+      const low = Math.min(...C.map(c => c.score)), weak = all && n > 1 ? C.find(c => c.score === low) : null;
+      card(all ? `<h2>ALL THREE JOBS DONE</h2><p>${weak ? `Weakest part: <b>${esc(weak.seat.name)}</b> (${weak.name})` : 'What a machine.'}</p>` : `<h2>${3 - fails} OF 3 JOBS</h2><p>${fails} failed job${fails === 1 ? '' : 's'}. ${ctx.drinksOn ? 'Everybody drinks ' + fails + '.' : ''}</p>`, all ? 'win' : 'fail');
+      G.results = C.map(c => { const top = Object.entries(c.stat).sort((a, b) => b[1] - a[1])[0]; return { id: c.seat.uid, take: fails + (c === weak ? 2 : 0), give: 0, win: all && c !== weak, note: `${c.name}${top ? ' · ' + top[1] + ' ' + top[0] : ''}` }; });
+      G.headline = all ? (weak ? `Three jobs done. ${weak.seat.name} was dead weight.` : 'Three jobs done. What a machine.') : fails === 3 ? 'Not one job. Big. Dumb. Robot.' : `${3 - fails} of 3 jobs. Close enough for a robot.`;
+      for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: all ? (c === weak ? 'You were the weak link' : 'Jobs done') : 'Robot broken', body: `You were the ${c.name}.` });
+    }
+    G.resize = () => layoutCockpit();
+    G.onQuality = (lv, Lq) => { sun.castShadow = Lq.sh; sun.shadow.mapSize.set(Lq.map, Lq.map); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } };
+    G.dispose = () => {
+      dead = true; for (const c of C) c.ch.dispose();
+      scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose();
+      if (ph) { try { ph.world.free(); } catch { } }
+    };
+    // test hooks: put a sandwich bit under a claw, or the claw over the plate
+    G.under = (hi, ii) => { const h = HANDS[hi], it = items[ii]; it.body.setTranslation({ x: h.x, y: 0.5, z: h.z }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); };
+    G.overPlate = hi => { const h = HANDS[hi], [x, z] = handXZ(h); R.x += 0 - x; R.z += -4 - z; for (const o of HANDS) { [o.x, o.z] = handXZ(o); } };
+    G.auto = () => autopilot(0);
+    G.handOf = q => HANDS[q === 'rarm' ? 1 : 0];
+    return G;
+  },
+};
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function heartTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#ff4f8b'; x.strokeStyle = '#0E1512'; x.lineWidth = 5;
+  x.beginPath(); x.moveTo(32, 54); x.bezierCurveTo(4, 34, 8, 8, 32, 20); x.bezierCurveTo(56, 8, 60, 34, 32, 54); x.fill(); x.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
