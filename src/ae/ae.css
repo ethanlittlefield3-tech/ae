@@ -383,3 +383,29 @@ body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 .hud-pallbearers .ae-banner { color: var(--pb-ink); left: 0; right: 0; top: 36%; transform: rotate(-3deg); animation: pb-pin .3s ease-out both; }
 @keyframes pb-pin { 0% { transform: scale(2.2) rotate(-14deg); opacity: 0; } 100% { transform: scale(1) rotate(-3deg); opacity: 1; } }
 body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
+/* ---------- STRUNG OUT: neon bar signs over a night city ---------- */
+.hud-strungout { --so-pink: #FF4FD8; --so-cyan: #5AD8FF; --so-ink: #FFE9FA; font-family: var(--font); }
+.hud-strungout .so-top { position: absolute; left: 2.6vw; right: 2.6vw; top: 2.6vh; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
+.hud-strungout .so-leg { padding: .35em .8em; font: 800 clamp(12px, 1.4vw, 22px)/1 var(--font); letter-spacing: .16em; color: var(--so-ink); border: 3px solid var(--so-cyan); border-radius: 10px; background: #0a0418cc; box-shadow: 0 0 14px var(--so-cyan), inset 0 0 10px #5ad8ff66; text-shadow: 0 0 8px var(--so-cyan); }
+.hud-strungout .so-leg b { color: var(--so-cyan); }
+.hud-strungout .so-clock { text-align: center; padding: .3em .8em .35em; border: 3px solid var(--so-pink); border-radius: 12px; background: #12061acc; color: var(--so-ink); box-shadow: 0 0 16px var(--so-pink), inset 0 0 12px #ff4fd866; text-shadow: 0 0 10px var(--so-pink); }
+.hud-strungout .so-clock small { display: block; font: 800 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .22em; opacity: .9; }
+.hud-strungout .so-clock b { display: block; font: 900 clamp(22px, 2.8vw, 46px)/1.05 var(--font); letter-spacing: .06em; }
+.hud-strungout .so-clock.call { border-color: #FFD23A; box-shadow: 0 0 22px #FFD23A, inset 0 0 12px #ffd23a88; animation: so-flick .6s steps(2) infinite; }
+.hud-strungout .so-clock.call b, .hud-strungout .so-clock.call small { color: #FFF3B0; text-shadow: 0 0 12px #FFD23A; }
+@keyframes so-flick { 50% { opacity: .72; } }
+.hud-strungout .so-track { position: absolute; left: 22vw; right: 22vw; top: 4.6vh; height: 6px; border-radius: 9px; background: #ffffff2a; box-shadow: 0 0 10px #ff4fd855; pointer-events: none; }
+.hud-strungout .so-track i { position: absolute; inset: 0; border-radius: 9px; background: repeating-linear-gradient(90deg, #ff4fd8aa 0 10px, transparent 10px 18px); }
+.hud-strungout .so-track span { position: absolute; top: 50%; width: clamp(12px, 1.1vw, 18px); aspect-ratio: 1; border-radius: 50%; background: var(--pc); border: 2px solid #12061A; transform: translate(-50%, -50%); box-shadow: 0 0 8px var(--pc); transition: left .15s linear; }
+.hud-strungout .so-track span.down { opacity: .35; }
+.hud-strungout .so-track span.fin { box-shadow: 0 0 14px #FFD23A; border-color: #FFD23A; }
+.hud-strungout .so-track em { position: absolute; right: -1.6em; top: 50%; transform: translateY(-50%); font-style: normal; font-size: clamp(16px, 1.6vw, 26px); filter: drop-shadow(0 0 6px #FFD23A); }
+.hud-strungout .so-board { position: absolute; right: 2.6vw; top: 17vh; display: flex; flex-direction: column; gap: .3em; pointer-events: none; }
+.hud-strungout .so-board div { display: flex; gap: .7em; justify-content: space-between; min-width: 8.5em; padding: .22em .6em; border-left: 4px solid var(--pc); background: #0a0418b8; color: var(--so-ink); font: 800 clamp(11px, 1.05vw, 17px)/1.1 var(--font); letter-spacing: .08em; }
+.hud-strungout .so-board div b { color: var(--pc); text-shadow: 0 0 8px var(--pc); }
+.hud-strungout .so-board div.fin span::after { content: " 🍺"; }
+.hud-strungout .so-say { position: absolute; left: 50%; bottom: 5vh; transform: translateX(-50%) rotate(-2deg); max-width: 80vw; padding: .25em .8em; font: 900 clamp(16px, 2.1vw, 34px)/1.1 var(--font); letter-spacing: .08em; color: #fff; text-shadow: 0 0 10px var(--so-pink), 0 0 22px var(--so-pink), 3px 3px 0 #12061A; opacity: 0; white-space: nowrap; pointer-events: none; }
+.hud-strungout .so-say.pop { opacity: 1; animation: so-pop .25s ease-out both; }
+@keyframes so-pop { 0% { transform: translateX(-50%) rotate(-2deg) scale(1.6); opacity: 0; } 100% { transform: translateX(-50%) rotate(-2deg) scale(1); opacity: 1; } }
+.hud-strungout .ae-banner { color: #FFE9FA; text-shadow: 0 0 14px #FF4FD8, 0 0 30px #FF4FD8, 4px 4px 0 #12061A; }
+body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
