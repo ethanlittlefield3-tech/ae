@@ -352,12 +352,14 @@ export default {
     const order = shuffle(E.filter(e => e.seat), Math.random);
     let phase = 'intro', phaseT = 2.2, round = 0, hunter = null, hiders = [], ammo = 0, fireCd = 0, scope = { x: 0, y: 9 }, t = 0, endDelay = 0, lastHaunt = null, roundShots = 0;
     const bot = { t: 0, tx: 0, ty: 9, fire: false };
+    // feel: the scope glides, kicks on a shot, the room shakes; the fire throws embers; the clock ticks near the end
+    const sv = { x: 0, y: 0 }, cam0 = { x: 0, y: 9 }; let kick = 0, shake = 0, emberT = 0, tickAt = -1;
 
     // ----- the HUD: blaze-orange tape and carved wood -----
     // the wall sits between a band at the top (round, what is going on, the clock, the hunter) and one at the bottom (the board),
     // so nothing on the HUD ever covers a place to hide
     hud.innerHTML = `<div class="ph-top"><div class="ph-round"><small>ROUND</small><b>1</b></div><div class="ph-note"></div><div class="ph-gun"><small>HUNTER</small><b></b><div class="ammo"></div></div></div>
-      <div class="ph-clock"><small>HIDE</small><b>0:30</b></div><div class="ph-mid"></div><div class="ph-board"></div><div class="ph-say"></div><div class="ph-flash"></div>`;
+      <div class="ph-clock"><small>HIDE</small><b>0:30</b></div><div class="ph-mid"></div><div class="ph-board"></div><div class="ph-say"></div><div class="ph-flash"></div><div class="ph-edge"></div>`;
     const el = { round: hud.querySelector('.ph-round b'), note: hud.querySelector('.ph-note'), clock: hud.querySelector('.ph-clock'), cs: hud.querySelector('.ph-clock small'), cb: hud.querySelector('.ph-clock b'), gun: hud.querySelector('.ph-gun'), gname: hud.querySelector('.ph-gun b'), ammo: hud.querySelector('.ph-gun .ammo'), mid: hud.querySelector('.ph-mid'), board: hud.querySelector('.ph-board'), say: hud.querySelector('.ph-say'), flash: hud.querySelector('.ph-flash') };
     const html = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
     let sayT = 0; const say = s => { el.say.textContent = s; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 2.6; };
@@ -403,7 +405,7 @@ export default {
       for (let i = 0; i < 40; i++) holes.setMatrixAt(i, Z); holes.instanceMatrix.needsUpdate = true; nHole = 0; chips.length = 0;
       hunter.hits = 0;
       const spread = shuffle(hiders, Math.random);
-      for (const e of E) { e.shot = false; e.locked = false; e.wob = 0; e.cd = 0; e.taunts = 0; e.fall = null; e.ch.root.visible = false; e.tag.visible = false; e.slot = -1; }
+      for (const e of E) { e.shot = false; e.locked = false; e.wob = 0; e.cd = 0; e.taunts = 0; e.fall = null; e.tilt = 0; e.sq = 0; e.aimed = 0; e.onMe = false; e.ch.root.visible = false; e.tag.visible = false; e.slot = -1; }
       hiders.forEach((e, j) => {
         e.slot = j; e.k = Math.floor(Math.random() * KINDS.length); const K = KINDS[e.k];
         const sx = -12 + 24 * (spread.indexOf(e) + 0.5) / hiders.length; e.x = sx; e.cy = K.sit ? FLOOR + 3.2 : 4.4; settle(e);
@@ -416,14 +418,14 @@ export default {
       screens(); sfx('ph-bell', 'ding', 0.7); ctx.banner(`${hunter.name} GETS THE RIFLE`, 'TURN AROUND. NO PEEKING.', 2.6);
     }
     function startTurn() {
-      phase = 'turn'; phaseT = TURN; for (const e of hiders) { e.locked = true; e.tag.visible = false; }
+      phase = 'turn'; phaseT = TURN; sv.x = sv.y = 0; for (const e of hiders) { e.locked = true; e.tag.visible = false; e.tilt = 0; }
       if (hunter.seat) ctx.vibrate(hunter.seat, 500); screens(); sfx('ph-bell', 'ding', 0.9); scopeOn(true);
       if (hunter.bot) { bot.t = 0.6; bot.tx = scope.x; bot.ty = scope.y; }
     }
     function endHunt() {
       phase = 'reveal'; phaseT = REVEAL; scopeOn(false);
       const left = hiders.filter(e => !e.shot);
-      for (const e of left) { e.pts += 4; e.ch.root.visible = true; e.ch.st.move = 'cheer'; e.ch.root.position.set(e.x, e.y - KINDS[e.k].h / 2, 3); e.pop = 0; e.tag.visible = true; e.tag.position.set(e.x, e.y - KINDS[e.k].h / 2 + e.ch.height * CH + 0.35, 7); }
+      for (const e of left) { e.pts += 4; e.ch.root.visible = true; e.ch.st.move = 'cheer'; e.ch.root.position.set(e.x, e.y - KINDS[e.k].h / 2, 3); e.pop = 0; e.ch.st.vy = 5.5; e.ch.st.y = 0.01; burst(e.x, e.y, KINDS[e.k], 8); e.tag.visible = true; e.tag.position.set(e.x, e.y - KINDS[e.k].h / 2 + e.ch.height * CH + 0.35, 7); }
       if (hiders.length && !left.length) { hunter.pts += 4; say(pickOf(SAY.clear(hunter.name))); }
       if (!hunter.hits && hiders.length) { hunter.blanks++; say(pickOf(SAY.none(hunter.name))); }
       ctx.banner(left.length ? `${left.length} SURVIVED` : 'WALL CLEARED', left.length ? left.map(e => e.name).join(' · ') : `${hunter.name} GOT EVERYONE`, 2.6);
@@ -441,21 +443,21 @@ export default {
     }
 
     // ----- the rifle -----
-    function aimPoint() { const sw = phase === 'hunt' ? 1 : 0; return { x: scope.x + Math.sin(t * 1.3) * 0.06 * sw, y: scope.y + Math.sin(t * 1.9 + 1) * 0.045 * sw }; }
+    function aimPoint() { const sw = phase === 'hunt' ? 1 : 0; return { x: scope.x + Math.sin(t * 1.3) * 0.06 * sw, y: scope.y + Math.sin(t * 1.9 + 1) * 0.045 * sw + kick * 0.9 }; }
     function under(px, py) {
       for (let j = hiders.length - 1; j >= 0; j--) { const e = hiders[j], K = KINDS[e.k]; if (!e.shot && Math.abs(px - e.x) < K.w / 2 * 0.92 && Math.abs(py - e.y) < K.h / 2 * 0.92) return { e }; }
       for (let j = D.length - 1; j >= 0; j--) { const d = D[j], K = KINDS[d.k]; if (!d.broken && Math.abs(px - d.x) < K.w / 2 * 0.92 && Math.abs(py - d.y) < K.h / 2 * 0.92) return { d }; }
       return null;
     }
-    function burst(x, y, K, nn = 16) { for (let i = 0; i < nn; i++) chips.push({ x: x + (Math.random() - 0.5) * K.w * 0.6, y: y + (Math.random() - 0.5) * K.h * 0.6, vx: (Math.random() - 0.5) * 9, vy: 3 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - 0.5) * 16, s: 0.08 + Math.random() * 0.14, c: pickOf(K.chip), life: 1.4 }); while (chips.length > 160) chips.shift(); }
+    function burst(x, y, K, nn = 16) { for (let i = 0; i < nn; i++) chips.push({ g: 22, x: x + (Math.random() - 0.5) * K.w * 0.6, y: y + (Math.random() - 0.5) * K.h * 0.6, vx: (Math.random() - 0.5) * 9, vy: 3 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - 0.5) * 16, s: 0.08 + Math.random() * 0.14, c: pickOf(K.chip), life: 1.4 }); while (chips.length > 160) chips.shift(); }
     function fire() {
       if (phase !== 'hunt' || ammo <= 0 || fireCd > 0) return false;
-      ammo--; fireCd = 0.65; roundShots++; gun(); flash(); const p = aimPoint(), hit = under(p.x, p.y);
+      ammo--; fireCd = 0.65; roundShots++; gun(); flash(); const p = aimPoint(), hit = under(p.x, p.y); kick = 1; shake = 0.35;
       if (hunter.seat) ctx.vibrate(hunter.seat, 60);
       if (hit && hit.e) {
         const e = hit.e, K = KINDS[e.k]; e.shot = true; e.shotN++; hunter.hits++; hunter.pts += 3; burst(e.x, e.y, K, 22);
         e.fall = { x: e.x, y: e.y - K.h / 2, vx: (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2), vy: 8, spin: 0 }; e.ch.root.visible = true; e.ch.st.move = 'tumble';
-        sfx('ph-hit', 'thud', 1); say(pickOf(SAY.hit(hunter.name, e.name, K.name))); if (e.seat) ctx.vibrate(e.seat, 400); screen(e); stat(hunter);
+        shake = 0.6; sfx('ph-hit', 'thud', 1); say(pickOf(SAY.hit(hunter.name, e.name, K.name))); if (e.seat) ctx.vibrate(e.seat, 400); screen(e); stat(hunter);
         if (hiders.every(h => h.shot)) endDelay = 1.3;
       } else if (hit && hit.d) {
         const d = hit.d, K = KINDS[d.k]; d.broken = true; decorDirty = true; burst(d.x, d.y, K); sfx('ph-' + K.snd, 'thud', 0.9);
@@ -478,7 +480,7 @@ export default {
     function botHider(e, dt) {
       if (phase === 'hide' && e.goal && !e.locked) {
         const dx = e.goal.x - e.x, dy = e.goal.cy - e.cy, d = Math.hypot(dx, dy);
-        if (d > 0.1) { const s = Math.min(d, HSPEED * 0.7 * dt) / d; e.x += dx * s; e.cy += dy * s; settle(e); } else if (HIDE - phaseT > e.goal.lockAt) e.locked = true;
+        if (d > 0.1) { const s = Math.min(d, HSPEED * 0.7 * dt) / d; e.x += dx * s; e.cy += dy * s; settle(e); e.tilt += (-Math.sign(dx) * 0.12 - e.tilt) * Math.min(1, dt * 10); } else { e.tilt *= 0.8; if (HIDE - phaseT > e.goal.lockAt) { e.locked = true; e.sq = 0.5; } }
       } else if (phase === 'hunt' && !e.shot && Math.random() < dt * 0.12) taunt(e);
       else if (phase === 'hunt' && e.shot && Math.random() < dt * 0.2) haunt(e);
     }
@@ -495,8 +497,8 @@ export default {
     }
 
     // ----- drawing the things -----
-    function put(m, i, x, y, K, rot, pivot, s = 1) {
-      const w = (K.w + PAD * 2) * s, h = (K.h + PAD * 2) * s, dy = pivot * K.h / 2; // pivot: +1 swings from the top (a nail), -1 rocks on the bottom
+    function put(m, i, x, y, K, rot, pivot, s = 1, sq = 0) {
+      const w = (K.w + PAD * 2) * s * (1 + sq * 0.6), h = (K.h + PAD * 2) * s * (1 - sq), dy = pivot * K.h / 2; // pivot: +1 swings from the top (a nail), -1 rocks on the bottom
       mtx.compose(v.set(x + Math.sin(rot) * dy, y + dy - Math.cos(rot) * dy, 0), q.setFromAxisAngle(ZA, rot), sc.set(w, h, 1)); m.setMatrixAt(i, mtx);
     }
     const wobRot = w => w > 0 ? Math.sin((0.9 - w) * 30) * 0.2 * (w / 0.9) : 0;
@@ -509,8 +511,8 @@ export default {
       for (let j = 0; j < MAXP; j++) {
         const e = hiders[j], show = e && !e.shot && (phase === 'hide' || phase === 'turn' || phase === 'hunt' || (phase === 'reveal' && (e.pop ?? 1) < 0.5));
         if (!show) { propM.setMatrixAt(j, Z); silM.setMatrixAt(j, Z); continue; }
-        const K = KINDS[e.k]; e.wob = Math.max(0, e.wob - dt); put(propM, j, e.x, e.y, K, wobRot(e.wob), K.sit ? -1 : 1);
-        if (phase === 'hide') put(silM, j, e.x, e.y, K, 0, 0, e.locked ? 1.04 : 1.02 + hidePulse * 0.04); else silM.setMatrixAt(j, Z);
+        const K = KINDS[e.k]; e.wob = Math.max(0, e.wob - dt); e.sq = Math.max(0, (e.sq || 0) - dt * 2.5); put(propM, j, e.x, e.y, K, wobRot(e.wob) + (e.tilt || 0), K.sit ? -1 : 1, 1, Math.sin(e.sq * 12) * e.sq * 0.6);
+        if (phase === 'hide') put(silM, j, e.x, e.y, K, e.tilt || 0, K.sit ? -1 : 1, e.locked ? 1.04 : 1.02 + hidePulse * 0.04, Math.sin(e.sq * 12) * e.sq * 0.6); else silM.setMatrixAt(j, Z);
         if (e.tag.visible && phase === 'hide') e.tag.position.set(e.x, e.y + K.h / 2 + 0.45, 7);
       }
       propM.instanceMatrix.needsUpdate = silM.instanceMatrix.needsUpdate = true;
@@ -518,9 +520,9 @@ export default {
       if (chips.length || chipsM._live) {
         for (let i = 0; i < 160; i++) {
           const c = chips[i]; if (!c) { chipsM.setMatrixAt(i, Z); continue; }
-          c.life -= dt; c.vy -= 22 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt;
-          if (c.y < FLOOR - 0.6) { c.y = FLOOR - 0.6; c.vy *= -0.3; c.vx *= 0.6; }
-          mtx.compose(v.set(c.x, c.y, 0), q.setFromAxisAngle(ZA, c.r), sc.set(c.s, c.s * 0.7, 1)); chipsM.setMatrixAt(i, c.life > 0 ? mtx : Z); chipsM.setColorAt(i, col.set(c.c));
+          c.life -= dt; c.vy -= c.g * dt; if (c.g < 0) c.vx += Math.sin(t * 3 + c.r) * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt;
+          if (c.g > 0 && c.y < FLOOR - 0.6) { c.y = FLOOR - 0.6; c.vy *= -0.3; c.vx *= 0.6; }
+          mtx.compose(v.set(c.x, c.y, 0), q.setFromAxisAngle(ZA, c.r), sc.set(c.s, c.s * 0.7, 1)); if (c.g < 0) sc.multiplyScalar(Math.min(1, c.life)); mtx.compose(v, q, sc); chipsM.setMatrixAt(i, c.life > 0 ? mtx : Z); chipsM.setColorAt(i, col.set(c.c));
         }
         for (let i = chips.length - 1; i >= 0; i--) if (chips[i].life <= 0) chips.splice(i, 1);
         chipsM._live = chips.length > 0; chipsM.instanceMatrix.needsUpdate = true; chipsM.instanceColor.needsUpdate = true;
@@ -536,16 +538,17 @@ export default {
         for (const e of hiders) {
           if (e.bot) { botHider(e, dt); continue; }
           const c = ctx.ctl(e.seat);
-          if (c.pressed(1)) { e.locked = !e.locked; sfx('click', 'click', 0.6); screen(e); }
-          if (c.pressed(0)) { swap(e); if (e.locked) e.locked = false; sfx('click', 'click', 0.5); screen(e); }
-          if (!e.locked && (c.x || c.y)) { e.x += c.x * HSPEED * dt; e.cy += c.y * HSPEED * dt; settle(e); }
+          if (c.pressed(1)) { e.locked = !e.locked; e.sq = 0.5; if (e.locked) ctx.tone({ type: 'triangle', f0: 520, f1: 900, dur: 0.12, vol: 0.08 }); else sfx('click', 'click', 0.6); screen(e); }
+          if (c.pressed(0)) { swap(e); e.sq = 0.5; if (e.locked) e.locked = false; sfx('click', 'click', 0.5); screen(e); }
+          if (!e.locked && (c.x || c.y)) { const by = e.y; e.x += c.x * HSPEED * dt; e.cy += c.y * HSPEED * dt; settle(e); if (KINDS[e.k].sit && e.y < by - 0.3) e.sq = 0.45; }
+          e.tilt += ((e.locked ? 0 : -c.x * 0.16) - e.tilt) * Math.min(1, dt * 10);
         }
         if (hiders.length && hiders.every(e => e.locked) && phaseT > 3) { phaseT = 3; say('EVERYBODY IS HIDDEN'); }
         if (phaseT <= 0) startTurn();
       } else if (phase === 'turn' || phase === 'hunt') {
         if (phase === 'turn' && phaseT <= 0) { phase = 'hunt'; phaseT = HUNT; ctx.banner('OPEN FIRE', `${ammo} BULLETS`, 1.2); screens(); }
         if (hunter.bot) botHunter(dt);
-        else { const c = ctx.ctl(hunter.seat); scope.x += c.x * AIM * dt; scope.y += c.y * AIM * dt; if (c.pressed(0)) fire(); }
+        else { const c = ctx.ctl(hunter.seat), a = Math.min(1, dt * 12); sv.x += (c.x * AIM - sv.x) * a; sv.y += (c.y * AIM - sv.y) * a; scope.x += sv.x * dt; scope.y += sv.y * dt; if (c.pressed(0)) fire(); }
         scope.x = clamp(scope.x, X0 + 0.3, X1 - 0.3); scope.y = clamp(scope.y, 0.3, WH - 0.3);
         for (const e of hiders) {
           e.cd = Math.max(0, e.cd - dt);
@@ -564,6 +567,13 @@ export default {
         if (e.fall) { const f = e.fall; f.vy -= 20 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.spin += dt * 7 * Math.sign(f.vx); e.ch.root.position.set(f.x, f.y, 3); e.ch.root.rotation.z = -f.spin * 0.5; e.ch.st.spin = f.spin; if (f.y < -4) { e.fall = null; e.ch.root.visible = false; e.ch.root.rotation.z = 0; e.ch.st.spin = 0; } }
         if (e.ch.root.visible) e.ch.update(t, dt);
       }
+      // the fire's embers, recoil, shake, the ticking clock, and the buzz when the scope is on you
+      if ((emberT -= dt) <= 0) { emberT = 0.12 + Math.random() * 0.2; chips.push({ g: -1.2, x: (Math.random() - 0.5) * 2.6, y: FLOOR + 0.9, vx: (Math.random() - 0.5) * 0.6, vy: 1.2 + Math.random() * 1.2, r: 0, vr: 3, s: 0.05 + Math.random() * 0.05, c: pickOf(['#ffb84a', '#ff7a1a', '#ffe27a']), life: 1.2 + Math.random() * 1.4 }); }
+      kick = Math.max(0, kick - dt * 5); shake = Math.max(0, shake - dt);
+      const sh = shake * shake * 0.5; camera.position.x = cam0.x + (Math.random() - 0.5) * sh; camera.position.y = cam0.y + (Math.random() - 0.5) * sh;
+      const tick = (phase === 'hunt' || phase === 'hide') && phaseT <= 10 && phaseT > 0 ? Math.ceil(phaseT) : phase === 'turn' ? Math.ceil(phaseT) : -1;
+      if (tick !== tickAt) { tickAt = tick; if (tick > 0) ctx.tone(phase === 'turn' ? { type: 'square', f0: 660, dur: 0.12, vol: 0.09 } : { type: 'sine', f0: tick <= 3 ? 1200 : 900, dur: 0.05, vol: tick <= 3 ? 0.09 : 0.05 }); }
+      if (phase === 'hunt') { const p = aimPoint(); for (const e of hiders) { if (e.shot || !e.seat) continue; const K = KINDS[e.k], on = Math.abs(p.x - e.x) < K.w / 2 + 0.7 && Math.abs(p.y - e.y) < K.h / 2 + 0.7; if (on !== e.onMe) { e.onMe = on; if (on && t - e.aimed > 1.5) { e.aimed = t; ctx.vibrate(e.seat, 90); } ctx.status(e.seat, { msg: on ? 'THE SCOPE IS ON YOU. FREEZE.' : 'YOU ARE: ' + KINDS[e.k].name + ` · ${e.pts} PTS` }); } } }
       drawThings(dt);
       // the scope: aim, then a zoomed render of the wall for the disc
       if (disc.visible) {
@@ -583,7 +593,8 @@ export default {
       if (el.cs.textContent !== label) el.cs.textContent = label;
       const clock = phase === 'hide' || phase === 'hunt' ? mmss(phaseT) : phase === 'turn' ? String(Math.max(1, Math.ceil(phaseT))) : '';
       if (el.cb.textContent !== clock) el.cb.textContent = clock;
-      el.clock.className = 'ph-clock p-' + phase + (phase === 'hunt' && phaseT < 8 ? ' low' : '');
+      el.clock.className = 'ph-clock p-' + phase + ((phase === 'hunt' || phase === 'hide') && phaseT < 10 ? ' low' : '');
+      const tense = phase === 'hunt' && (phaseT < 10 || ammo === 1); if (hud._tense !== tense) { hud._tense = tense; hud.classList.toggle('ph-tense', tense); }
       html(el.ammo, phase === 'hunt' || phase === 'turn' ? Array.from({ length: Math.max(3, hiders.length + 2) }, (_, i) => `<i class="${i < ammo ? '' : 'gone'}"></i>`).join('') : '');
       const left = hiders.filter(e => !e.shot).length;
       html(el.note, phase === 'hide' ? `<span><b style="color:${esc(hunter.color)}">${esc(hunter.name)}</b>: TURN AROUND. NO PEEKING.</span><small>Everyone else: blend in, then LOCK IN.</small>`
@@ -606,7 +617,7 @@ export default {
     G.resize = (w, h) => {
       const a = w / h, Y0 = -BAND_B, Y1 = WH + BAND_T, cy = (Y0 + Y1) / 2, wa = (WW + 0.6) / (Y1 - Y0); // the whole wall always shows, with a band above and below
       const hh = a >= wa ? (Y1 - Y0) / 2 : (WW + 0.6) / 2 / a, ww = hh * a;
-      Object.assign(camera, { left: -ww, right: ww, top: hh, bottom: -hh }); camera.position.set(0, cy, 50);
+      Object.assign(camera, { left: -ww, right: ww, top: hh, bottom: -hh }); camera.position.set(0, cy, 50); cam0.x = 0; cam0.y = cy;
       camera.updateProjectionMatrix();
     };
     G.resize(innerWidth, innerHeight);
