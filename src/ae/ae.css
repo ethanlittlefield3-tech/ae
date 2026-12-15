@@ -591,3 +591,6 @@ body:has(.hud-abduction) #ae-kb { top: 40vh; bottom: auto; }
 .hud-abduction .ab-card.board b { font-size: clamp(16px, 2vw, 32px); color: #9DFF5A; text-align: center; margin-bottom: .3em; }
 .hud-abduction .ab-card.board p { display: flex; justify-content: space-between; margin: .15em 0; font: 800 clamp(12px, 1.4vw, 24px)/1.1 var(--font); letter-spacing: .1em; color: var(--pc); }
 .hud-abduction .ab-card.board em { font-style: normal; color: #fff; }
+.hud-abduction .ab-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, #f4ffe8 0, #b8ff9a88 30%, #0000 70%); opacity: 0; }
+.hud-abduction .ab-flash.on { animation: ab-flash .6s ease-out both; }
+@keyframes ab-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
