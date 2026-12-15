@@ -254,7 +254,7 @@ export default {
     const near = (x, z, a, r) => Math.hypot(x - a.x, z - a.z) < r;
     const tipOf = f => ({ x: f.x + f.ox, z: f.z + f.oz });
     const blunder = (f, x, z, text, dmg = 0) => { f.blunders++; hp -= dmg; pop(x, z, text, 'bad'); ctx.vibrate(f.seat, 250); shake = Math.max(shake, 0.25); if (dmg) addBleed(x, z, 0.5); };
-    const good = (f, x, z, text) => { f.jobs++; pop(x, z, text, 'good'); };
+    const good = (f, x, z, text) => { f.jobs++; pop(x, z, text, 'good'); ctx.vibrate(f.seat, 40); };
     const addBleed = (x, z, size = 1) => { if (bleeders.length < 16) bleeders.push({ x, z, t: 0, size }); addPuddle(x, z, 0.12 * size); ctx.sfx('sg-squish', 0.6, 0.9 + Math.random() * 0.3); burst(x, surfY(x, z) + 0.05, z, 0xc8101c, 10, 1.6, 0.035); };
     const addPuddle = (x, z, r) => {
       for (const p of puddles) if (Math.hypot(p.x - x, p.z - z) < p.r * 0.7) { p.r = Math.min(0.42, p.r + r * 0.6); return; }
@@ -449,8 +449,8 @@ export default {
       // the patient: breathing, waking, the flaps
       pat.position.y *= Math.exp(-dt * 10);
       const breathe = Math.sin(T * (awake ? 4 : 1.1)) * 0.012; pat.scale.y = 1 + breathe;
-      headG.rotation.z = awake ? -0.3 - Math.sin(T * 9) * 0.12 : 0; headG.rotation.x = awake ? Math.sin(T * 7) * 0.25 : 0; lids.scale.y += ((awake ? 0.15 : 1) - lids.scale.y) * Math.min(1, dt * 10);
-      armA.rotation.y = awake ? Math.sin(T * 11) * 0.5 : 0; armB.rotation.y = awake ? Math.sin(T * 10 + 1) * 0.5 : 0; armB.rotation.z = awake ? 0.5 + Math.sin(T * 8) * 0.4 : 0;
+      headG.rotation.z = awake ? -0.3 - Math.sin(T * 9) * 0.12 : 0; headG.rotation.x = awake ? Math.sin(T * 7) * 0.25 : 0; const up = awake || phase === 'saved'; lids.scale.y += ((up ? 0.15 : 1) - lids.scale.y) * Math.min(1, dt * 10); // saved: he opens his eyes and waves
+      armA.rotation.y = awake ? Math.sin(T * 11) * 0.5 : 0; armB.rotation.y = awake ? Math.sin(T * 10 + 1) * 0.5 : 0; armB.rotation.z = awake ? 0.5 + Math.sin(T * 8) * 0.4 : phase === 'saved' ? 1.2 + Math.sin(T * 9) * 0.35 : 0;
       for (const fl of flaps) fl.piv.rotation.x = fl.s * openK * 2.55;
       // the X-ray while the case card is up: the belly goes see-through so everyone sees what is in there
       const xray = phase === 'intro'; cavity.visible = openK > 0.05 || xray; skinMat.opacity = xray ? 0.3 + Math.sin(T * 5) * 0.05 : 1; skinMat.depthWrite = !xray; skinMat.color.set(xray ? 0x8fd0ff : skin);
