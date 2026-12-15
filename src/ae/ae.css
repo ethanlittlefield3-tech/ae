@@ -585,3 +585,9 @@ body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
 @keyframes ab-moo { 0% { opacity: 0; transform: translate(-50%, -60%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -100%) scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -180%) scale(1); } }
 .hud-abduction .ae-banner { color: #9DFF5A; text-shadow: 0 0 18px #3aff5a88, 8px 8px 0 #050806; }
 body:has(.hud-abduction) #ae-kb { top: 40vh; bottom: auto; }
+.hud-abduction.ab-hot .ab-port { animation: ab-hot 1s ease-in-out infinite; }
+@keyframes ab-hot { 0%, 100% { box-shadow: inset 0 0 0 0 #ff4a3d00; } 50% { box-shadow: inset 0 0 12vh 0 #ff4a3d55; } }
+.hud-abduction .ab-card.board { left: 50%; right: auto; top: 58vh; transform: translateX(-50%) rotate(-1deg); min-width: 26vw; text-align: left; }
+.hud-abduction .ab-card.board b { font-size: clamp(16px, 2vw, 32px); color: #9DFF5A; text-align: center; margin-bottom: .3em; }
+.hud-abduction .ab-card.board p { display: flex; justify-content: space-between; margin: .15em 0; font: 800 clamp(12px, 1.4vw, 24px)/1.1 var(--font); letter-spacing: .1em; color: var(--pc); }
+.hud-abduction .ab-card.board em { font-style: normal; color: #fff; }

@@ -174,6 +174,7 @@ export default {
     const spot = new THREE.SpotLight(0xffffff, 0, 0, 0.16, 0.55, 0); spot.position.set(0, 22, 0); scene.add(spot, spot.target);
     const beamM = keep(new THREE.MeshBasicMaterial({ color: 0xe8ffe0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     const beamMesh = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.35, BEAM_R + 0.2, UFO_H, 28, 1, true)), beamM); beamMesh.position.y = UFO_H / 2; scene.add(beamMesh);
+    const RISE = 6, riseM = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })), riseMesh = new THREE.InstancedMesh(keep(new THREE.RingGeometry(0.9, 1, 32)), riseM, RISE); riseMesh.frustumCulled = false; riseMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(riseMesh);
     const poolM = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })), pool = new THREE.Mesh(keep(new THREE.CircleGeometry(BEAM_R + 0.35, 32)), poolM); pool.rotation.x = -PI / 2; pool.position.y = 0.05; scene.add(pool);
 
     // the motion sensor: anything that runs gets a ping ring (real cows run when scared, people run when they panic)
@@ -242,7 +243,7 @@ export default {
       return [(rnd() - 0.5) * 20, (rnd() - 0.5) * 10];
     }
     function startRound() {
-      round++; phase = 'intro'; pt = INTRO; tR = 0; beam = null; cool = 0; stirT = 14 + rnd() * 5; lastBeep = 99; aiTgt = null; sinceBeam = 0;
+      hud.classList.remove('ab-hot'); round++; phase = 'intro'; pt = INTRO; tR = 0; beam = null; cool = 0; stirT = 14 + rnd() * 5; lastBeep = 99; aiTgt = null; sinceBeam = 0;
       pilot = n === 1 ? null : F[order[(round - 1) % n]];
       for (const f of F) { f.role = f === pilot ? 'pilot' : 'cow'; f.cow = null; f.roundTake = 0; f.mash = 0; }
       const hs = HERD_SPOTS[Math.floor(rnd() * HERD_SPOTS.length)]; herd = { x: hs[0], z: hs[1], t: 16 };
@@ -263,12 +264,14 @@ export default {
       log('INCOMING. THE HERD IS RESTLESS.'); ctx.sfx(ctx.hasSound('ab-hatch') ? 'ab-hatch' : 'ding', 0.6);
     }
     function endRound(why) {
-      phase = 'over'; pt = TEST ? 1.5 : 4.2; beam = null; ufo.on = false;
+      phase = 'over'; pt = TEST ? 1.5 : 4.2; hud.classList.remove('ab-hot'); beam = null; ufo.on = false;
       const hid = hiders(), free = hid.filter(f => f.role !== 'bait');
       for (const f of free) f.survived++;
       if (pilot) pilot.take += Math.min(3, pilot.roundTake);
-      ctx.banner(free.length ? (free.length === hid.length ? 'NOBODY GOT TAKEN' : `${free.map(f => f.seat.name).join(' & ')} STAYED COWS`) : 'EVERY HUMAN TAKEN', why, pt);
+      ctx.banner(free.length ? (free.length === hid.length ? 'NOBODY GOT TAKEN' : free.length > 2 ? `${free.length} STAYED COWS` : `${free.map(f => f.seat.name).join(' & ')} STAYED ${free.length > 1 ? 'COWS' : 'A COW'}`) : 'EVERY HUMAN TAKEN', why, pt);
       ctx.sfx(ctx.hasSound('ab-win') ? 'ab-win' : 'ding', 0.8);
+      const pts = f => f.catches + f.survived + f.baits;
+      el.card.innerHTML = `<b>MISSION LOG</b>${[...F].sort((a, b) => pts(b) - pts(a)).map(f => `<p style="--pc:${ctx.color(f.seat)}"><span>${esc(f.seat.name)}</span><em>${pts(f)}</em></p>`).join('')}`; el.card.className = 'ab-card on board'; cardT = pt;
       for (const f of F) {
         const body = f === pilot ? `${pilot.catches} found so far. ${f.roundTake ? `${Math.min(3, f.roundTake)} real cow${f.roundTake === 1 ? '' : 's'}: drink.` : 'No real cows. Nice.'}` : f.role === 'bait' ? 'You got probed. Drink.' : 'Still a cow. Moo.';
         ctx.screen(f.seat, { kind: 'wait', title: f === pilot ? 'Saucer landed' : f.role === 'bait' ? 'Probed' : 'You made it', body });
@@ -407,7 +410,7 @@ export default {
         if ((herd.t -= dt) <= 0) { const hs = HERD_SPOTS[Math.floor(rnd() * HERD_SPOTS.length)]; herd = { x: hs[0], z: hs[1], t: 14 + rnd() * 8 }; }
         // a dog barks: the whole herd moves at once (cover for anyone who needs to go somewhere)
         if ((stirT -= dt) <= 0) { stirT = 15 + rnd() * 6; const s = pickOf(STIRS); log(`${s[0]}: ${s[1]}`, true); for (const c of cows) if (!c.F && !c.gone && c.y === 0) { c.mode = 'walk'; c.aiT = 2 + rnd() * 2; c.dx = herd.x + c.ox + (rnd() - 0.5) * 4; c.dz = herd.z + c.oz + (rnd() - 0.5) * 3; c.spd = 1.1 + rnd() * 0.5; c.freeze = rnd() * 0.4; if (rnd() < 0.25) sayMoo(c); } for (const f of hiders()) if (f.cow) ctx.vibrate(f.seat, 90); ctx.tone({ type: 'square', f0: 330, f1: 260, dur: 0.2, vol: 0.05 }); }
-        const left = LIMIT - tR; if (left <= 10 && Math.ceil(left) !== lastBeep && left > 0) { lastBeep = Math.ceil(left); ctx.tone({ type: 'square', f0: 1200, f1: 1200, dur: 0.06, vol: 0.06 }); }
+        const left = LIMIT - tR; if (left <= 10 && Math.ceil(left) !== lastBeep && left > 0) { if (lastBeep > 10) { log('THE MOTHERSHIP IS CALLING. 10 SECONDS.', true); hud.classList.add('ab-hot'); } lastBeep = Math.ceil(left); ctx.tone({ type: 'square', f0: 1200, f1: 1200, dur: 0.06, vol: 0.06 }); }
         if (tR >= LIMIT && !beam) endRound('time is up: the saucer goes home');
       }
       // the saucer
@@ -422,10 +425,12 @@ export default {
       stepBeam(dt);
       // the reticle and the searchlight follow the saucer; the beam stands where it was fired
       ret.visible = ufo.on; ret.position.set(ufo.x, 0.06, ufo.z); ret.rotation.y = T0 * 0.6; retM.opacity = beam ? 0.35 : 0.7 + Math.sin(T0 * 6) * 0.15;
-      spot.intensity = ufo.on ? 2.6 : 0; spot.position.set(ufo.x, 22, ufo.z + 0.01); spot.target.position.set(ufo.x, 0, ufo.z);
+      const sweep = phase === 'intro' && round > 0, sk = sweep ? Math.max(0, pt / INTRO) : 0, swx = sweep ? Math.sin(T0 * 1.7) * 10 * sk : 0, swz = sweep ? Math.cos(T0 * 1.1) * 5 * sk : 0;
+      spot.intensity = ufo.on ? 2.6 : sweep ? 2.6 * (1 - sk * 0.4) : 0; spot.position.set(ufo.x + swx, 22, ufo.z + swz + 0.01); spot.target.position.set(ufo.x + swx, 0, ufo.z + swz);
       const bOn = beam && (beam.st === 'lift' || beam.st === 'reveal' || beam.st === 'miss') ? 1 : 0, bf = bOn ? Math.min(1, beam.t * 6) * (beam.st === 'reveal' ? Math.max(0, 1 - beam.t) : 1) : 0;
       if (beam) { beamMesh.position.set(beam.x, UFO_H / 2, beam.z); pool.position.set(beam.x, 0.05, beam.z); }
       beamM.opacity = bf * (0.32 + Math.sin(T0 * 30) * 0.06); poolM.opacity = bf * 0.5; beamMesh.rotation.y += dt * 2;
+      riseM.opacity = bf * 0.7; for (let k = 0; k < RISE; k++) { const y = ((T0 * 4 + k * UFO_H / RISE) % UFO_H), w = BEAM_R + 0.2 - (BEAM_R - 0.15) * y / UFO_H; riseMesh.setMatrixAt(k, M.compose(v3.set(beam ? beam.x : 0, y, beam ? beam.z : 0), q.setFromEuler(e3.set(-PI / 2, 0, 0)), s3.set(w, w, w))); } riseMesh.instanceMatrix.needsUpdate = true;
       // the cows
       for (const f of F) if (f.cow && f.cow.F === f) { if (hunting || phase === 'intro') { if (f.seat.bot) cowAI(f.cow, dt, true); else if (!(beam && beam.cow === f.cow)) cowInput(f, dt); } }
       for (const c of cows) {
@@ -444,13 +449,13 @@ export default {
       // phones: where your cow is, once a second (and only when it changes)
       if (Math.floor(T0 * 2) !== Math.floor((T0 - dt) * 2)) for (const f of F) { if (!f.cow || f === pilot || phase === 'over') continue; const z = zoneOf(f.cow); const flip = Math.floor(T0 / 3) % 2, msg = flip ? (f.role === 'bait' ? 'BAIT: ' : 'YOU: ') + desc(f.cow) : (f.role === 'bait' ? 'BAIT · ' : '') + z; if (msg !== f.zone) { f.zone = msg; ctx.status(f.seat, { msg }); } }
       // the HUD
-      const left = Math.max(0, Math.ceil(hunting ? LIMIT - tR : LIMIT)); el.clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; el.clock.classList.toggle('hot', hunting && left <= 10);
-      el.coord.textContent = `LAT ${(41.62 + ufo.z * 0.0013).toFixed(4)}  LON ${(-88.21 + ufo.x * 0.0013).toFixed(4)}  ALT 300M  SPECIMENS IN VIEW ${cows.filter(c => !c.gone).length}`;
+      const left = Math.max(0, Math.ceil(hunting ? LIMIT - tR : phase === 'over' ? 0 : LIMIT)); el.clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; el.clock.classList.toggle('hot', hunting && left <= 10);
+      el.coord.textContent = `LAT ${(41.62 + ufo.z * 0.0013).toFixed(4)}  LON ${(-88.21 + ufo.x * 0.0013).toFixed(4)}  ALT ${phase === 'intro' ? Math.round(300 + Math.max(0, pt) * 900) : 300}M  SPECIMENS IN VIEW ${cows.filter(c => !c.gone).length}`;
       for (const m of mooEls) { if (m.t <= 0) continue; m.t -= dt; if (m.t <= 0 || !m.c || m.c.gone) { m.d.classList.remove('pop'); m.t = 0; continue; } proj.set(m.c.x, 2.2, m.c.z).project(camera); m.d.style.left = (proj.x * 50 + 50) + '%'; m.d.style.top = (-proj.y * 50 + 50) + '%'; }
       fitCam(dt);
     };
     const left10 = () => phase === 'hunt' && LIMIT - tR <= 10;
-    G.dispose = () => { ctx.canvas.style.filter = ''; scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const k in PARTS) PARTS[k].m.dispose(); shadows.dispose(); pingMesh.dispose(); for (const o of own) o.dispose && o.dispose(); };
+    G.dispose = () => { ctx.canvas.style.filter = ''; scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const k in PARTS) PARTS[k].m.dispose(); shadows.dispose(); pingMesh.dispose(); riseMesh.dispose(); for (const o of own) o.dispose && o.dispose(); };
     for (const c of cows) c.placed = false;
     startRound(); fitCam(1);
     return G;
