@@ -44,7 +44,9 @@ const SAY = {
   top: 'Ashes to ashes. Mostly.',
   late: 'We will bury him here. It is fine. It is a nice spot.',
 };
-const PATCH = { ice: { col: 0xdde6f2, rate: 0.26 }, mud: { col: 0x2b231c, rate: 0.2 }, scree: { col: 0x9a968c, rate: 0.18 } };
+const PATCH = { ice: { col: 0xdfe8f4, rate: 0.26 }, mud: { col: 0x45372a, rate: 0.2 }, scree: { col: 0x9a968c, rate: 0.18 } };
+// a ragged blob, 1 across: patches, puddles, ice
+const blob = (r, k = 14) => { const g = new THREE.CircleGeometry(0.5, k), a = g.attributes.position; for (let i = 1; i < a.count; i++) { const f = 0.78 + r() * 0.34; a.setXY(i, a.getX(i) * f, a.getY(i) * f); } return g; };
 
 export default {
   id: 'pallbearers', title: 'PALLBEARERS', color: '#D9D4C7', phoneBg: '#121212', music: 'pallbearers', musicVol: 0.42,
@@ -123,14 +125,16 @@ export default {
         const w0 = HW[j], kind = pickOf(LEGS[legOf(s)].kinds, rnd), len = 2.6 + rnd() * 1.8, w = Math.min(w0 * 2 - 0.6, 2.4 + rnd() * 1.6);
         let s0 = s; if (s0 + len > end - 0.1) s0 = end - len - 0.1; if (s0 < sa) s0 = sa + 0.1;
         const lat = (rnd() * 2 - 1) * Math.max(0, w0 - w / 2), mid = s0 + len / 2, th = pitch(mid);
-        patches.push({ kind, s0, s1: s0 + len, l0: lat - w / 2, l1: lat + w / 2 });
-        g.add(P(new THREE.PlaneGeometry(w, len), PATCH[kind].col, [lat, h(mid) + 0.025, -mid], { r: [-PI / 2 + th, 0, 0] }));
-        if (kind === 'scree') for (let i = 0; i < 9; i++) { const ss = s0 + rnd() * len; g.add(P(new THREE.DodecahedronGeometry(0.06 + rnd() * 0.07), 0x77736a, [lat + (rnd() - 0.5) * w, h(ss) + 0.05, -ss])); }
+        patches.push({ kind, s0, s1: s0 + len, l0: lat - w / 2, l1: lat + w / 2, mid, lat, a: w / 2, b: len / 2 });
+        g.add(P(blob(rnd), PATCH[kind].col, [lat, h(mid) + 0.025, -mid], { r: [-PI / 2 + th, 0, rnd() * 0.4 - 0.2], s: [w, len, 1] }));
+        if (kind === 'scree') for (let i = 0; i < 11; i++) { const ss = s0 + len * (0.15 + rnd() * 0.7); g.add(P(new THREE.DodecahedronGeometry(0.06 + rnd() * 0.08), 0x77736a, [lat + (rnd() - 0.5) * w * 0.7, h(ss) + 0.05, -ss])); }
+        if (kind === 'mud') for (let i = 0; i < 3; i++) { const ss = s0 + len * (0.25 + rnd() * 0.5), q = 0.35 + rnd() * 0.4; g.add(P(blob(rnd, 10), 0x8c8c86, [lat + (rnd() - 0.5) * w * 0.5, h(ss) + 0.035, -ss], { r: [-PI / 2 + th, 0, 0], s: [q * 1.4, q, 1] })); }
+        if (kind === 'ice') for (let i = 0; i < 3; i++) { const ss = s0 + len * (0.2 + rnd() * 0.6); g.add(P(new THREE.PlaneGeometry(0.05, len * 0.35), 0xffffff, [lat + (rnd() - 0.5) * w * 0.5, h(ss) + 0.035, -ss], { r: [-PI / 2 + th, 0, 0.5 + rnd() * 0.3] })); }
         s += 8 + rnd() * 7;
       }
       scene.add(bake(g, [], { shadows: false })); g.children.forEach(m => { m.receiveShadow = true; });
     }
-    const patchAt = (s, lat) => patches.find(p => s >= p.s0 && s <= p.s1 && lat >= p.l0 && lat <= p.l1) || null;
+    const patchAt = (s, lat) => patches.find(p => s >= p.s0 && s <= p.s1 && ((s - p.mid) / p.b) ** 2 + ((lat - p.lat) / p.a) ** 2 <= 1) || null;
 
     // ----- scenery: pines, boulders, peaks, the hearse, the rest stops, ledge stones, mourners and the grave -----
     const gs = TOP + 7, gy = h(gs);
@@ -235,6 +239,28 @@ export default {
     const snowG = keep(new THREE.BufferGeometry()); snowG.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
     const snowM = keep(new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0, depthWrite: false })), snow = new THREE.Points(snowG, snowM); snow.frustumCulled = false; snow.visible = false; scene.add(snow);
 
+    const PUFF = 90, pPos = new Float32Array(PUFF * 3).fill(-999), pCol = new Float32Array(PUFF * 4), pVel = new Float32Array(PUFF * 3), pLife = new Float32Array(PUFF), pMax = new Float32Array(PUFF).fill(1); let pNext = 0;
+    const puffG = keep(new THREE.BufferGeometry()); puffG.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); puffG.setAttribute('color', new THREE.BufferAttribute(pCol, 4));
+    const puffTx = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(0.6, '#fffa'); gr.addColorStop(1, '#fff0'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); return keep(new THREE.CanvasTexture(c)); })();
+    const puffs = new THREE.Points(puffG, keep(new THREE.PointsMaterial({ size: 0.42, map: puffTx, vertexColors: true, transparent: true, depthWrite: false }))); puffs.frustumCulled = false; scene.add(puffs);
+    const PC = new THREE.Color();
+    function puff(x, y, z, k = 8, col = 0xb8b2a6, up = 1.4, sp = 1.6) {
+      PC.setHex(col);
+      for (let j = 0; j < k; j++) { const i = pNext; pNext = (pNext + 1) % PUFF; pPos[i * 3] = x + (Math.random() - 0.5) * 0.3; pPos[i * 3 + 1] = y + Math.random() * 0.2; pPos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.3; const a = Math.random() * PI * 2, v = sp * (0.4 + Math.random() * 0.6); pVel[i * 3] = Math.cos(a) * v; pVel[i * 3 + 1] = up * (0.5 + Math.random()); pVel[i * 3 + 2] = Math.sin(a) * v; pMax[i] = pLife[i] = 0.5 + Math.random() * 0.5; pCol[i * 4] = PC.r; pCol[i * 4 + 1] = PC.g; pCol[i * 4 + 2] = PC.b; }
+    }
+    const dirt = s => s >= CP[2] - 3 && s > 0 ? 0xf4f6f8 : 0xb8b2a6;
+    let shakeT = 0, shakeA = 0; const shake = (secs, amp) => { if (amp >= shakeA * (shakeT > 0 ? 1 : 0)) { shakeT = secs; shakeA = amp; } };
+
+    // ----- crows: three of them circle over the procession the whole way up -----
+    // a crow from below: body and head, a fanned tail, two wings whose tips rise and fall (the flap is a scale on y)
+    const crowV = [];
+    { const tri = (a, b, c) => crowV.push(...a, ...b, ...c);
+      tri([0, 0, 0.3], [-0.07, 0, 0.05], [0.07, 0, 0.05]); tri([-0.07, 0, 0.05], [0, 0, -0.2], [0.07, 0, 0.05]); tri([0, 0, -0.15], [-0.14, 0, -0.42], [0.14, 0, -0.42]);
+      for (const sx of [-1, 1]) { const w = (x, y, z) => [sx * x, y, z]; tri(w(0.05, 0, 0.1), w(0.45, 0.12, 0.08), w(0.05, 0, -0.12)); tri(w(0.45, 0.12, 0.08), w(0.9, 0.3, -0.1), w(0.35, 0.1, -0.14)); tri(w(0.05, 0, -0.12), w(0.45, 0.12, 0.08), w(0.35, 0.1, -0.14)); } }
+    const crowG = keep(new THREE.BufferGeometry()); crowG.setAttribute('position', new THREE.Float32BufferAttribute(crowV, 3));
+    const crows = new THREE.InstancedMesh(crowG, keep(new THREE.MeshBasicMaterial({ color: 0x101010, side: THREE.DoubleSide })), 3); crows.frustumCulled = false; scene.add(crows);
+    const CR = [0, 1, 2].map(i => ({ a: i * 2.1, r: 4 + i * 1.6, y: 7 + i * 1.3, w: 0.35 + i * 0.08, f: Math.random() * 6 }));
+
     // ----- the pallbearers: a fixed formation round the coffin -----
     const half = Math.max(1, Math.floor(n / 2)), tail = n % 2 === 1 && n > 1, rows = half;
     // the places round the coffin; at every rest stop the crew swaps shoulders, so nobody leads into the rocks all the way up
@@ -254,9 +280,9 @@ export default {
 
     // ----- the HUD: a funeral programme, the GRAMPA-O-METER, the leg, the altitude with its rest stops, the pastor -----
     hud.innerHTML = `<div class="pb-film"></div><div class="pb-card">IN LOVING MEMORY<b>GRAMPA</b><i>carried by his favourite idiots</i></div><div class="pb-leg"></div>
-      <div class="pb-meter"><h4>GRAMPA-O-METER</h4><div class="pb-bar"><div class="pb-bub"></div></div><div class="pb-tip"></div></div><div class="pb-warn"></div>
+      <div class="pb-meter"><h4>GRAMPA-O-METER</h4><div class="pb-bar"><div class="pb-bub"></div></div><div class="pb-lean"><i></i></div><div class="pb-tip"></div></div><div class="pb-warn"></div>
       <div class="pb-clock"><span>4:00</span><small>TO THE GRAVE</small></div><div class="pb-alt">${CP.slice(1).filter(c => c > 0 && c < TOP).map(c => `<i style="bottom:${(c / TOP * 100).toFixed(1)}%"></i>`).join('')}<b></b><span></span></div><div class="pb-drops"></div><div class="pb-say"></div>${F.map(() => '<div class="pb-dig"></div>').join('')}<div class="pb-eulogy"></div>`;
-    const el = { bub: hud.querySelector('.pb-bub'), tip: hud.querySelector('.pb-tip'), warn: hud.querySelector('.pb-warn'), leg: hud.querySelector('.pb-leg'), clock: hud.querySelector('.pb-clock'), clockT: hud.querySelector('.pb-clock span'), alt: hud.querySelector('.pb-alt b'), altT: hud.querySelector('.pb-alt span'), drops: hud.querySelector('.pb-drops'), say: hud.querySelector('.pb-say'), dig: [...hud.querySelectorAll('.pb-dig')], eulogy: hud.querySelector('.pb-eulogy') };
+    const el = { lean: hud.querySelector('.pb-lean i'), bub: hud.querySelector('.pb-bub'), tip: hud.querySelector('.pb-tip'), warn: hud.querySelector('.pb-warn'), leg: hud.querySelector('.pb-leg'), clock: hud.querySelector('.pb-clock'), clockT: hud.querySelector('.pb-clock span'), alt: hud.querySelector('.pb-alt b'), altT: hud.querySelector('.pb-alt span'), drops: hud.querySelector('.pb-drops'), say: hud.querySelector('.pb-say'), dig: [...hud.querySelectorAll('.pb-dig')], eulogy: hud.querySelector('.pb-eulogy') };
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('on'); void el.say.offsetWidth; el.say.classList.add('on'); sayT = 3.2; };
     const label = (f, cls, text, secs = 0) => { const e = el.dig[F.indexOf(f)]; e.className = 'pb-dig ' + cls; e.textContent = text; f.label = secs; };
     let warnT = 0, warnTxt = ''; const warn = (t, secs) => { warnTxt = t; warnT = secs; };
@@ -290,7 +316,7 @@ export default {
     function killRock(k) { const i = rocks.indexOf(k); if (i >= 0) rocks.splice(i, 1); scene.remove(k.m); if (ph) ph.remove(k.body); }
 
     // ================= the climb =================
-    let sink = 0, T = 0, phase = 'intro', pt = ctx.test ? 1 : 4, S = 0, LAT = 0, tilt = 0, tiltV = 0, drops = 0, nextRock = 5, slides = [], camS = -9, camL = 0, clock = CLOCK, push = 0, said = {}, dropSign = 1, leg = 0, made = false;
+    let sink = 0, T = 0, phase = 'intro', pt = ctx.test ? 1 : 4, S = 0, LAT = 0, tilt = 0, tiltV = 0, drops = 0, nextRock = 5, slides = [], camS = -9, camL = 0, camUp = 3.7, camBack = 8.4, lowT = 0, clock = CLOCK, push = 0, said = {}, dropSign = 1, leg = 0, made = false;
     const wind = { t: 8 + Math.random() * 3, warn: 0, blow: 0, dir: 1 }, shift = { t: 14 + Math.random() * 6, warn: 0, dir: 1 }, goatT = { t: 3 };
     const G = {
       scene, camera, done: false, results: [], headline: '', F, rocks, goats, pastor, TOP, CP, def: null,
@@ -311,6 +337,7 @@ export default {
     }
     function slipped(f, why) {
       f.slipT = 0; f.fallT = 0.9; f.slips++; ctx.vibrate(f.seat, 200); snd('pb-slip', 'thud', 0.7, 0.8 + Math.random() * 0.3);
+      { const fs = -f.pz, pk = patchAt(fs, f.px); puff(f.px, f.py + 0.1, f.pz, why === 'slip' ? 7 : 10, pk && pk.kind === 'mud' ? 0x5a4a3a : pk && pk.kind === 'ice' ? 0xf4f6f8 : dirt(fs), why === 'slip' ? 1 : 1.6); }
       const side = f.side || (Math.random() < 0.5 ? -1 : 1); tiltV += side * (why === 'slip' ? 1.25 : 1.6); tilt += side * 0.12;
       label(f, 'bad', why === 'rock' ? 'OOF' : why === 'goat' ? 'BAAA' : 'SLIPPED', 1); ctx.status(f.seat, { msg: why === 'goat' ? 'Goated. That is a sip.' : 'Slipped. That is a sip.' });
       if (why === 'goat') say(pickOf(SAY.goat(f.seat.name))); else if (Math.random() < 0.6) say(pickOf(why === 'rock' ? SAY.hit(f.seat.name) : SAY.slip(f.seat.name)));
@@ -328,7 +355,7 @@ export default {
     function dropIt() {
       phase = 'drop'; pt = ctx.test ? 2 : 3.4; drops++; dropSign = Math.sign(tilt) || 1; shift.warn = 0; wind.warn = wind.blow = 0;
       ctx.banner('GRAMPA IS LOOSE', 'everybody drinks', ctx.test ? 1 : 2.4); say(pickOf(SAY.slide)); snd('pb-thud', 'thud', 1, 0.6);
-      ctx.tone({ type: 'sawtooth', f0: 300, f1: 70, dur: 1.1, vol: 0.12 }); for (const f of F) { ctx.vibrate(f.seat, 500); f.slipT = 0; label(f, '', '', 0); ctx.status(f.seat, { msg: 'He is sliding! Run!' }); }
+      ctx.tone({ type: 'sawtooth', f0: 300, f1: 70, dur: 1.1, vol: 0.12 }); shake(0.7, 0.18); puff(LAT, h(S) + 0.3, -S, 20, dirt(S), 1.8, 2.4); for (const f of F) { ctx.vibrate(f.seat, 500); f.slipT = 0; label(f, '', '', 0); ctx.status(f.seat, { msg: 'He is sliding! Run!' }); }
       lid.visible = false; arm.visible = false;
       if (coffinB) {
         coffinB.setBodyType(R.RigidBodyType.Dynamic, true); coffinB.setLinvel({ x: dropSign * 1.4, y: 2.2, z: 4.5 }, true); coffinB.setAngvel({ x: 0, y: dropSign * 0.8, z: -dropSign * 2.5 }, true);
@@ -429,7 +456,7 @@ export default {
         const lm = latMax(), ls = latSoon(); LAT = clamp(LAT + (lean * 2.1 + gust * 1.1) * dt, -lm, lm); if (Math.abs(LAT) > ls) LAT += (Math.sign(LAT) * ls - LAT) * Math.min(1, dt * 8); // a narrow bit just ahead squeezes them in
         // grampa shifts in the box: the lid rattles first, then he rolls one way
         if (S > 10 || shift.warn > 0) {
-          if (shift.warn > 0) { if ((shift.warn -= dt) <= 0) { tiltV += shift.dir * 2.1; snd('pb-thud', 'thud', 0.5, 1.4); } }
+          if (shift.warn > 0) { if ((shift.warn -= dt) <= 0) { tiltV += shift.dir * 2.1; snd('pb-thud', 'thud', 0.5, 1.4); shake(0.25, 0.05); } }
           else if ((shift.t -= dt) <= 0) { shift.t = 15 + Math.random() * 8; shift.dir = Math.random() < 0.5 ? -1 : 1; shift.warn = 1.3; say(pickOf(SAY.shift)); snd('pb-creak', 'click', 0.8, 0.7); for (const f of F) if (f.side === shift.dir) ctx.vibrate(f.seat, 150); }
         }
         // the GRAMPA-O-METER: a wobble that grows when the crew disagrees (and on the bridge), slips and the wind kick it, leaning against it rights it
@@ -452,8 +479,8 @@ export default {
         // rocks: every few seconds, more often higher up; a rockslide in leg 1, an avalanche in leg 3
         const prog = S / TOP;
         if (ROCKS && (nextRock -= dt) <= 0) { nextRock = (4.4 + Math.random() * 2.6) / (1 + prog * 0.5) / ROCKS * (leg === 1 ? 1.4 : 1); const k = spawnRock(); if (k && Math.random() < 0.3) say(pickOf(SAY.rock)); }
-        if (ROCKS && !said.slide1 && S > Math.max(14, CP[1] * 0.55)) { said.slide1 = 1; ctx.banner('ROCKSLIDE', 'lean together', 1.6); for (let i = 0; i < 4; i++) slides.push({ t: 0.35 * i }); }
-        if (ROCKS && !said.slide2 && CP[2] > 0 && S > clamp(CP[2] + SEG * 2 + 2, CP[2] + 4, TOP - 10) && S < TOP - 6) { said.slide2 = 1; ctx.banner('AVALANCHE', 'lean together!', 1.8); ctx.tone({ type: 'sawtooth', f0: 60, f1: 40, dur: 1.6, vol: 0.12 }); for (let i = 0; i < 5; i++) slides.push({ t: 0.35 * i, r: 0.5 + Math.random() * 0.25 }); }
+        if (ROCKS && !said.slide1 && S > Math.max(14, CP[1] * 0.55)) { said.slide1 = 1; ctx.banner('ROCKSLIDE', 'lean together', 1.6); shake(1.4, 0.05); for (let i = 0; i < 4; i++) slides.push({ t: 0.35 * i }); }
+        if (ROCKS && !said.slide2 && CP[2] > 0 && S > clamp(CP[2] + SEG * 2 + 2, CP[2] + 4, TOP - 10) && S < TOP - 6) { said.slide2 = 1; ctx.banner('AVALANCHE', 'lean together!', 1.8); shake(2, 0.07); ctx.tone({ type: 'sawtooth', f0: 60, f1: 40, dur: 1.6, vol: 0.12 }); for (let i = 0; i < 5; i++) slides.push({ t: 0.35 * i, r: 0.5 + Math.random() * 0.25 }); }
         if (prog > 0.5 && !said.half) { said.half = 1; say(SAY.half); }
         if (prog > 0.9 && !said.near) { said.near = 1; say(SAY.near); }
         if (S >= TOP) finish(true);
@@ -468,14 +495,15 @@ export default {
         for (const k of [...rocks]) {
           k.age += dt; const t = k.body.translation(), ks = -t.z, v = k.body.linvel(), sp = Math.hypot(v.x, v.y, v.z);
           if (ks < S - 10 || t.y < h(ks) - 4 || k.age > 16) { killRock(k); continue; }
+          if ((k.vy ?? 0) < -2.5 && v.y > -0.5 && t.y < h(ks) + k.r + 0.6) puff(t.x, t.y - k.r * 0.8, t.z, k.r > 0.7 ? 8 : 4, dirt(ks), 0.8, 1.4 * k.r + 0.6); k.vy = v.y;
           k.still = sp < 0.5 && k.age > 2 ? (k.still || 0) + dt : 0; if (k.still > 1) { k.m.scale.setScalar(k.r * Math.max(0, 1 - (k.still - 1) / 0.5)); if (k.still > 1.5) { killRock(k); continue; } }
           if (pastor.down <= 0 && phase !== 'over' && Math.hypot(t.x - pastor.x, t.z + pastor.s) < k.r + 0.4 && t.y < h(pastor.s) + 1.8) knockPastor();
           if (!climbing) continue;
           for (const f of F) {
             if (k.spent || sp < 1.2 || f.fallT > 0 || f.hitCd > 0) continue;
-            if (Math.hypot(t.x - f.px, t.y - (f.py + 0.7), t.z - f.pz) < k.r + 0.3) { k.spent = true; f.hitCd = 1.2; f.hits++; slipped(f, 'rock'); snd('pb-rock', 'thud', 0.9, 0.7); const v = k.body.linvel(); k.body.setLinvel({ x: -v.x * 0.3 + (t.x > f.px ? 2 : -2), y: 2, z: v.z * 0.3 }, true); }
+            if (Math.hypot(t.x - f.px, t.y - (f.py + 0.7), t.z - f.pz) < k.r + 0.3) { k.spent = true; f.hitCd = 1.2; f.hits++; slipped(f, 'rock'); shake(0.3, 0.08); snd('pb-rock', 'thud', 0.9, 0.7); const v = k.body.linvel(); k.body.setLinvel({ x: -v.x * 0.3 + (t.x > f.px ? 2 : -2), y: 2, z: v.z * 0.3 }, true); }
           }
-          if (!k.hit.has(coffin) && sp > 1.2 && Math.hypot(t.x - LAT, t.z + S) < CL / 2 + k.r && t.y > h(S) + LIFT - 0.6) { k.hit.add(coffin); tiltV += (t.x > LAT ? -1 : 1) * 1.1; snd('pb-rock', 'thud', 0.6, 1.2); }
+          if (!k.hit.has(coffin) && sp > 1.2 && Math.hypot(t.x - LAT, t.z + S) < CL / 2 + k.r && t.y > h(S) + LIFT - 0.6) { k.hit.add(coffin); tiltV += (t.x > LAT ? -1 : 1) * 1.1; snd('pb-rock', 'thud', 0.6, 1.2); shake(0.25, 0.06); puff(t.x, t.y, t.z, 6, 0x8a6a4a, 1, 1.4); }
         }
       }
       // rock shadows: a dark spot under each rock, smaller as it flies higher, so you can see where it is going to land
@@ -485,6 +513,15 @@ export default {
         EB.set(-PI / 2 + pitch(ks), 0, 0); QB.setFromEuler(EB); M4.compose(V.set(t.x, gyk + 0.04, t.z), QB, SC.set(r, r, r)); blobs.setMatrixAt(nb++, M4);
       }
       blobs.count = nb; blobs.instanceMatrix.needsUpdate = true;
+
+      // ----- puffs drift up and fade; crows circle -----
+      let alive = 0;
+      for (let i = 0; i < PUFF; i++) {
+        if (pLife[i] <= 0) continue; alive++; pLife[i] -= dt; const j = i * 3;
+        if (pLife[i] <= 0) { pPos[j + 1] = -999; pCol[i * 4 + 3] = 0; continue; }
+        pVel[j + 1] -= dt * 1.6; const d = Math.exp(-dt * 2.5); pVel[j] *= d; pVel[j + 2] *= d; pPos[j] += pVel[j] * dt; pPos[j + 1] += pVel[j + 1] * dt; pPos[j + 2] += pVel[j + 2] * dt; pCol[i * 4 + 3] = 0.75 * pLife[i] / pMax[i];
+      }
+      if (alive || puffs.userData.a) { puffG.attributes.position.needsUpdate = true; puffG.attributes.color.needsUpdate = true; } puffs.userData.a = alive;
 
       // ----- goats: walk across, headbutt carriers (and the pastor) on the way -----
       for (const g of goats) {
@@ -507,7 +544,7 @@ export default {
         f.ch.update(T, dt);
       }
       if (phase === 'over' && made) { // walk him to the hole and lower him in
-        LAT += (0 - LAT) * Math.min(1, dt * 2); tilt *= Math.exp(-dt * 4); const was = S; S = Math.min(gs, S + dt * 2.2); if (S >= gs && was >= gs) sink = Math.min(LIFT + 0.5, sink + dt * 0.9);
+        LAT += (0 - LAT) * Math.min(1, dt * 2); tilt *= Math.exp(-dt * 4); const was = S; S = Math.min(gs, S + dt * 2.2); if (S >= gs && was >= gs) { const was2 = sink; sink = Math.min(LIFT + 0.5, sink + dt * 0.9); if (sink > LIFT * 0.6 && Math.floor(was2 * 4) !== Math.floor(sink * 4)) puff((Math.random() - 0.5) * 1.2, gy + 0.1, -gs + (Math.random() - 0.5) * 2, 6, 0x7a6450, 1.2, 1); }
       }
       // grampa's arm flops out of the lid on the side he is tipping to
       const flop = (phase === 'climb' || phase === 'regroup') && Math.abs(tilt) > 0.55; arm.visible = flop;
@@ -520,6 +557,9 @@ export default {
         const fallen = pastor.down > 0.25 ? 1 : pastor.down > 0 ? pastor.down / 0.25 : 0;
         pastor.g.position.set(pastor.x, h(pastor.s), -pastor.s); pastor.g.rotation.y = phase === 'over' ? 0 : PI; pastor.body.rotation.x = -fallen * PI / 2 * 0.95; pastor.body.position.y = fallen ? 0.12 : Math.abs(Math.sin(T * 5)) * 0.03;
       }
+      // crows circle over the procession
+      for (let i = 0; i < 3; i++) { const c = CR[i]; c.a += c.w * dt; c.f += dt * (6 + i); const cz = cs + 7 + Math.sin(c.a) * c.r * 0.7; M4.compose(V.set(camL + Math.cos(c.a) * c.r, h(cs + 7) + c.y + Math.sin(c.f * 0.3) * 0.4, -cz), QB.setFromEuler(EB.set(0, Math.atan2(-Math.sin(c.a), -0.7 * Math.cos(c.a)), 0.3)), SC.set(1.3, 1.3 * Math.cos(c.f), 1.3)); crows.setMatrixAt(i, M4); }
+      crows.instanceMatrix.needsUpdate = true;
       // the bridge sways with the coffin when they are on it
       if (bridge) bridge.rotation.z = onBridge(cs) ? -tilt * 0.08 + Math.sin(T * 1.7) * 0.012 : Math.sin(T * 1.1) * 0.006;
       // snow and wind on the summit
@@ -531,23 +571,27 @@ export default {
       }
 
       // ----- camera: behind and below, looking up the mountain (pulls back for the burial) -----
+      const tight = phase !== 'over' && Math.min(hw(cs), hw(cs + 3)) < HALF; camUp += ((tight ? 4.7 : 3.7) - camUp) * Math.min(1, dt * 1.5); camBack += ((tight ? 7.4 : 8.4) - camBack) * Math.min(1, dt * 1.5);
+      let jx = 0, jy = 0; if (shakeT > 0) { shakeT -= dt; const a = shakeA * Math.min(1, shakeT * 4); jx = Math.sin(T * 41) * a; jy = Math.cos(T * 37) * a; } else shakeA = 0;
       camS += ((phase === 'intro' ? -6 : cs) - camS) * Math.min(1, dt * (phase === 'drop' ? 4 : phase === 'intro' ? 1 : 2.2)); // the intro holds back on the hearse camL += (cl * 0.5 - camL) * Math.min(1, dt * 2);
       if (phase === 'over') { // the burial: the crew and the grave on the left, the eulogy on the right
-        camera.position.set(camL + 3.1, h(camS - 9.5) + 4.6, -(camS - 9.5)); V.set(camL + 2.7, h(camS + 2) + 0.2, -(camS + 2)); camera.lookAt(V);
+        camera.position.set(camL + 3.1 + jx, h(camS - 9.5) + 4.6 + jy, -(camS - 9.5)); V.set(camL + 2.7, h(camS + 2) + 0.2, -(camS + 2)); camera.lookAt(V);
       } else {
-        const shake = wind.blow > 0 ? Math.sin(T * 23) * 0.04 : 0; camera.position.set(camL + shake, h(camS - 8.2) + 3.4, -(camS - 8.2)); V.set(camL * 1.2, h(camS + 8) + 0.9, -(camS + 8)); camera.lookAt(V);
+        const gw = wind.blow > 0 ? Math.sin(T * 23) * 0.04 : 0; camera.position.set(camL + gw + jx, h(camS - camBack) + camUp + jy, -(camS - camBack)); V.set(camL * 1.2, h(camS + 8) + 0.9, -(camS + 8)); camera.lookAt(V);
       }
       sun.position.set(camL - 6, h(camS) + 14, -camS + 4); sun.target.position.set(camL, h(camS), -camS - 2);
 
       // ----- the HUD -----
       const tl = clamp(tilt, -1, 1); el.bub.style.left = (50 + tl * 41) + '%'; el.bub.classList.toggle('hot', Math.abs(tl) > 0.66);
-      el.tip.textContent = Math.abs(tl) > 0.66 ? (tl > 0 ? '◀ LEAN LEFT ◀' : '▶ LEAN RIGHT ▶') : climbing && push < 0.3 ? 'PUSH UP TO CLIMB' : '';
+      const goatNear = climbing && goats.some(g => g.on && g.s > S - 1 && g.s < S + 6); lowT = climbing && push < 0.3 && !goatNear ? lowT + dt : 0;
+      const tipTxt = Math.abs(tl) > 0.66 ? (tl > 0 ? '◀ LEAN LEFT ◀' : '▶ LEAN RIGHT ▶') : lowT > 2.5 ? 'PUSH UP TO CLIMB' : ''; if (el.tip._t !== tipTxt) { el.tip._t = tipTxt; el.tip.textContent = tipTxt; }
+      const lp = (50 + clamp(lean, -1, 1) * 46).toFixed(1) + '%'; if (el.lean._t !== lp) { el.lean._t = lp; el.lean.style.left = lp; }
       if (shift.warn > 0) warn(shift.dir > 0 ? '⚠ HE IS ROLLING RIGHT · LEAN LEFT' : '⚠ HE IS ROLLING LEFT · LEAN RIGHT', 0.1);
       else if (wind.warn > 0 || wind.blow > 0) warn(wind.dir > 0 ? '≋ WIND FROM THE LEFT · LEAN LEFT ≋' : '≋ WIND FROM THE RIGHT · LEAN RIGHT ≋', 0.1);
-      else if (climbing && goats.some(g => g.on && g.s > S && g.s < S + 6)) warn('GOAT CROSSING · LET IT PASS', 0.1);
+      else if (goatNear) warn('GOAT CROSSING · STOP PUSHING, LET IT PASS', 0.1);
       warnT -= dt; const wtxt = warnT > 0 ? warnTxt : ''; if (el.warn._t !== wtxt) { el.warn._t = wtxt; el.warn.textContent = wtxt; el.warn.classList.toggle('on', !!wtxt); }
       const legTxt = `LEG ${leg + 1} OF 3 · ${LEGS[leg].name}`; if (el.leg._t !== legTxt) { el.leg._t = legTxt; el.leg.textContent = legTxt; }
-      const sec = Math.ceil(clock); if (el.clockT._t !== sec) { el.clockT._t = sec; el.clockT.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; el.clock.classList.toggle('late', clock < 30 && phase !== 'over'); }
+      const sec = Math.ceil(clock); if (el.clockT._t !== sec) { el.clockT._t = sec; el.clockT.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; el.clock.classList.toggle('late', clock < 30 && phase !== 'over'); if (climbing && sec <= 15 && sec > 0) ctx.tone({ type: 'square', f0: sec <= 5 ? 1200 : 900, f1: sec <= 5 ? 1200 : 900, dur: 0.05, vol: 0.04 }); }
       const ab = (clamp(cs / TOP, 0, 1) * 100).toFixed(1) + '%'; if (el.alt._t !== ab) { el.alt._t = ab; el.alt.style.bottom = el.altT.style.bottom = ab; el.altT.textContent = `${Math.round(1200 + cs * 26).toLocaleString('en-US')} FT`; }
       const dtxt = drops ? `DROPPED HIM <em>${drops}×</em>` : ''; if (el.drops._t !== dtxt) { el.drops._t = dtxt; el.drops.innerHTML = dtxt; }
       const W = innerWidth, Hh = innerHeight;

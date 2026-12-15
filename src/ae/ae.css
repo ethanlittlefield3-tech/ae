@@ -365,7 +365,10 @@ body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 .hud-pallbearers .pb-bar::before { content: ""; position: absolute; left: 50%; top: 15%; bottom: 15%; width: 3px; margin-left: -1.5px; background: #fff6; }
 .hud-pallbearers .pb-bub { position: absolute; top: 50%; left: 50%; width: 3.2em; height: 72%; transform: translate(-50%, -50%); border-radius: 99px; background: #FF6A2B; border: 2px solid var(--pb-dark); font-size: clamp(9px, 1vw, 16px); }
 .hud-pallbearers .pb-bub.hot { background: #FF3B30; animation: blink .25s steps(1) infinite; }
-.hud-pallbearers .pb-tip { margin-top: .45em; font: 700 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .16em; opacity: .85; text-shadow: 2px 2px 0 #000; min-height: 1em; }
+.hud-pallbearers .pb-lean { position: relative; height: clamp(10px, 1.3vh, 16px); margin: .3em 5% 0; }
+.hud-pallbearers .pb-lean i { position: absolute; top: 0; left: 50%; width: 0; height: 0; transform: translateX(-50%); border-left: clamp(6px, .6vw, 10px) solid transparent; border-right: clamp(6px, .6vw, 10px) solid transparent; border-bottom: clamp(9px, 1.2vh, 15px) solid #FF6A2B; filter: drop-shadow(2px 2px 0 #000); transition: left .12s linear; }
+.hud-pallbearers .pb-lean i::after { content: "CREW"; position: absolute; top: clamp(9px, 1.2vh, 15px); left: 50%; transform: translateX(-50%); font: 800 clamp(8px, .7vw, 11px)/1.2 var(--font); letter-spacing: .14em; color: #FF6A2B; text-shadow: 1px 1px 0 #000; }
+.hud-pallbearers .pb-tip { margin-top: .9em; font: 700 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .16em; opacity: .85; text-shadow: 2px 2px 0 #000; min-height: 1em; }
 .hud-pallbearers .pb-alt { position: absolute; right: 3.2vw; top: 22vh; bottom: 16vh; width: clamp(12px, 1.2vw, 20px); border: 3px solid var(--pb-ink); border-radius: 99px; background: #000a; }
 .hud-pallbearers .pb-alt b { position: absolute; left: 50%; bottom: 0; width: 2.4em; height: 1.1em; transform: translate(-50%, 50%); background: #FF6A2B; border: 2px solid var(--pb-dark); border-radius: 4px; font-size: clamp(10px, 1vw, 16px); }
 .hud-pallbearers .pb-alt::before { content: "✝"; position: absolute; left: 50%; top: -1.6em; transform: translateX(-50%); color: var(--pb-ink); font: 800 clamp(16px, 1.8vw, 28px)/1 var(--font); }
@@ -382,12 +385,12 @@ body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 @keyframes pb-shake { 0%, 100% { margin-left: -3px; } 50% { margin-left: 3px; } }
 .hud-pallbearers .ae-banner { color: var(--pb-ink); top: 36%; }
 .hud-pallbearers .pb-leg { position: absolute; left: 3vw; top: 15vh; padding: .35em .8em .35em .7em; background: var(--pb-dark); color: var(--pb-ink); border-left: 7px solid #FF6A2B; box-shadow: 4px 4px 0 #000a; transform: rotate(-2deg); font: 800 clamp(10px, 1.05vw, 17px)/1 var(--font); letter-spacing: .16em; white-space: nowrap; }
-.hud-pallbearers .pb-warn { position: absolute; left: 50%; top: 14.5vh; transform: translateX(-50%) rotate(-1deg); padding: .4em 1em; background: #FFD23A; color: #0E1512; border: 4px solid #0E1512; box-shadow: 5px 5px 0 #000a; font: 800 clamp(13px, 1.6vw, 26px)/1 var(--font); letter-spacing: .1em; white-space: nowrap; opacity: 0; pointer-events: none; }
+.hud-pallbearers .pb-warn { position: absolute; left: 50%; top: 17.5vh; transform: translateX(-50%) rotate(-1deg); padding: .4em 1em; background: #FFD23A; color: #0E1512; border: 4px solid #0E1512; box-shadow: 5px 5px 0 #000a; font: 800 clamp(13px, 1.6vw, 26px)/1 var(--font); letter-spacing: .1em; white-space: nowrap; opacity: 0; pointer-events: none; }
 .hud-pallbearers .pb-warn.on { opacity: 1; animation: pb-shake .22s linear infinite; }
 .hud-pallbearers .pb-alt i { position: absolute; left: -55%; right: -55%; height: 4px; transform: translateY(50%); background: var(--pb-ink); border: 1px solid var(--pb-dark); border-radius: 2px; }
 .hud-pallbearers .pb-eulogy { position: absolute; right: 5vw; top: 52%; width: min(500px, 42vw); max-height: 86vh; overflow: hidden; padding: 1em 1.3em 1.1em; background: var(--pb-ink); color: var(--pb-dark); border: 5px double var(--pb-dark); box-shadow: 8px 8px 0 #000b; text-align: center; font: 700 clamp(10px, 1.05vw, 18px)/1.25 var(--font); opacity: 0; transform: translate(0, -44%) rotate(1.5deg) scale(.94); transition: opacity .5s, transform .5s; pointer-events: none; }
 .hud-pallbearers .pb-eulogy.on { opacity: 1; transform: translate(0, -50%) rotate(1.5deg); }
-.hud-pallbearers .pb-meter, .hud-pallbearers .pb-alt, .hud-pallbearers .pb-warn, .hud-pallbearers .pb-leg, .hud-pallbearers .pb-clock, .hud-pallbearers .pb-drops { transition: opacity .5s; }
+.hud-pallbearers .pb-meter, .hud-pallbearers .pb-alt, .hud-pallbearers .pb-leg, .hud-pallbearers .pb-clock, .hud-pallbearers .pb-drops { transition: opacity .5s; }
 .hud-pallbearers.pb-end .pb-meter, .hud-pallbearers.pb-end .pb-alt, .hud-pallbearers.pb-end .pb-warn, .hud-pallbearers.pb-end .pb-leg, .hud-pallbearers.pb-end .pb-clock, .hud-pallbearers.pb-end .pb-drops { opacity: 0; }
 .hud-pallbearers .pb-eulogy h3 { margin: 0; font: 800 2em/1 var(--font); letter-spacing: .12em; }
 .hud-pallbearers .pb-eulogy h3::before, .hud-pallbearers .pb-eulogy h3::after { content: "✝"; margin: 0 .4em; font-size: .7em; vertical-align: .12em; }
