@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&narct=240&ncvote=15&nccool=1&nctasks=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -510,6 +510,28 @@ try {
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])), roles = await tv$(() => AE.seats.list.map(s => s.uid));
     void roles; const narcRows = r.filter((_, i) => i === NI), first = r[V];
     ok('A caught narc drinks 3; the guests win; busted first is a sip', narcRows.every(x => x[0] >= 3 && !x[2]) && r.filter(x => x[2]).length === 5 && first[0] >= 1, JSON.stringify(r)); }
+  // ================= STRUNG OUT =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('strungout');
+  ok('STRUNG OUT starts: seven racers on the first roof, the race is on', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'strungout' && AE.game.Cs.length === 7 && AE.game.phase === 'race', null, 20000));
+  ok('Every phone gets a stick and STRING', (await Promise.all(phones.map(p => waitFor(p, () => /STRING/.test(document.querySelector('.bigb')?.textContent || ''))))).every(Boolean));
+  { // stand under a balloon bunch, hold STRING on the phone: the string sticks; let go: it lets go
+    const a = await tv$(() => { const G = AE.game, W = G.W; for (const a of W.anchors) { if (a.kind !== 'balloon') continue; const b = W.blds.find(b => a.x > b.x0 + 5 && a.x < b.x1 && a.y > b.top); if (b) { G.place(1, a.x - 4.5, b.top); return [a.x, a.y]; } } return null; });
+    const b = phones[1].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 51, pointerType: 'touch', bubbles: true });
+    ok('Holding STRING sticks a string to something above', a && await waitFor(tv, () => !!AE.game.Cs[1].att, null, 5000), JSON.stringify(a));
+    await b.dispatchEvent('pointerup', { pointerId: 51, pointerType: 'touch', bubbles: true });
+    ok('Letting go of STRING lets go of the string', await waitFor(tv, () => !AE.game.Cs[1].att, null, 5000)); }
+  { const s0 = await tv$(() => { const G = AE.game, a = G.W.anchors.find(a => a.kind === 'cable' && a.x > 20); G.place(3, a.x, 0.6); return G.Cs[3].splats; });
+    ok('Falling into the street is a splat', await waitFor(tv, s => AE.game.Cs[3].splats > s, s0, 5000));
+    ok('...and the splatted racer is put back on a roof', await waitFor(tv, () => { const c = AE.game.Cs[3]; return c.down <= 0 && !!c.ground; }, null, 8000)); }
+  { await tv$(() => { const G = AE.game, k = G.W.cans.find(k => !k.got); G.place(4, k.x, k.y - 1.3); });
+    ok('Swinging through a beer grabs it (a point)', await waitFor(tv, () => AE.game.Cs[4].beers > 0, null, 5000)); }
+  await tv.screenshot({ path: 'tests/out/tv-strungout.png' });
+  ok('STRUNG OUT draws in under 200 draw calls', (await draws()) < 200, await draws());
+  await tv$(() => { const G = AE.game; G.place(0, G.W.END - 1.5, G.W.bar.top + 1.5); G.Cs[0].vx = 6; });
+  ok('Reaching the bar first calls LAST CALL', await waitFor(tv, () => AE.game.Cs[0].place === 1 && AE.game.callT > 0, null, 6000));
+  ok('LAST CALL runs out, the leg ends, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('First in hands out 3; everyone who missed last call drinks, a splat costs one more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => x[0] >= 1 && !x[2]) && r[3][0] >= 2, JSON.stringify(r)); }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
