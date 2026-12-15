@@ -134,34 +134,34 @@ test('the drinks card notes are short (they sit under each player)', () => {
   for (const s of all) assert.ok(credit(s).length <= 15, credit(s));
 });
 
-// ----- HEIST: roles, sight lines, the road and the payout -----
-import { ROLES as HS_ROLES, rolesFor as hsRoles, DOORS as HS_DOORS, WALLS as HS_WALLS, clear as hsClear, inCone as hsCone, sees as hsSees, rayHit as hsRay, roadAt as hsRoadAt, roadS as hsRoadS, ROAD_LEN as HS_LEN, SPOTS as HS_SPOTS, payout as hsPayout, target as hsTarget, money as hsMoney } from '../src/ae/games/heist-logic.js';
-test('HEIST hands out a different role to every crook, seven roles for seven, each with its own button', () => {
+// ----- HEIST: roles, stand-ins, the script, the code, the headline and the drinks -----
+import { ROLES as HS_ROLES, rolesFor as hsRoles, coverFor as hsCover, SCENES as HS_SCENES, sceneIndex as hsScene, NAMES as HS_NAMES, namesFor as hsNames, topPick as hsTop, voted as hsVoted, makeCode as hsCode, target as hsTarget, money as hsMoney, headline as hsHead, credit as hsCredit, tally as hsTally } from '../src/ae/games/heist-logic.js';
+test('HEIST hands out a different job to every crook, and every job has somebody covering it', () => {
   assert.equal(HS_ROLES.length, 7);
-  for (let n = 1; n <= 7; n++) { const r = hsRoles(n); assert.equal(r.length, n); assert.equal(new Set(r).size, n); }
-  assert.equal(new Set(HS_ROLES.map(r => r.act)).size, 7);
+  for (let n = 1; n <= 7; n++) {
+    const r = hsRoles(n); assert.equal(r.length, n); assert.equal(new Set(r).size, n);
+    for (const role of HS_ROLES) { const k = hsCover(role.id, n); assert.ok(k >= 0 && k < n, role.id + ' covered at ' + n); if (r.includes(role.id)) assert.equal(r[k], role.id, 'an owned job is its owner\'s'); }
+  }
   assert.deepEqual(hsRoles(2), ['driller', 'hacker'], 'the fewest players still get the driller and the hacker');
 });
-test('HEIST guards cannot see through walls or shut doors, and the inside man is invisible until he carries loot', () => {
-  const sec = HS_DOORS.find(d => d.id === 'sec');
-  assert.equal(hsClear(-8.5, -3, -5.5, -3, [sec]), false, 'the shut security door blocks the view');
-  assert.equal(hsClear(-8.5, -3, -5.5, -3, []), true, 'the open doorway does not');
-  assert.equal(hsClear(0, 3, 0, -6, []), false, 'the teller wall hides the vault hall from the lobby');
-  assert.equal(hsCone(0, 0, 0, 5, 0.5, 0, 3), true); assert.equal(hsCone(0, 0, 0, 5, 0.5, 0, -3), false, 'nothing behind his back');
-  const guard = { x: 0, z: 2, h: 0, len: 5, half: 0.55 }, crook = { x: 0, z: 4, role: 'hacker', bags: [] }, inside = { x: 0, z: 4, role: 'inside', bags: [] };
-  assert.equal(hsSees(guard, crook, []), true); assert.equal(hsSees(guard, inside, []), false);
-  assert.equal(hsSees(guard, { ...inside, bags: [{}] }, []), true, 'loot gives the inside man away');
-  assert.ok(Math.abs(hsRay(0, 3, 0, -1, 10, HS_WALLS) - (3 - (-1.35))) < 1e-6, 'a flashlight ray stops at the near side of the teller wall');
+test('HEIST is twelve scenes, longer than HIGHJACK, each with its own id and a lead that is a real job', () => {
+  assert.equal(HS_SCENES.length, 12); assert.equal(new Set(HS_SCENES.map(s => s.id)).size, 12);
+  HS_SCENES.forEach((s, i) => { assert.equal(s.no, i + 1); assert.equal(hsScene(s.id), i); if (s.lead) assert.ok(HS_ROLES.some(r => r.id === s.lead), s.id); });
+  assert.ok(HS_SCENES.reduce((a, s) => a + s.len, 0) > 400, 'about eight minutes');
 });
-test('HEIST van road: every parking spot is on the road, and a spot maps back to itself', () => {
-  for (const s of HS_SPOTS) { const p = hsRoadAt(hsRoadS(s.x, s.z)); assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < 1e-6, s.id); }
-  assert.ok(HS_LEN > 50);
+test('HEIST names, codes and votes: three different names a phone, no digit twice in a row, ties go to everyone', () => {
+  let x = 7; const r = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 50; k++) { const a = hsNames(r); assert.equal(new Set(a).size, 3); assert.ok(a.every(i => i >= 0 && i < HS_NAMES.length)); const c = hsCode(r, 5); assert.equal(c.length, 5); assert.ok(/^[0-9]+$/.test(c)); for (let i = 1; i < c.length; i++) assert.notEqual(c[i], c[i - 1]); }
+  assert.equal(hsTop([3, 5, 5, 3]), 3, 'a tie goes to the first picked'); assert.equal(hsTop([-1, null]), -1);
+  assert.deepEqual(hsVoted(['a', 'b', 'a']), ['a']); assert.deepEqual(hsVoted(['a', 'b']).sort(), ['a', 'b']); assert.deepEqual(hsVoted([]), []);
 });
-test('HEIST payout: cuffed drinks 2 and loses, short of the target everyone drinks 1, the top earner hands out 2', () => {
-  const crew = (take) => [{ id: 'a', role: 'driller', cuffed: true, aboard: false, heat: 40, take: 0 }, { id: 'b', role: 'bagman', cuffed: false, aboard: true, heat: 5, take }, { id: 'c', role: 'wheel', cuffed: false, aboard: true, heat: 0, take: 0 }];
-  const bad = hsPayout(crew(300000), { take: 300000 });
-  assert.deepEqual(bad.map(r => [r.take, r.give, r.win]), [[3, 0, false], [1, 2, false], [1, 0, false]]);
-  const good = hsPayout(crew(hsTarget(3)), { take: hsTarget(3) });
-  assert.deepEqual(good.map(r => [r.take, r.give, r.win]), [[3, 0, false], [0, 2, true], [0, 1, true]]);
-  assert.equal(hsMoney(1500000), '$1.5M'); assert.equal(hsMoney(1000000), '$1M'); assert.equal(hsMoney(40000), '$40K');
+test('HEIST drinks: screw-ups are sips (3 at most), the top earner hands out 3, the rat drinks 1 more, the target decides the win', () => {
+  const stats = [{ id: 'a', pts: 90000, zaps: 3, spotted: 4, locked: 1 }, { id: 'b', pts: 10000 }, { id: 'c', pts: 0, splat: 1 }];
+  const rows = hsTally(stats, { win: true, rat: ['c'] });
+  assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[3, 3, true], [0, 0, true], [2, 0, true]]);
+  assert.ok(rows.every(r => r.note.length <= 16), rows.map(r => r.note).join());
+  assert.equal(hsTally(stats, { win: false })[0].win, false);
+  assert.equal(hsHead(hsTarget(4), 4).win, true); assert.equal(hsHead(hsTarget(4) - 1, 4).win, false); assert.equal(hsHead(-50000, 2).win, false);
+  for (const s of [{}, { locked: 1 }, { zaps: 9 }, { spotted: 9 }, { hits: 12 }, { carried: 9 }, { wrong: 4 }, { fan: 1 }, { stuck: 1 }, { splat: 1 }]) assert.ok(hsCredit(s).length <= 16, hsCredit(s));
+  assert.equal(hsMoney(1500000), '$1.5M'); assert.equal(hsMoney(1000000), '$1M'); assert.equal(hsMoney(40000), '$40K'); assert.equal(hsMoney(-8000), '-$8K');
 });

@@ -1,148 +1,94 @@
-// ---------- HEIST: the rules that need no browser. The bank's plan, who plays which role, what a guard can see, the payout ----------
+// ---------- HEIST: the parts of the movie that need no browser. Roles, the script, the crew names, the take and the drinks ----------
 // Kept apart from heist.js so tests/logic.test.mjs can check them with plain node.
 
-// ----- the crew's roles, in the order they are handed out (fewer players: the first ones; the rest have fallbacks) -----
-// act: the role button on the phone. Every role also has GRAB (bags, the keycard, the gold cart, a cuffed friend).
+// every crook gets one job, handed out in this order (the first seven players). With fewer players, somebody covers the
+// missing jobs: roleSeat() in heist.js gives a job nobody holds to a stand-in, so every scene can be played by anyone
 export const ROLES = [
-  { id: 'driller', name: 'THE DRILLER', short: 'DRILLER', act: 'DRILL', job: 'Drill the vault open. The drill jams: tap DRILL again. It is LOUD: guards come to look.', tip: 'Hold DRILL at the vault (after the keycard swipe). Also drills a locked door, slowly and loudly.' },
-  { id: 'hacker', name: 'THE HACKER', short: 'HACKER', act: 'HACK', job: 'Open the keypad doors. Tap HACK anywhere else to loop the cameras near you.', tip: 'Hold HACK at a keypad door. Tap HACK away from doors: nearby cameras go to static for 10 s.' },
-  { id: 'muscle', name: 'THE MUSCLE', short: 'MUSCLE', act: 'PUNCH', job: 'Knock out guards from behind. Punch cops off your friends.', tip: 'Tap PUNCH next to a guard. From behind: out cold. From the front: he yells.' },
-  { id: 'inside', name: 'THE INSIDE MAN', short: 'INSIDE MAN', act: 'SCHMOOZE', job: 'You wear a guard uniform: guards and cameras ignore you (unless you carry loot). Lift the keycard off the manager.', tip: 'Hold SCHMOOZE by the sleeping manager: keycard. Tap it by a guard: he goes on a break.' },
-  { id: 'decoy', name: 'THE DISTRACTION', short: 'DISTRACTION', act: 'BANG', job: 'Throw firecrackers. Guards go look. Cameras turn. Cops flinch.', tip: 'Tap BANG: a firecracker flies the way you push the stick.' },
-  { id: 'bagman', name: 'THE BAG MAN', short: 'BAG MAN', act: 'THROW', job: 'Carry three bags at once (everyone else carries one). THROW bags at the van.', tip: 'Tap THROW: one bag flies the way you push the stick. Lands near the van: loaded.' },
-  { id: 'wheel', name: 'THE WHEELMAN', short: 'WHEELMAN', act: 'HONK', job: 'Drive the van round the bank. Park at a door, dodge the patrol, be where the cops are not.', tip: 'Stick: drive along the street. Park by a door to load. HONK pulls guards to the wall. In the getaway: GO.' },
+  { id: 'driller', name: 'THE DRILLER', short: 'DRILLER', job: 'Opens the vault. Keep the drill in the green.', color: '#3AA8FF' },
+  { id: 'hacker', name: 'THE HACKER', short: 'HACKER', job: 'Types the codes, kills the lasers, cracks the time lock.', color: '#EDF3EA' },
+  { id: 'muscle', name: 'THE MUSCLE', short: 'MUSCLE', job: 'Kicks grates, carries gold, flips desks.', color: '#FFD23A' },
+  { id: 'inside', name: 'THE INSIDE MAN', short: 'INSIDE MAN', job: 'Works at the bank. Reads the codes. Nobody suspects him.', color: '#FF6FB5' },
+  { id: 'decoy', name: 'THE DISTRACTION', short: 'DISTRACTION', job: 'Fake faints, firecrackers, general chaos.', color: '#FF6A2B' },
+  { id: 'bagman', name: 'THE BAG MAN', short: 'BAG MAN', job: 'Holds the bags. Throws the bags. Is mostly bag.', color: '#B07CFF' },
+  { id: 'wheel', name: 'THE WHEELMAN', short: 'WHEELMAN', job: 'Drives the van. Both times.', color: '#57D26B' },
 ];
 export const roleOf = id => ROLES.find(r => r.id === id);
-// n players get the first n roles, shuffled over the seats by the game
 export const rolesFor = n => ROLES.slice(0, Math.max(0, Math.min(ROLES.length, n))).map(r => r.id);
+// who covers a job nobody holds: the jobs are dealt round the table again, so with 3 players the inside man is seat 0,
+// the distraction seat 1, and so on. Answers a seat index.
+export const coverFor = (id, n) => { const k = ROLES.findIndex(r => r.id === id); return n > 0 ? k % n : 0; };
 
-// ----- the bank: walls (thick lines) with door gaps, three locked doors, furniture -----
-export const B = { x0: -14, x1: 14, z0: -9, z1: 7 }; // the building
-export const OUT = { x0: -18.6, x1: 18.6, z0: -10.6, z1: 11.8 }; // the whole lot: street, alley, dock
-export const WALLS = [];
-const wallV = (x, ...zs) => { for (let i = 0; i < zs.length; i += 2) WALLS.push({ x0: x - 0.15, x1: x + 0.15, z0: zs[i], z1: zs[i + 1] }); };
-const wallH = (z, ...xs) => { for (let i = 0; i < xs.length; i += 2) WALLS.push({ x0: xs[i], x1: xs[i + 1], z0: z - 0.15, z1: z + 0.15 }); };
-wallH(-9, -14.15, 14.15); wallH(7, -14.15, -1.5, 1.5, 14.15);        // north; south with the front doors
-wallV(-14, -9, -2.6, -0.9, 7); wallV(14, -9, 3.2, 5.8, 7);           // west with the alley door; east with the dock door
-wallV(-7, -9, -3.7, -2.3, -1.1, 0.6, 3.4, 5.0, 7);                    // west wing | middle (the security door at z -3)
-wallH(-4.5, -14, -11, -9.6, -7); wallH(1, -14, -12, -10.6, -7);       // security room / staff hall / break room
-wallH(-4.5, -4.5, -1.1, 1.1, 4.5); wallH(-1.5, -7, 7);                // the vault's front (vault door gap) and the teller wall
-WALLS.push({ x0: -7, x1: -4.5, z0: -9, z1: -4.5, solid: 1 }, { x0: 4.5, x1: 7, z0: -9, z1: -4.5, solid: 1 }); // concrete either side of the vault
-wallV(7, -9, -0.9, 0.7, 7);                                            // middle | east wing (open into the count room)
-wallH(-3, 7, 9, 10.4, 14); wallH(2, 7, 9.5, 11.5, 14);                // office (keypad door) / count room / loading dock
-// the locked doors: a box that blocks until it opens. at: where you stand to work it
-export const DOORS = [
-  { id: 'office', name: 'OFFICE DOOR', x0: 9, x1: 10.4, z0: -3.15, z1: -2.85, at: { x: 9.7, z: -2.2 }, kind: 'keypad' },
-  { id: 'sec', name: 'SECURITY DOOR', x0: -7.15, x1: -6.85, z0: -3.7, z1: -2.3, at: { x: -7.75, z: -3 }, kind: 'keypad' },
-  { id: 'vault', name: 'THE VAULT', x0: -1.1, x1: 1.1, z0: -4.65, z1: -4.35, at: { x: 0, z: -3.75 }, kind: 'vault' },
+// the movie, in order. lead: whose scene it is (they get the special button). len: seconds at full length (?hslen= scales)
+export const SCENES = [
+  { id: 'pitch', no: 1, name: 'THE PITCH', tag: 'A GARAGE. A BLUEPRINT. A TERRIBLE IDEA.', obj: 'PICK A CREW NAME', len: 30 },
+  { id: 'ride', no: 2, name: 'THE RIDE OVER', tag: 'OBEY ALL TRAFFIC LAWS. FOR NOW.', obj: 'DRIVE · DUCK WHEN THE COPS PASS', lead: 'wheel', len: 32 },
+  { id: 'lobby', no: 3, name: 'ACT NATURAL', tag: 'LATE NIGHT BANKING. VERY NORMAL CUSTOMERS.', obj: 'SNEAK TO THE STAFF DOOR · FREEZE WHEN HE LOOKS', lead: 'decoy', len: 40 },
+  { id: 'code', no: 4, name: 'THE CODE', tag: 'THE MANAGER WRITES HIS CODE ON A STICKY NOTE.', obj: 'INSIDE MAN READS IT · HACKER TYPES IT · EVERYONE ELSE TALKS', lead: 'hacker', len: 38 },
+  { id: 'vents', no: 5, name: 'THE VENTS', tag: 'IT IS A TIGHT SQUEEZE. FOR SOME MORE THAN OTHERS.', obj: 'CRAWL ▶ · MIND THE FANS', lead: 'muscle', len: 38 },
+  { id: 'lasers', no: 6, name: 'THE LASER HALL', tag: 'THEY ARE REAL LASERS. THEY HURT.', obj: 'CROSS THE HALL · DON\'T TOUCH THE RED', lead: 'hacker', len: 38 },
+  { id: 'door', no: 7, name: 'THE VAULT DOOR', tag: 'FORTY TONNES OF SWISS STEEL.', obj: 'DRILL IN THE GREEN · CRACK THE TIME LOCK · KEEP IT COOL', lead: 'driller', len: 44 },
+  { id: 'vault', no: 8, name: 'THE VAULT', tag: 'THE DOOR IS ON A TIMER. IT IS ALREADY CLOSING.', obj: 'GRAB IT ALL · GET OUT BEFORE IT SHUTS', lead: 'bagman', len: 44 },
+  { id: 'alarm', no: 9, name: 'SILENT ALARM', tag: 'THE MANAGER HAD A SECOND BUTTON.', obj: 'MAKE IT RAIN ON THE COPS', lead: 'decoy', len: 40 },
+  { id: 'roof', no: 10, name: 'THE ROOF', tag: 'THE VAN IS ACROSS THE STREET. SO: ZIP LINE.', obj: 'DODGE THE SPOTLIGHT · BRAKE ON THE PLATFORM', lead: 'muscle', len: 36 },
+  { id: 'chase', no: 11, name: 'THE CHASE', tag: 'EVERY COP IN THE CITY. AND A HELICOPTER.', obj: 'DRIVE · THROW STUFF OUT THE BACK', lead: 'wheel', len: 52 },
+  { id: 'split', no: 12, name: 'THE SPLIT', tag: 'BACK IN THE GARAGE. SOMEBODY TALKED.', obj: 'FIND THE RAT', len: 40 },
 ];
-export const FURN = [
-  { k: 'counter', x0: -4.6, x1: 4.6, z0: 0.35, z1: 1.0 }, { k: 'bench', x0: -4.2, x1: -1.6, z0: 4.3, z1: 4.75 }, { k: 'bench', x0: 1.6, x1: 4.2, z0: 4.3, z1: 4.75 },
-  { k: 'plant', x0: -6.6, x1: -6.0, z0: 6.2, z1: 6.75 }, { k: 'plant', x0: 6.0, x1: 6.6, z0: 6.2, z1: 6.75 },
-  { k: 'monitors', x0: -13.8, x1: -9.4, z0: -8.85, z1: -8.0 }, { k: 'desk', x0: 10.0, x1: 12.6, z0: -7.4, z1: -6.4 },
-  { k: 'cashtable', x0: 9.4, x1: 12.6, z0: -1.1, z1: 0.3 }, { k: 'crates', x0: 8.0, x1: 9.6, z0: 5.3, z1: 6.8 }, { k: 'crates', x0: 11.6, x1: 13.7, z0: 2.3, z1: 3.3 },
-  { k: 'vending', x0: -13.8, x1: -12.9, z0: 5.6, z1: 6.8 }, { k: 'breaktable', x0: -11.2, x1: -9.6, z0: 3.2, z1: 4.4 },
-  { k: 'dumpster', x0: -18.4, x1: -17.3, z0: 2.6, z1: 4.6 }, { k: 'shelf', x0: -4.3, x1: 4.3, z0: -8.85, z1: -8.35 },
-];
-export const ROOMS = [
-  { id: 'SECURITY', x0: -14, x1: -7, z0: -9, z1: -4.5, col: '#2c3a4e' }, { id: 'STAFF HALL', x0: -14, x1: -7, z0: -4.5, z1: 1, col: '#3b3f47' },
-  { id: 'BREAK ROOM', x0: -14, x1: -7, z0: 1, z1: 7, col: '#4a4237' }, { id: 'VAULT', x0: -4.5, x1: 4.5, z0: -9, z1: -4.5, col: '#4a4f57' },
-  { id: 'VAULT HALL', x0: -7, x1: 7, z0: -4.5, z1: -1.5, col: '#33363d' }, { id: 'LOBBY', x0: -7, x1: 7, z0: -1.5, z1: 7, col: '#5a2f33' },
-  { id: 'OFFICE', x0: 7, x1: 14, z0: -9, z1: -3, col: '#3e3550' }, { id: 'COUNT ROOM', x0: 7, x1: 14, z0: -3, z1: 2, col: '#2f4a3c' },
-  { id: 'LOADING DOCK', x0: 7, x1: 14, z0: 2, z1: 7, col: '#3d3d3d' },
-];
-export const roomOf = (x, z) => { const r = ROOMS.find(r => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1); return r ? r.id : 'OUTSIDE'; };
-export const inside = (x, z) => x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1;
+export const sceneIndex = id => SCENES.findIndex(s => s.id === id);
 
-// the van's road: a U round the bank (alley, front street, the dock side). Parking spots are where a door is
-export const ROAD = [{ x: -16.4, z: -8.2 }, { x: -16.4, z: 9.4 }, { x: 16.4, z: 9.4 }, { x: 16.4, z: -2.2 }];
-export const SPOTS = [
-  { id: 'alley', name: 'THE ALLEY', x: -16.4, z: -1.75, door: { x: -13.4, z: -1.75 } },
-  { id: 'front', name: 'THE FRONT', x: 0, z: 9.4, door: { x: 0, z: 6.4 } },
-  { id: 'dock', name: 'THE DOCK', x: 16.4, z: 4.5, door: { x: 13.4, z: 4.5 } },
-];
-const segLen = ROAD.slice(1).map((p, i) => Math.hypot(p.x - ROAD[i].x, p.z - ROAD[i].z));
-export const ROAD_LEN = segLen.reduce((a, b) => a + b, 0);
-// a distance along the road -> a place and the way the road runs there
-export function roadAt(s) {
-  s = Math.max(0, Math.min(ROAD_LEN, s));
-  for (let i = 0; i < segLen.length; i++) {
-    if (s <= segLen[i] || i === segLen.length - 1) { const a = ROAD[i], b = ROAD[i + 1], k = Math.min(1, s / segLen[i]); return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, dx: (b.x - a.x) / segLen[i], dz: (b.z - a.z) / segLen[i], seg: i }; }
-    s -= segLen[i];
-  }
+// crew names: everyone is offered three, the most picked one goes on the front page
+export const NAMES = ['THE WET BANDITS', 'THE BREAKFAST CLUB', 'THE NIGHT SHIFT', 'THE SOCKS', 'THE B TEAM', 'THE SEVEN DWARVES',
+  'THE LOOSE CHANGE', 'THE OVERDRAFTS', 'THE LATE FEES', 'THE BAD DECISIONS', 'THE COUPON BOYS', 'THE ATM MACHINES', 'THE HOT POCKETS', 'THE DAD BODS'];
+// three different names for one phone, from the game's own shuffle
+export function namesFor(rnd, k = 3) {
+  const a = NAMES.map((_, i) => i);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a.slice(0, k);
 }
-// the road distance of the closest point to (x, z)
-export function roadS(x, z) {
-  let best = 0, bd = 1e9, acc = 0;
-  for (let i = 0; i < segLen.length; i++) {
-    const a = ROAD[i], b = ROAD[i + 1], dx = b.x - a.x, dz = b.z - a.z, k = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (segLen[i] ** 2)));
-    const d = Math.hypot(a.x + dx * k - x, a.z + dz * k - z); if (d < bd) { bd = d; best = acc + k * segLen[i]; }
-    acc += segLen[i];
-  }
+// the most picked; a tie goes to whoever picked first; nobody picked: -1
+export function topPick(picks) {
+  const n = new Map(), first = new Map();
+  picks.forEach((q, i) => { if (q == null || q < 0) return; n.set(q, (n.get(q) || 0) + 1); if (!first.has(q)) first.set(q, i); });
+  let best = -1; for (const [q, k] of n) if (best < 0 || k > n.get(best) || (k === n.get(best) && first.get(q) < first.get(best))) best = q;
   return best;
 }
-
-// ----- what a guard or a camera can see -----
-// does the segment a-b cross the box? (slab test in 2D)
-export function segHitsBox(ax, az, bx, bz, b) {
-  let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
-  for (const [p, d, lo, hi] of [[ax, dx, b.x0, b.x1], [az, dz, b.z0, b.z1]]) {
-    if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; continue; }
-    let u = (lo - p) / d, v = (hi - p) / d; if (u > v) [u, v] = [v, u];
-    t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return false;
-  }
-  return true;
+// the crewmate the room voted for (ids). Everyone tied at the top is picked; nobody voted, nobody picked.
+export function voted(votes) {
+  const n = new Map(); for (const v of votes) if (v != null) n.set(v, (n.get(v) || 0) + 1);
+  const top = Math.max(0, ...n.values()); return top ? [...n.keys()].filter(k => n.get(k) === top) : [];
 }
-// a clear line between two points: no wall and no shut door in between (furniture is low: it hides nobody)
-export const clear = (ax, az, bx, bz, shut = []) => !WALLS.some(w => segHitsBox(ax, az, bx, bz, w)) && !shut.some(d => segHitsBox(ax, az, bx, bz, d));
-// is (x, z) inside a cone that starts at (ox, oz), faces angle h (0 = +z, as atan2(dx, dz)), reach len, half angle half?
-export function inCone(ox, oz, h, len, half, x, z) {
-  const dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz); if (d > len) return false; if (d < 0.35) return true;
-  let a = Math.atan2(dx, dz) - h; a = Math.atan2(Math.sin(a), Math.cos(a)); return Math.abs(a) <= half;
+// a four digit code with no digit twice in a row (so the keypad never needs the same key twice)
+export function makeCode(rnd, k = 4) { let s = ''; while (s.length < k) { const d = String(Math.floor(rnd() * 10)); if (d !== s[s.length - 1]) s += d; } return s; }
+
+// the take the crew needs: it grows with the crew, since more hands carry more
+export const target = n => 300000 + 50000 * Math.max(1, n);
+export const money = v => { const a = Math.abs(v), s = v < 0 ? '-' : ''; return a >= 1e6 ? s + '$' + (a / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : a >= 1000 ? s + '$' + Math.round(a / 1000) + 'K' : s + '$' + Math.round(a); };
+// the front page: how the papers tell it, by the take against the target
+export function headline(take, n) {
+  const r = Math.max(0, take) / target(n);
+  if (r >= 1.4) return { win: true, big: 'BANK ROBBED BLIND', sub: 'Police baffled. Bank baffled. Robbers also baffled.' };
+  if (r >= 1) return { win: true, big: 'BANK GETS HIT', sub: 'Crew escapes with the money, the manager\'s fern and a cop\'s hat.' };
+  if (r >= 0.6) return { win: false, big: 'ROBBERS FLEE WITH CHANGE', sub: 'Most of it was in coins. The van is very heavy now.' };
+  return { win: false, big: 'WORST HEIST EVER', sub: 'Crew steals one pen (chained). Police are laughing too hard to chase.' };
 }
-// a guard seeing a crew member: in the cone and a clear line. The inside man is invisible to guards and cameras unless he carries loot
-export const visible = f => !f.aboard && !f.cuffed && !f.van && !(f.role === 'inside' && !f.bags.length && !f.pushing);
-export const sees = (o, f, shut) => visible(f) && inCone(o.x, o.z, o.h, o.len, o.half, f.x, f.z) && clear(o.x, o.z, f.x, f.z, shut);
 
-// ----- the loot -----
-// what is in the safe deposit boxes: mostly junk, some of it worth a lot
-export const BOXES = [
-  ['BEARER BONDS', 250000], ['GRANDMA\'S DENTURES', 12], ['A SIGNED PHOTO OF A MAGICIAN', 40], ['GOLD WATCH', 35000], ['A SINGLE DIAMOND', 180000],
-  ['SOMEBODY\'S WILL', 0], ['RARE BASEBALL CARD', 90000], ['A JAR OF TOENAILS', 1], ['THE DEED TO A BOWLING ALLEY', 120000], ['CONFEDERATE MONEY', 3],
-  ['EMERALD NECKLACE', 140000], ['A HAMSTER (ALIVE)', 20], ['CRYPTO ON A NAPKIN', 60000], ['GOLD TOOTH', 900],
-];
-export const target = n => 500000 + 75000 * Math.max(1, n);
-export const money = v => v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e7 ? 0 : 2).replace(/\.?0+$/, '') + 'M' : v >= 1000 ? '$' + Math.round(v / 1000) + 'K' : '$' + Math.round(v);
-
-// ----- the drinks -----
-// crew: [{ id, role, cuffed, aboard, heat, take }], outcome: { take, n, wheel }
-// cuffed: drink 2 and lose. Crew short of the target: everyone else drinks 1. The loudest (heat 20+) drinks 1 more.
-// Most money carried to the van hands out 2. A good haul: the wheelman hands out 1 too.
-export function payout(crew, { take }) {
-  const n = crew.length, good = take >= target(n), loud = crew.reduce((a, f) => f.heat > (a ? a.heat : 19) ? f : a, null);
-  const mvp = crew.reduce((a, f) => f.take > (a ? a.take : 0) ? f : a, null);
-  return crew.map(f => {
-    const caught = f.cuffed && !f.aboard;
-    let tk = caught ? 2 : good ? 0 : 1, give = 0;
-    if (f === loud) tk++;
-    if (f === mvp) give += 2;
-    if (good && f.role === 'wheel' && !caught) give += 1;
-    const note = `${roleOf(f.role).short}${f.take ? ' · carried ' + money(f.take) : ''}${caught ? ' · CUFFED' : ''}${f === loud ? ' · the loud one' : ''}`;
-    return { id: f.id, take: tk, give, win: good && !caught, note };
+// what each crook is remembered for: their biggest moment, good or bad (short: it sits on the drinks card)
+export function credit(s) {
+  const c = [
+    [s.locked ? 9 : 0, 'Locked in vault'], [s.splat ? 8 : 0, 'Billboarded'], [s.zaps >= 2 ? 4 + s.zaps : 0, `Zapped ${s.zaps}x`],
+    [s.spotted >= 2 ? 4 + s.spotted : 0, `Spotted ${s.spotted}x`], [s.fan ? 5 : 0, 'Fan to the face'], [s.stuck ? 6 : 0, 'Stuck in vent'],
+    [s.hits >= 5 ? s.hits : 0, `${s.hits} cops hit`], [s.carried >= 4 ? s.carried : 0, `Carried ${s.carried}`], [s.wrong >= 2 ? 3 + s.wrong : 0, 'Fat fingers'],
+    [s.zaps ? 3 : 0, 'Zapped'], [s.spotted ? 3 : 0, 'Spotted'], [s.hits ? s.hits : 0, s.hits === 1 ? '1 cop hit' : `${s.hits} cops hit`], [s.carried ? s.carried : 0, `Carried ${s.carried}`],
+  ].filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
+  return c.length ? c[0][1] : 'Lookout';
+}
+// a crook's screw-ups, each one a sip (3 at most counted in tally)
+export const goofs = s => (s.locked ? 1 : 0) + (s.splat ? 1 : 0) + Math.min(2, s.zaps || 0) + Math.min(2, s.spotted || 0) + (s.fan ? 1 : 0) + (s.stuck ? 1 : 0) + (s.wrong >= 2 ? 1 : 0);
+// the drinks card: every screw-up a sip (3 at most), the top earner hands out 3, the rat drinks 1 more.
+// The whole crew wins when the take reaches the target.
+export function tally(stats, { win, rat = [] } = {}) {
+  const best = Math.max(0, ...stats.map(s => s.pts || 0)), mvp = best > 0 ? stats.find(s => (s.pts || 0) === best) : null;
+  return stats.map(s => {
+    const isRat = rat.includes(s.id), sips = Math.min(3, goofs(s)) + (isRat ? 1 : 0);
+    return { id: s.id, take: sips, give: s === mvp ? 3 : 0, win: !!win, note: isRat ? (s === mvp ? 'MVP · The rat' : 'The rat') : (s === mvp ? 'Mastermind' : credit(s)), mvp: s === mvp };
   });
-}
-
-// how far a ray from (ox, oz) along (dx, dz) (a unit vector) gets before a box stops it, at most len. Boxes it starts in do not count
-export function rayHit(ox, oz, dx, dz, len, boxes) {
-  let best = len;
-  for (const b of boxes) {
-    let t0 = 0, t1 = best, ok = true;
-    for (const [p, d, lo, hi] of [[ox, dx, b.x0, b.x1], [oz, dz, b.z0, b.z1]]) {
-      if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) { ok = false; break; } continue; }
-      let u = (lo - p) / d, v = (hi - p) / d; if (u > v) [u, v] = [v, u];
-      t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) { ok = false; break; }
-    }
-    if (ok && t0 > 1e-6 && t0 < best) best = t0;
-  }
-  return best;
 }
