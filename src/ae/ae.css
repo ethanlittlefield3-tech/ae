@@ -549,3 +549,76 @@ body:has(.hud-narc) #ae-kb { top: 16vh; bottom: auto; }
 @keyframes so-pop { 0% { transform: translateX(-50%) rotate(-2deg) scale(1.6); opacity: 0; } 100% { transform: translateX(-50%) rotate(-2deg) scale(1); opacity: 1; } }
 .hud-strungout .ae-banner { color: #FFE9FA; text-shadow: 0 0 14px #FF4FD8, 0 0 30px #FF4FD8, 4px 4px 0 #12061A; }
 body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
+
+/* ---------- BUZZKILL: FPV drone OSD in acid green, the runner's view with hearts and red danger ---------- */
+.hud-buzzkill { --bz: #B6FF3B; --bz-ink: #F2FFE0; --bz-red: #FF3B4E; font-family: var(--font); }
+.hud-buzzkill .bz-panels { position: absolute; inset: 0; pointer-events: none; }
+.hud-buzzkill .bz-p { position: absolute; box-sizing: border-box; overflow: hidden; border: 2px solid #0a0e0c; container-type: size; }
+.hud-buzzkill .bz-p::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--pc); opacity: .55; pointer-events: none; }
+.hud-buzzkill .bz-p.run::after { border-width: 4px; opacity: .9; box-shadow: inset 0 0 30px #0008; }
+.hud-buzzkill .bz-p .tag { position: absolute; left: 2.2cqw; top: 2.4cqh; font: 800 clamp(10px, 3.1cqh, 22px)/1 var(--font); letter-spacing: .14em; color: var(--bz-ink); text-shadow: 0 0 3px #000, 2px 2px 0 #000; white-space: nowrap; }
+.hud-buzzkill .bz-p .tag b { color: var(--pc); margin-right: .4em; }
+.hud-buzzkill .bz-p.run .tag { font-size: clamp(12px, 3.2cqh, 26px); }
+.hud-buzzkill .rec { margin-left: .6em; color: var(--bz-red); animation: bz-blink 1s steps(2) infinite; font-size: .85em; }
+@keyframes bz-blink { 50% { opacity: .2; } }
+.hud-buzzkill .hearts { position: absolute; left: 2.2cqw; top: 8cqh; font: 900 clamp(14px, 6cqh, 44px)/1 var(--font); color: var(--bz-red); letter-spacing: .08em; text-shadow: 0 0 10px #ff3b4e99, 2px 2px 0 #000; }
+.hud-buzzkill .hearts i { font-style: normal; color: #ffffff30; text-shadow: none; }
+.hud-buzzkill .stam { position: absolute; left: 2.2cqw; top: 16cqh; width: 22cqw; height: 1.3cqh; min-height: 5px; background: #0008; border: 2px solid #fff4; border-radius: 9px; overflow: hidden; }
+.hud-buzzkill .stam i { position: absolute; inset: 0; background: linear-gradient(90deg, #3dd8ff, #b6ff3b); transform-origin: left; }
+.hud-buzzkill .stam.on { border-color: #b6ff3b; box-shadow: 0 0 10px #b6ff3b; }
+.hud-buzzkill .sec { position: absolute; left: 50%; top: 19cqh; transform: translateX(-50%); font: 900 clamp(14px, 6.5cqh, 52px)/1 var(--font); letter-spacing: .14em; color: #fff; text-shadow: 0 0 14px var(--pc), 3px 3px 0 #000; opacity: 0; white-space: nowrap; }
+.hud-buzzkill .sec.pop { animation: bz-sec 3s ease-out both; }
+@keyframes bz-sec { 0% { opacity: 0; transform: translateX(-50%) scale(1.5); } 12% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+.hud-buzzkill .warn { position: absolute; inset: 0; }
+.hud-buzzkill .chev { position: absolute; width: 0; height: 0; border-left: clamp(9px, 2.4cqh, 20px) solid transparent; border-right: clamp(9px, 2.4cqh, 20px) solid transparent; border-bottom: clamp(14px, 3.6cqh, 30px) solid var(--pc); filter: drop-shadow(0 0 6px var(--pc)) drop-shadow(0 0 2px #000); }
+.hud-buzzkill .chev.hot { border-bottom-color: var(--bz-red); animation: bz-blink .25s steps(2) infinite; }
+.hud-buzzkill .chev.up::after { content: ""; position: absolute; left: -4px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.hud-buzzkill .bz-p.run.danger::after { border-color: var(--bz-red); opacity: 1; animation: bz-blink .3s steps(2) infinite; }
+.hud-buzzkill .hurt { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 35%, #ff1e2ecc 100%); opacity: 0; }
+.hud-buzzkill .hurt.on { animation: bz-hurt .9s ease-out both; }
+@keyframes bz-hurt { 0% { opacity: 1; } 100% { opacity: 0; } }
+.hud-buzzkill .msg { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); font: 900 clamp(11px, 5.5cqh, 40px)/1 var(--font); letter-spacing: .12em; color: var(--bz); text-shadow: 0 0 12px #b6ff3b99, 2px 2px 0 #000; white-space: nowrap; }
+.hud-buzzkill .osd { position: absolute; font: 700 clamp(9px, 3.6cqh, 20px)/1.1 var(--font); letter-spacing: .1em; color: var(--bz-ink); text-shadow: 0 0 3px #000, 1px 1px 0 #000; white-space: nowrap; }
+.hud-buzzkill .osd small { opacity: .7; font-size: .7em; }
+.hud-buzzkill .osd.tr { right: 2.4cqw; top: 2.4cqh; color: var(--bz); }
+.hud-buzzkill .osd.bl { left: 2.4cqw; bottom: 3cqh; }
+.hud-buzzkill .batt { position: absolute; right: 2.4cqw; top: 10cqh; width: 18cqw; height: 1.2cqh; min-height: 4px; border: 1px solid #fff6; background: #0007; }
+.hud-buzzkill .batt i { position: absolute; inset: 0; background: var(--bz); transform-origin: left; }
+.hud-buzzkill .xh { position: absolute; left: 50%; top: 50%; width: clamp(18px, 9cqh, 60px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 2px solid #ffffff99; border-radius: 50%; }
+.hud-buzzkill .xh::before, .hud-buzzkill .xh::after { content: ""; position: absolute; background: #ffffffaa; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.hud-buzzkill .xh::before { width: 2px; height: 140%; clip-path: polygon(0 0, 100% 0, 100% 30%, 0 30%, 0 70%, 100% 70%, 100% 100%, 0 100%); }
+.hud-buzzkill .xh::after { height: 2px; width: 140%; clip-path: polygon(0 0, 30% 0, 30% 100%, 0 100%, 0 0, 70% 0, 100% 0, 100% 100%, 70% 100%); }
+.hud-buzzkill .tgt { position: absolute; transform: translate(-50%, -50%); width: clamp(16px, 8cqh, 54px); aspect-ratio: 1; }
+.hud-buzzkill .tgt i { position: absolute; inset: 0; border: 3px solid var(--bz-red); transform: rotate(45deg); box-shadow: 0 0 10px var(--bz-red); }
+.hud-buzzkill .tgt b { position: absolute; left: 50%; top: 110%; transform: translateX(-50%); font: 800 clamp(9px, 3cqh, 18px)/1 var(--font); color: #fff; text-shadow: 0 0 4px var(--bz-red), 1px 1px 0 #000; white-space: nowrap; }
+.hud-buzzkill .tgt.off i { border: none; box-shadow: none; transform: rotate(var(--rot)); }
+.hud-buzzkill .tgt.off i::before { content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%); border-left: 12px solid transparent; border-right: 12px solid transparent; border-bottom: 20px solid var(--bz-red); filter: drop-shadow(0 0 6px var(--bz-red)); }
+.hud-buzzkill .tgt.close i { animation: bz-blink .2s steps(2) infinite; }
+.hud-buzzkill .static { position: absolute; inset: 0; display: none; place-items: center; align-content: center; background: var(--bz-noise) 0 0 / 96px 96px; animation: bz-noise .18s steps(3) infinite; }
+.hud-buzzkill .static b { font: 900 clamp(14px, 9cqh, 60px)/1 var(--font); letter-spacing: .16em; color: #fff; background: #000c; padding: .1em .4em; }
+.hud-buzzkill .static small { margin-top: .4em; font: 700 clamp(9px, 3.4cqh, 20px)/1 var(--font); letter-spacing: .18em; color: var(--bz); background: #000c; padding: .2em .5em; }
+@keyframes bz-noise { 0% { background-position: 0 0; } 33% { background-position: -31px 17px; } 66% { background-position: 23px -41px; } }
+.hud-buzzkill .bz-p.dead .static { display: grid; }
+.hud-buzzkill .bz-p.dead .xh, .hud-buzzkill .bz-p.dead .tgt, .hud-buzzkill .bz-p.dead .osd, .hud-buzzkill .bz-p.dead .batt { display: none; }
+.hud-buzzkill .bz-p.small .osd.bl, .hud-buzzkill .bz-p.small .rec { display: none; }
+.hud-buzzkill .bz-map { position: absolute; box-sizing: border-box; border: 2px solid #0a0e0c; image-rendering: auto; }
+.hud-buzzkill .bz-top { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 1.2vw; padding: .45vh 1.1vw .6vh; background: #08100bdd; border: 2px solid var(--bz); border-top: 0; border-radius: 0 0 14px 14px; box-shadow: 0 0 18px #b6ff3b44; pointer-events: none; }
+.hud-buzzkill .bz-round { font: 800 clamp(10px, 1.05vw, 17px)/1 var(--font); letter-spacing: .12em; color: var(--bz-ink); white-space: nowrap; }
+.hud-buzzkill .bz-clock { text-align: center; color: var(--bz-ink); }
+.hud-buzzkill .bz-clock small { display: block; font: 800 clamp(7px, .6vw, 11px)/1 var(--font); letter-spacing: .2em; opacity: .8; }
+.hud-buzzkill .bz-clock b { display: block; font: 900 clamp(16px, 1.9vw, 32px)/1.05 var(--font); color: var(--bz); text-shadow: 0 0 10px #b6ff3b88; }
+.hud-buzzkill .bz-clock.hot b { color: var(--bz-red); text-shadow: 0 0 12px var(--bz-red); animation: bz-blink .5s steps(2) infinite; }
+.hud-buzzkill .bz-track { position: relative; width: 14vw; height: 6px; border-radius: 9px; background: repeating-linear-gradient(90deg, #b6ff3b66 0 8px, transparent 8px 14px); margin-right: 1.4vw; }
+.hud-buzzkill .bz-track em { position: absolute; right: -1.5em; top: 50%; transform: translateY(-50%); font-style: normal; font-size: clamp(13px, 1.3vw, 22px); }
+.hud-buzzkill .bz-track span { position: absolute; top: 50%; width: clamp(10px, .9vw, 16px); aspect-ratio: 1; border-radius: 50%; background: var(--pc); border: 2px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 0 8px var(--pc); }
+.hud-buzzkill .bz-say { position: absolute; left: 1vw; bottom: 1.4vh; display: flex; flex-direction: column-reverse; gap: .3em; pointer-events: none; }
+.hud-buzzkill .bz-say div { font: 800 clamp(10px, 1.1vw, 19px)/1.1 var(--font); letter-spacing: .08em; color: #fff; background: #08100bcc; border-left: 4px solid var(--bz); padding: .25em .6em; animation: bz-in .2s ease-out both; transition: opacity .6s; }
+.hud-buzzkill .bz-say div.hot { border-color: var(--bz-red); color: #ffe0e2; }
+.hud-buzzkill .bz-say div.old { opacity: 0; }
+@keyframes bz-in { 0% { transform: translateX(-30px); opacity: 0; } }
+.hud-buzzkill .bz-big { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; font: 900 clamp(30px, 6vw, 110px)/1 var(--font); letter-spacing: .08em; color: #fff; text-shadow: 0 0 20px var(--bz), 0 0 40px var(--bz), 5px 5px 0 #08100b; opacity: 0; pointer-events: none; white-space: nowrap; }
+.hud-buzzkill .bz-big small { display: block; margin-top: .3em; font-size: .28em; letter-spacing: .2em; color: var(--bz); text-shadow: 2px 2px 0 #000; }
+.hud-buzzkill .bz-big.pop { animation: bz-big .35s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes bz-big { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.hud-buzzkill .ae-banner { color: #fff; text-shadow: 0 0 14px var(--bz), 4px 4px 0 #08100b; }
+body:has(.hud-buzzkill) #ae-kb { top: auto; bottom: 1vh; right: 1vw; left: auto; max-width: 26vw; opacity: .85; }
