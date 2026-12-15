@@ -261,7 +261,8 @@ export default {
     function hurtNest(nst, dmg, by) {
       if (nst.dead || !nst.on) return; nst.hp -= dmg; nst.hit = 0.15;
       if (nst.hp <= 0) {
-        nst.dead = true; nst.crew.hp = 0; killE(nst.crew, null); nst.gun.rotation.x = 0.6; boom(nst.x, nst.z - 0.3, 1.6, 0, 'p', null); nst.smoke = 1;
+        nst.dead = true; nst.crew.hp = 0; killE(nst.crew, null); nst.gun.rotation.x = 0.6; boom(nst.x, nst.z - 0.3, 1.6, 0, 'p', null); nst.smoke = 1; puff(nst.x, 1.2, nst.z, 6, 'fire', { jx: 1.2, sp: 2 }); shake = Math.min(1.4, shake + 0.5); if (!ctx.test) slow = Math.max(slow, 0.35); if (by) ctx.vibrate(by.seat, 160);
+        if (stage === 1 && !pushed.has(1)) bigPush(1);
         if (by) { by.score += 6; by.nests++; } dispatch(by ? `${by.seat.name} silenced a machine gun` : 'A machine gun went quiet', by);
       }
     }
@@ -513,7 +514,7 @@ export default {
       const play = phase === 'play' && !ending;
       if (phase === 'cine') cineStep(dtReal);
       if (later && phase === 'play' && (later.t -= dtReal) <= 0) { const l = later; later = null; if (!ending) l.fn(); }
-      if (play) director(dt);
+      if (play) { director(dt); pushStep(dt); }
       hash();
       // ----- the squad -----
       const gc = gameCam();
@@ -611,15 +612,34 @@ export default {
         capIn = F.filter(f => !f.down && !f.out && Math.hypot(f.x - CAP.x, f.z - CAP.z) < CAP.r).length; capFoe = false; near(CAP.x, CAP.z, CAP.r, e => { if (e.st !== 'gunner' && Math.hypot(e.x - CAP.x, e.z - CAP.z) < CAP.r) capFoe = true; });
         if (capIn && !capFoe) { cap += dt * (0.55 + 0.45 * Math.min(capIn, 3)) / 60; capT += dt; for (const f of F) if (!f.down && !f.out && Math.hypot(f.x - CAP.x, f.z - CAP.z) < CAP.r) f.score += dt * 0.15; }
         else if (!capIn && capFoe) cap = Math.max(0, cap - dt / 45);
+        if (cap >= 0.5 && !pushed.has(2)) bigPush(2);
         if (cap >= 1) { cap = 1; stage2Done(); }
       } else if (stage === 3) {
         if (fuse > 0) { fuse -= dt; if (Math.floor(fuse * 2) !== Math.floor((fuse + dt) * 2)) ctx.tone({ type: 'square', f0: 1400, f1: 1400, dur: 0.07, vol: 0.04 }); if (fuse <= 0) win(); return; }
         for (const c of CH) {
           if (c.done) continue; const who = F.filter(f => !f.down && !f.out && Math.hypot(f.x - c.x, f.z - c.z) < 1.3);
-          if (who.length) { const sap = who.find(f => f.r.k === 'sapper'); c.p += dt / 7 * (sap ? 2.5 : 1) * Math.min(1.6, 0.6 + who.length * 0.4); if (c.p >= 1) { c.done = true; c.m.visible = true; const b = sap || who[0]; c.by = b; b.score += 4; b.plants++; dispatch(`${b.seat.name} planted a charge`, b); ctx.sfx('ding', 0.6, 0.8); } }
+          if (who.length) { const sap = who.find(f => f.r.k === 'sapper'); c.p += dt / 7 * (sap ? 2.5 : 1) * Math.min(1.6, 0.6 + who.length * 0.4); if (c.p >= 1) { c.done = true; c.m.visible = true; const b = sap || who[0]; c.by = b; b.score += 4; b.plants++; dispatch(`${b.seat.name} planted a charge`, b); ctx.sfx('ding', 0.6, 0.8); if (!pushed.has(3)) bigPush(3); } }
           else c.p = Math.max(0, c.p - dt * 0.1);
         }
         if (CH.every(c => c.done)) { fuse = FUSE; card('', 'GET CLEAR!', 'eight seconds · out of the pit', 2); snd('tr-down', 0.6); for (const f of F) ctx.vibrate(f.seat, 200); }
+      }
+    }
+    // a big push: their whistles, a warning, then a crowd over the top (once in each push)
+    const pushed = new Set(); let pushQ = null;
+    function bigPush(s) {
+      pushed.add(s); dispatch(s === 2 ? 'COUNTERATTACK! Hold the flag!' : s === 3 ? 'They\'re pouring down the hill!' : 'Whistles! They\'re coming over!', null, true);
+      if (rich) for (let i = 0; i < 3; i++) ctx.tone({ type: 'sine', f0: 1700, f1: 1650, dur: 0.22, vol: 0.035, at: i * 0.3 });
+      for (const f of F) if (!f.out) ctx.status(f.seat, { msg: s === 2 ? 'COUNTERATTACK! Stay on the flag' : 'HERE THEY COME!' });
+      pushQ = { s, t: 1.6, left: 2 };
+    }
+    function pushStep(dt) {
+      if (!pushQ || cleared) { if (cleared) pushQ = null; return; } if ((pushQ.t -= dt) > 0) return;
+      const s = pushQ.s, k = Math.round((3 + n * 0.8) * HARD), cap0 = Math.round((34 + n * 6) * HARD); pushQ.t = 2.2; if (--pushQ.left <= 0) pushQ = null; shake = Math.min(1.4, shake + 0.3);
+      for (let i = 0; i < k && live < cap0; i++) {
+        const x = (i / Math.max(1, k - 1) - 0.5) * 20 + (Math.random() - 0.5) * 1.5;
+        if (s === 1) spawnE(i % 3 === 2 ? 'rifle' : 'rush', x, -42.5 - Math.random(), { st: 'push' });
+        else if (s === 2) { const side = i % 2 ? 1 : -1; spawnE(i % 4 === 3 ? 'officer' : i % 2 ? 'rush' : 'rifle', side * (HX - 0.5), -58 - Math.random() * 14, { st: 'push', goal: CAP }); }
+        else spawnE(i % 4 === 1 ? 'nade' : 'rush', x, -111 - Math.random() * 2, { st: 'push' });
       }
     }
     function stage1Done() { cleared = true; slow = 1.1; card('', 'FIRST TRENCH TAKEN', 'the guns are quiet', 1.8); later = { t: ctx.test ? 0.3 : 1.4, fn: toStage2 }; }
