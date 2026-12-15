@@ -408,6 +408,13 @@ export default {
       }
       for (const car of CARS) { const d = Math.hypot(car.x - cx, car.z - cz); if (d < R_ + 0.4) { crushCar(car); play('gw-car', 'thud', 0.6); } else if (d < R_ + 3) tossCar(car, fx, fz, cx, cz); }
     }
+    // aim help for thumbs on a phone: a fist that is nearly pointed at someone (or, for a smash, a building) turns to it
+    function aimAssist(range, cone, walls) {
+      let best = null, bs = 1e9; const tryAt = (x, z, w) => { const dx = x - ape.x, dz = z - ape.z, d = Math.hypot(dx, dz); if (d > range || d < 0.5) return; const a = Math.atan2(dx, dz), off = Math.abs(angDiff(a, ape.h)); if (off < cone && off * 3 + d * 0.2 + w < bs) { bs = off * 3 + d * 0.2 + w; best = a; } };
+      for (const c of live()) if (c.safe <= 0) tryAt(c.x, c.z, 0);
+      if (walls) for (const b of B) if (b.st === 0) tryAt(Math.max(b.x - b.w / 2, Math.min(b.x + b.w / 2, ape.x)), Math.max(b.z - b.d / 2, Math.min(b.z + b.d / 2, ape.z)), 1.5);
+      if (best != null) ape.h = best;
+    }
     function grabAt() {
       const [fx, fz] = fwd(); let best = null, bd = 1e9;
       for (const c of live()) { const dx = c.x - ape.x, dz = c.z - ape.z, d = Math.hypot(dx, dz), along = dx * fx + dz * fz; if (d < GRAB_D + 0.6 && (along > 0.4 || d < APE_R + 0.8) && d < bd && !(c.st === 'dive' && c.safe > 0)) { best = c; bd = d; } }
@@ -519,8 +526,8 @@ export default {
           ape.vx += (sx * APE_V * slow - ape.vx) * Math.min(1, dt * 5); ape.vz += (-sy * APE_V * slow - ape.vz) * Math.min(1, dt * 5);
           if (m > 0.2 && !ape.act) { const want = Math.atan2(sx, -sy); ape.h += Math.max(-dt * 4, Math.min(dt * 4, angDiff(want, ape.h))); ape.walk = m; }
           if (!ape.act && ape.cool <= 0 && ape.flinch <= 0) {
-            if (p0) { ape.act = 'smash'; ape.at = 0; ape.cool = rage ? 0.5 : 0.75; }
-            else if (p1) { if (ape.held) { ape.act = 'throw'; ape.at = 0; ape.cool = 0.5; } else { ape.act = 'grab'; ape.at = 0; ape.cool = 0.55; } }
+            if (p0) { ape.act = 'smash'; ape.at = 0; ape.cool = rage ? 0.5 : 0.75; aimAssist(SMASH_D + SMASH_R, 0.6, true); }
+            else if (p1) { if (!ape.held) aimAssist(GRAB_D + 1, 0.9, false); if (ape.held) { ape.act = 'throw'; ape.at = 0; ape.cool = 0.5; } else { ape.act = 'grab'; ape.at = 0; ape.cool = 0.55; } }
           }
         } else { ape.vx = ape.vz = 0; }
         if (ape.act) {
@@ -541,10 +548,13 @@ export default {
         else if (ape.act === 'grab') { const q = Math.min(1, ape.at / 0.18); aR = -0.25 - 1.3 * q; lean = 0.12 + 0.3 * q; }
         else if (ape.act === 'throw') { const t = ape.at; aR = t < 0.1 ? -2.4 - t * 6 : -3.0 + Math.min(1, (t - 0.1) / 0.2) * 2.2; lean = 0.25; }
         if (ape.held && ape.act !== 'throw') aR = -2.4;
+        ape.idle = !ape.act && ape.walk < 0.1 && !ape.held && ape.daze <= 0 && phase !== 'over' ? (ape.idle || 0) + dt : 0;
+        let zL = 0, zR = 0;
+        if (ape.idle > 1.6 || (phase === 'intro' && ape.drop === 0)) { const k = Math.sin(T * 13); aL = -1.5 - Math.max(0, k) * 0.35; aR = -1.5 - Math.max(0, -k) * 0.35; zL = 0.5; zR = -0.5; lean = -0.12; if (Math.floor(T * 13 / PI) !== Math.floor((T - dt) * 13 / PI)) ctx.tone({ type: 'sine', f0: 95, f1: 60, dur: 0.09, vol: 0.07 }); }
         if (ape.daze > 0) { lean = -0.15; side = Math.sin(T * 3) * 0.25; aL = aR = -0.1; }
         if (ape.flinch > 0) lean = -0.3;
         if (phase === 'over') { aL = aR = -2.9 + Math.sin(T * 10) * 0.3; lean = -0.2; }
-        A[0].rotation.x += (aL - A[0].rotation.x) * Math.min(1, dt * 18); A[1].rotation.x += (aR - A[1].rotation.x) * Math.min(1, dt * 18); U.rotation.x += (lean - U.rotation.x) * Math.min(1, dt * 12); U.rotation.z = side;
+        A[0].rotation.x += (aL - A[0].rotation.x) * Math.min(1, dt * 18); A[1].rotation.x += (aR - A[1].rotation.x) * Math.min(1, dt * 18); U.rotation.x += (lean - U.rotation.x) * Math.min(1, dt * 12); U.rotation.z = side; A[0].rotation.z += (zL - A[0].rotation.z) * Math.min(1, dt * 14); A[1].rotation.z += (zR - A[1].rotation.z) * Math.min(1, dt * 14);
         const bob = Math.abs(Math.sin(T * 7)) * 0.18 * ape.walk;
         ape.root.position.set(ape.x, ape.drop + bob, ape.z); ape.root.rotation.y = ape.h;
         if (ape.walk > 0.3 && Math.floor(T * 7 / PI) !== Math.floor((T - dt) * 7 / PI)) { shake = Math.max(shake, 0.12); ctx.tone({ type: 'sine', f0: 70, f1: 40, dur: 0.12, vol: 0.1 }); }
