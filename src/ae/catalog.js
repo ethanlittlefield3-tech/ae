@@ -16,4 +16,5 @@ export const CATALOG = [
   { id: 'van', title: 'GETAWAY VAN', color: '#F2B33D', tagline: 'One van. One job each. Lots of cops.', tags: ['Co-op', 'Everyone in one van', 'Three legs'], load: () => import('./games/van.js') },
   { id: 'robot', title: 'BIG DUMB ROBOT', color: '#FFC93C', tagline: 'One robot. Seven pilots. Zero brains.', tags: ['Co-op', 'One body', '3 jobs'], load: () => import('./games/robot.js') },
   { id: 'pallbearers', title: 'PALLBEARERS', color: '#D9D4C7', tagline: 'Grampa wants the top of the mountain. Carry him.', tags: ['3D climb', 'Whole crew together', '4 minutes'], load: () => import('./games/pallbearers.js') },
+  { id: 'narc', title: 'THE NARC', color: '#B07CFF', tagline: 'Everyone came as a bedsheet. One of them is a cop.', tags: ['Who did it', 'Narcs vs guests', '5 minutes'], load: () => import('./games/narc.js') },
 ];
