@@ -627,3 +627,5 @@ body:has(.hud-buzzkill) #ae-kb { top: auto; bottom: 1vh; right: 1vw; left: auto;
 .hud-buzzkill .bz-p.drone::before { content: ""; position: absolute; inset: -10%; background: repeating-conic-gradient(from 0deg at 50% 50%, #ffffff00 0 4deg, #ffffff22 4deg 5deg); -webkit-mask: radial-gradient(circle at 50% 50%, transparent 38%, #000 75%); mask: radial-gradient(circle at 50% 50%, transparent 38%, #000 75%); opacity: 0; transition: opacity .25s; pointer-events: none; }
 .hud-buzzkill .bz-p.drone.boost::before { opacity: 1; animation: bz-spin .4s linear infinite; }
 @keyframes bz-spin { to { transform: rotate(5deg); } }
+.hud-buzzkill .bz-p.run::before { content: ""; position: absolute; inset: -10%; background: repeating-conic-gradient(from 0deg at 50% 45%, #ffffff00 0 5deg, #ffffff1c 5deg 6deg); -webkit-mask: radial-gradient(circle at 50% 45%, transparent 45%, #000 80%); mask: radial-gradient(circle at 50% 45%, transparent 45%, #000 80%); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.hud-buzzkill .bz-p.run.sprint::before { opacity: 1; animation: bz-spin .5s linear infinite; }

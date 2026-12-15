@@ -30,7 +30,7 @@ const SECS = [
 const FIN = -398, LEN = -FIN, CH = 40;
 // runner: jog, sprint, turn. drone: cruise, boost, turn, climb
 const RUN = 6.8, SPRINT = 10.6, BACK = 4, TURN = 2.7, R_RAD = 0.4;
-const CRUISE = 16, BOOSTV = 27, YAW = 2.35, CLIMB = 0.95, D_RAD = 0.42, HIT = 1.35, BLAST = 3.1, CHAIN = 1.8, CEIL = 44;
+const CRUISE = 16, BOOSTV = 27, YAW = 2.35, CLIMB = 0.95, D_RAD = 0.42, HIT = 1.35, BLAST = 2.8, CHAIN = 1.8, CEIL = 44;
 const SWAT_R = 3.3, SWAT_ARC = 1.45, HEAD = 3;
 
 const SAY = {
@@ -310,7 +310,7 @@ export default {
       const ahead = R ? R.z : 0;
       d.x = (d.i % 2 ? 1 : -1) * (1.5 + (d.i >> 1) * 2.2); d.y = first ? 15 + (d.i % 3) * 1.6 : 17 + Math.random() * 4; d.z = first ? 16 + (d.i % 3) * 1.5 : Math.min(ahead + 46 + Math.random() * 10, 18);
       if (!first && R) { d.x = clamp(R.x + (Math.random() - 0.5) * 14, -30, 30); }
-      d.h = R ? Math.atan2(-((R ? R.x : 0) - d.x), -((R ? R.z : 0) - d.z)) : 0; d.p = first ? -0.25 : -0.3; d.roll = 0; d.hr = 0; d.spd = CRUISE; d.alive = true; d.dead = 0; d.boost = 1;
+      d.h = R ? Math.atan2(-((R ? R.x : 0) - d.x), -((R ? R.z : 0) - d.z)) : 0; d.p = first ? -0.25 : -0.3; d.roll = 0; d.hr = 0; d.spd = CRUISE; d.alive = true; d.dead = 0; d.boost = 1; d.got = 0;
       if (d.seat) { ctx.vibrate(d.seat, 40); }
     }
 
@@ -412,9 +412,10 @@ export default {
     // ================= what happens =================
     function hurt(by, x, z) {
       if (phase !== 'run' || R.grace > 0 || R.out) return false;
-      R.hearts--; R.grace = 1.6; R.stun = 0.45; R.shake = 1; const dx = R.x - x, dz = R.z - z, d = Math.hypot(dx, dz) || 1; R.kx = dx / d * 9; R.kz = dz / d * 9;
+      R.hearts--; R.grace = 2.0; R.stun = 0.45; R.shake = 1; const dx = R.x - x, dz = R.z - z, d = Math.hypot(dx, dz) || 1; R.kx = dx / d * 9; R.kz = dz / d * 9;
       const v = views[0]; if (v) { v.q.hurt.classList.remove('on'); void v.q.hurt.offsetWidth; v.q.hurt.classList.add('on'); }
       ctx.vibrate(R.seat, 350); snd('bz-big', 'thud', 0.8);
+      if (by) by.got = (by.got || 0) + 1;
       if (by && by.seat) { const s = score.get(by.seat); s.pts++; s.hits++; }
       if (R.hearts <= 0) { if (by && by.seat) { const s = score.get(by.seat); s.pts += 2; s.kills++; } say(pickOf(by && by.seat ? SAY.kill(by.seat.name, R.seat.name) : [`${R.seat.name} IS CONFETTI`]), true); endRound('boom', by); boomFx(R.x, 1, R.z, 2.2, '#ff7a30'); }
       else say(pickOf(by && by.seat ? SAY.hit(by.seat.name, R.seat.name) : [`${R.seat.name} GOT HIT`]));
@@ -465,6 +466,7 @@ export default {
       const sprinting = sprint && R.stam > 0.02 && sy > 0.2;
       R.stam = clamp(R.stam + (sprinting ? -dt / 4.2 : dt / 7), 0, 1);
       R.h += -sx * TURN * (sprinting ? 0.8 : 1) * dt;
+      if (phase === 'end' && !R.out) R.h += wrap(PI - R.h) * Math.min(1, dt * 2.5); // made it: turn round on the bus step and look at them
       const want = sy > 0 ? sy * (sprinting ? SPRINT : RUN) : sy * BACK; R.spd += (want - R.spd) * Math.min(1, dt * 7);
       const fx = -Math.sin(R.h), fz = -Math.cos(R.h); R.vx = fx * R.spd + R.kx; R.vz = fz * R.spd + R.kz; R.kx *= Math.pow(0.02, dt); R.kz *= Math.pow(0.02, dt);
       R.x += R.vx * dt; R.z += R.vz * dt; pushRunner(R); R.z = Math.min(R.z, 8);
@@ -480,7 +482,8 @@ export default {
       // the runner's eyes
       const bobY = Math.sin(R.bob * 2) * 0.06 * Math.min(1, Math.abs(R.spd) / 6), sh = R.shake * 0.12;
       runCam.position.set(R.x + (Math.random() - 0.5) * sh, (R.out && R.ch.st.move === 'tumble' ? 0.5 : 1.62) + bobY + (Math.random() - 0.5) * sh, R.z);
-      runCam.rotation.set(0.07 + (Math.random() - 0.5) * sh * 0.5, R.h, -sx * 0.05 + Math.sin(R.bob) * 0.012);
+      R.fall = R.out && R.ch.st.move === 'tumble' ? Math.min(1, (R.fall || 0) + dt * 2.5) : 0;
+      runCam.rotation.set(0.07 + (Math.random() - 0.5) * sh * 0.5 + R.fall * 0.5, R.h, -sx * 0.05 + Math.sin(R.bob) * 0.012 + R.fall * 1.25);
       runCam.fov = 78 + (sprinting ? 8 : 0) * 1; runCam.updateProjectionMatrix();
       const sw = R.swatT > 0 ? 1 - R.swatT / 0.32 : 0, arc = sw < 0.3 ? -sw / 0.3 * 0.6 : -0.6 + (sw - 0.3) / 0.7 * 2.4;
       bat.rotation.set(sw ? arc * 0.7 : Math.sin(R.bob * 2) * 0.04, sw ? arc * 0.9 : 0, sw ? -arc * 0.6 : 0); bat.position.set(0.42 - sw * 0.25, -0.42 + Math.abs(Math.sin(R.bob)) * 0.02, -0.7);
@@ -556,11 +559,11 @@ export default {
           }
           for (; k < v.warn.length; k++) v.warn[k].style.display = 'none';
           set(v, 'msg', phase === 'intro' ? 'GET READY' : phase === 'run' && tR < HEAD ? `RUN! DRONES ARM IN ${Math.ceil(HEAD - tR)}` : '');
-          v.p.classList.toggle('danger', live.some(o => o.dist < 9)); v.p.classList.toggle('last', R.hearts === 1 && phase === 'run');
+          v.p.classList.toggle('danger', live.some(o => o.dist < 9)); v.p.classList.toggle('sprint', sprinting); v.p.classList.toggle('last', R.hearts === 1 && phase === 'run');
         } else {
           const d = who, dist = Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z);
           v.p.classList.toggle('dead', !d.alive); v.p.classList.toggle('boost', d.alive && d.spd > CRUISE + 4);
-          if (!d.alive) { set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.cause === 'hit' || d.cause === 'boom' ? 'BOOM' : d.cause === 'chain' ? 'FRIENDLY FIRE' : d.cause === 'car' ? 'ROADKILL' : 'NO SIGNAL'}</b><small>RELAUNCH ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
+          if (!d.alive) { set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.got && (d.cause === 'hit' || d.cause === 'boom') ? 'TARGET HIT' : d.cause === 'hit' || d.cause === 'boom' ? 'BOOM' : d.cause === 'chain' ? 'FRIENDLY FIRE' : d.cause === 'car' ? 'ROADKILL' : 'NO SIGNAL'}</b><small>RELAUNCH ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
           set(v, 'tr', `${Math.round(d.boost * 100)}% <small>BATT</small>`, 'innerHTML');
           set(v, 'bl', `ALT ${Math.max(0, d.y).toFixed(0)}m · ${Math.round(d.spd * 3.6)} km/h`);
           v.q.batt.firstChild.style.transform = `scaleX(${d.boost.toFixed(3)})`;
@@ -580,9 +583,11 @@ export default {
     }
 
     // ----- the drone buzz: louder and higher as the nearest drone closes in on the runner -----
+    let rumT = 0;
     function buzz(dt) {
       if ((buzzT -= dt) > 0 || phase !== 'run' || !R) return; buzzT = 0.1;
       let best = 99; for (const d of D) if (d.alive) best = Math.min(best, Math.hypot(d.x - R.x, d.y - 1.6, d.z - R.z));
+      if ((rumT -= 0.1) <= 0 && best < 12) { rumT = 0.25 + best / 12 * 0.5; ctx.vibrate(R.seat, 25); } // the runner's phone buzzes faster as a drone closes in
       if (best < 20) ctx.tone({ type: 'sawtooth', f0: 170 + (20 - best) * 16, f1: 150 + (20 - best) * 15, dur: 0.09, vol: 0.006 + (20 - best) / 20 * 0.03 });
     }
 
