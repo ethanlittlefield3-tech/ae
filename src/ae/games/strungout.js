@@ -309,7 +309,7 @@ export default {
       }
       // two racers in the air meeting fast: the slower one loses their string
       if (phase === 'race') for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-        const a = Cs[i], b = Cs[j]; if (a.fin || b.fin || a.down > 0 || b.down > 0 || a.ground || b.ground || a.bumpT > 0 || b.bumpT > 0) continue;
+        const a = Cs[i], b = Cs[j]; if (a.fin || b.fin || a.down > 0 || b.down > 0 || a.ground || b.ground || a.wall || b.wall || a.bumpT > 0 || b.bumpT > 0) continue;
         const dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy > 1.1) continue;
         const rv = Math.hypot(a.vx - b.vx, a.vy - b.vy); if (rv < 9) continue;
         const [hit, by] = Math.hypot(a.vx, a.vy) > Math.hypot(b.vx, b.vy) ? [b, a] : [a, b];
