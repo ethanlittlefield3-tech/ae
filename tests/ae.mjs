@@ -346,8 +346,8 @@ try {
   { const z0 = await tv$(() => { if (AE.game.phase === 'climb') AE.game.tilt = 1.2; return AE.game.coffinZ(); });
     ok('Tipping the GRAMPA-O-METER drops him, and he slides back down', await waitFor(tv, z => AE.game.phase === 'drop' && AE.game.coffinZ() > z + 1, z0, 6000));
     ok('...and the crew picks him up again', await waitFor(tv, () => AE.game.phase === 'climb' && AE.game.drops >= 1, null, 12000)); }
-  await tv$(() => { AE.game.s = AE.game.TOP - 0.2; });
-  ok('Reaching the grave opens the drinks card', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 30000));
+  // (carry them to the top: put the coffin just below the grave whenever they are climbing, in case he gets dropped again)
+  ok('Reaching the grave opens the drinks card', await waitFor(tv, () => { if (AE.state === 'game' && AE.game && AE.game.phase === 'climb') AE.game.s = Math.max(AE.game.s, AE.game.TOP - 0.2); return AE.state === 'drinks' && !!AE.card; }, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('A drop costs everyone a sip, plus a toast; the steadiest hands out 2', r.every(x => x[0] >= 2 && x[2]) && r.filter(x => x[1] === 2).length === 1, JSON.stringify(r)); }
   ok('The black and white filter is gone afterwards', (await tv$(() => document.getElementById('cv').style.filter)) === '');
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
