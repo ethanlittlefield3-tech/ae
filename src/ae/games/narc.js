@@ -79,6 +79,8 @@ const NAME = { lights: 'LIGHTS OUT', noise: 'NOISE COMPLAINT', fire: 'GREASE FIR
 const SHORT = { lights: 'LIGHTS', noise: 'COPS', fire: 'FIRE', flood: 'FLOOD', locks: 'LOCKS', fireworks: 'FIREWORKS' };
 const FIXED = { lights: 'LIGHTS BACK ON', noise: 'MUSIC DOWN. COPS CALLED OFF.', fire: 'FIRE OUT. NOBODY SAW THAT.', flood: 'TOILET PLUNGED. GROSS.' };
 const FW = [{ id: 'FW0', x: 6.6, z: 6.9 }, { id: 'FW1', x: 8.2, z: 7.2 }, { id: 'FW2', x: 10.6, z: 6.4 }, { id: 'FW3', x: 12.2, z: 5.0 }];
+// where a spot's name is painted on the floor, when straight below it would hide under a wall or the furniture
+const LBL = { FRIDGE: [-0.45, -0.8], TOWELS: [1.15, 0.1], CUPS: [0, -0.8], COOLER: [0.55, -0.8], EXT1: [0.65, 0.95], EXT2: [0.7, 0.95], DOG0: [-0.6, 0.85], DOG1: [-1.0, 0.85], DOG2: [0.65, 0.85], DOG3: [-0.65, 0.85] };
 const ROLE_TAG = { narc: ['NARC', '#FF5A4A'], nosy: ['NOSY', '#57D26B'], uncle: ['UNCLE', '#FFB23A'], guest: ['GUEST', '#FFF4DE'] };
 const GUEST_NAMES = ['GARY', 'TODD', 'KAREN', 'DOUG', 'BRENDA', 'CHAD', 'DENISE', 'RANDY'];
 const SAY = {
@@ -148,14 +150,14 @@ export default {
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = !!ctx.test, SPD = TEST ? 3 : 1;
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
-    const CLOCK = Math.max(30, ctx.opt('narct', 300)), VOTE = Math.max(5, ctx.opt('ncvote', 45)), COOL = Math.max(1, ctx.opt('nccool', 25)), PER = Math.max(1, Math.min(8, ctx.opt('nctasks', 4)));
+    const CLOCK = Math.max(30, ctx.opt('narct', 300)), VOTE = Math.max(5, ctx.opt('ncvote', 60)), COOL = Math.max(1, ctx.opt('nccool', 25)), PER = Math.max(1, Math.min(8, ctx.opt('nctasks', 4)));
     const SABC = Math.max(1, ctx.opt('ncsab', 30)), ROLES = ctx.opt('ncroles', 1) > 0;
     const NN = Math.max(0, Math.min(n - 1, ctx.opt('narcs', n >= 6 ? 2 : n >= 2 ? 1 : 0)));
     const GUESTS = Math.max(0, Math.min(8, ctx.opt('ncguests', Math.max(4, 12 - n))));
     const scene = new THREE.Scene(), NIGHT = new THREE.Color(0x0c0812), DAWN = new THREE.Color(0x5a2f4a); scene.background = NIGHT.clone();
     const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 120), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
     const CAM = {
-      play: { p: V3(0, 27, 13.2), t: V3(0, 0, 0.7) }, meet: { p: V3(0, 4.6, 10.6), t: V3(0, 0.55, 1.6) },
+      play: { p: V3(0, 27, 13.2), t: V3(0, 0, 0.7) }, meet: { p: V3(0, 5.3, 12.0), t: V3(0, -0.15, 1.6) }, over: { p: V3(0, 3.7, 10.3), t: V3(0, 1.45, 1.6) },
       street: { p: V3(2.2, 2.3, 24.5), t: V3(0, 1.1, 7.5) }, pool: { p: V3(9.1, 4.4, 10.6), t: V3(9.1, 0.5, 3.0) },
     };
     const camP = CAM.play.p.clone(), camT = CAM.play.t.clone(); camera.position.copy(camP); camera.lookAt(camT);
@@ -195,7 +197,8 @@ export default {
         const cx = (s.x - X0) * PX, cz = (s.z - Z0) * PX, col = s.c === 'fix' ? '#FF5A4A' : s.c === 'dog' ? '#C79A62' : '#FFE08A';
         x.strokeStyle = col; x.lineWidth = 4; x.setLineDash([8, 6]); x.beginPath(); if (s.c === 'dog') x.rect(cx - 16, cz - 16, 32, 32); else x.arc(cx, cz, 0.5 * PX, 0, 7); x.stroke(); x.setLineDash([]);
         if (s.c === 'dog') { x.fillStyle = col; x.beginPath(); x.arc(cx, cz + 4, 6, 0, 7); x.fill(); for (const [a, b] of [[-7, -6], [-2, -9], [3, -9], [8, -6]]) { x.beginPath(); x.arc(cx + a, cz + b, 2.6, 0, 7); x.fill(); } }
-        x.font = `800 ${s.c === 'job' ? 15 : 12}px Oxanium, system-ui, sans-serif`; x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = '#120B1A'; const ly = cz + (s.z > 6 ? -0.8 : 0.95) * PX; x.strokeText(s.label, cx, ly); x.fillStyle = s.c === 'fix' ? '#FF8A7A' : s.c === 'dog' ? '#E9C79A' : '#FFE9B0'; x.fillText(s.label, cx, ly);
+        const [ox, oz] = LBL[s.id] || [0, s.z > 6 ? -0.8 : 0.95], lx = cx + ox * PX, ly = cz + oz * PX;
+        x.font = `800 ${s.c === 'job' ? 15 : 12}px Oxanium, system-ui, sans-serif`; x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = '#120B1A'; x.strokeText(s.label, lx, ly); x.fillStyle = s.c === 'fix' ? '#FF8A7A' : s.c === 'dog' ? '#E9C79A' : '#FFE9B0'; x.fillText(s.label, lx, ly);
       }
       const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
       const fl = new THREE.Mesh(keep(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0)), keep(new THREE.MeshStandardMaterial({ map: tx, roughness: 0.95 }))); fl.rotation.x = -PI / 2; fl.receiveShadow = true; scene.add(fl);
@@ -276,6 +279,23 @@ export default {
     const DC = [0xFF6FB5, 0x3AA8FF, 0x57D26B, 0xFFD23A, 0xB07CFF, 0xFF5A4A, 0x5FE0FF];
     const discoI = keep(new THREE.InstancedMesh(keep(new THREE.CircleGeometry(0.55, 18).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending })), DC.length));
     DC.forEach((c, i) => discoI.setColorAt(i, TC.set(c))); discoI.frustumCulled = false; scene.add(discoI);
+    // glows on the floor: the TV, the pool, the grill, the string lights, the fire, the cops out front (one additive mesh). In the dark they are what you see
+    const softTx = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); return keep(new THREE.CanvasTexture(c)); };
+    const glowTx = softTx(64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#ffffff7a'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+    const GLOWS = [
+      { k: 'tv', x: -2, z: -6.7, w: 2.8, d: 2.0, c: 0x4a7cff }, { k: 'pool', x: 9.1, z: 3.5, w: 5.8, d: 4.4, c: 0x2fd2ff, y: 0.14 }, { k: 'grill', x: 12.2, z: 6.7, w: 2.0, d: 1.7, c: 0xff6a1a },
+      { k: 'fridge', x: -5.9, z: 6.5, w: 1.7, d: 1.3, c: 0xbfe6ff }, { k: 'mirror', x: -7.5, z: -7.0, w: 1.8, d: 1.2, c: 0xd8f4ff }, { k: 'speaker', x: 4, z: -6.3, w: 2.4, d: 1.8, c: 0xb07cff },
+      { k: 'lamp', x: 6.6, z: 7.3, w: 2.4, d: 1.3, c: 0xffc76a }, { k: 'lamp', x: 9.4, z: 7.3, w: 2.4, d: 1.3, c: 0xff8ac8 }, { k: 'lamp', x: 12.0, z: 7.4, w: 1.8, d: 1.1, c: 0x9ad8ff },
+      { k: 'lamp', x: -4.6, z: 8.9, w: 3.2, d: 1.4, c: 0xffc76a }, { k: 'lamp', x: 0, z: 8.9, w: 3.2, d: 1.4, c: 0xff8ac8 }, { k: 'lamp', x: 4.6, z: 8.9, w: 3.2, d: 1.4, c: 0x9ad8ff },
+      { k: 'fuse', x: -12.3, z: 6.5, w: 1.5, d: 1.5, c: 0xff3b30 }, { k: 'fire', x: 3.6, z: 1.2, w: 4.2, d: 4.4, c: 0xff7a2a },
+      { k: 'copR', x: -3.2, z: 9.9, w: 6.5, d: 2.8, c: 0xff2030 }, { k: 'copB', x: 3.2, z: 9.9, w: 6.5, d: 2.8, c: 0x2a5cff },
+    ];
+    const glowI = keep(new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ map: glowTx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })), GLOWS.length));
+    GLOWS.forEach((g, i) => { V.set(g.x, g.y || 0.045, g.z); S.set(g.w, 1, g.d); M.compose(V, Q0, S); glowI.setMatrixAt(i, M); glowI.setColorAt(i, TC.set(0)); }); glowI.frustumCulled = false; glowI.renderOrder = 2; scene.add(glowI);
+    // a sabotage's fix spots: rings pulsing out of the floor and a FIX HERE sign over each (red; green while somebody holds USE there)
+    const beamI = keep(new THREE.InstancedMesh(keep(new THREE.RingGeometry(0.4, 0.55, 32).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })), 4));
+    for (let i = 0; i < 4; i++) beamI.setColorAt(i, TC.set(0)); beamI.visible = false; beamI.frustumCulled = false; beamI.renderOrder = 3; scene.add(beamI);
+    const fixTags = [0, 1].map(() => { const t = ctx.nameTag('FIX HERE', '#ffffff', { scale: 1.5 }); t.visible = false; scene.add(t); keep(t.material.map); keep(t.material); return t; });
     const doorI = keep(new THREE.InstancedMesh(keep(new THREE.BoxGeometry(1, 1, 1)), keep(new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.7 })), DOORS.length)); doorI.visible = false; doorI.frustumCulled = false; scene.add(doorI);
     const flapG = keep(new THREE.BoxGeometry(0.04, 0.5, 0.58)); flapG.translate(0, -0.25, 0);
     const flapI = keep(new THREE.InstancedMesh(flapG, keep(new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.8 })), DOGS.length)); flapI.frustumCulled = false; scene.add(flapI); const flapA = DOGS.map(() => 0);
@@ -304,10 +324,25 @@ export default {
       g.computeVertexNormals(); return keep(g);
     })();
     const eyeGeo = keep(mergeGeometries([-1, 1].map(s => { const e = new THREE.SphereGeometry(0.075, 8, 6); e.scale(1, 1.45, 0.6); e.translate(s * 0.11, 0.98, 0.29); return e; }).concat([(() => { const m = new THREE.SphereGeometry(0.05, 8, 6); m.scale(1.4, 0.8, 0.5); m.translate(0, 0.82, 0.32); return m; })()])));
-    const W = [], MAXW = n + GUESTS;
+    const W = [], MAXW = n + GUESTS, LOOSE = 8;
     const sheetM = keep(new THREE.MeshStandardMaterial({ color: 0xF3EFE7, roughness: 0.85 })), eyeM = keep(new THREE.MeshBasicMaterial({ color: 0x141018 }));
-    const sheets = new THREE.InstancedMesh(sheetGeo, sheetM, Math.max(1, MAXW)), eyes = new THREE.InstancedMesh(eyeGeo, eyeM, Math.max(1, MAXW));
-    for (let i = 0; i < Math.max(1, MAXW); i++) sheets.setColorAt(i, TC.set(0xffffff));
+    const UT = { value: 0 };
+    sheetM.onBeforeCompile = sh => {
+      sh.uniforms.uT = UT;
+      sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float hem = 1.0 - smoothstep(0.0, 0.62, position.y), a = atan(position.z, position.x);
+          #ifdef USE_INSTANCING
+          float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
+          #else
+          float ph = 0.0;
+          #endif
+          transformed.xz *= 1.0 + hem * 0.07 * sin(uT * 6.0 + a * 3.0 + ph);
+          transformed.y += hem * 0.035 * sin(uT * 8.0 + a * 5.0 + ph); }`);
+    };
+    // the first MAXW sheets are worn; the last LOOSE are the ones that came off (they fly, then lie flat where the body is)
+    const sheets = new THREE.InstancedMesh(sheetGeo, sheetM, Math.max(1, MAXW) + LOOSE), eyes = new THREE.InstancedMesh(eyeGeo, eyeM, Math.max(1, MAXW));
+    for (let i = 0; i < Math.max(1, MAXW) + LOOSE; i++) { sheets.setColorAt(i, TC.set(0xffffff)); sheets.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); }
+    const loose = Array.from({ length: LOOSE }, () => ({ t: -1, x0: 0, z0: 0, x1: 0, z1: 0, ry: 0, spin: 0 })); let looseK = 0;
     sheets.castShadow = L.sh; sheets.frustumCulled = eyes.frustumCulled = false; scene.add(sheets, eyes);
     const numTags = []; // the numbers over every sheet as each round of the party starts
     for (let i = 0; i < MAXW; i++) { const t = ctx.nameTag('#' + (i + 1), '#FFE9B0', { scale: 1.25 }); t.visible = false; scene.add(t); numTags.push(t); keep(t.material.map); keep(t.material); }
@@ -316,8 +351,6 @@ export default {
     const iceI = keep(new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.4, 0.24, 0.3)), keep(new THREE.MeshStandardMaterial({ color: 0xBFEFFF, roughness: 0.3, emissive: 0x16303a })), Math.max(1, n)));
     const towelI = keep(new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.46, 0.14, 0.32)), keep(new THREE.MeshStandardMaterial({ color: 0xFF7FB8, roughness: 0.9 })), Math.max(1, n)));
     iceI.frustumCulled = towelI.frustumCulled = false; scene.add(iceI, towelI);
-    // a flat sheet left on the floor where somebody got busted
-    const flatG = keep(new THREE.CircleGeometry(0.62, 14)), flatM = keep(new THREE.MeshStandardMaterial({ color: 0xF3EFE7, roughness: 0.9 }));
     // a passed-out friend's spirit: a little orb in their colour that can still do chores
     const orbG = keep(new THREE.SphereGeometry(0.26, 14, 10));
 
@@ -341,7 +374,7 @@ export default {
     });
     const guests = Array.from({ length: GUESTS }, (_, i) => ({ guest: true, name: GUEST_NAMES[i % GUEST_NAMES.length], x: 0, z: 0, h: 0, vx: 0, vz: 0, alive: true, go: null, wait: rnd() * 3, sp: 2.5 + rnd() * 0.7, num: 0, boost: 0, scream: 0, screamT: 0, ev: null, w: null }));
     // the sheets, in a shuffled order so the instance number tells nobody anything
-    for (const o of [...F, ...guests]) { o.w = { o, bob: rnd() * 6, sway: 0 }; W.push(o.w); }
+    for (const o of [...F, ...guests]) { o.w = { o, bob: rnd() * 6, sway: 0, idle: 0, work: 0, style: Math.floor(rnd() * 3), groove: 0.6 + rnd() * 0.6, blink: 1 + rnd() * 4 }; W.push(o.w); }
     for (let i = W.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [W[i], W[j]] = [W[j], W[i]]; }
     const crew = () => F.filter(f => teamOf(f) === 'guest'), narcs = () => F.filter(f => f.role === 'narc');
     const partnerOf = f => F.find(o => o !== f && o.role === 'narc');
@@ -357,10 +390,12 @@ export default {
     const $ = s => hud.querySelector(s), el = { meter: $('.nc-meter i'), pct: $('.nc-meter em'), clock: $('.nc-clock b'), say: $('.nc-say'), alarm: $('.nc-alarm'), dark: $('.nc-dark'), flash: $('.nc-flash'), flyer: $('.nc-flyer'), meet: $('.nc-meet'), why: $('.nc-why'), cards: $('.nc-cards'), log: $('.nc-log ol'), foot: $('.nc-foot'), roster: [...hud.querySelectorAll('.nc-roster span')] };
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 3.2; };
     const roster = () => el.roster.forEach((e, i) => { const f = F[i]; e.classList.toggle('out', !f.alive); e.dataset.out = f.out === 'pool' ? ' (POOL)' : f.out ? ' (BUSTED)' : ''; });
+    const bump = () => { const m = el.meter.closest('.nc-meter'); m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); };
     const flashGo = () => { el.flash.classList.remove('go'); void el.flash.offsetWidth; el.flash.classList.add('go'); };
 
     let T = 0, phase = 'intro', pt = 0, et = 0, EJ = {}, clock = CLOCK, sab = null, sabCool = Math.min(15, SABC), bellCool = 0, meetT = 0, meeting = null, ejected = null, verdict = '', win = null, why = '', firstOut = null, meetings = 0, dark = 0, round = 1;
-    let introFirst = true, locked = false, doorS = 0, floodK = 0, fwT = 0, ringT = 0, alarmHTML = '';
+    let introFirst = true, locked = false, doorS = 0, floodK = 0, fwT = 0, ringT = 0, alarmHTML = '', shake = 0, tick = 0, confT = 0;
+    const M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), WORK = [...SPOTS, FUSE, ...EXT];
     const bodies = [], heard = [];
     // the house's ears: what happened where, with the clock, but never who (shown at every meeting)
     const hear = txt => { heard.push({ r: round, c: Math.max(0, clock), txt }); if (heard.length > 80) heard.shift(); };
@@ -378,9 +413,23 @@ export default {
       if (f.role === 'uncle') return { title: 'YOU ARE THE DRUNK UNCLE', body: 'You are on nobody\'s side. You win if the others vote you into the pool. Act suspicious. Not too suspicious. You have no chores (pretend). If a narc busts you, you lose.' };
       return { title: 'YOU ARE A GUEST', body: `${narcLine} Hold USE at your chores: ${f.jobs.map(jobText).join(', ')}. A chore with › has two stops: you carry the stuff, and everyone can see it. ALARM by a body, or at the kitchen table, calls a PARTY MEETING.` };
     }
-    const playScreen = f => ctx.screen(f.seat, f.alive
-      ? { kind: 'stick', hint: `You: ${roomOf(f.x, f.z)}`, buttons: [{ label: 'USE', sub: 'hold at a chore' }, { label: 'ALARM', sub: 'body? meeting!' }] }
-      : { kind: 'stick', hint: 'Float (spirit)', buttons: [{ label: 'USE', sub: 'a spirit still does chores' }, { label: 'HAUNT', sub: 'scare or sabotage' }] });
+    // the two buttons keep their names, and the small line under them says what a press does right here (never a word that only a narc would see on the big label)
+    function padButtons(f) {
+      const d = p => Math.hypot(p.x - f.x, p.z - f.z), live = phase === 'play';
+      let u = f.alive ? 'hold at a chore' : 'a spirit still does chores', a = f.alive ? 'body? meeting!' : 'scare or sabotage', al = f.alive ? 'ALARM' : 'HAUNT';
+      if (live) {
+        const fx = sab && sab.need && sab.spots.find(s => d(s) < 0.75), c = teamOf(f) === 'guest' && choreAt(f);
+        if (fx) u = 'hold: FIX IT'; else if (c) u = 'hold: ' + c.s.id; else if (f.alive && f.role === 'narc' && f.cool <= 0 && nearestSheet(f, 1.15)) u = 'in reach';
+        if (f.alive) {
+          if (bodies.some(b => d(b) < 1.6)) { al = 'REPORT'; a = 'ALARM: a body!'; }
+          else if (d(TABLE) < 2.3 && f.bell > 0 && !sab && bellCool <= 0) a = 'ring the bell';
+          else if (f.role === 'narc' && f.ventT <= 0 && DOGS.some(g => d(g) < 0.8)) a = 'dog door';
+          else if (f.role === 'nosy' && f.sniff > 0 && nearestSheet(f, 1.15)) a = 'sniff';
+        } else if (f.role !== 'narc' && f.booT > 0) a = 'catching breath';
+      }
+      return [{ label: 'USE', sub: u }, { label: al, sub: a }];
+    }
+    const playScreen = f => { f.btn = padButtons(f); f.btnK = JSON.stringify(f.btn); f.btnT = 0.25; ctx.screen(f.seat, { kind: 'stick', hint: f.alive ? `You: ${roomOf(f.x, f.z)}` : 'Float (spirit)', buttons: f.btn }); };
     function statusOf(f) {
       if (phase === 'meeting' || phase === 'eject') return f.alive ? 'VOTE' : 'PASSED OUT';
       if (phase === 'over') return won(f) ? 'YOU WIN' : 'YOU LOSE';
@@ -422,15 +471,16 @@ export default {
     const sheetsNear = (x, z, r, but) => W.filter(w => w.o.alive && w.o !== but && Math.hypot(w.o.x - x, w.o.z - z) < r);
     const nearestSheet = (f, r) => { let best = null, bd = r; for (const w of W) { const o = w.o; if (!o.alive || o === f) continue; const d = Math.hypot(o.x - f.x, o.z - f.z); if (d < bd) { bd = d; best = o; } } return best; };
     function bust(by, o) {
-      o.alive = false; by.cool = COOL; by.busts++; by.glit = 6;
+      o.alive = false; by.cool = COOL; by.busts++; by.glit = 6; if (by.w) { const dx = o.x - by.x, dz = o.z - by.z, d = Math.hypot(dx, dz) || 1; by.w.lunge = 0.3; by.w.lx = dx / d; by.w.lz = dz / d; }
       let ch;
       if (o.seat) { o.out = 'busted'; ch = o.ch; if (!firstOut) { firstOut = o; o.firstOut = 1; } ctx.vibrate(o.seat, 500); o.prog = 0; o.at = null; o.atKey = null; }
       else { ch = ctx.makeChar(randomSpec(Math.floor(rnd() * 7)), { shadows: false }); const tg = ctx.nameTag(o.name, '#cfc8bd', { scale: 1.3 }); tg.position.y = ch.height + 0.35; ch.root.add(tg); scene.add(ch.root); o.ch = ch; }
       ch.root.visible = true; ch.root.position.set(o.x, 0.25, o.z); ch.root.rotation.set(-PI / 2, 0, rnd() * PI * 2, 'YXZ'); ch.st.move = 'tumble';
-      const flat = new THREE.Mesh(flatG, flatM); flat.rotation.x = -PI / 2; flat.position.set(o.x + 0.55, 0.03, o.z + 0.2); flat.scale.set(1, 0.7, 1); scene.add(flat);
+      // the sheet comes off: it flies up, spins, and lands flat beside the body
+      const sh = loose[looseK++ % LOOSE]; Object.assign(sh, { t: 0, x0: o.x, z0: o.z, x1: o.x + 0.6, z1: o.z + 0.25, ry: rnd() * PI * 2, spin: (rnd() < 0.5 ? -1 : 1) * (5 + rnd() * 4) });
       const room = roomOf(o.x, o.z);
-      bodies.push({ o, x: o.x, z: o.z, ch, flat, room, spot: { id: `b${o.x.toFixed(1)},${o.z.toFixed(1)}`, x: o.x, z: o.z } });
-      emit(o.x, 0.9, o.z, 16, 0xF3EFE7, { sp: 2.4, up: 2.6, life: 0.7, size: 0.9 });
+      bodies.push({ o, x: o.x, z: o.z, ch, sh, room, spot: { id: `b${o.x.toFixed(1)},${o.z.toFixed(1)}`, x: o.x, z: o.z } });
+      emit(o.x, 0.9, o.z, 16, 0xF3EFE7, { sp: 2.4, up: 2.6, life: 0.7, size: 0.9 }); emit(o.x, 1.3, o.z, 6, 0xFFD23A, { sp: 1.6, up: 3, life: 0.6, size: 0.6, grav: 4 }); shake = Math.max(shake, 0.22);
       sfx('nc-bust', 'thud', 0.9); ctx.tone({ type: 'square', f0: 220, f1: 70, dur: 0.35, vol: 0.12 });
       say(o.seat ? pickOf(SAY.bust) : pickOf(SAY.guest(o.name))); roster();
       // randoms in the same room who could see it (lights on) scream a moment later and run for the kitchen
@@ -441,7 +491,7 @@ export default {
     function sabotage(by, room) {
       const d = SABS[room] || SABS.GARAGE;
       sab = { k: d.k, t: d.t, T: d.t, fix: 0, need: d.need || 0, spots: d.spots || [], lose: !!d.lose, room, by };
-      sabCool = SABC; sfx('nc-sab', 'buzz', 0.8); ctx.tone({ type: 'sawtooth', f0: 300, f1: 90, dur: 0.6, vol: 0.12 });
+      sabCool = SABC; shake = Math.max(shake, 0.3); sfx('nc-sab', 'buzz', 0.8); ctx.tone({ type: 'sawtooth', f0: 300, f1: 90, dur: 0.6, vol: 0.12 });
       say(d.say); el.alarm.className = 'nc-alarm k-' + d.k; alarmHTML = ''; hear(`${NAME[d.k]} · started in the ${room}`);
       for (const f of F) if (f.alive) ctx.vibrate(f.seat, 150);
       if (d.k === 'locks') { locked = true; sfx('nc-door', 'thud', 0.8); }
@@ -496,7 +546,7 @@ export default {
     function stepDone(f, c) {
       const j = c.j, s = (f.step[j.id] || 0) + 1; f.step[j.id] = s; f.prog = 0; f.at = null; f.atKey = null;
       if (s >= j.steps.length) {
-        f.done.push(j.id); meter.done++; f.carry = null; const fl = flash[SPOTS.indexOf(c.s)]; fl.t = 1.2;
+        f.done.push(j.id); meter.done++; f.carry = null; const fl = flash[SPOTS.indexOf(c.s)]; fl.t = 1.2; emit(c.s.x, 0.7, c.s.z, 10, DC[meter.done % DC.length], { sp: 1.6, up: 3.2, life: 0.9, size: 0.6, grav: 5 }); bump();
         sfx('nc-done', 'ding', 0.5); if (Math.random() < 0.35) say(pickOf(SAY.chore)); ctx.vibrate(f.seat, 80); hear(`a chore got done · ${roomOf(c.s.x, c.s.z)}`);
       } else { f.carry = j.carry; ctx.vibrate(f.seat, 50); ctx.sfx('click', 0.5); emit(c.s.x, 0.9, c.s.z, 6, j.carry === 'ice' ? 0xBFEFFF : 0xFF7FB8, { sp: 1, up: 1.5, life: 0.5, size: 0.7 }); }
     }
@@ -512,10 +562,10 @@ export default {
       clearSab(); sabCool = Math.max(sabCool, Math.min(10, SABC));
       sfx('nc-bell', 'ding', 1); ctx.tone({ type: 'triangle', f0: 990, f1: 990, dur: 0.5, vol: 0.12 });
       const whyT = body ? (body.o.seat ? `${by.seat.name} found ${body.o.seat.name}, busted, in the ${body.room}` : `${by.seat.name} found ${body.o.name} (a guest nobody knew) in the ${body.room}`) : `${by.seat.name} rang the bell at the table`;
-      for (const b of bodies) { scene.remove(b.flat); if (b.o.seat) b.ch.root.visible = false; else { scene.remove(b.ch.root); b.ch.dispose(); } }
+      for (const b of bodies) { b.sh.t = -1; if (b.o.seat) b.ch.root.visible = false; else { scene.remove(b.ch.root); b.ch.dispose(); } }
       bodies.length = 0;
       const live = F.filter(f => f.alive);
-      lineUp(live); for (const f of live) f.ch.st.move = 'stand';
+      lineUp(live); for (const f of live) f.ch.st.move = 'stand'; if (by.alive) by.ch.st.move = 'panic'; meeting.panicT = 2.4;
       for (const f of F) { f.orb.visible = false; f.prog = 0; f.at = null; f.atKey = null; f.vote = null; f.botVoteT = null; }
       for (const g of guests) { g.scream = 0; g.screamT = 0; }
       el.why.textContent = whyT; paintLog(); el.meet.classList.remove('hide'); hud.classList.add('nc-in'); paintCards(); say(pickOf(SAY.meet(by.seat.name)));
@@ -533,13 +583,14 @@ export default {
       ctx.screen(f.seat, { kind: 'pick', title: 'WHO IS THE NARC?', body: lines.join('\n'), sel: f.vote, options: [...F.filter(o => o.alive && o !== f).map(o => ({ id: 'v:' + o.seat.uid, label: o.seat.name, color: ctx.color(o.seat) })), { id: 'skip', label: 'SKIP', sub: 'no idea' }] });
     }
     function paintLog() {
-      const rows = heard.filter(h => h.r === round).slice(-9);
+      const rows = heard.filter(h => h.r === round).slice(-8);
       el.log.innerHTML = rows.length ? rows.map(h => `<li><i>${mmss(h.c)}</i>${esc(h.txt)}</li>`).join('') : '<li class="none">Nothing. Suspiciously quiet.</li>';
     }
     function paintCards() {
-      const m = meeting; if (!m) return; const counts = new Map(); let skip = 0;
-      for (const v of m.votes.values()) { if (v === 'skip') skip++; else counts.set(v, (counts.get(v) || 0) + 1); }
-      el.cards.innerHTML = F.map(f => `<div class="nc-card${f.alive ? '' : ' dead'}${m.reveal && ejected === f ? ' out' : ''}" style="--pc:${ctx.color(f.seat)}"><b>${esc(f.seat.name)}</b><small>${!f.alive && ejected !== f ? (f.out === 'pool' ? 'IN THE POOL' : 'BUSTED') : m.votes.has(f.seat.uid) ? 'VOTED' : 'thinking…'}</small>${m.reveal ? `<i>${'●'.repeat(counts.get(f.seat.uid) || 0)}</i>` : ''}</div>`).join('') + (m.reveal ? `<div class="nc-card skip"><b>SKIP</b><i>${'●'.repeat(skip)}</i></div>` : '');
+      const m = meeting; if (!m) return; const by = new Map(); let k = 0;
+      for (const [uid, v] of m.votes) { const o = F.find(o => o.seat.uid === uid); if (!by.has(v)) by.set(v, []); by.get(v).push(`<s style="--vc:${ctx.color(o.seat)};animation-delay:${(0.2 + k++ * 0.2).toFixed(2)}s"></s>`); }
+      const dots = id => (by.get(id) || []).join('');
+      el.cards.innerHTML = F.map(f => `<div class="nc-card${f.alive ? '' : ' dead'}${m.reveal && ejected === f ? ' out' : ''}" style="--pc:${ctx.color(f.seat)};--od:${(0.55 + m.votes.size * 0.2).toFixed(2)}s"><b>${esc(f.seat.name)}</b><small>${!f.alive && ejected !== f ? (f.out === 'pool' ? 'IN THE POOL' : 'BUSTED') : m.votes.has(f.seat.uid) ? 'VOTED' : 'thinking…'}</small>${m.reveal ? `<i>${dots(f.seat.uid)}</i>` : ''}</div>`).join('') + (m.reveal ? `<div class="nc-card skip"><b>SKIP</b><i>${dots('skip')}</i></div>` : '');
     }
     function onVote(f, id) {
       if (phase !== 'meeting' || !f.alive) return;
@@ -551,16 +602,22 @@ export default {
       const counts = new Map(); let skip = 0; for (const v of meeting.votes.values()) { if (v === 'skip') skip++; else counts.set(v, (counts.get(v) || 0) + 1); }
       let top = null, best = 0, tie = false; for (const [k, c] of counts) { if (c > best) { best = c; top = k; tie = false; } else if (c === best) tie = true; }
       ejected = top && !tie && best > skip ? F.find(f => f.seat.uid === top) : null;
-      meeting.reveal = true; phase = 'eject'; et = 0; EJ = { cut: 0, splash: 0 }; paintCards();
+      for (const f of F) if (f.alive) {
+        const v = meeting.votes.get(f.seat.uid), o = v && v !== 'skip' && F.find(o => o.seat.uid === v), r = f.ch.root;
+        if (o) { const dx = o.ch.root.position.x - r.position.x, dz = o.ch.root.position.z - r.position.z; r.rotation.y = Math.atan2(dx, dz + 2.4) + 0.3; f.ch.st.move = 'swing'; f.ch.st.swingT = 0.215; }
+        else { r.rotation.y = 0; f.ch.st.move = v === 'skip' ? 'sulk' : 'stand'; }
+      }
+      meeting.reveal = true; phase = 'eject'; et = 0; EJ = { cut: 0, splash: 0, said: 0, drum: 0, nv: meeting.votes.size }; paintCards();
       if (ejected) {
         const narc = ejected.role === 'narc', uncle = ejected.role === 'uncle';
         ejected.alive = false; ejected.out = 'pool'; ejected.carry = null; if (uncle) ejected.won = true;
         if (!narc) for (const f of F) if (f.vote === ejected.seat.uid) f.wrong++;
         const left = narcs().filter(f => f.alive).length;
         verdict = narc ? 'WAS A NARC' : uncle ? 'WANTED THAT' : 'WAS NOT A NARC';
-        el.foot.innerHTML = `<b>${esc(ejected.seat.name)}</b> goes in the pool. ${narc ? '<em>THEY WERE A NARC.</em>' : uncle ? '<em>THEY WANTED THAT. The drunk uncle wins.</em>' : '<u>They were NOT the narc.</u>'}${narc && left ? ' One narc left.' : ''}`;
+        EJ.foot = `<b>${esc(ejected.seat.name)}</b> goes in the pool…`;
         EJ.sub = narc ? (left ? `${left} narc left` : 'no narcs left') : uncle ? 'the drunk uncle wins. the party goes on' : `${left} narc${left === 1 ? '' : 's'} still out there`;
-      } else el.foot.innerHTML = tie ? 'A tie. Nobody goes in the pool.' : 'Skipped. Nobody goes in the pool.';
+      } else EJ.foot = tie ? 'A tie. Nobody goes in the pool.' : 'Skipped. Nobody goes in the pool.';
+      el.foot.textContent = 'The votes are in…';
       for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: ejected ? `${ejected.seat.name} goes in the pool` : 'Nobody goes in', body: ejected ? (ejected === f ? (f.role === 'uncle' ? 'Cannonball! You win.' : 'Swim.') : ejected.role === 'narc' ? 'It WAS a narc!' : ejected.role === 'uncle' ? 'That was the drunk uncle. He wanted that.' : 'Oops. Innocent.') : 'Back to the party.' });
       roster();
     }
@@ -571,11 +628,13 @@ export default {
       const r = ejected.ch.root; r.visible = true; r.position.set(6.3, 0, 3.5); r.rotation.set(0, PI / 2, 0); ejected.ch.st.move = ejected.role === 'uncle' ? 'cheer' : 'panic'; ejected.tag.visible = true; ejected.tag.position.y = ejected.ch.height + 0.35;
       camP.copy(CAM.pool.p); camT.copy(CAM.pool.t);
     }
+    // the pool film's clock starts at the cut: the throw, the splash, back to the party
+    const EJ_CUT = 2.4, EJ_T0 = 0.7, EJ_SPL = 1.6, EJ_END = 4.6;
     function ejectTick(dt) {
-      const r = ejected.ch.root;
-      if (et >= 2.3 && et < 3.2) { const u = (et - 2.3) / 0.9; ejected.ch.st.move = 'tumble'; r.position.set(6.3 + 2.8 * u, Math.sin(PI * u) * 2.4, 3.5); r.rotation.z += dt * SPD * 9; }
-      else if (et >= 3.2) {
-        if (!EJ.splash) { EJ.splash = 1; r.rotation.set(-PI / 2, 0, 0); ringT = 1; emit(9.1, 0.3, 3.5, 44, 0xBFEFFF, { sp: 2.6, up: 5, life: 1, size: 1.1, grav: 9 }); sfx('nc-splash', 'thud', 1); ctx.tone({ type: 'sine', f0: 180, f1: 60, dur: 0.4, vol: 0.12 }); ctx.banner(`${ejected.seat.name} ${verdict}`, EJ.sub, (6.2 - 3.2) / SPD); }
+      const r = ejected.ch.root, e = et - EJ.at;
+      if (e >= EJ_T0 && e < EJ_SPL) { const u = (e - EJ_T0) / (EJ_SPL - EJ_T0); ejected.ch.st.move = 'tumble'; r.position.set(6.3 + 2.8 * u, Math.sin(PI * u) * 2.4, 3.5); r.rotation.z += dt * SPD * 9; }
+      else if (e >= EJ_SPL) {
+        if (!EJ.splash) { EJ.splash = 1; r.rotation.set(-PI / 2, 0, 0); ringT = 1; shake = 0.25; emit(9.1, 0.3, 3.5, 44, 0xBFEFFF, { sp: 2.6, up: 5, life: 1, size: 1.1, grav: 9 }); sfx('nc-splash', 'thud', 1); ctx.tone({ type: 'sine', f0: 180, f1: 60, dur: 0.4, vol: 0.12 }); ctx.banner(`${ejected.seat.name} ${verdict}`, EJ.sub, (EJ_END - EJ_SPL) / SPD); }
         r.position.set(9.1, 0.02 + Math.sin(T * 3) * 0.04, 3.5);
       }
     }
@@ -597,17 +656,17 @@ export default {
       return false;
     }
     function over(w, txt) {
-      win = w; why = txt; phase = 'over'; pt = TEST ? 1.5 : 7; clearSab(); el.meet.classList.add('hide'); hud.classList.remove('nc-in'); el.flyer.classList.add('hide');
-      for (const b of bodies) { scene.remove(b.flat); if (!b.o.seat) { scene.remove(b.ch.root); b.ch.dispose(); } } bodies.length = 0;
+      win = w; why = txt; phase = 'over'; pt = TEST ? 1.5 : 7; clearSab(); el.meet.classList.add('hide'); hud.classList.remove('nc-in'); hud.classList.add('nc-over'); el.flyer.classList.add('hide');
+      for (const b of bodies) { b.sh.t = -1; if (!b.o.seat) { scene.remove(b.ch.root); b.ch.dispose(); } } bodies.length = 0;
       // unmask everybody in the kitchen, with what they really were: the winners cheer
       lineUp(F);
       for (const f of F) {
         f.orb.visible = false; f.carry = null; f.ch.st.move = won(f) ? 'cheer' : 'sulk';
         if (!f.rtag) { const [t, c] = ROLE_TAG[f.role]; f.rtag = ctx.nameTag(t, c, { scale: 1.05 }); keep(f.rtag.material.map); keep(f.rtag.material); f.ch.root.add(f.rtag); }
-        f.rtag.position.set(0, 0.16, 0.55); f.rtag.visible = true; // on the floor at their feet (the banner sits at chest height)
+        f.rtag.position.set(0, 0.16, 0.55); f.rtag.visible = false; // on the floor at their feet; they come up one by one
       }
       const nn = narcs().map(f => f.seat.name).join(' & '), unc = F.find(f => f.role === 'uncle');
-      ctx.banner(w === 'narcs' ? 'THE NARCS WIN' : 'THE GUESTS WIN', NN ? `the narc${NN > 1 ? 's were' : ' was'} ${nn}` : txt, pt); say(txt); sfx('nc-win', 'ding', 0.9);
+      confT = 2.4; ctx.banner(w === 'narcs' ? 'THE NARCS WIN' : 'THE GUESTS WIN', NN ? `the narc${NN > 1 ? 's were' : ' was'} ${nn}` : txt, pt); say(txt); sfx('nc-win', 'ding', 0.9);
       for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: won(f) ? 'YOU WIN' : 'YOU LOSE', body: `${txt}${NN ? `\nThe narc${NN > 1 ? 's were' : ' was'}: ${nn}.` : ''}${unc ? `\nThe drunk uncle was ${unc.seat.name}${unc.won ? ' (and he got his swim)' : ''}.` : ''}` });
       return true;
     }
@@ -660,20 +719,35 @@ export default {
       const meetView = phase === 'meeting' || phase === 'eject' || phase === 'over';
       let cv = CAM.play, rate = 2.5;
       if (phase === 'intro' && introFirst) { if (pt > (TEST ? 1 : 4.6)) cv = CAM.street; else rate = 1.8; }
-      else if (phase === 'meeting' || phase === 'over') cv = CAM.meet;
+      else if (phase === 'meeting') cv = CAM.meet; else if (phase === 'over') cv = CAM.over;
       else if (phase === 'eject') cv = EJ.cut && ejected ? CAM.pool : CAM.meet;
-      camP.lerp(cv.p, Math.min(1, dt * rate)); camT.lerp(cv.t, Math.min(1, dt * rate)); camera.position.copy(camP); camera.lookAt(camT);
+      camP.lerp(cv.p, Math.min(1, dt * rate)); camT.lerp(cv.t, Math.min(1, dt * rate)); camera.position.copy(camP);
+      shake = Math.max(0, shake - dt * 1.8); if (shake > 0.002) camera.position.add(V.set(Math.random() - 0.5, (Math.random() - 0.5) * 0.5, Math.random() - 0.5).multiplyScalar(shake)); camera.lookAt(camT);
       el.flyer.classList.toggle('hide', !(phase === 'intro' && introFirst && pt > (TEST ? 0.5 : 3.4)));
       // the phases
       if (phase === 'intro') { if (pt <= 0) startPlay(); }
-      else if (phase === 'meeting') { meetT -= dt; el.foot.textContent = `Vote on your phone · ${Math.max(0, Math.ceil(meetT))}`; if (meetT <= 0) endVote(); }
+      else if (phase === 'meeting') {
+        meetT -= dt; el.foot.textContent = `Vote on your phone · ${Math.max(0, Math.ceil(meetT))}`;
+        if (meeting.panicT > 0 && (meeting.panicT -= dt) <= 0 && meeting.by.alive) meeting.by.ch.st.move = 'stand';
+        for (const f of F) if (f.alive) f.ch.root.rotation.y = Math.sin(T * 0.6 + f.i * 1.9) * 0.4 * Math.max(0, Math.sin(T * 0.23 + f.i));
+        if (meetT <= 0) endVote();
+      }
       else if (phase === 'eject') {
         et += dt * SPD;
-        if (et >= 1.6 && !EJ.cut) { EJ.cut = 1; el.meet.classList.add('hide'); hud.classList.remove('nc-in'); if (ejected) poolScene(); else ctx.banner('NOBODY GOES IN', 'the party goes on', 2 / SPD); }
+        // a drum roll while the dots drop in, then the name
+        const roll = 0.3 + EJ.nv * 0.2;
+        if (et < roll && (EJ.drum -= dt * SPD) <= 0) { EJ.drum = 0.085; ctx.tone({ type: 'triangle', f0: 120 + et * 50, f1: 80, dur: 0.06, vol: 0.05 }); }
+        if (et >= roll + 0.25 && !EJ.said) { EJ.said = 1; el.foot.innerHTML = EJ.foot; ctx.tone({ type: 'square', f0: ejected ? 330 : 520, f1: ejected ? 165 : 520, dur: 0.3, vol: 0.08 }); if (ejected) { ejected.ch.st.move = 'panic'; ejected.ch.root.rotation.y = 0; } }
+        if (et >= Math.max(EJ_CUT, roll + 1.3) && !EJ.cut) { EJ.cut = 1; EJ.at = et; el.meet.classList.add('hide'); hud.classList.remove('nc-in'); if (ejected) poolScene(); else ctx.banner('NOBODY GOES IN', 'the party goes on', 2 / SPD); }
         if (ejected && EJ.cut) ejectTick(dt);
-        if (et >= (ejected ? 6.2 : 3.4)) backToParty();
+        if (EJ.cut && et - EJ.at >= (ejected ? EJ_END : 1.8)) backToParty();
       }
-      else if (phase === 'over') { if (pt <= 0 && !G.done) finish(); }
+      else if (phase === 'over') {
+        const since = (TEST ? 1.5 : 7) - pt;
+        F.forEach((f, k) => { if (f.rtag && !f.rtag.visible && since >= (TEST ? 0.1 : 0.8) + k * (TEST ? 0.05 : 0.4)) { f.rtag.visible = true; f.rtag.scale.set(1.6 * 1.05 * 1.4, 0.4 * 1.05 * 1.4, 1); if (!TEST) ctx.tone({ type: 'triangle', f0: f.role === 'narc' ? 220 : 520 + k * 40, f1: f.role === 'narc' ? 110 : 520 + k * 40, dur: 0.12, vol: 0.06 }); } });
+        F.forEach(f => { if (f.rtag && f.rtag.visible && f.rtag.scale.x > 1.68) f.rtag.scale.multiplyScalar(Math.max(1.68 / f.rtag.scale.x, 1 - dt * 6)); });
+        if (pt <= 0 && !G.done) finish();
+      }
       const play = phase === 'play';
       if (play) {
         clock -= dt; sabCool -= dt; bellCool -= dt;
@@ -683,12 +757,12 @@ export default {
       el.clock.textContent = mmss(Math.max(0, clock)); el.clock.parentElement.classList.toggle('late', clock < 60);
       if (sab) {
         const t = Math.max(0, Math.ceil(sab.t)), bar = sab.need ? `<i style="--k:${(sab.fix / sab.need).toFixed(2)}"></i>` : `<i style="--k:${(sab.t / sab.T).toFixed(2)}"></i>`;
-        const h = sab.k === 'lights' ? `<b>LIGHTS OUT</b> fix the FUSE BOX in the GARAGE ${bar}`
-          : sab.k === 'noise' ? `<b>COPS ON THE WAY ${t}</b> turn the SPEAKER down (LIVING ROOM) ${bar}`
-          : sab.k === 'fire' ? `<b>GREASE FIRE ${t}</b> TWO extinguishers at once: KITCHEN + PATIO ${bar}`
-          : sab.k === 'flood' ? `<b>FLOOD</b> plunge the TOILET (BATHROOM). Wet rooms are slow ${bar}`
-          : sab.k === 'locks' ? `<b>LOCKDOWN ${t}</b> every door in the house is locked ${bar}`
-          : `<b>FIREWORKS ${t}</b> everybody is looking up ${bar}`;
+        const h = sab.k === 'lights' ? `<b>LIGHTS OUT</b> fix the FUSE BOX (GARAGE) ${bar}`
+          : sab.k === 'noise' ? `<b>COPS IN ${t}</b> turn the SPEAKER down (LIVING ROOM) ${bar}`
+          : sab.k === 'fire' ? `<b>GREASE FIRE ${t}</b> BOTH extinguishers at once ${bar}`
+          : sab.k === 'flood' ? `<b>FLOOD</b> plunge the TOILET (BATHROOM) ${bar}`
+          : sab.k === 'locks' ? `<b>LOCKDOWN ${t}</b> every door is locked ${bar}`
+          : `<b>FIREWORKS ${t}</b> everybody looks up ${bar}`;
         if (h !== alarmHTML) { alarmHTML = h; el.alarm.innerHTML = h; }
       }
       // ----- the players -----
@@ -723,6 +797,12 @@ export default {
             if (c) { f.prog += dt; if (f.prog >= c.t) stepDone(f, c); }
           } else { f.prog = 0; f.at = null; f.atKey = null; }
           if (alarm && phase === 'play') onAlarm(f);
+          if (!f.seat.bot && phase === 'play') {
+            if ((f.btnT -= dt) <= 0) { const b = padButtons(f), k2 = JSON.stringify(b); if (k2 !== f.btnK) playScreen(f); }
+            const here = !!((sab && sab.need && sab.spots.some(s => Math.hypot(s.x - f.x, s.z - f.z) < 0.75)) || (teamOf(f) === 'guest' && choreAt(f)));
+            if (here && !f.here) ctx.vibrate(f.seat, 25); f.here = here;
+            if (f.role === 'narc' && f.alive && f.cool <= 0 && f.coolWas > 0) ctx.vibrate(f.seat, 70); f.coolWas = f.cool;
+          }
         }
         ctx.status(f.seat, { msg: statusOf(f) });
       }
@@ -749,24 +829,43 @@ export default {
       for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const a = live[i].o, b = live[j].o, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < RAD * 2 && d > 1e-4) { const p = (RAD * 2 - d) / 2; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p; pushOut(a, RAD, locked); pushOut(b, RAD, locked); } }
       if (phase === 'play') check();
       // fireworks over the backyard
-      if (sab && sab.k === 'fireworks' && (fwT -= dt) <= 0) { fwT = 0.55; emit(6.5 + Math.random() * 5.5, 3.6 + Math.random() * 1.6, 1 + Math.random() * 6, 22, DC[Math.floor(Math.random() * DC.length)], { sp: 3.4, up: 0.8, life: 1.1, size: 0.9, grav: 2.2 }); flashGo(); sfx('nc-pop', 'thud', 0.4); }
+      if (sab && sab.k === 'fireworks' && (fwT -= dt) <= 0) { fwT = 0.55; shake = Math.max(shake, 0.08); emit(6.5 + Math.random() * 5.5, 3.6 + Math.random() * 1.6, 1 + Math.random() * 6, 22, DC[Math.floor(Math.random() * DC.length)], { sp: 3.4, up: 0.8, life: 1.1, size: 0.9, grav: 2.2 }); flashGo(); sfx('nc-pop', 'thud', 0.4); }
       // ----- draw: sheets (glitter on a narc that just busted somebody), numbers, spirits, carried stuff, bodies -----
+      UT.value = T;
       W.forEach((w, i) => {
         const o = w.o, on = o.alive && !meetView, sp = Math.hypot(o.vx, o.vz); w.sway += ((sp > 0.3 ? 0.14 : 0) - w.sway) * Math.min(1, dt * 6);
-        if (!on) S.set(0, 0, 0); else S.set(1.25, 1.25 * (1 + Math.sin(T * 3 + w.bob) * 0.03), 1.25);
-        E3.set(w.sway, o.h, Math.sin(T * 9 + w.bob) * w.sway * 0.4, 'YXZ'); Q.setFromEuler(E3); V.set(o.x, on ? Math.abs(Math.sin(T * 10 + w.bob)) * 0.05 * Math.min(1, sp) : -5, o.z);
-        M.compose(V, Q, S); sheets.setMatrixAt(i, M); eyes.setMatrixAt(i, M);
+        // standing still: dance to the music, or fiddle with whatever is there (a real chore and a pretend one look the same)
+        const still = on && sp < 0.35 && phase === 'play'; let at = false; if (still) for (const s of WORK) if (Math.abs(s.x - o.x) < 0.8 && Math.abs(s.z - o.z) < 0.8) { at = true; break; }
+        w.idle += ((still ? 1 : 0) - w.idle) * Math.min(1, dt * 4); w.work += ((at ? 1 : 0) - w.work) * Math.min(1, dt * 5);
+        const beat = T * PI * 2.1 + w.bob, dance = w.idle * (1 - w.work) * w.groove, hop = dance * Math.pow(Math.abs(Math.sin(beat)), 3) * 0.1;
+        const roll = Math.sin(T * 9 + w.bob) * w.sway * 0.4 + dance * Math.sin(beat) * (w.style === 1 ? 0.2 : 0.11) + w.work * Math.sin(T * 17 + w.bob) * 0.05;
+        const yaw = o.h + dance * Math.sin(beat * 0.5) * (w.style === 2 ? 0.7 : 0.18);
+        if (!on) S.set(0, 0, 0); else S.set(1.25, 1.25 * (1 + Math.sin(T * 3 + w.bob) * 0.03 - dance * Math.pow(Math.abs(Math.cos(beat)), 4) * 0.07), 1.25);
+        E3.set(w.sway + w.work * 0.24, yaw, roll, 'YXZ'); Q.setFromEuler(E3); V.set(o.x, on ? Math.abs(Math.sin(T * 10 + w.bob)) * 0.05 * Math.min(1, sp) + hop : -5, o.z);
+        if (w.lunge > 0) { w.lunge -= dt; const k = Math.sin(PI * Math.max(0, w.lunge) / 0.3) * 0.45; V.x += w.lx * k; V.z += w.lz * k; S.y *= 1 - k * 0.25; }
+        M.compose(V, Q, S); sheets.setMatrixAt(i, M);
+        if ((w.blink -= dt) < -0.14) w.blink = 1.5 + Math.random() * 4.5; const bl = w.blink < 0 ? 0.22 : 1; // a blink squints the eyes for a moment
+        if (bl < 1) { M2.makeScale(1, bl, 1); M2.elements[13] = 0.98 * (1 - bl); eyes.setMatrixAt(i, M3.multiplyMatrices(M, M2)); } else eyes.setMatrixAt(i, M);
+        if (on && floodK > 0.5 && o.x < -5 && sp > 0.6 && Math.random() < dt * 5) emit(o.x, 0.12, o.z, 2, 0x8fd3ff, { sp: 0.9, up: 1.3, life: 0.45, size: 0.5, grav: 8 });
         const gl = on && o.seat && o.glit > 0 && dark < 0.5 ? (0.55 + 0.45 * Math.sin(T * 13 + w.bob)) * Math.min(1, o.glit / 1.5) : 0;
         sheets.setColorAt(i, TC.setRGB(1, 1 - gl * 0.16, 1 - gl * 0.72));
         if (gl > 0.3 && Math.random() < dt * 14) emit(o.x + (Math.random() - 0.5) * 0.6, 0.6 + Math.random() * 0.9, o.z + (Math.random() - 0.5) * 0.6, 1, 0xFFD23A, { sp: 0.3, up: 0.8, life: 0.6, size: 0.55, grav: 1 });
         const nt = numTags[i]; nt.visible = phase === 'intro' && on && !!o.num && !(introFirst && pt > (TEST ? 1 : 4.6)); if (nt.visible) { nt.position.set(o.x, 2.05, o.z); const c = nt.material.map.image.getContext('2d'); if (nt.userData.n !== o.num) { nt.userData.n = o.num; c.clearRect(0, 0, 256, 64); c.font = '800 38px Oxanium, system-ui, sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = '#0E1512'; c.strokeText('#' + o.num, 128, 45); c.fillStyle = '#FFE9B0'; c.fillText('#' + o.num, 128, 45); nt.material.map.needsUpdate = true; } }
+      });
+      loose.forEach((l, k) => {
+        const i = Math.max(1, MAXW) + k;
+        if (l.t < 0 || meetView) { M.makeScale(0, 0, 0); sheets.setMatrixAt(i, M); return; }
+        l.t = Math.min(1, l.t + dt / 0.9); const u = l.t, fl = u < 0.72 ? 0 : (u - 0.72) / 0.28;
+        V.set(l.x0 + (l.x1 - l.x0) * u, Math.max(0.02, Math.sin(PI * Math.min(1, u * 1.15)) * 1.8), l.z0 + (l.z1 - l.z0) * u);
+        E3.set(Math.sin(u * PI) * 0.7 * (1 - fl), l.ry + l.spin * u, 0, 'YXZ'); Q.setFromEuler(E3);
+        S.set(1.25 + fl * 0.4, 1.25 * (1 - fl * 0.95) * (1 + Math.sin(u * PI * 4) * 0.12 * (1 - fl)), 1.25 + fl * 0.4); M.compose(V, Q, S); sheets.setMatrixAt(i, M);
       });
       sheets.instanceMatrix.needsUpdate = true; eyes.instanceMatrix.needsUpdate = true; sheets.instanceColor.needsUpdate = true;
       let yi = 0; if (play) for (const g of guests) if (g.alive && g.screamT > 0 && yi < yell.length) { const t = yell[yi++]; t.visible = true; t.position.set(g.x, 2.0 + Math.abs(Math.sin(T * 12)) * 0.15, g.z); }
       for (; yi < yell.length; yi++) yell[yi].visible = false;
       let anyIce = false, anyTowel = false;
       for (const f of F) {
-        f.orb.visible = !f.alive && !meetView; if (f.orb.visible) { f.orb.position.set(f.x, 0.9 + Math.sin(T * 2 + f.i) * 0.12, f.z); }
+        f.orb.visible = !f.alive && !meetView; if (f.orb.visible) { f.orb.position.set(f.x, 0.9 + Math.sin(T * 2 + f.i) * 0.12, f.z); f.orb.children[0].scale.setScalar(1 + Math.sin(T * 5 + f.i) * 0.08); if (Math.random() < dt * 7) emit(f.x + (Math.random() - 0.5) * 0.3, 0.8, f.z + (Math.random() - 0.5) * 0.3, 1, ctx.color(f.seat), { sp: 0.15, up: 0.35, life: 0.8, size: 0.55, grav: -0.5 }); }
         if (f.ch.root.visible) f.ch.update(T, dt);
         const show = !!f.carry && !meetView, y = f.alive ? 1.66 : 1.3 + Math.sin(T * 2 + f.i) * 0.12;
         E3.set(0, f.h, 0); Q.setFromEuler(E3); V.set(f.x, y, f.z);
@@ -790,6 +889,38 @@ export default {
         fireG.scale.set(w, sy, w); fireG.position.set(4.4 * (1 - w), 0.9 * (1 - sy), 1.2 * (1 - w)); fireL.intensity = (5 + g * 6) * (0.8 + Math.random() * 0.4);
         if (Math.random() < dt * 10) emit(4.3 + (Math.random() - 0.5) * 0.5, 1.9, 1.2 + (Math.random() - 0.5) * 1.6, 1, 0x3a3236, { sp: 0.3, up: 0.6, life: 1.6, size: 2.2, grav: -1.2, drag: 0.5 });
       } else fireL.intensity = 0;
+      // the glows: brighter in the dark; the speaker thumps, the TV flickers, the cops' lights come up the street as the noise runs on
+      const dk = 0.42 + dark * 0.8, cops = sab && sab.k === 'noise' ? Math.min(1, Math.max(0, 1.25 - sab.t / sab.T * 1.6)) : 0, thump = Math.pow(Math.max(0, Math.sin(T * PI * 4.2)), 6);
+      GLOWS.forEach((g, i) => {
+        const a = g.k === 'tv' ? 0.55 + 0.3 * Math.sin(T * 13) * Math.sin(T * 3.1) : g.k === 'pool' ? 0.45 + 0.12 * Math.sin(T * 1.7) : g.k === 'grill' ? 0.5 + 0.2 * Math.sin(T * 9 + Math.sin(T * 23))
+          : g.k === 'fridge' ? 0.32 : g.k === 'mirror' ? 0.22 : g.k === 'lamp' ? 0.5 + 0.15 * Math.sin(T * 2 + i) : g.k === 'speaker' ? (cops ? 1.1 : 0.4) * (0.45 + 0.55 * thump)
+          : g.k === 'fuse' ? (sab && sab.k === 'lights' ? (Math.sin(T * 9) > 0 ? 1.3 : 0.15) : 0) : g.k === 'fire' ? (fireOn ? 1.1 * (0.75 + Math.random() * 0.4) : 0)
+          : g.k === 'copR' ? cops * (Math.sin(T * 11) > 0 ? 1.2 : 0.04) : g.k === 'copB' ? cops * (Math.sin(T * 11) > 0 ? 0.04 : 1.2) : 0;
+        glowI.setColorAt(i, TC.set(g.c).multiplyScalar(Math.max(0, a) * (g.k === 'fire' || g.k === 'copR' || g.k === 'copB' ? 1 : dk)));
+      });
+      glowI.instanceColor.needsUpdate = true;
+      if (cops > 0.2 && Math.random() < dt * 5) emit(4 + (Math.random() - 0.5) * 0.8, 1.5, -6.85, 1, DC[Math.floor(Math.random() * DC.length)], { sp: 0.5, up: 1.6, life: 1.1, size: 0.85, grav: -0.2 }); // the music, made visible
+      // the fix spots' lights (red; green while somebody holds USE there), and sparks off whoever is fixing
+      const bOn = !!(sab && sab.need) && !meetView; beamI.visible = bOn; fixTags.forEach((t, k) => { t.visible = bOn && k < sab.spots.length; });
+      if (bOn) {
+        beamI.count = sab.spots.length * 2;
+        sab.spots.forEach((sp, k) => {
+          const held = F.some(f => f.fixAt === sp), pr = Math.min(1, sab.fix / sab.need);
+          for (let r = 0; r < 2; r++) {
+            const u = (T * (held ? 1.8 : 1.1) + r * 0.5) % 1; V.set(sp.x, 0.07, sp.z); S.setScalar(1 + u * 1.8); M.compose(V, Q0, S); beamI.setMatrixAt(k * 2 + r, M);
+            beamI.setColorAt(k * 2 + r, (held ? TC.setRGB(0.3 + 0.4 * (1 - pr), 1, 0.4) : TC.setRGB(1, 0.25, 0.18)).multiplyScalar((1 - u) * 1.4));
+          }
+          const tg = fixTags[k]; tg.position.set(sp.x, 1.9 + Math.abs(Math.sin(T * 4 + k)) * 0.3, sp.z); tg.material.color.set(held ? 0x6BFF8A : 0xFF6A5A);
+          if (held && Math.random() < dt * 14) emit(sp.x + (Math.random() - 0.5) * 0.4, 0.7, sp.z + (Math.random() - 0.5) * 0.4, 1, sab.k === 'fire' ? 0xEFF6FF : 0xFFD23A, { sp: 0.8, up: 2, life: 0.4, size: 0.45, grav: 7 });
+        });
+        beamI.instanceMatrix.needsUpdate = true; beamI.instanceColor.needsUpdate = true;
+      }
+      // the last ten seconds tick (the clock, or a sabotage that ends the party)
+      const urgent = play && ((sab && sab.lose && sab.t < 10) || clock < 10.5), sec = Math.ceil(sab && sab.lose && sab.t < 10 ? sab.t : clock);
+      if (urgent && sec !== tick) { tick = sec; ctx.tone({ type: 'square', f0: sec <= 3 ? 1180 : 880, f1: sec <= 3 ? 1180 : 880, dur: 0.05, vol: 0.05 }); }
+      el.alarm.classList.toggle('urgent', !!(sab && sab.lose && sab.t < 10));
+      // the winners' confetti
+      if (confT > 0) { confT -= dt; if (Math.random() < dt * 30) emit(TABLE.x + (Math.random() - 0.5) * 7, 3.6, TABLE.z - 1.6 + (Math.random() - 0.5) * 1.2, 1, DC[Math.floor(Math.random() * DC.length)], { sp: 0.6, up: 0.2, life: 2.2, size: 0.6, grav: 1.4, drag: 0.6 }); }
       if (ringT > 0) { ringT -= dt * SPD * 0.8; ring.visible = ringT > 0; ring.scale.setScalar(1 + (1 - ringT) * 4); ringM.opacity = Math.max(0, ringT) * 0.9; }
       for (let i = PT.length - 1; i >= 0; i--) { const p = PT[i]; p.t -= dt; if (p.t <= 0) { PT.splice(i, 1); continue; } p.vy -= p.grav * dt; if (p.drag) { const kk = Math.max(0, 1 - p.drag * dt); p.vx *= kk; p.vz *= kk; p.vy *= kk; } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < 0.03) { p.y = 0.03; p.vy *= -0.3; } }
       partI.count = PT.length; partI.visible = PT.length > 0;
