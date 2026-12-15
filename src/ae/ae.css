@@ -572,3 +572,9 @@ body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
 .hud-strungout .so-board div.bolt span::after { content: " ⚡"; }
 .hud-strungout .so-track span.lit { background: #fff; box-shadow: 0 0 14px #fff, 0 0 4px #FF3A3A; animation: so-flick .3s steps(2) infinite; }
 .hud-strungout .so-card p { margin: .6em 0 0; text-align: center; font: 900 clamp(12px, 1.25vw, 20px)/1.2 var(--font); letter-spacing: .1em; color: #FFD23A; text-shadow: 0 0 10px #ffd23a88; }
+.hud-strungout .so-count.last { color: #FFF3B0; text-shadow: 0 0 18px #FFD23A, 0 0 60px #FF6A2B, 8px 8px 0 #12061A; animation: so-tick 1s ease-out both; }
+.hud-strungout.so-call::before { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 10vw #ff2a6a99, inset 0 0 2.2vw #ffd23a77; animation: so-beat .9s ease-in-out infinite; }
+@keyframes so-beat { 0%, 100% { opacity: .35; } 15% { opacity: 1; } 45% { opacity: .55; } }
+.hud-strungout .so-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 70% 55%, #fff 0, #ffd6f6 30%, transparent 70%); opacity: 0; }
+.hud-strungout .so-flash.on { animation: so-flash .9s ease-out both; }
+@keyframes so-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
