@@ -381,7 +381,7 @@ export default {
       for (const f of humans()) { const c = ctx.ctl(f.seat); if (c.pressed(0) && !skipVotes.has(f.seat.uid)) { skipVotes.add(f.seat.uid); paintSkip(); ctx.sfx('click', 0.5); } }
       if (humans().length && skipVotes.size >= Math.ceil(humans().length / 2) && phase === 'cine') endCine();
     }
-    function playScreens() { for (const f of F) { if (f.out) ctx.screen(f.seat, { kind: 'wait', title: 'OUT OF THE FIGHT', body: 'No reinforcements left. Cheer the boys on.' }); else { ctx.screen(f.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim · fires by itself' }); ctx.status(f.seat, { msg: `${f.r.name}: ${f.r.tip}` }); } } }
+    function playScreens() { for (const f of F) { if (f.out) ctx.screen(f.seat, { kind: 'wait', title: 'OUT OF THE FIGHT', body: 'No reinforcements left. Cheer the boys on.' }); else { ctx.screen(f.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim · fires by itself' }); ctx.status(f.seat, { msg: `${['', 'Silence the 2 machine guns', 'Stand on the flag', 'Stand on a charge'][Math.max(1, stage)]} · ${f.r.name}: ${f.r.tip}` }); } } }
 
     // ================= the battle's state =================
     let flare = null, flareT = 7, farT = 3, farK = 0;
@@ -492,7 +492,7 @@ export default {
       void bd; return best;
     }
     function shoot(f, a) {
-      const r = f.r, fx = Math.sin(a), fz = Math.cos(a), x = f.x + fx * 0.55, z = f.z + fz * 0.55;
+      const r = f.r, fx = Math.sin(a), fz = Math.cos(a), x = f.x + fx * 0.55, z = f.z + fz * 0.55; f.kick = r.k === 'sniper' ? 0.16 : r.k === 'bomb' || r.k === 'sapper' ? 0.11 : 0.05;
       if (r.k === 'bomb') { const t = f.tg, d = t ? Math.hypot(t.x - f.x, t.z - f.z) : 8; lob(x, z, f.x + fx * clamp(d, 3, r.range), f.z + fz * clamp(d, 3, r.range), 'p', f, { dmg: r.dmg, r: 2.6 }); ctx.tone({ type: 'sine', f0: 380, f1: 160, dur: 0.1, vol: 0.03 }); }
       else { for (let k = 0; k < (r.pellets || 1); k++) fire(x, z, a + (Math.random() - 0.5) * r.spread * 2, r.k === 'sniper' ? 60 : 42, r.dmg, 'p', f, { range: r.range + 1, pierce: r.pierce, c: r.k === 'sniper' ? 0xfff6d0 : 0xffe39a }); gunSnd(r.k); }
       puff(x + fx * 0.3, H(f.x, f.z) + 0.95, z + fz * 0.3, 1, 'muzzle');
@@ -560,7 +560,7 @@ export default {
       bullets(dt);
       throwables(dt);
       // ----- the people's bodies on the screen -----
-      for (const f of F) { if (f.out) continue; const r = f.ch.root; r.position.set(f.x, H(f.x, f.z), f.z); r.rotation.y = f.face; r.rotation.x = f.down ? -0.35 : 0; r.visible = !(f.inv > 0 && Math.floor(T * 14) % 2 === 0); f.tag.visible = phase !== 'cine'; f.ch.update(T, dt); }
+      for (const f of F) { if (f.out) continue; const r = f.ch.root, kk = f.kick || 0; f.kick = kk * Math.max(0, 1 - dt * 18); r.position.set(f.x - Math.sin(f.face) * kk, H(f.x, f.z), f.z - Math.cos(f.face) * kk); r.rotation.y = f.face; r.rotation.x = f.down ? -0.35 : 0; r.visible = !(f.inv > 0 && Math.floor(T * 14) % 2 === 0); f.tag.visible = phase !== 'cine'; f.ch.update(T, dt); }
       if (sarge.root.visible) { sarge.update(T, dt); if (stage >= 1 && phase === 'play') { sarge.root.visible = false; } }
       thunderStep(dt);
       fx(dtReal, dt);
@@ -750,7 +750,8 @@ export default {
     function thunderStep(dt) {
       const t = thunder.turret; t.position.z += (GUN.z + 0.4 - t.position.z) * Math.min(1, dt * 1.6);
       if (thunder.dead) { t.rotation.x += (0.32 - t.rotation.x) * Math.min(1, dt * 2); t.rotation.z += (0.25 - t.rotation.z) * Math.min(1, dt * 2); if (Math.random() < dt * 6) puff(GUN.x + (Math.random() - 0.5) * 3, 2.5, GUN.z + (Math.random() - 0.5) * 4, 1, Math.random() < 0.4 ? 'fire' : 'smoke'); return; }
-      if (stage >= 3) { const up = F.filter(f => !f.out); const mx = up.reduce((a, f) => a + f.x, 0) / Math.max(1, up.length); thunder.yaw += (clamp(mx * 0.03, -0.35, 0.35) - thunder.yaw) * Math.min(1, dt); t.rotation.y = thunder.yaw; }
+      if (stage >= 3) { const pre = phase === 'play' && !ending ? clamp(1 - thunder.cd / 1.4, 0, 1) : 0; t.rotation.x += (-0.34 - pre * 0.14 - t.rotation.x) * Math.min(1, dt * 5); if (pre > 0 && Math.random() < dt * 14) { const m = new THREE.Vector3(0, 0.35, 10.4).applyMatrix4(t.matrixWorld); puff(m.x, m.y, m.z, 1, 'spark2'); }
+        const up = F.filter(f => !f.out); const mx = up.reduce((a, f) => a + f.x, 0) / Math.max(1, up.length); thunder.yaw += (clamp(mx * 0.03, -0.35, 0.35) - thunder.yaw) * Math.min(1, dt); t.rotation.y = thunder.yaw; }
     }
     // ----- particles, marks, beams, the flag, the rain -----
     const camQ = new THREE.Quaternion();
