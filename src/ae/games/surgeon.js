@@ -125,7 +125,7 @@ export default {
       g.add(P(G_.box(7.8, 0.14, 2.7), 0xb9c4cc, [0, 0.83, 0]), P(G_.box(7.6, 0.08, 2.5), 0x8fd8cc, [0, 0.93, 0]), P(G_.cyl(0.3, 0.45, 0.8, 12), 0x6b7882, [0, 0.4, 0]));
       g.add(P(G_.box(7, 0.06, 0.8), 0xc9d2d9, [0, 0.98, 1.68]), P(G_.box(0.05, 0.98, 0.05), 0x8c96a0, [-3.4, 0.49, 1.95]), P(G_.box(0.05, 0.98, 0.05), 0x8c96a0, [3.4, 0.49, 1.95]));
       // the bin and the cooler on the trolley
-      g.add(P(G_.cyl(0.42, 0.34, 0.42, 16), 0xa7b0b8, [BIN.x, 1.22, BIN.z]), P(G_.cyl(0.36, 0.36, 0.02, 16), 0x2a2f33, [BIN.x, 1.42, BIN.z]), P(G_.tor(0.42, 0.025), 0x8c96a0, [BIN.x, 1.43, BIN.z], { r: [PI / 2, 0, 0] }));
+      g.add(P(G_.cyl(0.42, 0.34, 0.42, 16), 0xa7b0b8, [BIN.x, 1.22, BIN.z]), P(G_.cyl(0.38, 0.38, 0.02, 16), 0x2a2f33, [BIN.x, 1.455, BIN.z]), P(G_.tor(0.42, 0.035), 0x8c96a0, [BIN.x, 1.46, BIN.z], { r: [PI / 2, 0, 0] }));
       g.add(P(G_.box(0.95, 0.4, 0.7), 0xe8eef2, [COOLER.x, 1.2, COOLER.z]), P(G_.box(0.96, 0.08, 0.71), 0xd83a3a, [COOLER.x, 1.03, COOLER.z]), P(G_.box(0.85, 0.02, 0.6), 0xcfeeff, [COOLER.x, 1.4, COOLER.z]), P(G_.box(0.95, 0.45, 0.06), 0xd83a3a, [COOLER.x, 1.6, COOLER.z - 0.4], { r: [-0.5, 0, 0] }));
       for (let i = 0; i < 6; i++) g.add(P(G_.box(0.12, 0.08, 0.12), 0xe6f8ff, [COOLER.x - 0.3 + (i % 3) * 0.3, 1.43, COOLER.z - 0.18 + (i >> 1) * 0.06], { r: [0.2 * i, i, 0] }));
       // the monitor cart and the IV pole at the back
