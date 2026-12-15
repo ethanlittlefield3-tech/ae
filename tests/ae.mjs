@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&phrounds=2&phhunt=40`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -537,6 +537,41 @@ try {
   ok('Reaching the bar first calls LAST CALL', await waitFor(tv, () => AE.game.Cs[0].place === 1 && AE.game.callT > 0, null, 6000));
   ok('LAST CALL runs out, the leg ends, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('First in hands out 3; everyone who missed last call drinks, a splat costs one more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => x[0] >= 1 && !x[2]) && r[3][0] >= 2, JSON.stringify(r)); }
+  // ================= PROP HUNT =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('prophunt');
+  ok('PROP HUNT starts: one hunter, six things on the wall, the hide is on', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'prophunt' && AE.game.phase === 'hide' && AE.game.hiders.length === 6, null, 20000));
+  { const H1 = await tv$(() => AE.game.E.indexOf(AE.game.hunter)), HI = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== H1);
+    ok("The hunter's phone says TURN AROUND; everyone else gets SWAP and LOCK IN", await waitFor(phones[H1], () => /TURN AROUND/.test(document.getElementById('scr').textContent)) && (await Promise.all(HI.map(i => waitFor(phones[i], () => /SWAP/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /LOCK IN/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''))))).every(Boolean));
+    const a = HI[0], k0 = await tv$(i => AE.game.E[i].k, a);
+    await tapB(phones[a], 0, 60);
+    ok('SWAP turns your thing into something else', await waitFor(tv, ([i, k]) => AE.game.E[i].k !== k, [a, k0], 6000));
+    { const x0 = await tv$(i => AE.game.E[i].x, a), za = await phones[a].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await phones[a].mouse.move(ax, ay); await phones[a].mouse.down(); await phones[a].mouse.move(ax + 60, ay, { steps: 4 });
+      ok('The stick slides your thing along the wall', await waitFor(tv, ([i, x]) => AE.game.E[i].x > x + 0.5, [a, x0], 8000)); await phones[a].mouse.up(); }
+    await tv.waitForTimeout(300); await tv.screenshot({ path: 'tests/out/tv-prophunt-hide.png' });
+    for (const i of HI) await tapB(phones[i], 1, 61 + i);
+    ok('Everyone LOCKED IN: the hide ends early and the hunter turns round', await waitFor(tv, () => AE.game.phase === 'turn' || AE.game.phase === 'hunt', null, 10000), JSON.stringify(await tv$(() => AE.game.hiders.map(e => e.locked))));
+    ok("The hunter's phone gets a stick and FIRE; the hidden get TAUNT", await waitFor(phones[H1], () => /FIRE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '')) && (await Promise.all(HI.map(i => waitFor(phones[i], () => /TAUNT/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''))))).every(Boolean));
+    await waitFor(tv, () => AE.game.phase === 'hunt', null, 8000);
+    const V = HI[1];
+    await tv$(i => { const e = AE.game.E[i]; AE.game.aimAt(e.x, e.y); }, V); await tapB(phones[H1], 0, 70);
+    ok('FIRE on a hidden friend: they fall off the wall', await waitFor(tv, i => AE.game.E[i].shot, V, 6000), JSON.stringify(await tv$(i => [AE.game.E[i].x, AE.game.E[i].y, AE.game.scope, AE.game.ammo], V)));
+    ok('...and their phone turns into HAUNT', await waitFor(phones[V], () => /HAUNT/.test(document.getElementById('scr').textContent), null, 6000));
+    await tapB(phones[V], 0, 71);
+    ok('HAUNT rattles something near the scope', await waitFor(tv, () => !!AE.game.lastHaunt && AE.game.lastHaunt.wob > 0, null, 6000));
+    { const w = HI[2], p0 = await tv$(i => AE.game.E[i].pts, w); await tapB(phones[w], 0, 72);
+      ok('TAUNT wiggles your thing for 2 points', await waitFor(tv, ([i, p]) => AE.game.E[i].pts >= p + 2, [w, p0], 6000)); }
+    { const d = await tv$(() => { const G = AE.game, far = G.D.find(d => !d.broken && G.hiders.every(e => Math.hypot(e.x - d.x, e.y - d.y) > 2.5)); G.aimAt(far.x, far.y); return far.i; });
+      await tv.waitForTimeout(800); await tapB(phones[H1], 0, 73);
+      ok('A miss smashes whatever was really there', await waitFor(tv, i => AE.game.D[i].broken, d, 6000)); }
+    await tv.waitForTimeout(250); await tv.screenshot({ path: 'tests/out/tv-prophunt-hunt.png' });
+    ok('PROP HUNT draws in under 150 draw calls (the scope too)', (await draws()) < 150, await draws());
+    await tv$(() => AE.game.skip());
+    ok('Round over: the survivors pop out, then the rifle goes to someone else', await waitFor(tv, () => AE.game.phase === 'reveal', null, 6000) && await waitFor(tv, h => AE.game.round === 2 && AE.game.phase === 'hide' && AE.game.E.indexOf(AE.game.hunter) !== h, H1, 15000));
+    for (let k = 0; k < 30 && await tv$(() => AE.state === 'game'); k++) { await tv$(() => AE.game && AE.game.skip()); await tv.waitForTimeout(400); }
+    ok('After the last round: final scores, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+    { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Getting shot is a sip; the top score hands out 3', r[V][0] >= 1 && r.some(x => x[1] === 3 && x[2]) && r.every(x => x[0] <= 4), JSON.stringify(r)); } }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
