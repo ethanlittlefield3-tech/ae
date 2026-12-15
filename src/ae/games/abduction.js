@@ -199,7 +199,7 @@ export default {
     hud.innerHTML = `<div class="ab-scan"></div><div class="ab-port"></div>
       <div class="ab-top"><span class="ab-pilot"></span><span class="ab-pass"></span><span class="ab-clock">1:00</span></div>
       <div class="ab-beams"><span>BEAMS</span><b></b></div><div class="ab-spec">HUMANS FOUND <b>0</b>/<i>0</i></div>
-      <div class="ab-coord"></div><div class="ab-lock">LOCKING</div><div class="ab-card"></div><div class="ab-log"></div><div class="ab-roster"></div><div class="ab-moos"></div>`;
+      <div class="ab-coord"></div><div class="ab-lock">LOCKING</div><div class="ab-card"></div><div class="ab-log"></div><div class="ab-roster"></div><div class="ab-moos"></div><div class="ab-flash"></div>`;
     const $ = s => hud.querySelector(s);
     const el = { pilot: $('.ab-pilot'), pass: $('.ab-pass'), clock: $('.ab-clock'), beams: $('.ab-beams b'), spec: $('.ab-spec b'), specN: $('.ab-spec i'), coord: $('.ab-coord'), lock: $('.ab-lock'), card: $('.ab-card'), log: $('.ab-log'), roster: $('.ab-roster'), moos: $('.ab-moos') };
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -323,7 +323,7 @@ export default {
       }
     }
     function reveal(c) {
-      beam.st = 'reveal'; beam.t = 0; c.gone = true; c.y = 0; const f = c.F; shake = 0.35;
+      beam.st = 'reveal'; beam.t = 0; c.gone = true; c.y = 0; const f = c.F; shake = 0.35; { const fl = hud.querySelector('.ab-flash'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); }
       if (f && f.role === 'cow') {
         f.caught++; f.take++; f.role = 'bait'; if (pilot) pilot.catches++; c.F = null;
         log(pickOf(SAY.human(f.seat.name)), true); card('HUMAN', f.seat.name, ctx.color(f.seat), 'human'); ctx.sfx(ctx.hasSound('ab-hatch') ? 'ab-hatch' : 'ding', 0.8); ctx.tone({ type: 'square', f0: 520, f1: 1040, dur: 0.25, vol: 0.08 });
