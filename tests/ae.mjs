@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&hscops=300&hsloud=300`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -537,6 +537,54 @@ try {
   ok('Reaching the bar first calls LAST CALL', await waitFor(tv, () => AE.game.Cs[0].place === 1 && AE.game.callT > 0, null, 6000));
   ok('LAST CALL runs out, the leg ends, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('First in hands out 3; everyone who missed last call drinks, a splat costs one more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => x[0] >= 1 && !x[2]) && r[3][0] >= 2, JSON.stringify(r)); }
+  // ================= HEIST =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('heist');
+  ok('HEIST starts: seven crooks with seven different roles, and the briefing on the TV', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'heist' && AE.game.F.length === 7 && new Set(AE.game.F.map(f => f.role)).size === 7 && !!document.querySelector('.hs-brief .hs-card'), null, 20000));
+  ok('Each phone tells its crook which role they have', (await Promise.all(phones.map(p => waitFor(p, () => /YOU ARE THE/.test(document.getElementById('scr').textContent), null, 8000)))).every(Boolean));
+  const HR = await tv$(() => AE.game.F.map(f => f.role)), at = r => HR.indexOf(r);
+  { const acts = await tv$(() => AE.game.F.map(f => f.r.act));
+    ok('The job starts: every phone gets its own role button, and GRAB (the wheelman drives and HONKs)', await waitFor(tv, () => AE.game.phase === 'heist', null, 12000) && (await Promise.all(phones.map((p, i) => waitFor(p, ([a, w]) => (document.querySelector('.bigb[data-i="0"]')?.textContent || '').includes(a) && (w || /GRAB/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || '')), [acts[i], HR[i] === 'wheel'], 8000)))).every(Boolean), JSON.stringify(acts)); }
+  await tv$(() => AE.game.guardsOff());
+  { const i = at('hacker'); await tv$(i => { const d = AE.game.D.find(d => d.id === 'office'); AE.game.place(i, d.at.x, d.at.z); }, i);
+    const b = phones[i].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 61, pointerType: 'touch', bubbles: true });
+    ok('The hacker holding HACK at the keypad opens the office door', await waitFor(tv, () => AE.game.D.find(d => d.id === 'office').open, null, 8000), JSON.stringify(await tv$(() => AE.game.D.map(d => d.prog))));
+    await b.dispatchEvent('pointerup', { pointerId: 61, pointerType: 'touch', bubbles: true }); }
+  { const i = at('inside'); await tv$(i => AE.game.place(i, AE.game.MANAGER.x - 0.9, AE.game.MANAGER.z + 0.5), i);
+    const b = phones[i].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 62, pointerType: 'touch', bubbles: true });
+    ok('The inside man holding SCHMOOZE by the sleeping manager lifts the keycard', await waitFor(tv, i => AE.game.card === i, i, 8000), JSON.stringify(await tv$(() => AE.game.card)));
+    await b.dispatchEvent('pointerup', { pointerId: 62, pointerType: 'touch', bubbles: true }); }
+  { const i = at('muscle'); await tv$(i => { AE.game.placeGuard(0, 0, 3.6, 0); AE.game.place(i, 0, 2.85); }, i); await tapB(phones[i], 0, 63);
+    if (!await waitFor(tv, () => AE.game.guards[0].ko > 0, null, 3000)) { await tv$(i => { AE.game.placeGuard(0, 0, 3.6, 0); AE.game.place(i, 0, 2.85); }, i); await tapB(phones[i], 0, 64); }
+    ok('The muscle punching a guard from behind knocks him out cold', await waitFor(tv, () => AE.game.guards[0].ko > 0, null, 5000), JSON.stringify(await tv$(() => [AE.game.guards[0].ko, AE.game.guards[0].st]))); }
+  await tv$(() => AE.game.guardsOff());
+  { const i = at('inside'); await tv$(i => { AE.game.openDoor('sec'); AE.game.place(i, AE.game.PANEL.x, AE.game.PANEL.z); }, i);
+    ok('Walking the keycard to the vault panel swipes it', await waitFor(tv, () => AE.game.vault.swiped, null, 6000)); }
+  { const i = at('driller'); await tv$(i => { AE.game.drillTo(0.9); AE.game.place(i, AE.game.DRILL.x, AE.game.DRILL.z); }, i);
+    const b = phones[i].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 65, pointerType: 'touch', bubbles: true });
+    ok('The driller holding DRILL opens the vault, and that trips the silent alarm', await waitFor(tv, () => AE.game.vault.open && AE.game.alarm === 'silent', null, 10000), JSON.stringify(await tv$(() => [AE.game.vault.drill, AE.game.vault.jam, AE.game.alarm])));
+    await b.dispatchEvent('pointerup', { pointerId: 65, pointerType: 'touch', bubbles: true }); }
+  { const i = at('bagman'); await tv$(i => { const b = AE.game.bags[0]; AE.game.place(i, b.x, b.z + 0.7); }, i); await tapB(phones[i], 1, 66);
+    if (!await waitFor(tv, i => AE.game.F[i].bags.length > 0, i, 3000)) await tapB(phones[i], 1, 67);
+    ok('GRAB picks up a money bag', await waitFor(tv, i => AE.game.F[i].bags.length > 0, i, 5000));
+    await tv$(i => { AE.game.parkAt('dock'); AE.game.place(i, 17.8, 3.6); }, i);
+    ok('Carrying it to the parked van loads it: the take goes up', await waitFor(tv, () => AE.game.take > 0, null, 5000), JSON.stringify(await tv$(() => [AE.game.take, AE.game.van.x, AE.game.van.z]))); }
+  await tv.screenshot({ path: 'tests/out/tv-heist.png' });
+  ok('HEIST draws in under 200 draw calls', (await draws()) < 200, await draws());
+  { const i = at('hacker'); await tv$(i => AE.game.place(i, 17.8, 5.7), i);
+    ok('By the van after the vault is open, GRAB turns into GET IN', await waitFor(phones[i], () => /GET IN/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
+    await tapB(phones[i], 1, 68); if (!await waitFor(tv, i => AE.game.F[i].aboard, i, 3000)) await tapB(phones[i], 1, 69);
+    ok('...and GET IN puts that crook in the van', await waitFor(tv, i => AE.game.F[i].aboard, i, 5000)); }
+  await tv$(() => AE.game.startRaid());
+  ok('The cops arrive and come in through the doors', await waitFor(tv, () => AE.game.raid && AE.game.cops.length > 0, null, 8000));
+  { const w = at('wheel'), d = at('decoy');
+    await tv$(([d]) => { const G = AE.game; G.F.forEach((f, k) => { if (k !== d && f.role !== 'wheel' && !f.aboard) G.board(k); }); G.place(d, -12, 5); }, [d]);
+    ok('The wheelman\'s button turns into GO once somebody is in the van', await waitFor(phones[w], () => /GO/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000));
+    await tapB(phones[w], 0, 70); if (!await waitFor(tv, () => AE.game.phase !== 'heist', null, 3000)) await tapB(phones[w], 0, 71);
+    ok('GO: the van leaves, and the morning paper says what happened', await waitFor(tv, () => !!document.querySelector('.hs-np h1'), null, 15000));
+    ok('...then the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+    const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
+    ok('The crook left behind is cuffed: drinks 2 and loses', r[d][0] >= 2 && !r[d][2], JSON.stringify(r)); }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
