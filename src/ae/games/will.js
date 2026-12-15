@@ -75,6 +75,22 @@ export default {
     const freeSpot = () => { const open = SPOTS.filter(([x, z]) => !props.some(p => !p.by && p.away <= 0 && Math.hypot(p.x - x, p.z - z) < 1) && !F.some(f => Math.hypot(f.x - x, f.z - z) < 1.4)); return (open.length ? open : SPOTS)[Math.floor(Math.random() * (open.length || SPOTS.length))]; };
     const place = p => { const [x, z] = freeSpot(); p.x = x; p.z = z; p.hp = 3; p.by = null; p.away = 0; p.g.visible = true; p.g.rotation.set(0, 0, 0); p.g.scale.setScalar(1); scene.add(p.g); };
 
+    // ----- BONK! cards: a jagged white burst with a word, three in a pool -----
+    const WORDS = ['BONK!', 'WHAM!', 'POW!', 'THWACK!', 'CRACK!', 'OOF!'];
+    const pops = [0, 1, 2].map(() => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 160; const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false }))); sp.visible = false; sp.renderOrder = 5; scene.add(sp);
+      return { c, tx, sp, t: 0 };
+    });
+    let popI = 0;
+    function pop(x, y, z, word, big = 1) {
+      const P_ = pops[popI++ % pops.length], g = P_.c.getContext('2d'); g.clearRect(0, 0, 256, 160);
+      g.beginPath(); const N = 14; for (let i = 0; i <= N * 2; i++) { const a = i / (N * 2) * PI * 2, r = i % 2 ? 0.62 : 1; g.lineTo(128 + Math.cos(a) * 120 * r, 80 + Math.sin(a) * 74 * r); }
+      g.closePath(); g.fillStyle = '#f6f2e6'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#111'; g.stroke();
+      g.font = `800 ${word.length > 5 ? 40 : 52}px Oxanium, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5; g.strokeStyle = '#111'; g.strokeText(word, 128, 82); g.fillStyle = '#111'; g.fillText(word, 128, 82);
+      P_.tx.needsUpdate = true; P_.sp.position.set(x, y, z); P_.t = 0.75; P_.big = big; P_.sp.visible = true; P_.sp.material.rotation = (Math.random() - 0.5) * 0.5;
+    }
+
     // ----- the family -----
     const F = players.map((seat, i) => {
       const a = i / n * PI * 2 + 0.4, ch = ctx.makeChar(seat.spec, { shadows: L.sh }); scene.add(ch.root);
@@ -88,7 +104,7 @@ export default {
     let titleT = 0; const title = ([a, b], secs = 1.7) => { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.add('on'); titleT = secs; };
     const snd = (name, vol = 0.8) => ctx.sfx(ctx.hasSound(name) ? name : 'thud', vol, 0.9 + Math.random() * 0.25);
 
-    let T = 0, left = SECS, phase = 'intro', pt = ctx.test ? 1 : 3.2, double = false;
+    let T = 0, left = SECS, phase = 'intro', pt = ctx.test ? 1 : 3.2, double = false, shake = 0, camX = 0, camZ = 0, lastSec = 99;
     const G = { scene, camera, done: false, results: [], headline: '', F, will, props, get phase() { return phase; }, get left() { return left; } };
     for (const f of F) { ctx.screen(f.seat, { kind: 'stick', hint: 'Move', buttons: [{ label: 'WHACK', sub: 'swing · shove · dodge' }] }); ctx.status(f.seat, { msg: 'Get the will' }); }
     title(['Grampa is dead.', 'there is one will'], pt);
@@ -103,6 +119,7 @@ export default {
       if (f.inv > 0 || f.stun > 0) return false; const dx = f.x - a.x, dz = f.z - a.z, m = Math.hypot(dx, dz) || 1;
       const had = will.holder === f; drop(f, dx, dz, 2.6); f.stun = 2.2; f.sw = 0; f.kx = dx / m * 6.5; f.kz = dz / m * 6.5; f.ch.st.squash = 1; ctx.vibrate(f.seat, 250); ctx.status(f.seat, { msg: 'Knocked flat' });
       if (f.prop) { const p = f.prop; f.prop = null; f.ch.hold(null); p.by = null; p.x = f.x; p.z = f.z; p.g.rotation.set(0, 0, 0); scene.add(p.g); f.grabLock = 2.4; }
+      pop(f.x, f.ch.height + 0.6, f.z, WORDS[Math.floor(Math.random() * WORDS.length)], had ? 1.25 : 1); shake = Math.max(shake, had ? 0.7 : 0.5);
       if (had || Math.random() < 0.5) title(TITLES.ko(a.seat.name, f.seat.name)); return true;
     }
     function act(f) {
@@ -115,10 +132,10 @@ export default {
       for (const o of F) {
         if (o === f || o.stun > 0) continue; const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d > reach || (dx * fx + dz * fz) / (d || 1) < 0.35) continue;
         if (f.prop) { if (ko(f, o)) any = true; }
-        else if (o.inv <= 0) { any = true; o.kx = dx / (d || 1) * 7.5; o.kz = dz / (d || 1) * 7.5; o.stag = 0.4; ctx.vibrate(o.seat, 60); if (will.holder === o) { drop(o, dx, dz, 1.5); title(TITLES.shove(f.seat.name, o.seat.name)); } }
+        else if (o.inv <= 0) { any = true; o.kx = dx / (d || 1) * 7.5; o.kz = dz / (d || 1) * 7.5; o.stag = 0.4; ctx.vibrate(o.seat, 60); if (will.holder === o) { drop(o, dx, dz, 1.5); shake = Math.max(shake, 0.3); title(TITLES.shove(f.seat.name, o.seat.name)); } }
       }
       if (!any) { ctx.tone({ type: 'triangle', f0: 240, f1: 120, dur: 0.12, vol: 0.06 }); return; }
-      if (f.prop) { const p = f.prop; snd('w-ko'); snd(p.def.sound, 0.6); if (--p.hp <= 0) { f.prop = null; f.ch.hold(null); p.by = null; p.g.visible = false; p.away = 6; title(TITLES.smash(f.seat.name, p.def.name)); ctx.status(f.seat, { msg: 'It broke' }); } }
+      if (f.prop) { const p = f.prop; snd('w-ko'); snd(p.def.sound, 0.6); if (--p.hp <= 0) { f.prop = null; f.ch.hold(null); p.by = null; p.g.visible = false; p.away = 6; pop(f.x + Math.sin(f.face) * 0.8, 1.4, f.z + Math.cos(f.face) * 0.8, 'CRASH!', 1.1); title(TITLES.smash(f.seat.name, p.def.name)); ctx.status(f.seat, { msg: 'It broke' }); } }
       else snd('w-shove', 0.7);
     }
     function botCtl(f) {
@@ -136,9 +153,15 @@ export default {
     const v3 = new THREE.Vector3();
     G.update = dt => {
       T += dt; if ((titleT -= dt) <= 0) el.title.classList.remove('on');
+      // the camera leans toward the will a little and shakes on knockouts
+      camX += (will.x * 0.16 - camX) * Math.min(1, dt * 2); camZ += (will.z * 0.1 - camZ) * Math.min(1, dt * 2);
+      shake = Math.max(0, shake - dt * 2.2); const sh = shake * shake * 0.55, jx = (Math.random() - 0.5) * sh, jy = (Math.random() - 0.5) * sh;
+      camera.position.set(camX + jx, 12.4 + jy - (double ? 0.6 : 0), 10.6 + camZ - (double ? 0.5 : 0)); camera.lookAt(camX * 0.9 + jx * 0.4, 0, -0.35 + camZ);
+      for (const P_ of pops) if (P_.t > 0) { P_.t -= dt; const k = 1 - P_.t / 0.75, e = k < 0.18 ? k / 0.18 * 1.15 : 1.15 - Math.min(0.15, (k - 0.18) * 0.6); P_.sp.scale.set(1.9 * e * P_.big, 1.19 * e * P_.big, 1); P_.sp.material.opacity = Math.min(1, P_.t * 4); P_.sp.position.y += dt * 0.5; if (P_.t <= 0) P_.sp.visible = false; }
       if (phase === 'intro') { if ((pt -= dt) <= 0) { phase = 'play'; ctx.banner('TAKE IT!', '', 0.9); ctx.sfx('ding'); } }
       else if (phase === 'play') {
-        left -= dt; if (!double && left <= 30 && SECS > 45) { double = true; title(['The lawyer found a parking spot', 'the will counts double'], 2.6); el.watch.classList.add('late'); }
+        left -= dt; if (!double && left <= 30 && SECS > 45) { double = true; title(['The lawyer found a parking spot', 'the will counts double'], 2.6); el.watch.classList.add('late'); hud.querySelector('.film').classList.add('late'); beam.material.opacity = 0.2; pool.material.opacity = 0.34; shake = 0.4; }
+        const sec = Math.ceil(left); if (sec !== lastSec && sec <= 10 && sec > 0) { lastSec = sec; ctx.tone({ type: 'square', f0: sec <= 3 ? 1200 : 900, f1: sec <= 3 ? 1200 : 900, dur: 0.05, vol: 0.05 }); el.watch.classList.remove('tick'); void el.watch.offsetWidth; el.watch.classList.add('tick'); }
         if (left <= 0) end();
       } else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
       const playing = phase === 'play';
@@ -157,7 +180,7 @@ export default {
           if (f.sw > 0) { const dur = f.prop ? 0.42 : 0.26; f.sw += dt; st.move = 'swing'; st.swingT = Math.min(1, f.sw / dur); if (!f.hit && f.sw >= dur * 0.4) { f.hit = true; strike(f); } if (f.sw >= dur) f.sw = 0; }
           else st.move = f.stag > 0 ? 'panic' : Math.hypot(f.vx, f.vz) > 0.5 ? (has ? 'carry' : 'run') : (has ? 'cheer' : 'stand');
           st.rate = 12;
-          if (has) f.hold += dt * (double ? 2 : 1);
+          if (has) { const was = Math.floor(f.hold / 5); f.hold += dt * (double ? 2 : 1); if (Math.floor(f.hold / 5) > was) { ctx.tone({ type: 'triangle', f0: 1300, f1: 1700, dur: 0.09, vol: 0.05 }); ctx.status(f.seat, { msg: `${Math.floor(f.hold)} s. KEEP RUNNING.` }); } }
         }
         f.x += (f.vx + f.kx) * dt; f.z += (f.vz + f.kz) * dt; const damp = Math.exp(-dt * 7); f.kx *= damp; f.kz *= damp;
       }
@@ -177,12 +200,13 @@ export default {
             if (p) { p.by = f; f.prop = p; p.g.position.set(0, 0, 0); p.g.rotation.set(PI / 2, 0, 0); f.ch.hold(p.g); ctx.status(f.seat, { msg: p.def.name }); ctx.tone({ type: 'square', f0: 500, f1: 700, dur: 0.06, vol: 0.05 }); }
           }
         }
+        if (f._has !== (will.holder === f)) { f._has = will.holder === f; f.tag.classList.toggle('has', f._has); }
         v3.set(f.x, f.ch.height + 0.25, f.z).project(camera); f.tag.style.left = ((v3.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px'; f.tag.style.top = ((0.5 - v3.y * 0.5) * innerHeight).toFixed(1) + 'px';
       }
       // the will
       if ((will.lockT -= dt) <= 0) will.lock = null;
       if (will.holder) { const h = will.holder; will.x = h.x; will.z = h.z; will.y = h.ch.height + 0.55; }
-      else if (will.fly > 0) { will.fly -= dt; const k = 1 - Math.max(0, will.fly) / 0.5; will.x = will.fx + (will.tx - will.fx) * k; will.z = will.fz + (will.tz - will.fz) * k; will.y = 0.5 + Math.sin(k * PI) * 2.2; }
+      else if (will.fly > 0) { will.fly -= dt; if (will.fly <= 0) { shake = Math.max(shake, 0.18); ctx.tone({ type: 'sine', f0: 160, f1: 60, dur: 0.14, vol: 0.12 }); } const k = 1 - Math.max(0, will.fly) / 0.5; will.x = will.fx + (will.tx - will.fx) * k; will.z = will.fz + (will.tz - will.fz) * k; will.y = 0.5 + Math.sin(k * PI) * 2.2; }
       else will.y = 0.55 + Math.sin(T * 3) * 0.1;
       will.g.position.set(will.x, will.y, will.z); will.g.rotation.y = T * 2.2; will.g.rotation.z = will.fly > 0 ? T * 14 : 0.25; spot.position.set(will.x, 0, will.z);
       for (const p of props) {

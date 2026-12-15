@@ -95,6 +95,12 @@ export default {
     const topG = keep(new THREE.PlaneGeometry(HXQ * 2 + 0.6, HZQ * 2 + 0.4, 36, 4).rotateX(-PI / 2)), top = new THREE.Mesh(topG, cheeseMat); scene.add(top);
     const topBase = Float32Array.from(topG.attributes.position.array);
     const FLOOR_Y = -4; let cheese = -2.4;
+    // bubbles that swell and pop on the surface (one draw), and a cheese splash when somebody goes in
+    const NB = 18, blub = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.16, 8, 6)), keep(new THREE.MeshStandardMaterial({ color: 0xffc04a, emissive: 0xff7a00, emissiveIntensity: 0.6, roughness: 0.2 })), NB); blub.frustumCulled = false; scene.add(blub);
+    const bubs = Array.from({ length: NB }, (_, i) => ({ x: -HXQ + Math.random() * HXQ * 2, z: -HZQ + 0.2 + Math.random() * (HZQ * 2 - 0.4), t: Math.random(), sp: 0.5 + Math.random() * 0.7, r: 0.6 + Math.random() * 1.2 })), bo = new THREE.Object3D();
+    const splashM = keep(new THREE.MeshStandardMaterial({ color: 0xffb02a, emissive: 0xff6a00, emissiveIntensity: 0.5, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })), splashG = keep(new THREE.CylinderGeometry(0.25, 0.7, 1, 12, 1, true));
+    const splashes = [0, 1, 2].map(() => { const m = new THREE.Mesh(splashG, splashM.clone()); own.push(m.material); m.visible = false; scene.add(m); return { m, t: 9 }; });
+    const splashAt = (x, y, z) => { const sp = splashes.find(q => q.t > 1) || splashes[0]; sp.t = 0; sp.m.position.set(x, y, z); sp.m.visible = true; };
 
     // ----- the family -----
     const bubG = keep(new THREE.SphereGeometry(0.55, 14, 10)), bubMat = keep(new THREE.MeshStandardMaterial({ color: 0xffc04a, emissive: 0xff7a00, emissiveIntensity: 0.4, roughness: 0.15, transparent: true, opacity: 0.85 }));
@@ -139,7 +145,7 @@ export default {
       F.forEach((f, i) => { const [x, z] = SPAWN[i % SPAWN.length]; Object.assign(f, { x, z, y: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, in: false, best: 0, face: PI / 2, popCd: 0 }); f.ch.root.visible = true; f.bub.visible = false; ctx.screen(f.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'JUMP', sub: 'hop over the furniture' }] }); ctx.status(f.seat, { msg: 'CLIMB!' }); });
     }
     function catchIn(f) {
-      f.in = true; f.caught++; f.outAt = ct; order.push(f); f.ch.root.visible = false; f.bub.visible = true; f.bub.position.set(f.x, cheese, f.z);
+      f.in = true; f.caught++; f.outAt = ct; order.push(f); f.ch.root.visible = false; f.bub.visible = true; f.bub.position.set(f.x, cheese, f.z); splashAt(f.x, cheese, f.z); shake = Math.max(shake, 0.35);
       ctx.sfx('thud', 0.7, 0.6); ctx.vibrate(f.seat, 260); ctx.noise({ dur: 0.35, vol: 0.12, f: 500 });
       ctx.screen(f.seat, { kind: 'stick', hint: 'Float', buttons: [{ label: 'POP', sub: 'shake whoever is above you' }] }); ctx.status(f.seat, { msg: 'You are cheese now' });
       const dry = F.filter(o => !o.in);
@@ -197,7 +203,8 @@ export default {
           f.vx += (sx * SPEED - f.vx) * Math.min(1, dt * (f.ground ? 12 : 5)); f.vz += (-sy * SPEED * 0.8 - f.vz) * Math.min(1, dt * (f.ground ? 12 : 5));
           if (jump && f.ground) { f.vy = JUMP; f.ground = false; ctx.tone({ type: 'square', f0: 380, f1: 620, dur: 0.07, vol: 0.04 }); }
           if (Math.hypot(f.vx, f.vz) > 0.4) { let d = Math.atan2(f.vx, f.vz) - f.face; d = Math.atan2(Math.sin(d), Math.cos(d)); f.face += d * Math.min(1, dt * 14); }
-          st.move = !f.ground ? 'air' : Math.hypot(f.vx, f.vz) > 0.5 ? 'run' : 'stand'; st.rate = 13;
+          const hot = f.y - cheese < 1.3; st.move = !f.ground ? 'air' : Math.hypot(f.vx, f.vz) > 0.5 ? 'run' : hot ? 'panic' : 'stand'; st.rate = hot ? 17 : 13;
+          if (hot !== !!f.hot) { f.hot = hot; f.tag.scale.set(1.6 * 1.25 * (hot ? 1.2 : 1), 0.4 * 1.25 * (hot ? 1.2 : 1), 1); if (hot) ctx.vibrate(f.seat, 40); }
         }
         // move in small steps so ramps and ladders stay smooth on slow frames
         const steps = Math.ceil(dt / 0.017), h = dt / steps;
@@ -223,7 +230,10 @@ export default {
       // the cheese, the glow and the camera
       body.scale.y = Math.max(0.01, cheese - FLOOR_Y); body.position.y = (cheese + FLOOR_Y) / 2; top.position.y = cheese + 0.001;
       const pa = topG.attributes.position; for (let k = 0; k < pa.count; k++) { const x = topBase[k * 3], z = topBase[k * 3 + 2]; pa.array[k * 3 + 1] = Math.sin(x * 1.3 + T * 2.2) * 0.06 + Math.cos(z * 2 + x * 0.5 - T * 1.7) * 0.05; } pa.needsUpdate = true;
-      glow.position.set(Math.sin(T * 0.4) * 4, cheese + 1.2, 1.2);
+      glow.position.set(Math.sin(T * 0.4) * 4, cheese + 1.2, 1.2); glow.intensity = 30 + Math.sin(T * 3.1) * 6 + (surge ? 22 : 0);
+      for (let k = 0; k < NB; k++) { const b = bubs[k]; b.t += dt * b.sp; if (b.t >= 1) { b.t = 0; b.x = -HXQ + Math.random() * HXQ * 2; b.z = -HZQ + 0.2 + Math.random() * (HZQ * 2 - 0.4); b.r = 0.6 + Math.random() * 1.2; } const sw = Math.sin(b.t * PI) * b.r * (b.t > 0.9 ? 1.6 - (b.t - 0.9) * 16 : 1); bo.position.set(b.x, cheese + 0.02, b.z); bo.scale.set(sw, sw * 0.7, sw); bo.updateMatrix(); blub.setMatrixAt(k, bo.matrix); }
+      blub.instanceMatrix.needsUpdate = true;
+      for (const sp of splashes) if (sp.t < 1) { sp.t += dt * 1.6; sp.m.scale.set(1 + sp.t * 1.5, 0.3 + Math.sin(sp.t * PI) * 2.2, 1 + sp.t * 1.5); sp.m.position.y = cheese + sp.m.scale.y / 2 - 0.2; sp.m.material.opacity = Math.max(0, 0.9 * (1 - sp.t)); if (sp.t >= 1) sp.m.visible = false; }
       const topDry = Math.max(cheese, ...F.filter(f => !f.in).map(f => f.y)); const aim = Math.max(3.2, Math.min(16.5, Math.max(cheese + 3.6, Math.min(cheese + 5.4, (cheese + topDry + 1.6) / 2)))); camY += (aim - camY) * Math.min(1, dt * 2.5); shake = Math.max(0, shake - dt);
       camera.position.set(Math.sin(T * 50) * shake * 0.3, camY + 0.6 + Math.cos(T * 47) * shake * 0.2, 15.8); camera.lookAt(0, camY - 0.6, 0); sun.position.set(4, camY + 8, 12); sun.target.position.set(0, camY - 1, 0);
 

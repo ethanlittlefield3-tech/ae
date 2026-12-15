@@ -15,7 +15,7 @@ import { openCard, give, finish, nextPicker } from './ae/drinks.js';
 export const GAMES = CATALOG; // menu entries; each game's code loads when it is picked
 const defs = new Map();
 const loadGame = g => defs.has(g.id) ? Promise.resolve(defs.get(g.id)) : g.load().then(m => { defs.set(g.id, m.default); return m.default; });
-const SOON = ['ZOMBIE PROM', 'DR. NOBODY', 'SHAPE UP', 'KAIJU NIGHT', 'ABDUCTION', 'BABYSITTER', 'LAST PARACHUTE', 'BAD TRIP', 'STANDOFF'];
+const SOON = ['ZOMBIE PROM', 'DR. NOBODY', 'SHAPE UP', 'KAIJU NIGHT', 'BABYSITTER', 'LAST PARACHUTE', 'BAD TRIP', 'STANDOFF'];
 const MUSIC = n => libUrl(`audio/music/${n}.ogg`);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = id => document.getElementById(id);
@@ -110,14 +110,22 @@ export function createGame({ renderer, net, couch, quality }) {
     </div><div class="ae-sticker">NO APP<br>NO SIGN-UP<br>NO SHAME</div><div class="who" id="ae-who"></div></section>
   <section id="ae-menu"><div class="head"><h1 class="ae-h1">Pick your <em>poison</em></h1><div class="ae-sub" id="ae-picker"></div></div>
     <div class="ae-cards" id="ae-cards"></div>
-    <div class="ae-soon"><b>STILL BREWING</b>${SOON.map(n => `<span>${n}</span>`).join('')}</div>
+    ${GAMES.length > 9 ? '' : `<div class="ae-soon"><b>STILL BREWING</b>${SOON.map(n => `<span>${n}</span>`).join('')}</div>`}
     <div class="ae-flag hide" id="ae-dry">NO-DRINKS MODE: PLAYING FOR WINS</div><div class="ae-room">JOIN ANY TIME · ROOM <b id="ae-code2"></b></div></section>
   <section id="ae-story"><div class="card"><div><div class="kick" id="ae-kick"></div><h1 id="ae-title"></h1><div class="tale" id="ae-tale"></div></div>
       <div class="how"><h3>HOW IT WORKS</h3><ul id="ae-how"></ul><div class="dr" id="ae-dr"></div></div></div>
     <div class="go" id="ae-go"></div><div class="bar"><i id="ae-bar"></i></div></section>
   <section id="ae-drinks"><div class="head"><h1 class="ae-h1" id="ae-dh">Bottoms <em>up</em></h1><div class="line" id="ae-dline"></div></div><div class="foot" id="ae-dfoot"></div></section>`;
-  $('ae-cards').classList.toggle('many', GAMES.length > 3);
-  $('ae-cards').innerHTML = GAMES.map((g, i) => `<div class="ae-card" data-g="${g.id}" style="--kc:${g.color}"><div class="no">${i + 1}</div><h2>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`).join('');
+  // the menu: three big cards, rows of three for a few more, a dense wall of tiles once the pack is big (the full list is on the picker's phone)
+  const NG = GAMES.length, lots = NG > 9, cols = NG > 25 ? 6 : NG > 16 ? 5 : 4;
+  $('ae-cards').classList.toggle('many', NG > 3); $('ae-cards').classList.toggle('lots', lots); $('ae-cards').style.setProperty('--cols', cols);
+  $('ae-menu').classList.toggle('lots', lots);
+  $('ae-cards').innerHTML = GAMES.map((g, i) => `<div class="ae-card" data-g="${g.id}" style="--kc:${g.color};--tilt:${lots ? (((i * 7) % 5) - 2) * 0.45 : ''}deg;animation-delay:${lots ? (i * 0.022).toFixed(3) : ''}s"><div class="no">${i + 1}</div><h2>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`).join('').replace(/--tilt:deg;animation-delay:s/g, '');
+  const cardEls = [...$('ae-cards').children]; let spotT = 1.2, spotOn = null;
+  function spotlight(dt) { // while somebody picks, the wall keeps nudging a random game forward
+    if (!lots || (spotT -= dt) > 0) return; spotT = 1.6 + Math.random() * 0.8;
+    if (spotOn) spotOn.classList.remove('spot'); let c; do c = cardEls[Math.floor(Math.random() * cardEls.length)]; while (c === spotOn && cardEls.length > 1); spotOn = c; c.classList.add('spot');
+  }
   function showRoom() {
     if (!net.code || !net.online) return; const link = net.padLink();
     $('ae-q').innerHTML = qrSvg(link); $('ae-code').textContent = net.code; $('ae-code2').textContent = net.code; $('ae-link').textContent = link.replace(/^https?:\/\//, '').replace(/\?.*$/, '') + ' · code ' + net.code;
@@ -148,7 +156,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function goMenu() {
     for (const s of seats.list) s.ready = true;
-    set('menu'); want.x = 0; want.y = 0.31; want.z = 12.5; want.ty = 1.0; music(MUSIC('menu'), 0.45); card = null;
+    set('menu'); want.x = 0; want.y = lots ? 0.36 : 0.31; want.z = 12.5; want.ty = 1.0; for (const c of cardEls) c.classList.remove('hot'); music(MUSIC('menu'), 0.45); card = null;
     picker = whoPicks();
     menuScreens();
   }
@@ -242,7 +250,7 @@ export function createGame({ renderer, net, couch, quality }) {
     if (state === 'lobby') { if (id === '_edit') { s.ready = false; lobbyScreen(s, true); who(); } else if (id === 'start' && s === seats.captain && s.ready) goMenu(); }
     else if (state === 'menu' && s === picker) {
       if (id === '_drinks') { drinksOn = !drinksOn; menuScreens(); } else if (id === '_lobby') goLobby();
-      else { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { if (state === 'menu') goStory(d); }).catch(e => console.warn('game', id, e)); }
+      else { const g = GAMES.find(g => g.id === id); if (g) { const c = cardEls.find(c => c.dataset.g === id); if (c) c.classList.add('hot'); sfx('click', 0.7); loadGame(g).then(d => { if (state === 'menu') goStory(d); }).catch(e => console.warn('game', id, e)); } }
     } else if (state === 'story' && s === picker) { if (id === 'go') startGame(def); else if (id === '_back') goMenu(); }
     else if (state === 'game' && game && game.onPick) game.onPick(s, id);
     else if (state === 'drinks' && card) {
@@ -272,7 +280,8 @@ export function createGame({ renderer, net, couch, quality }) {
       const now = performance.now(); for (const s of [...seats.list]) if (!s.on && now - s.goneAt > 20000) seats.remove(s);
       if (pg) pg.update(dt, t, s => seats.ctl(s));
       if (auto.need && !auto.done && seats.list.filter(s => s.ready).length >= auto.need) { auto.done = true; const g = GAMES.find(g => g.id === auto.game); for (const s of seats.list) s.ready = true; picker = seats.captain; if (g) loadGame(g).then(d => { if (state === 'lobby') startGame(d); }); else goMenu(); return; }
-    } else if (state === 'story') {
+    } else if (state === 'menu') spotlight(dt);
+    else if (state === 'story') {
       storyT -= dt; $('ae-bar').style.transform = `scaleX(${Math.max(0, storyT / 16)})`; if (storyT <= 0) { startGame(def); return; }
     } else if (state === 'drinks' && card) {
       card.t -= dt;
@@ -287,7 +296,9 @@ export function createGame({ renderer, net, couch, quality }) {
     netErr = error ? 'No connection, so phones cannot join. Check the internet and reload. (K adds a keyboard seat.)' : ''; showRoom(); goLobby();
     for (let i = 0; i < +(QS.get('bots') || 0); i++) seats.addBot();
     if (QS.has('kb')) seats.addKeyboard();
-    setTimeout(() => CATALOG.forEach(g => loadGame(g).catch(() => { })), 6000); // fetch the games in the background once the line-up is up, so picks are instant
+    // fetch the games in the background once the line-up is up, so picks are instant: one at a time, so the TV never parses twenty games in one frame
+    const queue = CATALOG.slice(), next = () => { const g = queue.shift(); if (g) loadGame(g).catch(() => { }).finally(() => setTimeout(next, 350)); };
+    setTimeout(next, 6000);
   }
   const G = {
     start, frame, resize, onQuality, running: true, seats, GAMES,
