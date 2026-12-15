@@ -600,3 +600,5 @@ body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
 .hud-surgeon .stamp.ok { color: var(--ok); } .hud-surgeon .stamp.dead { color: var(--al); }
 .hud-surgeon .ae-banner { color: var(--tl); }
 body:has(.hud-surgeon) #ae-kb { top: 12vh; bottom: auto; right: 2vw; left: auto; }
+.hud-surgeon .xray { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; top: 13vh; font: 800 clamp(16px, 2vw, 34px)/1 'Courier New', monospace; letter-spacing: .5em; color: #8fd0ff; text-shadow: 0 0 12px #8fd0ff; opacity: 0; }
+.hud-surgeon .xray.on { opacity: 1; animation: blink 1s steps(1) infinite; }

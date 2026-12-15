@@ -164,7 +164,7 @@ export default {
     }
     // the belly lid (two flaps that open along the line) and the open belly under it
     const flapGeo = s => { const g = new THREE.SphereGeometry(1, 22, 8, s > 0 ? 0 : PI, PI, 0, PI / 2); g.scale(RX, 0.32, RZ); return g; };
-    const skinMat = keep(new THREE.MeshStandardMaterial({ color: skin, roughness: 0.6 }));
+    const skinMat = keep(new THREE.MeshStandardMaterial({ color: skin, roughness: 0.6, transparent: true }));
     const flaps = [1, -1].map(s => { const piv = new THREE.Group(); piv.position.set(CX, 1.3, s * RZ); const m = new THREE.Mesh(keep(flapGeo(s)), skinMat); m.position.z = -s * RZ; m.castShadow = L.sh; piv.add(m); pat.add(piv); return { piv, s }; });
     const cavity = new THREE.Group(); cavity.visible = false; pat.add(cavity);
     { const c = Gp(P(new THREE.CircleGeometry(1, 28), 0x5a0e14, [CX, 1.44, 0], { r: [-PI / 2, 0, 0], s: [RX * 0.97, RZ * 0.97, 1] }), P(G_.tor(1, 0.06, 32), 0xd8747a, [CX, 1.44, 0], { r: [PI / 2, 0, 0], s: [RX, RZ, 1] }), P(G_.sph(0.3, 10, 6), 0xb7c0c8, [CX - 1.3, 1.44, 0], { s: [0.5, 0.25, 2.1] })); bake(c, [], { shadows: false }); cavity.add(c); }
@@ -214,8 +214,8 @@ export default {
     // ----- the HUD: a case card, the orders, the heart monitor, the chief's lines, pop-ups over the hands -----
     hud.insertAdjacentHTML('beforeend', `<div class="vign"></div><div class="flash"></div><div class="case"></div><div class="orders"></div>
       <div class="mon"><canvas width="300" height="110"></canvas><div class="bpm"><b>72</b><small>BPM</small></div><div class="vit"><i></i></div><div class="vl">VITALS</div></div>
-      <div class="say"></div><div class="bubble"></div><div class="stamp"></div>${Array.from({ length: 10 }, () => '<div class="pop"></div>').join('')}`);
-    const el = { case: hud.querySelector('.case'), orders: hud.querySelector('.orders'), cv: hud.querySelector('.mon canvas'), bpm: hud.querySelector('.bpm b'), vit: hud.querySelector('.vit i'), mon: hud.querySelector('.mon'), say: hud.querySelector('.say'), bubble: hud.querySelector('.bubble'), stamp: hud.querySelector('.stamp'), flash: hud.querySelector('.flash'), vign: hud.querySelector('.vign'), pops: [...hud.querySelectorAll('.pop')] };
+      <div class="say"></div><div class="xray">X-RAY</div><div class="bubble"></div><div class="stamp"></div>${Array.from({ length: 10 }, () => '<div class="pop"></div>').join('')}`);
+    const el = { case: hud.querySelector('.case'), orders: hud.querySelector('.orders'), cv: hud.querySelector('.mon canvas'), bpm: hud.querySelector('.bpm b'), vit: hud.querySelector('.vit i'), mon: hud.querySelector('.mon'), say: hud.querySelector('.say'), bubble: hud.querySelector('.bubble'), xray: hud.querySelector('.xray'), stamp: hud.querySelector('.stamp'), flash: hud.querySelector('.flash'), vign: hud.querySelector('.vign'), pops: [...hud.querySelectorAll('.pop')] };
     const g2 = el.cv.getContext('2d'), trace = new Float32Array(150); let tracei = 0, beatPh = 0, traceAcc = 0;
     const say = t => { el.say.textContent = t; el.say.classList.remove('on'); void el.say.offsetWidth; el.say.classList.add('on'); };
     const pops = []; let popI = 0;
@@ -315,9 +315,10 @@ export default {
     let ordersHtml = '', lastOrders = [];
     function paintOrders() {
       const o = phase === 'cut' || phase === 'work' || phase === 'close' ? orders() : []; lastOrders = o;
+      el.xray.classList.toggle('on', phase === 'intro');
       const h = o.slice(0, 7).map(x => { const hs = holders(x.k); return `<div class="row${x.hot ? ' hot' : ''}"><span class="tl" style="--tc:${TOOL[x.k].col}">${TOOL[x.k].name}</span><span class="tx">${x.t}</span><span class="who">${hs.length ? hs.map(f => `<i style="color:${ctx.color(f.seat)}">${esc(f.seat.name)}</i>`).join(' ') : '<i class="none">NOBODY · SWAP!</i>'}</span></div>`; }).join('');
       if (h !== ordersHtml) { ordersHtml = h; el.orders.innerHTML = h ? `<h3>ORDERS</h3>${h}` : ''; }
-      for (const f of F) { const mine = o.find(x => x.k === f.tool), m = f.stun > 0 ? 'ZAPPED! Wait…' : mine ? `${TOOL[f.tool].name}: ${mine.t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')}` : `${TOOL[f.tool].name}: nothing for you right now${n < 6 ? ' (SWAP?)' : ''}`; if (m !== f.msg) { f.msg = m; ctx.status(f.seat, { msg: m }); } }
+      for (const f of F) { const mine = o.find(x => x.k === f.tool), m = f.stun > 0 ? 'ZAPPED! Wait…' : mine ? `${TOOL[f.tool].name}: ${mine.t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')}` : `${TOOL[f.tool].name}: ${phase === 'intro' ? TIPS[f.tool] : 'nothing right now. ' + (n < 6 ? 'SWAP?' : TIPS[f.tool])}`; if (m !== f.msg) { f.msg = m; ctx.status(f.seat, { msg: m }); } }
     }
 
     // ----- bots: drunk but keen. Each one follows the orders for its own tool, and swaps if that tool has nothing to do -----
@@ -394,7 +395,7 @@ export default {
       // hands
       for (const f of F) {
         const tip = tipOf(f), c = ctx.ctl(f.seat), A = sway(f);
-        let inp = f.seat.bot ? botIn(f, tip) : { x: c.x, y: c.y, down: c.down(0), swap: c.pressed(1) };
+        let inp = f.seat.bot ? botIn(f, tip) : { x: c.x, y: c.y, down: c.down(0), tap: c.pressed(0), swap: c.pressed(1) };
         if (f.stun > 0) { f.stun -= dt; inp = { x: 0, y: 0, down: false }; }
         if (inp.swap && !busy) inp.swap = false;
         if (inp.swap && n < 6) swapTool(f);
@@ -406,7 +407,7 @@ export default {
         if (awake && Math.random() < dt * 2.5) { const a = Math.random() * PI * 2; f.vx += Math.cos(a) * 1.4; f.vz += Math.sin(a) * 1.4; }
         f.x = clamp(f.x + f.vx * dt, BOUND.x0, BOUND.x1); f.z = clamp(f.z + f.vz * dt, BOUND.z0, BOUND.z1);
         f.ox = A * (Math.sin(T * 1.7 + f.ph[0]) * 0.75 + Math.sin(T * 3.3 + f.ph[1]) * 0.35); f.oz = A * 0.8 * (Math.sin(T * 1.3 + f.ph[2]) * 0.75 + Math.sin(T * 2.7 + f.ph[3]) * 0.35);
-        const t = tipOf(f), down = !!inp.down, press = down && !f.was, rel = !down && f.was; f.was = down; f.cool -= dt;
+        const t = tipOf(f), down = !!inp.down, press = (down && !f.was) || (!!inp.tap && busy && !f.stun), rel = !down && f.was; f.was = down; f.cool -= dt; // a quick tap can start and end between two frames: the phone's press count still sees it
         // the tools
         if (f.tool === 'scalpel' && down) {
           const onLine = phase === 'cut' && Math.abs(t.z - lineZ(t.x)) < 0.17 && t.x > LINE0 - 0.1 && t.x < LINE1 + 0.1;
@@ -417,7 +418,7 @@ export default {
             else { const hit = items.find(x => x.kind === 'organ' && x.attached && x.state !== 'binned' && near(t.x, t.z, x, 0.2)); if (hit && (f.nickT += dt) > 0.45) { f.nickT = 0; blunder(f, t.x, t.z, `NICKED THE ${hit.name}`, 4); } }
           } else if (phase === 'cut' && inLid(t.x, t.z) && (f.nickT += dt) > 0.45) { f.nickT = 0; blunder(f, t.x, t.z, 'OFF THE LINE', 4); }
         } else if (f.tool === 'scalpel') f.nickT = 0;
-        if (f.tool === 'tongs') { if (press && !f.held) grab(f, t); if (rel && f.held) drop(f); }
+        if (f.tool === 'tongs') { if (press && !f.held) grab(f, t); else if (f.held && !down) drop(f); }
         if (f.tool === 'sponge' && down) { let any = false; for (const p of puddles) if (Math.hypot(p.x - t.x, p.z - t.z) < p.r + 0.24) { p.r -= dt * 0.55; any = true; if (p.r <= 0.02) f.jobs += 0.25; } puddles = puddles.filter(p => p.r > 0.02); if (any && Math.random() < dt * 10) ctx.noise({ dur: 0.06, vol: 0.03, f: 900 }); }
         if (f.tool === 'stapler' && press && f.cool <= 0) {
           f.cool = 0.12; ctx.tone({ type: 'square', f0: 300, f1: 180, dur: 0.05, vol: 0.05 }); let hitAny = false;
@@ -451,7 +452,8 @@ export default {
       headG.rotation.z = awake ? -0.3 - Math.sin(T * 9) * 0.12 : 0; headG.rotation.x = awake ? Math.sin(T * 7) * 0.25 : 0; lids.scale.y += ((awake ? 0.15 : 1) - lids.scale.y) * Math.min(1, dt * 10);
       armA.rotation.y = awake ? Math.sin(T * 11) * 0.5 : 0; armB.rotation.y = awake ? Math.sin(T * 10 + 1) * 0.5 : 0; armB.rotation.z = awake ? 0.5 + Math.sin(T * 8) * 0.4 : 0;
       for (const fl of flaps) fl.piv.rotation.x = fl.s * openK * 2.55;
-      cavity.visible = openK > 0.05;
+      // the X-ray while the case card is up: the belly goes see-through so everyone sees what is in there
+      const xray = phase === 'intro'; cavity.visible = openK > 0.05 || xray; skinMat.opacity = xray ? 0.3 + Math.sin(T * 5) * 0.05 : 1; skinMat.depthWrite = !xray; skinMat.color.set(xray ? 0x8fd0ff : skin);
       if (awake) { if ((bubbleT -= dt) <= 0) { bubbleT = 1.8; el.bubble.textContent = pick(WAKE_LINES); el.bubble.classList.add('on'); } } else el.bubble.classList.remove('on');
       nurse.st.move = flat || awake ? 'panic' : phase === 'saved' ? 'cheer' : 'stand'; nurse.update(T, dt); gas.st.move = phase === 'round' ? 'drink' : phase === 'dead' ? 'sulk' : 'drink'; gas.update(T * (phase === 'round' ? 2 : 0.6), dt);
 
