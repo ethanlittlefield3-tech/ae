@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&jobt=20`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -324,6 +324,31 @@ try {
   ok('After three tests the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 120000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Every failed test is a sip', r.reduce((a, x) => a + x[0], 0) >= 7 && r.every(x => x[1] === (x[0] === 0 ? 2 : 0)), JSON.stringify(r)); }
   ok('The bodycam filter is gone afterwards', (await tv$(() => document.getElementById('cv').style.filter)) === '');
+  // ================= BIG DUMB ROBOT =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('robot');
+  ok('BIG DUMB ROBOT starts: seven pilots on seven different parts', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'robot' && AE.game.ready && AE.game.phase === 'job' && new Set(AE.game.C.map(c => c.name)).size === 7, null, 25000), await tv$(() => AE.game && AE.game.C && AE.game.C.map(c => c.name).join()));
+  ok('Every phone gets a stick and its part\'s button', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && /GRAB|STOMP|LASER|DANCE|HONK/.test(document.querySelector('.bigb')?.textContent || ''))))).every(Boolean));
+  { const arm = await tv$(() => AE.game.C.findIndex(c => c.role.s === 'larm')), za = await phones[arm].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, u0 = await tv$(() => AE.game.HANDS[0].u);
+    await phones[arm].mouse.move(ax, ay); await phones[arm].mouse.down(); await phones[arm].mouse.move(ax + 60, ay, { steps: 4 });
+    ok('The LEFT ARM\'s stick slides its claw', await waitFor(tv, u0 => AE.game.HANDS[0].u > u0 + 0.6, u0, 8000)); await phones[arm].mouse.up(); await tv.waitForTimeout(300);
+    await tv$(() => AE.game.under(0, 3)); await tv.waitForTimeout(500); await tapB(phones[arm], 0, 41);
+    ok('GRAB drops the claw and picks up what is under it', await waitFor(tv, () => { const h = AE.game.HANDS[0].hold; return h && h.k === 'item'; }, null, 6000));
+    ok('...and that phone\'s button turns into LET GO', await waitFor(phones[arm], () => /LET GO/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
+    await tv$(() => AE.game.overPlate(0)); await tv.waitForTimeout(500); await tapB(phones[arm], 0, 42);
+    ok('Let go over the plate and it goes in the sandwich', await waitFor(tv, () => AE.game.items[3].on, null, 8000)); }
+  await tv$(() => AE.game.skip(true));
+  ok('A finished job moves on to the dog', await waitFor(tv, () => AE.game.job === 1 && AE.game.phase === 'job', null, 10000));
+  { const horn = await tv$(() => AE.game.C.findIndex(c => c.role.b === 'horn')); await tapB(phones[horn], 0, 43);
+    ok('HONK makes the dog come running', await waitFor(tv, () => ['come', 'sit'].includes(AE.game.dog.st), null, 6000)); }
+  { const head = await tv$(() => AE.game.C.findIndex(c => c.role.b === 'head')); await tapB(phones[head], 0, 44);
+    ok('LASER fires the eye beams', await waitFor(tv, () => AE.game.laserT > 0, null, 6000)); }
+  await tv.screenshot({ path: 'tests/out/tv-robot.png' });
+  ok('BIG DUMB ROBOT draws in under 200 draw calls', (await draws()) < 200, await draws());
+  await tv$(() => AE.game.skip(true));
+  ok('Then the bus comes up the road', await waitFor(tv, () => AE.game.job === 2 && AE.game.phase === 'job', null, 10000) && await waitFor(tv, x => AE.game.bus.x > x + 3, await tv$(() => AE.game.bus.x), 8000));
+  ok('Nobody grabs the bus, the job fails, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 60000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('One failed job: everybody drinks 1, nobody wins', r.length === 7 && r.every(x => x[0] === 1 && x[1] === 0 && !x[2]), JSON.stringify(r)); }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
