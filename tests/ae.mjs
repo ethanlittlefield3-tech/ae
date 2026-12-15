@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&apes=2&apet=150`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -537,6 +537,43 @@ try {
   ok('Reaching the bar first calls LAST CALL', await waitFor(tv, () => AE.game.Cs[0].place === 1 && AE.game.callT > 0, null, 6000));
   ok('LAST CALL runs out, the leg ends, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('First in hands out 3; everyone who missed last call drinks, a splat costs one more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => x[0] >= 1 && !x[2]) && r[3][0] >= 2, JSON.stringify(r)); }
+  // ================= GORILLA WARFARE =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('gorilla');
+  ok('GORILLA WARFARE starts: one of the seven is the gorilla, the town is standing', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'gorilla' && AE.game.Cs.length === 7 && AE.game.phase === 'play' && AE.game.apeIndex >= 0 && AE.game.B.length > 20 && AE.game.B.every(b => b.st === 0), null, 20000));
+  { const AP = await tv$(() => AE.game.apeIndex), LI = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== AP), apeP = phones[AP];
+    ok('The gorilla\'s phone gets SMASH and GRAB; everyone else gets DIVE and ROCKET', await waitFor(apeP, () => /SMASH/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /GRAB/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || '')) && (await Promise.all(LI.map(i => waitFor(phones[i], () => /DIVE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /ROCKET/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''))))).every(Boolean));
+    // park everyone far away on the edge so they stay out of the way
+    await tv$(li => li.forEach((i, k) => AE.game.place(i, -22.5, -13 + k * 1.2)), LI);
+    { await tv$(i => AE.game.place(i, 4.5, 4.5, 0), AP); const x0 = await tv$(() => AE.game.ape.x), za = await apeP.locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await apeP.mouse.move(ax, ay); await apeP.mouse.down(); await apeP.mouse.move(ax + 60, ay, { steps: 4 });
+      ok('The stick stomps the gorilla along the street', await waitFor(tv, a => AE.game.ape.x > a + 1, x0, 8000)); await apeP.mouse.up(); }
+    { const bi = await tv$(i => { const G = AE.game, b = G.B.find(b => { const bx = [-18, -9, 0, 9, 18].reduce((a, x) => Math.abs(x - b.x) < Math.abs(a - b.x) ? x : a); return bx > -18 && Math.abs((b.x - b.w / 2) - (bx - 2.5)) < 0.1 && b.st === 0; }); b.hp = 1; G.place(i, b.x - b.w / 2 - 2.2, b.z, Math.PI / 2); return b.i; }, AP);
+      await tv.waitForTimeout(300); await holdB(apeP, 0, 70);
+      ok('SMASH next to a building brings it down and runs up the damage bill', await waitFor(tv, i => AE.game.B[i].st >= 1 && AE.game.bill > 0, bi, 6000), JSON.stringify(await tv$(i => [AE.game.B[i].st, AE.game.B[i].hp, AE.game.bill, AE.game.ape.x, AE.game.ape.act], bi)));
+      ok('...and it falls into rubble', await waitFor(tv, i => AE.game.B[i].st === 2, bi, 6000)); }
+    { const V = LI[0]; await tv.waitForTimeout(800); await tv$(([a, v]) => { AE.game.place(a, 4.5, 4.5, 0); AE.game.place(v, 4.5, 7.8); }, [AP, V]); await tv.waitForTimeout(200); await holdB(apeP, 0, 71);
+      ok('A little guy under the fists is flattened', await waitFor(tv, v => AE.game.Cs[v].flats === 1, V, 6000), JSON.stringify(await tv$(v => [AE.game.Cs[v].st, AE.game.Cs[v].x, AE.game.Cs[v].z, AE.game.ape.act], V)));
+      ok('...and their phone says FLATTENED', await waitFor(phones[V], () => /FLATTENED/.test(document.getElementById('scr').textContent), null, 6000)); }
+    { const V = LI[1]; await tv.waitForTimeout(800); await tv$(([a, v]) => { AE.game.place(a, -4.5, 4.5, 0); AE.game.place(v, -4.5, 7.3); }, [AP, V]); await tv.waitForTimeout(200); await holdB(apeP, 1, 72);
+      ok('GRAB picks up the little guy in front', await waitFor(tv, v => AE.game.Cs[v].st === 'held', V, 6000), JSON.stringify(await tv$(v => [AE.game.Cs[v].st, AE.game.ape.act, AE.game.ape.cool], V)));
+      ok('...their phone says WRIGGLE and the gorilla\'s says THROW', await waitFor(phones[V], () => /WRIGGLE/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000) && await waitFor(apeP, () => /THROW/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
+      await tv.waitForTimeout(700); await holdB(apeP, 1, 73);
+      ok('THROW sends them across town, flat', await waitFor(tv, v => AE.game.Cs[v].flats === 1 && AE.game.Cs[v].st === 'flat', V, 6000), JSON.stringify(await tv$(v => [AE.game.Cs[v].st, AE.game.Cs[v].flats], V))); }
+    { const R = LI.slice(2, 5); await tv$(([a, r]) => { const G = AE.game; G.place(a, 4.5, -4.5, 0); G.ape.safe = 0; G.ape.hits = []; r.forEach((i, k) => { G.place(i, 13.5, -10 + k * 2.5); }); }, [AP, R]);
+      for (const i of R) await tv$(i => { const c = AE.game.Cs[i]; AE.game.crate(c.x, c.z); }, i);
+      ok('Running over a red crate gives a little guy a rocket', await waitFor(tv, r => r.every(i => AE.game.Cs[i].rocket), R, 6000));
+      ok('...and the phone says so', await waitFor(phones[R[0]], () => /fire at the gorilla/i.test(document.getElementById('scr').textContent), null, 6000));
+      const need = await tv$(() => AE.game.need);
+      for (const [k, i] of R.slice(0, need).entries()) await holdB(phones[i], 1, 74 + k);
+      ok('Enough rockets in quick succession and the gorilla is DAZED', await waitFor(tv, () => AE.game.ape.daze > 0, null, 8000), JSON.stringify(await tv$(r => [r.map(i => [AE.game.Cs[i].rocket, AE.game.Cs[i].landed]), AE.game.ape.hits.length, AE.game.rockets.length], R))); }
+    await tv.screenshot({ path: 'tests/out/tv-gorilla.png' });
+    ok('GORILLA WARFARE draws in under 200 draw calls', (await draws()) < 200, await draws());
+    await tv$(() => AE.game.skip());
+    ok('Round two: somebody else is the gorilla', await waitFor(tv, a => AE.game.round === 2 && AE.game.phase === 'play' && AE.game.apeIndex !== a, AP, 20000));
+    await tv$(() => AE.game.skip());
+    ok('After the last gorilla the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+    { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The biggest damage bill hands out 3; flattened little guys drink', r[AP][1] >= 3 && r[AP][2] && r[LI[0]][0] >= 1 && r[LI[1]][0] >= 1, JSON.stringify(r)); } }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }

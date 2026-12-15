@@ -549,3 +549,48 @@ body:has(.hud-narc) #ae-kb { top: 16vh; bottom: auto; }
 @keyframes so-pop { 0% { transform: translateX(-50%) rotate(-2deg) scale(1.6); opacity: 0; } 100% { transform: translateX(-50%) rotate(-2deg) scale(1); opacity: 1; } }
 .hud-strungout .ae-banner { color: #FFE9FA; text-shadow: 0 0 14px #FF4FD8, 0 0 30px #FF4FD8, 4px 4px 0 #12061A; }
 body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
+
+/* ---------- GORILLA WARFARE: a local news broadcast from the chopper ---------- */
+.hud-gorilla { --gw-red: #E8222E; --gw-ink: #FFF6EA; --gw-navy: #0F1A3A; --gw-lime: #A6FF3B; font-family: var(--font); }
+.hud-gorilla .gw-bug { position: absolute; left: 2.4vw; top: 2.6vh; display: flex; align-items: stretch; font: 900 clamp(11px, 1.2vw, 20px)/1 var(--font); letter-spacing: .14em; pointer-events: none; box-shadow: 0 4px 0 #0008; }
+.hud-gorilla .gw-bug b { padding: .45em .7em; background: var(--gw-red); color: #fff; animation: gw-live 1.2s steps(2) infinite; }
+.hud-gorilla .gw-bug span { padding: .45em .8em; background: var(--gw-navy); color: var(--gw-ink); }
+@keyframes gw-live { 50% { opacity: .75; } }
+.hud-gorilla .gw-clock { position: absolute; left: 50%; top: 2.4vh; transform: translateX(-50%); text-align: center; padding: .3em 1em .35em; background: var(--gw-navy); border-bottom: 4px solid var(--gw-red); color: var(--gw-ink); pointer-events: none; }
+.hud-gorilla .gw-clock small { display: block; font: 800 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .22em; opacity: .85; }
+.hud-gorilla .gw-clock b { display: block; font: 900 clamp(22px, 2.6vw, 44px)/1.05 var(--font); letter-spacing: .06em; }
+.hud-gorilla .gw-clock.low b { color: #FFD23A; animation: gw-live .5s steps(2) infinite; }
+.hud-gorilla .gw-bill { position: absolute; right: 2.4vw; top: 2.4vh; text-align: right; padding: .35em .8em .4em; background: linear-gradient(180deg, #1a2550, var(--gw-navy)); border-left: 6px solid var(--gw-lime); color: var(--gw-ink); min-width: 9em; pointer-events: none; box-shadow: 0 4px 0 #0008; }
+.hud-gorilla .gw-bill small { display: block; font: 800 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .2em; opacity: .85; }
+.hud-gorilla .gw-bill b { display: block; font: 900 clamp(24px, 3vw, 52px)/1.05 var(--font); color: var(--gw-lime); text-shadow: 0 0 14px #a6ff3b66; }
+.hud-gorilla .gw-bill em { display: block; font: 800 clamp(9px, .9vw, 15px)/1 var(--font); font-style: normal; letter-spacing: .1em; color: #FFD23A; min-height: 1em; }
+.hud-gorilla .gw-bill.bump b { animation: gw-bump .3s ease-out; }
+@keyframes gw-bump { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.hud-gorilla .gw-rk { position: absolute; right: 2.4vw; top: 15.5vh; display: flex; align-items: center; gap: .5em; padding: .3em .7em; background: #0F1A3Acc; color: var(--gw-ink); font: 800 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .18em; pointer-events: none; }
+.hud-gorilla .gw-rk span { display: flex; gap: .3em; }
+.hud-gorilla .gw-rk i { width: clamp(10px, 1vw, 16px); aspect-ratio: 1; border-radius: 50%; border: 2px solid #FFD23A; }
+.hud-gorilla .gw-rk i.on { background: #FFD23A; box-shadow: 0 0 10px #FFD23A; }
+.hud-gorilla .gw-rk.daze { background: #FFD23A; color: var(--gw-navy); }
+.hud-gorilla .gw-rk.daze::after { content: "DAZED!"; font-weight: 900; }
+.hud-gorilla .gw-board { position: absolute; left: 2.4vw; top: 10vh; display: flex; flex-direction: column; gap: .25em; pointer-events: none; }
+.hud-gorilla .gw-board div { display: flex; gap: .7em; justify-content: space-between; min-width: 9em; padding: .2em .6em; border-left: 4px solid var(--pc); background: #0F1A3Ab8; color: var(--gw-ink); font: 800 clamp(10px, 1vw, 16px)/1.1 var(--font); letter-spacing: .08em; }
+.hud-gorilla .gw-board div b { color: var(--pc); }
+.hud-gorilla .gw-board div.ape { background: #3a1408d0; border-left-width: 8px; }
+.hud-gorilla .gw-board div.flat { opacity: .45; }
+.hud-gorilla .gw-lower { position: absolute; left: 6vw; right: 6vw; bottom: 7.4vh; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; pointer-events: none; box-shadow: 0 5px 0 #0008; }
+.hud-gorilla .gw-lower { transition: transform .5s ease, opacity .5s ease; }
+.hud-gorilla .gw-lower.hide { transform: translateY(160%); opacity: 0; }
+.hud-gorilla .gw-lower i { grid-row: 1 / 3; display: flex; align-items: center; padding: 0 .8em; background: var(--gw-red); color: #fff; font: 900 clamp(12px, 1.4vw, 24px)/1 var(--font); font-style: normal; letter-spacing: .12em; }
+.hud-gorilla .gw-lower b { padding: .25em .7em .15em; background: #fff; color: var(--gw-navy); font: 900 clamp(14px, 1.9vw, 32px)/1.1 var(--font); letter-spacing: .04em; white-space: nowrap; overflow: hidden; }
+.hud-gorilla .gw-lower small { padding: .25em .9em; background: var(--gw-navy); color: var(--gw-ink); font: 700 clamp(10px, 1vw, 17px)/1.1 var(--font); letter-spacing: .1em; }
+.hud-gorilla .gw-tick { position: absolute; left: 0; right: 0; bottom: 0; height: 5vh; display: flex; align-items: center; overflow: hidden; background: #FFD23A; color: #1a1206; pointer-events: none; }
+.hud-gorilla .gw-tick div { display: flex; white-space: nowrap; animation: gw-roll 70s linear infinite; will-change: transform; }
+.hud-gorilla .gw-tick span { padding: 0 1.6em; font: 800 clamp(11px, 1.15vw, 19px)/1 var(--font); letter-spacing: .1em; }
+.hud-gorilla .gw-tick span::before { content: "🍌 "; }
+@keyframes gw-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.hud-gorilla .gw-say { position: absolute; left: 50%; top: 14vh; transform: translateX(-50%) rotate(-2deg); max-width: 80vw; padding: .2em .7em; background: var(--gw-red); color: #fff; font: 900 clamp(16px, 2vw, 34px)/1.1 var(--font); letter-spacing: .06em; box-shadow: 5px 5px 0 #0F1A3A; opacity: 0; white-space: nowrap; pointer-events: none; }
+.hud-gorilla .gw-say.pop { opacity: 1; animation: gw-pop .25s ease-out both; }
+@keyframes gw-pop { 0% { transform: translateX(-50%) rotate(-2deg) scale(1.5); opacity: 0; } 100% { transform: translateX(-50%) rotate(-2deg) scale(1); opacity: 1; } }
+.hud-gorilla .ae-banner { color: #fff; text-shadow: 0 0 16px #E8222E, 4px 4px 0 #0F1A3A; }
+@media (prefers-reduced-motion: reduce) { .hud-gorilla .gw-tick div, .hud-gorilla .gw-bug b { animation: none; } }
+body:has(.hud-gorilla) #ae-kb { top: 12vh; bottom: auto; }
