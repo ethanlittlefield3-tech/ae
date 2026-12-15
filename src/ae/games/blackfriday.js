@@ -220,7 +220,7 @@ export default {
       else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
       if (play) {
         // the horde comes faster and faster; a doorbuster rush every 45 s
-        const TE = Math.min(T, 140) + Math.max(0, T - 140) * 0.35, rate = (1.2 + TE * 0.055) * (0.55 + n * 0.22) * HORDE; spawnAcc += dt * rate;
+        const TE = Math.min(T, 140) + Math.max(0, T - 140) * 0.55, rate = (1.2 + TE * 0.055) * (0.55 + n * 0.22) * HORDE; spawnAcc += dt * rate;
         while (spawnAcc >= 1) { spawnAcc -= 1; const r = Math.random(), t = T > 50 && r < 0.05 + T * 0.0004 ? TYPES[3] : r < 0.4 ? TYPES[0] : r < 0.75 ? TYPES[1] : TYPES[2]; spawn(t); }
         if (T >= nextBust) { nextBust += 45; for (let i = 0; i < (20 + n * 6) * HORDE; i++) spawn(TYPES[i % 7 === 0 ? 3 : 1]); title('DOORBUSTER DEAL', 'here they come', 1.8); ctx.sfx('ding', 0.6, 0.7); }
         if ((crateT -= dt) <= 0) { crateT = 14 + Math.random() * 6; spawnCrate(); }
@@ -257,7 +257,7 @@ export default {
             if (f.w.k === 'gun') shoot(f, 'tag', fx, fz);
             else if (f.w.k === 'cannon') { shoot(f, 'shirt', fx, fz); ctx.tone({ type: 'sine', f0: 200, f1: 90, dur: 0.12, vol: 0.05 }); }
             else if (f.w.k === 'mop') { f.sw = 0.001; near(f.x, f.z, 2.7, s => { const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < 2.5 && (ex * fx + ez * fz) / (d || 1) > -0.2) hurt(s, 3, f, ex / (d || 1) * 6, ez / (d || 1) * 6); }); }
-            else near(f.x, f.z, 5.2, s => { const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < 5 && (ex * fx + ez * fz) / (d || 1) > 0.86) hurt(s, 0.5, f, fx * 1.8, fz * 1.8); });
+            else near(f.x, f.z, 5.2, s => { const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < 5 && (ex * fx + ez * fz) / (d || 1) > 0.86) hurt(s, 0.42, f, fx * 1.8, fz * 1.8); });
           }
           if (f.sw > 0) { f.sw += dt; st.move = 'swing'; st.swingT = Math.min(1, f.sw / 0.3); if (f.sw >= 0.3) f.sw = 0; }
           else st.move = f.jack > 0 ? 'drive' : Math.hypot(f.vx, f.vz) > 0.5 ? 'run' : 'stand';
@@ -335,7 +335,7 @@ export default {
       let ti = 0, si = 0;
       for (let k = B.length - 1; k >= 0; k--) {
         const b = B[k]; b.life -= dt; b.x += b.vx * dt; b.z += b.vz * dt; let gone = b.life <= 0 || SOLID.some(o => Math.abs(b.x - o.x) < o.hx && Math.abs(b.z - o.z) < o.hz && o.k !== 'till' && o.k !== 'table');
-        if (!gone) near(b.x, b.z, 0.6, s => { if (gone || s.fall) return; if (Math.hypot(s.x - b.x, s.z - b.z) < 0.42 * s.t.s) { gone = true; if (b.k === 'tag') hurt(s, 1, b.f, b.vx * 0.04, b.vz * 0.04); else boom(b); } });
+        if (!gone) near(b.x, b.z, 0.6, s => { if (gone || s.fall) return; if (Math.hypot(s.x - b.x, s.z - b.z) < 0.42 * s.t.s) { gone = true; if (b.k === 'tag') hurt(s, 1.4, b.f, b.vx * 0.04, b.vz * 0.04); else boom(b); } });
         if (gone) { if (b.k === 'shirt' && b.life <= 0) boom(b); B.splice(k, 1); continue; }
         dum.position.set(b.x, 0.9, b.z); dum.rotation.set(0, b.a + (b.k === 'shirt' ? T * 12 : 0), 0); dum.scale.setScalar(1); dum.updateMatrix();
         if (b.k === 'tag') tagM.setMatrixAt(ti++, dum.matrix); else { shirtM.setMatrixAt(si, dum.matrix); shirtM.setColorAt(si++, b.c); }

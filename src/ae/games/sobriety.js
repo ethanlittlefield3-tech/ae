@@ -128,7 +128,7 @@ export default {
         const start = t.dir < 0 ? Z0 : Z0 - LEN, z = start + t.dir * f.d;
         f.pivot.position.set(f.lane + f.x, 0, z); f.pivot.rotation.z = -f.th - sway; f.ch.root.rotation.y = PI; f.ch.update(T, dt);
         v3.set(f.lane + f.x, f.ch.height + 0.95, z).project(camera);
-        const fi = F.indexOf(f), lift = n > 4 && fi % 2 ? 0.055 * innerHeight : 0; for (const e of [el.stamps[fi], el.exc[fi]]) { e.style.left = ((v3.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px'; e.style.top = ((0.5 - v3.y * 0.5) * innerHeight - lift).toFixed(1) + 'px'; }
+        const fi = F.indexOf(f), lift = n > 4 && fi % 2 ? 0.055 * innerHeight : 0; for (const e of [el.stamps[fi], el.exc[fi]]) { e.style.left = ((v3.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px'; e.style.top = ((0.5 - v3.y * 0.5) * innerHeight - lift * (e === el.exc[fi] ? 2.2 : 1)).toFixed(1) + 'px'; }
       }
       if (walking && F.every(f => f.state !== 'walk')) {
         phase = 'verdict'; pt = ctx.test ? 1.2 : 3.4; const ok = F.filter(f => f.state === 'pass').length;
