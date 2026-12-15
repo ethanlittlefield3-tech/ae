@@ -22,4 +22,5 @@ CC0 needs no credit, but we credit anyway: it costs nothing and it is how we kno
 | `library/audio/music/highjack.ogg` (HIGHJACK) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Freefall WHAT A VIEW | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller OGG file |
 | `library/audio/music/narc.ogg` (THE NARC) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Primordial Soup JANGLES | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
 | `library/audio/music/strungout.ogg` (STRUNG OUT) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Distant Skyline CITY LIGHTS | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
+| `library/audio/music/battle.ogg` (BATTLE) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down GRAVITY | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
 | `fonts/Oxanium.woff2` | [Oxanium](https://fonts.google.com/specimen/Oxanium) | Severin Meyer | SIL Open Font License 1.1 |

@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&btt=300&btres=3`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -537,6 +537,35 @@ try {
   ok('Reaching the bar first calls LAST CALL', await waitFor(tv, () => AE.game.Cs[0].place === 1 && AE.game.callT > 0, null, 6000));
   ok('LAST CALL runs out, the leg ends, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('First in hands out 3; everyone who missed last call drinks, a splat costs one more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => x[0] >= 1 && !x[2]) && r[3][0] >= 2, JSON.stringify(r)); }
+  // ================= BATTLE =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('battle');
+  ok('BATTLE starts: two teams of four fleets (seven admirals and one computer), every fleet a different kind', await waitFor(tv, () => { const G = AE.game; return AE.state === 'game' && G.def.id === 'battle' && G.phase === 'fight' && G.F.length === 8 && G.F.filter(f => f.seat).length === 7 && [0, 1].every(t => new Set(G.F.filter(f => f.team === t).map(f => f.role)).size === 4); }, null, 20000));
+  { const fi = await tv$(() => AE.seats.list.map(s => AE.game.F.findIndex(f => f.seat === s)));
+    ok('Every phone gets a stick, its fleet\'s SPECIAL and BOOST', (await Promise.all(phones.map((p, i) => tv$(i => AE.game.F[i].RL.special, fi[i]).then(sp => waitFor(p, sp => /BOOST/.test(document.getElementById('scr').textContent) && document.getElementById('scr').textContent.includes(sp) && !!document.getElementById('zl'), sp))))).every(Boolean));
+    const k = 1, f = fi[k];
+    await tv$(i => AE.game.place(i, -10, 14, 0), f);
+    { const x0 = await tv$(i => AE.game.F[i].ax, f), za = await phones[k].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await phones[k].mouse.move(ax, ay); await phones[k].mouse.down(); await phones[k].mouse.move(ax + 60, ay, { steps: 4 });
+      ok('The stick flies that fleet', await waitFor(tv, ([i, a]) => AE.game.F[i].ax > a + 2 || AE.game.F[i].dead > 0, [f, x0], 10000)); await phones[k].mouse.up(); }
+    { const g = fi[2]; await tv$(i => { AE.game.F[i].cd = 0; }, g); await tapB(phones[2], 0, 61);
+      if (!await waitFor(tv, i => AE.game.F[i].cd > 0, g, 3000)) { await tv$(i => { AE.game.F[i].cd = 0; }, g); await holdB(phones[2], 0, 62); }
+      ok('SPECIAL on the phone fires the fleet\'s special', await waitFor(tv, i => AE.game.F[i].cd > 0, g, 6000), await tv$(i => AE.game.F[i].role, g)); }
+    { const g = fi[3]; await tv$(i => { AE.game.F[i].bcd = 0; }, g); await tapB(phones[3], 1, 63);
+      if (!await waitFor(tv, i => AE.game.F[i].boost > 0 || AE.game.F[i].bcd > 0, g, 3000)) { await tv$(i => { AE.game.F[i].bcd = 0; }, g); await holdB(phones[3], 1, 64); }
+      ok('BOOST on the phone burns the engines', await waitFor(tv, i => AE.game.F[i].bcd > 0, g, 6000)); }
+    { const d = await tv$(() => { const G = AE.game, f = G.F.find(f => f.role === 'dread' && f.dead <= 0 && f.seat); const i = f.i; G.place(i, -20, -8, 0); const foe = G.F.find(g => g.team !== f.team && g.role === 'wolves'); G.place(foe.i, 5, -8, 0); f.cd = 0; G.special(i); return [i, foe.i, G.hp(foe.i)]; });
+      ok('The dreadnought\'s MEGA BEAM charges, then cuts through the ships in front of it', await waitFor(tv, ([i, j, h]) => AE.game.F[i].beams > 0 && (AE.game.hp(j) < h || AE.game.F[j].dead > 0), d, 8000), JSON.stringify(d)); }
+    { const h0 = await tv$(() => { const G = AE.game; G.setKeg(-100); return G.ST[1].hp; });
+      ok('A full keg fires the KEG CANNON down the middle into the other station', await waitFor(tv, h => AE.game.ST[1].hp <= h - 600 && AE.game.keg.lock > 0, h0, 8000), JSON.stringify(await tv$(() => [AE.game.ST[1].hp, AE.game.keg.m, AE.game.keg.lock]))); }
+    { const w = fi[4]; await tv$(i => AE.game.wipe(i), w);
+      ok('A sunk fleet: the phone says SPACE DUST', await waitFor(phones[4], () => /SPACE DUST/.test(document.getElementById('scr').textContent), null, 6000));
+      ok('...and the station builds a new fleet a few seconds later', await waitFor(tv, i => AE.game.F[i].dead <= 0 && AE.game.F[i].ships.every(s => s.alive), w, 12000) && await waitFor(phones[4], () => /BOOST/.test(document.getElementById('scr').textContent), null, 8000)); }
+    await tv.waitForTimeout(800); await tv.screenshot({ path: 'tests/out/tv-battle.png' });
+    ok('BATTLE draws in under 150 draw calls', (await draws()) < 150, await draws());
+    const lose = await tv$(() => { AE.game.kill(1); return AE.game.F.filter(f => f.team === 1 && f.seat).map(f => f.seat.uid); });
+    ok('Blowing up a station ends the battle and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+    { const r = await tv$(l => AE.card.rows.map(r => [r.take, r.give, !!r.win, l.includes(r.id)]), lose); ok('The winners hand out sips; the losing team drinks 2 each and gets no win', r.every(x => x[3] ? x[0] >= 2 && !x[2] : x[2] && x[1] >= 1), JSON.stringify(r)); } }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
