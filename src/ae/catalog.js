@@ -22,4 +22,5 @@ export const CATALOG = [
   { id: 'russian', title: 'RUSSIAN', color: '#E0313B', tagline: 'One table. One revolver. One flag that says BANG.', tags: ['Round the table', 'Last one sitting', 'Bets on every pull'], load: () => import('./games/russian.js') },
   { id: 'gorilla', title: 'GORILLA WARFARE', color: '#A6FF3B', tagline: 'One of you is forty storeys of gorilla. The rest of you live here.', tags: ['City smash', 'One gorilla vs everyone', 'Everyone gets a turn'], load: () => import('./games/gorilla.js') },
   { id: 'battle', title: 'BATTLE', color: '#5AE0FF', tagline: 'Two navies. One keg. Every admiral is drunk.', tags: ['Space battle', 'Team vs team', 'Blow up their station'], load: () => import('./games/battle.js') },
+  { id: 'prophunt', title: 'PROP HUNT', color: '#FF8A1F', tagline: 'Hold still. Uncle Dale has a scope.', tags: ['Hide and shoot', 'Everyone gets the rifle', 'A round each'], load: () => import('./games/prophunt.js') },
 ];
