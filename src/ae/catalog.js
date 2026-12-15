@@ -28,4 +28,5 @@ export const CATALOG = [
   { id: 'pixel', title: 'PIXEL', color: '#2BF5FF', tagline: 'Pixel mechs. One grid. Every kill is an upgrade.', tags: ['Mech brawl', 'Everyone for themselves', 'Win with a TITAN'], load: () => import('./games/pixel.js') },
   { id: 'buzzkill', title: 'BUZZKILL', color: '#B6FF3B', tagline: 'One of you is running for the bus. Everyone else is a drone full of fireworks.', tags: ['First person', 'One runner vs drones', '3 rounds'], load: () => import('./games/buzzkill.js') },
   { id: 'heist', title: 'HEIST', color: '#3FE0A0', tagline: 'One bank. Twelve scenes. Everybody has a job.', tags: ['Co-op movie', 'One job each', '12 scenes'], load: () => import('./games/heist.js') },
+  { id: 'abduction', title: 'ABDUCTION', color: '#9DFF5A', tagline: 'One of you has a flying saucer. The rest of you are cows. Badly.', tags: ['One vs the rest', 'Hide in the herd', '3 passes'], load: () => import('./games/abduction.js') },
 ];
