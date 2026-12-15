@@ -80,9 +80,13 @@ try {
     await phones[2].mouse.move(ax, ay); await phones[2].mouse.down(); await phones[2].mouse.move(ax, ay - 60, { steps: 4 });
     ok('You can walk while carrying something', await waitFor(tv, z0 => AE.pg.feet(AE.seats.list[2]).z < z0 - 0.5 && !!AE.pg.holding(AE.seats.list[2]), z0, 8000)); await phones[2].mouse.up(); }
   await tv$(() => AE.pg.place(AE.seats.list[2], 1.6, 0.2, Math.PI)); await tv.waitForTimeout(400);
+  { const za = await phones[2].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2; // a thumb on the stick the whole time
+  await phones[2].mouse.move(ax, ay); await phones[2].mouse.down(); await phones[2].mouse.move(ax + 60, ay, { steps: 4 });
   await tapB(phones[2], 0, 32);
   if (!await waitFor(tv, () => !AE.pg.holding(AE.seats.list[2]), null, 3000)) await tapB(phones[2], 0, 34); // one retry, as for GRAB
   ok('THROW sends it flying', await waitFor(tv, () => !AE.pg.holding(AE.seats.list[2]) && AE.pg.props.some(p => p.thrown > 0 || Math.hypot(p.body.linvel().x, p.body.linvel().z) > 2 || AE.seats.list.some(s => AE.pg.tumbling(s))), null, 8000));
+  ok('A thumb held on the stick keeps steering when the button changes', await waitFor(phones[2], () => /GRAB/.test(document.getElementById('scr').textContent), null, 6000) && await waitFor(tv, () => AE.seats.ctl(AE.seats.list[2]).x > 0.3, null, 3000), await tv$(() => AE.seats.ctl(AE.seats.list[2]).x));
+  await phones[2].mouse.up(); }
   await tv$(() => { AE.pg.place(AE.seats.list[4], 3, -1.5, 0); AE.pg.place(AE.seats.list[5], 3, -0.7, Math.PI); });
   await tapB(phones[4], 1, 33);
   ok('SMACK knocks over whoever is in front', await waitFor(tv, () => AE.pg.tumbling(AE.seats.list[5]), null, 8000));
@@ -373,7 +377,7 @@ try {
     for (let t = 0; t < 2 && !await waitFor(tv, () => AE.game.items[3].on, null, 3000); t++) { // retry: a lost tap, or it bounced off the plate
       if (!await tv$(() => !!AE.game.HANDS[0].hold)) { await tv$(() => AE.game.under(0, 3)); await tv.waitForTimeout(500); await tapB(phones[arm], 0, 47 + t); await waitFor(tv, () => !!AE.game.HANDS[0].hold, null, 3000); }
       await tv$(() => AE.game.overPlate(0)); await tv.waitForTimeout(500); await holdB(phones[arm], 0, 46 + t * 3); }
-    ok('Let go over the plate and it goes in the sandwich', await waitFor(tv, () => AE.game.items[3].on, null, 8000), await tv$(() => { const it = AE.game.items[3], t = it.body.translation(), v = it.body.linvel(), h = AE.game.HANDS[0]; return JSON.stringify({ t, v, by: !!it.by, hold: !!h.hold, h: [h.x, h.y, h.z, h.vx, h.vz], job: AE.game.job, phase: AE.game.phase, drop: h.drop, role: AE.game.C.map(c => c.role.s + '/' + c.role.b).join() }); }) + ' phone: ' + await phones[arm].evaluate(() => [...document.querySelectorAll('.bigb')].map(b => b.dataset.i + ':' + b.textContent).join('|') + ' scr=' + (document.getElementById('scr')?.textContent || '').slice(0, 80))); }
+    ok('Let go over the plate and it goes in the sandwich', await waitFor(tv, () => AE.game.items[3].on, null, 8000), await tv$(() => { const it = AE.game.items[3], t = it.body.translation(), v = it.body.linvel(), h = AE.game.HANDS[0]; return JSON.stringify({ t, v, by: !!it.by, hold: !!h.hold, h: [h.x, h.y, h.z, h.vx, h.vz], job: AE.game.job, phase: AE.game.phase, drop: h.drop, on: AE.game.C[1] && AE.seats.list.map(s => (s.on ? 1 : 0) + ':' + JSON.stringify(KIT.couch.pad(s.id)?._cnt) + ':' + KIT.couch.pad(s.id)?._b + ':' + Math.round(performance.now() - (KIT.couch.pad(s.id)?.seen || 0))).join(' '), role: AE.game.C.map(c => c.role.s + '/' + c.role.b).join() }); }) + ' phone: ' + await phones[arm].evaluate(() => [...document.querySelectorAll('.bigb')].map(b => b.dataset.i + ':' + b.textContent).join('|') + ' scr=' + (document.getElementById('scr')?.textContent || '').slice(0, 80))); }
   await tv$(() => AE.game.skip(true));
   ok('A finished job moves on to the dog', await waitFor(tv, () => AE.game.job === 1 && AE.game.phase === 'job', null, 10000));
   { const horn = await tv$(() => AE.game.C.findIndex(c => c.role.b === 'horn')); await tapB(phones[horn], 0, 43);

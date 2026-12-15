@@ -26,7 +26,7 @@ body.playing #pj{display:none} body.playing #pp{display:block}
 /* sticks and buttons: the left half is always a stick, the right half is a button or the second stick */
 .zone{position:absolute;top:0;bottom:0;touch-action:none}
 #scr .opts.links{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:flex;gap:8px;z-index:5;margin:0} #scr .opts.links button{font:800 12px/1 var(--font,sans-serif);letter-spacing:.08em;padding:9px 12px;border-radius:99px;border:2px solid var(--acc,#ff6a2b);background:#0E1512e6;color:#EDF3EA;white-space:nowrap} #scr .opts.links button[data-id=start]{background:var(--acc,#ff6a2b);color:#0E1512}
-.zone.l{left:0;width:50%} .zone.r{right:0;width:50%}
+.zone.l{left:0;width:58%} .zone.r{right:0;width:42%} #scr.two .zone.l,#scr.two .zone.r{width:50%}
 .zone.l::after{content:"";position:absolute;right:0;top:12%;bottom:12%;width:2px;background:rgba(237,243,234,.12)}
 .stk{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;border:3px solid rgba(237,243,234,.35);background:rgba(237,243,234,.06);pointer-events:none;left:50%;top:50%;opacity:.35;transition:opacity .1s}
 .stk.on{opacity:1} .stk b{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:var(--acc);opacity:.95}

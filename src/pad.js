@@ -54,7 +54,7 @@ setInterval(() => { const live = S.ui && (S.ui.kind === 'stick' || S.ui.kind ===
 
 // ----- what the host tells the phone -----
 function got(m) {
-  if (m.t === 'padui') { if (m.v === S.v && S.ui) return; S.v = m.v; S.ui = m.ui || { kind: 'wait' }; draw(); }
+  if (m.t === 'padui') { if (m.v === S.v && S.ui) return; S.v = m.v; const was = S.ui; S.ui = m.ui || { kind: 'wait' }; if (!patch(was, S.ui)) draw(); }
   else if (m.t === 'padfb') {
     if (m.msg != null) $('pmsg').textContent = m.msg;
     if (m.name != null) { $('pname').textContent = m.name; }
@@ -65,6 +65,15 @@ function got(m) {
 }
 
 // ----- the screens -----
+// same stick screen with new words (GRAB -> LET GO, a new hint): change the words in place, so a thumb on the stick keeps moving
+function patch(a, b) {
+  if (!a || !b || a.kind !== b.kind || (b.kind !== 'stick' && b.kind !== 'two')) return false;
+  const nb = k => (k.buttons || []).slice(0, 2).length; if (nb(a) !== nb(b) || JSON.stringify(a.links || []) !== JSON.stringify(b.links || [])) return false;
+  const th = b.theme || {}; document.body.style.setProperty('--acc', th.acc || 'var(--c,#ff6a2b)'); document.body.style.setProperty('--pbg', th.bg || '#0E1512');
+  const h = document.querySelectorAll('#scr .zhint'); if (h[0]) h[0].textContent = b.hint || 'Move'; if (h[1]) h[1].textContent = b.hint2 || 'Aim';
+  (b.buttons || []).slice(0, 2).forEach((x, i) => { const e = document.querySelector(`#scr .bigb[data-i="${i}"]`), t = label(x); if (e && e.innerHTML !== t) e.innerHTML = t; });
+  return true;
+}
 function draw() {
   const ui = S.ui, scr = $('scr'); held.clear(); S.mx = S.my = S.lx = S.ly = 0; scr.className = ui.kind || '';
   const th = ui.theme || {}; document.body.style.setProperty('--acc', th.acc || 'var(--c,#ff6a2b)'); document.body.style.setProperty('--pbg', th.bg || '#0E1512');
@@ -102,7 +111,8 @@ function zone(el, knob, out) {
     knob.style.left = ox - r.left + 'px'; knob.style.top = oy - r.top + 'px'; knob.classList.add('on'); e.preventDefault();
   });
   el.addEventListener('pointermove', e => {
-    if (e.pointerId !== id) return; let dx = (e.clientX - ox) / R, dy = (e.clientY - oy) / R; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+    if (e.pointerId !== id) return; let dx = (e.clientX - ox) / R, dy = (e.clientY - oy) / R; const m = Math.hypot(dx, dy);
+    if (m > 1) { dx /= m; dy /= m; ox = e.clientX - dx * R; oy = e.clientY - dy * R; const r = el.getBoundingClientRect(); knob.style.left = ox - r.left + 'px'; knob.style.top = oy - r.top + 'px'; } // the stick follows a thumb that goes past its edge, so it never runs out of room
     const [x, y] = stick(dx, dy, 0.14, 1.15); out(x, -y); knob.firstChild.style.transform = `translate(${dx * 36}px,${dy * 36}px)`;
   });
   const up = e => { if (e.pointerId !== id) return; id = null; out(0, 0); knob.classList.remove('on'); knob.firstChild.style.transform = ''; knob.style.left = knob.style.top = ''; send(); };
