@@ -25,6 +25,7 @@ CC0 needs no credit, but we credit anyway: it costs nothing and it is how we kno
 | `library/audio/music/gorilla.ogg` (GORILLA WARFARE) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down GRAVITY | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
 | `library/audio/music/battle.ogg` (BATTLE) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down GRAVITY | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
 | `library/audio/music/prophunt.ogg` (PROP HUNT) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Dust Bowl HOPE OF RAIN | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
+| `library/audio/music/trench.ogg` (TRENCH) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down GRAVITY | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
 | `fonts/Oxanium.woff2` | [Oxanium](https://fonts.google.com/specimen/Oxanium) | Severin Meyer | SIL Open Font License 1.1 |
 | `library/audio/music/russian.ogg` (RUSSIAN) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down DEEP WELL | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
 | `library/audio/music/liquid.ogg` (LIQUID) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down GRAVITY | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |

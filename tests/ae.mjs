@@ -788,6 +788,42 @@ try {
   ok('First into the punch bowl wins and starts LAST DROP', await waitFor(tv, () => AE.game.R[0].place === 1 && AE.game.lastT > 0, null, 6000));
   ok('LAST DROP runs out, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('First into the bowl hands out 3; anyone who never got there drinks 2 or more; the splat is a sip more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => x[0] >= 2 && !x[2]) && r[3][0] >= 3, JSON.stringify(r)); }
+  // ================= TRENCH =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('trench');
+  ok('TRENCH starts with its opening scene: seven soldiers in the trench', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'trench' && AE.game.F.length === 7 && AE.game.phase === 'cine' && AE.game.cineName === 'open', null, 20000));
+  ok('During a scene every phone gets SKIP', (await Promise.all(phones.map(p => waitFor(p, () => /SKIP/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
+  const skipScene = async (id0) => { for (let i = 0; i < 4; i++) await tapB(phones[i], 0, id0 + i).catch(() => { }); };
+  await skipScene(70);
+  ok('Half the squad pressing SKIP skips it: push 1, OVER THE TOP', await waitFor(tv, () => AE.game.phase === 'play' && AE.game.stage === 1, null, 15000), JSON.stringify(await tv$(() => [AE.game.phase, AE.game.stage, AE.game.cineName])));
+  ok('Then every phone gets two sticks: walk, and aim', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && !!document.getElementById('sr'), null, 8000)))).every(Boolean));
+  { await tv$(() => AE.game.place(1, -3, 2)); const z0 = await tv$(() => AE.game.F[1].z), za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax, ay - 60, { steps: 4 });
+    ok('The left stick walks your soldier forward', await waitFor(tv, z => AE.game.F[1].z < z - 0.8 || AE.game.F[1].down, z0, 8000), JSON.stringify(await tv$(() => [AE.game.F[1].z, AE.seats.ctl(AE.seats.list[1]).y]))); await phones[1].mouse.up(); }
+  await tv$(() => { const G = AE.game; G.place(0, 0, 0); G.F[0].hp = 100; G.spawn('rifle', 0, -4.5, { st: 'hold' }); });
+  ok('Your gun fires by itself at the closest enemy', await waitFor(tv, () => AE.game.F[0].kills > 0, null, 8000), JSON.stringify(await tv$(() => [AE.game.F[0].kills, AE.game.F[0].down])));
+  { const w = await tv$(() => { const G = AE.game, w = G.WIRE.find(w => !w.cut && !w.gate && w.z === -6 && Math.abs(w.x) > 3); G.place(4, w.x, w.z); return G.WIRE.indexOf(w); });
+    ok('Standing in the wire cuts it (the sapper is quick)', await waitFor(tv, i => AE.game.WIRE[i].cut, w, 8000)); }
+  await tv$(() => { const f = AE.game.F[3]; AE.game.place(3, 4, -2); AE.game.shell(4, -2, { T: 0.4, dmg: 400, r: 1.5 }); });
+  ok('A shell landing on you puts you down', await waitFor(tv, () => AE.game.F[3].down, null, 5000));
+  ok('...and your phone says a friend has to stand next to you', await waitFor(phones[3], () => /DOWN/.test(document.getElementById('pmsg').textContent), null, 5000));
+  await tv$(() => { const f = AE.game.F[3]; AE.game.place(2, f.x + 0.9, f.z); });
+  ok('The medic next to a downed friend gets them back up fast', await waitFor(tv, () => !AE.game.F[3].down && AE.game.F[2].revives > 0, null, 6000));
+  await tv$(() => { for (const nst of AE.game.NESTS) if (nst.stage === 1) { nst.hp = 1; AE.game.shell(nst.x, nst.z - 0.6, { own: 'p', T: 0.3, r: 1.6, dmg: 20 }); } });
+  ok('Silencing both machine guns takes the first trench, and the next scene rolls', await waitFor(tv, () => AE.game.stage === 2 && AE.game.phase === 'cine' && AE.game.cineName === 's2', null, 10000), JSON.stringify(await tv$(() => [AE.game.stage, AE.game.phase, AE.game.NESTS.map(n => n.hp)])));
+  await waitFor(phones[0], () => /SKIP/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000); await skipScene(80);
+  ok('Push 2: THE CROSSROADS', await waitFor(tv, () => AE.game.phase === 'play' && AE.game.stage === 2, null, 15000));
+  await tv.screenshot({ path: 'tests/out/tv-trench.png' });
+  ok('TRENCH draws in under 200 draw calls', (await draws()) < 200, await draws());
+  await tv$(() => { const G = AE.game; G.clear(); G.cap = 0.9; for (let i = 0; i < 3; i++) G.place(i, G.CAP.x + (i - 1) * 0.8, G.CAP.z + 0.5); });
+  ok('Standing on the flag takes the crossroads, and push 3 starts with OLD THUNDER', await waitFor(tv, () => AE.game.stage === 3 && AE.game.phase === 'cine', null, 15000), JSON.stringify(await tv$(() => [AE.game.cap, AE.game.stage, AE.game.phase])));
+  await waitFor(phones[0], () => /SKIP/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000); await skipScene(90);
+  await waitFor(tv, () => AE.game.phase === 'play' && AE.game.stage === 3, null, 15000);
+  await tv$(() => { const G = AE.game; G.clear(); G.CH.forEach((c, i) => { c.p = 0.97; G.place(i, c.x, c.z); }); });
+  ok('Three charges on the gun: GET CLEAR!', await waitFor(tv, () => AE.game.fuse > 0, null, 8000));
+  await tv$(() => { const G = AE.game; G.clear(); G.F.forEach((f, i) => G.place(i, (i - 3) * 1.2, -84)); });
+  ok('It blows: the ending scene, then the drinks card', await waitFor(tv, () => AE.game && AE.game.cineName === 'end', null, 12000) && await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The hero hands out 3; going down costs a sip', r.filter(x => x[1] === 3 && x[2]).length === 1 && r[3][0] >= 1, JSON.stringify(r)); }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
