@@ -354,7 +354,8 @@ try {
     await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 60, ay, { steps: 4 });
     ok('The stick runs them across the floor', await waitFor(tv, x0 => AE.game.F[1].x > x0 + 1 || AE.game.phase !== 'play', x0, 8000)); await phones[1].mouse.up(); }
   await tv$(() => { const g = AE.game, f = g.F[2]; f.x = 5.5; f.z = 0.3; f.y = 0; f.kx = 0; g.F[3].x = 5.0; g.F[3].z = 0.3; g.F[3].y = 0; g.F[3].vx = 14; g.F[3].shoveCd = 0; });
-  ok('Running into someone shoves them', await waitFor(tv, () => AE.game.F[2].kx > 1 || AE.game.F[2].x > 6.2 || AE.game.phase !== 'play', null, 6000));
+  // keep the runner's speed up until it lands: one long frame on a busy machine would otherwise snap it back to the idle stick
+  ok('Running into someone shoves them', await waitFor(tv, () => { const g = AE.game; if (g.F[2].kx > 1 || g.F[2].x > 6.2 || g.phase !== 'play') return true; if (g.F[3].x < g.F[2].x) g.F[3].vx = 14; return false; }, null, 6000));
   await tv.screenshot({ path: 'tests/out/tv-queso.png' });
   ok('THE FLOOR IS QUESO draws in under 200 draw calls', (await draws()) < 200, await draws());
   ok('The cheese rises and turns someone into a bubble, with a POP button', await waitFor(tv, () => AE.state !== 'game' || AE.game.F.some(f => f.in), null, 60000) && await (async () => { const i = await tv$(() => AE.state === 'game' ? AE.game.F.findIndex(f => f.in) : -1); return i < 0 || await waitFor(phones[i], () => /POP/.test(document.getElementById('scr').textContent), null, 5000); })());
