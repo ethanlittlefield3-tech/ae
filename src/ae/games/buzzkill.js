@@ -27,7 +27,7 @@ const SECS = [
   { id: 'market', name: 'THE NIGHT MARKET', z0: -322, z1: -384, w: 7 },
   { id: 'bus', name: 'THE BUS STOP', z0: -384, z1: -412, w: 10 },
 ];
-const FIN = -398, LEN = -FIN, CH = 40;
+const FIN = -398, LEN = -FIN, CH = 60;
 // runner: jog, sprint, turn. drone: cruise, boost, turn, climb
 const RUN = 6.8, SPRINT = 10.6, BACK = 4, TURN = 2.7, R_RAD = 0.4;
 const CRUISE = 16, BOOSTV = 27, YAW = 2.35, CLIMB = 0.95, D_RAD = 0.42, HIT = 1.35, BLAST = 2.8, CHAIN = 1.8, CEIL = 44;
@@ -61,7 +61,7 @@ export default {
     const own = [], keep = o => { own.push(o); return o; };
     const G = { results: [], headline: '', done: false };
     const scene = keep(new THREE.Scene()), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10); // what the shell draws: nothing. Our views draw after it
-    const world = new THREE.Scene(); const FOG = 0x5e4466; world.background = new THREE.Color(FOG); world.fog = new THREE.Fog(FOG, 34, 150);
+    const world = new THREE.Scene(); const FOG = 0x5e4466; world.background = new THREE.Color(FOG); world.fog = new THREE.Fog(FOG, 30, 128);
     world.add(new THREE.HemisphereLight(0xffe0c8, 0x4a4060, 2.3));
     const sun = new THREE.DirectionalLight(0xffb070, 2.2); sun.position.set(-30, 26, -60); world.add(sun, sun.target);
     const flash = new THREE.PointLight(0xffa040, 0, 18, 1.6); world.add(flash);
@@ -263,6 +263,17 @@ export default {
     const TRAF = [], NT = 10, trafIM = new THREE.InstancedMesh(carGeo, townM, NT); trafIM.frustumCulled = false; world.add(trafIM);
     for (let i = 0; i < NT; i++) { const lane = i % 4, dir = lane < 2 ? 1 : -1; TRAF.push({ x: -70 + Math.random() * 140, z: [-284.5, -288, -294, -297.5][lane], dir, v: 15 + Math.random() * 8 }); trafIM.setColorAt(i, col.set(pickOf(CARS, r))); }
     function stepTraffic(dt) { TRAF.forEach((c, i) => { c.x += c.dir * c.v * dt; if (c.x > 70) c.x = -70; if (c.x < -70) c.x = 70; _m.makeRotationY(c.dir > 0 ? 0 : PI).setPosition(c.x, 7.6, c.z); trafIM.setMatrixAt(i, _m); }); trafIM.instanceMatrix.needsUpdate = true; }
+    // the crowd: partygoers on the block party's sidewalks and shoppers behind the market stalls. One instanced mesh, looks only
+    const folkGeo = (() => { const parts = []; const add = (g, c, p) => { paint(g, c, 0); g.translate(...p); parts.push(g); };
+      add(new THREE.CapsuleGeometry(0.27, 0.6, 3, 8), '#ffffff', [0, 0.75, 0]); add(new THREE.SphereGeometry(0.22, 10, 8), '#ffe2c8', [0, 1.5, 0]); add(new THREE.BoxGeometry(0.12, 0.5, 0.12), '#ffffff', [0.3, 1.25, 0]);
+      const g = mergeGeometries(parts, false); parts.forEach(x => x.dispose()); return keep(g); })();
+    const FOLK = [[], []];
+    for (let k = 0; k < 200 && FOLK[0].length < 14; k++) { const x = (r() < 0.5 ? -1 : 1) * (2.6 + r() * 3.6), z = -2 - r() * 16; if (FOLK[0].some(f => Math.hypot(f.x - x, f.z - z) < 1.4)) continue; FOLK[0].push({ x, z, dance: 1 }); solid(x - 0.3, x + 0.3, 0, 1.75, z - 0.3, z + 0.3); }
+    for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) FOLK[1].push({ x: sd * 6.85, z: -328 - i * 11 - r() * 4, dance: 0 });
+    const folkIMs = FOLK.map(list => { const im = new THREE.InstancedMesh(folkGeo, townM, list.length); world.add(im);
+      list.forEach((f, i) => { f.ph = r() * 10; f.h = Math.atan2(-f.x, 0) + (r() - 0.5); im.setColorAt(i, col.set(pickOf(['#ff6a2b', '#ffd23a', '#57d26b', '#3aa8ff', '#b07cff', '#ff6fb5', '#edf3ea'], r))); }); return im; });
+    function stepFolk() { FOLK.forEach((list, g) => { const im = folkIMs[g]; list.forEach((f, i) => { const k = f.dance ? Math.abs(Math.sin(T * 7 + f.ph)) * 0.18 : 0;
+      _e.set(0, f.h + (f.dance ? Math.sin(T * 3.5 + f.ph) * 0.5 : Math.sin(T * 0.7 + f.ph) * 0.3), f.dance ? Math.sin(T * 7 + f.ph) * 0.12 : 0); _q.setFromEuler(_e); _m.compose(_p.set(f.x, k, f.z), _q, _s.set(1, 1, 1)); im.setMatrixAt(i, _m); }); im.instanceMatrix.needsUpdate = true; }); }
     const carAt = (x, y, z) => y > 7.4 && y < 9.6 && z < -282 && z > -300 && TRAF.some(c => Math.abs(c.x - x) < 2.4 && Math.abs(c.z - z) < 1.3);
     const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
     function boomFx(x, y, z, big = 1, hue = '#ffb040') {
@@ -287,7 +298,7 @@ export default {
     const order = shuffle(players, R0);
     let cdLast = 0, stretch = false, beatT = 0, round = -1, phase = 'intro', pt = 0, T = 0, tR = 0, R = null, D = [], views = [], lay = null, W = innerWidth, H = innerHeight, sayT = 0, buzzT = 0, uiT = 0;
     // the runner's own hands and bat: only the runner's camera sees them (layer 2)
-    const runCam = new THREE.PerspectiveCamera(78, 1, 0.06, 160); runCam.rotation.order = 'YXZ'; runCam.layers.enable(2); world.add(runCam);
+    const runCam = new THREE.PerspectiveCamera(78, 1, 0.06, 132); runCam.rotation.order = 'YXZ'; runCam.layers.enable(2); world.add(runCam);
     const vmM = keep(new THREE.MeshLambertMaterial({ vertexColors: true }));
     const bat = new THREE.Group(); runCam.add(bat); bat.position.set(0.42, -0.42, -0.7);
     let batMesh = null;
@@ -306,11 +317,11 @@ export default {
       return { seat, ch, x: 0, z: 0, h: 0, vx: 0, vz: 0, kx: 0, kz: 0, spd: 0, hearts: 3, maxH: 3, stam: 1, grace: 0, stun: 0, swatT: 0, swatCd: 0, out: false, bob: 0, shake: 0, sec: '', far: 0, botT: 0, botX: 0 };
     }
     function newDrone(seat, i) { return { seat, i, ai: !seat, x: 0, y: 14, z: 14, h: 0, p: 0, roll: 0, hr: 0, spd: CRUISE, boost: 1, alive: true, dead: 0, cause: '', kill: 0, botK: 0.7 + Math.random() * 0.5, botW: Math.random() * 10, lastPress: false }; }
-    function launch(d, first = false) {
+    function launch(d, first = false, only = false) { // only: move it to where it will relaunch, still down (its pilot watches from there through the static)
       const ahead = R ? R.z : 0;
-      d.x = (d.i % 2 ? 1 : -1) * (1.5 + (d.i >> 1) * 2.2); d.y = first ? 15 + (d.i % 3) * 1.6 : 17 + Math.random() * 4; d.z = first ? 16 + (d.i % 3) * 1.5 : Math.min(ahead + 46 + Math.random() * 10, 18);
+      d.x = (d.i % 2 ? 1 : -1) * (2 + (d.i >> 1) * 3.6); d.y = first ? 15 + (d.i % 3) * 1.6 : 17 + Math.random() * 4; d.z = first ? 16 + (d.i % 3) * 1.5 : Math.min(ahead + 46 + Math.random() * 10, 18);
       if (!first && R) { d.x = clamp(R.x + (Math.random() - 0.5) * 14, -30, 30); }
-      d.h = R ? Math.atan2(-((R ? R.x : 0) - d.x), -((R ? R.z : 0) - d.z)) : 0; d.p = first ? -0.25 : -0.3; d.roll = 0; d.hr = 0; d.spd = CRUISE; d.alive = true; d.dead = 0; d.boost = 1; d.got = 0;
+      d.h = R ? Math.atan2(-((R ? R.x : 0) - d.x), -((R ? R.z : 0) - d.z)) : 0; d.p = first ? -0.25 : -0.3; d.roll = 0; d.hr = 0; d.spd = CRUISE; if (only) return; d.alive = true; d.dead = 0; d.boost = 1; d.got = 0;
       if (d.seat) { ctx.vibrate(d.seat, 40); }
     }
 
@@ -335,7 +346,7 @@ export default {
     function buildViews() {
       const vs = [R, ...D.filter(d => d.seat)]; lay = layoutFor(vs.length);
       el.panels.innerHTML = ''; views = vs.map((who, i) => {
-        const isR = who === R, cam = isR ? runCam : new THREE.PerspectiveCamera(92, 1, 0.1, 160);
+        const isR = who === R, cam = isR ? runCam : new THREE.PerspectiveCamera(92, 1, 0.1, 132);
         if (!isR) { cam.rotation.order = 'YXZ'; cam.layers.enable(1); }
         const p = document.createElement('div'); p.className = 'bz-p ' + (isR ? 'run' : 'drone'); p.style.setProperty('--pc', ctx.color(who.seat));
         p.innerHTML = isR
@@ -350,6 +361,7 @@ export default {
       if (!lay) return;
       views.forEach((v, i) => { const [x, y, w, h] = lay.v[i]; v.rect = [x * W, y * H, w * W, h * H]; v.cam.aspect = (w * W) / (h * H); v.cam.updateProjectionMatrix();
         Object.assign(v.p.style, { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' }); v.p.classList.toggle('small', w * h < 0.15); });
+      { const [x, y, w, h] = lay.v[0]; el.big.style.left = (x + w / 2) * 100 + '%'; el.big.style.top = (y + h * 0.42) * 100 + '%'; el.big.style.fontSize = `clamp(26px, ${(6 * Math.max(0.55, w)).toFixed(2)}vw, 110px)`; }
       el.map.style.display = lay.map ? '' : 'none';
       if (lay.map) { const [x, y, w, h] = lay.map; Object.assign(el.map.style, { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' }); el.map.width = Math.max(64, Math.round(w * W)); el.map.height = Math.max(32, Math.round(h * H)); mapBg = null; }
     }
@@ -391,9 +403,10 @@ export default {
     function endRound(how, by = null) {
       if (phase !== 'run') return; phase = 'end'; pt = ctx.test ? 2 : 4.5; const sR = score.get(R.seat);
       R.out = how !== 'esc'; sR.ran = how;
-      if (how === 'esc') { sR.pts += 5 + R.hearts; big('ESCAPED!', `${R.seat.name} made the bus`, 4); say(pickOf(SAY.esc(R.seat.name)), true); snd('bz-bus', 'ding', 0.8); ctx.vibrate(R.seat, 400); R.ch.st.move = 'cheer'; }
-      else if (how === 'late') { big('MISSED THE BUS', `${R.seat.name} is walking home`, 4); say(pickOf(SAY.late(R.seat.name)), true); snd('bz-boom', 'buzz', 0.5); R.ch.st.move = 'sulk'; }
-      else { big('BLOWN UP', `${by && by.seat ? by.seat.name : 'The drones'} finished ${R.seat.name}`, 4); R.ch.st.move = 'tumble'; }
+      const sum = [...D.filter(d => d.rh && d.seat).sort((a, b) => b.rh - a.rh).map(d => `${d.seat.name} ${d.rh} HIT${d.rh > 1 ? 'S' : ''}`), R.swats ? `${R.swats} SWATTED` : ''].filter(Boolean).slice(0, 4).join(' · ');
+      if (how === 'esc') { sR.pts += 5 + R.hearts; big('ESCAPED!', sum || `${R.seat.name} made the bus`, 4); say(pickOf(SAY.esc(R.seat.name)), true); snd('bz-bus', 'ding', 0.8); ctx.vibrate(R.seat, 400); R.ch.st.move = 'cheer'; }
+      else if (how === 'late') { big('MISSED THE BUS', sum || `${R.seat.name} is walking home`, 4); say(pickOf(SAY.late(R.seat.name)), true); snd('bz-boom', 'buzz', 0.5); R.ch.st.move = 'sulk'; }
+      else { big('BLOWN UP', `${by && by.seat ? by.seat.name : 'The drones'} finished ${R.seat.name}${sum ? ' · ' + sum : ''}`, 4); R.ch.st.move = 'tumble'; }
       for (const s of players) ctx.screen(s, { kind: 'wait', title: how === 'esc' ? `${R.seat.name} made the bus` : how === 'late' ? `${R.seat.name} missed the bus` : `${R.seat.name} got blown up`, body: round + 1 < ROUNDS ? 'Next runner in a moment…' : 'That was the last round.' });
     }
     function finish() {
@@ -415,15 +428,16 @@ export default {
       R.hearts--; R.grace = 2.0; R.stun = 0.45; R.shake = 1; const dx = R.x - x, dz = R.z - z, d = Math.hypot(dx, dz) || 1; R.kx = dx / d * 9; R.kz = dz / d * 9;
       const v = views[0]; if (v) { v.q.hurt.classList.remove('on'); void v.q.hurt.offsetWidth; v.q.hurt.classList.add('on'); }
       ctx.vibrate(R.seat, 350); snd('bz-big', 'thud', 0.8);
-      if (by) by.got = (by.got || 0) + 1;
+      if (by) { by.got = (by.got || 0) + 1; by.rh = (by.rh || 0) + 1; }
       if (by && by.seat) { const s = score.get(by.seat); s.pts++; s.hits++; }
       if (R.hearts <= 0) { if (by && by.seat) { const s = score.get(by.seat); s.pts += 2; s.kills++; } say(pickOf(by && by.seat ? SAY.kill(by.seat.name, R.seat.name) : [`${R.seat.name} IS CONFETTI`]), true); endRound('boom', by); boomFx(R.x, 1, R.z, 2.2, '#ff7a30'); }
       else say(pickOf(by && by.seat ? SAY.hit(by.seat.name, R.seat.name) : [`${R.seat.name} GOT HIT`]));
       return true;
     }
+    function stage(d) { d.dead0 = d.dead; d.stageT = 0.6; d.staged = false; } // a moment of the crash, then the static shows the relaunch spot
     function crash(d, why, by = null) {
       if (!d.alive) return; d.alive = false; d.dead = 1.6 + D.length * 0.15; d.cause = why;
-      if (why === 'swat') { sparks(d.x, d.y, d.z); boomFx(d.x, d.y, d.z, 0.5, '#9ad0ff'); snd('bz-swat', 'click', 1); if (d.seat) { score.get(d.seat).swatted++; ctx.vibrate(d.seat, 250); } score.get(R.seat).pts++; say(pickOf(SAY.swat(R.seat.name, d.seat ? d.seat.name : 'A DRONE'))); return; }
+      if (why === 'swat') { sparks(d.x, d.y, d.z); boomFx(d.x, d.y, d.z, 0.5, '#9ad0ff'); snd('bz-swat', 'click', 1); if (d.seat) { score.get(d.seat).swatted++; ctx.vibrate(d.seat, 250); } score.get(R.seat).pts++; R.swats = (R.swats || 0) + 1; say(pickOf(SAY.swat(R.seat.name, d.seat ? d.seat.name : 'A DRONE'))); stage(d); return; }
       boomFx(d.x, d.y, d.z, 1, d.seat ? ctx.color(d.seat) : '#ffb040'); snd(Math.random() < 0.5 ? 'bz-boom' : 'bz-boom2', 'thud', 0.75, 0.9 + Math.random() * 0.25);
       if (d.seat) ctx.vibrate(d.seat, 200);
       if (why === 'wall' && d.seat && Math.random() < 0.5) say(pickOf(SAY.crash(d.seat.name)));
@@ -433,6 +447,7 @@ export default {
       // the blast: the runner, and drones close by
       if (R && !R.out && Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z) < BLAST) hurt(d, d.x, d.z);
       if (why === 'boom') for (const o of D) if (o !== d && o.alive && Math.hypot(o.x - d.x, o.y - d.y, o.z - d.z) < CHAIN) crash(o, 'chain', d);
+      stage(d);
     }
 
     // bots: the runner follows the street, weaves, sprints when buzzed and swats what is in its face
@@ -490,7 +505,8 @@ export default {
       return sprinting;
     }
     function stepDrone(d, dt) {
-      if (!d.alive) { d.dead -= dt; if (d.dead <= 0 && phase === 'run') launch(d); return; }
+      if (!d.alive) { d.dead -= dt; if (!d.staged && (d.stageT -= dt) <= 0) { launch(d, false, true); d.staged = true; } if (R && d.staged) { const wh = Math.atan2(-(R.x - d.x), -(R.z - d.z)), wp = Math.atan2(1.2 - d.y, Math.hypot(R.x - d.x, R.z - d.z)); d.h += wrap(wh - d.h) * Math.min(1, dt * 3); d.p += (wp - d.p) * Math.min(1, dt * 3); }
+        if (d.dead <= 0 && phase === 'run') { if (!d.staged) launch(d, false, true); d.alive = true; d.dead = 0; d.boost = 1; d.got = 0; d.staged = false; d.spd = CRUISE; if (d.seat) ctx.vibrate(d.seat, 40); } return; }
       const armed = phase === 'run' && tR > HEAD;
       let sx = 0, sy = 0, boost = false, boom = false;
       if (phase === 'run' || phase === 'intro') { if (d.ai || d.seat.bot) { if (armed) { const b = droneBot(d); sx = b.x; sy = b.y; boost = b.a; boom = b.b; } } else { const k = ctx.ctl(d.seat); sx = k.x; sy = k.y; boost = k.down(0); boom = k.pressed(1) || (k.down(1) && !d.lastPress); d.lastPress = k.down(1); } }
@@ -558,12 +574,12 @@ export default {
             a.style.setProperty('--pc', o.d.seat ? ctx.color(o.d.seat) : '#ccc'); a.style.opacity = (0.35 + (30 - o.dist) / 30 * 0.65).toFixed(2); a.classList.toggle('hot', o.dist < 9); a.classList.toggle('up', !!up); a.style.display = '';
           }
           for (; k < v.warn.length; k++) v.warn[k].style.display = 'none';
-          set(v, 'msg', phase === 'intro' ? 'GET READY' : phase === 'run' && tR < HEAD ? `RUN! DRONES ARM IN ${Math.ceil(HEAD - tR)}` : '');
+          set(v, 'msg', phase === 'intro' ? '' : phase === 'run' && tR < HEAD ? `RUN! DRONES ARM IN ${Math.ceil(HEAD - tR)}` : '');
           v.p.classList.toggle('danger', live.some(o => o.dist < 9)); v.p.classList.toggle('sprint', sprinting); v.p.classList.toggle('last', R.hearts === 1 && phase === 'run');
         } else {
           const d = who, dist = Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z);
           v.p.classList.toggle('dead', !d.alive); v.p.classList.toggle('boost', d.alive && d.spd > CRUISE + 4);
-          if (!d.alive) { set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.got && (d.cause === 'hit' || d.cause === 'boom') ? 'TARGET HIT' : d.cause === 'hit' || d.cause === 'boom' ? 'BOOM' : d.cause === 'chain' ? 'FRIENDLY FIRE' : d.cause === 'car' ? 'ROADKILL' : 'NO SIGNAL'}</b><small>RELAUNCH ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
+          if (!d.alive) { v.q.static.style.opacity = d.staged ? (0.62 + 0.38 * clamp(d.dead / (d.dead0 || 1), 0, 1)).toFixed(2) : '1'; set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.got && (d.cause === 'hit' || d.cause === 'boom') ? 'TARGET HIT' : d.cause === 'hit' || d.cause === 'boom' ? 'BOOM' : d.cause === 'chain' ? 'FRIENDLY FIRE' : d.cause === 'car' ? 'ROADKILL' : 'NO SIGNAL'}</b><small>RELAUNCH ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
           set(v, 'tr', `${Math.round(d.boost * 100)}% <small>BATT</small>`, 'innerHTML');
           set(v, 'bl', `ALT ${Math.max(0, d.y).toFixed(0)}m · ${Math.round(d.spd * 3.6)} km/h`);
           v.q.batt.firstChild.style.transform = `scaleX(${d.boost.toFixed(3)})`;
@@ -599,7 +615,7 @@ export default {
       if (phase === 'run') { tR += dt; if (tR >= LIMIT) endRound('late'); }
       const sprinting = stepRunner(dt);
       for (const d of D) stepDrone(d, dt);
-      stepFx(dt); buzz(dt); stepTraffic(dt);
+      stepFx(dt); buzz(dt); stepTraffic(dt); stepFolk();
       D.forEach((d, i) => { if (!d.alive) { glowIM.setMatrixAt(i, ZERO); return; } const s = 0.8 + Math.sin(T * 12 + i) * 0.12; _m.makeScale(s, s, s).setPosition(d.x, d.y, d.z); glowIM.setMatrixAt(i, _m); }); glowIM.instanceMatrix.needsUpdate = true;
       if (phase === 'run' && !stretch && R.z < FIN + 55) { stretch = true; say('LAST STRETCH: THE BUS IS RIGHT THERE', true); for (let k = 0; k < 2; k++) ctx.tone({ type: 'square', f0: 330, f1: 330, dur: 0.28, vol: 0.08, at: k * 0.36 }); }
       if (phase === 'run' && R.hearts === 1 && (beatT -= dt) <= 0) { beatT = 0.75; ctx.tone({ type: 'sine', f0: 70, f1: 45, dur: 0.12, vol: 0.25 }); ctx.tone({ type: 'sine', f0: 65, f1: 42, dur: 0.12, vol: 0.18, at: 0.17 }); }
@@ -626,6 +642,7 @@ export default {
       arm() { if (phase === 'run') tR = Math.max(tR, HEAD + 0.01); },
       grace(v) { R.grace = v; }, inBox, secAt,
     }));
+    stepFolk(); folkIMs.forEach(im => im.computeBoundingSphere());
     startRound();
     return G;
   },

@@ -1146,3 +1146,4 @@ body:has(.hud-buzzkill) #ae-kb { top: auto; bottom: 1vh; right: 1vw; left: auto;
 .hud-trench .squad div { transition: transform .12s, background .12s; }
 .hud-trench .squad div.low i b { background: #c0482c; animation: tr-low .6s steps(2) infinite; }
 @keyframes tr-low { 50% { opacity: .45; } }
+.hud-buzzkill .bz-p.dead .msg { display: none; }
