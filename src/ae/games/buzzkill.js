@@ -574,7 +574,7 @@ export default {
             a.style.setProperty('--pc', o.d.seat ? ctx.color(o.d.seat) : '#ccc'); a.style.opacity = (0.35 + (30 - o.dist) / 30 * 0.65).toFixed(2); a.classList.toggle('hot', o.dist < 9); a.classList.toggle('up', !!up); a.style.display = '';
           }
           for (; k < v.warn.length; k++) v.warn[k].style.display = 'none';
-          set(v, 'msg', phase === 'intro' ? 'GET READY' : phase === 'run' && tR < HEAD ? `RUN! DRONES ARM IN ${Math.ceil(HEAD - tR)}` : '');
+          set(v, 'msg', phase === 'intro' ? '' : phase === 'run' && tR < HEAD ? `RUN! DRONES ARM IN ${Math.ceil(HEAD - tR)}` : '');
           v.p.classList.toggle('danger', live.some(o => o.dist < 9)); v.p.classList.toggle('sprint', sprinting); v.p.classList.toggle('last', R.hearts === 1 && phase === 'run');
         } else {
           const d = who, dist = Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z);
