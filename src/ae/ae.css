@@ -602,3 +602,7 @@ body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
 .hud-trench .warn { position: absolute; inset: 0; box-shadow: inset 0 0 9vw #ff2a1a66; opacity: 0; transition: opacity .15s; }
 .hud-trench .warn.on { opacity: 1; animation: alarm .35s infinite; }
 .hud-trench .ae-banner { color: var(--tk); text-shadow: 4px 4px 0 #000; }
+.hud-trench .squad div.hit { background: linear-gradient(170deg, #f1c9a8, #c9876a); transform: translateY(-3px) rotate(-1deg); }
+.hud-trench .squad div { transition: transform .12s, background .12s; }
+.hud-trench .squad div.low i b { background: #c0482c; animation: tr-low .6s steps(2) infinite; }
+@keyframes tr-low { 50% { opacity: .45; } }
