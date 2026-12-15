@@ -438,12 +438,18 @@ export default {
         const up = beam && beam.cow === c && beam.st !== 'reveal';
         if (up) { if (c.F && c.F.role === 'cow' && beam.st === 'lift') { const fl = c.F; if (fl.seat.bot) { if (rnd() < dt * 1.6) fl.mash++; } else if (ctx.ctl(fl.seat).pressed(0)) { fl.mash++; ctx.vibrate(fl.seat, 25); } } continue; }
         if (!c.F) { if (phase === 'over') { c.wantV = 0; c.wantG = 1; } else cowAI(c, dt, false); }
+        if (!c.F && c.wantV > 0 && c.spook <= 0) { // a real cow does not walk into another cow: it stops and grazes instead
+          const fx = Math.sin(c.wantH), fz = Math.cos(c.wantH);
+          for (const o of cows) { if (o === c || o.gone || o.y > 0) continue; const dx = o.x - c.x, dz = o.z - c.z, ahead = dx * fx + dz * fz; if (ahead > 0 && ahead < 1.9 && Math.abs(dx * fz - dz * fx) < 0.9) { c.wantV = 0; if (c.mode === 'walk') { c.mode = 'graze'; c.aiT = 1.5 + rnd() * 3; } break; } }
+        }
         else if (phase === 'over') { c.wantV = 0; }
         moveCow(c, dt);
         if (phase === 'hunt' && c.v > 1.6 && (c.pingT = (c.pingT || 0) - dt) <= 0) { c.pingT = 0.8; ping(c); }
       }
-      // cows push each other apart
-      for (let i = 0; i < cows.length; i++) { const a = cows[i]; if (a.gone || a.y > 0) continue; for (let j = i + 1; j < cows.length; j++) { const b = cows[j]; if (b.gone || b.y > 0) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 1.4 && d > 1e-4) { const p = Math.min(0.05, (1.4 - d) / 2); a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p; } } }
+      // cows push each other apart: each cow is two circles (front half, back half), since a cow is long
+      for (const c of cows) { const fx = Math.sin(c.h) * 0.5, fz = Math.cos(c.h) * 0.5; c.px0 = c.x + fx; c.pz0 = c.z + fz; c.px1 = c.x - fx; c.pz1 = c.z - fz; }
+      for (let i = 0; i < cows.length; i++) { const a = cows[i]; if (a.gone || a.y > 0) continue; for (let j = i + 1; j < cows.length; j++) { const b = cows[j]; if (b.gone || b.y > 0 || Math.abs(b.x - a.x) > 2.2 || Math.abs(b.z - a.z) > 2.2) continue;
+        for (let u = 0; u < 2; u++) for (let w = 0; w < 2; w++) { const dx = (w ? b.px1 : b.px0) - (u ? a.px1 : a.px0), dz = (w ? b.pz1 : b.pz0) - (u ? a.pz1 : a.pz0), d = Math.hypot(dx, dz); if (d < 0.86 && d > 1e-4) { const p = Math.min(0.04, (0.86 - d) / 2); a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p; } } } }
       for (const c of cows) drawCow(c, T0); drawPings(dt);
       for (const k in PARTS) PARTS[k].m.instanceMatrix.needsUpdate = true; shadows.instanceMatrix.needsUpdate = true;
       // phones: where your cow is, once a second (and only when it changes)
