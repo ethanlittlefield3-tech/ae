@@ -97,7 +97,8 @@ export default {
     const R = rng(ctx.opt('seed', (Math.random() * 1e9) | 0)), HARD = ctx.opt('trenchhard', 1), CINE = ctx.opt('trenchcine', 1) > 0;
     const scene = new THREE.Scene(), FOG = 0x1d1a14; scene.background = new THREE.Color(FOG); scene.fog = new THREE.Fog(FOG, 30, 62);
     const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.3, 120);
-    scene.add(new THREE.HemisphereLight(0xc8c0b0, 0x2a2218, 1.15));
+    const hemi = new THREE.HemisphereLight(0xc8c0b0, 0x2a2218, 1.15); scene.add(hemi);
+    const flareL = new THREE.PointLight(0xffe6b0, 0, 34, 1); scene.add(flareL); // star shells light the field (no shadow)
     const sun = new THREE.DirectionalLight(0xffd9a8, 1.55); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
     Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 70 }); sun.shadow.bias = -0.0008; scene.add(sun, sun.target);
     const own = [], keep = o => { own.push(o); return o; };
@@ -191,6 +192,9 @@ export default {
     const inst = (geo, mat, max, opts = {}) => { const m = new THREE.InstancedMesh(keep(geo), keep(mat), max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.castShadow = !!opts.sh; if (opts.order) m.renderOrder = opts.order; m.setColorAt(0, col.set(0xffffff)); scene.add(m); return m; };
     const MAXP = 300, puffM = inst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, opacity: 0.85 }), MAXP, { order: 3 });
     const glowM = inst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 200, { order: 4 });
+    const footM = inst(new THREE.RingGeometry(0.46, 0.6, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, fog: false }), 8, { order: 1 });
+    const aimM = inst(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-0.2, 0), new THREE.Vector2(0, 0.3), new THREE.Vector2(0.2, 0), new THREE.Vector2(0, 0.1)])).rotateX(-PI / 2).rotateY(PI), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, fog: false, side: THREE.DoubleSide }), 8, { order: 1 });
+    const flareM = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: soft, color: 0xfff0c8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))); flareM.renderOrder = 5; flareM.visible = false; scene.add(flareM);
     const tracerM = inst(new THREE.BoxGeometry(0.07, 0.07, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), 420, { order: 2 });
     const nadeM = inst(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), 40);
     const ringM = inst(new THREE.RingGeometry(0.9, 1, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 40, { order: 1 });
@@ -201,7 +205,7 @@ export default {
       for (let i = 0; i < k; i++) {
         if (P_.length >= MAXP + 160) P_.shift();
         const a = Math.random() * PI * 2, s = Math.random();
-        const p = kind === 'dust' ? { c: 0x6a5a44, add: false, L: 0.9 + s * 0.6, s0: 0.5, s1: 1.6 + s, v: 1.6, vy: 2.2 } : kind === 'smoke' ? { c: 0x2a2724, add: false, L: 2.2 + s * 1.5, s0: 1.0, s1: 3.6 + s * 1.4, v: 0.6, vy: 1.3 } : kind === 'fire' ? { c: 0xff7a2a, add: true, L: 0.45 + s * 0.3, s0: 0.9, s1: 0.2, v: 0.4, vy: 1.6 } : kind === 'flash' ? { c: 0xffc56a, add: true, L: 0.22, s0: (o.r || 2) * 1.5, s1: (o.r || 2) * 2.4, v: 0, vy: 0 } : kind === 'muzzle' ? { c: 0xffd27a, add: true, L: 0.06, s0: 0.55, s1: 0.3, v: 0, vy: 0 } : kind === 'heal' ? { c: 0x6dff9a, add: true, L: 0.7, s0: 0.3, s1: 0.05, v: 0.2, vy: 1.4 } : kind === 'green' ? { c: 0x5dff8a, add: false, L: 2.4, s0: 0.6, s1: 2.6, v: 0.3, vy: 0.9 } : { c: 0xd8d2c0, add: false, L: 0.5, s0: 0.25, s1: 0.8, v: 1, vy: 0.6 };
+        const p = kind === 'dust' ? { c: 0x6a5a44, add: false, L: 0.9 + s * 0.6, s0: 0.5, s1: 1.6 + s, v: 1.6, vy: 2.2 } : kind === 'smoke' ? { c: 0x2a2724, add: false, L: 2.2 + s * 1.5, s0: 1.0, s1: 3.6 + s * 1.4, v: 0.6, vy: 1.3 } : kind === 'fire' ? { c: 0xff7a2a, add: true, L: 0.45 + s * 0.3, s0: 0.9, s1: 0.2, v: 0.4, vy: 1.6 } : kind === 'flash' ? { c: 0xffc56a, add: true, L: 0.22, s0: (o.r || 2) * 1.5, s1: (o.r || 2) * 2.4, v: 0, vy: 0 } : kind === 'muzzle' ? { c: 0xffd27a, add: true, L: 0.06, s0: 0.55, s1: 0.3, v: 0, vy: 0 } : kind === 'heal' ? { c: 0x6dff9a, add: true, L: 0.7, s0: 0.3, s1: 0.05, v: 0.2, vy: 1.4 } : kind === 'green' ? { c: 0x5dff8a, add: false, L: 2.4, s0: 0.6, s1: 2.6, v: 0.3, vy: 0.9 } : kind === 'hit' ? { c: 0x4a3c2c, add: false, L: 0.4, s0: 0.3, s1: 0.9, v: 1.4, vy: 1.2 } : kind === 'spark2' ? { c: 0xffd890, add: true, L: 0.12, s0: 0.35, s1: 0.1, v: 2, vy: 1 } : { c: 0xd8d2c0, add: false, L: 0.5, s0: 0.25, s1: 0.8, v: 1, vy: 0.6 };
         const sp = p.v * (0.4 + Math.random()) * (o.sp || 1);
         P_.push({ x: x + (o.jx || 0) * (Math.random() - 0.5), y, z: z + (o.jx || 0) * (Math.random() - 0.5), vx: Math.cos(a) * sp, vy: p.vy * (0.5 + Math.random() * 0.8), vz: Math.sin(a) * sp, t: 0, ...p, c: o.c || p.c });
       }
@@ -239,8 +243,8 @@ export default {
       Object.assign(e, { on: true, k, t, hp: t.hp * (o.hpK || 1), x, z, vx: 0, vz: 0, kx: 0, kz: 0, face: o.face ?? 0, st: o.st || 'push', ax: o.ax ?? x, az: o.az ?? z, goal: o.goal || null, cd: t.cd ? lerp(t.cd[0], t.cd[1], Math.random()) * 0.6 : 0, burst: 0, fall: 0, side: 0, stuck: 0, ph: Math.random() * 6, sk: SKINS[(Math.random() * SKINS.length) | 0], tg: null }); live++;
       return e;
     }
-    function killE(e, by) { if (e.fall) return; e.fall = 0.001; e.hp = 0; if (by) { by.kills++; by.score += e.t.pts; } if (Math.random() < 0.5) ctx.tone({ type: 'triangle', f0: 260, f1: 120, dur: 0.08, vol: 0.025 }); }
-    function hurtE(e, dmg, by, kx = 0, kz = 0) { if (!e.on || e.fall) return; e.hp -= dmg; e.kx += kx; e.kz += kz; if (e.hp <= 0) killE(e, by); }
+    function killE(e, by) { if (e.fall) return; e.fall = 0.001; e.hp = 0; puff(e.x, H(e.x, e.z) + 0.4, e.z, 2, 'hit', { jx: 0.4 }); if (by) { by.kills++; by.score += e.t.pts; } if (Math.random() < 0.5) ctx.tone({ type: 'triangle', f0: 260, f1: 120, dur: 0.08, vol: 0.025 }); }
+    function hurtE(e, dmg, by, kx = 0, kz = 0) { if (!e.on || e.fall) return; e.hp -= dmg; e.kx += kx; e.kz += kz; e.fl = 0.14; if (e.hp <= 0) killE(e, by); }
     // spatial hash for the army
     const HC = 2, HGX = Math.ceil(TX * 2 / HC), HGZ = Math.ceil((Z0 - Z1) / HC), HEAD = new Int32Array(HGX * HGZ), NEXT = new Int32Array(MAXE);
     const hk = (x, z) => clamp(Math.floor((x + TX) / HC), 0, HGX - 1) + clamp(Math.floor((Z0 - z) / HC), 0, HGZ - 1) * HGX;
@@ -274,7 +278,7 @@ export default {
     });
     function hurtP(p, dmg, why, kx = 0, kz = 0) {
       if (p.down || p.out || p.inv > 0 || phase !== 'play') return; if (why !== 'blast' && inCover(p.x, p.z)) dmg *= 0.55;
-      p.hp -= dmg; p.hurtT = 0; p.vx += kx; p.vz += kz; p.ch.st.squash = Math.min(1, p.ch.st.squash + 0.5); if (dmg > 12) ctx.vibrate(p.seat, 90);
+      p.hp -= dmg; p.hurtT = 0; p.hitT = 0.25; p.vx += kx; p.vz += kz; p.ch.st.squash = Math.min(1, p.ch.st.squash + 0.5); if (dmg > 12) ctx.vibrate(p.seat, 90);
       if (p.hp <= 0) downP(p, why);
     }
     function downP(p, why) {
@@ -379,6 +383,7 @@ export default {
     function playScreens() { for (const f of F) { if (f.out) ctx.screen(f.seat, { kind: 'wait', title: 'OUT OF THE FIGHT', body: 'No reinforcements left. Cheer the boys on.' }); else { ctx.screen(f.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim · fires by itself' }); ctx.status(f.seat, { msg: `${f.r.name}: ${f.r.tip}` }); } } }
 
     // ================= the battle's state =================
+    let flare = null, flareT = 7, farT = 3, farK = 0;
     let T = 0, phase = 'intro', stage = 0, cleared = false, later = null, slow = 0, overT = 0, won = false, artT = 6, waveT = 0, capIn = 0, capFoe = false, cap = 0, capT = 0, fuse = 0, overHow = '';
     const FUSE = ctx.test ? 3 : 8, TIX = Math.max(1, ctx.opt('trenchtix', 5 + n)); let tickets = TIX;
     const G = {
@@ -628,7 +633,7 @@ export default {
       for (const e of E) {
         if (!e.on) continue;
         if (e.fall) {
-          e.fall += dt; const k = Math.min(1, e.fall / 0.35);
+          e.fall += dt; const k = Math.min(1, e.fall / 0.35); if (e.fall < 0.6) { const dm = Math.exp(-dt * 5); e.x += e.kx * dt; e.z += e.kz * dt; e.kx *= dm; e.kz *= dm; }
           if (e.fall > 3.2) { e.on = false; free.push(e.i); live--; continue; }
           dum.position.set(e.x, H(e.x, e.z) - Math.max(0, e.fall - 2.4) * 0.8, e.z); dum.rotation.set(-k * PI / 2 * 0.95, e.face, 0, 'YXZ');
         } else {
@@ -659,7 +664,7 @@ export default {
             }
             if (t.melee && tg && td < 0.8) hitP[F.indexOf(tg)] += t.melee;
           }
-          dum.position.set(e.x, H(e.x, e.z) + Math.abs(Math.sin(e.ph)) * 0.06, e.z); dum.rotation.set(0, e.face, Math.sin(e.ph) * 0.06, 'YXZ');
+          e.fl = (e.fl || 0) - dt; dum.position.set(e.x, H(e.x, e.z) + Math.abs(Math.sin(e.ph)) * 0.06, e.z); dum.rotation.set(e.fl > 0 ? -0.32 : 0, e.face, Math.sin(e.ph) * 0.06, 'YXZ');
         }
         dum.scale.setScalar(e.t.s); dum.updateMatrix();
         bodyM.setMatrixAt(bi, dum.matrix); bodyM.setColorAt(bi, col.setHex(e.t.body));
@@ -693,8 +698,8 @@ export default {
           b.x += b.vx * dt / steps; b.z += b.vz * dt / steps; b.trav += sp * dt / steps;
           if (b.trav > 1.6) { const o = solidAt(b.x, b.z); if (o && (!o.low || (b.hit !== o && Math.random() < 0.7))) { gone = true; puff(b.x, 0.7, b.z, 1, 'spark'); break; } if (o) b.hit = o; else b.hit = null; }
           if (b.own === 'p') {
-            near(b.x, b.z, 0.6, e => { if (gone || e.fall || e.st === 'gunner' || e === b.last) return; if (Math.hypot(e.x - b.x, e.z - b.z) < 0.42 * e.t.s) { hurtE(e, b.dmg, b.f, b.vx * 0.02, b.vz * 0.02); b.last = e; if (--b.pierce <= 0) gone = true; } });
-            for (const nst of NESTS) if (!gone && nst.on && !nst.dead && Math.hypot(nst.x - b.x, nst.z - 0.6 - b.z) < 0.55) { hurtNest(nst, b.dmg, b.f); gone = true; }
+            near(b.x, b.z, 0.6, e => { if (gone || e.fall || e.st === 'gunner' || e === b.last) return; if (Math.hypot(e.x - b.x, e.z - b.z) < 0.42 * e.t.s) { puff(b.x, 0.9 + H(b.x, b.z), b.z, 1, 'hit'); hurtE(e, b.dmg, b.f, b.vx * (e.hp <= b.dmg ? 0.09 : 0.02), b.vz * (e.hp <= b.dmg ? 0.09 : 0.02)); b.last = e; if (--b.pierce <= 0) gone = true; } });
+            for (const nst of NESTS) if (!gone && nst.on && !nst.dead && Math.hypot(nst.x - b.x, nst.z - 0.6 - b.z) < 0.55) { hurtNest(nst, b.dmg, b.f); puff(b.x, 0.8, b.z, 1, 'spark2'); gone = true; }
           } else {
             for (const f of F) if (!gone && !f.down && !f.out && Math.hypot(f.x - b.x, f.z - b.z) < 0.42) { hurtP(f, b.dmg, 'shot', b.vx * 0.01, b.vz * 0.01); gone = true; }
           }
@@ -755,6 +760,18 @@ export default {
       // the flag: grey, turning to ours as the crossroads fall, and waving
       if (stage <= 2) { const k = stage === 2 ? cap : 0; flag.mat.color.setRGB(lerp(0.42, 1, k), lerp(0.42, 1, k), lerp(0.38, 1, k)); flag.cloth.position.y = 1.0 + k * 1.8; }
       { const a = flag.cloth.geometry.attributes.position, b0 = flag.base; for (let i = 0; i < a.count; i++) { const x = b0[i * 3]; a.array[i * 3 + 2] = Math.sin(x * 4 - T * 6) * 0.12 * x; } a.needsUpdate = true; }
+      // each player's ring and aim mark in their colour (find yourself among seven)
+      let fi = 0; if (phase === 'play' && !ending) for (const f of F) { if (f.out) continue; const y = H(f.x, f.z) + 0.05, dn = f.down, pul = dn ? 1 + Math.sin(T * 10) * 0.12 : 1; dum.position.set(f.x, y, f.z); dum.rotation.set(0, 0, 0); dum.scale.setScalar(pul); dum.updateMatrix(); footM.setMatrixAt(fi, dum.matrix); footM.setColorAt(fi, col.set(dn ? '#ff3b2a' : ctx.color(f.seat))); if (!dn) { dum.position.set(f.x + Math.sin(f.face) * 0.85, y + 0.01, f.z + Math.cos(f.face) * 0.85); dum.rotation.set(0, f.face, 0); dum.scale.setScalar(1); dum.updateMatrix(); } else dum.scale.setScalar(0), dum.updateMatrix(); aimM.setMatrixAt(fi, dum.matrix); aimM.setColorAt(fi, col.set(ctx.color(f.seat))); fi++; }
+      footM.count = aimM.count = fi; for (const m of [footM, aimM]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+      // star shells: one goes up over their lines now and then and floats down, lighting the mud
+      if (phase === 'play' && !ending && !flare && (flareT -= dt) <= 0) { flareT = 10 + Math.random() * 7; const gz = gl.z; flare = { x: (Math.random() - 0.5) * 16, z: gz - 6 - Math.random() * 6, x0: 0, z0: gz - 12, t: 0 }; flare.x0 = flare.x * 0.4; if (rich) ctx.tone({ type: 'sawtooth', f0: 300, f1: 1400, dur: 0.7, vol: 0.012 }); }
+      if (flare) { const q = flare; q.t += dt; const up = Math.min(1, q.t / 0.8), y = q.t < 0.8 ? lerp(1, 11, 1 - (1 - up) * (1 - up)) : Math.max(1.2, 11 - (q.t - 0.8) * 1.25), x = lerp(q.x0, q.x, up) + Math.sin(q.t * 1.3) * 0.6, z = lerp(q.z0, q.z, up) + (q.t - 0.8 > 0 ? (q.t - 0.8) * 0.35 : 0), life = q.t < 0.8 ? 0.35 : Math.min(1, 8.6 - q.t), fl = 0.85 + Math.sin(T * 31) * 0.08 + Math.sin(T * 13) * 0.07;
+        flareM.visible = true; flareM.position.set(x, y, z); flareM.quaternion.copy(camQ); flareM.scale.setScalar((q.t < 0.8 ? 0.5 : 1.4) * fl); flareL.position.set(x, y, z); flareL.intensity = Math.max(0, life) * 26 * fl; if (q.t > 0.8 && Math.random() < dt * 9) puff(x, y - 0.2, z, 1, 'smoke', { c: 0x3a3630 });
+        if (q.t >= 8.6) { flare = null; flareM.visible = false; flareL.intensity = 0; } }
+      else { flareM.visible = false; flareL.intensity = 0; }
+      // the guns far off: the sky flickers and the ground rumbles
+      if (phase !== 'over' && (farT -= dtReal) <= 0) { farT = 3.5 + Math.random() * 5; farK = 0.5 + Math.random() * 0.4; if (rich) ctx.noise({ dur: 0.9, vol: 0.022, f: 90 }); }
+      farK = Math.max(0, farK - dtReal * 2.6); hemi.intensity = 1.15 + farK * (Math.random() < 0.5 ? 0.55 : 0.3);
       // rain around the camera's spot
       const cx = cl.x, cz = cl.z, fall = (T * 16) % 16;
       for (let i = 0, o = 0; i < RAIN; i++, o += 6) { const x = cx + rainSeed[i * 3], z = cz + rainSeed[i * 3 + 2], y = ((rainSeed[i * 3 + 1] - fall) % 16 + 16) % 16; rainPos[o] = x; rainPos[o + 1] = y; rainPos[o + 2] = z; rainPos[o + 3] = x - 0.12; rainPos[o + 4] = y + 0.7; rainPos[o + 5] = z + 0.05; }
@@ -770,7 +787,7 @@ export default {
     }
     function hudStep() {
       orders(); paintTix();
-      F.forEach((f, i) => { const r = el.rows[i]; const hp = f.out ? 0 : f.down ? Math.max(0, 1 - f.bleed / 12) : f.hp / 100; r.children[2].firstChild.style.transform = `scaleX(${hp.toFixed(3)})`; if (r._k !== f.kills) { r._k = f.kills; r.children[3].textContent = f.kills; } r.classList.toggle('down', f.down); r.classList.toggle('out', f.out); });
+      F.forEach((f, i) => { const r = el.rows[i]; const hp = f.out ? 0 : f.down ? Math.max(0, 1 - f.bleed / 12) : f.hp / 100; r.children[2].firstChild.style.transform = `scaleX(${hp.toFixed(3)})`; if (r._k !== f.kills) { r._k = f.kills; r.children[3].textContent = f.kills; } r.classList.toggle('down', f.down); r.classList.toggle('out', f.out); r.classList.toggle('hit', (f.hitT = (f.hitT || 0) - 1 / 60) > 0 && !f.down); r.classList.toggle('low', !f.down && !f.out && f.hp < 35); });
       const inRing = F.some(f => !f.down && !f.out && !f.seat.bot && SHELLS.some(s => s.own === 'e' && Math.hypot(f.x - s.x, f.z - s.z) < s.r)); el.warn.classList.toggle('on', inRing && phase === 'play');
     }
 
@@ -779,7 +796,7 @@ export default {
       for (const f of F) { f.ch.hold(null); f.ch.dispose(); f.prop.traverse(o => o.isMesh && o.geometry.dispose()); if (f.pack) f.pack.traverse(o => o.isMesh && o.geometry.dispose()); for (const t of [f.tag, f.help]) { t.material.map.dispose(); t.material.dispose(); } }
       sarge.dispose();
       scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });
-      for (const m of [bodyM, headM, helmM, gunM, puffM, glowM, tracerM, nadeM, ringM, discM, scorchM, beamM, tickM, wireM]) m.dispose();
+      for (const m of [bodyM, headM, helmM, gunM, puffM, glowM, tracerM, nadeM, ringM, discM, scorchM, beamM, tickM, wireM, footM, aimM]) m.dispose();
       helmG.dispose(); for (const o of own) o.dispose && o.dispose();
     };
     return G;

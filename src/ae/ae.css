@@ -1142,3 +1142,7 @@ body:has(.hud-buzzkill) #ae-kb { top: auto; bottom: 1vh; right: 1vw; left: auto;
 @keyframes bz-spin { to { transform: rotate(5deg); } }
 .hud-buzzkill .bz-p.run::before { content: ""; position: absolute; inset: -10%; background: repeating-conic-gradient(from 0deg at 50% 45%, #ffffff00 0 5deg, #ffffff1c 5deg 6deg); -webkit-mask: radial-gradient(circle at 50% 45%, transparent 45%, #000 80%); mask: radial-gradient(circle at 50% 45%, transparent 45%, #000 80%); opacity: 0; transition: opacity .3s; pointer-events: none; }
 .hud-buzzkill .bz-p.run.sprint::before { opacity: 1; animation: bz-spin .5s linear infinite; }
+.hud-trench .squad div.hit { background: linear-gradient(170deg, #f1c9a8, #c9876a); transform: translateY(-3px) rotate(-1deg); }
+.hud-trench .squad div { transition: transform .12s, background .12s; }
+.hud-trench .squad div.low i b { background: #c0482c; animation: tr-low .6s steps(2) infinite; }
+@keyframes tr-low { 50% { opacity: .45; } }
