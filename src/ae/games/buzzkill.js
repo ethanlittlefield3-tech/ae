@@ -27,7 +27,7 @@ const SECS = [
   { id: 'market', name: 'THE NIGHT MARKET', z0: -322, z1: -384, w: 7 },
   { id: 'bus', name: 'THE BUS STOP', z0: -384, z1: -412, w: 10 },
 ];
-const FIN = -398, LEN = -FIN, CH = 40;
+const FIN = -398, LEN = -FIN, CH = 60;
 // runner: jog, sprint, turn. drone: cruise, boost, turn, climb
 const RUN = 6.8, SPRINT = 10.6, BACK = 4, TURN = 2.7, R_RAD = 0.4;
 const CRUISE = 16, BOOSTV = 27, YAW = 2.35, CLIMB = 0.95, D_RAD = 0.42, HIT = 1.35, BLAST = 2.8, CHAIN = 1.8, CEIL = 44;
@@ -61,7 +61,7 @@ export default {
     const own = [], keep = o => { own.push(o); return o; };
     const G = { results: [], headline: '', done: false };
     const scene = keep(new THREE.Scene()), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10); // what the shell draws: nothing. Our views draw after it
-    const world = new THREE.Scene(); const FOG = 0x5e4466; world.background = new THREE.Color(FOG); world.fog = new THREE.Fog(FOG, 34, 150);
+    const world = new THREE.Scene(); const FOG = 0x5e4466; world.background = new THREE.Color(FOG); world.fog = new THREE.Fog(FOG, 30, 128);
     world.add(new THREE.HemisphereLight(0xffe0c8, 0x4a4060, 2.3));
     const sun = new THREE.DirectionalLight(0xffb070, 2.2); sun.position.set(-30, 26, -60); world.add(sun, sun.target);
     const flash = new THREE.PointLight(0xffa040, 0, 18, 1.6); world.add(flash);
@@ -287,7 +287,7 @@ export default {
     const order = shuffle(players, R0);
     let cdLast = 0, stretch = false, beatT = 0, round = -1, phase = 'intro', pt = 0, T = 0, tR = 0, R = null, D = [], views = [], lay = null, W = innerWidth, H = innerHeight, sayT = 0, buzzT = 0, uiT = 0;
     // the runner's own hands and bat: only the runner's camera sees them (layer 2)
-    const runCam = new THREE.PerspectiveCamera(78, 1, 0.06, 160); runCam.rotation.order = 'YXZ'; runCam.layers.enable(2); world.add(runCam);
+    const runCam = new THREE.PerspectiveCamera(78, 1, 0.06, 132); runCam.rotation.order = 'YXZ'; runCam.layers.enable(2); world.add(runCam);
     const vmM = keep(new THREE.MeshLambertMaterial({ vertexColors: true }));
     const bat = new THREE.Group(); runCam.add(bat); bat.position.set(0.42, -0.42, -0.7);
     let batMesh = null;
@@ -335,7 +335,7 @@ export default {
     function buildViews() {
       const vs = [R, ...D.filter(d => d.seat)]; lay = layoutFor(vs.length);
       el.panels.innerHTML = ''; views = vs.map((who, i) => {
-        const isR = who === R, cam = isR ? runCam : new THREE.PerspectiveCamera(92, 1, 0.1, 160);
+        const isR = who === R, cam = isR ? runCam : new THREE.PerspectiveCamera(92, 1, 0.1, 132);
         if (!isR) { cam.rotation.order = 'YXZ'; cam.layers.enable(1); }
         const p = document.createElement('div'); p.className = 'bz-p ' + (isR ? 'run' : 'drone'); p.style.setProperty('--pc', ctx.color(who.seat));
         p.innerHTML = isR
