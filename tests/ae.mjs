@@ -369,13 +369,15 @@ try {
     ok('GRAB drops the claw and picks up what is under it', await waitFor(tv, () => { const h = AE.game.HANDS[0].hold; return h && h.k === 'item'; }, null, 6000));
     ok('...and that phone\'s button turns into LET GO', await waitFor(phones[arm], () => /LET GO/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
     await tv$(() => AE.game.overPlate(0)); await tv.waitForTimeout(500); await tapB(phones[arm], 0, 42);
+    if (!await waitFor(tv, () => AE.game.items[3].on, null, 3000) && await tv$(() => !!AE.game.HANDS[0].hold)) { await tv$(() => AE.game.overPlate(0)); await tv.waitForTimeout(500); await tapB(phones[arm], 0, 46); } // one retry on a lost tap
     ok('Let go over the plate and it goes in the sandwich', await waitFor(tv, () => AE.game.items[3].on, null, 8000)); }
   await tv$(() => AE.game.skip(true));
   ok('A finished job moves on to the dog', await waitFor(tv, () => AE.game.job === 1 && AE.game.phase === 'job', null, 10000));
   { const horn = await tv$(() => AE.game.C.findIndex(c => c.role.b === 'horn')); await tapB(phones[horn], 0, 43);
     ok('HONK makes the dog come running', await waitFor(tv, () => ['come', 'sit'].includes(AE.game.dog.st), null, 6000)); }
-  { const head = await tv$(() => AE.game.C.findIndex(c => c.role.b === 'head')); await tapB(phones[head], 0, 44);
-    ok('LASER fires the eye beams', await waitFor(tv, () => AE.game.laserT > 0, null, 6000)); }
+  { const head = await tv$(() => AE.game.C.findIndex(c => c.role.b === 'head')); await const l0 = await tv$(() => AE.game.lasers); await tapB(phones[head], 0, 44);
+    if (!await waitFor(tv, l0 => AE.game.lasers > l0, l0, 3000)) await tapB(phones[head], 0, 45); // one retry on a lost tap
+    ok('LASER fires the eye beams', await waitFor(tv, l0 => AE.game.lasers > l0, l0, 6000)); }
   await tv.screenshot({ path: 'tests/out/tv-robot.png' });
   ok('BIG DUMB ROBOT draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => AE.game.skip(true));

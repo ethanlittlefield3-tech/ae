@@ -223,11 +223,11 @@ export default {
     const beamMat = keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
     const beams = [-1, 1].map(() => { const m = new THREE.Mesh(keep(G_.cyl(0.07, 0.07, 1, 6)), beamMat); m.visible = false; scene.add(m); return m; });
     const scorchMat = keep(new THREE.MeshBasicMaterial({ color: 0x1a1410, transparent: true, opacity: 0.7, depthWrite: false }));
-    const scorch = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(keep(new THREE.CircleGeometry(0.6, 12)), scorchMat); m.rotation.x = -PI / 2; m.visible = false; scene.add(m); return m; }); let scorchI = 0, laserT = 0, laserCd = 0; const hit = new THREE.Vector3();
+    const scorch = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(keep(new THREE.CircleGeometry(0.6, 12)), scorchMat); m.rotation.x = -PI / 2; m.visible = false; scene.add(m); return m; }); let scorchI = 0, laserT = 0, laserCd = 0, lasers = 0; const hit = new THREE.Vector3();
 
     // ================= the jobs =================
     let job = -1, phase = 'load', pt = 0, left = JOBT, T = 0; const done = [false, false, false];
-    const G = { scene, camera, done: false, results: [], headline: '', R, HANDS, LEGS, C, items, dog, bus, cars, roles, get phase() { return phase; }, get job() { return job; }, get left() { return left; }, get ready() { return !!ph && items.length > 0; }, get laserT() { return laserT; }, jobs: done };
+    const G = { scene, camera, done: false, results: [], headline: '', R, HANDS, LEGS, C, items, dog, bus, cars, roles, get phase() { return phase; }, get lasers() { return lasers; }, get job() { return job; }, get left() { return left; }, get ready() { return !!ph && items.length > 0; }, get laserT() { return laserT; }, jobs: done };
     const onPlate = it => { if (it.by) return false; const t = it.body.translation(), v = it.body.linvel(), there = Math.hypot(t.x, t.z + 4) < 1.5 && t.y > 1.4 && t.y < 6; return there && (it.on || Math.hypot(v.x, v.y, v.z) < 1.5); }; // once it has settled, a wobble does not knock it off
     const goal = () => {
       const J = JOBS[job]?.id;
@@ -377,7 +377,7 @@ export default {
     }
     function dance() { if (R.dance > 0) return; R.dance = 1.8; lampOn('waist'); snd('r-servo', 0.7); ctx.tone({ type: 'triangle', f0: 523, f1: 784, dur: 0.25, vol: 0.06 }); let good = false; if (JOBS[job]?.id === 'dog' && dog.by == null && Math.hypot(dog.x - R.x, dog.z - R.z) < 16) { dog.st = 'watch'; dog.t = 3.5; good = true; } if (JOBS[job]?.id === 'bus' && bus.st === 'drive') bus.slow = Math.max(bus.slow, 1); credit('waist', good ? 3 : 0.5, 'moves'); }
     function laser() {
-      if (laserCd > 0) return; laserCd = 1.1; laserT = 0.3; lampOn('head'); snd('r-laser', 0.6); ctx.tone({ type: 'sawtooth', f0: 1600, f1: 200, dur: 0.3, vol: 0.05 });
+      if (laserCd > 0) return; laserCd = 1.1; laserT = 0.3; lasers++; lampOn('head'); snd('r-laser', 0.6); ctx.tone({ type: 'sawtooth', f0: 1600, f1: 200, dur: 0.3, vol: 0.05 });
       camera.getWorldDirection(v3); const o = eye.clone(), dir = v3.clone(); let tmin = dir.y < -0.01 ? -o.y / dir.y : 60, what = 'ground';
       const sphere = (cx, cy, cz, r) => { const ox = o.x - cx, oy = o.y - cy, oz = o.z - cz, b = ox * dir.x + oy * dir.y + oz * dir.z, c = ox * ox + oy * oy + oz * oz - r * r, d = b * b - c; if (d < 0) return -1; const t = -b - Math.sqrt(d); return t > 0 ? t : -1; };
       for (const it of items) { if (it.by) continue; const p = it.body.translation(), t = sphere(p.x, p.y, p.z, rad(it.d) + 0.2); if (t > 0 && t < tmin) { tmin = t; what = it; } }
