@@ -80,7 +80,7 @@ export async function createPhysics({ gravity = -20 } = {}) {
     // move by a horizontal velocity (m/s) for one step; gravity and jumping are handled here
     C.move = (vx, vz, dt, jump = 0) => {
       if (C.grounded && jump > 0) C.vy = jump; C.vy += gravity * dt; if (C.grounded && C.vy < 0 && !jump) C.vy = -1;
-      ctl.computeColliderMovement(col, { x: vx * dt, y: C.vy * dt, z: vz * dt });
+      ctl.computeColliderMovement(col, { x: vx * dt, y: C.vy * dt, z: vz * dt }, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); // sensors (a carried prop) never block a walker
       const m = ctl.computedMovement(), t = body.translation(); C.grounded = ctl.computedGrounded();
       if (C.grounded && C.vy < 0) C.vy = 0; if (m.y < C.vy * dt * 0.5 && C.vy > 0) C.vy = 0; // bumped a ceiling
       body.setNextKinematicTranslation({ x: t.x + m.x, y: t.y + m.y, z: t.z + m.z });

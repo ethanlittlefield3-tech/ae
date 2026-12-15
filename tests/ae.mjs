@@ -75,7 +75,12 @@ try {
   if (!await waitFor(tv, () => !!AE.pg.holding(AE.seats.list[2]), null, 3000)) { await tv$(() => { const s = AE.seats.list[2], p = AE.pg.props[3], f = AE.pg.feet(s); p.body.setTranslation({ x: f.x, y: 0.3, z: f.z - 0.75 }, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }); await tapB(phones[2], 0, 33); } // one retry: a headless frame can miss the tap
   ok('GRAB picks up the thing in front', await waitFor(tv, () => !!AE.pg.holding(AE.seats.list[2]), null, 8000));
   ok('...and the button turns into THROW', await waitFor(phones[2], () => /THROW/.test(document.getElementById('scr').textContent), null, 8000));
+  { const z0 = await tv$(() => AE.pg.feet(AE.seats.list[2]).z), za = await phones[2].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await phones[2].mouse.move(ax, ay); await phones[2].mouse.down(); await phones[2].mouse.move(ax, ay - 60, { steps: 4 });
+    ok('You can walk while carrying something', await waitFor(tv, z0 => AE.pg.feet(AE.seats.list[2]).z < z0 - 0.5 && !!AE.pg.holding(AE.seats.list[2]), z0, 8000)); await phones[2].mouse.up(); }
+  await tv$(() => AE.pg.place(AE.seats.list[2], 1.6, 0.2, Math.PI)); await tv.waitForTimeout(400);
   await tapB(phones[2], 0, 32);
+  if (!await waitFor(tv, () => !AE.pg.holding(AE.seats.list[2]), null, 3000)) await tapB(phones[2], 0, 34); // one retry, as for GRAB
   ok('THROW sends it flying', await waitFor(tv, () => !AE.pg.holding(AE.seats.list[2]) && AE.pg.props.some(p => p.thrown > 0 || Math.hypot(p.body.linvel().x, p.body.linvel().z) > 2 || AE.seats.list.some(s => AE.pg.tumbling(s))), null, 8000));
   await tv$(() => { AE.pg.place(AE.seats.list[4], 3, -1.5, 0); AE.pg.place(AE.seats.list[5], 3, -0.7, Math.PI); });
   await tapB(phones[4], 1, 33);
