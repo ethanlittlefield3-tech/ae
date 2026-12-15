@@ -117,6 +117,20 @@ try {
   await waitFor(tv, () => AE.seats.list[0].on && AE.seats.list[0].ready); await tv$(() => AE.menu());
   await waitFor(tv, () => AE.picker && AE.picker.name === 'ANNA');
 
+  // ----- the gauntlet: a set built on the picker's phone runs game to game with no menu in between -----
+  const scr = p => p.evaluate(() => document.getElementById('scr').textContent);
+  await waitFor(phones[0], () => !!document.querySelector('.opts button[data-id="_gbuild"]')); await tapOpt(phones[0], '_gbuild');
+  ok('BUILD A GAUNTLET turns the picker\'s phone into a list of games to tick', await waitFor(phones[0], () => /Gauntlet: 0 picked/i.test(document.getElementById('scr').textContent) && !!document.querySelector('.opts button[data-id="gb:will"]')));
+  await tapOpt(phones[0], 'gb:sobriety'); await waitFor(phones[0], () => /1 picked/.test(document.getElementById('scr').textContent)); await tapOpt(phones[0], 'gb:fishing');
+  ok('Ticked games light up on the TV, in the order picked', await waitFor(tv, () => JSON.stringify(AE.build) === '["sobriety","fishing"]' && document.querySelectorAll('.ae-card.pick').length === 2), await tv$(() => JSON.stringify(AE.build)));
+  await waitFor(phones[0], () => /START · 2 GAMES/.test(document.getElementById('scr').textContent)); await tapOpt(phones[0], '_ggo');
+  ok('START runs the gauntlet: game 1 of 2 on the story card', await waitFor(tv, () => AE.state === 'story' && /GAUNTLET · GAME 1 OF 2/.test(document.getElementById('ae-kick').textContent) && document.getElementById('ae-title').textContent === 'FIELD SOBRIETY'));
+  await waitFor(phones[0], () => !!document.querySelector('.opts button[data-id="_skip"]')); await tapOpt(phones[0], '_skip');
+  ok('SKIP THIS ONE goes straight to the next game of the gauntlet', await waitFor(tv, () => AE.state === 'story' && /GAME 2 OF 2/.test(document.getElementById('ae-kick').textContent) && document.getElementById('ae-title').textContent === 'DYNAMITE FISHING'));
+  await waitFor(phones[0], () => !!document.querySelector('.opts button[data-id="_gend"]')); await tapOpt(phones[0], '_gend');
+  ok('END THE GAUNTLET goes to the champion card', await waitFor(tv, () => AE.state === 'drinks' && /Gauntlet/i.test(document.getElementById('ae-dh').textContent) && !AE.gaunt), await scr(phones[0]));
+  await tv$(() => AE.menu()); await waitFor(tv, () => AE.state === 'menu' && AE.picker && AE.picker.name === 'ANNA');
+
   // ================= BLUE LIGHTS =================
   await tapOpt(phones[0], 'bluelights');
   ok('Picking a game shows its story card', await waitFor(tv, () => AE.state === 'story' && document.getElementById('ae-title').textContent === 'BLUE LIGHTS'));
