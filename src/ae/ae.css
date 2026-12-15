@@ -104,7 +104,7 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 #ae-drinks .foot b { color: var(--ember); }
 
 /* a banner any game can throw up: ctx.banner('RUN!') */
-.ae-banner { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-3deg); font: 800 clamp(40px, 8vw, 140px)/1 var(--font); letter-spacing: .04em; color: var(--ember); -webkit-text-stroke: 4px #0E1512; paint-order: stroke fill; text-shadow: 8px 8px 0 #050806; white-space: nowrap; text-align: center; animation: pin .3s ease-out both; --tilt: -3deg; }
+.ae-banner { position: absolute; left: 0; right: 0; top: calc(42% - .6em); transform: rotate(-3deg); /* centred by left/right, so the pin animation's transform can't push it off centre */ font: 800 clamp(40px, 8vw, 140px)/1 var(--font); letter-spacing: .04em; color: var(--ember); -webkit-text-stroke: 4px #0E1512; paint-order: stroke fill; text-shadow: 8px 8px 0 #050806; white-space: nowrap; text-align: center; animation: pin .3s ease-out both; --tilt: -3deg; }
 .ae-banner small { display: block; font-size: .3em; letter-spacing: .14em; color: var(--ink); -webkit-text-stroke: 0; text-shadow: 3px 3px 0 #050806; margin-top: .3em; }
 
 /* the keyboard seat's "phone", for trying things out on a laptop without a phone */
