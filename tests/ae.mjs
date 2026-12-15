@@ -384,7 +384,18 @@ try {
   ok('GETAWAY VAN draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => AE.game.endLeg());
   ok('At the next leg the jobs swap, and the phones follow', await waitFor(tv, () => AE.game.leg === 1 && AE.game.jobs()[0] === 'gas', null, 6000) && await waitFor(phones[0], () => /GAS/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
-  await waitFor(tv, () => AE.game.phase === 'drive', null, 8000); await tv$(() => AE.game.bust());
+  await waitFor(tv, () => AE.game.phase === 'drive', null, 8000);
+  { // the highway: a motorbike cop alongside, a dye pack in the bag, a spike strip ahead
+    const jobs = await tv$(() => AE.game.jobs()), horn = jobs.indexOf('horn'), cash = jobs.indexOf('cash');
+    await tv$(() => { const g = AE.game, c = g.cops.find(c => c.kind === 'bike'); Object.assign(c, { on: true, stop: 0, d: g.van.d - 1, lat: g.van.lat + 2.3, v: g.van.v }); c.root.visible = true; });
+    await tapB(phones[horn], 0, 44);
+    ok('HONK at a motorbike cop and he falls off', await waitFor(tv, () => AE.game.cops.some(c => c.kind === 'bike' && c.stop > 0 && c.why === 'honk'), null, 6000));
+    await tv$(() => AE.game.startDye()); await tapB(phones[cash], 0, 45);
+    ok('A dye pack in the bag: THROW CASH throws it out first, as blue money', await waitFor(tv, () => !AE.game.dye && AE.game.piles.some(p => p.on && p.blue), null, 6000));
+    const sp = await tv$(() => { const g = AE.game, e = g.events.find(e => e.k === 'spikes' && !e.hit); if (!e) return false; g.van.d = e.d - 4; g.van.lat = (e.a + e.b) / 2; g.van.v = 10; return true; });
+    if (sp) ok('Driving over a spike strip blows a tyre', await waitFor(tv, () => AE.game.van.flat > 0, null, 6000)); }
+  await tv$(() => AE.game.bust());
+  ok('Busted: the mugshots roll', await waitFor(tv, () => AE.game && AE.game.credits, null, 5000));
   ok('Busted: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 30000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Busted: everyone drinks, the driver 2', r.every(x => x[0] >= 1 && x[1] === 0 && !x[2]) && r.filter(x => x[0] === 2).length === 1 && r[6][0] === 2, JSON.stringify(r)); }
   // ================= BIG DUMB ROBOT =================

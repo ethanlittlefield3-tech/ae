@@ -15,11 +15,11 @@ const VL = 4.6, VW = 2.2, CARL = 4.1, CARW = 1.9;                    // van and 
 const START_LOOT = 1000000, WAD = 10000, CASH_CD = 0.9;
 const MPH = 3.1;                                                     // units per second to the speedometer
 const LEGS = [
-  { id: 'city', part: 'PART ONE', name: 'THE CITY', hw: 4.6, vmax: 20, len: 700, R: [14, 18], turn: [1.0, 1.3], straight: [34, 58], lanes: [-2.3, 2.3], tv: [7, 10], gap: 24, cops: 2,
+  { id: 'city', part: 'PART ONE', name: 'THE CITY', hw: 4.6, vmax: 20, len: 900, R: [14, 18], turn: [1.0, 1.3], straight: [34, 58], lanes: [-2.3, 2.3], tv: [7, 10], gap: 24, cops: 2,
     types: ['sedan', 'taxi', 'hatchback-sports', 'suv', 'delivery'], sky: [0x2b1d3f, 0xd9643a, 0xffc879], fog: 0xb86a48, ground: 0x4d3a2c, sun: 0xffb070, hemi: [0xffd9b0, 0x4a3326], next: 'HIGHWAY 1 MILE' },
-  { id: 'highway', part: 'PART TWO', name: 'THE HIGHWAY', hw: 6.8, vmax: 29, len: 1000, R: [38, 80], turn: [0.25, 0.5], straight: [40, 70], lanes: [-5.1, -1.7, 1.7, 5.1], tv: [13, 18], gap: 19, cops: 3,
+  { id: 'highway', part: 'PART TWO', name: 'THE HIGHWAY', hw: 6.8, vmax: 29, len: 1350, R: [38, 80], turn: [0.25, 0.5], straight: [40, 70], lanes: [-5.1, -1.7, 1.7, 5.1], tv: [13, 18], gap: 19, cops: 3,
     types: ['truck', 'suv', 'sedan', 'delivery', 'taxi'], sky: [0x3b7fc4, 0x9cc8e8, 0xf6dfae], fog: 0xe8cfa0, ground: 0xc9945a, sun: 0xfff1d6, hemi: [0xfff3dc, 0x8a6a44], next: 'DOCKS NEXT EXIT' },
-  { id: 'docks', part: 'PART THREE', name: 'THE DOCKS', hw: 4.2, vmax: 19, len: 600, R: [12, 15], turn: [0.9, 1.2], straight: [22, 38], lanes: [-2.1, 2.1], tv: [6, 8], gap: 30, cops: 3,
+  { id: 'docks', part: 'PART THREE', name: 'THE DOCKS', hw: 4.2, vmax: 19, len: 760, R: [12, 15], turn: [0.9, 1.2], straight: [22, 38], lanes: [-2.1, 2.1], tv: [6, 8], gap: 30, cops: 3,
     types: ['truck', 'delivery', 'suv', 'sedan'], sky: [0x0d1430, 0x3b3f78, 0xd07a6a], fog: 0x3a3a60, ground: 0x1b3a5a, sun: 0xb8c4ff, hemi: [0x9fb0ff, 0x1a2030], next: 'THE BOAT' },
 ];
 // the jobs, in the order they are handed out: the first n go to n players. No gas player: the van floors it by itself.
@@ -37,15 +37,42 @@ const RADIO = [
   'OFFICER DOWN. HE IS FINE. HE IS JUST COUNTING.',
   'SUSPECT VEHICLE HAS NO ROOF. WHY DOES IT HAVE NO ROOF',
 ];
+const RADIO_EV = {
+  block: ['ROADBLOCK IS UP. THEY WILL NEVER GET THROUGH. THEY ARE GETTING THROUGH.', 'UNIT 9, WHY IS YOUR CAR SIDEWAYS. OH. THAT IS THE ROADBLOCK.'],
+  spikes: ['SPIKE STRIP IS DOWN. PLEASE DO NOT DRIVE ON IT YOURSELVES, DENNIS.', 'STRIPS ARE OUT. WE BOUGHT THEM WITH OUR OWN MONEY.'],
+  chopper: ['SKY ONE HAS EYES ON THE VAN.', 'SKY ONE HERE. I CAN SEE THEIR WHOLE VAN. THERE IS NO ROOF.'],
+  lost: ['SKY ONE LOST THEM UNDER THE BRIDGE.', 'WHERE DID THEY GO. THERE IS A BRIDGE IN THE WAY.'],
+  bike: ['MOTOR UNITS MOVING IN. BOYS, KEEP YOUR HELMETS ON.', 'BIKES ARE ALONGSIDE. THEY HAVE A HORN, WATCH OUT.'],
+  honked: ['MOTOR UNIT DOWN. THEY HONKED AT HIM. HE IS VERY UPSET.', 'BIKE TWO IS IN THE BUSHES. THE HORN, MAN. THE HORN.'],
+  swat: ['SEND THE BIG ONE.', 'SWAT IS ROLLING. IT DOES NOT STOP FOR MONEY. MUCH.'],
+  crane: ['WHO IS RUNNING THAT CRANE', 'DOCK WORKERS ARE DROPPING CONTAINERS ON THEM. WE DID NOT ASK THEM TO.'],
+  dye: ['THE MONEY IS BLUE NOW. ALL OF IT.', 'DYE PACK WENT OFF. LOOK FOR BLUE PEOPLE.'],
+  tossed: ['A DYE PACK JUST FLEW OUT OF THE VAN. GOOD TOSS, HONESTLY.'],
+  door: ['A DOOR FELL OFF THE VAN. WE ARE KEEPING IT AS EVIDENCE.'],
+};
+// what each kind of hit does to the van (1 is a new van; at 0 it still drives, slowly, on fire)
+const DMG = { wall: 0.06, car: 0.09, block: 0.2, crate: 0.18, swat: 0.06, bike: 0.02 };
+// the credits at the end: a title for each crew member's best work, and the charges if it went wrong
+const BILLING = [
+  ['checks', 'THE BRAKE CHECKER', c => `${c.checks} cop${c.checks > 1 ? 's' : ''} through the back doors`],
+  ['stops', 'THE BAGMAN', c => `bought off ${c.stops} cop${c.stops > 1 ? 's' : ''}`],
+  ['bikes', 'THE MOUTH', c => `honked ${c.bikes} biker${c.bikes > 1 ? 's' : ''} off the road`],
+  ['moved', 'THE HORN SECTION', c => `honked ${c.moved} car${c.moved > 1 ? 's' : ''} aside`],
+  ['dyes', 'THE HERO', c => `threw out the dye pack`],
+  ['miles', 'THE WHEELMAN', c => { const m = Math.max(1, Math.round(c.miles)); return `${m} mile${m > 1 ? 's' : ''} with no roof`; }],
+  ['crashes', 'THE CRASH TEST DUMMY', c => `crashed ${c.crashes} time${c.crashes > 1 ? 's' : ''}`],
+];
+const CHARGES = { thrown: 'LITTERING (MONEY)', honks: 'RECKLESS HONKING', checks: 'BRAKING WITH INTENT', crashes: 'HITTING EVERYTHING', stops: 'BRIBING AN OFFICER, LOUDLY', miles: 'DRIVING WITHOUT A ROOF', none: ['BEING IN THE VAN', 'LOOKING GUILTY', 'SNACKING DURING A FELONY', 'CONSPIRACY TO SIT THERE'] };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const money = v => '$' + Math.max(0, Math.round(v)).toLocaleString('en-US');
 
 export default {
   id: 'van', title: 'GETAWAY VAN', color: '#F2B33D', phoneBg: '#2A1A10', music: 'van', musicVol: 0.42,
   tagline: 'One van. One job each. Lots of cops.',
   tags: ['Co-op', 'Everyone in one van', 'Three legs'],
-  story: 'The bank job went fine. The getaway did not. Seven of you are crammed into one brown van with no roof and a million dollars in the back, and every one of you is working one pedal. Across the city, down the highway, out to the docks, where a boat will wait for exactly nobody.',
-  how: ['Your phone runs one part of the van: STEER, GAS, BRAKE, HORN or throwing CASH out the back.', 'Bends are tight: the yellow sign means slow down, or you slide into the wall.', 'Cops that drive over cash stop to pick it up. Brake hard with a cop on your bumper and he eats the back of the van.', 'HONK and the traffic moves. Jobs swap at every leg. If the heat meter fills, you are busted.'],
-  phone: 'Your phone shows your job.\nIt changes at every leg.',
+  story: 'The bank job went fine. The getaway did not. Seven of you are crammed into one brown van with no roof and a million dollars in the back, and every one of you is working one pedal. Across the city through the roadblocks, down the highway under a police helicopter, out to the docks where somebody keeps dropping shipping containers, and onto a boat that will wait for exactly nobody.',
+  how: ['Your phone runs one part of the van: STEER, GAS, BRAKE, HORN or throwing CASH out the back. Your phone tells you what to do right now.', 'Bends are tight: the yellow sign means slow down, or you slide into the wall. Roadblocks have one gap; spike strips cover half the road.', 'Cops that drive over cash stop to pick it up. Brake hard with a cop on your bumper and he eats the back doors (not the SWAT truck). HONK at a biker and he falls off.', 'A dye pack in the bag? Throw it out before it pops. Lose the helicopter under a bridge. Watch the red rings at the docks. If the heat meter fills, you are busted.'],
+  phone: 'Your phone shows your job, and a hint for it.\nIt changes at every leg.',
   drinks: 'Get away and the MVP hands out 3. Get busted and everyone drinks, the driver 2.',
   wins: 'Get away and the whole crew wins.',
 
@@ -93,9 +120,11 @@ export default {
       for (let i = 0; i < 4; i++) { const cx = (i % 2) * 256, cy = Math.floor(i / 2) * 256, [bg, fg] = cols[i]; x.fillStyle = bg; x.fillRect(cx, cy, 256, 256); x.fillStyle = fg; x.textAlign = 'center'; x.font = 'italic 900 44px Georgia, serif'; const words = ADS[i].split(' '); const lines = words.length > 2 ? [words.slice(0, 2).join(' '), words.slice(2).join(' ')] : [ADS[i]]; lines.forEach((l, k) => x.fillText(l, cx + 128, cy + 120 + k * 52 - (lines.length - 1) * 26, 236)); x.strokeStyle = fg; x.lineWidth = 8; x.strokeRect(cx + 10, cy + 10, 236, 236); }
     }, false);
     const adM = keep(new THREE.MeshBasicMaterial({ map: adTex }));
+    const bankM = keep(new THREE.MeshBasicMaterial({ map: tex(512, 128, (x, w, h) => { x.fillStyle = '#E9DFC8'; x.fillRect(0, 0, w, h); x.fillStyle = '#3B2416'; x.textAlign = 'center'; x.font = '900 70px Georgia, serif'; x.fillText('FIRST NATIONAL BANK', w / 2, 92, 480); }, false) }));
+    const alarmM = keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
 
     // ----- one leg: a road of straights and circular bends, sampled every half unit -----
-    let S = [], END = 0, leg = LEGS[0], legI = 0, legG = null, warns = [], boat = null, rampAt = 0;
+    let S = [], END = 0, leg = LEGS[0], legI = 0, legG = null, warns = [], boat = null, rampAt = 0, evs = [], alarm = null;
     const at = d => { const f = Math.max(0, Math.min(S.length - 1.001, d / SEG)), i = Math.floor(f), k = f - i, a = S[i], b = S[i + 1]; const tx = a.tx + (b.tx - a.tx) * k, tz = a.tz + (b.tz - a.tz) * k, l = Math.hypot(tx, tz) || 1; return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, tx: tx / l, tz: tz / l, nx: -tz / l, nz: tx / l, k: a.k }; };
     const kAt = d => S.length ? S[Math.max(0, Math.min(S.length - 1, Math.round(d / SEG)))].k : 0;
     const vlimK = k => Math.sqrt(HOLD / (Math.abs(k) * DRIFT + 1e-6));
@@ -148,7 +177,8 @@ export default {
       const along = (step, fn) => { for (let j = 8; j < S.length - 4; j += step) fn(S[j], j); };
       if (leg.id === 'city') {
         const bricks = [0x8a4a3a, 0x6f3b2e, 0x9a6a4a, 0x5e4c44, 0x7d6a58, 0xa0785a];
-        for (const sd of [1, -1]) { let j = 8; while (j < S.length - 4) { const s = S[j], w = 7 + rnd() * 5, h = 6 + rnd() * 12, dp = 8, off = leg.hw + 3.4 + dp / 2, x = s.x + s.nx * off * sd, z = s.z + s.nz * off * sd; if (clear(x, z, dp / 2 + 3, j)) boxes.push({ x, z, w, h, d: dp, a: Math.atan2(s.tz, s.tx), c: bricks[Math.floor(rnd() * bricks.length)] }); j += Math.round((w + 0.6) / SEG); } }
+        const bankHere = legI === 0 && ctx.opt('vanleg', 0) === 0;
+        for (const sd of [1, -1]) { let j = sd < 0 && bankHere ? 34 : 8; while (j < S.length - 4) { const s = S[j], w = 7 + rnd() * 5, h = 6 + rnd() * 12, dp = 8, off = leg.hw + 3.4 + dp / 2, x = s.x + s.nx * off * sd, z = s.z + s.nz * off * sd; if (clear(x, z, dp / 2 + 3, j)) boxes.push({ x, z, w, h, d: dp, a: Math.atan2(s.tz, s.tx), c: bricks[Math.floor(rnd() * bricks.length)] }); j += Math.round((w + 0.6) / SEG); } }
         along(48, (s, j) => { for (const sd of [1, -1]) { const o = (leg.hw + 0.6) * sd, x = s.x + s.nx * o, z = s.z + s.nz * o; side.add(P(new THREE.CylinderGeometry(0.08, 0.1, 5, 6), 0x2c2a28, [x, 2.5, z]), P(new THREE.BoxGeometry(0.5, 0.2, 0.9), 0xffe0a0, [x - s.nx * sd * 0.5, 5, z - s.nz * sd * 0.5])); } });
         along(30, (s, j) => { if (rnd() < 0.35) { const sd = rnd() < 0.5 ? 1 : -1, o = (leg.hw + 1.2) * sd; side.add(P(new THREE.CylinderGeometry(0.28, 0.24, 0.8, 8), 0x50606a, [s.x + s.nx * o, 0.4, s.z + s.nz * o])); } });
       } else if (leg.id === 'highway') {
@@ -176,6 +206,35 @@ export default {
       S.forEach((s, j) => { const v = vlimK(s.k); if (v < leg.vmax * 0.9) { if (!inB) { inB = true; bS = j; bMin = v; } bMin = Math.min(bMin, v); } else if (inB) { inB = false; warns.push({ d0: bS * SEG - 26, d1: j * SEG, v: bMin, sg: Math.sign(S[bS].k) }); } });
       for (const w of warns) { const j = Math.max(0, Math.round((w.d0 + 8) / SEG)), s = S[j], o = -(leg.hw + 0.9) * w.sg, x = s.x + s.nx * o, z = s.z + s.nz * o, a = Math.atan2(s.tz, s.tx);
         side.add(P(new THREE.BoxGeometry(0.1, 2.2, 0.1), 0x333333, [x, 1.1, z]), P(new THREE.BoxGeometry(0.08, 1.1, 1.1), 0xffc21f, [x, 2.4, z], { r: [PI / 4, -a, 0] }), P(new THREE.BoxGeometry(0.09, 0.5, 0.2), 0x111111, [x - s.tx * 0.03, 2.45, z - s.tz * 0.03], { r: [0, -a, w.sg * 0.6] })); }
+      // ----- the set pieces on this leg: roadblocks, spike strips, bridges (each a little group of its own, so it can be knocked flying) -----
+      evs = [];
+      const taken = [], SR = leg.id === "docks" ? 13 : 22, straightAt = d => { for (let x = d - SR; x < d + SR; x += 2) if (Math.abs(kAt(x)) > 1e-4) return false; return true; };
+      const spot = () => { for (let tries = 0; tries < 60; tries++) { const d = 90 + rnd() * (END - 150); if (straightAt(d) && taken.every(t => Math.abs(t - d) > 70)) { taken.push(d); return d; } } return null; };
+      const evGroup = (d, build) => { const g = new THREE.Group(); build(g); bake(g, [], { shadows: L.sh }); place(g, d, 0); legG.add(g); return g; };
+      const copBlock = (g, lat, ang) => { const c = new THREE.Group(); c.add(P(new THREE.BoxGeometry(CARL, 0.75, CARW), 0x1b2a4a, [0, 0.62, 0]), P(new THREE.BoxGeometry(2.2, 0.55, CARW - 0.1), 0xf4f4f4, [-0.2, 1.25, 0]), P(new THREE.BoxGeometry(0.3, 0.16, 1.2), 0xff2a2a, [-0.2, 1.6, 0.3]), P(new THREE.BoxGeometry(0.3, 0.16, 0.6), 0x2a6bff, [-0.2, 1.6, -0.35]), P(new THREE.BoxGeometry(CARL * 0.98, 0.12, CARW + 0.02), 0xf4f4f4, [0, 0.72, 0]));
+        for (const [x, z] of [[1.3, 0.85], [-1.3, 0.85], [1.3, -0.85], [-1.3, -0.85]]) c.add(P(new THREE.CylinderGeometry(0.36, 0.36, 0.3, 10), 0x151515, [x, 0.36, z], { r: [PI / 2, 0, 0] }));
+        c.position.set(0, 0, lat); c.rotation.y = ang; g.add(c); };
+      const sawhorse = (g, lat, w) => { g.add(P(new THREE.BoxGeometry(0.12, 0.28, w), 0xff8a1f, [0, 0.95, lat]), P(new THREE.BoxGeometry(0.13, 0.12, w * 0.98), 0xf4f4f4, [0, 0.95, lat])); for (const s2 of [-1, 1]) g.add(P(new THREE.BoxGeometry(0.5, 1, 0.1), 0x8a8a8a, [0, 0.5, lat + s2 * (w / 2 - 0.1)], { r: [0, 0, 0] })); };
+      const per = n => Math.max(1, Math.round(END / n));
+      if (leg.id !== 'highway') for (let q = 0; q < per(300); q++) { const d = spot(); if (d == null) break; const gapLat = leg.lanes[Math.floor(rnd() * leg.lanes.length)], gh = 2.05;
+        const g = evGroup(d, g => { for (const l of leg.lanes) if (Math.abs(l - gapLat) > 0.1) copBlock(g, l, (rnd() < 0.5 ? 1 : -1) * (PI / 2 - 0.25)); for (const sd of [-1, 1]) { const a = gapLat + sd * gh, b = sd * leg.hw; if ((b - a) * sd > 0.4) sawhorse(g, (a + b) / 2, Math.abs(b - a) - 0.2); } });
+        evs.push({ k: 'block', d, gapLat, gh, g, hit: false, warned: false }); }
+      if (leg.id !== 'docks') for (let q = 0; q < per(260); q++) { const d = spot(); if (d == null) break; const side = rnd() < 0.5 ? -1 : 1, lat0 = side < 0 ? -leg.hw : 0.2, lat1 = side < 0 ? -0.2 : leg.hw, a = Math.min(lat0, lat1), b = Math.max(lat0, lat1);
+        const g = evGroup(d, g => { g.add(P(new THREE.BoxGeometry(0.5, 0.05, b - a), 0x1a1a1a, [0, 0.05, (a + b) / 2])); for (let z = a + 0.2; z < b - 0.1; z += 0.35) g.add(P(new THREE.ConeGeometry(0.09, 0.22, 4), 0xd8d8d8, [0, 0.16, z])); g.add(P(new THREE.BoxGeometry(0.2, 0.04, 0.3), 0xff3b30, [0, 0.07, a + 0.1]), P(new THREE.BoxGeometry(0.2, 0.04, 0.3), 0xff3b30, [0, 0.07, b - 0.1])); });
+        evs.push({ k: 'spikes', d, a, b, g, hit: false, warned: false }); }
+      if (leg.id === 'highway') for (let q = 0; q < per(330); q++) { const d = spot(); if (d == null) break; const W = leg.hw * 2 + 8;
+        evGroup(d, g => { g.add(P(new THREE.BoxGeometry(9, 1.2, W), 0x9a958c, [0, 6.6, 0]), P(new THREE.BoxGeometry(9.1, 0.5, W), 0x6d6a64, [0, 7.4, 0]), P(new THREE.BoxGeometry(0.2, 0.6, W), 0xd8d2c4, [4.5, 7.9, 0]), P(new THREE.BoxGeometry(0.2, 0.6, W), 0xd8d2c4, [-4.5, 7.9, 0]), P(new THREE.BoxGeometry(0.1, 0.9, 6), 0x1f6b3a, [-4.6, 6.6, 0]));
+          for (const sd of [-1, 1]) for (const x of [-3, 3]) g.add(P(new THREE.BoxGeometry(1.1, 6.2, 1.1), 0x8a857c, [x, 3.1, sd * (leg.hw + 2.6)])); });
+        evs.push({ k: 'over', d }); }
+      // the bank they just robbed, at the very start of the night
+      alarm = null;
+      if (legI === 0 && ctx.opt('vanleg', 0) === 0) { const s0 = S[4], a = Math.atan2(s0.tz, s0.tx), o = leg.hw + 8, bx = s0.x - s0.nx * o, bz = s0.z - s0.nz * o, bank = new THREE.Group();
+        bank.add(P(new THREE.BoxGeometry(18, 9, 9), 0xd9cfb8, [0, 4.5, 0]), P(new THREE.BoxGeometry(19, 1, 10), 0xbfb39a, [0, 9.4, 0]), P(new THREE.BoxGeometry(14, 2.6, 0.8), 0xd9cfb8, [0, 11.2, 4.2], { r: [0, 0, 0] }), P(new THREE.BoxGeometry(16, 0.5, 3), 0xbfb39a, [0, 0.25, 5.6]), P(new THREE.BoxGeometry(14, 0.5, 2), 0xbfb39a, [0, 0.75, 5.1]), P(new THREE.BoxGeometry(3, 4.2, 0.3), 0x2a1a10, [0, 3.1, 4.55]));
+        for (let q = 0; q < 6; q++) bank.add(P(new THREE.CylinderGeometry(0.42, 0.5, 7.6, 10), 0xf0e8d6, [-6.2 + q * 2.48, 4.8, 5.2]));
+        for (let q = 0; q < 7; q++) bank.add(P(new THREE.BoxGeometry(0.42, 0.03, 0.2), 0x7fcf6a, [(Math.random() - 0.5) * 6, 1.02, 5 + Math.random()], { r: [0, Math.random() * 3, 0] }));
+        bank.position.set(bx, 0, bz); bank.rotation.y = -a; bake(bank, [], { shadows: L.sh }); legG.add(bank);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), bankM); sign.position.set(0, 9.4, 5.06); bank.add(sign);
+        alarm = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), alarmM); alarm.position.set(7, 7.5, 4.7); bank.add(alarm); }
       // the end of the leg: a big green sign over the road (the docks end in a ramp, a gap, and a boat)
       { const j = Math.round(END / SEG), s = S[j], a = Math.atan2(s.tz, s.tx);
         if (leg.id !== 'docks') { for (const sd of [1, -1]) side.add(P(new THREE.BoxGeometry(0.4, 7, 0.4), 0x6d7378, [s.x + s.nx * (leg.hw + 1) * sd, 3.5, s.z + s.nz * (leg.hw + 1) * sd])); side.add(P(new THREE.BoxGeometry(0.4, 2.2, leg.hw * 2 + 2), 0x1f6b3a, [s.x, 6.6, s.z], { r: [0, -a, 0] }), P(new THREE.BoxGeometry(0.42, 0.18, leg.hw * 2 + 1.4), 0xf4f4f4, [s.x, 7.4, s.z], { r: [0, -a, 0] }), P(new THREE.BoxGeometry(0.42, 0.18, leg.hw * 1.4), 0xf4f4f4, [s.x, 6.2, s.z], { r: [0, -a, 0] })); }
@@ -198,7 +257,7 @@ export default {
     }
 
     // ----- the van: a 70s panel van with its roof sawn off, so the camera can see the crew -----
-    const van = { d: 6, lat: 0, v: 0, lv: 0, y: 0, vy: 0, yaw: 0, shakeT: 0, root: new THREE.Group(), body: new THREE.Group(), fly: null };
+    const van = { d: 6, lat: 0, v: 0, lv: 0, y: 0, vy: 0, yaw: 0, shakeT: 0, root: new THREE.Group(), body: new THREE.Group(), fly: null, hp: 1, flat: 0, flatDir: 1, doors: [], flame: null };
     {
       const g = van.body, CR = 0xf1e2c0, BR = 0x5a3320, OR = 0xe0612b, MU = 0xf2b33d, DK = 0x1c1410, CH = 0xc8c8c8;
       g.add(P(new THREE.BoxGeometry(VL, 0.45, VW), BR, [0, 0.62, 0]), P(new THREE.BoxGeometry(VL - 0.4, 0.06, VW - 0.3), 0xc8641e, [-0.2, 0.86, 0]));
@@ -206,7 +265,8 @@ export default {
         g.add(P(new THREE.BoxGeometry(VL - 1.0, 0.85, 0.12), CR, [-0.5, 1.28, s * (VW / 2 - 0.06)]), P(new THREE.BoxGeometry(VL - 1.0, 0.14, 0.14), OR, [-0.5, 1.12, s * (VW / 2 - 0.05)]), P(new THREE.BoxGeometry(VL - 1.0, 0.09, 0.14), MU, [-0.5, 0.98, s * (VW / 2 - 0.05)]), P(new THREE.BoxGeometry(VL - 1.0, 0.09, 0.14), BR, [-0.5, 1.26, s * (VW / 2 - 0.05)]));
         g.add(P(new THREE.CylinderGeometry(0.44, 0.44, 0.3, 14), DK, [1.45, 0.44, s * (VW / 2 - 0.1)], { r: [PI / 2, 0, 0] }), P(new THREE.CylinderGeometry(0.44, 0.44, 0.3, 14), DK, [-1.45, 0.44, s * (VW / 2 - 0.1)], { r: [PI / 2, 0, 0] }));
         g.add(P(new THREE.CylinderGeometry(0.2, 0.2, 0.32, 10), CH, [1.45, 0.44, s * (VW / 2 - 0.08)], { r: [PI / 2, 0, 0] }), P(new THREE.CylinderGeometry(0.2, 0.2, 0.32, 10), CH, [-1.45, 0.44, s * (VW / 2 - 0.08)], { r: [PI / 2, 0, 0] }));
-        g.add(P(new THREE.BoxGeometry(0.08, 1.15, 0.95), CR, [-VL / 2 - 0.35, 1.25, s * (VW / 2 + 0.38)], { r: [0, s * 1.2, 0] }), P(new THREE.BoxGeometry(0.1, 0.14, 0.95), OR, [-VL / 2 - 0.35, 1.15, s * (VW / 2 + 0.38)], { r: [0, s * 1.2, 0] })); // the back doors, flung open
+        { const dg = new THREE.Group(); dg.add(P(new THREE.BoxGeometry(0.08, 1.15, 0.95), CR, [0, 1.25, 0]), P(new THREE.BoxGeometry(0.1, 0.14, 0.95), OR, [0, 1.15, 0]), P(new THREE.BoxGeometry(0.1, 0.3, 0.35), 0x2a3a48, [0.01, 1.5, 0])); // the back doors, flung open
+          dg.position.set(-VL / 2 - 0.35, 0, s * (VW / 2 + 0.38)); dg.rotation.y = s * 1.2; bake(dg, [], { shadows: L.sh }); van.body.add(dg); van.doors.push({ g: dg, on: true, s }); }
         g.add(P(new THREE.CylinderGeometry(0.13, 0.13, 0.06, 12), 0xfff2b0, [VL / 2 + 0.02, 0.85, s * 0.72], { r: [0, 0, PI / 2] }), P(new THREE.BoxGeometry(0.06, 0.2, 0.3), 0xff2a2a, [-VL / 2 - 0.02, 0.9, s * 0.8]));
         g.add(P(new THREE.BoxGeometry(0.08, 0.9, 0.08), DK, [1.4, 1.7, s * (VW / 2 - 0.08)], { r: [0, 0, 0.35] }));
       }
@@ -215,13 +275,17 @@ export default {
       g.add(P(new THREE.BoxGeometry(0.2, 0.2, VW + 0.1), CH, [VL / 2 + 0.08, 0.6, 0]), P(new THREE.BoxGeometry(0.2, 0.2, VW + 0.1), CH, [-VL / 2 - 0.08, 0.6, 0]), P(new THREE.BoxGeometry(0.1, 0.42, VW - 0.1), CR, [-VL / 2 + 0.04, 1.08, 0]));
       g.add(P(new THREE.BoxGeometry(0.1, 0.5, VW - 0.2), BR, [0.55, 1.12, 0])); // the cab's back wall
       for (const [x, z] of [[-0.9, -0.62], [-0.5, 0.66], [-1.05, 0.25]]) g.add(P(new THREE.SphereGeometry(0.26, 10, 7), 0xd8c08a, [x, 1.08, z], { s: [1, 1.15, 1] }), P(new THREE.BoxGeometry(0.06, 0.1, 0.06), 0x2f7a3a, [x, 1.4, z]));
-      bake(g, [], { shadows: L.sh }); van.root.add(g); scene.add(van.root);
+      bake(g, van.doors.map(d => d.g), { shadows: L.sh }); van.root.add(g); scene.add(van.root);
+      van.flame = new THREE.Mesh(keep(mergeGeometries([new THREE.ConeGeometry(0.5, 1.6, 7).translate(0, 0.8, 0), new THREE.ConeGeometry(0.34, 1.1, 6).translate(0.25, 0.55, 0.4), new THREE.ConeGeometry(0.3, 0.9, 6).translate(-0.15, 0.45, -0.42)])), keep(new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.85 }))); van.flame.position.set(VL / 2 - 0.5, 1.35, 0); van.flame.visible = false; van.body.add(van.flame);
+      van.brakeM = keep(new THREE.MeshBasicMaterial({ color: 0x4a0d0d })); van.brakeL = new THREE.Mesh(keep(mergeGeometries([new THREE.BoxGeometry(0.06, 0.24, 0.34).translate(-VL / 2 - 0.06, 0.9, 0.8), new THREE.BoxGeometry(0.06, 0.24, 0.34).translate(-VL / 2 - 0.06, 0.9, -0.8)])), van.brakeM); van.body.add(van.brakeL);
+      const beam = new THREE.ConeGeometry(1.7, 10, 16, 1, true).rotateZ(PI / 2).translate(VL / 2 + 5, 0.75, 0);
+      van.beams = new THREE.Mesh(keep(mergeGeometries([beam.clone().translate(0, 0, 0.72), beam.translate(0, 0, -0.72)])), keep(new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }))); van.beams.visible = false; van.body.add(van.beams);
     }
 
     // ----- the crew, in the van -----
     const C = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(0.62); van.body.add(ch.root);
-      return { seat, ch, i, job: 'steer', pts: 0, thrown: 0, checks: 0, honks: 0, moved: 0, crashes: 0, stops: 0, clean: 0, cd: 0, swing: 0, sx: 0, sz: 0, sf: 1, botT: Math.random(), aim: 0 };
+      return { seat, ch, i, reactT: 0, reactM: 'panic', job: 'steer', pts: 0, thrown: 0, checks: 0, honks: 0, moved: 0, crashes: 0, stops: 0, bikes: 0, dyes: 0, miles: 0, clean: 0, msg: '', buzzT: 0, cd: 0, swing: 0, sx: 0, sz: 0, sf: 1, botT: Math.random(), aim: 0 };
     });
     const jobOf = (c, li) => ORDER[(c.i + li) % n];
     const who = j => C.filter(c => c.job === j);
@@ -229,7 +293,7 @@ export default {
     const awake = c => c.seat.bot || !c.seat.on; // a bot, or a phone that fell asleep: the van does that job by itself
 
     // ----- the traffic and the cops: car models from the library, one draw call per kind -----
-    const MODELS = {}; let copGeo = null, copMat = null;
+    let copGeo = null, copMat = null;
     const TYPES = [...new Set(LEGS.flatMap(l => l.types))];
     async function loadCar(name) {
       const m = await ctx.lib(`kenney-car-kit/${name}.glb`, { shadows: false }); m.updateMatrixWorld(true); const geos = []; let mat = null;
@@ -240,21 +304,53 @@ export default {
     const traffic = [], TMAX = 14, inst = {};
     for (const ty of TYPES) loadCar(ty).then(({ g, mat }) => { if (dead) return; const im = new THREE.InstancedMesh(g, mat, TMAX); im.count = 0; im.castShadow = L.sh; im.frustumCulled = false; scene.add(im); inst[ty] = im; }).catch(e => console.warn('van car', ty, e));
     const lightR = keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a })), lightB = keep(new THREE.MeshBasicMaterial({ color: 0x2a6bff })), lightG = keep(new THREE.BoxGeometry(0.34, 0.18, 0.55));
-    const cops = Array.from({ length: 4 }, (_, i) => {
-      const root = new THREE.Group(), box = new THREE.Mesh(keep(new THREE.BoxGeometry(CARL, 1.3, CARW)), keep(new THREE.MeshStandardMaterial({ color: 0x1b2a4a }))); box.position.y = 0.75; root.add(box);
-      const r = new THREE.Mesh(lightG, lightR), b = new THREE.Mesh(lightG, lightB); r.position.set(-0.1, 1.72, 0.32); b.position.set(-0.1, 1.72, -0.32); root.add(r, b); root.visible = false; scene.add(root);
-      return { i, on: false, root, box, r, b, d: -30, lat: 0, v: 0, lv: 0, stop: 0, spin: 0, why: '', side: i % 2 ? 1 : -1, yaw: 0, hitT: 0, lane: 0 };
+    // three kinds of cop: cruisers, motorbikes on the highway (a honk knocks them off), and the SWAT truck at the docks (heavy:
+    // a brake check bounces off it, and it barely stops for money)
+    const KIND = { car: { len: CARL, wid: CARW, top: 1.3, heat: 1, cash: 2.1 }, bike: { len: 2.2, wid: 0.9, top: 1.42, heat: 0.7, cash: 2.1 }, swat: { len: 5.4, wid: 2.3, top: 1.1, heat: 1.4, cash: 1.2 } };
+    const copBody = kind => { const g = new THREE.Group();
+      if (kind === 'bike') { g.add(P(new THREE.TorusGeometry(0.34, 0.09, 6, 14), 0x151515, [0.75, 0.34, 0]), P(new THREE.TorusGeometry(0.34, 0.09, 6, 14), 0x151515, [-0.75, 0.34, 0]), P(new THREE.BoxGeometry(1.5, 0.4, 0.42), 0xf4f4f4, [0, 0.72, 0]), P(new THREE.BoxGeometry(0.5, 0.5, 0.6), 0x1b2a4a, [0.55, 0.9, 0]),
+          P(new THREE.BoxGeometry(0.4, 0.7, 0.5), 0x1b2a4a, [-0.15, 1.3, 0]), P(new THREE.SphereGeometry(0.24, 10, 8), 0xf4f4f4, [-0.1, 1.82, 0]), P(new THREE.BoxGeometry(0.1, 0.08, 0.3), 0x111111, [0.08, 1.8, 0]), P(new THREE.BoxGeometry(0.5, 0.18, 0.15), 0x1b2a4a, [0.2, 1.35, 0.3], { r: [0, 0, -0.6] }), P(new THREE.BoxGeometry(0.5, 0.18, 0.15), 0x1b2a4a, [0.2, 1.35, -0.3], { r: [0, 0, -0.6] })); }
+      else if (kind === 'swat') { g.add(P(new THREE.BoxGeometry(5.4, 2.2, 2.3), 0x1a1d22, [-0.3, 1.5, 0]), P(new THREE.BoxGeometry(1.5, 1.4, 2.3), 0x1a1d22, [2.1, 1.1, 0]), P(new THREE.BoxGeometry(0.08, 0.6, 2), 0x2a3a48, [2.86, 1.45, 0]), P(new THREE.BoxGeometry(5.42, 0.36, 2.32), 0xf4f4f4, [-0.3, 1.9, 0]), P(new THREE.BoxGeometry(0.4, 0.3, 2.4), 0x555555, [3.0, 0.55, 0]));
+        for (const [x, z] of [[1.9, 1.05], [-1.9, 1.05], [1.9, -1.05], [-1.9, -1.05], [-0.6, 1.05], [-0.6, -1.05]]) g.add(P(new THREE.CylinderGeometry(0.48, 0.48, 0.35, 12), 0x111111, [x, 0.48, z], { r: [PI / 2, 0, 0] })); }
+      bake(g, [], { shadows: L.sh }); return g; };
+    const cops = ['car', 'car', 'car', 'car', 'bike', 'bike', 'swat'].map((kind, i) => {
+      const K = KIND[kind], root = new THREE.Group(); let box;
+      if (kind === 'car') { box = new THREE.Mesh(keep(new THREE.BoxGeometry(CARL, 1.3, CARW)), keep(new THREE.MeshStandardMaterial({ color: 0x1b2a4a }))); box.position.y = 0.75; root.add(box); } else root.add(copBody(kind));
+      const r = new THREE.Mesh(lightG, lightR), b = new THREE.Mesh(lightG, lightB), ly = kind === 'bike' ? 1.05 : kind === 'swat' ? 2.7 : 1.72;
+      if (kind === 'bike') { r.scale.setScalar(0.45); b.scale.setScalar(0.45); r.position.set(-0.6, ly, 0.16); b.position.set(-0.6, ly, -0.16); } else { r.position.set(kind === 'swat' ? 1.2 : -0.1, ly, 0.32); b.position.set(kind === 'swat' ? 1.2 : -0.1, ly, -0.32); }
+      root.add(r, b); root.visible = false; scene.add(root);
+      return { i, kind, K, len: K.len, wid: K.wid, on: false, root, box, r, b, d: -30, lat: 0, v: 0, lv: 0, stop: 0, spin: 0, why: '', side: i % 2 ? 1 : -1, yaw: 0, hitT: 0, lane: 0, tilt: 0 };
     });
-    loadCar('police').then(({ g, mat }) => { if (dead) return; copGeo = g; copMat = mat; for (const c of cops) { const m = new THREE.Mesh(g, mat); m.castShadow = L.sh; c.root.add(m); c.box.visible = false; } }).catch(e => console.warn('van police', e));
+    loadCar('police').then(({ g, mat }) => { if (dead) return; copGeo = g; copMat = mat; for (const c of cops) if (c.kind === 'car') { const m = new THREE.Mesh(g, mat); m.castShadow = L.sh; c.root.add(m); c.box.visible = false; } }).catch(e => console.warn('van police', e));
 
     // ----- cash: wads fly out the back and land in piles. A cop that drives over a pile stops to pick it up -----
     const billM = keep(new THREE.MeshStandardMaterial({ color: 0x7fcf6a, roughness: 0.8, side: THREE.DoubleSide })), billG = keep(new THREE.PlaneGeometry(0.42, 0.2).rotateX(-PI / 2));
     const BN = 90, bills = Array.from({ length: BN }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, t: 0 })), billIM = new THREE.InstancedMesh(billG, billM, BN); billIM.frustumCulled = false; scene.add(billIM);
-    const pileG = keep(new THREE.BoxGeometry(1.3, 0.22, 0.9)), pileM = keep(new THREE.MeshStandardMaterial({ color: 0x5fbf4a, emissive: 0x1d5a14, roughness: 0.7 })), piles = Array.from({ length: 16 }, () => ({ on: false, d: 0, lat: 0, t: 0, by: null, land: 0 }));
-    const pileIM = new THREE.InstancedMesh(pileG, pileM, piles.length); pileIM.frustumCulled = false; pileIM.castShadow = L.sh; scene.add(pileIM);
+    const pileG = keep(new THREE.BoxGeometry(1.3, 0.22, 0.9)), pileM = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x1a2a14, roughness: 0.7 })), GREEN = new THREE.Color(0x5fbf4a), BLUE = new THREE.Color(0x2a6bff), piles = Array.from({ length: 16 }, () => ({ on: false, d: 0, lat: 0, t: 0, by: null, land: 0 }));
+    const pileIM = new THREE.InstancedMesh(pileG, pileM, piles.length); pileIM.frustumCulled = false; pileIM.castShadow = L.sh; for (let q = 0; q < piles.length; q++) pileIM.setColorAt(q, GREEN); pileIM.count = 0; scene.add(pileIM);
     const smokeM = keep(new THREE.MeshBasicMaterial({ color: 0x8a7a6a, transparent: true, opacity: 0.6, depthWrite: false })), smokeG = keep(new THREE.SphereGeometry(1, 8, 6));
-    const puffs = Array.from({ length: 10 }, () => { const m = new THREE.Mesh(smokeG, smokeM.clone()); own.push(m.material); m.visible = false; scene.add(m); return { m, t: 9 }; });
-    const puff = (x, z, s = 1) => { const p = puffs.find(p => p.t > 0.9) || puffs[0]; p.t = 0; p.s = s; p.m.position.set(x, 0.8, z); p.m.visible = true; };
+    const puffs = Array.from({ length: 22 }, () => { const m = new THREE.Mesh(smokeG, smokeM.clone()); own.push(m.material); m.visible = false; scene.add(m); return { m, t: 9 }; });
+    const puff = (x, z, s = 1, col = 0x8a7a6a, y = 0.8) => { const p = puffs.find(p => p.t > 0.9) || puffs.reduce((a, b) => a.t > b.t ? a : b); p.t = 0; p.s = s; p.y = y; p.m.material.color.set(col); p.m.position.set(x, y, z); p.m.visible = true; };
+    // sparks: a tyre on its rim, a wall scrape, a biker going down
+    const sparkM = keep(new THREE.MeshBasicMaterial({ color: 0xffc04a })), sparkG = keep(new THREE.BoxGeometry(0.08, 0.08, 0.3)), SN = 50;
+    const sparks = Array.from({ length: SN }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0 })), sparkIM = new THREE.InstancedMesh(sparkG, sparkM, SN); sparkIM.frustumCulled = false; scene.add(sparkIM);
+    const spark = (x, y, z, k = 4, sp = 4) => { for (let q = 0; q < k; q++) { const p = sparks.find(p => !p.on); if (!p) return; Object.assign(p, { on: true, x, y, z, vx: (Math.random() - 0.5) * sp, vy: 1 + Math.random() * 3, vz: (Math.random() - 0.5) * sp, t: 0, life: 0.25 + Math.random() * 0.25 }); } };
+    // the police helicopter, with a spotlight that finds the van (highway only). A bridge loses it.
+    const heli = { on: false, lock: false, lost: 0, x: 0, y: 16, z: 0, g: new THREE.Group(), rotor: null, cone: null, pool: null, a: 0 };
+    { const g = heli.g, b = new THREE.Group(); b.add(P(new THREE.SphereGeometry(1.2, 12, 9), 0x1b2a4a, [0, 0, 0], { s: [1.6, 1, 1] }), P(new THREE.SphereGeometry(0.8, 10, 8), 0x9fd0ff, [1.1, 0.15, 0], { s: [0.9, 0.8, 0.9] }), P(new THREE.CylinderGeometry(0.16, 0.3, 3.6, 8), 0x1b2a4a, [-2.6, 0.2, 0], { r: [0, 0, PI / 2] }), P(new THREE.BoxGeometry(0.6, 1, 0.1), 0xf4f4f4, [-4.3, 0.6, 0]), P(new THREE.BoxGeometry(2.6, 0.1, 0.12), 0x333333, [0, -1.25, 0.8]), P(new THREE.BoxGeometry(2.6, 0.1, 0.12), 0x333333, [0, -1.25, -0.8]), P(new THREE.BoxGeometry(1.4, 0.3, 2.42), 0xf4f4f4, [-0.2, -0.2, 0]));
+      bake(b, [], { shadows: false }); g.add(b);
+      heli.rotor = new THREE.Mesh(keep(new THREE.BoxGeometry(7, 0.06, 0.35)), keep(new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0.55 }))); heli.rotor.position.y = 1.25; g.add(heli.rotor);
+      const coneG = keep(new THREE.ConeGeometry(3.2, 1, 20, 1, true)); coneG.translate(0, -0.5, 0);
+      heli.cone = new THREE.Mesh(coneG, keep(new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }))); scene.add(heli.cone);
+      heli.pool = new THREE.Mesh(keep(new THREE.CircleGeometry(3.4, 24).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }))); heli.pool.position.y = 0.06; scene.add(heli.pool);
+      g.visible = heli.cone.visible = heli.pool.visible = false; scene.add(g); }
+    // the cranes at the docks drop containers: a red ring on the road first, then the box
+    const crateCols = [0xc0392b, 0x2e86c1, 0xd4ac0d, 0x27ae60];
+    const crates = crateCols.map(col => { const g = new THREE.Group(); g.add(P(new THREE.BoxGeometry(5.6, 2.5, 2.4), col, [0, 1.25, 0])); for (let q = -2; q <= 2; q++) g.add(P(new THREE.BoxGeometry(0.12, 2.3, 2.46), new THREE.Color(col).multiplyScalar(0.7), [q * 1.1, 1.25, 0])); bake(g, [], { shadows: L.sh }); g.visible = false; scene.add(g);
+      const ring = new THREE.Mesh(keep(new THREE.RingGeometry(1.6, 2.1, 24).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.8, depthWrite: false }))); ring.position.y = 0.07; ring.visible = false; scene.add(ring);
+      return { g, ring, on: false, st: 0, t: 0, d: 0, lat: 0, y: 14 }; });
+    // what falls off the van stays on the road behind it
+    const debris = [];
     const _o = new THREE.Object3D(), worldOf = (d, lat, y = 0) => { const p = at(d); return { x: p.x + p.nx * lat, y, z: p.z + p.nz * lat, p }; };
 
     // ----- the HUD: a 70s heist film -----
@@ -263,14 +359,17 @@ export default {
       <div class="heat"><i>HEAT</i><div class="bar"><b></b></div></div>
       <div class="leg">${LEGS.slice(0, NLEGS).map(l => `<span>${l.id.toUpperCase()}</span>`).join('')}</div><div class="prog"><b></b></div>
       <div class="slow"><b>SLOW<br>DOWN</b></div><div class="mph"><b>0</b><i>MPH</i></div><div class="radio"></div>
-      <div class="siren"></div><div class="crew"></div><div class="card"><small></small><h2></h2><p></p></div>`;
-    const el = { siren: hud.querySelector('.siren'), take: hud.querySelector('.take'), takeB: hud.querySelector('.take b'), heat: hud.querySelector('.heat'), heatB: hud.querySelector('.heat .bar b'), legs: [...hud.querySelectorAll('.leg span')], prog: hud.querySelector('.prog b'), slow: hud.querySelector('.slow'), mph: hud.querySelector('.mph b'), crew: hud.querySelector('.crew'), card: hud.querySelector('.card'), radio: hud.querySelector('.radio') };
+      <div class="dmg"><i>VAN</i><div class="bar"><b></b></div></div><div class="warn"><b></b><small></small></div><div class="dyebox"><b>DYE PACK!</b><small>CASH CREW: THROW IT OUT</small><em></em></div>
+      <div class="speed"></div><div class="pop"></div><div class="siren"></div><div class="dye"></div><div class="crew"></div><div class="card"><small></small><h2></h2><p></p></div><div class="credits"><div class="roll"></div></div>`;
+    const el = { speed: hud.querySelector('.speed'), pop: hud.querySelector('.pop'), dmg: hud.querySelector('.dmg'), dmgB: hud.querySelector('.dmg .bar b'), warn: hud.querySelector('.warn'), warnB: hud.querySelector('.warn b'), warnS: hud.querySelector('.warn small'), dyebox: hud.querySelector('.dyebox'), dyeT: hud.querySelector('.dyebox em'), dye: hud.querySelector('.dye'), credits: hud.querySelector('.credits'), roll: hud.querySelector('.credits .roll'), siren: hud.querySelector('.siren'), take: hud.querySelector('.take'), takeB: hud.querySelector('.take b'), heat: hud.querySelector('.heat'), heatB: hud.querySelector('.heat .bar b'), legs: [...hud.querySelectorAll('.leg span')], prog: hud.querySelector('.prog b'), slow: hud.querySelector('.slow'), mph: hud.querySelector('.mph b'), crew: hud.querySelector('.crew'), card: hud.querySelector('.card'), radio: hud.querySelector('.radio') };
     let radioT = 0; const radio = (t, hold = 3) => { el.radio.textContent = '📻 ' + t; el.radio.classList.add('on'); radioT = T + hold; };
     function crewHud() {
-      const rows = []; for (const j of ['steer', 'gas', 'brake', 'horn', 'cash']) for (const c of who(j)) rows.push(`<div data-c="${c.i}" class="${j}${awake(c) ? ' auto' : ''}" style="--pc:${ctx.color(c.seat)}"><i>${JOB[j].name}</i><b>${c.seat.name}</b></div>`);
+      const rows = []; for (const j of ['steer', 'gas', 'brake', 'horn', 'cash']) for (const c of who(j)) rows.push(`<div data-c="${c.i}" class="${j}${awake(c) ? ' auto' : ''}" style="--pc:${ctx.color(c.seat)}"><i>${JOB[j].name}</i><b>${esc(c.seat.name)}</b></div>`);
       if (!has('gas')) rows.splice(1, 0, `<div class="gas auto" style="--pc:#888"><i>GAS</i><b>FLOORED</b></div>`);
       el.crew.innerHTML = rows.join(''); el.crewC = [...el.crew.querySelectorAll('[data-c]')];
     }
+    const reactAll = (m, secs, only) => { for (const c of C) if (!only || only === c) { c.reactT = T + secs; c.reactM = m; if (m === 'panic') c.ch.jump(2.2); } };
+    let popT = 0; const pop = (t, col = '#FFC21F') => { if (T < popT) return; popT = T + 0.8; el.pop.textContent = t; el.pop.style.color = col; el.pop.classList.remove('on'); void el.pop.offsetWidth; el.pop.classList.add('on'); };
     const flash = (c, ms = 220) => { const e = el.crewC && el.crewC.find(e => +e.dataset.c === c.i); if (!e) return; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms); };
 
     // ----- phones: each shows its job -----
@@ -281,7 +380,7 @@ export default {
       else if (j === 'brake') ctx.screen(c.seat, { kind: 'one', label: { label: 'BRAKE', sub: 'hold for the bends. stomp it with a cop on your bumper' } });
       else if (j === 'horn') ctx.screen(c.seat, { kind: 'one', label: { label: 'HONK', sub: 'the traffic moves out of the way' } });
       else ctx.screen(c.seat, { kind: 'stick', hint: 'Aim left and right', buttons: [{ label: 'THROW CASH', sub: 'cops stop for money' }] });
-      ctx.status(c.seat, { msg: JOB[j].name });
+      ctx.status(c.seat, { msg: JOB[j].name }); c.msg = JOB[j].name;
     }
     function dealJobs(li) {
       for (const c of C) { c.job = jobOf(c, li); padFor(c); }
@@ -291,7 +390,7 @@ export default {
     }
 
     // ----- the run -----
-    let T = 0, phase = 'title', pt = 0, heat = 0, loot = START_LOOT, honkT = 0, sirenT = 0, shake = 0, camA = 0, camInit = false, escaped = false, bustT = 0, legT = 0;
+    let camKick = 0, fov = 58, opening = false, cardSwap = false, rollAt = 0, T = 0, phase = 'title', pt = 0, pt0 = 1, crateT = 0, dye = null, dyeAt = 9, dyeDone = false, dyeSplat = 0, hintT = 0, heat = 0, loot = START_LOOT, honkT = 0, sirenT = 0, shake = 0, camA = 0, camInit = false, escaped = false, bustT = 0, legT = 0;
     const G = { scene, camera, done: false, results: [], headline: '', van, C, cops, traffic, piles, get phase() { return phase; }, get leg() { return legI; }, get heat() { return heat; }, set heat(v) { heat = v; }, get loot() { return loot; }, get END() { return END; }, get warns() { return warns; }, nextLimit, vlimAt: d => vlimK(kAt(d)), jobs: () => C.map(c => c.job) };
 
     function startLeg(li) {
@@ -299,13 +398,19 @@ export default {
       van.d = 6; van.lat = 0; van.lv = 0; van.v = li === 0 ? 0 : Math.min(van.v, leg.vmax * 0.7); van.y = 0; van.vy = 0; van.fly = null; camInit = false;
       traffic.length = 0; for (let d = 40; d < 160; d += leg.gap * (0.7 + rnd() * 0.6)) spawnCar(d);
       for (const p of piles) p.on = false;
-      const nc = Math.min(leg.cops, n <= 2 ? leg.cops - 1 : leg.cops);
-      cops.forEach((c, i) => { c.on = i < nc; c.root.visible = c.on; Object.assign(c, { d: -14 - i * 9, lat: leg.lanes[i % leg.lanes.length], v: van.v, lv: 0, stop: 0, spin: 0 }); });
+      const few = n <= 2 ? 1 : 0, want = { car: Math.max(1, (leg.id === 'docks' ? 2 : leg.cops) - few), bike: leg.id === 'highway' ? 2 - few : 0, swat: leg.id === 'docks' ? 1 : 0 }, got = { car: 0, bike: 0, swat: 0 };
+      let back = 0; cops.forEach(c => { c.on = got[c.kind]++ < want[c.kind]; c.root.visible = c.on; if (!c.on) return; back++; Object.assign(c, { d: -12 - back * 9 - (c.kind === 'swat' ? 30 : c.kind === 'bike' ? 20 : 0), lat: leg.lanes[back % leg.lanes.length], v: van.v, lv: 0, stop: 0, spin: 0, yaw: 0, tilt: 0, entered: false }); });
+      for (const k of crates) { k.on = false; k.g.visible = k.ring.visible = false; } crateT = 0;
+      for (const b of debris) { scene.remove(b.g); b.g.traverse(o => o.isMesh && o.geometry.dispose()); } debris.length = 0;
+      van.beams.visible = leg.id === 'docks';
+      heli.on = leg.id === 'highway'; heli.lock = false; heli.lit = false; heli.x = 0; heli.lost = 0; heli.seen = false; heli.g.visible = heli.cone.visible = heli.pool.visible = false;
+      van.flat = 0; if (li > 0 && van.hp < 1) { van.hp = Math.min(1, van.hp + 0.2); }
+      dye = null; dyeAt = n >= 3 ? 0.25 + rnd() * 0.35 : 9; dyeDone = false;
       dealJobs(li);
       el.legs.forEach((e, k) => { e.classList.toggle('on', k === li); e.classList.toggle('done', k < li); });
-      phase = 'title'; pt = ctx.test ? 1.2 : li === 0 ? 3.6 : 3.2;
-      el.card.querySelector('small').textContent = leg.part; el.card.querySelector('h2').textContent = leg.name;
-      el.card.querySelector('p').innerHTML = C.map(c => `<span style="--pc:${ctx.color(c.seat)}"><em>${JOB[c.job].name}</em>${c.seat.name}</span>`).join('');
+      phase = 'title'; pt = pt0 = ctx.test ? 1.2 : li === 0 && alarm ? 6.5 : 3.4; opening = !!alarm && !ctx.test;
+      el.card.querySelector('small').textContent = opening ? 'A NUNCHUCK STUDIOS PICTURE' : li > 0 ? `${leg.part} · JOBS SWAP` : leg.part; el.card.querySelector('h2').textContent = opening ? 'GETAWAY VAN' : leg.name;
+      el.card.querySelector('p').innerHTML = C.map(c => `<span style="--pc:${ctx.color(c.seat)}"><em>${JOB[c.job].name}</em>${esc(c.seat.name)}</span>`).join('');
       el.card.classList.remove('on'); void el.card.offsetWidth; el.card.classList.add('on');
       if (li > 0) { ctx.sfx('ding', 0.6); for (const c of C) ctx.vibrate(c.seat, 120); }
       radio(li === 0 ? RADIO[0] : RADIO[1 + Math.floor(rnd() * (RADIO.length - 1))], 4);
@@ -314,7 +419,7 @@ export default {
       if (traffic.length >= TMAX * 2) return;
       const ty = leg.types[Math.floor(rnd() * leg.types.length)], lane = leg.lanes[Math.floor(rnd() * leg.lanes.length)];
       if (traffic.some(t => Math.abs(t.d - d) < 8 && Math.abs(t.lat - lane) < 2)) return;
-      traffic.push({ ty, d, lat: lane, want: lane, v: leg.tv[0] + rnd() * (leg.tv[1] - leg.tv[0]), slowT: 0, wreck: 0, spin: 0, yaw: 0, hit: 0 });
+      traffic.push({ ty, d, lat: lane, want: lane, v: leg.tv[0] + rnd() * (leg.tv[1] - leg.tv[0]), slowT: 0, wreck: 0, spin: 0, yaw: 0, hit: 0, y: 0, vy: 0, roll: 0, rv: 0, near: 0 });
     }
     const contact = (a, b, l = (VL + CARL) / 2 - 0.2, w = (VW + CARW) / 2 - 0.15) => Math.abs(a.d - b.d) < l && Math.abs(a.lat - b.lat) < w;
 
@@ -322,39 +427,76 @@ export default {
     function honk(by) {
       honkT = T + 0.45; ctx.tone({ type: 'square', f0: 349, f1: 340, dur: 0.32, vol: 0.05 }); ctx.tone({ type: 'square', f0: 440, f1: 430, dur: 0.32, vol: 0.04 });
       let moved = 0; for (const t of traffic) { const ahead = t.d - van.d; if (t.wreck || ahead < 2 || ahead > 34) continue; if (Math.abs(t.lat - van.lat) < 2.6) { const sd = t.lat >= van.lat ? 1 : -1; t.want = Math.max(-leg.hw + 1.2, Math.min(leg.hw - 1.2, van.lat + sd * 3.4)); if (Math.abs(t.want - van.lat) < 2.4) t.want = sd > 0 ? -leg.hw + 1.2 : leg.hw - 1.2; t.slowT = 2; moved++; } }
-      if (by) { by.honks++; if (moved) { by.moved += moved; by.pts += moved; } flash(by, 300); by.swing = 0.01; }
+      // a biker right beside the van jumps out of his skin
+      let bikes = 0; for (const c of cops) if (c.on && c.kind === 'bike' && c.stop <= 0 && Math.abs(c.d - van.d) < 9 && Math.abs(c.lat - van.lat) < 4.5) { wipeOut(c, 'honk'); bikes++; }
+      if (bikes) { radio(RADIO_EV.honked[Math.floor(Math.random() * 2)], 3); ctx.banner('HONKED OFF', by ? by.seat.name : '', 1); }
+      if (by) { by.honks++; by.bikes += bikes; by.pts += bikes * 2; if (moved) { by.moved += moved; by.pts += moved; } flash(by, 300); by.swing = 0.01; }
+    }
+    function wipeOut(c, why) {
+      c.stop = 4; c.why = why; c.spin = (Math.random() < 0.5 ? -1 : 1) * 7; c.tilt = 1; c.v *= 0.5; const w = worldOf(c.d, c.lat); spark(w.x, 0.3, w.z, 10, 6); puff(w.x, w.z, 0.6);
     }
     function throwCash(c) {
+      if (dye) { // the dye pack goes first: out the back, a blue cloud on the road that blinds any cop who drives into it
+        const p = piles.find(p => !p.on) || piles[0], lat = Math.max(-leg.hw + 0.8, Math.min(leg.hw - 0.8, van.lat + c.aim * 3)), d = van.d - 6 - van.v * 0.25;
+        Object.assign(p, { on: true, d, lat, t: T, by: c, land: T + 0.45, blue: true }); dye = null; dyeDone = true; c.dyes++; c.pts += 2; c.cd = T + CASH_CD; flash(c, 500); c.swing = 0.01;
+        el.dyebox.classList.remove('on'); ctx.banner('DYE PACK OUT', c.seat.name, 1.2); radio(RADIO_EV.tossed[0], 3); snd('vn-cash', 'click', 0.7); return;
+      }
       if (loot < WAD) { if (T > c.cd) { c.cd = T + 1.5; ctx.status(c.seat, { msg: 'BAG IS EMPTY' }); } return; }
       c.cd = T + CASH_CD; loot -= WAD; c.thrown += WAD; flash(c); c.swing = 0.01; el.take.classList.remove('hit'); void el.take.offsetWidth; el.take.classList.add('hit');
       const p = piles.find(p => !p.on) || piles.reduce((a, b) => a.t < b.t ? a : b), lat = Math.max(-leg.hw + 0.8, Math.min(leg.hw - 0.8, van.lat + c.aim * 3 + (Math.random() - 0.5) * 0.6)), d = van.d - 5 - van.v * 0.25;
-      Object.assign(p, { on: true, d, lat, t: T, by: c, land: T + 0.45 });
+      Object.assign(p, { on: true, d, lat, t: T, by: c, land: T + 0.45, blue: false });
       const from = worldOf(van.d - VL / 2 - 0.2, van.lat + (c.sz || 0), 1.6), to = worldOf(d, lat, 0.2);
       for (let k = 0; k < 6; k++) { const b = bills.find(b => !b.on) || bills[k]; const tt = 0.45 + Math.random() * 0.1; Object.assign(b, { on: true, t: 0, life: tt, x: from.x, y: from.y, z: from.z, vx: (to.x - from.x) / tt + (Math.random() - 0.5) * 2, vz: (to.z - from.z) / tt + (Math.random() - 0.5) * 2, vy: (to.y - from.y) / tt + 0.5 * 12 * tt, r: Math.random() * 6, w: (Math.random() - 0.5) * 18 }); }
-      snd('vn-cash', 'click', 0.6); ctx.status(c.seat, { msg: `${money(loot)} LEFT` });
+      snd('vn-cash', 'click', 0.6);
     }
     function burst(x, z, k = 8) { for (let q = 0; q < k; q++) { const b = bills.find(b => !b.on); if (!b) return; Object.assign(b, { on: true, t: 0, life: 1.2 + Math.random() * 0.8, x, y: 0.4, z, vx: (Math.random() - 0.5) * 6, vz: (Math.random() - 0.5) * 6, vy: 4 + Math.random() * 4, r: Math.random() * 6, w: (Math.random() - 0.5) * 18 }); } }
+    function hurt(x) {
+      const was = van.hp; van.hp = Math.max(0, van.hp - x);
+      // a door comes off at 45% and the other at 20%; the hood smokes below 70% and burns below 25%
+      for (const [lim, k] of [[0.45, 0], [0.2, 1]]) { const dr = van.doors[k]; if (was > lim && van.hp <= lim && dr && dr.on) dropDoor(dr); }
+      el.dmg.classList.toggle('low', van.hp < 0.3);
+    }
+    function dropDoor(dr) {
+      dr.on = false; const g = dr.g; scene.attach(g); const p = at(van.d), sp = van.v * 0.4;
+      debris.push({ g, vx: p.tx * sp + p.nx * dr.s * 3, vz: p.tz * sp + p.nz * dr.s * 3, vy: 4, w: (Math.random() - 0.5) * 9, rest: false });
+      radio(RADIO_EV.door[0], 3); snd('vn-crash', 'thud', 0.6);
+    }
     function crash(kind, hard) {
+      hurt(DMG[kind] != null ? DMG[kind] * (hard ? 1 : 0.35) : 0.05);
       shake = Math.max(shake, hard ? 0.7 : 0.35); van.shakeT = T + 0.4; const dr = who('steer')[0];
       if (dr && hard) { dr.crashes++; dr.pts = Math.max(0, dr.pts - 1); dr.clean = 0; }
+      if (hard) { reactAll('panic', 0.6); camKick = Math.max(camKick, 0.6); }
       snd(hard ? 'vn-crash' : 'vn-scrape', 'thud', hard ? 0.8 : 0.4); for (const c of C) if (hard) ctx.vibrate(c.seat, 80);
       if (hard) { const w = worldOf(van.d + VL / 2, van.lat); puff(w.x, w.z, 0.8); }
     }
     function bust() {
-      if (phase !== 'drive') return; phase = 'busted'; bustT = T; pt = ctx.test ? 1.5 : 4; heat = 1;
-      ctx.banner('BUSTED', 'the van is evidence now', pt); snd('vn-bust', 'buzz', 0.9); radio('SUSPECTS IN CUSTODY. ALSO A LOT OF LOOSE MONEY.', 5);
+      if (phase !== 'drive') return; phase = 'busted'; bustT = T; pt = ctx.test ? 1.5 : 7.5; heat = 1; dye = null; el.dyebox.classList.remove('on'); el.warn.classList.remove('on'); el.warnKey = ''; rollCredits(false);
+      ctx.banner('BUSTED', 'the van is evidence now', Math.min(pt, 1.8)); snd('vn-bust', 'buzz', 0.9); radio('SUSPECTS IN CUSTODY. ALSO A LOT OF LOOSE MONEY.', 5);
       for (const c of C) { c.ch.st.move = 'cheer'; ctx.screen(c.seat, { kind: 'wait', title: 'BUSTED', body: 'Hands where they can see them.' }); ctx.vibrate(c.seat, 400); }
     }
     function endLeg() {
-      if (legI + 1 < NLEGS) { ctx.banner(`${leg.name.replace('THE ', '')} DONE`, 'jobs swap!', 1.6); startLeg(legI + 1); return; }
-      phase = 'escape'; pt = ctx.test ? 1.8 : 4.2; escaped = true;
+      if (legI + 1 < NLEGS) { startLeg(legI + 1); return; }
+      phase = 'escape'; pt = ctx.test ? 1.8 : 9; escaped = true; dye = null; el.dyebox.classList.remove('on'); el.warn.classList.remove('on'); el.warnKey = ''; rollCredits(true);
       if (leg.id === 'docks' && boat) { const p = at(END); van.fly = { x: p.x + p.nx * van.lat, z: p.z + p.nz * van.lat, tx: p.tx, tz: p.tz, v: Math.max(14, van.v), y: 0.9, vy: 6.5 }; }
-      ctx.banner('THEY GOT AWAY', `with ${money(loot)}`, pt); snd('vn-win', 'ding', 0.9); radio('WE LOST THEM. THEY TOOK A BOAT. WHO HAS A BOAT', 5);
+      ctx.banner('THEY GOT AWAY', `with ${money(loot)}`, Math.min(pt, 2)); snd('vn-win', 'ding', 0.9); radio('WE LOST THEM. THEY TOOK A BOAT. WHO HAS A BOAT', 5);
       for (const c of C) { c.ch.st.move = 'cheer'; ctx.screen(c.seat, { kind: 'wait', title: 'WE GOT AWAY', body: `${money(loot)} in the bag.` }); }
+    }
+    // the end credits (they got away) or the mugshots (they did not), over the last few seconds
+    const billOf = c => { let best = null, bv = 0; for (const [k, t, f] of BILLING) { const v = k === 'checks' ? c[k] * 2 : k === 'bikes' || k === 'dyes' ? c[k] * 1.5 : k === 'miles' ? c[k] / 6 : k === 'crashes' ? c[k] * 0.8 : c[k]; if (v > bv) { bv = v; best = [t, f(c)]; } } return best || ['THE PASSENGER', 'along for the ride']; };
+    function chargesOf(c) {
+      const k = [['checks', c.checks], ['crashes', c.crashes], ['stops', c.stops], ['honks', c.honks], ['thrown', c.thrown / WAD], ['miles', c.miles / 4]].filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => CHARGES[x[0]]);
+      const none = CHARGES.none; while (k.length < 2) k.push(none[(c.i + k.length) % none.length]); return k.slice(0, 2);
+    }
+    function rollCredits(won) {
+      const rows = C.map(c => { const nm = esc(c.seat.name); if (won) { const [t, s2] = billOf(c); return `<div class="row" style="--pc:${ctx.color(c.seat)}"><i>${t}</i><b>${nm}</b><small>${s2}</small></div>`; }
+        const [a, b] = chargesOf(c); return `<div class="row" style="--pc:${ctx.color(c.seat)}"><b>${nm}</b><i>CHARGED WITH ${a}</i><small>AND ${b}</small></div>`; }).join('');
+      el.roll.innerHTML = won ? `<h4>A NUNCHUCK STUDIOS PICTURE</h4><h3>GETAWAY VAN</h3><h4>STARRING</h4>${rows}<h4>AND ${money(loot)} IN A BAG</h4><h4>NO COPS WERE HARMED. SOME WERE BOUGHT.</h4>`
+        : `<h3>BUSTED</h3><h4>MUGSHOTS</h4>${rows}<h4>THE MONEY WAS NEVER FOUND. THE COPS FOUND IT.</h4>`;
+      el.credits.classList.toggle('bust', !won); el.credits.style.setProperty('--rt', Math.max(1, pt - 1.4).toFixed(1) + 's'); rollAt = T + (ctx.test ? 0.2 : 1.4);
     }
     function finish() {
       const best = Math.max(...C.map(c => c.pts)), mvp = escaped ? C.filter(c => c.pts === best)[0] : null, dr = who('steer')[0];
-      const note = c => [[c.checks * 2, `Brake-checked ${c.checks} cop${c.checks > 1 ? 's' : ''}`], [c.stops, `Bought off ${c.stops} cop${c.stops > 1 ? 's' : ''}`], [c.moved, `Honked ${c.moved} car${c.moved > 1 ? 's' : ''} aside`], [c.crashes * 0.9, `Crashed ${c.crashes}×`], [c.thrown ? 0.5 : 0, `Threw ${money(c.thrown)}`]].filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1])[0] || 'Along for the ride';
+      const note = c => { const [t, s2] = billOf(c); return `${t[0]}${t.slice(1).toLowerCase()}: ${s2}`; };
       G.results = C.map(c => escaped
         ? { id: c.seat.uid, take: 0, give: c === mvp ? 3 : 0, win: true, note: c === mvp ? `MVP · ${note(c)}` : note(c) }
         : { id: c.seat.uid, take: c === dr ? 2 : 1, give: 0, win: false, note: c === dr ? 'Was driving' : note(c) });
@@ -365,13 +507,22 @@ export default {
     // ----- the bots (and phones that fell asleep) -----
     function botSteer(dt) {
       let best = van.lat, bs = -1e9; const opts = [...leg.lanes, van.lat];
-      for (const l of opts) { let sc = -Math.abs(l - van.lat) * 0.3; for (const t of traffic) { const a = t.d - van.d; if (a > -2 && a < 30 && Math.abs(t.lat - l) < 2.4) sc -= (34 - a) * (t.wreck ? 2 : 1); } for (const c of cops) if (c.on && Math.abs(c.d - van.d) < 4 && Math.abs(c.lat - l) < 2.3) sc -= 6; if (sc > bs) { bs = sc; best = l; } }
+      for (const e of evs) if (e.k === 'block' && !e.hit && e.d - van.d > 0 && e.d - van.d < 60) opts.push(e.gapLat);
+      for (const e of evs) if (e.k === 'spikes' && !e.hit && e.d - van.d > 0 && e.d - van.d < 50) opts.push(e.a < -0.5 ? leg.hw * 0.55 : -leg.hw * 0.55);
+      if (crates.some(k => k.on && !k.hit)) opts.push(-leg.hw + VW / 2 + 0.2, leg.hw - VW / 2 - 0.2);
+      for (const l of opts) { let sc = -Math.abs(l - van.lat) * 0.3; for (const t of traffic) { const a = t.d - van.d; if (a > -2 && a < 30 && Math.abs(t.lat - l) < 2.4) sc -= (34 - a) * (t.wreck ? 2 : 1); } for (const c of cops) if (c.on && Math.abs(c.d - van.d) < 4 && Math.abs(c.lat - l) < 2.3) sc -= 6;
+        // the road's own trouble: the roadblock's gap, the strip's clear half, where a crate is coming down
+        for (const e of evs) { const a = e.d - van.d; if (a < -2 || a > 60 || e.hit) continue; if (e.k === 'block' && Math.abs(l - e.gapLat) > e.gh - VW / 2 - 0.2) sc -= 90 - a; if (e.k === 'spikes' && l + VW / 2 + 0.3 > e.a && l - VW / 2 - 0.3 < e.b) sc -= 70 - a; }
+        for (const k of crates) { const a = k.d - van.d; if (k.on && !k.hit && a > -4 && a < 45 && Math.abs(k.lat - l) < (2.4 + VW) / 2 + 0.4) sc -= 80 - a; }
+        if (sc > bs) { bs = sc; best = l; } }
       const k = kAt(van.d + van.v * 0.3), comp = van.v * van.v * k * DRIFT / (GRIP * LATV);
       return Math.max(-1, Math.min(1, (best - van.lat) * 0.7 - van.lv * 0.08 + comp));
     }
     const wantSlow = () => { const lim = nextLimit(van.d, 10 + van.v * 1.3); const dist = Math.max(0, lim.d - van.d); return van.v > lim.v + 0.5 && van.v * van.v - lim.v * lim.v > 2 * 20 * dist * 0.8; };
     const lifts = () => { const lim = nextLimit(van.d, 8 + van.v * 1.6); return van.v > lim.v - 1; };
-    function botCash(c) { let tgt = null; for (const k of cops) if (k.on && !k.stop && van.d - k.d > 3 && van.d - k.d < 22) { if (!tgt || k.d > tgt.d) tgt = k; } if (!tgt || T < c.cd + Math.random() * 1.5) return null; return Math.max(-1, Math.min(1, (tgt.lat - van.lat) / 3)); }
+    const bikeNear = () => cops.some(c => c.on && c.kind === 'bike' && c.stop <= 0 && Math.abs(c.d - van.d) < 8 && Math.abs(c.lat - van.lat) < 4.2);
+    function botCash(c) { if (dye && dye.t < (ctx.test ? 98.4 : 3.6) && T > c.cd) return Math.random() - 0.5; let tgt = null; for (const k of cops) if (k.on && k.stop <= 0 && k.kind !== 'swat' && van.d - k.d > 3 && van.d - k.d < 16 && !piles.some(p => p.on && p.d > k.d && p.d - k.d < 14 && Math.abs(p.lat - k.lat) < 2)) { if (!tgt || k.d > tgt.d) tgt = k; }
+      if (!tgt || T < c.cd + 0.6 + Math.random() * 1.5 || T < (G.cashT || 0)) return null; G.cashT = T + 0.5; /* one bag at a time between the bots, and only for a cop with no money already in front of him */ return Math.max(-1, Math.min(1, (tgt.lat - van.lat) / 3)); }
 
     function stepVan(dt) {
       const live = phase === 'drive', ctl = c => ctx.ctl(c.seat);
@@ -384,9 +535,9 @@ export default {
           if (has('brake')) { if (live && (bot ? (traffic.some(t => t.d - van.d > 2 && t.d - van.d < 18 && Math.abs(t.lat - van.lat) < 2.2) && T > honkT + 0.8 && Math.random() < dt * 3) : k.pressed(0)) && T > honkT) honk(c); }
           else if (bot ? wantSlow() : k.down(0)) brake = true;
         } else if (c.job === 'gas') { const on = bot ? !lifts() : k.down(0); gas = on; if (on) flash(c, 120); }
-        else if (c.job === 'brake') { if (bot && cops.some(p => p.on && p.stop <= 0 && van.d - p.d > 2.6 && van.d - p.d < 5 && Math.abs(p.lat - van.lat) < 1.6) && Math.random() < dt * 1.5) c.stomp = T + 0.35;
+        else if (c.job === 'brake') { if (bot && cops.some(p => p.on && p.kind !== 'swat' && p.stop <= 0 && van.d - p.d > 2.6 && van.d - p.d < 5 && Math.abs(p.lat - van.lat) < 1.6) && Math.random() < dt * 1.5) c.stomp = T + 0.35;
           const on = bot ? (wantSlow() || T < (c.stomp || 0)) : k.down(0); if (on) { brake = true; flash(c, 120); c.braking = true; } else c.braking = false; }
-        else if (c.job === 'horn') { if (live && T > honkT && (bot ? traffic.some(t => !t.wreck && t.d - van.d > 4 && t.d - van.d < 26 && Math.abs(t.lat - van.lat) < 2.4) && Math.random() < dt * 4 : k.pressed(0))) honk(c); }
+        else if (c.job === 'horn') { if (live && T > honkT && (bot ? (traffic.some(t => !t.wreck && t.d - van.d > 4 && t.d - van.d < 26 && Math.abs(t.lat - van.lat) < 2.4) || bikeNear()) && Math.random() < dt * 4 : k.pressed(0))) honk(c); }
         else if (c.job === 'cash') {
           if (bot) { const a = botCash(c); if (a != null && live) { c.aim = a; throwCash(c); } }
           else { c.aim = k.x; if (live && k.pressed(0) && T > c.cd) throwCash(c); }
@@ -396,15 +547,20 @@ export default {
       if (!has('brake') && brake) { const dr = who('steer')[0]; if (dr) dr.braking = true; } else { const dr = who('steer')[0]; if (dr && !has('brake')) dr.braking = false; }
       G.gas = gas; G.brake = brake;
       // speed: the gas pulls toward top speed, the brake stops hard, nothing coasts down
-      if (brake) van.v = Math.max(0, van.v - 24 * dt); else if (gas) van.v += 15 * (1 - van.v / leg.vmax) * dt; else van.v = Math.max(0, van.v - 3.5 * dt);
+      // a beaten-up van is slower, and a blown tyre pulls to one side and costs top speed
+      const top = leg.vmax * (0.78 + 0.22 * van.hp) * (van.flat > 0 ? 0.82 : 1);
+      if (van.flat > 0 && live) { van.flat -= dt; steer = Math.max(-1, Math.min(1, steer + van.flatDir * 0.35)); if (Math.random() < dt * 14 && van.v > 3) { const w = worldOf(van.d - 1.45, van.lat + van.flatDir * VW / 2, 0); spark(w.x, 0.15, w.z, 2, 3); } if (van.flat <= 0) radio('THEY ARE BACK ON FOUR WHEELS. HOW.', 2.5); }
+      if (brake) van.v = Math.max(0, van.v - 24 * dt); else if (gas) van.v += 15 * (1 - van.v / top) * dt; else van.v = Math.max(0, van.v - 3.5 * dt);
+      if (van.v > top + 0.5) van.v -= 6 * dt;
       // sideways: the wheel sets a slide, the bend throws you outward (v² k)
       const k = kAt(van.d), air = van.y > 0.05;
       van.lv += ((steer * LATV - van.lv) * GRIP * (air ? 0.2 : 1) - (air ? 0 : van.v * van.v * k * DRIFT)) * dt;
       van.d += van.v * dt; van.lat += van.lv * dt;
+      if (live && van.v > 8 && (Math.abs(k) * van.v * van.v * DRIFT > HOLD * 0.8 || (brake && van.v > 15)) && Math.random() < dt * 12) { const sd = Math.random() < 0.5 ? 1 : -1, w = worldOf(van.d - 1.45, van.lat + sd * (VW / 2 - 0.1), 0); puff(w.x, w.z, 0.32, 0xcfc8c0, 0.3); }
       const lim = leg.hw - VW / 2;
-      if (Math.abs(van.lat) > lim) { const sg = Math.sign(van.lat); van.lat = sg * lim; if (van.lv * sg > 0) { const hard = Math.abs(van.lv) > 4.5; if (Math.abs(van.lv) > 1.5 && T > (van.wallT || 0)) { crash('wall', hard); van.wallT = T + 0.5; if (hard) { van.v *= 0.55; radio(['SUSPECTS HAVE HIT A WALL. KEEP UP.', 'THEY ARE SCRAPING THE WALL. WHAT A VAN.'][Math.floor(Math.random() * 2)]); } } van.lv = -van.lv * 0.3; van.v *= 1 - dt * 0.8; } }
+      if (Math.abs(van.lat) > lim) { const sg = Math.sign(van.lat); van.lat = sg * lim; if (van.lv * sg > 0) { const hard = Math.abs(van.lv) > 4.5; if (Math.abs(van.lv) > 1.5 && T > (van.wallT || 0)) { crash('wall', hard); van.wallT = T + 0.5; if (hard) { van.v *= 0.55; radio(['SUSPECTS HAVE HIT A WALL. KEEP UP.', 'THEY ARE SCRAPING THE WALL. WHAT A VAN.'][Math.floor(Math.random() * 2)]); } } van.lv = -van.lv * 0.3; van.v *= 1 - dt * 0.8; } if (van.v > 5 && Math.random() < dt * 20) { const w = worldOf(van.d, van.lat + sg * VW / 2, 0); spark(w.x, 0.6, w.z, 2, 3); } }
       // the clean driving bonus: the driver and the gas, every 8 seconds without a hard crash
-      if (live) for (const c of C) if ((c.job === 'steer' || c.job === 'gas') && (c.clean += dt) >= 8) { c.clean = 0; c.pts++; }
+      if (live) for (const c of C) if (c.job === 'steer' || c.job === 'gas') { c.miles += van.v * dt / 160; if ((c.clean += dt) >= 8) { c.clean = 0; c.pts++; } }
     }
 
     function stepTraffic(dt) {
@@ -413,72 +569,175 @@ export default {
       for (let i = traffic.length - 1; i >= 0; i--) { const t = traffic[i]; if (t.d < van.d - 40 || t.d > END - 6) traffic.splice(i, 1); }
       if (phase !== 'drive') return;
       for (const t of traffic) {
-        if (t.wreck > 0) { t.wreck -= dt; t.v = Math.max(0, t.v - 14 * dt); t.spin *= 1 - dt * 2; t.yaw += t.spin * dt; t.d += t.v * dt; continue; }
+        if (t.wreck > 0) { t.wreck -= dt; t.v = Math.max(0, t.v - 14 * dt); t.spin *= 1 - dt * 2; t.yaw += t.spin * dt; t.d += t.v * dt; if (t.y || t.vy) { t.vy -= 16 * dt; t.y += t.vy * dt; t.roll += t.rv * dt; if (t.y <= 0) { t.y = 0; if (t.vy < -4) { t.vy *= -0.3; t.rv *= 0.4; const w = worldOf(t.d, t.lat); spark(w.x, 0.2, w.z, 5, 5); } else { t.vy = 0; t.rv = 0; t.roll = Math.round(t.roll / PI) * PI; } } } continue; }
         let tv = leg.tv[0] + (leg.tv[1] - leg.tv[0]) * 0.6 * (t.slowT > 0 ? 0.6 : 1); if (t.slowT > 0) t.slowT -= dt;
         for (const o of traffic) if (o !== t && o.d > t.d && o.d - t.d < 8 && Math.abs(o.lat - t.lat) < 2) tv = Math.min(tv, o.v - 1);
         t.v += (Math.max(0, tv) - t.v) * Math.min(1, dt * 2); t.v = Math.min(t.v, vlimK(kAt(t.d)) * 0.8); t.d += t.v * dt;
         t.lat += (t.want - t.lat) * Math.min(1, dt * 2.2); t.yaw = (t.want - t.lat) * 0.12;
         if (Math.abs(t.want - t.lat) < 0.05 && t.slowT <= 0 && Math.random() < dt * 0.05) t.want = leg.lanes[Math.floor(Math.random() * leg.lanes.length)];
+        // a near miss at speed
+        if (!t.near && !t.hit && van.v > 11 && Math.abs(t.d - van.d) < 1.2 && Math.abs(t.lat - van.lat) < 2.9 && !contact(van, t)) { t.near = 1; pop(['CLOSE ONE!', 'WHOA!', 'INCHES!', 'NOT TODAY!'][Math.floor(Math.random() * 4)]); ctx.tone({ type: 'sawtooth', f0: 300, f1: 120, dur: 0.25, vol: 0.025 }); camKick = Math.max(camKick, 0.3); }
         // the van runs into it
         if (van.y < 0.4 && contact(van, t)) {
-          const ahead = t.d > van.d; t.wreck = 2.5; t.hit = T; t.spin = (Math.random() < 0.5 ? -1 : 1) * 5; t.v = ahead ? van.v * 0.8 + 3 : t.v * 0.4; t.want = t.lat + (t.lat >= van.lat ? 2.5 : -2.5);
+          const ahead = t.d > van.d; t.wreck = 2.5; t.hit = T; t.spin = (Math.random() < 0.5 ? -1 : 1) * 5; t.vy = 2 + van.v * 0.25; t.y = 0.01; t.rv = (t.lat >= van.lat ? -1 : 1) * (2 + van.v * 0.15); reactAll('panic', 0.6); t.v = ahead ? van.v * 0.8 + 3 : t.v * 0.4; t.want = t.lat + (t.lat >= van.lat ? 2.5 : -2.5);
           van.v *= ahead ? 0.45 : 0.85; van.lv += (van.lat >= t.lat ? 1 : -1) * 4; crash('car', true); radio(['SUSPECTS HIT A CIVILIAN. THE CIVILIAN IS ANGRY.', 'THAT WAS A NICE CAR. WAS.'][Math.floor(Math.random() * 2)]);
           const w = worldOf(t.d, t.lat); puff(w.x, w.z, 1);
         }
       }
       // the instanced cars
       const counts = {}; for (const ty in inst) counts[ty] = 0;
-      for (const t of traffic) { const im = inst[t.ty]; if (!im || counts[t.ty] >= TMAX) continue; const p = at(t.d); _o.position.set(p.x + p.nx * t.lat, 0, p.z + p.nz * t.lat); _o.rotation.set(0, -Math.atan2(p.tz, p.tx) - t.yaw, 0); _o.scale.setScalar(1); _o.updateMatrix(); im.setMatrixAt(counts[t.ty]++, _o.matrix); }
+      for (const t of traffic) { const im = inst[t.ty]; if (!im || counts[t.ty] >= TMAX) continue; const p = at(t.d); _o.position.set(p.x + p.nx * t.lat, t.y, p.z + p.nz * t.lat); _o.rotation.set(t.roll, -Math.atan2(p.tz, p.tx) - t.yaw, 0, 'YXZ'); _o.scale.setScalar(1); _o.updateMatrix(); im.setMatrixAt(counts[t.ty]++, _o.matrix); }
       for (const ty in inst) { inst[ty].count = counts[ty]; inst[ty].instanceMatrix.needsUpdate = true; }
     }
 
     function stepCops(dt) {
-      const live = phase === 'drive'; let touching = 0, near = 1e9;
+      const live = phase === 'drive'; let touching = 0, near = 1e9; G.bumper = null;
       for (const c of cops) {
         if (!c.on) continue;
-        const gap = van.d - c.d;
-        if (live) {
-          if (c.stop > 0) { c.stop -= dt; c.v = Math.max(c.why === 'cash' ? 1 : 0, c.v - 22 * dt); c.spin *= 1 - dt * 1.5; c.yaw += c.spin * dt; if (c.stop <= 0) { c.yaw = 0; c.spin = 0; } }
+        const gap = van.d - c.d, K = c.K;
+        if (phase === 'busted') { // they box the van in: one behind, one each side, one in front
+          const slot = [[-(VL + c.len) / 2 - 0.4, 0], [0, 2.4], [0, -2.4], [(VL + c.len) / 2 + 0.6, 0.3], [-(VL + c.len) / 2 - 6, 1.5], [-12, -1.5], [-16, 0]][cops.filter(x => x.on).indexOf(c)] || [-20, 0];
+          c.d += (van.d + slot[0] - c.d) * Math.min(1, dt * 2.5); c.lat += (van.lat + slot[1] - c.lat) * Math.min(1, dt * 2.5); c.lat = Math.max(-leg.hw + c.wid / 2, Math.min(leg.hw - c.wid / 2, c.lat)); c.v = 0; c.yaw *= 1 - dt * 3; c.tilt = 0;
+        } else if (live) {
+          if (!c.entered && gap < 40) { c.entered = true; if (c.kind === 'bike') radio(RADIO_EV.bike[Math.floor(Math.random() * 2)], 3); if (c.kind === 'swat') { radio(RADIO_EV.swat[Math.floor(Math.random() * 2)], 3); ctx.banner('SWAT', 'it does not stop for much', 1.4); } }
+          if (c.stop > 0) { c.stop -= dt; c.v = Math.max(c.why === 'cash' ? 1 : 0, c.v - 22 * dt); c.spin *= 1 - dt * 1.5; c.yaw += c.spin * dt; if (c.stop <= 0) { c.yaw = 0; c.spin = 0; c.tilt = 0; } }
           else {
-            // catch up fast from far away, then sit on the bumper or come alongside to ram
-            let want = gap > 26 ? leg.vmax * 1.3 : van.v + Math.max(-4, Math.min(8, (gap - (c.i % 2 ? 2.8 : 3.6)) * 0.9));
-            want = Math.min(want, vlimK(kAt(c.d + c.v * 0.6)) * 1.02, leg.vmax * 1.25); if (gap < -3) want = Math.min(want, van.v - 3);
+            // catch up fast from far away, then sit on the bumper (a car), come alongside (a bike) or shove (the truck)
+            // the truck hangs back, then rams: a lunge every few seconds
+            if (c.kind === 'swat' && T > (c.ramT || 0)) { c.ram = !c.ram; c.ramT = T + (c.ram ? 1.4 : 3.5 + Math.random() * 2.5); if (c.ram && gap < 18) radio('RAM THEM.', 1.5); }
+            const hold = c.kind === 'bike' ? (c.side > 0 ? 0.3 : -0.5) : c.kind === 'swat' ? (c.ram ? 3.6 : 9) : c.i % 2 ? 2.8 : 3.6;
+            let want = gap > 26 ? leg.vmax * K.top : van.v + Math.max(-4, Math.min(8, (gap - hold) * 0.9));
+            want = Math.min(want, vlimK(kAt(c.d + c.v * 0.6)) * (c.kind === 'bike' ? 1.1 : 1.02), leg.vmax * K.top); if (gap < -3) want = Math.min(want, van.v - 3);
             c.v += (want - c.v) * Math.min(1, dt * 2.4);
-            // where to be: on the van's line, or a lane beside it when the van is boxed in; cash on the road pulls them in
-            let tl = van.lat + (gap < 6 ? c.side * (c.i < 2 ? 0 : 2.2) : 0);
-            for (const p of piles) if (p.on && T > p.land && p.d - c.d > 0 && p.d - c.d < 14 && Math.abs(p.lat - c.lat) < 3.5) { tl = p.lat; break; }
+            // where to be: on the van's line, beside it, or swerving for cash, traffic, a roadblock's gap
+            let tl = van.lat + (c.kind === 'bike' ? c.side * 2.3 : gap < 6 ? c.side * (c.i < 2 || c.kind === 'swat' ? 0 : 2.2) : 0);
+            if (c.kind !== 'swat') for (const p of piles) if (p.on && T > p.land && p.d - c.d > 0 && p.d - c.d < 14 && Math.abs(p.lat - c.lat) < 3.5) { tl = p.lat; break; }
             for (const t of traffic) if (!t.wreck && t.d - c.d > 0 && t.d - c.d < 9 && Math.abs(t.lat - tl) < 2.1) tl = t.lat + (tl > t.lat ? 2.6 : -2.6);
-            tl = Math.max(-leg.hw + 1.1, Math.min(leg.hw - 1.1, tl)); c.lv += ((tl - c.lat) * 3 - c.lv) * Math.min(1, dt * 5);
+            for (const e of evs) if (e.k === 'block' && !e.hit && e.d - c.d > 0 && e.d - c.d < 18) tl = e.gapLat;
+            tl = Math.max(-leg.hw + c.wid / 2 + 0.1, Math.min(leg.hw - c.wid / 2 - 0.1, tl)); c.lv += ((tl - c.lat) * 3 - c.lv) * Math.min(1, dt * 5);
           }
-          c.d += c.v * dt; c.lat += c.lv * dt; c.lat = Math.max(-leg.hw + 1, Math.min(leg.hw - 1, c.lat));
-          // money on the road
+          c.d += c.v * dt; c.lat += c.lv * dt; c.lat = Math.max(-leg.hw + c.wid / 2, Math.min(leg.hw - c.wid / 2, c.lat));
+          // money on the road (blue money: the dye pack)
           for (const p of piles) if (p.on && T > p.land && Math.abs(p.d - c.d) < 2.4 && Math.abs(p.lat - c.lat) < 1.6 && c.stop <= 0) {
-            p.on = false; c.stop = 2.1; c.why = 'cash'; c.spin = (Math.random() < 0.5 ? -1 : 1) * 1.5; const w = worldOf(p.d, p.lat); burst(w.x, w.z, 10);
-            if (p.by) { p.by.stops++; p.by.pts++; flash(p.by, 400); } radio(RADIO[2 + Math.floor(Math.random() * 2)], 2.5); ctx.tone({ type: 'triangle', f0: 900, f1: 1400, dur: 0.18, vol: 0.06 });
+            p.on = false; const w = worldOf(p.d, p.lat);
+            if (p.blue) { c.stop = 3.2; c.why = 'dye'; c.spin = 3; for (let q = 0; q < 3; q++) puff(w.x + (Math.random() - 0.5) * 2, w.z + (Math.random() - 0.5) * 2, 1.4, 0x2a5ff0); radio('UNIT IS BLUE. REPEAT. THE UNIT IS BLUE.', 2.5); }
+            else { c.stop = K.cash; c.why = 'cash'; c.spin = (Math.random() < 0.5 ? -1 : 1) * (c.kind === 'swat' ? 0.3 : 1.5); burst(w.x, w.z, 10); radio(RADIO[2 + Math.floor(Math.random() * 2)], 2.5); }
+            if (p.by) { p.by.stops++; p.by.pts++; flash(p.by, 400); } ctx.tone({ type: 'triangle', f0: 900, f1: 1400, dur: 0.18, vol: 0.06 });
           }
-          // traffic in the way
-          for (const t of traffic) if (c.stop <= 0 && contact(c, t, CARL - 0.2, CARW - 0.1)) { c.stop = 1.6; c.why = 'crash'; c.spin = 4; c.v *= 0.3; t.wreck = 2; t.spin = -3; const w = worldOf(c.d, c.lat); puff(w.x, w.z, 0.9); }
+          // traffic in the way (the truck shoves it aside), crates on the road
+          for (const t of traffic) if (c.stop <= 0 && contact(c, t, (c.len + CARL) / 2 - 0.2, (c.wid + CARW) / 2 - 0.1)) {
+            t.wreck = 2; t.spin = -3; t.want = t.lat + (t.lat >= c.lat ? 2.5 : -2.5); const w = worldOf(c.d, c.lat); puff(w.x, w.z, 0.9);
+            if (c.kind === 'swat') { t.v = c.v + 2; } else if (c.kind === 'bike') wipeOut(c, 'crash'); else { c.stop = 1.6; c.why = 'crash'; c.spin = 4; c.v *= 0.3; }
+          }
+          for (const k of crates) if (k.on && k.st === 2 && c.stop <= 0 && Math.abs(k.d - c.d) < (5.6 + c.len) / 2 && Math.abs(k.lat - c.lat) < (2.4 + c.wid) / 2) { if (c.kind === 'bike') wipeOut(c, 'crash'); else { c.stop = 2; c.why = 'crash'; c.spin = 4; c.v = 0; } }
           // the van
-          if (contact(c, van, (VL + CARL) / 2 + 0.5, (VW + CARW) / 2 + 0.3)) {
-            if (c.stop <= 0) touching++;
+          if (contact(c, van, (VL + c.len) / 2 + 0.5, (VW + c.wid) / 2 + 0.3)) {
+            if (c.stop <= 0) touching += K.heat;
             const dl = c.lat - van.lat, dd = c.d - van.d;
-            if (Math.abs(dd) < 2.6) { const sd = dl >= 0 ? 1 : -1; c.lat = van.lat + sd * (VW + CARW) / 2; if (T > c.hitT) { c.hitT = T + 0.8; van.lv -= sd * 3.2; heat += 0.04; shake = Math.max(shake, 0.3); snd('vn-scrape', 'thud', 0.4); } }
-            else if (dd < 0) { c.d = van.d - (VL + CARL) / 2; c.v = Math.min(c.v, van.v);
-              // a brake check: the van stops dead in front of him and he eats the back doors
+            if (Math.abs(dd) < (VL + c.len) / 2 - 1.6) { const sd = dl >= 0 ? 1 : -1; c.lat = van.lat + sd * (VW + c.wid) / 2;
+              // a biker the van leans into goes down; a car shoves; the truck shoves hard
+              if (c.kind === 'bike' && van.lv * sd > 2.5 && c.stop <= 0) { wipeOut(c, 'shove'); const dr = who('steer')[0]; if (dr) { dr.bikes++; dr.pts += 2; } ctx.banner('SHOVED OFF', dr ? dr.seat.name : '', 1); }
+              else if (T > c.hitT) { c.hitT = T + 0.8; van.lv -= sd * (c.kind === 'swat' ? 5 : c.kind === 'bike' ? 1 : 3.2); heat += 0.04 * K.heat; shake = Math.max(shake, c.kind === 'swat' ? 0.5 : 0.3); snd('vn-scrape', 'thud', 0.4); if (c.kind === 'swat') hurt(DMG.swat); const w = worldOf(van.d, van.lat + sd * VW / 2); spark(w.x, 0.8, w.z, 6); } }
+            else if (dd < 0) { c.d = van.d - (VL + c.len) / 2; c.v = Math.min(c.v, van.v);
+              // a brake check: the van stops dead in front of him and he eats the back doors (the truck just bounces off)
               const braker = has('brake') ? C.find(x => x.job === 'brake' && x.braking) : C.find(x => x.job === 'steer' && x.braking);
-              if (braker && van.v > 4 && T > (c.checkT || 0)) { c.checkT = T + 1; c.stop = 3; c.why = 'check'; c.spin = (Math.random() < 0.5 ? -1 : 1) * 6; c.v = 0; c.d -= 1.5; heat = Math.max(0, heat - 0.08); braker.checks++; braker.pts += 2; flash(braker, 500); shake = Math.max(shake, 0.5); snd('vn-crash', 'thud', 0.7); ctx.banner('BRAKE CHECK', braker.seat.name, 1); const w = worldOf(c.d + 2, c.lat); puff(w.x, w.z, 0.8); }
-              else if (T > c.hitT) { c.hitT = T + 0.9; van.v += 1.2; shake = Math.max(shake, 0.25); }
+              if (braker && van.v > 4 && T > (c.checkT || 0)) {
+                c.checkT = T + 1;
+                if (c.kind === 'swat') { van.v += 4; shake = Math.max(shake, 0.6); hurt(DMG.swat); snd('vn-crash', 'thud', 0.7); ctx.banner('IT BOUNCED OFF', 'the truck is too big', 1); }
+                else { c.stop = 3; c.why = 'check'; c.spin = (Math.random() < 0.5 ? -1 : 1) * 6; c.v = 0; c.d -= 1.5; heat = Math.max(0, heat - 0.08); braker.checks++; braker.pts += 2; flash(braker, 500); reactAll('cheer', 1.2); c.vy = 4.5; c.pitch = 0.5; pop('BRAKE CHECK!', '#FF6A2B'); shake = Math.max(shake, 0.5); snd('vn-crash', 'thud', 0.7); ctx.banner('BRAKE CHECK', braker.seat.name, 1); const w = worldOf(c.d + 2, c.lat); puff(w.x, w.z, 0.8); if (c.kind === 'bike') c.tilt = 1; }
+              }
+              else if (T > c.hitT) { c.hitT = T + 0.9; van.v += c.kind === 'swat' ? 3 : 1.2; shake = Math.max(shake, 0.25); }
             }
           }
-          if (gap > 70) { c.d = van.d - 45; c.stop = 0; } // never too far behind: the next car takes over
+          if (c.stop <= 0 && gap > 2.6 && gap < (VL + c.len) / 2 + 2.2 && Math.abs(c.lat - van.lat) < 1.8) G.bumper = c;
+          if (gap > 70) { c.d = van.d - 45; c.stop = 0; c.tilt = 0; c.yaw = 0; } // never too far behind: the next car takes over
         }
-        if (c.stop <= 0 || c.why !== 'cash') near = Math.min(near, Math.abs(gap));
-        const p = at(c.d); c.root.position.set(p.x + p.nx * c.lat, 0, p.z + p.nz * c.lat); c.root.rotation.y = -Math.atan2(p.tz, p.tx) - c.yaw - Math.atan2(c.lv, Math.max(4, c.v)) * 0.8;
+        if (c.stop <= 0 || (c.why !== 'cash' && c.why !== 'dye')) near = Math.min(near, Math.abs(gap));
+        if (c.vy || c.y) { c.vy = (c.vy || 0) - 16 * dt; c.y = Math.max(0, (c.y || 0) + c.vy * dt); if (c.y === 0) c.vy = 0; } c.pitch = (c.pitch || 0) * (1 - Math.min(1, dt * 3));
+        const p = at(c.d); c.root.position.set(p.x + p.nx * c.lat, c.y || 0, p.z + p.nz * c.lat); c.root.rotation.set(c.kind === 'bike' ? c.tilt * 1.4 * (c.spin >= 0 ? 1 : -1) - c.lv * 0.05 : 0, -Math.atan2(p.tz, p.tx) - c.yaw - Math.atan2(c.lv, Math.max(4, c.v)) * 0.8, c.kind === 'bike' ? 0 : -c.pitch, 'YXZ');
         const blink = Math.floor(T * 7 + c.i) % 2 === 0; c.r.visible = blink; c.b.visible = !blink;
       }
-      if (live) { heat += touching * 0.075 * dt; heat = Math.max(0, heat - (touching ? 0 : 0.035) * dt); if (heat >= 1) bust(); }
+      if (live) { heat += touching * 0.075 * dt; heat = Math.max(0, heat - (touching || heli.lit ? 0 : 0.035) * dt); if (heat >= 1) bust(); }
       if (live && near < 30 && T > sirenT) { sirenT = T + 1.1; ctx.tone({ type: 'sine', f0: 620, f1: 980, dur: 0.5, vol: 0.025 }); ctx.tone({ type: 'sine', f0: 980, f1: 620, dur: 0.5, vol: 0.025, at: 0.5 }); }
       G.near = near; return touching;
+    }
+
+    // ----- the road's own set pieces, the helicopter, the cranes, the dye pack -----
+    function stepEvents(dt) {
+      const live = phase === 'drive'; let warn = null;
+      for (const e of evs) {
+        const ahead = e.d - van.d;
+        if (e.k === 'block' && !e.hit) {
+          if (live && ahead > 0 && ahead < 70) { warn = { t: 'ROADBLOCK', s: `GAP ON THE ${e.gapLat < -0.5 ? 'LEFT' : e.gapLat > 0.5 ? 'RIGHT' : 'MIDDLE'}`, e }; if (!e.warned) { e.warned = true; radio(RADIO_EV.block[Math.floor(Math.random() * 2)], 3); } }
+          if (live && Math.abs(ahead) < VL / 2 + 0.6 && Math.abs(van.lat - e.gapLat) > e.gh - VW / 2 + 0.25) {
+            e.hit = true; van.v *= 0.35; heat += 0.12; crash('block', true); ctx.banner('THROUGH THE ROADBLOCK', 'that hurt', 1.4); e.fly = { vy: 6, vx: van.v * 0.4 + 6, w: (Math.random() - 0.5) * 3 };
+            const w = worldOf(e.d, van.lat); puff(w.x, w.z, 1.4); spark(w.x, 1, w.z, 14, 8); radio('THEY WENT THROUGH IT. THEY WENT RIGHT THROUGH IT.', 3);
+          } else if (live && ahead < -VL && !e.passed) { e.passed = true; const dr = who('steer')[0]; if (dr) dr.pts += 2; ctx.banner('THREADED IT', dr ? dr.seat.name : '', 1); }
+        }
+        if (e.fly) { e.fly.vy -= 14 * dt; e.g.position.y = Math.max(-3, e.g.position.y + e.fly.vy * dt); const p = at(e.d); e.g.position.x += p.tx * e.fly.vx * dt; e.g.position.z += p.tz * e.fly.vx * dt; e.g.rotation.z += e.fly.w * dt; e.fly.vx *= 1 - dt; if (e.g.position.y <= -3) e.fly = null; }
+        if (e.k === 'spikes' && !e.hit) {
+          if (live && ahead > 0 && ahead < 55 && !warn) warn = { t: 'SPIKE STRIP', s: `ON THE ${e.a < -0.5 ? 'LEFT' : 'RIGHT'}`, e };
+          if (live && !e.warned && ahead < 55) { e.warned = true; radio(RADIO_EV.spikes[Math.floor(Math.random() * 2)], 3); }
+          if (live && Math.abs(ahead) < VL / 2 && van.lat + VW / 2 > e.a && van.lat - VW / 2 < e.b) {
+            e.hit = true; van.flat = 9; van.flatDir = van.lat > (e.a + e.b) / 2 ? 1 : -1; shake = Math.max(shake, 0.5); snd('vn-crash', 'thud', 0.6); ctx.banner('BLOWN TYRE', 'it pulls to one side now', 1.4); radio('STRIP GOT ONE OF THEIR TYRES. ONE.', 3);
+            const w = worldOf(van.d, van.lat); spark(w.x, 0.4, w.z, 12, 6);
+          }
+          if (live) for (const c of cops) if (c.on && c.stop <= 0 && Math.abs(e.d - c.d) < c.len / 2 && c.lat + c.wid / 2 > e.a && c.lat - c.wid / 2 < e.b) { e.hit = true; if (c.kind === 'bike') wipeOut(c, 'spikes'); else { c.stop = 3; c.why = 'spikes'; c.spin = 4; } radio('WE HIT OUR OWN SPIKES. WE HIT OUR OWN SPIKES.', 3); }
+        }
+        if (e.k === 'over' && live && Math.abs(ahead) < 4.5 && heli.lock) { heli.lock = false; heli.lost = 7; radio(RADIO_EV.lost[Math.floor(Math.random() * 2)], 3); ctx.banner('LOST THE CHOPPER', 'under the bridge', 1.2); }
+      }
+      // the helicopter: arrives a fifth of the way down the highway, finds the van, keeps it lit; heat builds in the light
+      if (heli.on) {
+        const show = van.d > END * 0.18 && phase !== 'title'; heli.g.visible = show;
+        if (show) {
+          if (!heli.seen) { heli.seen = true; heli.lock = true; radio(RADIO_EV.chopper[Math.floor(Math.random() * 2)], 3); ctx.banner('SKY ONE', 'its light builds heat. lose it under a bridge', 1.8); }
+          if (heli.lost > 0 && (heli.lost -= dt) <= 0) { heli.lock = true; radio('SKY ONE HAS THEM AGAIN.', 2.5); }
+          const ahead = 26 + Math.sin(T * 0.4) * 4, p = at(Math.min(S.length * SEG - 1, van.d + ahead)), side = Math.sin(T * 0.27) * 6;
+          const tx = p.x + p.nx * side, tz = p.z + p.nz * side; heli.x += (tx - heli.x) * Math.min(1, dt * 1.2); heli.z += (tz - heli.z) * Math.min(1, dt * 1.2); if (!heli.x) { heli.x = tx; heli.z = tz; }
+          heli.g.position.set(heli.x, 9.5 + Math.sin(T * 0.9) * 0.6, heli.z); heli.g.rotation.y = -Math.atan2(p.tz, p.tx) + PI; heli.g.rotation.z = 0.12; heli.rotor.rotation.y += dt * 30;
+          const vp = van.root.position, lit = heli.lock && live; heli.cone.visible = heli.pool.visible = lit; heli.lit = lit;
+          if (lit) { const dx = vp.x - heli.x, dz = vp.z - heli.z, h = heli.g.position.y - 0.3, len = Math.hypot(dx, h, dz); heli.cone.position.copy(heli.g.position); heli.cone.position.y -= 0.6; heli.cone.scale.set(1, len, 1); heli.cone.lookAt(vp.x, 0, vp.z); heli.cone.rotateX(-PI / 2); heli.pool.position.set(vp.x, 0.06, vp.z); heat += 0.008 * dt; }
+        }
+      }
+      // the cranes: a container every few seconds just ahead of the van; the red ring says where
+      if (leg.id === 'docks' && live && van.d > 40 && van.d < END - 50 && (crateT -= dt) <= 0) {
+        const k = crates.find(k => !k.on); crateT = 5 + rnd() * 3.5;
+        if (k) { const d = van.d + 26 + van.v * 1.6, lat = (rnd() * 2 - 1) * (leg.hw - 1.4); Object.assign(k, { on: true, st: 1, t: 0, d, lat, y: 16, hit: false, buzzed: false }); k.ring.visible = true; place(k.ring, d, lat, 0.07); k.ring.rotation.set(0, 0, 0); k.g.visible = false; if (rnd() < 0.4) radio(RADIO_EV.crane[Math.floor(Math.random() * 2)], 2.5); }
+      }
+      for (const k of crates) {
+        if (!k.on) continue; k.t += dt;
+        if (k.st === 1) { const f = Math.min(1, k.t / 1.8); k.ring.scale.setScalar(0.6 + f * 0.6); k.ring.material.opacity = 0.5 + Math.sin(T * 20) * 0.3; if (live && !warn && k.d - van.d > 0) warn = { t: 'CRATE!', s: `${k.lat < -0.5 ? 'LEFT' : k.lat > 0.5 ? 'RIGHT' : 'MIDDLE'} LANE`, e: k };
+          if (k.t > 1.2) { k.g.visible = true; k.y = Math.max(0, 16 * (1 - (k.t - 1.2) / 0.6)); place(k.g, k.d, k.lat, k.y); k.g.rotation.y += 0.15; }
+          if (k.t >= 1.8) { k.st = 2; k.ring.visible = false; place(k.g, k.d, k.lat, 0); k.g.rotation.y += 0.15; const w = worldOf(k.d, k.lat); puff(w.x, w.z, 1.5); shake = Math.max(shake, 0.4); snd('vn-crash', 'thud', 0.5); } }
+        if (k.st === 2) {
+          if (live && !k.hit && Math.abs(k.d - van.d) < (5.6 + VL) / 2 && Math.abs(k.lat - van.lat) < (2.4 + VW) / 2) { k.hit = true; van.v *= 0.3; van.lv += (van.lat >= k.lat ? 1 : -1) * 5; crash('crate', true); ctx.banner('CONTAINER', 'ow', 1); }
+          if (k.d < van.d - 40) { k.on = false; k.hit = false; k.g.visible = false; }
+        }
+      }
+      // the dye pack: once a leg, some way in, a bag starts hissing. A cash thrower has five seconds to throw it out.
+      if (live && !dyeDone && !dye && van.d > END * dyeAt && has('cash')) { dye = { t: ctx.test ? 99 : 5 }; el.dyebox.classList.add('on'); for (const c of who('cash')) ctx.vibrate(c.seat, 250); snd('vn-scrape', 'buzz', 0.5); }
+      if (dye && live) { dye.t -= dt; el.dyeT.textContent = Math.max(0, Math.ceil(dye.t)); if (dye.t <= 0) { dye = null; dyeDone = true; el.dyebox.classList.remove('on'); loot = Math.max(0, loot - 100000); el.dye.classList.add('on'); dyeSplat = T + 1.2; ctx.banner('DYE PACK', 'a hundred grand, ruined', 1.6); radio(RADIO_EV.dye[Math.floor(Math.random() * 2)], 3); snd('vn-crash', 'thud', 0.6); for (const c of C) c.ch.st.move = 'panic'; } }
+      if (dyeSplat && T > dyeSplat) { dyeSplat = 0; el.dye.classList.remove('on'); }
+      // the warning sign over the road
+      const key = warn ? warn.t + warn.s : ''; if (key !== el.warnKey) { el.warnKey = key; el.warn.classList.toggle('on', !!warn); if (warn) { el.warnB.textContent = warn.t; el.warnS.textContent = warn.s; ctx.tone({ type: 'square', f0: 880, f1: 880, dur: 0.08, vol: 0.03 }); } }
+      G.warn = warn;
+    }
+
+    // ----- live hints on each phone, for its own job (sent only when they change) -----
+    function hints(dt) {
+      if ((hintT -= dt) > 0 || phase !== 'drive') return; hintT = 0.25;
+      const w = G.warn, lim = nextLimit(van.d, 10 + van.v * 1.3), bend = van.v > lim.v + 1 && lim.d - van.d < 45, bn = bikeNear(), b = G.bumper;
+      for (const c of C) {
+        if (c.seat.bot) continue; let m = '', buzz = false;
+        if (c.job === 'steer') { m = w ? `${w.t}: ${w.s}` : van.flat > 0 ? `TYRE'S GONE: IT PULLS ${van.flatDir > 0 ? 'RIGHT' : 'LEFT'}` : heli.lock && heli.g.visible ? 'CHOPPER ON YOU: FIND A BRIDGE' : bend && !has('brake') ? 'BEND: HOLD BRAKE' : 'STEER'; buzz = !!w && !w.e.buzzed; if (w) w.e.buzzed = true; }
+        else if (c.job === 'gas') m = bend ? 'BEND AHEAD: LET GO' : van.flat > 0 ? "TYRE'S GONE: EASY" : 'FLOOR IT';
+        else if (c.job === 'brake') { m = b && b.kind !== 'swat' ? 'COP ON YOUR BUMPER: STOMP!' : b ? 'TRUCK BEHIND: DON\'T BOTHER' : bend ? 'BEND AHEAD: BRAKE' : 'BRAKE'; buzz = !!b && b.kind !== 'swat'; }
+        else if (c.job === 'horn') { m = bn ? 'BIKER! HONK HIM OFF' : traffic.some(t => !t.wreck && t.d - van.d > 4 && t.d - van.d < 26 && Math.abs(t.lat - van.lat) < 2.4) ? 'CAR AHEAD: HONK!' : 'HONK'; buzz = bn; }
+        else if (dye) { m = `DYE PACK! THROW IT! ${Math.max(0, Math.ceil(dye.t))}`; buzz = true; }
+        else { let k = null; for (const p of cops) if (p.on && p.stop <= 0 && van.d - p.d > 2 && van.d - p.d < 24 && (!k || p.d > k.d)) k = p; m = (k ? `COP BEHIND, ${k.lat < van.lat - 0.8 ? 'LEFT' : k.lat > van.lat + 0.8 ? 'RIGHT' : 'MIDDLE'} · ` : '') + money(loot); }
+        if (m !== c.msg) { c.msg = m; ctx.status(c.seat, { msg: m }); }
+        if (buzz && T > c.buzzT) { c.buzzT = T + 1.4; ctx.vibrate(c.seat, 90); }
+      }
     }
 
     G.update = dt => {
@@ -486,14 +745,25 @@ export default {
       if (phase === 'title' && pt <= 0) { phase = 'drive'; el.card.classList.remove('on'); if (legI === 0) ctx.banner('GO GO GO', '', 0.9); ctx.sfx('ding'); }
       if ((phase === 'busted' || phase === 'escape') && pt <= 0) { finish(); return; }
       if (phase === 'drive') legT += dt;
-      stepVan(dt); stepTraffic(dt); const touching = stepCops(dt);
+      stepVan(dt); stepTraffic(dt); const touching = stepCops(dt); stepEvents(dt); hints(dt);
       if (phase === 'drive' && van.d >= END) endLeg();
       // piles and bills
-      let pc = 0; for (const p of piles) { if (p.on && (T - p.t > 12 || p.d < van.d - 70)) p.on = false; if (!p.on || T < p.land) continue; const w = worldOf(p.d, p.lat, 0.12); _o.position.set(w.x, 0.12, w.z); _o.rotation.set(0, -Math.atan2(w.p.tz, w.p.tx) + p.t, 0); _o.scale.setScalar(1); _o.updateMatrix(); pileIM.setMatrixAt(pc++, _o.matrix); }
-      pileIM.count = pc; pileIM.instanceMatrix.needsUpdate = true;
+      let pc = 0; for (const p of piles) { if (p.on && (T - p.t > 12 || p.d < van.d - 70)) p.on = false; if (!p.on || T < p.land) continue; const w = worldOf(p.d, p.lat, 0.12); _o.position.set(w.x, 0.12, w.z); _o.rotation.set(0, -Math.atan2(w.p.tz, w.p.tx) + p.t, 0); _o.scale.setScalar(1); _o.updateMatrix(); pileIM.setColorAt(pc, p.blue ? BLUE : GREEN); pileIM.setMatrixAt(pc++, _o.matrix); }
+      pileIM.count = pc; pileIM.instanceMatrix.needsUpdate = true; if (pileIM.instanceColor) pileIM.instanceColor.needsUpdate = true;
       let bc = 0; for (const b of bills) { if (!b.on) continue; b.t += dt; if (b.t > b.life) { b.on = false; continue; } b.vy -= 12 * dt; b.x += b.vx * dt; b.y = Math.max(0.05, b.y + b.vy * dt); b.z += b.vz * dt; b.r += b.w * dt; _o.position.set(b.x, b.y, b.z); _o.rotation.set(Math.sin(b.r) * 0.8, b.r, Math.cos(b.r * 1.3) * 0.6); _o.scale.setScalar(1); _o.updateMatrix(); billIM.setMatrixAt(bc++, _o.matrix); }
       billIM.count = bc; billIM.instanceMatrix.needsUpdate = true;
-      for (const p of puffs) if (p.t < 0.9) { p.t += dt; const k = p.t / 0.9; p.m.scale.setScalar((0.6 + k * 2) * p.s); p.m.position.y = 0.8 + k * 1.5; p.m.material.opacity = 0.6 * (1 - k); if (p.t >= 0.9) p.m.visible = false; }
+      let sc = 0; for (const p of sparks) { if (!p.on) continue; p.t += dt; if (p.t > p.life) { p.on = false; continue; } p.vy -= 18 * dt; p.x += p.vx * dt; p.y = Math.max(0.03, p.y + p.vy * dt); p.z += p.vz * dt; _o.position.set(p.x, p.y, p.z); _o.rotation.set(0, Math.atan2(-p.vz, p.vx), Math.atan2(p.vy, Math.hypot(p.vx, p.vz))); _o.scale.setScalar(1 - p.t / p.life * 0.6); _o.updateMatrix(); sparkIM.setMatrixAt(sc++, _o.matrix); }
+      sparkIM.count = sc; sparkIM.instanceMatrix.needsUpdate = true;
+      for (let q = debris.length - 1; q >= 0; q--) { const b = debris[q], g = b.g; if (!b.rest) { b.vy -= 14 * dt; g.position.x += b.vx * dt; g.position.z += b.vz * dt; g.position.y += b.vy * dt; g.rotation.x += b.w * dt; g.rotation.z += b.w * 0.6 * dt; b.vx *= 1 - dt * 0.8; b.vz *= 1 - dt * 0.8; if (g.position.y <= 0.05 && b.vy < 0) { g.position.y = 0.05; if (b.vy < -3) { b.vy *= -0.3; b.w *= 0.5; const w = g.position; spark(w.x, 0.1, w.z, 3, 3); } else { b.rest = true; g.rotation.x = PI / 2 * Math.sign(g.rotation.x || 1); g.rotation.z = 0; } } }
+        const vp = van.root.position; if (Math.hypot(g.position.x - vp.x, g.position.z - vp.z) > 90) { scene.remove(g); g.traverse(o => o.isMesh && o.geometry.dispose()); debris.splice(q, 1); } }
+      // the van shows its damage: smoke off the hood below 70%, fire below 25%
+      if (phase !== 'title' && van.hp < 0.7 && !van.fly && Math.random() < dt * (van.hp < 0.4 ? 9 : 4)) { const w = worldOf(van.d + VL / 2 - 0.5, van.lat, 0); puff(w.x, w.z, 0.35 + (0.7 - van.hp) * 0.6, van.hp < 0.4 ? 0x2a2420 : 0x8a8580, 1.5); }
+      van.flame.visible = van.hp < 0.25; if (van.flame.visible) { van.flame.scale.set(1, 0.8 + Math.random() * 0.6, 1); van.flame.material.color.setHSL(0.06 + Math.random() * 0.05, 1, 0.55); }
+      const hpS = van.hp.toFixed(2); if (hpS !== el.hpS) { el.hpS = hpS; el.dmgB.style.transform = `scaleX(${hpS})`; }
+      if (alarm) { alarm.visible = Math.floor(T * 6) % 2 === 0; if (opening && phase === 'title' && T % 0.5 < dt) ctx.tone({ type: 'square', f0: 1250, f1: 1180, dur: 0.18, vol: 0.02 }); }
+      if (opening && phase === 'title' && !cardSwap && pt < pt0 * 0.48) { cardSwap = true; el.card.querySelector('small').textContent = leg.part; el.card.querySelector('h2').textContent = leg.name; el.card.classList.remove('on'); void el.card.offsetWidth; el.card.classList.add('on'); }
+      if (rollAt && T > rollAt) { rollAt = 0; el.credits.classList.add('on'); }
+      for (const p of puffs) if (p.t < 0.9) { p.t += dt; const k = p.t / 0.9; p.m.scale.setScalar((0.6 + k * 2) * p.s); p.m.position.y = (p.y ?? 0.8) + k * 1.5; p.m.material.opacity = 0.6 * (1 - k); if (p.t >= 0.9) p.m.visible = false; }
       // the van in the world
       const wp = at(van.d);
       if (van.fly) { const f = van.fly; f.x += f.tx * f.v * dt; f.z += f.tz * f.v * dt; f.vy -= 14 * dt; f.y += f.vy * dt; if (f.y < 0.62 && f.vy < 0) { f.y = 0.62; f.vy = 0; f.v = Math.max(0, f.v - 30 * dt); } if (boat && f.vy === 0) { boat.position.x += f.tx * 5 * dt; boat.position.z += f.tz * 5 * dt; f.x += f.tx * 5 * dt; f.z += f.tz * 5 * dt; } van.root.position.set(f.x, f.y, f.z); }
@@ -501,13 +771,19 @@ export default {
       van.yaw = Math.atan2(van.lv, Math.max(5, van.v)) * 0.8; van.root.rotation.y = -Math.atan2(wp.tz, wp.tx) - van.yaw;
       van.body.rotation.x = Math.max(-0.12, Math.min(0.12, -van.lv * 0.012 - kAt(van.d) * van.v * van.v * 0.0015)); van.body.rotation.z = G.brake && van.v > 2 ? -0.05 : G.gas ? 0.03 : 0;
       // the crew slides to their seats and does their job
+      const sway = phase === 'drive' ? Math.max(-0.5, Math.min(0.5, kAt(van.d) * van.v * van.v * 0.006 + (van.lv - (van.lvP ?? van.lv)) / Math.max(dt, 1e-3) * 0.012)) : 0; van.lvP = van.lv;
       for (const c of C) {
         const r = c.ch.root, sx = c.sx, sz = c.sz; r.position.x += (sx - r.position.x) * Math.min(1, dt * 5); r.position.z += (sz - r.position.z) * Math.min(1, dt * 5); r.position.y = 0.88;
         r.rotation.y = c.sf > 0 ? PI / 2 - (c.job === 'steer' ? (c.steer || 0) * 0.3 : 0) : -PI / 2 + (c.aim || 0) * 0.4;
         if (phase === 'drive' && c.swing > 0) { c.swing += dt * 3; c.ch.st.move = 'swing'; c.ch.st.swingT = Math.min(1, c.swing); if (c.swing >= 1) c.swing = 0; }
         if (phase === 'busted' || phase === 'escape') c.ch.st.move = 'cheer';
+        else if (T < c.reactT) c.ch.st.move = c.reactM;
         else if (c.job === 'horn' && T < honkT) c.ch.st.move = 'cheer';
+        if (c.job === 'steer') c.ch.st.steer = c.steer || 0;
         c.ch.update(T, dt);
+        // everyone is thrown about: sideways in the bends and slides, forward under hard braking
+        c.ch.body.rotation.z += (-sway * c.sf - c.ch.body.rotation.z) * Math.min(1, dt * 8);
+        c.ch.body.rotation.x += (G.brake && van.v > 3 ? 0.35 * c.sf : G.gas && van.v < leg.vmax * 0.6 ? -0.12 * c.sf : 0);
       }
       // the HUD
       el.takeB.textContent = money(loot); el.heatB.style.transform = `scaleX(${Math.min(1, heat).toFixed(3)})`; el.heat.classList.toggle('hot', touching > 0 || heat > 0.7);
@@ -516,12 +792,26 @@ export default {
       if (T > radioT) el.radio.classList.remove('on');
       const sv = phase === 'drive' && G.near < 40 ? Math.min(0.55, (40 - G.near) / 40 * 0.6) : 0; el.siren.style.opacity = sv.toFixed(2); el.siren.classList.toggle('b', Math.floor(T * 4) % 2 === 0);
       if (phase === 'drive' && Math.random() < dt * 0.05) radio(RADIO[Math.floor(Math.random() * RADIO.length)]);
+      // the story of the chase in one line each: the heat peaks, they shake it, the end is in sight
+      if (phase === 'drive') {
+        if (heat > 0.65 && !van.hot) { van.hot = true; radio('ALL UNITS, CONVERGE. CONVERGE ON THE VAN.', 3); pop('THEY\'RE ON US!', '#ff5a4a'); for (const c of C) ctx.vibrate(c.seat, 150); }
+        if (heat < 0.08 && van.hot) { van.hot = false; pop('SHOOK EM!', '#7BD389'); }
+        if (van.d > END * 0.86 && van.last !== legI) { van.last = legI; pop(legI === NLEGS - 1 ? 'THE BOAT! GO GO GO!' : 'ALMOST THERE!', '#F2B33D'); camKick = Math.max(camKick, 0.5); }
+      }
       // the chase camera, behind and above, swinging round the bends a little late
       const ta = Math.atan2(wp.tz, wp.tx); if (!camInit) { camA = ta; camInit = true; } let da = ta - camA; da = Math.atan2(Math.sin(da), Math.cos(da)); camA += da * Math.min(1, dt * 2.6);
       const fx = Math.cos(camA), fz = Math.sin(camA), vp = van.root.position, back = 11.5 + Math.min(3, van.v * 0.08); shake = Math.max(0, shake - dt * 1.6);
-      const cy = van.fly ? 7 : 6.6, title = phase === 'title' ? Math.max(0, pt) : 0; // during the title card the camera starts low and wide
-      camera.position.set(vp.x - fx * (back + title * 2) - fz * title * 1.2 + (Math.random() - 0.5) * shake, cy + title * 0.4 + (Math.random() - 0.5) * shake, vp.z - fz * (back + title * 2) + fx * title * 1.2);
-      camera.lookAt(vp.x + fx * 9, 0.6, vp.z + fz * 9);
+      // during the title card the camera cranes from in front of the van (the bank beside it, on the first night) over the crew to the chase spot
+      const tf = phase === 'title' ? Math.max(0, pt) / pt0 : 0, e = tf * tf * (3 - 2 * tf), nx = -fz, nz = fx;
+      const al = opening ? -back + (back + 15) * e : -back - 3 * e, sl = opening ? 2.6 * e : 3 * e, cy = (van.fly ? 7 : 6.6) + (opening ? -3 * e + Math.sin(PI * e) * 3.5 : -1.2 * e);
+      camera.position.set(vp.x + fx * al + nx * sl + (Math.random() - 0.5) * shake, cy + (Math.random() - 0.5) * shake, vp.z + fz * al + nz * sl + (Math.random() - 0.5) * shake);
+      const la = 9 * (1 - e) + (opening ? Math.sin(PI * e) * 12 : 0), side = opening ? -3.5 * e : 0; camera.lookAt(vp.x + fx * la + nx * side, 0.6 + e * (opening ? 2.2 : 1), vp.z + fz * la + nz * side);
+      // speed: the lens widens, streaks come in at the edges, the horizon leans into the bends
+      camKick = Math.max(0, camKick - dt * 1.8); const sp = phase === 'drive' ? Math.max(0, Math.min(1, van.v / leg.vmax)) : 0, fv = 56 + sp * sp * 12 + camKick * 7;
+      if (Math.abs(fv - fov) > 0.05) { fov += (fv - fov) * Math.min(1, dt * 4); camera.fov = fov; camera.updateProjectionMatrix(); }
+      if (phase !== 'title') camera.rotateZ(-sway * 0.08);
+      const so = Math.max(0, (sp - 0.72) / 0.28).toFixed(2); if (so !== el.speedO) { el.speedO = so; el.speed.style.opacity = so; }
+      const bl = G.brake && van.v > 0.5; if (bl !== van.blOn) { van.blOn = bl; van.brakeM.color.set(bl ? 0xff2a2a : 0x4a0d0d); }
       sky.position.copy(camera.position); ground.position.x = camera.position.x; ground.position.z = camera.position.z;
       sun.position.set(vp.x - 10, 28, vp.z + 12); sun.target.position.set(vp.x + fx * 6, 0, vp.z + fz * 6);
     };
@@ -530,7 +820,11 @@ export default {
       if (legG) legG.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.userData.own) { o.material.map && o.material.map.dispose(); o.material.dispose(); } } });
       if (boat) boat.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       van.body.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });
-      for (const im of Object.values(inst)) im.dispose(); billIM.dispose(); pileIM.dispose();
+      for (const im of Object.values(inst)) im.dispose(); billIM.dispose(); pileIM.dispose(); sparkIM.dispose();
+      for (const b of debris) b.g.traverse(o => o.isMesh && o.geometry.dispose());
+      for (const k of crates) k.g.traverse(o => o.isMesh && o.userData.baked && o.geometry.dispose());
+      heli.g.traverse(o => o.isMesh && o.userData.baked && o.geometry.dispose());
+      for (const c of cops) c.root.traverse(o => o.isMesh && o.userData.baked && o.geometry.dispose());
       for (const o of own) o.dispose && o.dispose();
     };
     G.resize = (w, h) => { camera.aspect = w / h; camera.updateProjectionMatrix(); };
@@ -538,7 +832,9 @@ export default {
     // test hooks
     G.skipTo = d => { van.d = d; };
     G.endLeg = () => { if (phase === 'drive') endLeg(); };
-    G.bust = bust;
+    G.startDye = () => { if (phase === 'drive' && !dye) { dye = { t: 99 }; dyeDone = true; el.dyebox.classList.add('on'); } };
+    G.bust = bust; G.hurt = hurt; G.heli = heli; G.crates = crates;
+    Object.defineProperties(G, { events: { get: () => evs }, dye: { get: () => dye }, credits: { get: () => el.credits.classList.contains('on') } });
     startLeg(Math.max(0, Math.min(NLEGS - 1, ctx.opt('vanleg', 0))));
     return G;
   },
