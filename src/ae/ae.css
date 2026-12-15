@@ -549,3 +549,44 @@ body:has(.hud-narc) #ae-kb { top: 16vh; bottom: auto; }
 @keyframes so-pop { 0% { transform: translateX(-50%) rotate(-2deg) scale(1.6); opacity: 0; } 100% { transform: translateX(-50%) rotate(-2deg) scale(1); opacity: 1; } }
 .hud-strungout .ae-banner { color: #FFE9FA; text-shadow: 0 0 14px #FF4FD8, 0 0 30px #FF4FD8, 4px 4px 0 #12061A; }
 body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
+/* ---------- RUSSIAN: a back-room betting board, red and cream like an old propaganda poster ---------- */
+.hud-russian { --ru-red: #E0313B; --ru-cream: #F2E6CF; --ru-ink: #170B0B; }
+.hud-russian::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 50%, #000b 100%); transition: box-shadow .3s; }
+.hud-russian.tense::before { animation: ru-throb .55s ease-in-out infinite; }
+@keyframes ru-throb { 0%, 100% { box-shadow: inset 0 0 6vw #E0313B33; } 50% { box-shadow: inset 0 0 12vw #E0313B88; } }
+.hud-russian .ru-odds { position: absolute; left: 2.6vw; top: 3.4vh; display: flex; align-items: center; gap: 1vw; padding: .9vw 1.3vw .9vw .9vw; background: var(--ru-cream); color: var(--ru-ink); clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%); box-shadow: 6px 6px 0 #000a; transform: rotate(-2deg); transition: background .3s; }
+.hud-russian.hot .ru-odds { background: var(--ru-red); color: var(--ru-cream); }
+.hud-russian .ru-odds .drum { position: relative; width: clamp(46px, 5.2vw, 84px); aspect-ratio: 1; border-radius: 50%; background: #3d434b; box-shadow: inset 0 0 0 4px #8d96a1, 0 0 0 3px var(--ru-ink); }
+.hud-russian .ru-odds .drum i { position: absolute; left: 50%; top: 50%; width: 26%; aspect-ratio: 1; margin: -13% 0 0 -13%; border-radius: 50%; background: #111; transform: rotate(var(--a)) translateY(-118%); transition: background .2s, box-shadow .2s; }
+.hud-russian .ru-odds .drum i.tried { background: #8d96a1; box-shadow: inset 0 0 0 2px #111; }
+.hud-russian .ru-odds .drum i.next { background: #FFD23A; box-shadow: 0 0 10px #FFD23A; }
+.hud-russian .ru-odds .ot { display: flex; flex-direction: column; font-family: var(--font); line-height: 1; }
+.hud-russian .ru-odds small { font: 800 clamp(10px, .95vw, 15px)/1 var(--font); letter-spacing: .3em; opacity: .7; }
+.hud-russian .ru-odds b { font: 900 clamp(24px, 3.2vw, 54px)/1 var(--font); letter-spacing: .02em; margin: .1em 0; }
+.hud-russian .ru-odds span { font: 800 clamp(10px, .95vw, 15px)/1 var(--font); letter-spacing: .16em; }
+.hud-russian .ru-turn { position: absolute; left: 50%; top: 3vh; transform: translateX(-50%) rotate(-1.5deg); min-width: 30vw; max-width: 54vw; padding: .5vw 2.6vw .7vw; text-align: center; background: var(--ru-red); color: var(--ru-cream); clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%); box-shadow: 0 6px 0 #000a; font-family: var(--font); }
+.hud-russian .ru-turn .who { font: 900 clamp(22px, 3vw, 52px)/1.05 var(--font); letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-russian .ru-turn .what { font: 800 clamp(11px, 1.25vw, 21px)/1.1 var(--font); letter-spacing: .2em; color: var(--ru-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-russian .ru-turn .tm { height: 4px; margin-top: .4vw; background: #0005; } .hud-russian .ru-turn .tm b { display: block; height: 100%; background: var(--ru-cream); transform-origin: 0 50%; }
+.hud-russian .ru-boris { position: absolute; right: 2.6vw; top: 3.4vh; max-width: 25vw; padding: .7vw 1vw; background: #170B0Bee; border: 3px solid var(--ru-cream); border-radius: 14px 14px 14px 2px; color: var(--ru-cream); font: 700 clamp(11px, 1.15vw, 19px)/1.25 var(--font); letter-spacing: .06em; opacity: .25; transition: opacity .4s; }
+.hud-russian .ru-boris b { display: block; font-size: .75em; letter-spacing: .3em; color: var(--ru-red); margin-bottom: .2em; }
+.hud-russian .ru-boris.pop { opacity: 1; animation: pin .3s ease-out both; --tilt: 1.5deg; }
+.hud-russian .ru-board { position: absolute; left: 50%; bottom: 3vh; transform: translateX(-50%); display: flex; gap: .7vw; }
+.hud-russian .ru-board .c { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 8.5vw; padding: .45vw .6vw .55vw; background: var(--ru-cream); color: var(--ru-ink); border-top: 6px solid var(--pc); box-shadow: 4px 4px 0 #000a; font-family: var(--font); transition: transform .25s, opacity .3s, background .2s; }
+.hud-russian .ru-board .c .nm { font: 900 clamp(11px, 1.2vw, 20px)/1 var(--font); letter-spacing: .06em; max-width: 9vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-russian .ru-board .c .pt { font: 900 clamp(18px, 2.1vw, 36px)/1 var(--font); margin: .1em 0 .05em; }
+.hud-russian .ru-board .c .bt { min-height: 1.1em; font: 800 clamp(9px, .9vw, 15px)/1.1 var(--font); letter-spacing: .14em; color: #6a5a4a; }
+.hud-russian .ru-board .c.gun { background: var(--ru-red); color: var(--ru-cream); transform: translateY(-.8vw) scale(1.08); } .hud-russian .ru-board .c.gun .bt { color: var(--ru-cream); }
+.hud-russian .ru-board .c.tgt { outline: 4px dashed var(--ru-red); outline-offset: 3px; }
+.hud-russian .ru-board .c.won .bt { color: #1d8a3c; } .hud-russian .ru-board .c.lost .bt { color: var(--ru-red); }
+.hud-russian .ru-board .c.out { opacity: .55; background: #b8ab94; } .hud-russian .ru-board .c.out .nm { text-decoration: line-through; }
+.hud-russian .ru-board .c.out::after { content: 'ON THE FLOOR'; position: absolute; top: -1.2em; font: 800 clamp(8px, .75vw, 12px)/1 var(--font); letter-spacing: .14em; color: var(--ru-cream); text-shadow: 0 0 4px #000; }
+.hud-russian .ru-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; } .hud-russian .ru-flash.on { animation: ru-flash .5s ease-out; }
+@keyframes ru-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+.hud-russian .ru-pop { position: absolute; left: 0; right: 0; top: 36%; text-align: center; font: 900 clamp(60px, 12vw, 220px)/1 var(--font); letter-spacing: .02em; opacity: 0; pointer-events: none; }
+.hud-russian .ru-pop.bang { color: var(--ru-red); -webkit-text-stroke: 6px var(--ru-cream); paint-order: stroke fill; text-shadow: 10px 10px 0 #000; }
+.hud-russian .ru-pop.click { color: var(--ru-cream); font-size: clamp(34px, 6vw, 110px); text-shadow: 5px 5px 0 #000; font-style: italic; }
+.hud-russian .ru-pop.on { animation: ru-pop 1.6s ease-out both; }
+@keyframes ru-pop { 0% { transform: scale(2.6) rotate(-12deg); opacity: 0; } 12% { transform: scale(1) rotate(-5deg); opacity: 1; } 70% { opacity: 1; } 100% { transform: scale(1.05) rotate(-5deg); opacity: 0; } }
+.hud-russian .ae-banner { color: #F2E6CF; -webkit-text-stroke-color: #E0313B; text-shadow: 8px 8px 0 #170B0B; }
+body:has(.hud-russian) #ae-kb { bottom: auto; top: 22vh; }
