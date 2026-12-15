@@ -391,9 +391,10 @@ export default {
     function endRound(how, by = null) {
       if (phase !== 'run') return; phase = 'end'; pt = ctx.test ? 2 : 4.5; const sR = score.get(R.seat);
       R.out = how !== 'esc'; sR.ran = how;
-      if (how === 'esc') { sR.pts += 5 + R.hearts; big('ESCAPED!', `${R.seat.name} made the bus`, 4); say(pickOf(SAY.esc(R.seat.name)), true); snd('bz-bus', 'ding', 0.8); ctx.vibrate(R.seat, 400); R.ch.st.move = 'cheer'; }
-      else if (how === 'late') { big('MISSED THE BUS', `${R.seat.name} is walking home`, 4); say(pickOf(SAY.late(R.seat.name)), true); snd('bz-boom', 'buzz', 0.5); R.ch.st.move = 'sulk'; }
-      else { big('BLOWN UP', `${by && by.seat ? by.seat.name : 'The drones'} finished ${R.seat.name}`, 4); R.ch.st.move = 'tumble'; }
+      const sum = [...D.filter(d => d.rh && d.seat).sort((a, b) => b.rh - a.rh).map(d => `${d.seat.name} ${d.rh} HIT${d.rh > 1 ? 'S' : ''}`), R.swats ? `${R.swats} SWATTED` : ''].filter(Boolean).slice(0, 4).join(' · ');
+      if (how === 'esc') { sR.pts += 5 + R.hearts; big('ESCAPED!', sum || `${R.seat.name} made the bus`, 4); say(pickOf(SAY.esc(R.seat.name)), true); snd('bz-bus', 'ding', 0.8); ctx.vibrate(R.seat, 400); R.ch.st.move = 'cheer'; }
+      else if (how === 'late') { big('MISSED THE BUS', sum || `${R.seat.name} is walking home`, 4); say(pickOf(SAY.late(R.seat.name)), true); snd('bz-boom', 'buzz', 0.5); R.ch.st.move = 'sulk'; }
+      else { big('BLOWN UP', `${by && by.seat ? by.seat.name : 'The drones'} finished ${R.seat.name}${sum ? ' · ' + sum : ''}`, 4); R.ch.st.move = 'tumble'; }
       for (const s of players) ctx.screen(s, { kind: 'wait', title: how === 'esc' ? `${R.seat.name} made the bus` : how === 'late' ? `${R.seat.name} missed the bus` : `${R.seat.name} got blown up`, body: round + 1 < ROUNDS ? 'Next runner in a moment…' : 'That was the last round.' });
     }
     function finish() {
@@ -415,7 +416,7 @@ export default {
       R.hearts--; R.grace = 2.0; R.stun = 0.45; R.shake = 1; const dx = R.x - x, dz = R.z - z, d = Math.hypot(dx, dz) || 1; R.kx = dx / d * 9; R.kz = dz / d * 9;
       const v = views[0]; if (v) { v.q.hurt.classList.remove('on'); void v.q.hurt.offsetWidth; v.q.hurt.classList.add('on'); }
       ctx.vibrate(R.seat, 350); snd('bz-big', 'thud', 0.8);
-      if (by) by.got = (by.got || 0) + 1;
+      if (by) { by.got = (by.got || 0) + 1; by.rh = (by.rh || 0) + 1; }
       if (by && by.seat) { const s = score.get(by.seat); s.pts++; s.hits++; }
       if (R.hearts <= 0) { if (by && by.seat) { const s = score.get(by.seat); s.pts += 2; s.kills++; } say(pickOf(by && by.seat ? SAY.kill(by.seat.name, R.seat.name) : [`${R.seat.name} IS CONFETTI`]), true); endRound('boom', by); boomFx(R.x, 1, R.z, 2.2, '#ff7a30'); }
       else say(pickOf(by && by.seat ? SAY.hit(by.seat.name, R.seat.name) : [`${R.seat.name} GOT HIT`]));
@@ -424,7 +425,7 @@ export default {
     function stage(d) { d.dead0 = d.dead; d.stageT = 0.6; d.staged = false; } // a moment of the crash, then the static shows the relaunch spot
     function crash(d, why, by = null) {
       if (!d.alive) return; d.alive = false; d.dead = 1.6 + D.length * 0.15; d.cause = why;
-      if (why === 'swat') { sparks(d.x, d.y, d.z); boomFx(d.x, d.y, d.z, 0.5, '#9ad0ff'); snd('bz-swat', 'click', 1); if (d.seat) { score.get(d.seat).swatted++; ctx.vibrate(d.seat, 250); } score.get(R.seat).pts++; say(pickOf(SAY.swat(R.seat.name, d.seat ? d.seat.name : 'A DRONE'))); stage(d); return; }
+      if (why === 'swat') { sparks(d.x, d.y, d.z); boomFx(d.x, d.y, d.z, 0.5, '#9ad0ff'); snd('bz-swat', 'click', 1); if (d.seat) { score.get(d.seat).swatted++; ctx.vibrate(d.seat, 250); } score.get(R.seat).pts++; R.swats = (R.swats || 0) + 1; say(pickOf(SAY.swat(R.seat.name, d.seat ? d.seat.name : 'A DRONE'))); stage(d); return; }
       boomFx(d.x, d.y, d.z, 1, d.seat ? ctx.color(d.seat) : '#ffb040'); snd(Math.random() < 0.5 ? 'bz-boom' : 'bz-boom2', 'thud', 0.75, 0.9 + Math.random() * 0.25);
       if (d.seat) ctx.vibrate(d.seat, 200);
       if (why === 'wall' && d.seat && Math.random() < 0.5) say(pickOf(SAY.crash(d.seat.name)));
