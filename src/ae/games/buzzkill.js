@@ -248,8 +248,25 @@ export default {
     const NF = 64, NS = 72, fireIM = new THREE.InstancedMesh(puffG, fireM, NF), smokeIM = new THREE.InstancedMesh(puffG, smokeM, NS);
     for (const im of [fireIM, smokeIM]) { im.frustumCulled = false; im.count = 0; world.add(im); for (let i = 0; i < im.instanceMatrix.count; i++) im.setColorAt(i, col.set('#fff')); }
     const fires = [], smokes = [];
+    // drone glows: a soft additive ball on every drone, so the runner can pick them out against the sky
+    const glowIM = new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(0.75, 1)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.55 })), MAXD);
+    glowIM.frustumCulled = false; glowIM.count = 0; world.add(glowIM); for (let i = 0; i < MAXD; i++) glowIM.setColorAt(i, col.set('#fff'));
+    // scorch marks where things went off near the ground (they stay for the round)
+    const NSC = 48, scorchIM = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(1, 14).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x0a0806, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), NSC);
+    scorchIM.frustumCulled = false; scorchIM.count = 0; scorchIM.renderOrder = 1; world.add(scorchIM); let scN = 0;
+    function scorch(x, z, s) { _m.makeRotationY(Math.random() * TAU).scale(_s.set(s, 1, s)).setPosition(x, 0.03, z); scorchIM.setMatrixAt(scN % NSC, _m); scN++; scorchIM.count = Math.min(NSC, scN); scorchIM.instanceMatrix.needsUpdate = true; }
+    // traffic on the highway overhead: it runs whatever happens, and a drone that meets a car is gone
+    const carGeo = (() => { const parts = []; const add = (g, c, glow, p) => { paint(g, c, glow); g.translate(...p); parts.push(g); };
+      add(new THREE.BoxGeometry(4.2, 0.8, 1.9), '#ffffff', 0, [0, 0.7, 0]); add(new THREE.BoxGeometry(2.2, 0.6, 1.7), '#30384a', 0, [-0.2, 1.4, 0]);
+      add(new THREE.BoxGeometry(0.08, 0.25, 1.5), '#fff2c0', 2.5, [2.12, 0.75, 0]); add(new THREE.BoxGeometry(0.08, 0.2, 1.5), '#ff2a2a', 2.5, [-2.12, 0.8, 0]);
+      const g = mergeGeometries(parts, false); parts.forEach(x => x.dispose()); return keep(g); })();
+    const TRAF = [], NT = 10, trafIM = new THREE.InstancedMesh(carGeo, townM, NT); trafIM.frustumCulled = false; world.add(trafIM);
+    for (let i = 0; i < NT; i++) { const lane = i % 4, dir = lane < 2 ? 1 : -1; TRAF.push({ x: -70 + Math.random() * 140, z: [-284.5, -288, -294, -297.5][lane], dir, v: 15 + Math.random() * 8 }); trafIM.setColorAt(i, col.set(pickOf(CARS, r))); }
+    function stepTraffic(dt) { TRAF.forEach((c, i) => { c.x += c.dir * c.v * dt; if (c.x > 70) c.x = -70; if (c.x < -70) c.x = 70; _m.makeRotationY(c.dir > 0 ? 0 : PI).setPosition(c.x, 7.6, c.z); trafIM.setMatrixAt(i, _m); }); trafIM.instanceMatrix.needsUpdate = true; }
+    const carAt = (x, y, z) => y > 7.4 && y < 9.6 && z < -282 && z > -300 && TRAF.some(c => Math.abs(c.x - x) < 2.4 && Math.abs(c.z - z) < 1.3);
     const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
     function boomFx(x, y, z, big = 1, hue = '#ffb040') {
+      if (y < 3 && big >= 0.9) scorch(x, z, 1.1 * big + Math.random() * 0.6);
       for (let i = 0; i < 7 * big; i++) { if (fires.length >= NF) fires.shift(); const a = Math.random() * TAU, u = Math.random() * 2 - 1, sp = (2 + Math.random() * 4) * big, k = Math.sqrt(1 - u * u);
         fires.push({ x, y, z, vx: Math.cos(a) * k * sp, vy: u * sp + 1.5, vz: Math.sin(a) * k * sp, t: 0, life: 0.35 + Math.random() * 0.35, s: (0.6 + Math.random() * 0.7) * big, c: new THREE.Color(i % 3 ? hue : '#fff3c0') }); }
       for (let i = 0; i < 6 * big; i++) { if (smokes.length >= NS) smokes.shift(); smokes.push({ x: x + (Math.random() - 0.5) * big, y: y + Math.random() * big * 0.6, z: z + (Math.random() - 0.5) * big, vy: 1 + Math.random() * 1.5, t: 0, life: 1.4 + Math.random() * 1.2, s: (0.7 + Math.random() * 0.8) * big }); }
@@ -268,7 +285,7 @@ export default {
     // ================= the people =================
     const score = new Map(players.map(s => [s, { pts: 0, swatted: 0, kills: 0, hits: 0, ran: null, crashes: 0 }]));
     const order = shuffle(players, R0);
-    let round = -1, phase = 'intro', pt = 0, T = 0, tR = 0, R = null, D = [], views = [], lay = null, W = innerWidth, H = innerHeight, sayT = 0, buzzT = 0, uiT = 0;
+    let cdLast = 0, stretch = false, beatT = 0, round = -1, phase = 'intro', pt = 0, T = 0, tR = 0, R = null, D = [], views = [], lay = null, W = innerWidth, H = innerHeight, sayT = 0, buzzT = 0, uiT = 0;
     // the runner's own hands and bat: only the runner's camera sees them (layer 2)
     const runCam = new THREE.PerspectiveCamera(78, 1, 0.06, 160); runCam.rotation.order = 'YXZ'; runCam.layers.enable(2); world.add(runCam);
     const vmM = keep(new THREE.MeshLambertMaterial({ vertexColors: true }));
@@ -354,14 +371,14 @@ export default {
 
     // ================= rounds =================
     function startRound() {
-      round++; tR = 0; phase = 'intro'; pt = ctx.test ? 1.2 : 3.6;
+      round++; tR = 0; phase = 'intro'; pt = ctx.test ? 1.2 : 3.6; cdLast = 0; stretch = false; scN = 0; scorchIM.count = 0;
       if (R) { world.remove(R.ch.root); R.ch.dispose(); }
       R = newRunner(order[round % order.length]); score.get(R.seat).ran = 'running';
       const drs = players.filter(s => s !== R.seat); D = drs.map((s, i) => newDrone(s, i));
       for (let k = D.length; k < (n === 1 ? 3 : 2); k++) D.push(newDrone(null, k)); // nobody to fly? the house sends a couple of its own
       R.maxH = R.hearts = clamp(2 + Math.ceil(D.length * 0.6), 3, 6);
-      D.forEach(d => launch(d, true)); droneIM.count = D.length; D.forEach((d, i) => droneIM.setColorAt(i, col.set(d.seat ? ctx.color(d.seat) : '#9a9aa0')));
-      if (droneIM.instanceColor) droneIM.instanceColor.needsUpdate = true;
+      D.forEach(d => launch(d, true)); droneIM.count = glowIM.count = D.length; D.forEach((d, i) => { droneIM.setColorAt(i, col.set(d.seat ? ctx.color(d.seat) : '#9a9aa0')); glowIM.setColorAt(i, col.multiplyScalar(0.55)); });
+      droneIM.instanceColor.needsUpdate = true; glowIM.instanceColor.needsUpdate = true;
       buildViews(); el.round.innerHTML = `ROUND ${round + 1}/${ROUNDS} · <b style="color:${ctx.color(R.seat)}">${esc(R.seat.name)}</b> RUNS`;
       el.track.querySelectorAll('span').forEach(s => s.remove()); { const sp = document.createElement('span'); sp.style.setProperty('--pc', ctx.color(R.seat)); el.track.appendChild(sp); }
       ctx.screen(R.seat, { kind: 'stick', hint: 'UP runs, left / right turns', buttons: [{ label: 'SPRINT', sub: 'hold' }, { label: 'SWAT', sub: 'whack a drone' }] }); ctx.status(R.seat, { msg: 'YOU ARE THE RUNNER' });
@@ -404,11 +421,12 @@ export default {
       return true;
     }
     function crash(d, why, by = null) {
-      if (!d.alive) return; d.alive = false; d.dead = 2.2 + D.length * 0.22; d.cause = why;
+      if (!d.alive) return; d.alive = false; d.dead = 1.6 + D.length * 0.15; d.cause = why;
       if (why === 'swat') { sparks(d.x, d.y, d.z); boomFx(d.x, d.y, d.z, 0.5, '#9ad0ff'); snd('bz-swat', 'click', 1); if (d.seat) { score.get(d.seat).swatted++; ctx.vibrate(d.seat, 250); } score.get(R.seat).pts++; say(pickOf(SAY.swat(R.seat.name, d.seat ? d.seat.name : 'A DRONE'))); return; }
       boomFx(d.x, d.y, d.z, 1, d.seat ? ctx.color(d.seat) : '#ffb040'); snd(Math.random() < 0.5 ? 'bz-boom' : 'bz-boom2', 'thud', 0.75, 0.9 + Math.random() * 0.25);
       if (d.seat) ctx.vibrate(d.seat, 200);
       if (why === 'wall' && d.seat && Math.random() < 0.5) say(pickOf(SAY.crash(d.seat.name)));
+      if (why === 'car' && d.seat) say(`${d.seat.name} GOT HIT BY A TRUCK`);
       if (why === 'chain' && by && by.seat && d.seat) say(pickOf(SAY.chain(by.seat.name, d.seat.name)));
       if (d.seat && why === 'wall') score.get(d.seat).crashes++;
       // the blast: the runner, and drones close by
@@ -486,6 +504,7 @@ export default {
       for (let s = 0; s < N; s++) {
         const cp = Math.cos(d.p); d.x += -Math.sin(d.h) * cp * d.spd * st; d.y += Math.sin(d.p) * d.spd * st; d.z += -Math.cos(d.h) * cp * d.spd * st;
         if (d.y > CEIL) d.y = CEIL;
+        if (carAt(d.x, d.y, d.z)) { crash(d, 'car'); return; }
         if (!R.out && Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z) < HIT) { crash(d, 'hit'); return; }
         if (d.y < D_RAD || inBox(d.x, d.y, d.z, D_RAD)) { crash(d, 'wall'); return; }
       }
@@ -537,11 +556,11 @@ export default {
           }
           for (; k < v.warn.length; k++) v.warn[k].style.display = 'none';
           set(v, 'msg', phase === 'intro' ? 'GET READY' : phase === 'run' && tR < HEAD ? `RUN! DRONES ARM IN ${Math.ceil(HEAD - tR)}` : '');
-          v.p.classList.toggle('danger', live.some(o => o.dist < 9));
+          v.p.classList.toggle('danger', live.some(o => o.dist < 9)); v.p.classList.toggle('last', R.hearts === 1 && phase === 'run');
         } else {
           const d = who, dist = Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z);
-          v.p.classList.toggle('dead', !d.alive);
-          if (!d.alive) { set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.cause === 'hit' || d.cause === 'boom' ? 'BOOM' : d.cause === 'chain' ? 'FRIENDLY FIRE' : 'NO SIGNAL'}</b><small>RELAUNCH ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
+          v.p.classList.toggle('dead', !d.alive); v.p.classList.toggle('boost', d.alive && d.spd > CRUISE + 4);
+          if (!d.alive) { set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.cause === 'hit' || d.cause === 'boom' ? 'BOOM' : d.cause === 'chain' ? 'FRIENDLY FIRE' : d.cause === 'car' ? 'ROADKILL' : 'NO SIGNAL'}</b><small>RELAUNCH ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
           set(v, 'tr', `${Math.round(d.boost * 100)}% <small>BATT</small>`, 'innerHTML');
           set(v, 'bl', `ALT ${Math.max(0, d.y).toFixed(0)}m · ${Math.round(d.spd * 3.6)} km/h`);
           v.q.batt.firstChild.style.transform = `scaleX(${d.boost.toFixed(3)})`;
@@ -569,12 +588,16 @@ export default {
 
     G.update = dt => {
       T += dt; pt -= dt; if ((sayT -= dt) <= 0) { } if ((bigT -= dt) <= 0) el.big.classList.remove('pop');
+      if (phase === 'intro' && round >= 0) { const c = Math.ceil(pt); if (c !== cdLast && c <= 3 && c >= 1 && pt < 3.05) { cdLast = c; big(String(c), '', 0.9); ctx.tone({ type: 'square', f0: 440, f1: 440, dur: 0.12, vol: 0.07 }); } }
       if (phase === 'intro' && pt <= 0) { phase = 'run'; tR = 0; ctx.tone({ type: 'square', f0: 660, f1: 990, dur: 0.25, vol: 0.1 }); big('RUN!', '', 1); }
       else if (phase === 'end' && pt <= 0) { if (round + 1 >= ROUNDS) { finish(); return; } startRound(); }
       if (phase === 'run') { tR += dt; if (tR >= LIMIT) endRound('late'); }
       const sprinting = stepRunner(dt);
       for (const d of D) stepDrone(d, dt);
-      stepFx(dt); buzz(dt);
+      stepFx(dt); buzz(dt); stepTraffic(dt);
+      D.forEach((d, i) => { if (!d.alive) { glowIM.setMatrixAt(i, ZERO); return; } const s = 0.8 + Math.sin(T * 12 + i) * 0.12; _m.makeScale(s, s, s).setPosition(d.x, d.y, d.z); glowIM.setMatrixAt(i, _m); }); glowIM.instanceMatrix.needsUpdate = true;
+      if (phase === 'run' && !stretch && R.z < FIN + 55) { stretch = true; say('LAST STRETCH: THE BUS IS RIGHT THERE', true); for (let k = 0; k < 2; k++) ctx.tone({ type: 'square', f0: 330, f1: 330, dur: 0.28, vol: 0.08, at: k * 0.36 }); }
+      if (phase === 'run' && R.hearts === 1 && (beatT -= dt) <= 0) { beatT = 0.75; ctx.tone({ type: 'sine', f0: 70, f1: 45, dur: 0.12, vol: 0.25 }); ctx.tone({ type: 'sine', f0: 65, f1: 42, dur: 0.12, vol: 0.18, at: 0.17 }); }
       // shadows under the drones and the runner
       let bi = 0; for (const d of D) { if (!d.alive) continue; const s = clamp(1.2 - d.y * 0.04, 0.35, 1.1); _m.makeScale(s, 1, s).setPosition(d.x, 0.04, d.z); blobs.setMatrixAt(bi++, _m); }
       _m.makeScale(0.7, 1, 0.7).setPosition(R.x, 0.04, R.z); blobs.setMatrixAt(bi++, _m); blobs.count = bi; blobs.instanceMatrix.needsUpdate = true;
