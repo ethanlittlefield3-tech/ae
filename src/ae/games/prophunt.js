@@ -431,7 +431,7 @@ export default {
       screens();
     }
     function finish() {
-      phase = 'final'; phaseT = ctx.test ? 3 : 5.5; scopeOn(false);
+      phase = 'final'; phaseT = ctx.test ? 3 : 5.5; scopeOn(false); hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); el.say.classList.remove('pop');
       for (const e of E) { e.ch.root.visible = false; e.tag.visible = false; }
       for (const e of E.filter(e => e.seat)) screen(e);
       const best = Math.max(...E.filter(e => e.seat).map(e => e.pts)), top = E.filter(e => e.seat && e.pts === best);
