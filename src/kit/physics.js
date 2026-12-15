@@ -14,9 +14,13 @@ import * as THREE from 'three';
 
 export { RAPIER };
 const STEP = 1 / 60;
+// RAPIER.init() must run ONCE: a second call while the first is loading swaps the WebAssembly under worlds already made
+// (a Rust 'unreachable' panic on the next call into them). Two games or the lobby and a game can ask at the same time.
+let booted = null;
+export const initPhysics = () => booted || (booted = RAPIER.init());
 
 export async function createPhysics({ gravity = -20 } = {}) {
-  await RAPIER.init();
+  await initPhysics();
   const world = new RAPIER.World({ x: 0, y: gravity, z: 0 }); world.timestep = STEP;
   const P = { world, RAPIER, links: [], acc: 0, alpha: 1, gravity };
 

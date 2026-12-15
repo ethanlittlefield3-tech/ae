@@ -28,42 +28,6 @@ const SAY = {
 };
 const PATCH = { ice: { col: 0xdde6f2, rate: 0.3, name: 'ICE' }, mud: { col: 0x2b231c, rate: 0.22, name: 'MUD' }, scree: { col: 0x9a968c, rate: 0.2, name: 'LOOSE ROCK' } };
 
-const CSS = `
-.hud-pallbearers { --pb-ink: #F2F0EA; --pb-dark: #0E0E0E; font-family: var(--font); }
-.hud-pallbearers .pb-film { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 55%, #000b 100%); }
-.hud-pallbearers .pb-film::after { content: ""; position: absolute; inset: 0; opacity: .07; background-image: repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 3px); animation: pb-roll 7s linear infinite; }
-@keyframes pb-roll { to { background-position: 0 300px; } }
-.hud-pallbearers .pb-card { position: absolute; left: 3vw; top: 3.4vh; padding: .5em .9em .6em; background: var(--pb-ink); color: var(--pb-dark); border: 3px double var(--pb-dark); box-shadow: 5px 5px 0 #000a; transform: rotate(-2deg); text-align: center; font: 800 clamp(11px, 1.1vw, 18px)/1.15 var(--font); letter-spacing: .14em; }
-.hud-pallbearers .pb-card b { display: block; font-size: 1.6em; letter-spacing: .06em; }
-.hud-pallbearers .pb-card i { display: block; font: italic 600 .8em/1.2 Georgia, serif; letter-spacing: .02em; margin-top: .2em; }
-.hud-pallbearers .pb-clock { position: absolute; right: 3vw; top: 3vh; display: grid; place-items: center; width: clamp(80px, 8.6vw, 140px); aspect-ratio: 1; border-radius: 50%; border: 5px double var(--pb-ink); background: #000a; color: var(--pb-ink); font: 800 clamp(18px, 2.2vw, 36px)/1 var(--font); }
-.hud-pallbearers .pb-clock small { display: block; font-size: .3em; letter-spacing: .08em; margin-top: .3em; text-align: center; }
-.hud-pallbearers .pb-clock.late { border-color: #FF3B30; color: #FF3B30; animation: blink .5s steps(1) infinite; }
-.hud-pallbearers .pb-meter { position: absolute; left: 50%; top: 3.2vh; transform: translateX(-50%); width: min(46vw, 640px); text-align: center; color: var(--pb-ink); }
-.hud-pallbearers .pb-meter h4 { margin: 0 0 .45em; font: 800 clamp(12px, 1.3vw, 21px)/1 var(--font); letter-spacing: .24em; text-shadow: 3px 3px 0 #000; }
-.hud-pallbearers .pb-bar { position: relative; height: clamp(22px, 3.2vh, 38px); border: 3px solid var(--pb-ink); border-radius: 99px; background: linear-gradient(90deg, #FF3B30 0 9%, #1b1b1b 9% 91%, #FF3B30 91%); box-shadow: 4px 4px 0 #000a; overflow: hidden; }
-.hud-pallbearers .pb-bar::before { content: ""; position: absolute; left: 50%; top: 15%; bottom: 15%; width: 3px; margin-left: -1.5px; background: #fff6; }
-.hud-pallbearers .pb-bub { position: absolute; top: 50%; left: 50%; width: 3.2em; height: 72%; transform: translate(-50%, -50%); border-radius: 99px; background: #FF6A2B; border: 2px solid var(--pb-dark); font-size: clamp(9px, 1vw, 16px); }
-.hud-pallbearers .pb-bub.hot { background: #FF3B30; animation: blink .25s steps(1) infinite; }
-.hud-pallbearers .pb-tip { margin-top: .45em; font: 700 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .16em; opacity: .85; text-shadow: 2px 2px 0 #000; min-height: 1em; }
-.hud-pallbearers .pb-alt { position: absolute; right: 3.2vw; top: 22vh; bottom: 16vh; width: clamp(12px, 1.2vw, 20px); border: 3px solid var(--pb-ink); border-radius: 99px; background: #000a; }
-.hud-pallbearers .pb-alt b { position: absolute; left: 50%; bottom: 0; width: 2.4em; height: 1.1em; transform: translate(-50%, 50%); background: #FF6A2B; border: 2px solid var(--pb-dark); border-radius: 4px; font-size: clamp(10px, 1vw, 16px); }
-.hud-pallbearers .pb-alt::before { content: "✝"; position: absolute; left: 50%; top: -1.6em; transform: translateX(-50%); color: var(--pb-ink); font: 800 clamp(16px, 1.8vw, 28px)/1 var(--font); }
-.hud-pallbearers .pb-alt span { position: absolute; right: 160%; white-space: nowrap; color: var(--pb-ink); font: 800 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .1em; text-shadow: 2px 2px 0 #000; transform: translateY(50%); }
-.hud-pallbearers .pb-drops { position: absolute; left: 3vw; top: 19vh; color: var(--pb-ink); font: 800 clamp(12px, 1.25vw, 20px)/1.3 var(--font); letter-spacing: .14em; text-shadow: 2px 2px 0 #000; }
-.hud-pallbearers .pb-drops em { font-style: normal; color: #FF6A2B; }
-.hud-pallbearers .pb-say { position: absolute; left: 50%; bottom: 5vh; transform: translateX(-50%); max-width: 80vw; padding: .35em .9em; background: var(--pb-ink); color: var(--pb-dark); font: italic 700 clamp(14px, 1.6vw, 26px)/1.3 Georgia, serif; box-shadow: 5px 5px 0 #000a; opacity: 0; white-space: nowrap; }
-.hud-pallbearers .pb-say::before { content: "THE PASTOR: "; font: 800 .75em/1 var(--font); letter-spacing: .14em; font-style: normal; }
-.hud-pallbearers .pb-say.on { opacity: 1; transition: opacity .2s; }
-.hud-pallbearers .pb-dig { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); padding: .25em .5em; border-radius: 8px; font: 800 clamp(11px, 1.2vw, 19px)/1 var(--font); letter-spacing: .1em; white-space: nowrap; opacity: 0; pointer-events: none; }
-.hud-pallbearers .pb-dig.on { opacity: 1; background: #FFD23A; color: #0E1512; border: 3px solid #0E1512; animation: pb-shake .18s linear infinite; }
-.hud-pallbearers .pb-dig.ok { opacity: 1; background: #57D26B; color: #0E1512; border: 3px solid #0E1512; }
-.hud-pallbearers .pb-dig.bad { opacity: 1; background: #FF3B30; color: #fff; border: 3px solid #0E1512; }
-@keyframes pb-shake { 0%, 100% { margin-left: -3px; } 50% { margin-left: 3px; } }
-.hud-pallbearers .ae-banner { color: var(--pb-ink); left: 0; right: 0; top: 36%; transform: rotate(-3deg); animation: pb-pin .3s ease-out both; }
-@keyframes pb-pin { 0% { transform: scale(2.2) rotate(-14deg); opacity: 0; } 100% { transform: scale(1) rotate(-3deg); opacity: 1; } }
-body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
-`;
 
 export default {
   id: 'pallbearers', title: 'PALLBEARERS', color: '#D9D4C7', phoneBg: '#121212', music: 'pallbearers', musicVol: 0.42,
@@ -80,7 +44,6 @@ export default {
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const HILL = Math.max(SEG, ctx.opt('hill', 120)), TOP = Math.ceil(HILL / SEG) * SEG, CLOCK = Math.max(20, ctx.opt('clock', 240)), ROCKS = Math.max(0, ctx.opt('rocks', 1));
     const own = [], keep = o => { own.push(o); return o; }; let dead = false;
-    if (!document.getElementById('pb-css')) { const st = document.createElement('style'); st.id = 'pb-css'; st.textContent = CSS; document.head.appendChild(st); }
 
     // ================= the mountain: a path made of straight ramps, steeper in places =================
     const NS = (TOP - S0) / SEG + 4, slope = [], H = [0];
@@ -388,7 +351,6 @@ export default {
       dead = true; ctx.canvas.style.filter = '';
       for (const f of F) f.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); if (o.isSprite) { o.material.map && o.material.map.dispose(); o.material.dispose(); } });
       for (const o of own) o.dispose && o.dispose(); if (ph) { ph.world.free(); ph = null; }
-      const st = document.getElementById('pb-css'); if (st) st.remove();
     };
     return G;
   },
