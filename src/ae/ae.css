@@ -370,7 +370,7 @@ body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 .hud-pallbearers .pb-alt b { position: absolute; left: 50%; bottom: 0; width: 2.4em; height: 1.1em; transform: translate(-50%, 50%); background: #FF6A2B; border: 2px solid var(--pb-dark); border-radius: 4px; font-size: clamp(10px, 1vw, 16px); }
 .hud-pallbearers .pb-alt::before { content: "✝"; position: absolute; left: 50%; top: -1.6em; transform: translateX(-50%); color: var(--pb-ink); font: 800 clamp(16px, 1.8vw, 28px)/1 var(--font); }
 .hud-pallbearers .pb-alt span { position: absolute; right: 160%; white-space: nowrap; color: var(--pb-ink); font: 800 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .1em; text-shadow: 2px 2px 0 #000; transform: translateY(50%); }
-.hud-pallbearers .pb-drops { position: absolute; left: 3vw; top: 19vh; color: var(--pb-ink); font: 800 clamp(12px, 1.25vw, 20px)/1.3 var(--font); letter-spacing: .14em; text-shadow: 2px 2px 0 #000; }
+.hud-pallbearers .pb-drops { position: absolute; left: 3vw; top: 21vh; color: var(--pb-ink); font: 800 clamp(12px, 1.25vw, 20px)/1.3 var(--font); letter-spacing: .14em; text-shadow: 2px 2px 0 #000; }
 .hud-pallbearers .pb-drops em { font-style: normal; color: #FF6A2B; }
 .hud-pallbearers .pb-say { position: absolute; left: 50%; bottom: 5vh; transform: translateX(-50%); max-width: 80vw; padding: .35em .9em; background: var(--pb-ink); color: var(--pb-dark); font: italic 700 clamp(14px, 1.6vw, 26px)/1.3 Georgia, serif; box-shadow: 5px 5px 0 #000a; opacity: 0; white-space: nowrap; }
 .hud-pallbearers .pb-say::before { content: "THE PASTOR: "; font: 800 .75em/1 var(--font); letter-spacing: .14em; font-style: normal; }
@@ -380,8 +380,23 @@ body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 .hud-pallbearers .pb-dig.ok { opacity: 1; background: #57D26B; color: #0E1512; border: 3px solid #0E1512; }
 .hud-pallbearers .pb-dig.bad { opacity: 1; background: #FF3B30; color: #fff; border: 3px solid #0E1512; }
 @keyframes pb-shake { 0%, 100% { margin-left: -3px; } 50% { margin-left: 3px; } }
-.hud-pallbearers .ae-banner { color: var(--pb-ink); left: 0; right: 0; top: 36%; transform: rotate(-3deg); animation: pb-pin .3s ease-out both; }
-@keyframes pb-pin { 0% { transform: scale(2.2) rotate(-14deg); opacity: 0; } 100% { transform: scale(1) rotate(-3deg); opacity: 1; } }
+.hud-pallbearers .ae-banner { color: var(--pb-ink); top: 36%; }
+.hud-pallbearers .pb-leg { position: absolute; left: 3vw; top: 15vh; padding: .35em .8em .35em .7em; background: var(--pb-dark); color: var(--pb-ink); border-left: 7px solid #FF6A2B; box-shadow: 4px 4px 0 #000a; transform: rotate(-2deg); font: 800 clamp(10px, 1.05vw, 17px)/1 var(--font); letter-spacing: .16em; white-space: nowrap; }
+.hud-pallbearers .pb-warn { position: absolute; left: 50%; top: 14.5vh; transform: translateX(-50%) rotate(-1deg); padding: .4em 1em; background: #FFD23A; color: #0E1512; border: 4px solid #0E1512; box-shadow: 5px 5px 0 #000a; font: 800 clamp(13px, 1.6vw, 26px)/1 var(--font); letter-spacing: .1em; white-space: nowrap; opacity: 0; pointer-events: none; }
+.hud-pallbearers .pb-warn.on { opacity: 1; animation: pb-shake .22s linear infinite; }
+.hud-pallbearers .pb-alt i { position: absolute; left: -55%; right: -55%; height: 4px; transform: translateY(50%); background: var(--pb-ink); border: 1px solid var(--pb-dark); border-radius: 2px; }
+.hud-pallbearers .pb-eulogy { position: absolute; right: 5vw; top: 52%; width: min(500px, 42vw); max-height: 86vh; overflow: hidden; padding: 1em 1.3em 1.1em; background: var(--pb-ink); color: var(--pb-dark); border: 5px double var(--pb-dark); box-shadow: 8px 8px 0 #000b; text-align: center; font: 700 clamp(10px, 1.05vw, 18px)/1.25 var(--font); opacity: 0; transform: translate(0, -44%) rotate(1.5deg) scale(.94); transition: opacity .5s, transform .5s; pointer-events: none; }
+.hud-pallbearers .pb-eulogy.on { opacity: 1; transform: translate(0, -50%) rotate(1.5deg); }
+.hud-pallbearers .pb-meter, .hud-pallbearers .pb-alt, .hud-pallbearers .pb-warn, .hud-pallbearers .pb-leg, .hud-pallbearers .pb-clock, .hud-pallbearers .pb-drops { transition: opacity .5s; }
+.hud-pallbearers.pb-end .pb-meter, .hud-pallbearers.pb-end .pb-alt, .hud-pallbearers.pb-end .pb-warn, .hud-pallbearers.pb-end .pb-leg, .hud-pallbearers.pb-end .pb-clock, .hud-pallbearers.pb-end .pb-drops { opacity: 0; }
+.hud-pallbearers .pb-eulogy h3 { margin: 0; font: 800 2em/1 var(--font); letter-spacing: .12em; }
+.hud-pallbearers .pb-eulogy h3::before, .hud-pallbearers .pb-eulogy h3::after { content: "✝"; margin: 0 .4em; font-size: .7em; vertical-align: .12em; }
+.hud-pallbearers .pb-eulogy p { margin: .35em 0 .6em; font: italic 600 1em/1.3 Georgia, serif; }
+.hud-pallbearers .pb-eulogy div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 .8em; padding: .32em .2em; border-top: 1px dashed #0006; text-align: left; }
+.hud-pallbearers .pb-eulogy div b { font: 800 1.15em/1.1 var(--font); letter-spacing: .04em; -webkit-text-stroke: .6px var(--pb-dark); paint-order: stroke fill; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-pallbearers .pb-eulogy div em { grid-row: span 2; align-self: center; padding: .25em .55em; background: var(--pb-dark); color: var(--pb-ink); font: 800 .82em/1 var(--font); font-style: normal; letter-spacing: .1em; transform: rotate(-2deg); white-space: nowrap; }
+.hud-pallbearers .pb-eulogy div small { grid-column: 1; font: italic 600 .85em/1.2 Georgia, serif; opacity: .8; }
+.hud-pallbearers .pb-eulogy .foot { margin: .7em 0 0; padding-top: .5em; border-top: 3px double var(--pb-dark); font-size: .9em; }
 body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
 /* ---------- HIGHJACK: a summer blockbuster (thin letterbox, chrome titles, a box office ticket, tactical objective) ---------- */
 .hud-highjack { --hp:#9F7AFF; --hs:#EEF1F8; --he:#FF6A2B; --hk:#07060D; --hy:#FFD23A; --hg:#3DFF8A; font-family: Oxanium, sans-serif; }

@@ -409,11 +409,23 @@ try {
     ok('Rocks roll down the mountain (Rapier)', z0 !== null && await waitFor(tv, z => AE.game.rocks.some(k => k.body.translation().z > z + 1.5) || AE.game.F.some(f => f.hits > 0), z0, 6000), z0); }
   await tv.screenshot({ path: 'tests/out/tv-pallbearers.png' });
   ok('PALLBEARERS draws in under 200 draw calls', (await draws()) < 200, await draws());
+  { const c0 = await tv$(() => { const c = AE.game.clock; AE.game.s = AE.game.CP[1] + 0.5; return c; });
+    ok('Reaching THE GOAT PASS is a rest stop: leg 2, and 15 more seconds on the clock', await waitFor(tv, c => AE.game.leg === 1 && AE.game.clock > c + 10, c0, 6000), JSON.stringify(await tv$(() => [AE.game.leg, AE.game.clock, AE.game.s]))); }
+  // (a goat walks across in front of the front pair; another one if it misses)
+  ok('A goat walks across the pass and headbutts a pallbearer (a sip)', await waitFor(tv, () => { const G = AE.game; if (G.phase === 'climb' && !G.goats.some(g => g.on)) G.goat(-G.F[0].pz + 0.7, 1); return G.F.some(f => f.goats > 0); }, null, 15000));
+  { const [l0, dir] = await tv$(() => { const d = AE.game.lat > 0 ? -1 : 1; AE.game.gust(d); return [AE.game.lat, d]; });
+    ok('A gust of wind shoves the coffin sideways', await waitFor(tv, ([l, d]) => d * (AE.game.lat - l) > 0.4, [l0, dir], 5000), JSON.stringify(await tv$(() => [AE.game.lat, AE.game.wind]))); }
+  await waitFor(tv, () => AE.game.wind.blow <= 0 && AE.game.phase === 'climb', null, 6000);
+  { const t0 = await tv$(() => { AE.game.tilt = 0; AE.game.roll(1); return AE.game.tilt; });
+    ok('Grampa rolls over in the box: the lid rattles, then the GRAMPA-O-METER kicks his way', await waitFor(tv, t => AE.game.tilt > t + 0.15 || AE.game.phase === 'drop', t0, 5000)); }
+  await waitFor(tv, () => AE.game.phase === 'climb', null, 12000);
   { const z0 = await tv$(() => { if (AE.game.phase === 'climb') AE.game.tilt = 1.2; return AE.game.coffinZ(); });
     ok('Tipping the GRAMPA-O-METER drops him, and he slides back down', await waitFor(tv, z => AE.game.phase === 'drop' && AE.game.coffinZ() > z + 1, z0, 6000));
-    ok('...and the crew picks him up again', await waitFor(tv, () => AE.game.phase === 'climb' && AE.game.drops >= 1, null, 12000)); }
+    ok('...and the crew picks him up again', await waitFor(tv, () => AE.game.phase === 'climb' && AE.game.drops >= 1, null, 12000));
+    ok('...never further back than the last rest stop', await tv$(() => AE.game.s >= AE.game.CP[1] - 0.01), await tv$(() => [AE.game.s, AE.game.CP[1]].join(' '))); }
   // (carry them to the top: put the coffin just below the grave whenever they are climbing, in case he gets dropped again)
-  ok('Reaching the grave opens the drinks card', await waitFor(tv, () => { if (AE.state === 'game' && AE.game && AE.game.phase === 'climb') AE.game.s = Math.max(AE.game.s, AE.game.TOP - 0.2); return AE.state === 'drinks' && !!AE.card; }, null, 40000));
+  ok('At the top they lower him in, and the eulogy hands out awards', await waitFor(tv, () => { if (AE.state === 'game' && AE.game && AE.game.phase === 'climb') AE.game.s = Math.max(AE.game.s, AE.game.TOP - 0.2); return /STEADIEST PALLBEARER/.test(document.querySelector('.hud-pallbearers .pb-eulogy.on')?.textContent || ''); }, null, 40000));
+  ok('Reaching the grave opens the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('A drop costs everyone a sip, plus a toast; the steadiest hands out 2', r.every(x => x[0] >= 2 && x[2]) && r.filter(x => x[1] === 2).length === 1, JSON.stringify(r)); }
   ok('The black and white filter is gone afterwards', (await tv$(() => document.getElementById('cv').style.filter)) === '');
   // ================= HIGHJACK =================
