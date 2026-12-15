@@ -52,6 +52,8 @@ export function createCouch({ net, lookSpeed = 2.6 } = {}) {
       if (j === P._status) return; P._status = j; P._dirty = s;
     },
     vibrate(id, ms = 40) { if (pads.has(id)) net.sendTo(id, { t: 'padfb', vib: Math.min(400, ms | 0) }); },
+    // a press or release counts once: call this after the first world step of a frame that is run in several steps
+    clearEdges() { for (const P of pads.values()) { P._press = 0; P._rel = 0; } },
     update(dt) {
       const now = performance.now();
       for (const P of pads.values()) {

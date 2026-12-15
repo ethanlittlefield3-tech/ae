@@ -311,6 +311,19 @@ try {
   ok('Walking over a crate gives its power-up (energy drink)', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.F[0].boost > 0, null, 6000));
   await tv$(() => { const g = AE.game; if (g.phase !== 'play') return; const a = g.F[1], b = g.F[2]; a.hp = -1; b.x = a.x + 0.5; b.z = a.z; b.down = false; b.hp = 100; b.inv = 9; });
   ok('A downed employee gets back up when a friend stands next to them', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || (AE.game.F[1].downs >= 1 && !AE.game.F[1].down), null, 12000));
+  ok('Seven employees carry seven different weapons', await tv$(() => new Set(AE.game.F.map(f => f.w.k)).size === 7));
+  await tv$(() => { const g = AE.game; if (g.phase !== 'play') return; const s = g.spawn('reseller', 1, 'loot'); if (!s) return; s.x = 0.6; s.z = -1.95; s.hp = 999; window.BFT = s; });
+  ok('A thief grabs a doorbuster TV off the pallet', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || !window.BFT || window.BFT.tv || AE.game.stolen > 0, null, 8000));
+  ok('A TV carried out the doors is gone for good', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || !window.BFT || AE.game.stolen >= 1, null, 15000));
+  await tv$(() => { const g = AE.game; if (g.phase !== 'play') return; const s = g.spawn('reseller', 1, 'loot'); if (!s) return; s.x = -0.6; s.z = -1.95; s.hp = 999; window.BFT = s; });
+  { const got = await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || !window.BFT || window.BFT.tv, null, 8000), sv = await tv$(() => AE.game.saved);
+    await tv$(() => { if (window.BFT && window.BFT.tv) AE.game.kill(window.BFT); });
+    ok('Stopping a thief puts the TV back on the pallet', got && await waitFor(tv, sv => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.saved > sv || !window.BFT, sv, 3000)); }
+  ok('Standing on a door pad rolls its shutter down and blocks the door', await waitFor(tv, () => { const g = AE.game; if (AE.state !== 'game' || g.phase !== 'play') return true; const f = g.F[3]; f.x = 0; f.z = -9.2; f.vx = f.vz = 0; f.inv = 5; f.down = false; f.hp = 100; return g.shutters[1].t > 0 && g.blocked(0, -10.75); }, null, 8000));
+  await tv$(() => { const f = AE.game.F[3]; f.z = 2; f.inv = 1; });
+  await tv$(() => { const f = AE.game.F[0]; f.ko = Math.max(f.ko, 19); });
+  ok('Stopping 20 shoppers gets you promoted', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.F[0].rank >= 1, null, 12000));
+  ok('The night moves on to 1 AM', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.hour >= 1, null, 12000));
   await tv.screenshot({ path: 'tests/out/tv-blackfriday.png' });
   ok('BLACK FRIDAY draws in under 200 draw calls', (await draws()) < 200, await draws());
   ok('The store closes and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 90000));

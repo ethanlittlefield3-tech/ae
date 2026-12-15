@@ -233,6 +233,17 @@ body:has(.hud-alley) #ae-kb { bottom: auto; top: 11vh; } /* keep the keyboard se
 .hud-blackfriday .title { --tilt: -3deg; position: absolute; left: 50%; top: 19vh; transform: translateX(-50%); text-align: center; white-space: nowrap; font: 800 clamp(20px, 2.8vw, 46px)/1.05 var(--font); color: #FFD23A; letter-spacing: .06em; text-shadow: 3px 3px 0 #C8231C, 6px 6px 0 #000; opacity: 0; transition: opacity .25s; }
 .hud-blackfriday .title.on { opacity: 1; }
 .hud-blackfriday .title small { display: block; font-size: .45em; letter-spacing: .22em; color: #fff; text-shadow: 2px 2px 0 #000; margin-top: .3em; }
+.hud-blackfriday .sign em { display: block; font-style: normal; font-size: .3em; letter-spacing: .2em; color: #0E1512; margin-top: .3em; white-space: nowrap; }
+.hud-blackfriday .stock { position: absolute; left: 2.4vw; top: 13vh; min-width: 8.5vw; background: #15151A; color: #fff; border: 3px solid #3AA8FF; border-radius: 8px; padding: .6vh 1vw .7vh; font: 800 clamp(22px, 2.9vw, 46px)/1 var(--font); text-align: center; box-shadow: 4px 4px 0 #0008; transform: rotate(1.5deg); }
+.hud-blackfriday .stock small { display: block; font-size: .28em; letter-spacing: .2em; color: #3AA8FF; margin-top: .25em; }
+.hud-blackfriday .stock i { display: block; font-style: normal; font-size: .25em; letter-spacing: .16em; color: #FF6A2B; margin-top: .35em; }
+.hud-blackfriday .stock.low { border-color: #FF3B30; } .hud-blackfriday .stock.low b { color: #FF3B30; animation: blink .6s steps(1) infinite; }
+.hud-blackfriday .stock.hit { animation: bfhit .35s ease-out; } .hud-blackfriday .stock.save { animation: bfsave .45s ease-out; }
+@keyframes bfhit { 0% { transform: rotate(1.5deg) scale(1.18); background: #C8231C; } 100% { transform: rotate(1.5deg) scale(1); } }
+@keyframes bfsave { 0% { transform: rotate(1.5deg) scale(1.15); background: #1F8A3A; } 100% { transform: rotate(1.5deg) scale(1); } }
+.hud-blackfriday .crew em s { text-decoration: none; color: #E8A400; margin-left: .35em; letter-spacing: 0; }
+.hud-blackfriday .crew div.promo { animation: bfpromo .7s ease-out; }
+@keyframes bfpromo { 0% { transform: translateY(-1.4vh) scale(1.08); box-shadow: 0 0 0 4px #FFD23A, 4px 4px 0 #0009; } 100% { transform: none; } }
 .hud-blackfriday .ae-banner { color: #FFD23A; }
 body:has(.hud-blackfriday) #ae-kb { top: 14vh; bottom: auto; }
 

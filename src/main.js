@@ -38,10 +38,10 @@ addEventListener('resize', fit);
     let dt = Math.min(0.17, (now - last) / 1000); last = now; const real = dt;
     couch.update(dt);
     if (dt <= STEP * 1.5) game.frame(dt, true);
-    else { let n = Math.min(5, Math.ceil(dt / STEP)); const d = dt / n; while (n-- > 0) game.frame(d, n === 0); }
+    else { let n = Math.min(5, Math.ceil(dt / STEP)); const d = dt / n; while (n-- > 0) { game.frame(d, n === 0); couch.clearEdges(); } } // a tap is one press, not one per step
     quality.tick(real, game.state === 'game'); stats(real);
   };
   requestAnimationFrame(frame);
   // a hidden tab gets no animation frames: keep the night going at 10 steps a second
-  setInterval(() => { if (document.hidden) { couch.update(0.1); for (let i = 0; i < 3; i++) game.frame(1 / 30, false); last = performance.now(); } }, 100);
+  setInterval(() => { if (document.hidden) { couch.update(0.1); for (let i = 0; i < 3; i++) { game.frame(1 / 30, false); couch.clearEdges(); } last = performance.now(); } }, 100);
 })();
