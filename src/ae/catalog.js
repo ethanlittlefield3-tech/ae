@@ -25,4 +25,5 @@ export const CATALOG = [
   { id: 'prophunt', title: 'PROP HUNT', color: '#FF8A1F', tagline: 'Hold still. Uncle Dale has a scope.', tags: ['Hide and shoot', 'Everyone gets the rifle', 'A round each'], load: () => import('./games/prophunt.js') },
   { id: 'liquid', title: 'LIQUID', color: '#5CF2E0', tagline: 'Somebody spiked the punch. Now you are the punch.', tags: ['Downhill race', 'Everyone for themselves', 'One big mountain'], load: () => import('./games/liquid.js') },
   { id: 'trench', title: 'TRENCH', color: '#C9A050', tagline: 'Wrong field. Wrong century. Take the hill.', tags: ['Top-down war', 'Whole squad together', '3 pushes'], load: () => import('./games/trench.js') },
+  { id: 'pixel', title: 'PIXEL', color: '#2BF5FF', tagline: 'Pixel mechs. One grid. Every kill is an upgrade.', tags: ['Mech brawl', 'Everyone for themselves', 'Win with a TITAN'], load: () => import('./games/pixel.js') },
 ];
