@@ -112,6 +112,8 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 #ae-kb h4 { margin: 0 0 4px; font: 800 12px var(--font); letter-spacing: .16em; color: var(--ember); } #ae-kb p { margin: 2px 0; white-space: pre-line; } #ae-kb kbd { margin-right: 6px; } #ae-kb .pg { background: #f1e9d2; color: #22201a; border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
 
 /* ================= BLUE LIGHTS: a police scanner ================= */
+.hud-bluelights .speed { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: repeating-linear-gradient(176deg, transparent 0 46px, #bcd6ff22 46px 48px, transparent 48px 97px, #ffffff14 97px 98px); background-size: 600px 100%; animation: blspeed .35s linear infinite; mask-image: radial-gradient(ellipse at 55% 55%, transparent 38%, #000 78%); -webkit-mask-image: radial-gradient(ellipse at 55% 55%, transparent 38%, #000 78%); }
+@keyframes blspeed { to { background-position: -600px 0; } }
 .hud-bluelights .scan { position: absolute; left: 2.4vw; top: 2.6vh; right: 2.4vw; display: flex; align-items: center; gap: 1.4vw; background: #06090Ee6; border: 3px solid #1B2B3D; border-radius: 14px; padding: 1.1vh 1.4vw; box-shadow: 0 0 0 3px #000, 0 6px 0 #0008; }
 .hud-bluelights .led { width: 1.1vw; height: 1.1vw; min-width: 10px; min-height: 10px; border-radius: 50%; background: #FF3B3B; animation: blink .5s infinite; box-shadow: 0 0 12px #FF3B3B; }
 .hud-bluelights .msg { flex: 1; font: 700 clamp(13px, 1.5vw, 24px)/1.1 var(--font); letter-spacing: .12em; color: #FFB37A; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -280,8 +282,9 @@ body:has(.hud-queso) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-sobriety .stamp { position: absolute; transform: translate(-50%, -100%) rotate(-8deg); font: 800 clamp(11px, 1.25vw, 20px)/1 var(--font); letter-spacing: .1em; padding: .3em .5em; border: 3px solid; border-radius: 6px; white-space: nowrap; opacity: 0; }
 .hud-sobriety .stamp.pass { opacity: 1; color: #57D26B; border-color: #57D26B; background: #0E1512cc; animation: pin .3s ease-out both; --tilt: -8deg; }
 .hud-sobriety .stamp.fail { opacity: 1; color: #FF3B30; border-color: #FF3B30; background: #0E1512cc; animation: pin .3s ease-out both; --tilt: 6deg; }
-.hud-sobriety .stamp.warn { opacity: 1; color: #FFD23A; border-color: transparent; font-size: clamp(9px, .9vw, 14px); }
-.hud-sobriety .exc { position: absolute; transform: translate(-50%, -260%); max-width: 12vw; text-align: center; font: 700 clamp(10px, 1vw, 16px)/1.2 var(--font); color: #0E1512; background: #fff; border-radius: 12px; padding: .4em .6em; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.hud-sobriety .stamp.warn { color: #FFD23A; border-color: transparent; font-size: clamp(10px, 1vw, 15px); text-shadow: 2px 2px 0 #000; animation: sobwarn 1.6s ease-out both; }
+@keyframes sobwarn { 0% { opacity: 0; transform: translate(-50%, -60%) rotate(-8deg) scale(1.5); } 12% { opacity: 1; transform: translate(-50%, -100%) rotate(-8deg) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -160%) rotate(-8deg); } }
+.hud-sobriety .exc { position: absolute; transform: translate(-50%, -260%); max-width: 10.5vw; text-align: center; font: 700 clamp(10px, 1vw, 16px)/1.2 var(--font); color: #0E1512; background: #fff; border-radius: 12px; padding: .4em .6em; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .hud-sobriety .exc.on { opacity: 1; }
 .hud-sobriety .ae-banner { color: #EDF3EA; }
 body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }

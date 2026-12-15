@@ -30,7 +30,7 @@ export default {
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020403); scene.fog = new THREE.Fog(0x020403, 27, 48);
     const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 80); camera.position.set(0, 26.2, 14.4); camera.lookAt(0, 0, 1.25);
-    scene.add(new THREE.HemisphereLight(0x7f95c8, 0x10160f, 1.4));
+    scene.add(new THREE.HemisphereLight(0x8a9fd4, 0x141c12, 1.65));
     const moon = new THREE.DirectionalLight(0x9db4ec, 0.9); moon.position.set(-8, 20, -6); moon.castShadow = L.sh; moon.shadow.mapSize.set(L.map, L.map);
     Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); moon.shadow.bias = -0.0008; scene.add(moon);
     // the campfire lights the camp but casts no shadow: a point light's shadow draws everything six times
@@ -71,11 +71,11 @@ export default {
       b.add(P(new THREE.SphereGeometry(0.9, 12, 9), B, [0, 1.05, 0], { s: [1, 0.85, 1.45] }), P(new THREE.SphereGeometry(0.62, 12, 9), B, [0, 1.4, 1.15]), P(new THREE.SphereGeometry(0.28, 8, 6), 0x8a6a4a, [0, 1.3, 1.65], { s: [1, 0.8, 1] }), P(new THREE.SphereGeometry(0.1, 6, 5), 0x111111, [0, 1.38, 1.9]));
       for (const s of [-1, 1]) b.add(P(new THREE.SphereGeometry(0.18, 8, 6), D, [s * 0.42, 1.92, 1.05]), P(new THREE.CylinderGeometry(0.22, 0.2, 0.75, 8), D, [s * 0.5, 0.38, 0.6]), P(new THREE.CylinderGeometry(0.22, 0.2, 0.75, 8), D, [s * 0.5, 0.38, -0.65]));
       bake(b, [], { shadows: true }); bear.g.add(b); bear.body = b;
-      const eyeM = keep(new THREE.MeshBasicMaterial({ color: 0xfff27a })); for (const s of [-1, 1]) { const e = new THREE.Mesh(keep(new THREE.SphereGeometry(0.11, 8, 6)), eyeM); e.position.set(s * 0.22, 1.58, 1.62); bear.g.add(e); }
+      const eyeM = keep(new THREE.MeshBasicMaterial({ color: 0xfff27a })); bear.eyeM = eyeM; for (const s of [-1, 1]) { const e = new THREE.Mesh(keep(new THREE.SphereGeometry(0.11, 8, 6)), eyeM); e.position.set(s * 0.22, 1.58, 1.62); bear.g.add(e); }
       bear.g.scale.setScalar(1.35); scene.add(bear.g);
     }
     // ----- the campers: a flashlight beam each (a lit patch on the ground, no real lights) -----
-    const beamM = keep(new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const beamM = keep(new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending }));
     const beamG = keep(new THREE.CircleGeometry(2.2, 18, -0.42, 0.84));
     const coonG = () => bake(Gp(P(new THREE.SphereGeometry(0.3, 10, 8), 0x8a8a8a, [0, 0.3, 0], { s: [1, 0.8, 1.4] }), P(new THREE.SphereGeometry(0.2, 10, 8), 0x9a9a9a, [0, 0.42, 0.4]), P(new THREE.BoxGeometry(0.36, 0.08, 0.1), 0x111111, [0, 0.46, 0.52]), P(new THREE.SphereGeometry(0.05, 6, 5), 0x111111, [0, 0.4, 0.6]), ...[-1, 1].map(s => P(new THREE.ConeGeometry(0.07, 0.14, 5), 0x6a6a6a, [s * 0.12, 0.62, 0.36])), ...[0, 1, 2, 3].map(i => P(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), i % 2 ? 0x222222 : 0x9a9a9a, [0, 0.4, -0.45 - i * 0.13], { r: [PI / 2 - 0.5, 0, 0] }))), [], { shadows: true });
     const ringG = keep(new THREE.RingGeometry(0.42, 0.56, 24));
@@ -86,6 +86,7 @@ export default {
       const coon = new THREE.Group(); coon.add(coonG()); const ctag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.05 }); ctag.position.y = 1; coon.add(ctag); coon.visible = false; scene.add(coon, ch.root);
       const warn = ctx.nameTag('!!', '#FF3B30', { scale: 1.3 }); warn.position.y = ch.height + 1.05; warn.visible = false; ch.root.add(warn);
       const ring = new THREE.Mesh(ringG, keep(new THREE.MeshBasicMaterial({ color: ctx.color(seat), transparent: true, opacity: 0.85, depthWrite: false }))); ring.rotation.x = -PI / 2; ring.position.y = 0.05; ch.root.add(ring);
+      ring.userData.c = new THREE.Color(ctx.color(seat));
       return { seat, ch, beam, coon, warn, ring, x: 0, z: 0, h: 0, vx: 0, vz: 0, out: false, stun: 0, cool: 0, wins: 0, first: 0, eaten: 0, shoves: 0, botA: rnd() * 6 };
     });
 
@@ -96,7 +97,8 @@ export default {
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 3; };
     const roster = () => el.roster.forEach((e, i) => { const c = Cs[i]; e.classList.toggle('out', c.out); e.querySelector('b').textContent = (c.out ? ' 🦝' : '') + (c.wins ? ' ' + '★'.repeat(c.wins) : ''); });
 
-    let T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, firstOut = null;
+    let T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, firstOut = null, shake = 0, beatT = 0;
+    const cam = { x: 0, z: 1.25, h: 26.2 }, RED = new THREE.Color(0xff2a2a), EYE = new THREE.Color(0xfff27a), RAGE = new THREE.Color(0xff3020);
     const G = { scene, camera, done: false, results: [], headline: '', Cs, bear, get phase() { return phase; }, get round() { return round; } };
 
     const humanScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'SHOVE', sub: 'the friend in front' }] });
@@ -109,7 +111,7 @@ export default {
     function eat(c) {
       c.out = true; c.eaten++; c.stun = 0; c.ch.root.visible = false; c.beam.visible = false; c.coon.visible = true; c.coon.position.set(c.x, 0, c.z); c.warn.visible = false;
       if (!firstOut) { firstOut = c; c.first++; }
-      bear.eats++; bear.roar = 1.2; bear.tgt = null; ctx.sfx(ctx.hasSound('bc-roar') ? 'bc-roar' : 'thud', 1, 0.6); ctx.tone({ type: 'sawtooth', f0: 110, f1: 55, dur: 0.7, vol: 0.18 }); ctx.vibrate(c.seat, 500);
+      bear.eats++; bear.roar = 1.2; bear.tgt = null; shake = 0.7; ctx.sfx(ctx.hasSound('bc-roar') ? 'bc-roar' : 'thud', 1, 0.6); ctx.tone({ type: 'sawtooth', f0: 110, f1: 55, dur: 0.7, vol: 0.18 }); ctx.vibrate(c.seat, 500);
       say(pickOf(SAY.eat(c.seat.name))); roster();
       ctx.screen(c.seat, { kind: 'stick', hint: 'You are a raccoon now', buttons: [{ label: 'TRIP', sub: 'run into a camper' }] }); ctx.status(c.seat, { msg: 'RACCOON' });
     }
@@ -185,7 +187,21 @@ export default {
         if (c.out) { c.coon.position.set(c.x, 0, c.z); c.coon.rotation.y = c.h; continue; }
         c.ch.root.position.set(c.x, 0, c.z); c.ch.root.rotation.y = c.h; c.ch.update(T, dt);
         c.beam.position.set(c.x + Math.sin(c.h) * 0.3, 0.04, c.z + Math.cos(c.h) * 0.3); c.beam.rotation.y = c.h - PI / 2;
+        // the bear's pick: its ring throbs red
+        const hot = c === bear.tgt && hunting; c.ring.material.color.copy(hot ? RED : c.ring.userData.c); c.ring.scale.setScalar(hot ? 1.15 + Math.abs(Math.sin(T * 7)) * 0.45 : 1);
       }
+      // the bear gets angrier (its eyes go red) as it speeds up
+      bear.eyeM.color.copy(EYE).lerp(RAGE, Math.min(1, Math.max(0, (bear.v - 3.4) / 2.6)));
+      // a heartbeat when it is right behind someone: faster the closer it gets
+      if (hunting && bear.tgt && bear.roar <= 0) { const d = Math.hypot(bear.tgt.x - bear.x, bear.tgt.z - bear.z); if (d < 4) { beatT -= dt; if (beatT <= 0) { beatT = 0.28 + d * 0.12; ctx.tone({ type: 'sine', f0: 70, f1: 42, dur: 0.12, vol: 0.16 }); if (!bear.tgt.seat.bot) ctx.vibrate(bear.tgt.seat, 35); } } }
+      // the camcorder zooms in on the action: everyone still standing, and the bear once it is in the clearing
+      let x0 = 99, x1 = -99, z0 = 99, z1 = -99, k = 0;
+      const pts = Cs.filter(c => !c.out).map(c => [c.x, c.z]); if (bear.g.visible && Math.hypot(bear.x, bear.z) < R_ARENA + 1) pts.push([bear.x, bear.z]); if (!pts.length) pts.push([0, 0]);
+      for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); k++; }
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, wantH = Math.max(15, Math.min(26.2, Math.max(((z1 - z0) / 2 + 3.2) / 0.37, ((x1 - x0) / 2 + 3.2) / (0.43 * Math.max(1.2, camera.aspect) * 0.85))));
+      const ease = Math.min(1, dt * 1.6); cam.h += (wantH - cam.h) * ease; const pull = (26.2 - cam.h) / 11.2; cam.x += (mx * pull - cam.x) * ease; cam.z += (1.25 + mz * pull - cam.z) * ease;
+      shake = Math.max(0, shake - dt * 1.6); const sx = (Math.random() - 0.5) * shake * 0.8, sz = (Math.random() - 0.5) * shake * 0.8;
+      camera.position.set(cam.x + sx, cam.h, cam.z + cam.h * 0.502 + sz); camera.lookAt(cam.x + sx, 0, cam.z + sz);
     };
     G.dispose = () => { dead = true; ctx.canvas.style.filter = ''; for (const c of Cs) c.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); };
     startRound();

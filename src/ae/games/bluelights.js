@@ -142,11 +142,11 @@ export default {
     });
 
     // ----- the scanner -----
-    hud.innerHTML = `<div class="cops"></div><div class="scan"><i class="led"></i><div class="msg"></div><div class="run"></div><div class="mph">0<small>MPH</small></div></div><div class="perps">${R.map(p => `<span style="--pc:${ctx.color(p.seat)}">${p.seat.name}<b></b></span>`).join('')}</div>`;
-    const el = { msg: hud.querySelector('.msg'), run: hud.querySelector('.run'), mph: hud.querySelector('.mph'), cops: hud.querySelector('.cops'), perps: [...hud.querySelectorAll('.perps span')] };
+    hud.innerHTML = `<div class="speed"></div><div class="cops"></div><div class="scan"><i class="led"></i><div class="msg"></div><div class="run"></div><div class="mph">0<small>MPH</small></div></div><div class="perps">${R.map(p => `<span style="--pc:${ctx.color(p.seat)}">${p.seat.name}<b></b></span>`).join('')}</div>`;
+    const el = { msg: hud.querySelector('.msg'), run: hud.querySelector('.run'), mph: hud.querySelector('.mph'), cops: hud.querySelector('.cops'), speed: hud.querySelector('.speed'), perps: [...hud.querySelectorAll('.perps span')] };
     const say = m => { el.msg.textContent = m; };
 
-    let dead = false, phase = 'intro', pt = 0, run = 0, camX = 0, v = 0, tRun = 0, nextX = 0, T = 0, chat = 0, lastKind = '', level = 0;
+    let shake = 0, dead = false, phase = 'intro', pt = 0, run = 0, camX = 0, v = 0, tRun = 0, nextX = 0, T = 0, chat = 0, lastKind = '', level = 0;
     const G = { scene, camera, done: false, results: [], headline: '', R, obs, dog, items, heli, taser, sprinkler, get level() { return level; }, get phase() { return phase; }, get run() { return run; }, get speed() { return v; }, get camX() { return camX; } };
 
     function startRun() {
@@ -177,14 +177,14 @@ export default {
       const lane = Math.floor(Math.random() * LANES); mesh.visible = true; mesh.position.set(x, 0, LANE_Z0 - lane * LANE_GAP); items.push({ kind, x, lane, mesh, used: false });
     }
     function bust(p) {
-      p.out = true; p.busts++; p.ch.st.move = 'sit'; el.perps[R.indexOf(p)].classList.add('out'); ctx.vibrate(p.seat, 300);
+      p.out = true; p.busts++; p.ch.st.move = 'sit'; shake = 0.75; el.perps[R.indexOf(p)].classList.add('out'); ctx.vibrate(p.seat, 300);
       ctx.sfx(ctx.hasSound('bl-bust') ? 'bl-bust' : 'buzz', 0.8); say(`${p.seat.name} IS IN CUSTODY`); chat = 3;
       ctx.screen(p.seat, { kind: 'one', label: { label: 'SIC \'EM', sub: 'send the dog after a friend' } }); ctx.status(p.seat, { msg: 'BUSTED' });
     }
     function knock(p, kind) {
       if (p.shield && kind !== 'water' && kind !== 'light') { p.shield = false; p.donut.visible = false; say(`${p.seat.name} BRIBED AN OFFICER WITH A DONUT`); chat = 3; ctx.tone({ type: 'triangle', f0: 700, f1: 900, dur: 0.12, vol: 0.12 }); return; }
       const K = KIND[kind] || { push: kind === 'taser' ? 8 : kind === 'water' ? 3 : 7, soft: kind === 'water' };
-      if (kind === 'taser') { p.ch.st.spin = 0; say(`${p.seat.name} GOT TASED. HE IS VERY HAPPY ABOUT IT.`); chat = 3; } p.stun = K.soft ? 0.4 : 0.5; p.push = K.push * Math.max(1, v / 9); p.ch.st.squash = 1; ctx.vibrate(p.seat, K.soft ? 40 : 90);
+      if (kind === 'taser') { p.ch.st.spin = 0; say(`${p.seat.name} GOT TASED. HE IS VERY HAPPY ABOUT IT.`); chat = 3; } p.stun = K.soft ? 0.4 : 0.5; p.push = K.push * Math.max(1, v / 9); shake = Math.max(shake, K.soft ? 0.18 : kind === 'taser' ? 0.55 : 0.38); p.ch.st.squash = 1; ctx.vibrate(p.seat, K.soft ? 40 : 90);
       ctx.sfx(K.soft ? (ctx.hasSound('bl-soft') ? 'bl-soft' : 'thud') : (ctx.hasSound('bl-hit') ? 'bl-hit' : 'thud'), 0.8, 0.9 + Math.random() * 0.3);
     }
     function endRun() {
@@ -306,7 +306,11 @@ export default {
       car.position.x = camX - 8.6 + Math.sin(T * 1.7) * 0.5; car.position.y = Math.abs(Math.sin(T * 9)) * 0.08; red.position.set(camX - 10.5, 3.4, -3); blue.position.copy(red.position);
       cops.forEach(c => { c.ch.st.rate = 8 + v * 0.5; c.ch.st.move = v > 0.5 ? 'run' : 'stomp'; c.ch.root.position.set(camX + COPS - 0.9 + Math.sin(T * 1.3 + c.ph) * 0.3, 0, c.z); c.ch.update(T + c.ph, dt); });
       sky.position.x = camX;
-      camera.position.set(camX + 0.6, 9, 13); camera.lookAt(camX + 0.6, 0.9, -1.9);
+      // faster = wider lens and streaks; hits shake the camera
+      const fov = 36 + Math.max(0, v - 8) * 0.9; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 2); camera.updateProjectionMatrix(); }
+      shake = Math.max(0, shake - dt * 1.8); const sh = shake * shake * 0.9, jx = (Math.random() - 0.5) * sh, jy = (Math.random() - 0.5) * sh;
+      camera.position.set(camX + 0.6 + jx, 9 + jy, 13); camera.lookAt(camX + 0.6 + jx * 0.5, 0.9 + jy * 0.5, -1.9);
+      const sp = Math.max(0, Math.min(0.85, (v - 10.5) / 5)); if (Math.abs((el.speed._o || 0) - sp) > 0.02) { el.speed._o = sp; el.speed.style.opacity = sp.toFixed(2); }
       moon.position.set(camX + 7, 13, 9); moon.target.position.set(camX, 0, -2);
       el.mph.firstChild.textContent = Math.round(v * 2.237);
     };
