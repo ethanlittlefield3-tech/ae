@@ -62,6 +62,7 @@ try {
   await tv.waitForTimeout(600); await tv.screenshot({ path: 'tests/out/tv-lineup.png' });
   ok('Only the captain gets START', await waitFor(phones[0], () => !!document.querySelector('.opts button[data-id="start"]')) && !(await phones[1].locator('.opts button[data-id="start"]').count()));
   ok('The line-up draws in under 150 draw calls', (await draws()) < 150, await draws());
+  const holdB = async (ph, i = 0, id = 20) => { const b = ph.locator(`.bigb[data-i="${i}"]`); await b.dispatchEvent('pointerdown', { pointerId: id, pointerType: 'touch', bubbles: true }); await ph.waitForTimeout(200); await ph.evaluate(id => dispatchEvent(new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true })), id); };
   const tapB = async (ph, i = 0, id = 20) => { const b = ph.locator(`.bigb[data-i="${i}"]`); await b.dispatchEvent('pointerdown', { pointerId: id, pointerType: 'touch', bubbles: true }); await b.dispatchEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true }); };
   // ----- the lobby playground -----
   ok('Ready players are loose on the stage (the playground)', await waitFor(tv, () => AE.pg && AE.pg.count === 7, null, 20000));
@@ -371,8 +372,8 @@ try {
     await tv$(() => AE.game.overPlate(0)); await tv.waitForTimeout(500); await tapB(phones[arm], 0, 42);
     for (let t = 0; t < 2 && !await waitFor(tv, () => AE.game.items[3].on, null, 3000); t++) { // retry: a lost tap, or it bounced off the plate
       if (!await tv$(() => !!AE.game.HANDS[0].hold)) { await tv$(() => AE.game.under(0, 3)); await tv.waitForTimeout(500); await tapB(phones[arm], 0, 47 + t); await waitFor(tv, () => !!AE.game.HANDS[0].hold, null, 3000); }
-      await tv$(() => AE.game.overPlate(0)); await tv.waitForTimeout(500); await tapB(phones[arm], 0, 46 + t * 3); }
-    ok('Let go over the plate and it goes in the sandwich', await waitFor(tv, () => AE.game.items[3].on, null, 8000), await tv$(() => { const it = AE.game.items[3], t = it.body.translation(), v = it.body.linvel(), h = AE.game.HANDS[0]; return JSON.stringify({ t, v, by: !!it.by, hold: !!h.hold, h: [h.x, h.y, h.z, h.vx, h.vz], job: AE.game.job, phase: AE.game.phase }); })); }
+      await tv$(() => AE.game.overPlate(0)); await tv.waitForTimeout(500); await holdB(phones[arm], 0, 46 + t * 3); }
+    ok('Let go over the plate and it goes in the sandwich', await waitFor(tv, () => AE.game.items[3].on, null, 8000), await tv$(() => { const it = AE.game.items[3], t = it.body.translation(), v = it.body.linvel(), h = AE.game.HANDS[0]; return JSON.stringify({ t, v, by: !!it.by, hold: !!h.hold, h: [h.x, h.y, h.z, h.vx, h.vz], job: AE.game.job, phase: AE.game.phase, drop: h.drop, role: AE.game.C.map(c => c.role.s + '/' + c.role.b).join() }); }) + ' phone: ' + await phones[arm].evaluate(() => [...document.querySelectorAll('.bigb')].map(b => b.dataset.i + ':' + b.textContent).join('|') + ' scr=' + (document.getElementById('scr')?.textContent || '').slice(0, 80))); }
   await tv$(() => AE.game.skip(true));
   ok('A finished job moves on to the dog', await waitFor(tv, () => AE.game.job === 1 && AE.game.phase === 'job', null, 10000));
   { const horn = await tv$(() => AE.game.C.findIndex(c => c.role.b === 'horn')); await tapB(phones[horn], 0, 43);
