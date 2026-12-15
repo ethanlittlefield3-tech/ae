@@ -85,6 +85,7 @@ void main() {
   vec3 lc = mix(vec3(0., .75, 1.), vec3(1., .12, .75), smoothstep(-15., 15., vP.x + sin(vP.y * .35 + time * .5) * 4.));
   lc = mix(lc, vec3(1., .12, .08), hot);
   float glow = .22 + .08 * sin(time * 2.2 + vP.x * .35 + vP.y * .2);
+  float sweep = mod(time * 9., 60.) - 22.; glow += .55 * smoothstep(2.2, 0., abs(vP.x * .8 + vP.y * .35 - sweep));
   for (int i = 0; i < 6; i++) { vec4 r = rip[i]; if (r.w <= 0.) continue; float d = length(vP - r.xy); glow += r.w * smoothstep(1.3, 0., abs(d - r.z * 15.)) * max(0., 1. - r.z / 1.1); }
   vec2 cell = abs(fract(vP + .5) - .5); float dot0 = 1. - smoothstep(0., fw + .05, max(cell.x, cell.y));
   vec3 c = base + lc * (line * glow * inA + line * .04 * (1. - inA) + dot0 * .12 * inA);
@@ -109,7 +110,7 @@ function mechParts(k, hex) {
   if (k >= 4) leg.push([0.4, 0.1, 0.2, 0, -0.84, -0.26, D]);
   const body = [[0.66, 0.2, 0.42, 0, 0.04, 0, K], [0.86, 0.56, 0.62, 0, 0.42, 0, C], [0.6, 0.3, 0.08, 0, 0.44, 0.33, D], [0.46, 0.3, 0.44, 0, 0.84, 0.04, M],
     [0.26, 0.26, 0.32, 0.56, 0.56, 0, D], [0.2, 0.2, 0.66, 0.6, 0.38, 0.22, K]];
-  const glow = [[0.4, 0.09, 0.04, 0, 0.86, 0.27, V, 1.6], [0.12, 0.12, 0.04, 0.6, 0.38, 0.56, G, 1.8]];
+  const glow = [[0.4, 0.09, 0.04, 0, 0.86, 0.27, V, 1.6], [0.12, 0.12, 0.04, 0.6, 0.38, 0.56, G, 1.8], [0.03, 0.06, 0.5, 0.44, 0.5, 0, G, 1.5], [0.03, 0.06, 0.5, -0.44, 0.5, 0, G, 1.5], [0.03, 0.3, 0.06, 0.44, 0.34, 0.2, G, 1.5], [0.03, 0.3, 0.06, -0.44, 0.34, -0.2, G, 1.5]];
   if (k === 0) body.push([0.24, 0.36, 0.42, -0.56, 0.38, 0.08, M], [0.26, 0.26, 0.32, -0.56, 0.56, 0, D]);
   if (k >= 1) { body.push([0.26, 0.26, 0.32, -0.56, 0.56, 0, D], [0.2, 0.2, 0.66, -0.6, 0.38, 0.22, K], [0.34, 0.12, 0.42, 0.58, 0.74, 0, C], [0.34, 0.12, 0.42, -0.58, 0.74, 0, C], [0.04, 0.32, 0.04, -0.16, 1.1, -0.1, Lm]); glow.push([0.12, 0.12, 0.04, -0.6, 0.38, 0.56, G, 1.8], [0.08, 0.08, 0.08, -0.16, 1.28, -0.1, G, 2]); }
   if (k >= 2) { body.push([0.62, 0.34, 0.34, 0, 0.86, -0.42, D]); for (const x of [-0.21, -0.07, 0.07, 0.21]) glow.push([0.1, 0.04, 0.1, x, 1.04, -0.42, G, 1.6]); }
@@ -165,8 +166,8 @@ export default {
     }
 
     // ----- light -----
-    world.add(new THREE.HemisphereLight(0x9aacff, 0x3a1440, 1.6));
-    const sun = new THREE.DirectionalLight(0xfff0f8, 1.8); sun.position.set(-6, 14, 9); world.add(sun);
+    world.add(new THREE.HemisphereLight(0x9aacff, 0x3a1440, 1.35));
+    const sun = new THREE.DirectionalLight(0xfff0f8, 1.6); sun.position.set(-6, 14, 9); world.add(sun);
 
     // ----- the floor: a procedural grid that ripples out from every explosion -----
     const rip = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 9, 0)); let ripI = 0;
@@ -325,7 +326,7 @@ export default {
     const beams = []; // { k: 'lance' | 'aim' | 'zap' | 'flash', ... }
 
     // ----- the game state -----
-    let T = 0, phase = 'intro', pt = TEST ? 1 : 3.4, left = TL, champ = null, finale = false, introStep = 0, hazT = TEST ? 999 : 40, pickT = TEST ? 999 : 6, sndShot = 0;
+    let firstBlood = false, T = 0, phase = 'intro', pt = TEST ? 1 : 3.4, left = TL, champ = null, finale = false, introStep = 0, hazT = TEST ? 999 : 40, pickT = TEST ? 999 : 6, sndShot = 0;
     const shots = [], picks = [], hazards = [];
     const G = { scene, camera, done: false, results: [], headline: '', M, blocks, pylons, shots, picks, hazards, MK,
       get phase() { return phase; }, get left() { return left; }, get champ() { return champ; }, get calls() { return calls; }, get px() { return [rt.width, rt.height]; } };
@@ -337,7 +338,7 @@ export default {
     const enemies = m => M.filter(o => o !== m && o.alive && o.drop <= 0);
     function nearest(m, range, cone = null, dir = 0) {
       let best = null, bd = range;
-      for (const o of enemies(m)) { const d = Math.hypot(o.x - m.x, o.z - m.z); if (d >= bd) continue; if (cone != null && angDiff(dir, Math.atan2(o.x - m.x, o.z - m.z)) > cone) continue; bd = d; best = o; }
+      for (const o of enemies(m)) { const d = Math.hypot(o.x - m.x, o.z - m.z) * (o.k === 4 && m.k < 4 ? 0.7 : 1); if (d >= bd) continue; if (cone != null && angDiff(dir, Math.atan2(o.x - m.x, o.z - m.z)) > cone) continue; bd = d; best = o; }
       return best;
     }
     const screenTwo = m => m.seat && ctx.screen(m.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim (fires by itself)' });
@@ -350,8 +351,10 @@ export default {
     function spawn(m, at) {
       const [x, z] = at || spawnSpot(m); Object.assign(m, { x, z, vx: 0, vz: 0, kx: 0, kz: 0, alive: true, hp: m.max, drop: TEST ? 0.2 : 0.6, y: 14, inv: 1.8, charge: 0, shield: 0, over: 0, gunT: 0.3, rocketT: 1.2, lanceT: 1.2, orbT: 1.2, lastBy: null });
       m.legH = m.aimH = Math.atan2(-x, -z); m.root.visible = true; screenTwo(m); status(m);
+      if (phase === 'fight' && (m.dry || 0) >= 3) { m.shield = 70; m.shieldT = 9; m.dry = 0; m.firewall = true; } // three deaths without a kill: you come back with a FIREWALL
     }
     function land(m) {
+      if (m.firewall) { m.firewall = false; floatText(m, [['FIREWALL UP', '#3AD8FF']], 1.4); snd('px-shield', 0.5); }
       m.drop = 0; m.y = 0; ripple(m.x, m.z, 0.8 + m.k * 0.15); sparks(m.x, 0.15, m.z, m.col, 14, 4, 0.12); shake = Math.max(shake, 0.12 + m.k * 0.05); snd('px-drop', 0.5, 0.8 + rnd() * 0.3);
       for (const o of enemies(m)) { const d = Math.hypot(o.x - m.x, o.z - m.z); if (d < 1.6 && d > 0.01) { o.kx += (o.x - m.x) / d * 7; o.kz += (o.z - m.z) / d * 7; } } // landing on someone shoves them
     }
@@ -360,13 +363,13 @@ export default {
       if (!m.alive || m.drop > 0 || phase === 'over') return;
       if (m.inv > 0) { sparks(x, 1, z, 0xffffff, 2, 2, 0.08); return; }
       if (m.shield > 0) { const a = Math.min(m.shield, dmg); m.shield -= a; dmg -= a; sparks(x, 1, z, 0x3ad8ff, 3, 3, 0.1); if (m.shield <= 0) { snd('px-glitch2', 0.5); sparks(m.x, 1, m.z, 0x3ad8ff, 16, 5, 0.14); } if (dmg <= 0) return; }
-      m.hp -= dmg; m.flash = 0.09; if (by && by !== m) { m.lastBy = by; m.lastT = T; }
+      m.hp -= dmg; m.flash = 0.06; if (by && by !== m) { m.lastBy = by; m.lastT = T; }
       sparks(x, 1 + rnd() * 0.5, z, m.col, 3, 4, 0.1);
       if (m.seat && (m.hitBuzz -= 1) < 0) { ctx.vibrate(m.seat, 40); m.hitBuzz = 3; }
       if (m.hp <= 0) die(m, by && by !== m ? by : null);
     }
     function die(m, by, how = '') {
-      m.alive = false; m.deaths++; m.resp = RESP; m.root.visible = false; m.charge = 0; m.shield = 0;
+      m.alive = false; m.deaths++; m.dry = (m.dry || 0) + 1; m.streak = 0; m.resp = RESP; m.root.visible = false; m.charge = 0; m.shield = 0;
       // the mech falls apart into its own pixels
       const sc = MK[m.k].sc, bits = Math.round((26 + m.k * 8) * Math.max(0.6, L.draw));
       for (let i = 0; i < bits; i++) { const a = rnd() * PI * 2, sp = 3 + rnd() * 6; bit(true, m.x + (rnd() - 0.5) * 0.6 * sc, 0.4 + rnd() * 1.4 * sc, m.z + (rnd() - 0.5) * 0.6 * sc, Math.cos(a) * sp, 4 + rnd() * 7, Math.sin(a) * sp, (0.14 + rnd() * 0.16) * sc, 1.4 + rnd() * 1.2, rnd() < 0.55 ? m.col : rnd() < 0.5 ? 0x3a4152 : 0x14161d, 18); }
@@ -375,7 +378,10 @@ export default {
       const killer = by; // (a dead killer still gets the kill: a rocket in the air)
       if (killer) {
         const wasTitan = killer.k === 4, slay = m.k === 4;
-        killer.kills += slay ? 2 : 1; if (slay) killer.titanKills++;
+        killer.kills += slay ? 2 : 1; if (slay) killer.titanKills++; killer.dry = 0;
+        killer.streak = T - (killer.lastKill ?? -9) < 3.5 ? (killer.streak || 1) + 1 : 1; killer.lastKill = T;
+        if (!firstBlood) { firstBlood = true; floatText(killer, [['FIRST BLOOD', '#FF4A3D']], 1.6); }
+        else if (killer.streak >= 2) { const w = ['', '', 'DOUBLE DELETE', 'TRIPLE DELETE', 'SYSTEM PURGE'][Math.min(4, killer.streak)]; floatText(killer, [[w + '!', '#FF4AD8']], 1.6); feed([[killer.name, killer.hex], [' ' + w, '#FF4AD8']]); snd('px-glitch2', 0.5, 1.3); glitchK = Math.max(glitchK, 0.3); }
         feed([[killer.name, killer.hex], [' ' + pickOf(VERBS) + ' ', '#8A93C8'], [m.name, m.hex]]);
         if (wasTitan && phase === 'fight') { win(killer); board(); return; }
         const k = mkFor(killer.kills);
@@ -546,6 +552,7 @@ export default {
         if (m.charge > 0) { m.charge -= dt; if (m.charge <= 0) lance(m); }
         for (const p of [...picks]) if (Math.hypot(p.x - m.x, p.z - m.z) < m.r + 0.45) takePick(m, p);
       }
+      if (m.hp < m.max * 0.3 && rnd() < dt * 14) { bit(false, m.x + (rnd() - 0.5) * 0.4, 1.4 * S.sc, m.z + (rnd() - 0.5) * 0.4, (rnd() - 0.5), 1.5 + rnd(), (rnd() - 0.5), 0.22 + rnd() * 0.15, 0.7, 0x2a2238, -1.2); if (rnd() < 0.3) sparks(m.x, 1.3 * S.sc, m.z, 0xffb020, 2, 3, 0.08); }
       // walk cycle: stride with speed, a stomp at each footfall (a TITAN shakes the screen)
       const was = Math.sin(m.stride); m.stride += v * dt * 2.6 / S.sc; const now = Math.sin(m.stride);
       if (v > 0.8 && Math.sign(was) !== Math.sign(now)) { bit(false, m.x, 0.08, m.z, 0, 0.5, 0, 0.12 * S.sc, 0.3, 0x4a4a7a, 0); if (m.k >= 3) { shake = Math.max(shake, 0.05 * (m.k - 2)); ripple(m.x, m.z, 0.25); } }
@@ -557,7 +564,7 @@ export default {
       m.upper.rotation.y = m.aimH; m.upper.rotation.x = m.charge > 0 ? -0.08 : 0; m.upper.position.y = 0.95 - Math.abs(s) * 0.03;
       const pop = m.pop > 0 ? 1 + Math.sin(m.pop / 0.5 * PI) * 0.18 : 1; m.root.scale.setScalar(S.sc * pop);
       m.root.visible = !(m.inv > 0 && m.inv < 50 && m.drop <= 0 && Math.floor(T * 16) % 3 === 0); // just spawned: flickers like a hologram
-      if (m.flash > 0) m.mat.emissive.copy(m.col).lerp(WHITE, 0.5).multiplyScalar(0.35); else if (m.over > 0) m.mat.emissive.copy(m.col).multiplyScalar(0.25 + Math.sin(T * 20) * 0.15); else m.mat.emissive.setScalar(0);
+      if (m.flash > 0) m.mat.emissive.copy(m.col).lerp(WHITE, 0.4).multiplyScalar(0.2); else if (m.over > 0) m.mat.emissive.copy(m.col).multiplyScalar(0.25 + Math.sin(T * 20) * 0.15); else m.mat.emissive.setScalar(0);
     }
 
     function startFight() { phase = 'fight'; shout('FIGHT', 'EVERY KILL IS AN UPGRADE', 1.3, '#FFD23A', true); snd('px-glitch', 0.5); glitchK = 0.6; for (const m of M) status(m); }
@@ -601,6 +608,7 @@ export default {
       // beams: lance shots, lance aim lines, glitch pillars, flashes
       for (let i = beams.length - 1; i >= 0; i--) if ((beams[i].life -= dt) <= 0) beams.splice(i, 1);
       n = 0;
+      for (const m of M) if (m.alive && m.drop > 0 && n < 40) { const k = 1 - m.y / 14; putY(beamI, n++, m.x, 6, m.z, 0.5 + k * 0.6, 12, 0.5 + k * 0.6, PI / 4, _c.copy(m.col).multiplyScalar(0.25 + k * 0.6)); }
       for (const m of M) if (m.alive && m.charge > 0 && n < 40) { const [x, y, z] = muzzle(m, 0.36, 0.98, 1.0), len = MK[3].lance.len, f = Math.floor(T * 30) % 2 ? 1 : 0.4; putY(beamI, n++, x + Math.sin(m.aimH) * len / 2, y, z + Math.cos(m.aimH) * len / 2, 0.05, 0.05, len, m.aimH, _c.copy(m.col).multiplyScalar(f * 1.5)); }
       for (const b of beams) {
         if (n >= 40) break; const k = b.life / b.max;
