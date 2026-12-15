@@ -13,4 +13,5 @@ export const CATALOG = [
   { id: 'blackfriday', title: 'BLACK FRIDAY', color: '#FFD23A', tagline: 'The doors open at midnight. Hold the store.', tags: ['Horde defence', 'Everyone together', 'Until closing'], load: () => import('./games/blackfriday.js') },
   { id: 'queso', title: 'THE FLOOR IS QUESO', color: '#FFB020', tagline: 'The basement flooded with nacho cheese. Climb.', tags: ['Climb race', 'Everyone for themselves', 'Two climbs'], load: () => import('./games/queso.js') },
   { id: 'sobriety', title: 'FIELD SOBRIETY', color: '#EDF3EA', tagline: 'Everybody out of the car. Walk the line.', tags: ['Balance', 'Everyone at once', '3 tests'], load: () => import('./games/sobriety.js') },
+  { id: 'van', title: 'GETAWAY VAN', color: '#F2B33D', tagline: 'One van. One job each. Lots of cops.', tags: ['Co-op', 'Everyone in one van', 'Three legs'], load: () => import('./games/van.js') },
 ];
