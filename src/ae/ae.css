@@ -503,7 +503,13 @@ body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
 .hud-narc .nc-alarm { position: absolute; left: 50%; top: 12vh; transform: translateX(-50%) rotate(-1deg); padding: .6em 1.2em; font: 700 clamp(13px, 1.4vw, 22px)/1.2 var(--font); color: #fff; background: #C81E1E; border: 3px solid #fff; border-radius: 8px; white-space: nowrap; letter-spacing: .06em; animation: nc-siren 1s steps(1) infinite; }
 .hud-narc .nc-alarm b { letter-spacing: .14em; margin-right: .6em; }
 .hud-narc .nc-alarm i { display: block; height: 6px; margin-top: .4em; background: #fff; border-radius: 9px; transform-origin: left; transform: scaleX(var(--k, 0)); }
-.hud-narc .nc-alarm.noise { animation: nc-cops .5s steps(1) infinite; }
+.hud-narc .nc-alarm.k-noise { animation: nc-cops .5s steps(1) infinite; }
+.hud-narc .nc-alarm.k-fire { background: #E2561B; animation: nc-fire .35s steps(1) infinite; }
+.hud-narc .nc-alarm.k-flood { background: #1E7BC8; animation: none; }
+.hud-narc .nc-alarm.k-locks { background: #4a4a55; animation: none; }
+.hud-narc .nc-alarm.k-fireworks { background: #C21E8A; animation: nc-fw .3s steps(1) infinite; }
+@keyframes nc-fire { 50% { background: #FFB23A; color: #120B1A; } }
+@keyframes nc-fw { 33% { background: #3AA8FF; } 66% { background: #57D26B; } }
 @keyframes nc-siren { 50% { background: #7a0f0f; } }
 @keyframes nc-cops { 50% { background: #1E4BC8; } }
 .hud-narc .nc-dark { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, #0000 30%, #000d 100%); }
@@ -523,6 +529,23 @@ body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
 .hud-narc .ae-banner { color: var(--nc-grape); }
 body:has(.hud-narc) #ae-kb { top: 16vh; bottom: auto; }
 .hud-narc.nc-in .nc-roster { display: none; }
+.hud-narc .nc-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 70% 35%, #fff9 0%, #FF6FB544 40%, #0000 72%); }
+.hud-narc .nc-flash.go { animation: nc-flash .5s ease-out; }
+@keyframes nc-flash { from { opacity: 1; } to { opacity: 0; } }
+.hud-narc .nc-flyer { position: absolute; left: 4vw; top: 15vh; width: min(30vw, 470px); padding: 2.2vh 1.8vw 2.4vh; transform: rotate(-4deg); background: #FFF4DE; color: #120B1A; border: 4px solid #120B1A; border-radius: 6px; box-shadow: 10px 10px 0 #000b; text-align: center; animation: nc-fly .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.hud-narc .nc-flyer small { font: 800 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .3em; color: var(--nc-grape); }
+.hud-narc .nc-flyer h1 { margin: .5vh 0; font: 800 clamp(30px, 4.2vw, 70px)/.95 var(--font); letter-spacing: .04em; color: #FF6A2B; text-shadow: 3px 3px 0 #120B1A; }
+.hud-narc .nc-flyer p { margin: .8vh 0; font: 700 clamp(12px, 1.2vw, 19px)/1.3 var(--font); }
+.hud-narc .nc-flyer em { display: inline-block; margin-top: .6vh; padding: .25em .8em; font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); font-style: normal; letter-spacing: .14em; color: #fff; background: #C81E1E; transform: rotate(3deg); border: 3px solid #120B1A; }
+@keyframes nc-fly { from { transform: translateY(40vh) rotate(18deg) scale(.6); opacity: 0; } }
+.hud-narc .nc-row { display: flex; gap: 1.4vw; align-items: stretch; }
+.hud-narc .nc-row .nc-cards { flex: 1.5; align-content: flex-start; }
+.hud-narc .nc-log { flex: 1; min-width: 0; padding: .6vw .9vw; text-align: left; background: #0b0712; border: 2px dashed #a99bbd66; border-radius: 10px; }
+.hud-narc .nc-log h3 { margin: 0 0 .6vh; font: 800 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .2em; color: var(--nc-grape); }
+.hud-narc .nc-log ol { margin: 0; padding: 0; list-style: none; }
+.hud-narc .nc-log li { font: 600 clamp(10px, 1vw, 16px)/1.4 var(--font); color: #e6dcf2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-narc .nc-log li i { display: inline-block; min-width: 3.4em; font-style: normal; color: var(--nc-gold); }
+.hud-narc .nc-log li.none { color: #a99bbd; font-style: italic; }
 /* ---------- STRUNG OUT: neon bar signs over a night city ---------- */
 .hud-strungout { --so-pink: #FF4FD8; --so-cyan: #5AD8FF; --so-ink: #FFE9FA; font-family: var(--font); }
 .hud-strungout .so-top { position: absolute; left: 2.6vw; right: 2.6vw; top: 2.6vh; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
