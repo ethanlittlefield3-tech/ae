@@ -26,4 +26,5 @@ export const CATALOG = [
   { id: 'liquid', title: 'LIQUID', color: '#5CF2E0', tagline: 'Somebody spiked the punch. Now you are the punch.', tags: ['Downhill race', 'Everyone for themselves', 'One big mountain'], load: () => import('./games/liquid.js') },
   { id: 'trench', title: 'TRENCH', color: '#C9A050', tagline: 'Wrong field. Wrong century. Take the hill.', tags: ['Top-down war', 'Whole squad together', '3 pushes'], load: () => import('./games/trench.js') },
   { id: 'pixel', title: 'PIXEL', color: '#2BF5FF', tagline: 'Pixel mechs. One grid. Every kill is an upgrade.', tags: ['Mech brawl', 'Everyone for themselves', 'Win with a TITAN'], load: () => import('./games/pixel.js') },
+  { id: 'buzzkill', title: 'BUZZKILL', color: '#B6FF3B', tagline: 'One of you is running for the bus. Everyone else is a drone full of fireworks.', tags: ['First person', 'One runner vs drones', '3 rounds'], load: () => import('./games/buzzkill.js') },
 ];
