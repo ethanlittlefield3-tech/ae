@@ -399,7 +399,8 @@ try {
     ok('GRAB drops the claw and picks up what is under it', await waitFor(tv, () => { const h = AE.game.HANDS[0].hold; return h && h.k === 'item'; }, null, 6000));
     ok('...and that phone\'s button turns into LET GO', await waitFor(phones[arm], () => /LET GO/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
     await tv$(() => AE.game.overPlate(0)); await tv.waitForTimeout(500); await tapB(phones[arm], 0, 42);
-    for (let t = 0; t < 2 && !await waitFor(tv, () => AE.game.items[3].on, null, 3000); t++) { // retry: a lost tap, or it bounced off the plate
+    for (let t = 0; t < 2 && !await waitFor(tv, () => AE.game.items[3].on, null, 5000); t++) { // retry: a lost tap, or it bounced off the plate
+      if (await waitFor(tv, () => AE.game.items[3].on, null, 1500)) break; // a late tap that landed after all
       if (!await tv$(() => !!AE.game.HANDS[0].hold)) { await tv$(() => AE.game.under(0, 3)); await tv.waitForTimeout(500); await tapB(phones[arm], 0, 47 + t); await waitFor(tv, () => !!AE.game.HANDS[0].hold, null, 3000); }
       await tv$(() => AE.game.overPlate(0)); await tv.waitForTimeout(500); await holdB(phones[arm], 0, 46 + t * 3); }
     ok('Let go over the plate and it goes in the sandwich', await waitFor(tv, () => AE.game.items[3].on, null, 8000), await tv$(() => { const it = AE.game.items[3], t = it.body.translation(), v = it.body.linvel(), h = AE.game.HANDS[0]; return JSON.stringify({ t, v, by: !!it.by, hold: !!h.hold, h: [h.x, h.y, h.z, h.vx, h.vz], job: AE.game.job, phase: AE.game.phase, drop: h.drop, on: AE.game.C[1] && AE.seats.list.map(s => (s.on ? 1 : 0) + ':' + JSON.stringify(KIT.couch.pad(s.id)?._cnt) + ':' + KIT.couch.pad(s.id)?._b + ':' + Math.round(performance.now() - (KIT.couch.pad(s.id)?.seen || 0))).join(' '), role: AE.game.C.map(c => c.role.s + '/' + c.role.b).join() }); }) + ' phone: ' + await phones[arm].evaluate(() => [...document.querySelectorAll('.bigb')].map(b => b.dataset.i + ':' + b.textContent).join('|') + ' scr=' + (document.getElementById('scr')?.textContent || '').slice(0, 80))); }
@@ -410,6 +411,9 @@ try {
   { const head = await tv$(() => AE.game.C.findIndex(c => c.role.b === 'head')); const l0 = await tv$(() => AE.game.lasers); await tapB(phones[head], 0, 44);
     if (!await waitFor(tv, l0 => AE.game.lasers > l0, l0, 3000)) await tapB(phones[head], 0, 45); // one retry on a lost tap
     ok('LASER fires the eye beams', await waitFor(tv, l0 => AE.game.lasers > l0, l0, 6000)); }
+  { const r = await tv$(() => AE.game.glitch(1, 'JAMMED')); ok('A glitch jams one pilot and the TV flashes MALFUNCTION', r === 'JAMMED' && await waitFor(tv, () => document.querySelector('.hud-robot .glitch.on') && document.querySelectorAll('.hud-robot .slot.bad').length === 1, null, 3000)); }
+  { const d0 = await tv$(() => AE.game.rep.damage); await tv$(() => AE.game.breakHyd(AE.game.hyds[0]));
+    ok('A broken hydrant goes on the damage bill', await waitFor(tv, d0 => AE.game.rep.damage > d0 && /\$[1-9]/.test(document.querySelector('.hud-robot .bill b')?.textContent || ''), d0, 3000)); }
   await tv.screenshot({ path: 'tests/out/tv-robot.png' });
   ok('BIG DUMB ROBOT draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => AE.game.skip(true));

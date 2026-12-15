@@ -10,6 +10,7 @@
 // seat runs its own part on the autopilot too.
 import * as THREE from 'three';
 import { createPhysics } from '../../kit/physics.js';
+import { mergeGeometries as mergeGeos } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake } from '../chars.js';
 
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
@@ -34,6 +35,13 @@ const JOBS = [
   { id: 'dog', name: 'PET A DOG', say: 'Slide an open claw over the good boy. Gently. HONK and he comes running.', win: 'GOOD BOY', start: [60, 9, 0], area: [46, 74, -14, 13] },
   { id: 'bus', name: 'CATCH THE BUS', say: 'Get to the stop and grab the bus with a claw. It will not wait long.', win: 'BUS CAUGHT', start: [-6, -45, 0], area: [-34, 34, -65, -38] },
 ];
+const GLITCHES = [
+  { k: 'REVERSED', say: 'stick is BACKWARDS' },
+  { k: 'JAMMED', say: 'button is JAMMED' },
+  { k: 'WOBBLY', say: 'is having a SPASM' },
+  { k: 'SLUGGISH', say: 'is running on FUMES' },
+];
+const COST = { car: 12000, hydrant: 3000, person: 25000, lamp: 4000 };
 const ROAD = -60, NEAR = -57.8, FAR = -62.2, STOP_X = 8, BUS_L = 7.2;
 const ALERTS = { crush: ['CRUNCH. Was that a car?', 'Insurance will not cover this', 'Parking ticket: paid', 'One less Prius'], slap: ['THE DOG HAS SEEN TOO MUCH', 'Unhand that dog', 'That is not petting'], miss: ['The claw is a lie', 'Nothing there, genius', 'Grabbed: air'], plate: ['On the plate!', 'Order up', 'Gourmet'], honk: ['HOOONK', 'beep beep', 'Robot rage'] };
 
@@ -110,16 +118,17 @@ export default {
     const segMesh = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; scene.add(m); return m; };
     for (const g of [rob.torso, rob.hips]) g.traverse(o => o.layers.set(1));
     const legMat = metal(0xb9c2cc), bootMat = metal(0xffc93c), armMat = metal(0xd5dbe3);
-    const LEGS = [-1, 1].map(s => ({ s, thigh: segMesh(keep(G_.cyl(0.38, 0.32, 1, 10)), legMat), shin: segMesh(keep(G_.cyl(0.33, 0.42, 1, 10)), legMat), boot: segMesh(keep(G_.box(1.1, 0.6, 1.8)), bootMat), x: 0, z: 0, lift: 0, down: true }));
+    const bootOf = () => { const g = bake(Gp(P(G_.box(1.15, 0.55, 1.9), 0xffc93c, [0, 0, 0]), P(G_.box(1.2, 0.18, 2.0), 0x2c333b, [0, -0.22, 0]), P(G_.box(1.18, 0.3, 0.5), 0x9aa3ad, [0, 0.05, -0.78]), ...[-0.4, 0, 0.4].map(x => P(G_.box(0.14, 0.32, 0.12), 0x12171f, [x, 0.12, 0.96], { r: [0, 0, 0.5] })), P(G_.cyl(0.42, 0.46, 0.25, 12), 0x6b7480, [0, 0.38, 0.15])), [], { shadows: true }); g.children.forEach(m => { m.castShadow = true; }); scene.add(g); return g; };
+    const LEGS = [-1, 1].map(s => ({ s, thigh: segMesh(keep(G_.cyl(0.38, 0.32, 1, 10)), legMat), shin: segMesh(keep(G_.cyl(0.33, 0.42, 1, 10)), legMat), knee: segMesh(keep(G_.sph(0.42, 10, 8)), metal(0x6b7480)), boot: bootOf(), x: 0, z: 0, lift: 0, down: true }));
     // two claw arms
     const HANDS = [-1, 1].map((s, i) => {
-      const upper = segMesh(keep(G_.cyl(0.2, 0.17, 1, 10)), armMat), fore = segMesh(keep(G_.cyl(0.17, 0.15, 1, 10)), armMat), sh = segMesh(keep(G_.sph(0.34)), metal(0x9aa3ad)), el = segMesh(keep(G_.sph(0.24)), metal(0x9aa3ad));
+      const piston = segMesh(keep(G_.cyl(0.07, 0.07, 1, 6)), metal(0xffc93c)), upper = segMesh(keep(G_.cyl(0.2, 0.17, 1, 10)), armMat), fore = segMesh(keep(G_.cyl(0.17, 0.15, 1, 10)), armMat), sh = segMesh(keep(G_.sph(0.34)), metal(0x9aa3ad)), el = segMesh(keep(G_.sph(0.24)), metal(0x9aa3ad));
       const claw = new THREE.Group(); scene.add(claw);
       const base = Gp(P(G_.cyl(0.45, 0.55, 0.4, 12), 0x5a636e, [0, 0.2, 0]), P(G_.cyl(0.56, 0.56, 0.12, 12), 0xffffff, [0, 0.05, 0])); claw.add(bake(base, [], { shadows: true })); claw.children[0].children.forEach(m => { m.castShadow = true; });
       const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(0.56, 0.08, 6, 20)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff }))); ring.rotation.x = PI / 2; ring.position.y = 0.05; claw.add(ring);
       const fingers = [0, 1, 2].map(j => { const f = new THREE.Group(), hinge = new THREE.Group(); f.rotation.y = j * PI * 2 / 3; hinge.position.set(0, 0, 0.42); const m = new THREE.Mesh(keep(G_.box(0.16, 0.85, 0.22)), metal(0x6b7480)); m.position.set(0, -0.42, 0); hinge.add(m); f.add(hinge); claw.add(f); m.castShadow = true; return hinge; });
       sh.layers.set(1);
-      return { s, i, u: s * 1.4, v: 2.6, x: 0, y: 2.5, z: 0, vx: 0, vz: 0, vy: 0, speed: 0, hold: null, drop: 0, grip: 0, upper, fore, sh, el, claw, ring, fingers, body: null, by: -1, pet: 0 };
+      return { s, i, u: s * 1.4, v: 2.6, x: 0, y: 2.5, z: 0, vx: 0, vz: 0, vy: 0, speed: 0, hold: null, drop: 0, grip: 0, piston, upper, fore, sh, el, claw, ring, fingers, body: null, by: -1, pet: 0 };
     });
     const v3 = new THREE.Vector3(), q4 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
     function between(m, a, b, len) { v3.subVectors(b, a); const d = v3.length(); m.position.copy(a).addScaledVector(v3, 0.5); m.scale.set(1, d, 1); m.quaternion.setFromUnitVectors(UP, v3.normalize()); return d; }
@@ -158,8 +167,8 @@ export default {
     layoutCockpit();
 
     // ================= HUD =================
-    hud.insertAdjacentHTML('beforeend', `<div class="visor"><i></i><i></i><i></i><i></i></div><div class="job"><b class="n"></b><span class="t"></span><div class="goal"></div></div><div class="clock">1:30</div><div class="arrow"><b>➜</b><span></span></div><div class="ticker"></div><div class="crew">${seatsInOrder.map(c => `<div class="slot" style="--mine:${ctx.color(c.seat)}"><i class="lamp"></i><b>${c.name}</b><span>${esc(c.seat.name)}</span></div>`).join('')}</div><div class="card"></div>`);
-    const el = { n: hud.querySelector('.job .n'), t: hud.querySelector('.job .t'), goal: hud.querySelector('.job .goal'), clock: hud.querySelector('.clock'), arrow: hud.querySelector('.arrow'), tick: hud.querySelector('.ticker'), card: hud.querySelector('.card'), slots: [...hud.querySelectorAll('.crew .slot')] };
+    hud.insertAdjacentHTML('beforeend', `<div class="visor"><i></i><i></i><i></i><i></i></div><div class="job"><b class="n"></b><span class="t"></span><div class="goal"></div></div><div class="clock">1:30</div><div class="bill">DAMAGE <b>$0</b></div><div class="glitch"></div><div class="arrow"><b>➜</b><span></span></div><div class="ticker"></div><div class="crew">${seatsInOrder.map(c => `<div class="slot" style="--mine:${ctx.color(c.seat)}"><i class="lamp"></i><b>${c.name}</b><span>${esc(c.seat.name)}</span></div>`).join('')}</div><div class="card"></div>`);
+    const el = { n: hud.querySelector('.job .n'), t: hud.querySelector('.job .t'), goal: hud.querySelector('.job .goal'), clock: hud.querySelector('.clock'), bill: hud.querySelector('.bill b'), bill0: hud.querySelector('.bill'), glitch: hud.querySelector('.glitch'), arrow: hud.querySelector('.arrow'), tick: hud.querySelector('.ticker'), card: hud.querySelector('.card'), slots: [...hud.querySelectorAll('.crew .slot')] };
     let tickT = 0; const alert = (k, txt) => { const a = ALERTS[k]; el.tick.textContent = txt || a[Math.floor(Math.random() * a.length)]; el.tick.classList.add('on'); tickT = 2.2; };
     const card = (html, cls = '') => { el.card.className = 'card on ' + cls; el.card.innerHTML = html; };
     const snd = (name, vol = 0.8, rate = 1) => ctx.sfx(ctx.hasSound(name) ? name : 'thud', vol, rate * (0.92 + Math.random() * 0.16));
@@ -226,8 +235,8 @@ export default {
     const scorch = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(keep(new THREE.CircleGeometry(0.6, 12)), scorchMat); m.rotation.x = -PI / 2; m.visible = false; scene.add(m); return m; }); let scorchI = 0, laserT = 0, laserCd = 0, lasers = 0; const hit = new THREE.Vector3();
 
     // ================= the jobs =================
-    let job = -1, phase = 'load', pt = 0, left = JOBT, T = 0; const done = [false, false, false];
-    const G = { scene, camera, done: false, results: [], headline: '', R, HANDS, LEGS, C, items, dog, bus, cars, roles, get phase() { return phase; }, get lasers() { return lasers; }, get job() { return job; }, get left() { return left; }, get ready() { return !!ph && items.length > 0; }, get laserT() { return laserT; }, jobs: done };
+    let job = -1, phase = 'load', pt = 0, left = JOBT, T = 0; const done = [false, false, false], rep = { damage: 0, cars: 0, hydrants: 0, people: 0, honks: 0, glitches: 0, pigeons: 0, fetches: 0, lasers: 0 };
+    const G = { scene, camera, done: false, results: [], headline: '', R, HANDS, LEGS, C, items, dog, bus, cars, roles, get phase() { return phase; }, get lasers() { return lasers; }, get job() { return job; }, get left() { return left; }, get ready() { return !!ph && items.length > 0; }, get laserT() { return laserT; }, jobs: done, rep };
     const onPlate = it => { if (it.by) return false; const t = it.body.translation(), v = it.body.linvel(), there = Math.hypot(t.x, t.z + 4) < 1.5 && t.y > 1.4 && t.y < 6; return there && (it.on || Math.hypot(v.x, v.y, v.z) < 1.5); }; // once it has settled, a wobble does not knock it off
     const goal = () => {
       const J = JOBS[job]?.id;
@@ -240,19 +249,28 @@ export default {
       const J = JOBS[j]; R.x = J.start[0]; R.z = J.start[1]; R.h = J.start[2]; R.w = 0; R.b = 0.15; R.hy = 0; R.hp = -0.55; R.sp = 0;
       for (const h of HANDS) { release(h, false); h.u = h.s * 1.4; h.v = 2.6; const [x, z] = handXZ(h); h.x = x; h.z = z; h.y = 2.6; }
       for (const l of LEGS) { const [rx, rz] = rt(R.h); l.x = R.x + rx * l.s * 0.9; l.z = R.z + rz * l.s * 0.9; l.lift = 0; }
-      if (J.id === 'dog') Object.assign(dog, { x: 60, z: -3, y: 0, vy: 0, st: 'wander', t: 1, pet: 0, by: null });
+      if (J.id === 'dog') { Object.assign(dog, { x: 60, z: -3, y: 0, vy: 0, st: 'wander', t: 1, pet: 0, by: null }); Object.assign(ball, { x: 64, y: 0.38, z: 4, vx: 0, vy: 0, vz: 0, by: null, thrown: false }); }
+      pig.st = 'off'; pig.next = 14 + Math.random() * 6; if (pig.it) pigDrop(); endGlitch(); glitchT = 14 + Math.random() * 8; placePeds();
       if (J.id === 'bus') Object.assign(bus, { x: -48, v: 8, st: 'drive', t: 0, held: 0, slow: 0, stun: 0, stopped: false });
     }
     function brief(j) {
       job = j; phase = 'brief'; pt = ctx.test ? 1 : 4; left = JOBT; place(j); const J = JOBS[j];
-      card(`<small>JOB ${j + 1} OF 3</small><h2>${J.name}</h2><p>${J.say}</p>`, 'brief'); el.n.textContent = `JOB ${j + 1}/3`; el.t.textContent = J.name; snd('r-servo', 0.6);
+      card(`<small>JOB ${j + 1} OF 3</small><h2>${J.name}</h2><p>${J.say}</p><i class="cd"></i>`, 'brief'); cdN = 9; el.n.textContent = `JOB ${j + 1}/3`; el.t.textContent = J.name; snd('r-servo', 0.6);
       for (const c of C) ctx.status(c.seat, { msg: `${c.name} · ${J.name}` });
+    }
+    const bootT = ctx.test ? 0.6 : 5.5;
+    function boot() {
+      job = 0; place(0); phase = 'boot'; pt = bootT; el.n.textContent = 'BOOTING'; el.t.textContent = 'BIG DUMB ROBOT';
+      const lines = seatsInOrder.map(c => `<li><span>${c.name}</span><i></i><b style="color:${ctx.color(c.seat)}">${esc(c.seat.name)}</b></li>`).join('');
+      card(`<small>BDR-OS v0.1 · COLD START</small><ul>${lines}</ul><p class="os">BRAIN: <b>NOT FOUND</b> · USING ${n} HUMAN${n === 1 ? '' : 'S'} INSTEAD</p>`, 'boot');
+      snd('r-servo', 0.8, 0.7); ctx.tone({ type: 'sine', f0: 110, f1: 440, dur: 1.4, vol: 0.06 });
+      for (const c of C) ctx.status(c.seat, { msg: `You are the ${c.name}` });
     }
     function finishJob(ok) {
       done[job] = ok; phase = 'result'; pt = ctx.test ? 1.2 : 3.2; for (const h of HANDS) release(h, false);
       card(ok ? `<h2>${JOBS[job].win}!</h2><p>Job ${job + 1} done.</p>` : `<h2>JOB FAILED</h2><p>${ctx.drinksOn ? 'Everybody drinks.' : 'Everybody loses.'}</p>`, ok ? 'win' : 'fail');
-      snd(ok ? 'r-win' : 'r-fail', 0.7); if (!ok) ctx.tone({ type: 'sawtooth', f0: 220, f1: 70, dur: 0.6, vol: 0.08 });
-      for (const c of C) ctx.vibrate(c.seat, ok ? 80 : 300);
+      snd(ok ? 'r-win' : 'r-fail', 0.7); if (ok) confetti(); if (!ok) ctx.tone({ type: 'sawtooth', f0: 220, f1: 70, dur: 0.6, vol: 0.08 });
+      for (const c of C) { ctx.vibrate(c.seat, ok ? 80 : 300); mood(c, ok ? 'cheer' : 'sulk', 3); } endGlitch();
     }
     G.skip = (ok = true) => { if (phase === 'job' || phase === 'brief') finishJob(ok); }; // tests
 
@@ -312,7 +330,7 @@ export default {
       const A = autopilot(dt), I = { ...A, hand: A.hand.map(h => ({ ...h })), head: { ...A.head }, waist: { ...A.waist }, horn: { ...A.horn } }; let active = 0;
       for (const c of C) {
         if (c.seat.bot) { if ((c.role.s === 'head' || c.role.b === 'head') && JOBS[job]?.id === 'bus' && bus.x > R.x - 10 && bus.x < R.x + 10 && Math.random() < dt * 0.5) I.laser = true; continue; }
-        const k = ctx.ctl(c.seat), mv = Math.hypot(k.x, k.y) > 0.15, pr = k.pressed(0); if (mv) { c.act += dt; c.score += dt * 0.1; active++; } if (pr || mv) c.lamp = Math.max(c.lamp, pr ? 0.35 : 0.06);
+        const k = warp(c, ctx.ctl(c.seat)), mv = Math.hypot(k.x, k.y) > 0.15, pr = k.pressed(0); if (mv) { c.act += dt; c.score += dt * 0.1; active++; } if (pr || mv) c.lamp = Math.max(c.lamp, pr ? 0.35 : 0.06);
         c.ch.st.steer = k.x; c.ch.st.move = pr ? 'cheer' : 'drive';
         const s = c.role.s, b = c.role.b;
         if (s === 'legs') { I.vl = clamp(k.y + k.x * 0.65, -1, 1); I.vr = clamp(k.y - k.x * 0.65, -1, 1); }
@@ -338,38 +356,45 @@ export default {
       return y;
     }
     function grabAt(h) { // the claw has come down: take the nearest thing under it
-      let best = null, bd = 1.15;
+      let best = null, bd = 1.3;
       for (const it of items) { if (it.by) continue; const t = it.body.translation(), d = Math.hypot(t.x - h.x, t.z - h.z); if (d < Math.max(bd, rad(it.d) * 0.8) && t.y < h.y + 0.5) { bd = d; best = { k: 'item', it }; } }
       if (dog.by == null && Math.hypot(dog.x - h.x, dog.z - h.z) < 1.25) best = { k: 'dog' };
       for (const c of cars) if (!c.by && Math.hypot(c.x - h.x, c.z - h.z) < 1.2) best = { k: 'car', c };
       if (bus.st !== 'gone' && Math.abs(h.x - bus.x) < BUS_L / 2 + 0.6 && Math.abs(h.z - bus.z) < 1.9) best = { k: 'bus' };
+      if (!ball.by && Math.hypot(ball.x - h.x, ball.z - h.z) < 1.1) best = { k: 'ball' };
+      if ((pig.st === 'in' || pig.st === 'carry') && Math.hypot(pig.x - h.x, pig.z - h.z) < 1.6 && Math.abs(pig.y - h.y) < 3) best = { k: 'pig' };
       return best;
     }
     function take(h, w) {
+      if (w.k === 'pig') { pigDrop(); credit(h.i ? 'rarm' : 'larm', 4, 'pigeons'); alert('x', 'Pigeon SNATCHED'); snd('r-grab', 0.6); return; }
       h.hold = w; snd('r-grab', 0.6); lampOn(h.i ? 'rarm' : 'larm');
       if (w.k === 'item') { const it = w.it; it.by = h; it.last = h.i; it.on = false; it.body.setBodyType(ph.RAPIER.RigidBodyType.KinematicPositionBased, true); it.col.setSensor(true); credit(h.i ? 'rarm' : 'larm', it.d.junk ? 0.5 : 2, 'grabs'); if (it.d.junk && Math.random() < 0.6) alert('x', `Grabbed: ${it.d.name.toLowerCase()}. Bold choice.`); }
       else if (w.k === 'dog') { dog.by = h; dog.st = 'held'; dog.pet = Math.max(0, dog.pet - 12); alert('slap'); ctx.tone({ type: 'square', f0: 900, f1: 1400, dur: 0.18, vol: 0.06 }); }
       else if (w.k === 'car') { w.c.by = h; w.c.v = 0; alert('x', 'Free car!'); }
       else if (w.k === 'bus') { credit(h.i ? 'rarm' : 'larm', 6, 'bus'); alert('x', 'HOLD THAT BUS'); }
+      else if (w.k === 'ball') { ball.by = h; ball.thrown = false; alert('x', 'Ball! Now THROW it (let go while moving)'); }
     }
     function release(h, toss = true) {
-      const w = h.hold; if (!w) return; h.hold = null;
+      const w = h.hold; if (!w) return; h.hold = null; h.relT = toss ? 0.45 : 0;
       if (w.k === 'item') { const it = w.it; it.by = null; it.body.setBodyType(ph.RAPIER.RigidBodyType.Dynamic, true); it.col.setSensor(false); const k = toss ? 0.5 : 0; it.body.setLinvel({ x: clamp(h.vx * k, -5, 5), y: 0, z: clamp(h.vz * k, -5, 5) }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
       else if (w.k === 'dog') { dog.by = null; dog.vy = 0; dog.st = 'drop'; }
+      else if (w.k === 'ball') { const [fx, fz] = fw(R.h + R.w); ball.by = null; ball.vx = clamp(h.vx * 1.1, -10, 10) + fx * 6; ball.vz = clamp(h.vz * 1.1, -10, 10) + fz * 6; ball.vy = 5; ball.thrown = true; ball.last = h.i; alert('x', 'FETCH!'); }
       else if (w.k === 'car') { const c = w.c; c.by = null; c.fly = true; c.vy = 1; c.vx = clamp(h.vx, -10, 10); c.vz = clamp(h.vz, -10, 10); }
       if (toss) ctx.tone({ type: 'sine', f0: 600, f1: 300, dur: 0.12, vol: 0.05 });
     }
     function stomp() {
-      R.shake = 0.6; snd('r-stomp', 0.8); lampOn('legs'); let any = false;
+      R.shake = 0.6; snd('r-stomp', 0.8); lampOn('legs'); let any = false; for (const l of LEGS) puff(l.x, 0.1, l.z, 22, DUST, 6, 2.2, 1, 4);
       for (const it of items) { if (it.by) continue; const t = it.body.translation(); if (Math.hypot(t.x - R.x, t.z - R.z) < 7) it.body.applyImpulse({ x: (Math.random() - 0.5) * 2, y: 6.5, z: (Math.random() - 0.5) * 2 }, true); }
       if (JOBS[job]?.id === 'dog' && Math.hypot(dog.x - R.x, dog.z - R.z) < 10 && dog.by == null) { scare(2.6); any = true; }
       if (JOBS[job]?.id === 'bus' && bus.st === 'drive' && Math.abs(bus.x - R.x) < 14) { bus.slow = 1.4; credit('legs', 1); }
       for (const c of cars) if (!c.by && !c.crushed && Math.hypot(c.x - R.x, c.z - R.z) < 5) crush(c);
+      for (const hy of hyds) if (hy.broke <= 0 && Math.hypot(hy.x - R.x, hy.z - R.z) < 4.5) breakHyd(hy);
+      scarePeople(R.x, R.z, 16); if ((pig.st === 'in' || pig.st === 'carry') && Math.hypot(pig.x - R.x, pig.z - R.z) < 14) { pigDrop(); credit('legs', 2, 'pigeons'); }
       if (!any) credit('legs', 0.3);
     }
-    function scare(t) { if (dog.st === 'held') return; dog.st = 'flee'; dog.t = t; dog.pet = Math.max(0, dog.pet - 8); dog.yelp = 0.6; ctx.tone({ type: 'square', f0: 1200, f1: 700, dur: 0.15, vol: 0.05 }); }
+    function scare(t) { if (dog.st === 'held') return; if (ball.by === 'dog') { ball.by = null; ball.thrown = false; ball.vx = ball.vz = 0; } dog.st = 'flee'; dog.t = t; dog.pet = Math.max(0, dog.pet - 8); dog.yelp = 0.6; ctx.tone({ type: 'square', f0: 1200, f1: 700, dur: 0.15, vol: 0.05 }); }
     function honk(pitch) {
-      honkCd = 0.9; lampOn('horn'); const f = 330 * Math.pow(2, pitch * 0.8);
+      honkCd = 0.9; lampOn('horn'); rep.honks++; scarePeople(R.x, R.z, 14); if (pig.st === 'in' || pig.st === 'carry') { if (Math.hypot(pig.x - R.x, pig.z - R.z) < 20) { pigDrop(); credit('horn', 3, 'pigeons'); } } const f = 330 * Math.pow(2, pitch * 0.8);
       ctx.tone({ type: 'square', f0: f, f1: f * 0.98, dur: 0.45, vol: 0.09 }); ctx.tone({ type: 'sawtooth', f0: f * 1.26, f1: f * 1.24, dur: 0.45, vol: 0.05 }); alert('honk'); let good = false;
       if (JOBS[job]?.id === 'dog' && dog.by == null && dog.st !== 'flee') { dog.st = 'come'; dog.t = 4; good = true; }
       if (JOBS[job]?.id === 'bus' && bus.st === 'drive' && bus.x < STOP_X + 4 && bus.x > R.x - 40) { bus.slow = 2.2; good = true; alert('x', 'The driver heard you. Slowing down.'); }
@@ -377,30 +402,178 @@ export default {
     }
     function dance() { if (R.dance > 0) return; R.dance = 1.8; lampOn('waist'); snd('r-servo', 0.7); ctx.tone({ type: 'triangle', f0: 523, f1: 784, dur: 0.25, vol: 0.06 }); let good = false; if (JOBS[job]?.id === 'dog' && dog.by == null && Math.hypot(dog.x - R.x, dog.z - R.z) < 16) { dog.st = 'watch'; dog.t = 3.5; good = true; } if (JOBS[job]?.id === 'bus' && bus.st === 'drive') bus.slow = Math.max(bus.slow, 1); credit('waist', good ? 3 : 0.5, 'moves'); }
     function laser() {
-      if (laserCd > 0) return; laserCd = 1.1; laserT = 0.3; lasers++; lampOn('head'); snd('r-laser', 0.6); ctx.tone({ type: 'sawtooth', f0: 1600, f1: 200, dur: 0.3, vol: 0.05 });
+      if (laserCd > 0) return; laserCd = 1.1; laserT = 0.3; lasers++; rep.lasers++; lampOn('head'); snd('r-laser', 0.6); ctx.tone({ type: 'sawtooth', f0: 1600, f1: 200, dur: 0.3, vol: 0.05 });
       camera.getWorldDirection(v3); const o = eye.clone(), dir = v3.clone(); let tmin = dir.y < -0.01 ? -o.y / dir.y : 60, what = 'ground';
       const sphere = (cx, cy, cz, r) => { const ox = o.x - cx, oy = o.y - cy, oz = o.z - cz, b = ox * dir.x + oy * dir.y + oz * dir.z, c = ox * ox + oy * oy + oz * oz - r * r, d = b * b - c; if (d < 0) return -1; const t = -b - Math.sqrt(d); return t > 0 ? t : -1; };
       for (const it of items) { if (it.by) continue; const p = it.body.translation(), t = sphere(p.x, p.y, p.z, rad(it.d) + 0.2); if (t > 0 && t < tmin) { tmin = t; what = it; } }
       { const t = sphere(dog.x, dog.y + 1.1, dog.z, 1.1); if (t > 0 && t < tmin) { tmin = t; what = 'dog'; } }
       if (bus.st !== 'gone') for (const dx of [-2.6, 0, 2.6]) { const t = sphere(bus.x + dx, 1.5, bus.z, 1.6); if (t > 0 && t < tmin) { tmin = t; what = 'bus'; } }
       for (const c of cars) { const t = sphere(c.x, c.y + 0.6, c.z, 1.1); if (t > 0 && t < tmin) { tmin = t; what = c; } }
+      if (pig.st !== 'off') { const t = sphere(pig.x, pig.y, pig.z, 1.1); if (t > 0 && t < tmin) { tmin = t; what = 'pig'; } }
+      for (const hy of hyds) { if (hy.broke > 0) continue; const t = sphere(hy.x, 0.5, hy.z, 0.6); if (t > 0 && t < tmin) { tmin = t; what = hy; } }
       hit.copy(o).addScaledVector(dir, Math.min(tmin, 60));
-      if (what === 'dog') { scare(2.5); alert('x', 'Do NOT laser the dog'); }
+      if (what === 'pig') { pigDrop(); credit('head', 3, 'pigeons'); alert('x', 'PIGEON ZAPPED'); }
+      else if (what && what.broke !== undefined) breakHyd(what);
+      else if (what === 'dog') { scare(2.5); alert('x', 'Do NOT laser the dog'); }
       else if (what === 'bus') { if (bus.st === 'drive') { bus.stun = 1.6; credit('head', 3, 'zaps'); alert('x', 'Tyres zapped! The bus stops.'); } }
       else if (what && what.body) { what.body.applyImpulse({ x: dir.x * 4, y: 5, z: dir.z * 4 }, true); credit('head', 0.3); }
       else if (what && what.g) crush(what);
       else if (what === 'ground' && hit.y < 0.2) { const s = scorch[scorchI++ % scorch.length]; s.position.set(hit.x, 0.03 + scorchI * 0.001, hit.z); s.visible = true; credit('head', 0.1); }
     }
-    function crush(c) { if (c.crushed) return; c.crushed = 6; c.v = 0; snd('r-crunch', 0.7); R.shake = Math.max(R.shake, 0.25); alert('crush'); credit('legs', 0.5, 'cars'); }
+    function crush(c) { if (c.crushed) return; c.crushed = 6; c.v = 0; snd('r-crunch', 0.7); R.shake = Math.max(R.shake, 0.25); alert('crush'); puff(c.x, 0.6, c.z, 18, DUST, 4, 3, 0.9, 5); credit('legs', 0.5, 'cars'); bill('car'); rep.cars++; }
+    function bill(k) { rep.damage += COST[k]; el.bill0.classList.remove('bump'); void el.bill0.offsetWidth; el.bill0.classList.add('bump'); }
+
+    // ================= town life: little people, hydrants, a pigeon, a tennis ball =================
+    const PEDS = 26, dummy = new THREE.Object3D(), SHIRTS = [0xff6a2b, 0x3aa8ff, 0x57d26b, 0xffd23a, 0xb07cff, 0xff6fb5, 0xf4f4f4, 0x2c333b];
+    const pedGeo = (() => { const parts = [[new THREE.CapsuleGeometry(0.2, 0.42, 3, 8), 0xffffff, 0.45], [new THREE.SphereGeometry(0.19, 9, 7), 0xffe0c4, 0.98]]; const gs = parts.map(([g, c, y]) => { g.translate(0, y, 0); const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }); return keep(mergeGeos(gs)); })();
+    const pedMesh = new THREE.InstancedMesh(pedGeo, keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })), PEDS); pedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(pedMesh);
+    const peds = Array.from({ length: PEDS }, (_, i) => { pedMesh.setColorAt(i, new THREE.Color(SHIRTS[i % SHIRTS.length])); return { x: 0, z: 0, face: 0, st: 'walk', t: 0, tx: 0, tz: 0, sp: 1.2, ph: Math.random() * 9, fall: 0 }; });
+    const blocked = (x, z, pad = 0.3) => BLOCK.some(b => Math.abs(x - b.x) < b.hx + pad && Math.abs(z - b.z) < b.hz + pad);
+    const lane = z => JOBS[job]?.id === 'bus' && Math.abs(z - ROAD) < 4.6;
+    function spot(A) { for (let k = 0; k < 30; k++) { const x = lerp(A[0] + 1, A[1] - 1, Math.random()), z = lerp(A[2] + 1, A[3] - 1, Math.random()); if (!blocked(x, z) && !lane(z) && Math.hypot(x - R.x, z - R.z) > 5) return [x, z]; } return [A[0] + 2, A[3] - 2]; }
+    function placePeds() {
+      const A = JOBS[job].area, J = JOBS[job].id;
+      peds.forEach((p, i) => {
+        if (J === 'dog' && i > 12) { p.st = 'gone'; return; } // the yard is private
+        const [x, z] = J === 'bus' && i < 4 ? [STOP_X - 2.5 + i * 1.1, ROAD + 6.2] : spot(A); Object.assign(p, { x, z, st: J === 'bus' && i < 4 ? 'wait' : 'walk', t: Math.random() * 3, tx: x, tz: z, fall: 0 });
+      });
+    }
+    function scarePeople(x, z, r) { for (const p of peds) if ((p.st === 'walk' || p.st === 'wait') && Math.hypot(p.x - x, p.z - z) < r) { p.st = 'flee'; p.t = 2 + Math.random(); } }
+    function stepPeds(dt) {
+      const A = JOBS[job]?.area; if (!A) return;
+      peds.forEach((p, i) => {
+        p.t -= dt; let sp = 0, tx = p.tx, tz = p.tz;
+        if (p.st === 'gone') { dummy.scale.setScalar(0); }
+        else {
+          const near = Math.hypot(p.x - R.x, p.z - R.z);
+          if (p.st === 'down') { if (p.t <= 0) { p.st = 'flee'; p.t = 2.5; } }
+          else if (p.st === 'board') { tx = bus.x + BUS_L / 2 - 1.2; tz = bus.z + 1.6; sp = 2.6; if (Math.hypot(tx - p.x, tz - p.z) < 0.5) p.st = 'gone'; if (bus.st !== 'stop') p.st = 'walk'; }
+          else {
+            if ((p.st === 'walk' || p.st === 'wait') && near < 6.5 && Math.abs(R.sp) > 0.3) { p.st = 'flee'; p.t = 2.2; if (Math.random() < 0.3) ctx.tone({ type: 'sine', f0: 1200 + Math.random() * 500, f1: 1700, dur: 0.18, vol: 0.025 }); }
+            if (p.st === 'flee') { const m = near || 1; tx = p.x + (p.x - R.x) / m * 3; tz = p.z + (p.z - R.z) / m * 3; sp = 3.6; if (p.t <= 0) { p.st = 'walk'; p.t = 0; } }
+            else if (p.st === 'wait') { sp = 0; if (bus.st === 'stop' && Math.abs(bus.x - STOP_X) < 3) p.st = 'board'; }
+            else { if (p.t <= 0 || Math.hypot(p.tx - p.x, p.tz - p.z) < 0.4) { [p.tx, p.tz] = spot(A); p.t = 3 + Math.random() * 4; } tx = p.tx; tz = p.tz; sp = 1.1; }
+            // a boot coming down next to you: you dive flat
+            for (const l of LEGS) if (l.lift < 0.05 && l.landT > 0 && Math.hypot(p.x - l.x, p.z - l.z) < 1.3) { p.st = 'down'; p.t = 2.2; p.fall = 1; rep.people++; bill('person'); alert('x', ['Somebody call a lawyer', 'He is FINE', 'Watch your feet!'][rep.people % 3]); credit('legs', 0.3); }
+          }
+          const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+          if (sp > 0 && d > 0.05) { p.face = Math.atan2(dx, dz); const nx = p.x + dx / d * sp * dt, nz = p.z + dz / d * sp * dt; if (!blocked(nx, nz, 0.1) && !(lane(nz) && p.st !== 'board')) { p.x = nx; p.z = nz; } else { p.tx = p.x - dx; p.tz = p.z - dz; } }
+          p.x = clamp(p.x, A[0], A[1]); p.z = clamp(p.z, A[2], A[3]); p.ph += dt * (sp > 2 ? 18 : 9) * (sp > 0 ? 1 : 0);
+          p.fall = p.st === 'down' ? Math.min(1, p.fall + dt * 8) : Math.max(0, p.fall - dt * 3);
+          dummy.position.set(p.x, Math.abs(Math.sin(p.ph)) * (sp > 2 ? 0.18 : 0.06), p.z); dummy.rotation.set(-p.fall * PI / 2 + (p.st === 'flee' ? 0.25 : 0), p.face, 0); dummy.scale.setScalar(0.9);
+        }
+        dummy.updateMatrix(); pedMesh.setMatrixAt(i, dummy.matrix);
+      });
+      pedMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // hydrants: boots, stomps, lasers and thrown cars break them, and they gush
+    const HYD = [[-9.5, 8.5], [9.5, -1.5], [5, 9.2], [-10.5, -8], [48.5, 14], [75, -6], [-12, ROAD + 5.4], [20, ROAD + 5.4], [-2, -44], [14, -43]];
+    const hydGeo = (() => { const parts = [[new THREE.CylinderGeometry(0.22, 0.26, 0.7, 9), 0xe8382d, 0.35], [new THREE.SphereGeometry(0.22, 9, 6), 0xe8382d, 0.72], [new THREE.CylinderGeometry(0.09, 0.09, 0.62, 6).rotateZ(PI / 2), 0xffd23a, 0.45]]; return keep(mergeGeos(parts.map(([g, c, y]) => { g.translate(0, y, 0); const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }))); })();
+    const hydMesh = new THREE.InstancedMesh(hydGeo, keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })), HYD.length); hydMesh.castShadow = true; scene.add(hydMesh);
+    const hyds = HYD.map(([x, z], i) => { dummy.position.set(x, 0, z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1.2); dummy.updateMatrix(); hydMesh.setMatrixAt(i, dummy.matrix); return { x, z, i, broke: 0 }; });
+    const SPRAY = 160, sprayPos = new Float32Array(SPRAY * 3), sprayV = new Float32Array(SPRAY * 3), sprayGeo = keep(new THREE.BufferGeometry()); sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+    const spray = new THREE.Points(sprayGeo, keep(new THREE.PointsMaterial({ color: 0xbfe8ff, size: 0.28, transparent: true, opacity: 0.85, depthWrite: false }))); spray.frustumCulled = false; scene.add(spray); let sprayI = 0;
+    for (let i = 0; i < SPRAY; i++) sprayPos[i * 3 + 1] = -50;
+    function breakHyd(hy) { if (hy.broke > 0) return; hy.broke = 9; dummy.position.set(hy.x, 0, hy.z); dummy.scale.setScalar(0.0001); dummy.updateMatrix(); hydMesh.setMatrixAt(hy.i, dummy.matrix); hydMesh.instanceMatrix.needsUpdate = true; bill('hydrant'); rep.hydrants++; snd('r-crunch', 0.5, 1.4); ctx.noise({ dur: 1.2, vol: 0.12, f: 2400 }); alert('x', ['Free car wash!', 'Hydrant: deceased', 'Water bill: yours'][rep.hydrants % 3]); credit('legs', 0.3); }
+    function stepSpray(dt) {
+      for (const hy of hyds) { if (hy.broke <= 0) continue; hy.broke -= dt; for (let k = 0; k < 4; k++) { const i = sprayI++ % SPRAY; sprayPos[i * 3] = hy.x; sprayPos[i * 3 + 1] = 0.5; sprayPos[i * 3 + 2] = hy.z; sprayV[i * 3] = (Math.random() - 0.5) * 2; sprayV[i * 3 + 1] = 8 + Math.random() * 4; sprayV[i * 3 + 2] = (Math.random() - 0.5) * 2; } }
+      for (let i = 0; i < SPRAY; i++) { if (sprayPos[i * 3 + 1] < -10) continue; sprayV[i * 3 + 1] -= 22 * dt; sprayPos[i * 3] += sprayV[i * 3] * dt; sprayPos[i * 3 + 1] += sprayV[i * 3 + 1] * dt; sprayPos[i * 3 + 2] += sprayV[i * 3 + 2] * dt; if (sprayPos[i * 3 + 1] < 0) sprayPos[i * 3 + 1] = -50; }
+      sprayGeo.attributes.position.needsUpdate = true;
+    }
+
+    // the pigeon: swoops in at the sandwich job and flies off with a bit. Laser it, honk at it or grab it.
+    const pig = { st: 'off', x: 0, y: 12, z: 0, it: null, t: 0, next: 18 };
+    {
+      const wing = s => { const w = Gp(P(G_.box(0.9, 0.06, 0.45), 0x8c95a3, [s * 0.45, 0, 0])); w.position.set(s * 0.25, 0.15, 0); return w; };
+      const wl = wing(-1), wr = wing(1), g = Gp(P(G_.sph(0.4), 0x9aa3ad, [0, 0, 0], { s: [0.9, 0.85, 1.4] }), P(G_.sph(0.24), 0x6b7c9a, [0, 0.3, 0.45]), P(G_.cone(0.07, 0.22, 6), 0xffb020, [0, 0.27, 0.72], { r: [PI / 2, 0, 0] }), P(G_.sph(0.06), 0xff8a1f, [-0.13, 0.38, 0.58]), P(G_.sph(0.06), 0xff8a1f, [0.13, 0.38, 0.58]), P(G_.box(0.3, 0.06, 0.4), 0x6b7480, [0, 0.02, -0.65]), P(G_.box(0.15, 0.12, 0.08), 0x4fbf8a, [0, 0.18, 0.32]));
+      g.add(wl, wr); pig.g = bake(g, [wl, wr], { shadows: true }); pig.wings = [wl, wr]; pig.g.scale.setScalar(1.5); pig.g.visible = false; scene.add(pig.g);
+    }
+    function pigDrop() { if (pig.it) { const it = pig.it; it.by = null; it.body.setBodyType(ph.RAPIER.RigidBodyType.Dynamic, true); it.col.setSensor(false); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); pig.it = null; alert('x', 'The pigeon dropped it!'); rep.pigeons++; } if (pig.st !== 'off') { pig.st = 'flee'; pig.t = 3; ctx.tone({ type: 'square', f0: 700, f1: 1100, dur: 0.12, vol: 0.04 }); } }
+    function stepPigeon(dt) {
+      const on = JOBS[job]?.id === 'sandwich' && phase === 'job' && ctx.opt('pigeon', ctx.test ? 0 : 1) > 0; pig.t -= dt;
+      if (pig.st === 'off') { pig.g.visible = false; if (on && (pig.next -= dt) <= 0) { const free = items.filter(it => !it.by && !it.d.junk); if (free.length) { const plated = free.filter(it => it.on); pig.it0 = (plated.length && Math.random() < 0.65 ? plated : free)[Math.floor(Math.random() * (Math.random() < 0.65 && plated.length ? plated.length : free.length))] || free[0]; const [fx, fz] = fw(R.h); pig.x = R.x + fx * 22 + (Math.random() - 0.5) * 16; pig.z = R.z + fz * 22; pig.y = 12; pig.st = 'in'; alert('x', 'INCOMING PIGEON'); ctx.tone({ type: 'triangle', f0: 500, f1: 900, dur: 0.3, vol: 0.05 }); } pig.next = 22 + Math.random() * 10; } return; }
+      pig.g.visible = true; let tx = pig.x, ty = pig.y, tz = pig.z, sp = 7;
+      if (!on && pig.st !== 'flee') pigDrop();
+      if (pig.st === 'in') { const it = pig.it0; if (!it || it.by) { pig.st = 'flee'; pig.t = 3; } else { const t = it.body.translation(); tx = t.x; tz = t.z; ty = t.y + hh(it.d) + 0.5; if (Math.hypot(tx - pig.x, tz - pig.z, ty - pig.y) < 0.7) { pig.it = it; it.by = pig; it.on = false; it.body.setBodyType(ph.RAPIER.RigidBodyType.KinematicPositionBased, true); it.col.setSensor(true); pig.st = 'carry'; pig.t = 9; alert('x', `A PIGEON TOOK THE ${it.d.name}!`); } } }
+      else if (pig.st === 'carry') { const m = Math.hypot(pig.x - R.x, pig.z - R.z) || 1; tx = pig.x + (pig.x - R.x) / m * 3; tz = pig.z + (pig.z - R.z) / m * 3; ty = Math.min(10, pig.y + 1); sp = 2.4; if (pig.t <= 0) { const it = pig.it; pig.it = null; it.by = null; it.body.setBodyType(ph.RAPIER.RigidBodyType.Dynamic, true); it.col.setSensor(false); it.body.setTranslation({ x: it.home[0], y: 2, z: it.home[1] }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); pig.st = 'off'; alert('x', 'Gone. It dropped it back where it found it.'); } }
+      else if (pig.st === 'flee') { ty = 16; tx = pig.x + 1; tz = pig.z - 3; sp = 8; if (pig.t <= 0) pig.st = 'off'; }
+      const dx = tx - pig.x, dy = ty - pig.y, dz = tz - pig.z, d = Math.hypot(dx, dy, dz);
+      if (d > 0.05) { const k = Math.min(1, sp * dt / d); pig.x += dx * k; pig.y += dy * k; pig.z += dz * k; pig.g.rotation.y = Math.atan2(dx, dz); }
+      pig.g.position.set(pig.x, pig.y, pig.z); const flap = Math.sin(T * (pig.st === 'carry' ? 26 : 18)) * 0.7; pig.wings[0].rotation.z = flap; pig.wings[1].rotation.z = -flap;
+      if (pig.it) pig.it.body.setNextKinematicTranslation({ x: pig.x, y: pig.y - 0.55 - hh(pig.it.d), z: pig.z });
+    }
+
+    // the tennis ball in the yard: throw it and he brings it back
+    const ball = { x: 64, y: 0.35, z: 4, vx: 0, vy: 0, vz: 0, by: null, thrown: false, last: -1 };
+    ball.g = new THREE.Mesh(keep(G_.sph(0.38, 12, 9)), keep(new THREE.MeshStandardMaterial({ color: 0xd8f24a, roughness: 0.8 }))); ball.g.castShadow = true; scene.add(ball.g);
+    function stepBall(dt) {
+      if (ball.by && ball.by.claw) { ball.x = ball.by.x; ball.y = ball.by.y - 0.7; ball.z = ball.by.z; }
+      else if (ball.by === 'dog') { ball.x = dog.x + Math.sin(dog.face) * 1.35; ball.y = dog.y + 1.25; ball.z = dog.z + Math.cos(dog.face) * 1.35; }
+      else { const yard = JOBS[1].area; ball.vy -= 22 * dt; ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt; if (ball.y < 0.38) { ball.y = 0.38; if (ball.vy < -2) { ball.vy *= -0.5; } else ball.vy = 0; ball.vx *= 0.9; ball.vz *= 0.9; } if (ball.x < yard[0] + 0.8 || ball.x > yard[1] - 0.8) { ball.vx *= -0.6; ball.x = clamp(ball.x, yard[0] + 0.8, yard[1] - 0.8); } if (ball.z < yard[2] + 0.8 || ball.z > yard[3] - 0.8) { ball.vz *= -0.6; ball.z = clamp(ball.z, yard[2] + 0.8, yard[3] - 0.8); } }
+      ball.g.position.set(ball.x, ball.y, ball.z); ball.g.rotation.x += (Math.abs(ball.vx) + Math.abs(ball.vz)) * dt;
+    }
+
+    // glitches: now and then one pilot's part goes haywire for a few seconds
+    let glitch = null, glitchT = 18;
+    function startGlitch(force, kind) {
+      const who = C.filter(c => !c.seat.bot); if (!force && !who.length) return; const c = force || who[Math.floor(Math.random() * who.length)], g = GLITCHES.find(x => x.k === kind) || GLITCHES[Math.floor(Math.random() * GLITCHES.length)];
+      glitch = { c, k: g.k, t: 6 }; rep.glitches++; el.glitch.innerHTML = `<b>⚠ MALFUNCTION</b>${c.name} ${g.say}`; el.glitch.classList.add('on'); el.slots[seatsInOrder.indexOf(c)].classList.add('bad');
+      ctx.status(c.seat, { msg: `GLITCH! ${c.name} ${g.say}` }); ctx.vibrate(c.seat, 400); snd('r-servo', 0.8, 0.6); ctx.tone({ type: 'sawtooth', f0: 180, f1: 90, dur: 0.5, vol: 0.06 }); R.shake = Math.max(R.shake, 0.3);
+    }
+    function endGlitch() { if (!glitch) return; el.slots[seatsInOrder.indexOf(glitch.c)].classList.remove('bad'); el.glitch.classList.remove('on'); ctx.status(glitch.c.seat, { msg: `${glitch.c.name} · back to normal` }); glitch = null; }
+    function warp(c, k) { // a glitched pilot's controls
+      if (!glitch || glitch.c !== c) return k; const g = glitch.k, w = Math.sin(T * 9) * 0.9;
+      if (g === 'REVERSED') return { x: -k.x, y: -k.y, pressed: k.pressed };
+      if (g === 'JAMMED') return { x: k.x, y: k.y, pressed: () => false };
+      if (g === 'WOBBLY') return { x: clamp(k.x + w, -1, 1), y: clamp(k.y + Math.cos(T * 7) * 0.8, -1, 1), pressed: i => k.pressed(i) || Math.random() < 0.01 };
+      return { x: k.x * 0.3, y: k.y * 0.3, pressed: k.pressed };
+    }
+    const mood = (c, m, t) => { c.mood = m; c.moodT = t; };
+
+    // ================= polish: sky, clouds, dust and confetti, where each claw will land =================
+    const sky = (() => { const g = keep(new THREE.SphereGeometry(95, 16, 10)), n = g.attributes.position.count, a = new Float32Array(n * 3), top = new THREE.Color(0x4fa6ee), hor = new THREE.Color(0x9fd8ff), c = new THREE.Color();
+      for (let i = 0; i < n; i++) { const y = g.attributes.position.getY(i) / 95; c.copy(hor).lerp(top, clamp(y * 1.6, 0, 1)); c.toArray(a, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      const m = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }))); m.renderOrder = -1; scene.add(m); return m; })();
+    const clouds = (() => { const g = Gp(); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + 0.4, r = 58 + (i % 3) * 8, y = 24 + (i % 2) * 6; for (let k = 0; k < 4; k++) g.add(P(G_.sph(2.6 + (k % 2) * 1.4, 10, 7), 0xffffff, [Math.cos(a) * r + (k - 1.5) * 3.2, y + (k % 2) * 1.3, Math.sin(a) * r])); }
+      const b = bake(g, [], { shadows: false }); b.traverse(o => { if (o.material) { o.material.fog = false; o.castShadow = o.receiveShadow = false; } }); scene.add(b); return b; })();
+    const FX_N = 240, fxPos = new Float32Array(FX_N * 3).fill(-99), fxCol = new Float32Array(FX_N * 3), fxV = new Float32Array(FX_N * 3), fxLife = new Float32Array(FX_N), fxG = new Float32Array(FX_N); let fxI = 0;
+    const fxGeo = keep(new THREE.BufferGeometry()); fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3).setUsage(THREE.DynamicDrawUsage)); fxGeo.setAttribute('color', new THREE.BufferAttribute(fxCol, 3).setUsage(THREE.DynamicDrawUsage));
+    const fxPts = new THREE.Points(fxGeo, keep(new THREE.PointsMaterial({ size: 0.42, vertexColors: true, map: keep(dotTex()), transparent: true, depthWrite: false, alphaTest: 0.1 }))); fxPts.frustumCulled = false; scene.add(fxPts);
+    const DUST = [0xd8c8a4, 0xc2b08a, 0xe8dcc0].map(c => new THREE.Color(c)), PARTY = [0xffc93c, 0xff4f8b, 0x57d26b, 0x3dbbff, 0xffffff, 0xff6a2b].map(c => new THREE.Color(c));
+    function puff(x, y, z, n, cols, spd, up, life, grav = 4) {
+      for (let k = 0; k < n; k++) { const i = fxI++ % FX_N, a = Math.random() * PI * 2, r = spd * (0.4 + Math.random() * 0.6);
+        fxPos[i * 3] = x + Math.cos(a) * 0.3; fxPos[i * 3 + 1] = y + Math.random() * 0.2; fxPos[i * 3 + 2] = z + Math.sin(a) * 0.3;
+        fxV[i * 3] = Math.cos(a) * r; fxV[i * 3 + 1] = up * (0.5 + Math.random()); fxV[i * 3 + 2] = Math.sin(a) * r; fxLife[i] = life * (0.6 + Math.random() * 0.7); fxG[i] = grav; cols[Math.floor(Math.random() * cols.length)].toArray(fxCol, i * 3); }
+      fxGeo.attributes.color.needsUpdate = true; fxLive = 2;
+    }
+    let fxLive = 0;
+    function stepFx(dt) {
+      if (fxLive <= 0) return; let any = false; const drag = Math.max(0, 1 - dt * 1.8);
+      for (let i = 0; i < FX_N; i++) { if (fxLife[i] <= 0) continue; any = true; if ((fxLife[i] -= dt) <= 0) { fxPos[i * 3 + 1] = -99; continue; }
+        fxV[i * 3 + 1] -= fxG[i] * dt; fxV[i * 3] *= drag; fxV[i * 3 + 2] *= drag; fxPos[i * 3] += fxV[i * 3] * dt; fxPos[i * 3 + 1] = Math.max(0.05, fxPos[i * 3 + 1] + fxV[i * 3 + 1] * dt); fxPos[i * 3 + 2] += fxV[i * 3 + 2] * dt; }
+      fxGeo.attributes.position.needsUpdate = true; if (!any) fxLive--;
+    }
+    function confetti() { const [fx, fz] = fw(R.h + R.w); puff(eye.x + fx * 4, eye.y - 0.6, eye.z + fz * 4, 130, PARTY, 5, 6, 2.6, 6); }
+    // where each claw comes down: a ring on the ground in its pilot's colour, big and bright when there is something to grab
+    const marks = HANDS.map(h => { const m = new THREE.Mesh(keep(new THREE.RingGeometry(0.5, 0.72, 24)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }))); m.rotation.x = -PI / 2; m.renderOrder = 2; scene.add(m); return m; });
+    function stepMarks() {
+      HANDS.forEach((h, i) => { const m = marks[i]; m.visible = phase === 'job' && !(h.hold && h.hold.k === 'bus'); if (!m.visible) return; m.material.color.copy(h.ring.material.color);
+        const can = !h.hold && h.drop <= 0 && !!grabAt(h), plate = h.hold && h.hold.k === 'item' && Math.hypot(h.x, h.z + 4) < 1.3;
+        m.position.set(h.x, (h.under ?? 0) + 0.04, h.z); m.scale.setScalar(can || plate ? 1.15 + Math.sin(T * 10) * 0.12 : 0.8); m.material.opacity = can || plate ? 0.9 : 0.35;
+        if (plate) m.material.color.set(0x57d26b); h.ring.scale.setScalar(can ? 1.2 + Math.sin(T * 10) * 0.1 : 1); });
+    }
+    let tickS = 99, cdN = 9;
 
     // ================= the frame =================
     const sh = new THREE.Vector3(), el3 = new THREE.Vector3(), hand3 = new THREE.Vector3(), hip3 = new THREE.Vector3(), knee3 = new THREE.Vector3(), foot3 = new THREE.Vector3(), pole = new THREE.Vector3(), ft = new THREE.Vector3();
     brief(0); phase = 'load';
     G.update = dt => {
       T += dt; if ((tickT -= dt) <= 0) el.tick.classList.remove('on');
-      if (phase === 'load') { if (G.ready) { brief(0); } else return; }
-      if (phase === 'brief') { if ((pt -= dt) <= 0) { phase = 'job'; el.card.className = 'card'; ctx.banner('GO!', '', 0.8); ctx.sfx('ding'); } }
-      else if (phase === 'job') { left -= dt; if (goal().ok) finishJob(true); else if (left <= 0) finishJob(false); }
+      if (phase === 'load') { if (G.ready) boot(); else return; }
+      if (phase === 'boot') { R.hp = lerp(-1.25, -0.55, clamp(1 - pt / bootT, 0, 1)); if ((pt -= dt) <= 0) brief(0); }
+      if (phase === 'brief') { const cd = Math.ceil(pt); if (cd <= 3 && cd < cdN) { cdN = cd; const e = el.card.querySelector('.cd'); if (e) { e.textContent = cd; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); } ctx.tone({ type: 'square', f0: 660, f1: 660, dur: 0.09, vol: 0.05 }); } if ((pt -= dt) <= 0) { phase = 'job'; el.card.className = 'card'; ctx.banner('GO!', '', 0.8); ctx.sfx('ding'); } }
+      else if (phase === 'job') { left -= dt; if (goal().ok) finishJob(true); else if (left <= 0) finishJob(false); if (glitch && (glitch.t -= dt) <= 0) endGlitch(); if (!glitch && ctx.opt('glitch', ctx.test ? 0 : 1) > 0 && (glitchT -= dt) <= 0) { startGlitch(); glitchT = 16 + Math.random() * 10; } }
       else if (phase === 'result') { if ((pt -= dt) <= 0) { if (job < 2) brief(job + 1); else end(); } }
       else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
       const live = phase === 'job' || phase === 'brief';
@@ -424,8 +597,8 @@ export default {
         if (stickOf('head') && Math.hypot(I.head.x, I.head.y) > 0.2) credit('head', dt * 0.25);
         // claws
         HANDS.forEach((h, i) => {
-          const c = I.hand[i]; h.u = clamp(h.u + c.x * HAND_V * dt, -UMAX, UMAX); h.v = clamp(h.v + c.y * HAND_V * dt, VMIN, VMAX);
-          if (c.p && h.drop <= 0) { if (h.hold) release(h); else { h.drop = 0.34; snd('r-servo', 0.25, 1.4); } }
+          const c = I.hand[i], e = Math.min(1, dt * 11); h.du = lerp(h.du || 0, c.x, e); h.dv = lerp(h.dv || 0, c.y, e); h.u = clamp(h.u + h.du * HAND_V * dt, -UMAX, UMAX); h.v = clamp(h.v + h.dv * HAND_V * dt, VMIN, VMAX);
+          h.relT = (h.relT || 0) - dt; if (c.p && h.drop <= 0 && h.relT <= 0) { if (h.hold) release(h); else { h.drop = 0.34; snd('r-servo', 0.25, 1.4); } }
         });
         if (HANDS[0].u > HANDS[1].u - 0.9) { const m = (HANDS[0].u + HANDS[1].u) / 2; HANDS[0].u = m - 0.45; HANDS[1].u = m + 0.45; }
       } else { R.sp = lerp(R.sp, 0, Math.min(1, dt * 5)); R.turn = 0; }
@@ -438,11 +611,11 @@ export default {
         const s = k ? -1 : 1, lift = moving ? Math.max(0, Math.sin(R.ph + (k ? PI : 0))) * 0.75 : Math.max(0, l.lift - dt * 4), [fx, fz] = fw(R.h), [rx, rz] = rt(R.h);
         const fo = moving ? Math.cos(R.ph + (k ? PI : 0)) * 0.9 * Math.sign(R.sp || 1) : 0, tx = R.x + rx * l.s * 0.9 + fx * fo, tz = R.z + rz * l.s * 0.9 + fz * fo;
         if (lift > 0.05 || !moving) { l.x = lerp(l.x, tx, Math.min(1, dt * 12)); l.z = lerp(l.z, tz, Math.min(1, dt * 12)); }
-        if (l.lift > 0.15 && lift <= 0.05) { snd('r-step', 0.35, 0.8 + k * 0.1); R.shake = Math.max(R.shake, 0.12); for (const c of cars) if (!c.by && !c.crushed && Math.hypot(c.x - l.x, c.z - l.z) < 1.6) crush(c); }
+        l.landT = (l.landT || 0) - dt; if (l.lift > 0.15 && lift <= 0.05) { l.landT = 0.15; for (const hy of hyds) if (hy.broke <= 0 && Math.hypot(hy.x - l.x, hy.z - l.z) < 1.3) breakHyd(hy); snd('r-step', 0.35, 0.8 + k * 0.1); R.shake = Math.max(R.shake, 0.12); puff(l.x, 0.1, l.z, 7, DUST, 2.2, 1.2, 0.7, 3); for (const c of cars) if (!c.by && !c.crushed && Math.hypot(c.x - l.x, c.z - l.z) < 1.6) crush(c); }
         l.lift = lift;
         hip3.set(R.x + rx * l.s * 0.8, WAIST + R.bob - 0.2, R.z + rz * l.s * 0.8); foot3.set(l.x, 0.3 + lift, l.z);
         pole.set(fx, 0.2, fz); ik(hip3, ft.set(l.x, 0.6 + lift, l.z), 1.25, 1.25, pole, knee3);
-        between(l.thigh, hip3, knee3); between(l.shin, knee3, ft); l.boot.position.copy(foot3); l.boot.rotation.set(0, R.h, 0);
+        between(l.thigh, hip3, knee3); between(l.shin, knee3, ft); l.knee.position.copy(knee3); l.boot.position.copy(foot3); l.boot.rotation.set(lift * -0.35, R.h, 0);
         if (l.body) l.body.setNextKinematicTranslation({ x: l.x, y: 0.3 + lift, z: l.z });
       });
       // torso, hips, head (the camera)
@@ -456,7 +629,7 @@ export default {
       // the claws: float over whatever is under them, drop to grab
       HANDS.forEach((h, i) => {
         const [x, z] = handXZ(h); if (R.dance > 0) h.u += Math.sin(T * 12 + i * PI) * dt * 3;
-        const skip = h.hold && h.hold.k === 'item' ? h.hold.it : h.hold && h.hold.k === 'car' ? h.hold.c : null, under = surface(x, z, skip);
+        const skip = h.hold && h.hold.k === 'item' ? h.hold.it : h.hold && h.hold.k === 'car' ? h.hold.c : null, under = surface(x, z, skip); h.under = under;
         let ty = under + (h.hold ? (h.hold.k === 'item' ? hh(h.hold.it.d) * 2 + 0.75 : h.hold.k === 'dog' ? 2.3 : h.hold.k === 'car' ? 1.6 : 0.2) : 0.85);
         if (h.drop > 0) { const k = 1 - h.drop / 0.34; ty = k < 0.55 ? lerp(h.y, under + 0.25, k / 0.55) : ty; h.drop -= dt; if (k >= 0.5 && !h.grabbed) { h.grabbed = true; const w = grabAt(h); if (w) take(h, w); else { alert('miss'); ctx.tone({ type: 'triangle', f0: 200, f1: 120, dur: 0.1, vol: 0.05 }); } } if (h.drop <= 0) h.grabbed = false; }
         if (h.hold && h.hold.k === 'bus') { ty = 2.9; if (bus.st === 'gone' || Math.abs(x - bus.x) > BUS_L / 2 + 1 || Math.abs(z - bus.z) > 2.2) { release(h, false); alert('x', 'Lost the bus!'); } }
@@ -467,7 +640,7 @@ export default {
         // arm pose
         shoulder(h.s, sh); hand3.set(h.x, h.y + 0.45, h.z); const a = R.h + R.w, [rx, rz] = rt(a);
         pole.set(rx * h.s, 0.9, rz * h.s); ik(sh, hand3, 2.6, 2.6, pole, el3);
-        h.sh.position.copy(sh); h.el.position.copy(el3); between(h.upper, sh, el3); between(h.fore, el3, hand3);
+        h.sh.position.copy(sh); h.el.position.copy(el3); between(h.upper, sh, el3); between(h.fore, el3, hand3); { const [rx2, rz2] = rt(R.h + R.w); ft.set(sh.x + rx2 * h.s * 0.28, sh.y - 0.25, sh.z + rz2 * h.s * 0.28); hip3.lerpVectors(el3, hand3, 0.45); hip3.y += 0.2; between(h.piston, ft, hip3); }
         h.claw.position.set(h.x, h.y, h.z); h.claw.rotation.y = a;
         const shut = h.hold ? 1 : h.drop > 0 ? clamp((0.34 - h.drop) / 0.17, 0, 1) : 0; h.grip = lerp(h.grip, shut, Math.min(1, dt * 14));
         for (const f of h.fingers) f.rotation.x = -0.55 + h.grip * 0.8;
@@ -479,15 +652,17 @@ export default {
       if (ph) ph.step(dt);
       for (const it of items) {
         const was = it.on; it.on = onPlate(it);
-        if (it.on && !was && JOBS[job]?.id === 'sandwich' && phase === 'job') { snd('r-plop', 0.6); if (!it.said) { it.said = true; alert('plate'); if (it.last >= 0) credit(it.last ? 'rarm' : 'larm', 4, 'on the plate'); } }
+        if (it.on && !was && JOBS[job]?.id === 'sandwich' && phase === 'job') { snd('r-plop', 0.6); { const t = it.body.translation(); puff(t.x, t.y + 0.3, t.z, 14, PARTY, 2.5, 3.5, 0.8, 6); } if (!it.said) { it.said = true; alert('plate'); if (it.last >= 0) credit(it.last ? 'rarm' : 'larm', 4, 'on the plate'); } }
         const t = it.body.translation(); if (t.y < -3 || Math.abs(t.x) > 40 || t.z > 30 || t.z < -40) { it.body.setTranslation({ x: it.home[0], y: 2, z: it.home[1] }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
       }
-      stepDog(dt); stepBus(dt); stepCars(dt);
+      stepDog(dt); stepBus(dt); stepCars(dt); stepPeds(dt); stepSpray(dt); stepPigeon(dt); stepBall(dt); stepFx(dt); stepMarks();
+      sky.position.copy(camera.position); clouds.position.set(R.x * 0.85 + Math.sin(T * 0.02) * 8, 0, R.z * 0.85); clouds.rotation.y = T * 0.004;
+      { const alarm = phase === 'job' && left < 15; hud.classList.toggle('alarm', alarm); const s = Math.ceil(left); if (alarm && s < tickS && s <= 10) ctx.tone({ type: 'square', f0: s <= 3 ? 1500 : 1100, f1: s <= 3 ? 1500 : 1100, dur: 0.06, vol: s <= 3 ? 0.07 : 0.04 }); tickS = phase === 'job' ? s : 99; }
       // eye beams
       if ((laserT -= dt) > 0) beams.forEach((m, i) => { const [rx, rz] = rt(R.h + R.w + R.hy); ft.set(eye.x + rx * (i ? 0.35 : -0.35), eye.y - 0.3, eye.z + rz * (i ? 0.35 : -0.35)); between(m, ft, hit); m.visible = true; m.scale.x = m.scale.z = 1 + laserT * 3; });
       else beams.forEach(m => { m.visible = false; });
       sun.position.set(R.x - 10, 26, R.z + 14); sun.target.position.set(R.x, 0, R.z - 5);
-      for (const c of C) { c.ch.update(T, dt); c.lamp = Math.max(0, c.lamp - dt); }
+      for (const c of C) { if ((c.moodT = (c.moodT || 0) - dt) > 0) c.ch.st.move = c.mood; else if (glitch && glitch.c === c) c.ch.st.move = 'panic'; else if (phase === 'job' && left < 8 && c.ch.st.move !== 'cheer') c.ch.st.move = 'panic'; else if (!live) c.ch.st.move = 'drive'; c.ch.update(T, dt); c.lamp = Math.max(0, c.lamp - dt); }
       hudFrame(dt);
     };
 
@@ -499,7 +674,10 @@ export default {
       else if (st === 'drop') { dog.vy -= 22 * dt; dog.y += dog.vy * dt; if (dog.y <= 0) { dog.y = 0; scare(2.5); } }
       else {
         dog.y = 0;
-        if (st === 'flee') { const m = near || 1; tx = dog.x + (dog.x - R.x) / m * 3; tz = dog.z + (dog.z - R.z) / m * 3; sp = 6; if (dog.t <= 0) dog.st = 'wander'; }
+        if (ball.thrown && !ball.by && ball.y < 0.8 && (st === 'wander' || st === 'sit' || st === 'watch' || st === 'come')) { dog.st = 'fetch'; ctx.tone({ type: 'square', f0: 900, f1: 1200, dur: 0.08, vol: 0.04 }); }
+        if (dog.st === 'fetch') { tx = ball.x; tz = ball.z; sp = 7; if (!ball.thrown || ball.by) dog.st = 'wander'; else if (Math.hypot(ball.x - dog.x, ball.z - dog.z) < 1.4) { ball.by = 'dog'; dog.st = 'bring'; } }
+        else if (dog.st === 'bring') { const [fx, fz] = fw(R.h); tx = R.x + fx * 3.6; tz = R.z + fz * 3.6; sp = 5.5; if (Math.hypot(tx - dog.x, tz - dog.z) < 1) { ball.by = null; ball.thrown = false; ball.vx = ball.vz = 0; ball.vy = 1; dog.st = 'sit'; dog.t = 2.5; if (isJob && phase === 'job') { dog.pet = Math.min(100, dog.pet + 20); rep.fetches++; credit(ball.last ? 'rarm' : 'larm', 4, 'fetches'); alert('x', 'HE BROUGHT IT BACK! +20'); } } }
+        else if (st === 'flee') { const m = near || 1; tx = dog.x + (dog.x - R.x) / m * 3; tz = dog.z + (dog.z - R.z) / m * 3; sp = 6; if (dog.t <= 0) dog.st = 'wander'; }
         else if (st === 'come') { const [fx, fz] = fw(R.h); tx = R.x + fx * 3.4; tz = R.z + fz * 3.4; sp = 6.5; if (Math.hypot(tx - dog.x, tz - dog.z) < 0.8 || dog.t <= 0) { dog.st = 'sit'; dog.t = 2.5; } }
         else if (st === 'watch' || st === 'sit') { tx = R.x; tz = R.z; sp = 0; if (dog.t <= 0) dog.st = 'wander'; }
         else { if (dog.t <= 0 || Math.hypot(dog.tx - dog.x, dog.tz - dog.z) < 0.6) { dog.tx = lerp(yard[0] + 2, yard[1] - 2, Math.random()); dog.tz = lerp(yard[2] + 2, yard[3] - 2, Math.random()); dog.t = 2 + Math.random() * 3; dog.zoom = Math.random() < 0.25; } tx = dog.tx; tz = dog.tz; sp = dog.zoom ? 5.5 : 2.2; }
@@ -519,7 +697,7 @@ export default {
         if (r > 0 && (dog.st === 'wander' || dog.st === 'come')) { dog.st = 'sit'; dog.t = 1.2; } else if (r > 0 && dog.st === 'sit') dog.t = Math.max(dog.t, 0.8);
       }
       if (isJob && phase === 'job' && dog.petting <= 0) dog.pet = Math.max(0, dog.pet - dt * 1.2);
-      const sit = dog.st === 'sit' || dog.st === 'watch', wag = dog.petting > 0 ? 26 : sit ? 12 : 7;
+      const sit = dog.st === 'sit' || dog.st === 'watch', wag = dog.petting > 0 || dog.st === 'fetch' || dog.st === 'bring' ? 26 : sit ? 12 : 7;
       dog.g.position.set(dog.x, dog.y + (dog.sp > 0 ? Math.abs(Math.sin(T * (dog.sp > 4 ? 16 : 9))) * 0.18 : 0), dog.z); dog.g.rotation.set(sit ? -0.28 : 0, dog.face, dog.st === 'held' ? Math.sin(T * 18) * 0.4 : 0);
       dog.tail.rotation.z = Math.sin(T * wag) * 0.7; dog.heart.visible = dog.petting > 0 || dog.st === 'watch'; dog.heart.position.set(dog.x, dog.y + 2.6 + Math.sin(T * 5) * 0.15, dog.z);
     }
@@ -554,14 +732,15 @@ export default {
     let lastGoal = '';
     function hudFrame() {
       const s = Math.max(0, Math.ceil(phase === 'job' ? left : JOBT)); el.clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; el.clock.classList.toggle('late', phase === 'job' && left < 15);
-      const J = JOBS[job]?.id; let g = '';
+      const $ = '$' + rep.damage.toLocaleString('en-US'); if (el.bill.textContent !== $) el.bill.textContent = $;
+      const J = phase === 'boot' ? '' : JOBS[job]?.id; let g = '';
       if (J === 'sandwich') { const q = goal(); g = `<span class="${q.br >= 2 ? 'ok' : ''}">BREAD ${Math.min(2, q.br)}/2</span><span class="${q.fill >= 3 ? 'ok' : ''}">FILLING ${Math.min(3, q.fill)}/3</span>${q.on.filter(it => it.d.junk).map(it => `<em>+ ${it.d.name}</em>`).join('')}`; }
-      else if (J === 'dog') g = `<span class="bar"><i style="transform:scaleX(${(dog.pet / 100).toFixed(3)})"></i></span><span>${dog.st === 'held' ? 'PUT HIM DOWN' : dog.petting > 0 ? 'GOOD BOY' : 'PETS'} ${Math.floor(dog.pet)}%</span>`;
+      else if (J === 'dog') g = `${ball.thrown || ball.by === 'dog' ? '<em>FETCH!</em>' : ''}<span class="bar"><i style="transform:scaleX(${(dog.pet / 100).toFixed(3)})"></i></span><span>${dog.st === 'held' ? 'PUT HIM DOWN' : dog.petting > 0 ? 'GOOD BOY' : 'PETS'} ${Math.floor(dog.pet)}%</span>`;
       else if (J === 'bus') g = bus.held > 0 ? `<span class="ok">HOLDING THE BUS</span>` : bus.st === 'gone' ? `<span>NEXT BUS ${Math.ceil(bus.t + 10)}s</span>` : bus.st === 'stop' ? `<span class="ok">BUS AT THE STOP!</span>` : `<span>BUS COMING</span>`;
       if (g !== lastGoal) { el.goal.innerHTML = g; lastGoal = g; }
       // the arrow to whatever the job is about, when it is off screen
       let fx = null, fz = 0, fy = 1, lab = '';
-      if (J === 'sandwich') { fx = 0; fz = -4; fy = 1.5; lab = 'PLATE'; } else if (J === 'dog') { fx = dog.x; fz = dog.z; fy = 1; lab = 'DOG'; } else if (J === 'bus') { fx = bus.st === 'gone' ? STOP_X : bus.x; fz = bus.st === 'gone' ? ROAD + 5 : bus.z; fy = 1.5; lab = bus.st === 'gone' ? 'STOP' : 'BUS'; }
+      if (J === 'sandwich') { if (pig.st === 'carry') { fx = pig.x; fz = pig.z; fy = pig.y; lab = 'PIGEON!'; } else { fx = 0; fz = -4; fy = 1.5; lab = 'PLATE'; } } else if (J === 'dog') { fx = dog.x; fz = dog.z; fy = 1; lab = 'DOG'; } else if (J === 'bus') { fx = bus.st === 'gone' ? STOP_X : bus.x; fz = bus.st === 'gone' ? ROAD + 5 : bus.z; fy = 1.5; lab = bus.st === 'gone' ? 'STOP' : 'BUS'; }
       if (fx != null && (phase === 'job' || phase === 'brief')) {
         v3.set(fx, fy, fz).project(camera); const behind = v3.z > 1, off = behind || Math.abs(v3.x) > 0.92 || v3.y > 0.9 || v3.y < -0.55;
         el.arrow.classList.toggle('on', off);
@@ -570,11 +749,13 @@ export default {
       seatsInOrder.forEach((c, i) => el.slots[i].classList.toggle('on', c.lamp > 0));
     }
     function end() {
-      phase = 'over'; pt = ctx.test ? 1.2 : 4; const fails = done.filter(x => !x).length, all = fails === 0;
+      phase = 'over'; pt = ctx.test ? 1.2 : 7; endGlitch(); const fails = done.filter(x => !x).length, all = fails === 0;
       const low = Math.min(...C.map(c => c.score)), weak = all && n > 1 ? C.find(c => c.score === low) : null;
-      card(all ? `<h2>ALL THREE JOBS DONE</h2><p>${weak ? `Weakest part: <b>${esc(weak.seat.name)}</b> (${weak.name})` : 'What a machine.'}</p>` : `<h2>${3 - fails} OF 3 JOBS</h2><p>${fails} failed job${fails === 1 ? '' : 's'}. ${ctx.drinksOn ? 'Everybody drinks ' + fails + '.' : ''}</p>`, all ? 'win' : 'fail');
+      const best = C.reduce((a, c) => c.score > a.score ? c : a, C[0]), stat = (k, v) => `<li><span>${k}</span><b>${v}</b></li>`;
+      card(`<small>ROBOT REPORT</small><h2>${all ? 'ALL THREE JOBS DONE' : `${3 - fails} OF 3 JOBS`}</h2><ul class="rep">${JOBS.map((J, i) => stat(J.name, done[i] ? '✔' : '✘')).join('')}${stat('DAMAGE', '$' + rep.damage.toLocaleString('en-US'))}${stat('CARS CRUSHED', rep.cars)}${stat('PEOPLE FLATTENED', rep.people)}${stat('HYDRANTS', rep.hydrants)}${stat('GLITCHES', rep.glitches)}</ul><p>MVP: <b>${esc(best.seat.name)}</b> (${best.name})${weak ? ` · Dead weight: <b>${esc(weak.seat.name)}</b> (${weak.name})` : ''}${!all && ctx.drinksOn ? ` · Everybody drinks ${fails}.` : ''}</p>`, all ? 'win report' : 'fail report');
+      for (const c of C) mood(c, all && c !== weak ? 'cheer' : 'sulk', 9);
       G.results = C.map(c => { const top = Object.entries(c.stat).sort((a, b) => b[1] - a[1])[0]; return { id: c.seat.uid, take: fails + (c === weak ? 2 : 0), give: 0, win: all && c !== weak, note: `${c.name}${top ? ' · ' + top[1] + ' ' + top[0] : ''}` }; });
-      G.headline = all ? (weak ? `Three jobs done. ${weak.seat.name} was dead weight.` : 'Three jobs done. What a machine.') : fails === 3 ? 'Not one job. Big. Dumb. Robot.' : `${3 - fails} of 3 jobs. Close enough for a robot.`;
+      G.headline = (rep.damage >= 100000 ? `$${Math.round(rep.damage / 1000)}k of damage. ` : '') + (all ? (weak ? `Three jobs done. ${weak.seat.name} was dead weight.` : 'Three jobs done. What a machine.') : fails === 3 ? 'Not one job. Big. Dumb. Robot.' : `${3 - fails} of 3 jobs. Close enough for a robot.`);
       for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: all ? (c === weak ? 'You were the weak link' : 'Jobs done') : 'Robot broken', body: `You were the ${c.name}.` });
     }
     G.resize = () => layoutCockpit();
@@ -588,12 +769,20 @@ export default {
     G.under = (hi, ii) => { const h = HANDS[hi], it = items[ii]; it.body.setTranslation({ x: h.x, y: 0.5, z: h.z }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); };
     G.overPlate = hi => { const h = HANDS[hi], [x, z] = handXZ(h); R.x += 0 - x; R.z += -4 - z; for (const o of HANDS) { [o.x, o.z] = handXZ(o); } };
     G.auto = () => autopilot(0);
+    G.glitch = (c = 0, kind = 'REVERSED') => { endGlitch(); startGlitch(C[c], kind); return glitch && glitch.k; };
+    G.pigeon = () => { pig.next = 0; const o = ctx.opt; ctx.opt = (k, d) => k === 'pigeon' ? 1 : o(k, d); };
+    Object.assign(G, { peds, hyds, pig, ball, breakHyd }); Object.defineProperty(G, "glitchOn", { get: () => glitch });
     G.handOf = q => HANDS[q === 'rarm' ? 1 : 0];
     return G;
   },
 };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function dotTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 2, 16, 16, 15);
+  g.addColorStop(0, '#fff'); g.addColorStop(0.6, '#fffd'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function heartTex() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#ff4f8b'; x.strokeStyle = '#0E1512'; x.lineWidth = 5;
   x.beginPath(); x.moveTo(32, 54); x.bezierCurveTo(4, 34, 8, 8, 32, 20); x.bezierCurveTo(56, 8, 60, 34, 32, 54); x.fill(); x.stroke();

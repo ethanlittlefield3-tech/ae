@@ -369,6 +369,34 @@ body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 .hud-robot .card p { margin: 0; font: 600 clamp(13px, 1.5vw, 24px)/1.3 var(--font); color: #edf3ea; } .hud-robot .card p b { color: #ffc93c; }
 .hud-robot .card.win { border-color: #57d26b; } .hud-robot .card.win h2 { color: #57d26b; } .hud-robot .card.fail { border-color: #ff4a3d; } .hud-robot .card.fail h2 { color: #ff4a3d; }
 .hud-robot .ae-banner { color: #ffc93c; }
+.hud-robot .bill { position: absolute; right: 4.2vw; top: 12.4vh; font: 800 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .2em; color: #12171f; background: #fff3c4; border: 3px solid #12171f; border-radius: 8px; padding: .35em .6em; transform: rotate(2deg); box-shadow: 4px 4px 0 #05080699; text-align: right; }
+.hud-robot .bill b { display: block; margin-top: .2em; font: 800 clamp(16px, 1.9vw, 30px)/1 'Courier New', monospace; letter-spacing: 0; color: #b4231a; }
+.hud-robot .bill.bump { animation: rb-bump .35s ease-out; }
+@keyframes rb-bump { 0% { transform: rotate(2deg) scale(1.35); } 100% { transform: rotate(2deg) scale(1); } }
+.hud-robot .glitch { position: absolute; left: 50%; top: 30vh; transform: translateX(-50%) scale(.6); opacity: 0; transition: opacity .15s, transform .15s; text-align: center; font: 800 clamp(14px, 1.7vw, 28px)/1.2 var(--font); letter-spacing: .06em; color: #fff; background: repeating-linear-gradient(-45deg, #b4231a 0 14px, #12171f 14px 28px); border: 4px solid #ffc93c; border-radius: 12px; padding: .45em 1em; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
+.hud-robot .glitch b { display: block; color: #ffc93c; letter-spacing: .3em; font-size: .7em; }
+.hud-robot .glitch.on { opacity: 1; transform: translateX(-50%) scale(1); animation: rb-jit .18s steps(2) infinite; }
+@keyframes rb-jit { 0% { margin-left: -4px; } 50% { margin-left: 4px; } }
+.hud-robot .slot.bad b { color: #ff4a3d; animation: blink .3s steps(1) infinite; }
+.hud-robot .card.boot { border-color: #7dffb0; background: #0b1410; text-align: left; font-family: 'Courier New', monospace; min-width: 34vw; }
+.hud-robot .card.boot small { color: #7dffb0; letter-spacing: .18em; }
+.hud-robot .card ul { list-style: none; margin: 1.2vh 0; padding: 0; }
+.hud-robot .card.boot li { display: flex; align-items: baseline; gap: .6em; font: 700 clamp(12px, 1.35vw, 22px)/1.45 'Courier New', monospace; color: #7dffb0; opacity: 0; animation: rb-line .01s linear forwards; }
+.hud-robot .card.boot li i { flex: 1; border-bottom: 2px dotted #7dffb066; }
+.hud-robot .card.boot li b { font-family: var(--font); }
+.hud-robot .card.boot li:nth-child(1) { animation-delay: .3s; } .hud-robot .card.boot li:nth-child(2) { animation-delay: .7s; } .hud-robot .card.boot li:nth-child(3) { animation-delay: 1.1s; } .hud-robot .card.boot li:nth-child(4) { animation-delay: 1.5s; } .hud-robot .card.boot li:nth-child(5) { animation-delay: 1.9s; } .hud-robot .card.boot li:nth-child(6) { animation-delay: 2.3s; } .hud-robot .card.boot li:nth-child(7) { animation-delay: 2.7s; }
+@keyframes rb-line { to { opacity: 1; } }
+.hud-robot .card.boot .os { font: 800 clamp(13px, 1.5vw, 24px)/1.3 'Courier New', monospace; color: #7dffb0; opacity: 0; animation: rb-line .01s linear 3.3s forwards; }
+.hud-robot .card.boot .os b { color: #ff4a3d; animation: blink .5s steps(1) infinite; }
+.hud-robot .card.report ul.rep li { display: flex; justify-content: space-between; gap: 2vw; font: 700 clamp(12px, 1.3vw, 21px)/1.5 var(--font); letter-spacing: .08em; color: #9aa3ad; border-bottom: 1px solid #ffffff14; }
+.hud-robot .card.report ul.rep li b { color: #edf3ea; }
+.hud-robot .visor::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 6px #ff4a3d, inset 0 0 26vh #ff2a1a88; opacity: 0; }
+.hud-robot.alarm .visor::after { animation: rb-alarm 1s ease-in-out infinite; }
+@keyframes rb-alarm { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.hud-robot .card .cd { display: block; height: 1em; margin-top: .15em; font: 800 clamp(34px, 5vw, 84px)/1 var(--font); font-style: normal; color: #ff6a2b; }
+.hud-robot .card .cd.go { animation: rb-cd .9s ease-out both; }
+@keyframes rb-cd { 0% { transform: scale(2.2); opacity: 0; } 20% { transform: scale(1); opacity: 1; } 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(.85); opacity: .5; } }
+.hud-robot.alarm .clock { transform: scale(1.12); transition: transform .2s; }
 
 /* ----- PALLBEARERS: a black and white funeral programme, the GRAMPA-O-METER, the pastor ----- */
 .hud-pallbearers { --pb-ink: #F2F0EA; --pb-dark: #0E0E0E; font-family: var(--font); }
