@@ -306,11 +306,11 @@ export default {
       return { seat, ch, x: 0, z: 0, h: 0, vx: 0, vz: 0, kx: 0, kz: 0, spd: 0, hearts: 3, maxH: 3, stam: 1, grace: 0, stun: 0, swatT: 0, swatCd: 0, out: false, bob: 0, shake: 0, sec: '', far: 0, botT: 0, botX: 0 };
     }
     function newDrone(seat, i) { return { seat, i, ai: !seat, x: 0, y: 14, z: 14, h: 0, p: 0, roll: 0, hr: 0, spd: CRUISE, boost: 1, alive: true, dead: 0, cause: '', kill: 0, botK: 0.7 + Math.random() * 0.5, botW: Math.random() * 10, lastPress: false }; }
-    function launch(d, first = false) {
+    function launch(d, first = false, only = false) { // only: move it to where it will relaunch, still down (its pilot watches from there through the static)
       const ahead = R ? R.z : 0;
       d.x = (d.i % 2 ? 1 : -1) * (1.5 + (d.i >> 1) * 2.2); d.y = first ? 15 + (d.i % 3) * 1.6 : 17 + Math.random() * 4; d.z = first ? 16 + (d.i % 3) * 1.5 : Math.min(ahead + 46 + Math.random() * 10, 18);
       if (!first && R) { d.x = clamp(R.x + (Math.random() - 0.5) * 14, -30, 30); }
-      d.h = R ? Math.atan2(-((R ? R.x : 0) - d.x), -((R ? R.z : 0) - d.z)) : 0; d.p = first ? -0.25 : -0.3; d.roll = 0; d.hr = 0; d.spd = CRUISE; d.alive = true; d.dead = 0; d.boost = 1; d.got = 0;
+      d.h = R ? Math.atan2(-((R ? R.x : 0) - d.x), -((R ? R.z : 0) - d.z)) : 0; d.p = first ? -0.25 : -0.3; d.roll = 0; d.hr = 0; d.spd = CRUISE; if (only) return; d.alive = true; d.dead = 0; d.boost = 1; d.got = 0;
       if (d.seat) { ctx.vibrate(d.seat, 40); }
     }
 
@@ -421,9 +421,10 @@ export default {
       else say(pickOf(by && by.seat ? SAY.hit(by.seat.name, R.seat.name) : [`${R.seat.name} GOT HIT`]));
       return true;
     }
+    function stage(d) { d.dead0 = d.dead; d.stageT = 0.6; d.staged = false; } // a moment of the crash, then the static shows the relaunch spot
     function crash(d, why, by = null) {
       if (!d.alive) return; d.alive = false; d.dead = 1.6 + D.length * 0.15; d.cause = why;
-      if (why === 'swat') { sparks(d.x, d.y, d.z); boomFx(d.x, d.y, d.z, 0.5, '#9ad0ff'); snd('bz-swat', 'click', 1); if (d.seat) { score.get(d.seat).swatted++; ctx.vibrate(d.seat, 250); } score.get(R.seat).pts++; say(pickOf(SAY.swat(R.seat.name, d.seat ? d.seat.name : 'A DRONE'))); return; }
+      if (why === 'swat') { sparks(d.x, d.y, d.z); boomFx(d.x, d.y, d.z, 0.5, '#9ad0ff'); snd('bz-swat', 'click', 1); if (d.seat) { score.get(d.seat).swatted++; ctx.vibrate(d.seat, 250); } score.get(R.seat).pts++; say(pickOf(SAY.swat(R.seat.name, d.seat ? d.seat.name : 'A DRONE'))); stage(d); return; }
       boomFx(d.x, d.y, d.z, 1, d.seat ? ctx.color(d.seat) : '#ffb040'); snd(Math.random() < 0.5 ? 'bz-boom' : 'bz-boom2', 'thud', 0.75, 0.9 + Math.random() * 0.25);
       if (d.seat) ctx.vibrate(d.seat, 200);
       if (why === 'wall' && d.seat && Math.random() < 0.5) say(pickOf(SAY.crash(d.seat.name)));
@@ -433,6 +434,7 @@ export default {
       // the blast: the runner, and drones close by
       if (R && !R.out && Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z) < BLAST) hurt(d, d.x, d.z);
       if (why === 'boom') for (const o of D) if (o !== d && o.alive && Math.hypot(o.x - d.x, o.y - d.y, o.z - d.z) < CHAIN) crash(o, 'chain', d);
+      stage(d);
     }
 
     // bots: the runner follows the street, weaves, sprints when buzzed and swats what is in its face
@@ -490,7 +492,8 @@ export default {
       return sprinting;
     }
     function stepDrone(d, dt) {
-      if (!d.alive) { d.dead -= dt; if (d.dead <= 0 && phase === 'run') launch(d); return; }
+      if (!d.alive) { d.dead -= dt; if (!d.staged && (d.stageT -= dt) <= 0) { launch(d, false, true); d.staged = true; } if (R && d.staged) { const wh = Math.atan2(-(R.x - d.x), -(R.z - d.z)), wp = Math.atan2(1.2 - d.y, Math.hypot(R.x - d.x, R.z - d.z)); d.h += wrap(wh - d.h) * Math.min(1, dt * 3); d.p += (wp - d.p) * Math.min(1, dt * 3); }
+        if (d.dead <= 0 && phase === 'run') { if (!d.staged) launch(d, false, true); d.alive = true; d.dead = 0; d.boost = 1; d.got = 0; d.staged = false; d.spd = CRUISE; if (d.seat) ctx.vibrate(d.seat, 40); } return; }
       const armed = phase === 'run' && tR > HEAD;
       let sx = 0, sy = 0, boost = false, boom = false;
       if (phase === 'run' || phase === 'intro') { if (d.ai || d.seat.bot) { if (armed) { const b = droneBot(d); sx = b.x; sy = b.y; boost = b.a; boom = b.b; } } else { const k = ctx.ctl(d.seat); sx = k.x; sy = k.y; boost = k.down(0); boom = k.pressed(1) || (k.down(1) && !d.lastPress); d.lastPress = k.down(1); } }
@@ -563,7 +566,7 @@ export default {
         } else {
           const d = who, dist = Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z);
           v.p.classList.toggle('dead', !d.alive); v.p.classList.toggle('boost', d.alive && d.spd > CRUISE + 4);
-          if (!d.alive) { set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.got && (d.cause === 'hit' || d.cause === 'boom') ? 'TARGET HIT' : d.cause === 'hit' || d.cause === 'boom' ? 'BOOM' : d.cause === 'chain' ? 'FRIENDLY FIRE' : d.cause === 'car' ? 'ROADKILL' : 'NO SIGNAL'}</b><small>RELAUNCH ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
+          if (!d.alive) { v.q.static.style.opacity = d.staged ? (0.62 + 0.38 * clamp(d.dead / (d.dead0 || 1), 0, 1)).toFixed(2) : '1'; set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.got && (d.cause === 'hit' || d.cause === 'boom') ? 'TARGET HIT' : d.cause === 'hit' || d.cause === 'boom' ? 'BOOM' : d.cause === 'chain' ? 'FRIENDLY FIRE' : d.cause === 'car' ? 'ROADKILL' : 'NO SIGNAL'}</b><small>RELAUNCH ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
           set(v, 'tr', `${Math.round(d.boost * 100)}% <small>BATT</small>`, 'innerHTML');
           set(v, 'bl', `ALT ${Math.max(0, d.y).toFixed(0)}m · ${Math.round(d.spd * 3.6)} km/h`);
           v.q.batt.firstChild.style.transform = `scaleX(${d.boost.toFixed(3)})`;
