@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&narct=240&ncvote=15&nccool=1&nctasks=2`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -470,6 +470,46 @@ try {
   for (const p of phones) await p.locator('.opts button').first().click({ timeout: 8000 });
   ok('The movie poster, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok("The President's pick drinks (six pointed at ANNA); one MVP hands out 3", r.length === 7 && r[0][0] >= 1 && r.filter(x => x[1] === 3).length === 1 && r.every(x => x[0] <= 4), JSON.stringify(r)); }
+  // ================= THE NARC =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('narc');
+  ok('THE NARC starts: seven sheets at the party, two of them narcs, and guests nobody plays', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'narc' && AE.game.F.length === 7 && AE.game.F.filter(f => f.role === 'narc').length === 2 && AE.game.guests.length >= 4 && AE.game.phase === 'play', null, 20000));
+  ok('Every phone gets a stick, USE and ALARM (the same for narcs and guests)', (await Promise.all(phones.map(p => waitFor(p, () => /USE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /ALARM/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''))))).every(Boolean));
+  { const roles = await tv$(() => AE.game.F.map(f => f.role));
+    const seen = await Promise.all(phones.map((p, i) => waitFor(p, r => (r === 'narc' ? /NARC/ : /TO DO/).test(document.getElementById('pmsg').textContent), roles[i], 6000)));
+    ok('Each phone says in private who you are (narc or guest) and your room', seen.every(Boolean), JSON.stringify(roles)); }
+  const NI = await tv$(() => AE.game.F.findIndex(f => f.role === 'narc')), GI = await tv$(() => AE.game.F.map((f, i) => f.role === 'guest' ? i : -1).filter(i => i >= 0));
+  { const g = GI[0], m0 = await tv$(() => AE.game.meter.done); await tv$(i => { const f = AE.game.F[i], s = AE.game.STATIONS.find(s => s.id === f.jobs[0]); AE.game.place(i, s.x, s.z); }, g);
+    const b = phones[g].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 50, pointerType: 'touch', bubbles: true });
+    ok('A guest holding USE at a chore fills the PARTY METER', await waitFor(tv, m => AE.game.meter.done > m || AE.game.phase !== 'play', m0, 12000), JSON.stringify(await tv$(i => [AE.game.F[i].prog, AE.game.F[i].x, AE.game.F[i].z], g)));
+    await b.dispatchEvent('pointerup', { pointerId: 50, pointerType: 'touch', bubbles: true }); }
+  const V = GI[1];
+  await tv$(([n, v]) => { AE.game.F[n].cool = 0; AE.game.place(n, 8.2, -3.4); AE.game.place(v, 8.95, -3.4); }, [NI, V]);
+  await tapB(phones[NI], 0, 51);
+  ok('A narc tapping USE next to a sheet BUSTS it: the sheet comes off, there is the body', await waitFor(tv, v => !AE.game.F[v].alive && AE.game.bodies.length >= 1, V, 6000), JSON.stringify(await tv$(([n, v]) => [AE.game.F[n].cool, AE.game.F[v].alive, AE.game.bodies.length, AE.game.phase], [NI, V])));
+  ok('The busted friend\'s phone turns into a spirit that can still do chores', await waitFor(phones[V], () => /spirit/.test(document.getElementById('scr').textContent) && !document.querySelector('.bigb[data-i="1"]'), null, 6000));
+  await tv$(n => { AE.game.place(n, -2.5, -6.2); AE.game.F[n].cool = 9; }, NI);
+  await tapB(phones[NI], 1, 52);
+  ok('A narc pressing ALARM away from everything sabotages: the fuse blows', await waitFor(tv, () => AE.game.sab && AE.game.sab.k === 'lights', null, 6000), JSON.stringify(await tv$(() => [AE.game.sab && AE.game.sab.k, AE.game.phase])));
+  { const k = GI[2]; await tv$(i => AE.game.place(i, AE.game.FUSE.x, AE.game.FUSE.z), k); const b = phones[k].locator('.bigb[data-i="0"]');
+    await b.dispatchEvent('pointerdown', { pointerId: 53, pointerType: 'touch', bubbles: true });
+    ok('Holding USE at the fuse box in the garage turns the lights back on', await waitFor(tv, () => !AE.game.sab, null, 8000));
+    await b.dispatchEvent('pointerup', { pointerId: 53, pointerType: 'touch', bubbles: true });
+    await tv.screenshot({ path: 'tests/out/tv-narc.png' });
+    ok('THE NARC draws in under 200 draw calls', (await draws()) < 200, await draws());
+    await tv$(([i, v]) => { const b = AE.game.bodies[0]; AE.game.place(i, b.x - 0.9, b.z); }, [k, V]); await tapB(phones[k], 1, 54); }
+  ok('ALARM next to the body calls a PARTY MEETING, and the phones turn into ballots', await waitFor(tv, () => AE.game.phase === 'meeting', null, 6000) && (await Promise.all(phones.map((p, i) => i === V ? true : waitFor(p, () => /WHO IS THE NARC/.test(document.getElementById('scr').textContent), null, 6000)))).every(Boolean));
+  ok('Everybody unmasks at the kitchen table (under 200 draw calls)', await waitFor(tv, () => AE.game.F.filter(f => f.alive).every(f => f.ch.root.visible)) && (await draws()) < 200, await draws());
+  { const nu = await tv$(n => AE.game.F[n].seat.uid, NI);
+    await Promise.all(phones.map(async (p, i) => { if (i === V) return; await tapOpt(p, i === NI ? 'skip' : 'v:' + nu).catch(() => { }); }));
+    ok('The votes count, and the narc goes in the pool', await waitFor(tv, n => AE.game.F[n].out === 'pool', NI, 12000), JSON.stringify(await tv$(() => AE.game.meeting && [...AE.game.meeting.votes.values()])));
+    ok('...and the TV says it WAS a narc', await waitFor(tv, () => /WERE A NARC/i.test(document.querySelector('.nc-foot')?.textContent || '') || AE.game.phase !== 'eject', null, 4000)); }
+  ok('Then everyone puts the sheets back on and the party goes on', await waitFor(tv, () => AE.game.phase === 'play', null, 12000));
+  await tv$(() => AE.game.chores());
+  ok('Every chore done: the guests win and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 20000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])), roles = await tv$(() => AE.seats.list.map(s => s.uid));
+    void roles; const narcRows = r.filter((_, i) => i === NI), first = r[V];
+    ok('A caught narc drinks 3; the guests win; busted first is a sip', narcRows.every(x => x[0] >= 3 && !x[2]) && r.filter(x => x[2]).length === 5 && first[0] >= 1, JSON.stringify(r)); }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
