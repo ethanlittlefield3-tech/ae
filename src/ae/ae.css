@@ -524,7 +524,7 @@ body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
 .hud-highjack .lb.t { top:0; } .hud-highjack .lb.b { bottom:0; }
 .hud-highjack.sc-end .lb, .hud-highjack.cut .lb { height:10vh; }
 .hud-highjack .vig { position:absolute; inset:0; background: radial-gradient(ellipse at 50% 48%, transparent 58%, #0b0418b0 100%); }
-.hud-highjack .obj { position:absolute; left:2.2vw; top:8.6vh; min-width:21vw; max-width:36vw; padding:.8vh 1vw 1vh; background:#07060dcc; border-left:.45vw solid var(--hp); z-index:4; }
+.hud-highjack .obj { position:absolute; left:2.2vw; top:8.6vh; min-width:21vw; max-width:46vw; padding:.8vh 1vw 1vh; background:#07060dcc; border-left:.45vw solid var(--hp); z-index:4; }
 .hud-highjack .obj::before, .hud-highjack .obj::after { content:''; position:absolute; width:1.1vw; height:1.1vw; border:.18vw solid var(--hp); }
 .hud-highjack .obj::before { right:-.3vw; top:-.3vw; border-left:0; border-bottom:0; } .hud-highjack .obj::after { right:-.3vw; bottom:-.3vw; border-left:0; border-top:0; }
 .hud-highjack .obj i { display:block; font:700 clamp(10px,.95vw,16px)/1.1 Oxanium,sans-serif; letter-spacing:.32em; color:var(--hp); font-style:normal; }
@@ -617,6 +617,13 @@ body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
 .hud-highjack .fin .row span { font:800 clamp(10px,1vw,17px)/1 Oxanium,sans-serif; letter-spacing:.3em; color:#ffffffaa; }
 .hud-highjack .fin .row b { display:block; margin-top:.6vh; font-size:2.4em; letter-spacing:.04em; color:#fff; }
 .hud-highjack .fin .cast { margin-top:3vh; font:700 clamp(10px,1vw,17px)/1.4 Oxanium,sans-serif; letter-spacing:.25em; color:#ffffff88; max-width:70vw; }
+.hud-highjack .pows { position:absolute; inset:0; z-index:4; pointer-events:none; }
+.hud-highjack .pow { position:absolute; transform:translate(-50%,-50%) rotate(var(--r,0deg)); font:800 clamp(20px,2.6vw,46px)/1 Oxanium,sans-serif; letter-spacing:.02em; color:var(--hy); -webkit-text-stroke:.28vw var(--hk); paint-order:stroke fill; text-shadow:.25vw .25vw 0 #ff3b30; white-space:nowrap; animation:hjpow .8s ease-out both; }
+.hud-highjack .pow.big { font-size:clamp(30px,4vw,72px); }
+.hud-highjack .pow.red { color:#ff5a4a; text-shadow:.25vw .25vw 0 #4a0a0a; }
+.hud-highjack .pow.wht { color:#fff; text-shadow:.25vw .25vw 0 var(--hp); }
+@keyframes hjpow { 0% { scale:.2; opacity:0; } 14% { scale:1.3; opacity:1; } 28% { scale:1; } 75% { opacity:1; translate:0 -1vh; } 100% { opacity:0; translate:0 -3vh; } }
+.hud-highjack.cut .lb { height:13vh; transition:height .08s; }
 @keyframes hjposter { 0% { opacity:0; transform:scale(1.4) rotate(-8deg); } 100% { opacity:1; transform:scale(1) rotate(-1.5deg); } }
 
 /* ----- THE NARC: a photocopied party flyer in grape and gold, taped on the TV; the alarm flashes red and blue ----- */
