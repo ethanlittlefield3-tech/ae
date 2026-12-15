@@ -255,7 +255,7 @@ export default {
     }
     function brief(j) {
       job = j; phase = 'brief'; pt = ctx.test ? 1 : 4; left = JOBT; place(j); const J = JOBS[j];
-      card(`<small>JOB ${j + 1} OF 3</small><h2>${J.name}</h2><p>${J.say}</p>`, 'brief'); el.n.textContent = `JOB ${j + 1}/3`; el.t.textContent = J.name; snd('r-servo', 0.6);
+      card(`<small>JOB ${j + 1} OF 3</small><h2>${J.name}</h2><p>${J.say}</p><i class="cd"></i>`, 'brief'); cdN = 9; el.n.textContent = `JOB ${j + 1}/3`; el.t.textContent = J.name; snd('r-servo', 0.6);
       for (const c of C) ctx.status(c.seat, { msg: `${c.name} · ${J.name}` });
     }
     const bootT = ctx.test ? 0.6 : 5.5;
@@ -269,7 +269,7 @@ export default {
     function finishJob(ok) {
       done[job] = ok; phase = 'result'; pt = ctx.test ? 1.2 : 3.2; for (const h of HANDS) release(h, false);
       card(ok ? `<h2>${JOBS[job].win}!</h2><p>Job ${job + 1} done.</p>` : `<h2>JOB FAILED</h2><p>${ctx.drinksOn ? 'Everybody drinks.' : 'Everybody loses.'}</p>`, ok ? 'win' : 'fail');
-      snd(ok ? 'r-win' : 'r-fail', 0.7); if (!ok) ctx.tone({ type: 'sawtooth', f0: 220, f1: 70, dur: 0.6, vol: 0.08 });
+      snd(ok ? 'r-win' : 'r-fail', 0.7); if (ok) confetti(); if (!ok) ctx.tone({ type: 'sawtooth', f0: 220, f1: 70, dur: 0.6, vol: 0.08 });
       for (const c of C) { ctx.vibrate(c.seat, ok ? 80 : 300); mood(c, ok ? 'cheer' : 'sulk', 3); } endGlitch();
     }
     G.skip = (ok = true) => { if (phase === 'job' || phase === 'brief') finishJob(ok); }; // tests
@@ -356,7 +356,7 @@ export default {
       return y;
     }
     function grabAt(h) { // the claw has come down: take the nearest thing under it
-      let best = null, bd = 1.15;
+      let best = null, bd = 1.3;
       for (const it of items) { if (it.by) continue; const t = it.body.translation(), d = Math.hypot(t.x - h.x, t.z - h.z); if (d < Math.max(bd, rad(it.d) * 0.8) && t.y < h.y + 0.5) { bd = d; best = { k: 'item', it }; } }
       if (dog.by == null && Math.hypot(dog.x - h.x, dog.z - h.z) < 1.25) best = { k: 'dog' };
       for (const c of cars) if (!c.by && Math.hypot(c.x - h.x, c.z - h.z) < 1.2) best = { k: 'car', c };
@@ -383,7 +383,7 @@ export default {
       if (toss) ctx.tone({ type: 'sine', f0: 600, f1: 300, dur: 0.12, vol: 0.05 });
     }
     function stomp() {
-      R.shake = 0.6; snd('r-stomp', 0.8); lampOn('legs'); let any = false;
+      R.shake = 0.6; snd('r-stomp', 0.8); lampOn('legs'); let any = false; for (const l of LEGS) puff(l.x, 0.1, l.z, 22, DUST, 6, 2.2, 1, 4);
       for (const it of items) { if (it.by) continue; const t = it.body.translation(); if (Math.hypot(t.x - R.x, t.z - R.z) < 7) it.body.applyImpulse({ x: (Math.random() - 0.5) * 2, y: 6.5, z: (Math.random() - 0.5) * 2 }, true); }
       if (JOBS[job]?.id === 'dog' && Math.hypot(dog.x - R.x, dog.z - R.z) < 10 && dog.by == null) { scare(2.6); any = true; }
       if (JOBS[job]?.id === 'bus' && bus.st === 'drive' && Math.abs(bus.x - R.x) < 14) { bus.slow = 1.4; credit('legs', 1); }
@@ -420,7 +420,7 @@ export default {
       else if (what && what.g) crush(what);
       else if (what === 'ground' && hit.y < 0.2) { const s = scorch[scorchI++ % scorch.length]; s.position.set(hit.x, 0.03 + scorchI * 0.001, hit.z); s.visible = true; credit('head', 0.1); }
     }
-    function crush(c) { if (c.crushed) return; c.crushed = 6; c.v = 0; snd('r-crunch', 0.7); R.shake = Math.max(R.shake, 0.25); alert('crush'); credit('legs', 0.5, 'cars'); bill('car'); rep.cars++; }
+    function crush(c) { if (c.crushed) return; c.crushed = 6; c.v = 0; snd('r-crunch', 0.7); R.shake = Math.max(R.shake, 0.25); alert('crush'); puff(c.x, 0.6, c.z, 18, DUST, 4, 3, 0.9, 5); credit('legs', 0.5, 'cars'); bill('car'); rep.cars++; }
     function bill(k) { rep.damage += COST[k]; el.bill0.classList.remove('bump'); void el.bill0.offsetWidth; el.bill0.classList.add('bump'); }
 
     // ================= town life: little people, hydrants, a pigeon, a tennis ball =================
@@ -531,6 +531,40 @@ export default {
     }
     const mood = (c, m, t) => { c.mood = m; c.moodT = t; };
 
+    // ================= polish: sky, clouds, dust and confetti, where each claw will land =================
+    const sky = (() => { const g = keep(new THREE.SphereGeometry(95, 16, 10)), n = g.attributes.position.count, a = new Float32Array(n * 3), top = new THREE.Color(0x4fa6ee), hor = new THREE.Color(0x9fd8ff), c = new THREE.Color();
+      for (let i = 0; i < n; i++) { const y = g.attributes.position.getY(i) / 95; c.copy(hor).lerp(top, clamp(y * 1.6, 0, 1)); c.toArray(a, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      const m = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }))); m.renderOrder = -1; scene.add(m); return m; })();
+    const clouds = (() => { const g = Gp(); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + 0.4, r = 58 + (i % 3) * 8, y = 24 + (i % 2) * 6; for (let k = 0; k < 4; k++) g.add(P(G_.sph(2.6 + (k % 2) * 1.4, 10, 7), 0xffffff, [Math.cos(a) * r + (k - 1.5) * 3.2, y + (k % 2) * 1.3, Math.sin(a) * r])); }
+      const b = bake(g, [], { shadows: false }); b.traverse(o => { if (o.material) { o.material.fog = false; o.castShadow = o.receiveShadow = false; } }); scene.add(b); return b; })();
+    const FX_N = 240, fxPos = new Float32Array(FX_N * 3).fill(-99), fxCol = new Float32Array(FX_N * 3), fxV = new Float32Array(FX_N * 3), fxLife = new Float32Array(FX_N), fxG = new Float32Array(FX_N); let fxI = 0;
+    const fxGeo = keep(new THREE.BufferGeometry()); fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3).setUsage(THREE.DynamicDrawUsage)); fxGeo.setAttribute('color', new THREE.BufferAttribute(fxCol, 3).setUsage(THREE.DynamicDrawUsage));
+    const fxPts = new THREE.Points(fxGeo, keep(new THREE.PointsMaterial({ size: 0.42, vertexColors: true, map: keep(dotTex()), transparent: true, depthWrite: false, alphaTest: 0.1 }))); fxPts.frustumCulled = false; scene.add(fxPts);
+    const DUST = [0xd8c8a4, 0xc2b08a, 0xe8dcc0].map(c => new THREE.Color(c)), PARTY = [0xffc93c, 0xff4f8b, 0x57d26b, 0x3dbbff, 0xffffff, 0xff6a2b].map(c => new THREE.Color(c));
+    function puff(x, y, z, n, cols, spd, up, life, grav = 4) {
+      for (let k = 0; k < n; k++) { const i = fxI++ % FX_N, a = Math.random() * PI * 2, r = spd * (0.4 + Math.random() * 0.6);
+        fxPos[i * 3] = x + Math.cos(a) * 0.3; fxPos[i * 3 + 1] = y + Math.random() * 0.2; fxPos[i * 3 + 2] = z + Math.sin(a) * 0.3;
+        fxV[i * 3] = Math.cos(a) * r; fxV[i * 3 + 1] = up * (0.5 + Math.random()); fxV[i * 3 + 2] = Math.sin(a) * r; fxLife[i] = life * (0.6 + Math.random() * 0.7); fxG[i] = grav; cols[Math.floor(Math.random() * cols.length)].toArray(fxCol, i * 3); }
+      fxGeo.attributes.color.needsUpdate = true; fxLive = 2;
+    }
+    let fxLive = 0;
+    function stepFx(dt) {
+      if (fxLive <= 0) return; let any = false; const drag = Math.max(0, 1 - dt * 1.8);
+      for (let i = 0; i < FX_N; i++) { if (fxLife[i] <= 0) continue; any = true; if ((fxLife[i] -= dt) <= 0) { fxPos[i * 3 + 1] = -99; continue; }
+        fxV[i * 3 + 1] -= fxG[i] * dt; fxV[i * 3] *= drag; fxV[i * 3 + 2] *= drag; fxPos[i * 3] += fxV[i * 3] * dt; fxPos[i * 3 + 1] = Math.max(0.05, fxPos[i * 3 + 1] + fxV[i * 3 + 1] * dt); fxPos[i * 3 + 2] += fxV[i * 3 + 2] * dt; }
+      fxGeo.attributes.position.needsUpdate = true; if (!any) fxLive--;
+    }
+    function confetti() { const [fx, fz] = fw(R.h + R.w); puff(eye.x + fx * 4, eye.y - 0.6, eye.z + fz * 4, 130, PARTY, 5, 6, 2.6, 6); }
+    // where each claw comes down: a ring on the ground in its pilot's colour, big and bright when there is something to grab
+    const marks = HANDS.map(h => { const m = new THREE.Mesh(keep(new THREE.RingGeometry(0.5, 0.72, 24)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }))); m.rotation.x = -PI / 2; m.renderOrder = 2; scene.add(m); return m; });
+    function stepMarks() {
+      HANDS.forEach((h, i) => { const m = marks[i]; m.visible = phase === 'job' && !(h.hold && h.hold.k === 'bus'); if (!m.visible) return; m.material.color.copy(h.ring.material.color);
+        const can = !h.hold && h.drop <= 0 && !!grabAt(h), plate = h.hold && h.hold.k === 'item' && Math.hypot(h.x, h.z + 4) < 1.3;
+        m.position.set(h.x, (h.under ?? 0) + 0.04, h.z); m.scale.setScalar(can || plate ? 1.15 + Math.sin(T * 10) * 0.12 : 0.8); m.material.opacity = can || plate ? 0.9 : 0.35;
+        if (plate) m.material.color.set(0x57d26b); h.ring.scale.setScalar(can ? 1.2 + Math.sin(T * 10) * 0.1 : 1); });
+    }
+    let tickS = 99, cdN = 9;
+
     // ================= the frame =================
     const sh = new THREE.Vector3(), el3 = new THREE.Vector3(), hand3 = new THREE.Vector3(), hip3 = new THREE.Vector3(), knee3 = new THREE.Vector3(), foot3 = new THREE.Vector3(), pole = new THREE.Vector3(), ft = new THREE.Vector3();
     brief(0); phase = 'load';
@@ -538,7 +572,7 @@ export default {
       T += dt; if ((tickT -= dt) <= 0) el.tick.classList.remove('on');
       if (phase === 'load') { if (G.ready) boot(); else return; }
       if (phase === 'boot') { R.hp = lerp(-1.25, -0.55, clamp(1 - pt / bootT, 0, 1)); if ((pt -= dt) <= 0) brief(0); }
-      if (phase === 'brief') { if ((pt -= dt) <= 0) { phase = 'job'; el.card.className = 'card'; ctx.banner('GO!', '', 0.8); ctx.sfx('ding'); } }
+      if (phase === 'brief') { const cd = Math.ceil(pt); if (cd <= 3 && cd < cdN) { cdN = cd; const e = el.card.querySelector('.cd'); if (e) { e.textContent = cd; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); } ctx.tone({ type: 'square', f0: 660, f1: 660, dur: 0.09, vol: 0.05 }); } if ((pt -= dt) <= 0) { phase = 'job'; el.card.className = 'card'; ctx.banner('GO!', '', 0.8); ctx.sfx('ding'); } }
       else if (phase === 'job') { left -= dt; if (goal().ok) finishJob(true); else if (left <= 0) finishJob(false); if (glitch && (glitch.t -= dt) <= 0) endGlitch(); if (!glitch && ctx.opt('glitch', ctx.test ? 0 : 1) > 0 && (glitchT -= dt) <= 0) { startGlitch(); glitchT = 16 + Math.random() * 10; } }
       else if (phase === 'result') { if ((pt -= dt) <= 0) { if (job < 2) brief(job + 1); else end(); } }
       else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
@@ -563,7 +597,7 @@ export default {
         if (stickOf('head') && Math.hypot(I.head.x, I.head.y) > 0.2) credit('head', dt * 0.25);
         // claws
         HANDS.forEach((h, i) => {
-          const c = I.hand[i]; h.u = clamp(h.u + c.x * HAND_V * dt, -UMAX, UMAX); h.v = clamp(h.v + c.y * HAND_V * dt, VMIN, VMAX);
+          const c = I.hand[i], e = Math.min(1, dt * 11); h.du = lerp(h.du || 0, c.x, e); h.dv = lerp(h.dv || 0, c.y, e); h.u = clamp(h.u + h.du * HAND_V * dt, -UMAX, UMAX); h.v = clamp(h.v + h.dv * HAND_V * dt, VMIN, VMAX);
           h.relT = (h.relT || 0) - dt; if (c.p && h.drop <= 0 && h.relT <= 0) { if (h.hold) release(h); else { h.drop = 0.34; snd('r-servo', 0.25, 1.4); } }
         });
         if (HANDS[0].u > HANDS[1].u - 0.9) { const m = (HANDS[0].u + HANDS[1].u) / 2; HANDS[0].u = m - 0.45; HANDS[1].u = m + 0.45; }
@@ -577,7 +611,7 @@ export default {
         const s = k ? -1 : 1, lift = moving ? Math.max(0, Math.sin(R.ph + (k ? PI : 0))) * 0.75 : Math.max(0, l.lift - dt * 4), [fx, fz] = fw(R.h), [rx, rz] = rt(R.h);
         const fo = moving ? Math.cos(R.ph + (k ? PI : 0)) * 0.9 * Math.sign(R.sp || 1) : 0, tx = R.x + rx * l.s * 0.9 + fx * fo, tz = R.z + rz * l.s * 0.9 + fz * fo;
         if (lift > 0.05 || !moving) { l.x = lerp(l.x, tx, Math.min(1, dt * 12)); l.z = lerp(l.z, tz, Math.min(1, dt * 12)); }
-        l.landT = (l.landT || 0) - dt; if (l.lift > 0.15 && lift <= 0.05) { l.landT = 0.15; for (const hy of hyds) if (hy.broke <= 0 && Math.hypot(hy.x - l.x, hy.z - l.z) < 1.3) breakHyd(hy); snd('r-step', 0.35, 0.8 + k * 0.1); R.shake = Math.max(R.shake, 0.12); for (const c of cars) if (!c.by && !c.crushed && Math.hypot(c.x - l.x, c.z - l.z) < 1.6) crush(c); }
+        l.landT = (l.landT || 0) - dt; if (l.lift > 0.15 && lift <= 0.05) { l.landT = 0.15; for (const hy of hyds) if (hy.broke <= 0 && Math.hypot(hy.x - l.x, hy.z - l.z) < 1.3) breakHyd(hy); snd('r-step', 0.35, 0.8 + k * 0.1); R.shake = Math.max(R.shake, 0.12); puff(l.x, 0.1, l.z, 7, DUST, 2.2, 1.2, 0.7, 3); for (const c of cars) if (!c.by && !c.crushed && Math.hypot(c.x - l.x, c.z - l.z) < 1.6) crush(c); }
         l.lift = lift;
         hip3.set(R.x + rx * l.s * 0.8, WAIST + R.bob - 0.2, R.z + rz * l.s * 0.8); foot3.set(l.x, 0.3 + lift, l.z);
         pole.set(fx, 0.2, fz); ik(hip3, ft.set(l.x, 0.6 + lift, l.z), 1.25, 1.25, pole, knee3);
@@ -595,7 +629,7 @@ export default {
       // the claws: float over whatever is under them, drop to grab
       HANDS.forEach((h, i) => {
         const [x, z] = handXZ(h); if (R.dance > 0) h.u += Math.sin(T * 12 + i * PI) * dt * 3;
-        const skip = h.hold && h.hold.k === 'item' ? h.hold.it : h.hold && h.hold.k === 'car' ? h.hold.c : null, under = surface(x, z, skip);
+        const skip = h.hold && h.hold.k === 'item' ? h.hold.it : h.hold && h.hold.k === 'car' ? h.hold.c : null, under = surface(x, z, skip); h.under = under;
         let ty = under + (h.hold ? (h.hold.k === 'item' ? hh(h.hold.it.d) * 2 + 0.75 : h.hold.k === 'dog' ? 2.3 : h.hold.k === 'car' ? 1.6 : 0.2) : 0.85);
         if (h.drop > 0) { const k = 1 - h.drop / 0.34; ty = k < 0.55 ? lerp(h.y, under + 0.25, k / 0.55) : ty; h.drop -= dt; if (k >= 0.5 && !h.grabbed) { h.grabbed = true; const w = grabAt(h); if (w) take(h, w); else { alert('miss'); ctx.tone({ type: 'triangle', f0: 200, f1: 120, dur: 0.1, vol: 0.05 }); } } if (h.drop <= 0) h.grabbed = false; }
         if (h.hold && h.hold.k === 'bus') { ty = 2.9; if (bus.st === 'gone' || Math.abs(x - bus.x) > BUS_L / 2 + 1 || Math.abs(z - bus.z) > 2.2) { release(h, false); alert('x', 'Lost the bus!'); } }
@@ -618,15 +652,17 @@ export default {
       if (ph) ph.step(dt);
       for (const it of items) {
         const was = it.on; it.on = onPlate(it);
-        if (it.on && !was && JOBS[job]?.id === 'sandwich' && phase === 'job') { snd('r-plop', 0.6); if (!it.said) { it.said = true; alert('plate'); if (it.last >= 0) credit(it.last ? 'rarm' : 'larm', 4, 'on the plate'); } }
+        if (it.on && !was && JOBS[job]?.id === 'sandwich' && phase === 'job') { snd('r-plop', 0.6); { const t = it.body.translation(); puff(t.x, t.y + 0.3, t.z, 14, PARTY, 2.5, 3.5, 0.8, 6); } if (!it.said) { it.said = true; alert('plate'); if (it.last >= 0) credit(it.last ? 'rarm' : 'larm', 4, 'on the plate'); } }
         const t = it.body.translation(); if (t.y < -3 || Math.abs(t.x) > 40 || t.z > 30 || t.z < -40) { it.body.setTranslation({ x: it.home[0], y: 2, z: it.home[1] }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
       }
-      stepDog(dt); stepBus(dt); stepCars(dt); stepPeds(dt); stepSpray(dt); stepPigeon(dt); stepBall(dt);
+      stepDog(dt); stepBus(dt); stepCars(dt); stepPeds(dt); stepSpray(dt); stepPigeon(dt); stepBall(dt); stepFx(dt); stepMarks();
+      sky.position.copy(camera.position); clouds.position.set(R.x * 0.85 + Math.sin(T * 0.02) * 8, 0, R.z * 0.85); clouds.rotation.y = T * 0.004;
+      { const alarm = phase === 'job' && left < 15; hud.classList.toggle('alarm', alarm); const s = Math.ceil(left); if (alarm && s < tickS && s <= 10) ctx.tone({ type: 'square', f0: s <= 3 ? 1500 : 1100, f1: s <= 3 ? 1500 : 1100, dur: 0.06, vol: s <= 3 ? 0.07 : 0.04 }); tickS = phase === 'job' ? s : 99; }
       // eye beams
       if ((laserT -= dt) > 0) beams.forEach((m, i) => { const [rx, rz] = rt(R.h + R.w + R.hy); ft.set(eye.x + rx * (i ? 0.35 : -0.35), eye.y - 0.3, eye.z + rz * (i ? 0.35 : -0.35)); between(m, ft, hit); m.visible = true; m.scale.x = m.scale.z = 1 + laserT * 3; });
       else beams.forEach(m => { m.visible = false; });
       sun.position.set(R.x - 10, 26, R.z + 14); sun.target.position.set(R.x, 0, R.z - 5);
-      for (const c of C) { if ((c.moodT = (c.moodT || 0) - dt) > 0) c.ch.st.move = c.mood; else if (glitch && glitch.c === c) c.ch.st.move = 'panic'; else if (!live) c.ch.st.move = 'drive'; c.ch.update(T, dt); c.lamp = Math.max(0, c.lamp - dt); }
+      for (const c of C) { if ((c.moodT = (c.moodT || 0) - dt) > 0) c.ch.st.move = c.mood; else if (glitch && glitch.c === c) c.ch.st.move = 'panic'; else if (phase === 'job' && left < 8 && c.ch.st.move !== 'cheer') c.ch.st.move = 'panic'; else if (!live) c.ch.st.move = 'drive'; c.ch.update(T, dt); c.lamp = Math.max(0, c.lamp - dt); }
       hudFrame(dt);
     };
 
@@ -742,6 +778,11 @@ export default {
 };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function dotTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 2, 16, 16, 15);
+  g.addColorStop(0, '#fff'); g.addColorStop(0.6, '#fffd'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function heartTex() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#ff4f8b'; x.strokeStyle = '#0E1512'; x.lineWidth = 5;
   x.beginPath(); x.moveTo(32, 54); x.bezierCurveTo(4, 34, 8, 8, 32, 20); x.bezierCurveTo(56, 8, 60, 34, 32, 54); x.fill(); x.stroke();
