@@ -29,18 +29,19 @@ const TYPES = {
 };
 // what each admiral flies. o: where each ship sits in the formation (forward, right)
 const ROLES = {
-  dread: { name: 'DREADNOUGHT', nick: 'THE BIG BOY', sp: 4.2, turn: 0.8, special: 'MEGA BEAM', sub: 'aim the nose, then fire', cd: 15, ships: [['dread', 0, 0]], scale: 2.2, deck: 1.75 },
-  carrier: { name: 'CARRIER', nick: 'MOTHER HEN', sp: 5, turn: 1.2, special: 'SCRAMBLE', sub: 'every fighter, angry', cd: 14, ships: [['carrier', 0, 0]], scale: 1.9, deck: 0.95 },
+  dread: { name: 'DREADNOUGHT', nick: 'THE BIG BOY', sp: 4.4, turn: 1.05, special: 'MEGA BEAM', sub: 'aim the nose, then fire', cd: 15, ships: [['dread', 0, 0]], scale: 2.2, deck: 1.75 },
+  carrier: { name: 'CARRIER', nick: 'MOTHER HEN', sp: 5.2, turn: 1.45, special: 'SCRAMBLE', sub: 'every fighter, angry', cd: 14, ships: [['carrier', 0, 0]], scale: 1.9, deck: 0.95 },
   wolves: { name: 'DESTROYERS', nick: 'THE WOLF PACK', sp: 9.5, turn: 2.6, special: 'TORPEDOES', sub: 'two each, they chase', cd: 10, ships: [['destroyer', 1.6, 0], ['destroyer', -1.6, -3], ['destroyer', -1.6, 3], ['destroyer', -4.4, 0]], scale: 1.5, deck: 0.7 },
   shield: { name: 'FRIGATES', nick: 'THE HALL MONITORS', sp: 7, turn: 2, special: 'BUBBLE', sub: 'shield and fix friends', cd: 16, ships: [['frigate', 0, 0], ['frigate', -3, -3.4], ['frigate', -3, 3.4]], scale: 1.6, deck: 0.85 },
 };
 const ROLE_ORDER = ['dread', 'carrier', 'wolves', 'shield'];
 const AI_NAMES = ['AUTOPILOT', 'DESIGNATED DRIVER', 'THE INTERN', 'SPACE GRANDPA', 'CPT. SOBER', 'SOME GUY', 'THE ROOMBA', 'MOM'];
 const FIGHTERS = 8, FIGHTERS_MAX = 16, BOOST_T = 1.6, BOOST_CD = 6, BOOST_K = 2.1, BEAM_LEN = 72, BEAM_CHARGE = 1.1, BEAM_DMG = 240;
-const BUBBLE_R = 11, BUBBLE_T = 6, KEG_R = 11, KEG_FILL = 12, KEG_LOCK = 8, KEG_DMG = 650, KEG_SHIP = 300, REGEN_R = 18;
+const BUBBLE_R = 11, BUBBLE_T = 6, KEG_R = 11, KEG_FILL = 12, KEG_LOCK = 8, KEG_DMG = 650, KEG_SHIP = 240, REGEN_R = 18;
 const SAY = {
   start: ['FOR THE KEG', 'ALL HANDS TO BATTLE STATIONS', 'NOBODY TOUCH THE KEG BUT US', 'SPACE IS LOUD TONIGHT'],
   wipe: (k, v) => [`${k} SANK ${v}'S WHOLE FLEET`, `${v} IS SPACE DUST`, `${v}'S FLEET WENT TO THE BIG BAR IN THE SKY`, `${k} DELETED ${v}`],
+  kegged: v => [`${v} GOT KEGGED`, `${v} STOOD ON THE MIDDLE LINE`, `${v} TOOK A KEG TO THE FACE`],
   wipe0: v => [`${v} IS SPACE DUST`, `${v} FLEW INTO A TURRET`, `${v}'S FLEET POPPED`],
   beam: (k, n) => [`${k} PARKED A MEGA BEAM ON ${n} SHIPS`, `${k} COOKED ${n} SHIPS AT ONCE`, `${k}: ${n} WITH ONE BEAM`],
   keg: t => [`THE ${t} TAPPED THE KEG`, `KEG CANNON: ${t}`, `THE ${t} ARE POURING`],
@@ -204,20 +205,29 @@ export default {
     const BOOMS = [], BOOM_CAP = 110, boomM = pool(new THREE.SphereGeometry(1, 12, 8), ADD({}), BOOM_CAP);
     const bubbleM = pool(new THREE.SphereGeometry(1, 24, 12), ADD({}), 4);
     const ringM = pool(new THREE.RingGeometry(0.82, 1, 32).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.85, depthWrite: false }), 8);
+    // sparks: one pool for engine trails, muzzle flashes, hit sparks, debris and station fires
+    const SPARKS = [], SPARK_CAP = 700, sparkM = pool(new THREE.IcosahedronGeometry(1, 0), ADD({}), SPARK_CAP);
+    function spark(x, y, z, vx, vy, vz, size, col, life, grow = 0) { if (SPARKS.length >= SPARK_CAP) return; SPARKS.push({ x, y, z, vx, vy, vz, size, col: col.isColor ? col.clone() : new THREE.Color(col), t: 0, life, grow }); }
+    function burst(x, z, n, speed, col, size = 0.35, life = 0.5, y = 0.8) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random() * 0.8); spark(x, y, z, Math.cos(a) * v, (Math.random() - 0.2) * speed * 0.4, Math.sin(a) * v, size * (0.6 + Math.random() * 0.8), col, life * (0.6 + Math.random() * 0.8)); } }
+    // a chevron in front of every admiral's lead ship: which way the fleet points (and so where the beam goes)
+    const chevM = pool(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.7), new THREE.Vector2(1.1, 0), new THREE.Vector2(0, -0.7), new THREE.Vector2(0.35, 0)])).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }), 8);
+    // pings: rings that grow and fade (a special is ready, a big ship went down)
+    const PINGS = [], pingM = pool(new THREE.RingGeometry(0.9, 1, 40).rotateX(-PI / 2), ADD({ side: THREE.DoubleSide }), 24);
+    function ping(x, z, r0, r1, col, life = 0.6) { if (PINGS.length >= 24) PINGS.shift(); PINGS.push({ x, z, r0, r1, col: new THREE.Color(col), t: 0, life }); }
     const BEAMS = []; // { f, x, z, a, t, kind: 'aim' | 'charge' | 'fire' | 'keg' }
     const beamM = pool(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0, 0), ADD({}), 8);
     const teamBolt = TEAMS.map(t => new THREE.Color(t.bolt));
-    function fireBolt(from, x, z, tgt, dmg, team, small) { if (BOLTS.length >= BOLT_CAP) return; BOLTS.push({ x, z, tgt, dmg, team, by: from, small, life: 1.4 }); }
+    function fireBolt(from, x, z, tgt, dmg, team, small) { if (BOLTS.length >= BOLT_CAP) return; BOLTS.push({ x, z, tgt, dmg, team, by: from, small, life: 1.4 }); if (!small) spark(x, 1, z, 0, 0, 0, 0.55, teamBolt[team], 0.09); }
     function boom(x, z, size, col = 0xffa040, life = 0.55) { if (BOOMS.length >= BOOM_CAP) BOOMS.shift(); BOOMS.push({ x, z, y: 0.6, size, col: new THREE.Color(col), t: 0, life }); }
 
     // ================= hurting things =================
-    let soundT = 0, shake = 0, phase = 'intro', pt = INTRO, T = 0, clock = LIMIT, winner = -1, why = '', ts = 1, feedQ = [];
+    let kegging = false, surge = false, soundT = 0, shake = 0, phase = 'intro', pt = INTRO, T = 0, clock = LIMIT, winner = -1, why = '', ts = 1, feedQ = [];
     function bubbled(s) { for (const f of F) if (f.team === s.f.team && f.bubble > 0) { const c = flag(f); if (c && Math.hypot(c.x - s.x, c.z - s.z) < BUBBLE_R) return true; } return false; }
     function hurt(tg, amt, by) {
       if (!tg.alive || phase !== 'fight') return;
       if (tg.station) {
         tg.hp = Math.max(0, tg.hp - amt); tg.flash = 0.12; if (by) { by.dmg += amt; by.stDmg = (by.stDmg || 0) + amt; }
-        if (tg.hp / tg.max < 0.3 && !tg.warn) { tg.warn = 1; say(pickOf(SAY.low(TEAMS[tg.team].short))); }
+        if (tg.hp / tg.max < 0.3 && !tg.warn) { tg.warn = 1; say(pickOf(SAY.low(TEAMS[tg.team].short))); ping(tg.x, tg.z, 8, 22, 0xff3020, 1); for (let i = 0; i < 3; i++) ctx.tone({ type: 'square', f0: 700, f1: 500, dur: 0.18, vol: 0.06, at: i * 0.3 }); }
         if (tg.hp <= 0) { tg.alive = false; win(1 - tg.team, 'boom'); }
         return;
       }
@@ -228,16 +238,18 @@ export default {
     function kill(s, by) {
       s.alive = false; s.hp = 0; const f = s.f;
       boom(s.x, s.z, s.r * 1.6, s.type === 'fighter' ? 0xffc060 : 0xff8a30, s.type === 'fighter' ? 0.4 : 0.8);
+      burst(s.x, s.z, s.type === 'fighter' ? 5 : 10 + s.r * 5, 6 + s.r * 3, 0xffb050, 0.3 + s.r * 0.08, 0.9); if (s.type !== 'fighter') { burst(s.x, s.z, 6 + s.r * 2, 4 + s.r * 2, BC[s.f.team].clone().multiplyScalar(0.9), 0.35 + s.r * 0.1, 1.4); ping(s.x, s.z, s.r, s.r * 4, 0xffd8a0, 0.5); }
       if (s.type !== 'fighter') { boom(s.x + (Math.random() - 0.5) * s.r, s.z + (Math.random() - 0.5) * s.r, s.r, 0xffffff, 0.3); if (soundT <= 0) { snd(Math.random() < 0.5 ? 'bt-boom' : 'bt-boom2', 0.7, 0.9 + Math.random() * 0.2); soundT = 0.08; } if (by) by.kills++; shake = Math.max(shake, s.r * 0.08); }
       else if (by) by.swats++;
+      if (f.seat && s.type !== 'fighter' && f.ships.some(o => o.alive)) ctx.vibrate(f.seat, 120);
       if (s.type === 'carrier') f.fighters.forEach((g, j) => { if (g.alive) { g.alive = false; setTimeout(() => boom(g.x, g.z, 1, 0xffc060, 0.35), 60 * j); } }); // the fighters have nowhere to land
       if (!f.dead && !f.ships.some(o => o.alive)) wipe(f, by);
     }
     function wipe(f, by) {
-      f.dead = RESPAWN; f.wipes++; f.charge = 0; f.bubble = 0; f.boost = 0; f.aggro = 0;
+      f.dead = surge ? Math.min(RESPAWN, 5) : RESPAWN; f.wipes++; f.charge = 0; f.bubble = 0; f.boost = 0; f.aggro = 0;
       if (f.ch) f.ch.root.visible = false; f.tag.visible = false;
       feed(by ? `<b style="color:${by.col}">${esc(by.name)}</b> sank <b style="color:${f.col}">${esc(f.name)}</b>` : `<b style="color:${f.col}">${esc(f.name)}</b> was sunk`);
-      say(pickOf(by ? SAY.wipe(by.name, f.name) : SAY.wipe0(f.name)));
+      say(pickOf(by ? SAY.wipe(by.name, f.name) : kegging ? SAY.kegged(f.name) : SAY.wipe0(f.name)));
       if (f.seat) { ctx.vibrate(f.seat, 400); ctx.screen(f.seat, { kind: 'wait', title: 'SPACE DUST', body: `Your fleet is gone. The station is building you a new one: ${Math.ceil(RESPAWN)} seconds.`, theme: { acc: TEAMS[f.team].col } }); f.ui = 'dead'; }
     }
     function win(t, how) {
@@ -266,7 +278,7 @@ export default {
       const along = (x, z, r) => { const px = x - x0, pz = z - z0, u = px * dx + pz * dz; if (u < -r || u > BEAM_LEN + r) return false; return Math.abs(px * dz - pz * dx) < 1.3 + r; };
       for (const g of F) if (g.team !== f.team) for (const s of [...g.ships, ...g.fighters]) if (s.alive && along(s.x, s.z, s.r)) { hurt(s, BEAM_DMG, f); if (s.type !== 'fighter') hits++; }
       const st = ST[1 - f.team]; if (along(st.x, st.z, st.r)) { hurt(st, BEAM_DMG, f); hits++; }
-      f.beams++; shake = Math.max(shake, 0.6); snd('bt-big2', 0.8, 1.2);
+      f.beams++; shake = Math.max(shake, 0.8); snd('bt-big2', 0.8, 1.2); flash('#ffffff', 0.25); for (let u = 0; u < BEAM_LEN; u += 3) spark(x0 + dx * u, 1, z0 + dz * u, (Math.random() - 0.5) * 6, 2, (Math.random() - 0.5) * 6, 0.6, TEAMS[f.team].bolt, 0.5);
       if (hits >= 2) say(pickOf(SAY.beam(f.name, hits)));
     }
     function kegFire(t) {
@@ -277,9 +289,9 @@ export default {
     function kegBlast(t) {
       const a = ST[t], b = ST[1 - t], x0 = a.x + a.dir * 7, len = Math.abs(b.x - x0);
       BEAMS.push({ f: null, x: x0, z: 0, a: t ? PI : 0, len, t: 1.1, life: 1.1, kind: 'keg', w: 5, col: new THREE.Color(0xffc23a) });
-      for (const g of F) if (g.team !== t) for (const s of [...g.ships, ...g.fighters]) if (s.alive && Math.abs(s.z) < 2.6 + s.r) hurt(s, KEG_SHIP, null);
+      kegging = true; for (const g of F) if (g.team !== t) for (const s of [...g.ships, ...g.fighters]) if (s.alive && Math.abs(s.z) < 2.6 + s.r) hurt(s, KEG_SHIP, null); kegging = false;
       hurt(b, KEG_DMG, null); for (let i = 0; i < 6; i++) boom(b.x + (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, 4 + Math.random() * 3, 0xffc23a, 1);
-      shake = 1.4; snd('bt-big', 1);
+      shake = 1.6; snd('bt-big', 1); flash(TEAMS[t].col); for (let x = -40; x <= 40; x += 4) burst(x, (Math.random() - 0.5) * 2, 2, 8, 0xffd060, 0.5, 0.8);
     }
 
     // ================= finding things to shoot =================
@@ -341,13 +353,15 @@ export default {
     const el = { clock: hud.querySelector('.bt-clock'), kbar: hud.querySelector('.kbar i'), kmug: hud.querySelector('.kbar b'), ktxt: hud.querySelector('.bt-kegtxt'), st: [...hud.querySelectorAll('.bt-st')], feed: hud.querySelector('.bt-feed'), say: hud.querySelector('.bt-say') };
     const cards = [...hud.querySelectorAll('.bt-adm')]; // F is red first, then blue: the same order as the cards
     F.forEach(f => { const e = cards[f.i]; f.el = { root: e, hp: e.querySelector('.hp i'), sp: e.querySelector('.sp'), spb: e.querySelector('.sp b'), dead: e.querySelector('.dead b') }; });
+    const flashEl = document.createElement('div'); flashEl.className = 'bt-flash'; hud.appendChild(flashEl);
+    function flash(col, o = 0.5) { flashEl.style.background = col; flashEl.style.setProperty('--fo', o); flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go'); }
     let sayT = 0; function say(t) { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 2.8; }
     function feed(html) { const d = document.createElement('div'); d.innerHTML = html; el.feed.prepend(d); feedQ.push({ d, t: 6 }); while (el.feed.children.length > 5) el.feed.lastChild.remove(); }
     const setW = (e, v) => { const s = (v * 100).toFixed(1) + '%'; if (e._w !== s) { e._w = s; e.style.width = s; } };
     let hudT = 0;
     function paintHud() {
       const ls = Math.max(0, Math.ceil(clock)), txt = `${Math.floor(ls / 60)}:${String(ls % 60).padStart(2, '0')}`; if (el.clock.textContent !== txt) el.clock.textContent = txt;
-      el.clock.classList.toggle('low', clock < 30);
+      el.clock.classList.toggle('low', clock < 60);
       ST.forEach((s, t) => { setW(el.st[t].querySelector('.bar i'), s.hp / s.max); el.st[t].classList.toggle('hit', s.flash > 0); el.st[t].classList.toggle('low', s.hp / s.max < 0.3); });
       const m = keg.m / 100; el.kbar.style.left = (m < 0 ? 50 + m * 50 : 50).toFixed(1) + '%'; setW(el.kbar, Math.abs(m) * 0.5);
       el.kbar.className = m < 0 ? 'red' : 'blue'; el.kmug.style.left = (50 + m * 50).toFixed(1) + '%';
@@ -378,6 +392,7 @@ export default {
         if (auto) { if ((f.think -= dt) <= 0) { f.think = 0.45 + Math.random() * 0.3; aiThink(f); } const a = aiStick(f); sx = a.x; sy = a.y; sp = a.sp; bo = a.bo; }
         else { sx = ctl.x; sy = ctl.y; sp = ctl.pressed(0); bo = ctl.pressed(1); }
       }
+      if (f.cd > 0 && f.cd - dt <= 0 && !f.dead) { const c = flag(f); if (c) ping(c.x, c.z, c.r + 1, c.r + 6, f.col, 0.7); if (f.seat) ctx.vibrate(f.seat, 40); }
       f.cd = Math.max(0, f.cd - dt); f.bcd = Math.max(0, f.bcd - dt); f.boost = Math.max(0, f.boost - dt); f.bubble = Math.max(0, f.bubble - dt); f.aggro = Math.max(0, f.aggro - dt);
       if (f.dead > 0) { f.dead -= dt; if (f.dead <= 0 && phase === 'fight') spawnFleet(f); return; }
       if (sp) special(f);
@@ -396,7 +411,7 @@ export default {
       for (const s of f.ships) {
         if (!s.alive) continue; const [wx, wz] = slot(f, s); let dvx = (wx - s.x) * 2.4, dvz = (wz - s.z) * 2.4; const m = Math.hypot(dvx, dvz); if (m > vmax) { dvx *= vmax / m; dvz *= vmax / m; }
         const k = Math.min(1, dt * 3.2); s.vx += (dvx - s.vx) * k; s.vz += (dvz - s.vz) * k; s.x += s.vx * dt; s.z += s.vz * dt;
-        s.a += wrapA(f.head - s.a) * Math.min(1, dt * 5);
+        const da = wrapA(f.head - s.a) * Math.min(1, dt * 5); s.a += da; s.roll = (s.roll || 0) + (clamp(-da / Math.max(dt, 1e-3) * 0.35, -0.4, 0.4) - (s.roll || 0)) * Math.min(1, dt * 4);
       }
       // fighters: circle the carrier, dive at anything close (anything at all while scrambled)
       const car = f.ships[0];
@@ -452,7 +467,7 @@ export default {
         if (!t.alive || b.life <= 0) { BOLTS.splice(i, 1); continue; }
         const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), sp = 48 * dt;
         b.a = Math.atan2(dz, dx);
-        if (d - t.r * 0.7 <= sp) { hurt(t, b.dmg, b.by); if (Math.random() < 0.3) boom(t.x - dx / d * t.r * 0.7, t.z - dz / d * t.r * 0.7, b.small ? 0.4 : 0.7, b.team ? 0x9ad8ff : 0xffa080, 0.2); BOLTS.splice(i, 1); continue; }
+        if (d - t.r * 0.7 <= sp) { hurt(t, b.dmg, b.by); { const hx = t.x - dx / d * t.r * 0.7, hz = t.z - dz / d * t.r * 0.7; burst(hx, hz, b.small ? 1 : 3, 9, b.team ? 0x9ad8ff : 0xffb080, 0.22, 0.28, 1); if (Math.random() < 0.2) boom(hx, hz, b.small ? 0.4 : 0.7, b.team ? 0x9ad8ff : 0xffa080, 0.2); } BOLTS.splice(i, 1); continue; }
         b.x += dx / d * sp; b.z += dz / d * sp;
       }
       for (let i = TORPS.length - 1; i >= 0; i--) {
@@ -471,7 +486,7 @@ export default {
       const w = [0, 0]; for (const s of all) if (Math.hypot(s.x, s.z) < KEG_R) w[s.f.team] += s.T.w;
       keg.cont = w[0] > 0 && w[1] > 0;
       if (keg.cont) return;
-      if (w[0] > 0) keg.m -= 100 / KEG_FILL * dt * Math.min(1.6, 0.7 + w[0] * 0.15); else if (w[1] > 0) keg.m += 100 / KEG_FILL * dt * Math.min(1.6, 0.7 + w[1] * 0.15);
+      if (w[0] > 0) keg.m -= 100 / KEG_FILL * dt * Math.min(1.6, 0.7 + w[0] * 0.15) * (surge ? 2 : 1); else if (w[1] > 0) keg.m += 100 / KEG_FILL * dt * Math.min(1.6, 0.7 + w[1] * 0.15) * (surge ? 2 : 1);
       else keg.m -= Math.sign(keg.m) * Math.min(Math.abs(keg.m), 3 * dt);
       if (keg.m <= -100) kegFire(0); else if (keg.m >= 100) kegFire(1);
     }
@@ -481,7 +496,7 @@ export default {
     function draw(dt) {
       const put = (s, y = 0) => {
         const I = INST[s.type]; if (!s.alive) { I.hull.setMatrixAt(s.idx, ZERO); I.trim.setMatrixAt(s.idx, ZERO); return; }
-        const bob = Math.sin(T * 1.6 + s.bob) * 0.15, bank = s.type === 'fighter' ? clamp(wrapA(Math.atan2(s.vz, s.vx) - s.a) * 2, -0.6, 0.6) : 0;
+        const bob = Math.sin(T * 1.6 + s.bob) * 0.15, bank = s.type === 'fighter' ? clamp(wrapA(Math.atan2(s.vz, s.vx) - s.a) * 2, -0.6, 0.6) : s.roll || 0;
         Q.setFromEuler(EU.set(bank, -s.a, 0, 'YXZ')); M4.compose(V.set(s.x, y + bob, s.z), Q, S.setScalar(1)); I.hull.setMatrixAt(s.idx, M4); I.trim.setMatrixAt(s.idx, M4);
         s.flash = Math.max(0, s.flash - dt); s.fc -= dt; I.hull.setColorAt(s.idx, CL.copy(BC[s.f.team]).lerp(WHITE, s.flash > 0 ? 0.45 : 0));
       };
@@ -509,13 +524,29 @@ export default {
       if (keg.fire) { const st = ST[keg.fire.t], k = 1 - keg.fire.c / (ctx.test ? 0.6 : 2.2); beam(st.x + st.dir * 7, 0, st.team ? PI : 0, Math.abs(ST[1 - st.team].x - st.x) - 7, 0.3 + k * 1.2, CL.set(0xffc23a).multiplyScalar(0.25 + k * 0.5 + Math.sin(T * 30) * 0.1)); }
       for (let i = n; i < 8; i++) beamM.setMatrixAt(i, ZERO);
       beamM.instanceMatrix.needsUpdate = true; beamM.instanceColor.needsUpdate = true;
+      // engine trails: every ship leaves a short glowing wake in its admiral's colour (longer and hotter on BOOST)
+      trailT -= dt; const emit = trailT <= 0; if (emit) trailT = 0.028;
+      if (emit && phase !== 'end') for (const f of F) { if (f.dead) continue; const hot = f.boost > 0;
+        for (const s of f.ships) if (s.alive) { const sp2 = Math.hypot(s.vx, s.vz); if (sp2 < 0.6 && !hot) continue; const bx = s.x - Math.cos(s.a) * s.r * 1.15, bz = s.z - Math.sin(s.a) * s.r * 1.15; spark(bx + (Math.random() - 0.5) * 0.3, 0.6, bz + (Math.random() - 0.5) * 0.3, -Math.cos(s.a) * (hot ? 6 : 2), 0, -Math.sin(s.a) * (hot ? 6 : 2), (hot ? 0.55 : 0.32) * (0.6 + s.r * 0.25), hot ? WHITE : f.c3, hot ? 0.55 : 0.35, -0.4); }
+        if (Math.random() < 0.5) for (const g of f.fighters) if (g.alive) spark(g.x - Math.cos(g.a) * 0.6, 1.3, g.z - Math.sin(g.a) * 0.6, 0, 0, 0, 0.2, f.c3, 0.25, -0.5); }
+      // a hurt station smokes, then burns
+      for (const st of ST) { const k = st.hp / st.max; if (!st.alive || k > 0.6 || Math.random() > (k < 0.3 ? 0.7 : 0.3) * dt * 30) continue; const a = Math.random() * TAU, r = Math.random() * 5;
+        spark(st.x + Math.cos(a) * r, 2, st.z + Math.sin(a) * r, (Math.random() - 0.5) * 1.5, 3 + Math.random() * 3, (Math.random() - 0.5) * 1.5, 0.6 + Math.random() * 0.6, k < 0.3 ? (Math.random() < 0.6 ? 0xff7a20 : 0xffd060) : 0x705040, 0.9, 0.8); }
+      n = 0; for (let i = SPARKS.length - 1; i >= 0; i--) { const p = SPARKS[i]; p.t += dt; const k = p.t / p.life; if (k >= 1) { SPARKS.splice(i, 1); continue; }
+        const dr = Math.max(0, 1 - dt * 2.5); p.vx *= dr; p.vz *= dr; p.vy *= dr; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        M4.compose(V.set(p.x, p.y, p.z), Q.identity(), S.setScalar(Math.max(0.01, p.size * (1 + p.grow * k)))); sparkM.setMatrixAt(n, M4); sparkM.setColorAt(n, CL.copy(p.col).multiplyScalar(1 - k)); n++; }
+      sparkM.count = n; sparkM.instanceMatrix.needsUpdate = true; if (n) sparkM.instanceColor.needsUpdate = true;
+      n = 0; for (const f of F) { const c = flag(f); if (f.dead || !c || phase !== 'fight') continue; const r = c.r + 2.2 + Math.sin(T * 6) * 0.15; Q.setFromAxisAngle(Y, -f.head); M4.compose(V.set(c.x + Math.cos(f.head) * r, -0.55, c.z + Math.sin(f.head) * r), Q, S.setScalar(f.role === 'dread' ? 1.4 : 1)); chevM.setMatrixAt(n, M4); chevM.setColorAt(n, f.c3); n++; }
+      chevM.count = n; chevM.instanceMatrix.needsUpdate = true; if (n) chevM.instanceColor.needsUpdate = true;
+      n = 0; for (let i = PINGS.length - 1; i >= 0; i--) { const p = PINGS[i]; p.t += dt; const k = p.t / p.life; if (k >= 1) { PINGS.splice(i, 1); continue; } M4.compose(V.set(p.x, -0.5, p.z), Q.identity(), S.setScalar(p.r0 + (p.r1 - p.r0) * Math.sqrt(k))); pingM.setMatrixAt(n, M4); pingM.setColorAt(n, CL.copy(p.col).multiplyScalar(1 - k)); n++; }
+      pingM.count = n; pingM.instanceMatrix.needsUpdate = true; if (n) pingM.instanceColor.needsUpdate = true;
       // stations, keg
       for (const st of ST) { st.flash = Math.max(0, st.flash - dt); st.root.rotation.y += dt * 0.12 * (st.team ? -1 : 1); st.root.position.y = st.flash > 0 ? 0.25 : 0; }
       keg.root.rotation.y += dt * 0.3; keg.km.position.y = 2 + Math.sin(T * 1.2) * 0.3;
       const km = keg.m / 100; keg.ring.material.color.set(keg.fire || keg.lock > 0 ? 0x553a10 : keg.cont ? (Math.floor(T * 6) % 2 ? 0xffffff : 0xffc23a) : km < -0.02 ? TEAMS[0].col : km > 0.02 ? TEAMS[1].col : 0xffc23a);
       for (const f of F) { f.tag.visible = !f.dead; const c = flag(f); if (c) f.tag.position.set(c.x, 6.5 + (f.role === 'dread' ? 2 : 0), c.z - c.r - 1.5); if (f.ch) f.ch.update(T, dt); }
     }
-    const EU = new THREE.Euler();
+    const EU = new THREE.Euler(); let trailT = 0;
 
     // ================= start =================
     F.forEach(spawnFleet);
@@ -526,7 +557,10 @@ export default {
       if ((sayT -= dt0) <= 0) el.say.classList.remove('pop');
       for (let i = feedQ.length - 1; i >= 0; i--) { if ((feedQ[i].t -= dt0) <= 0) { feedQ[i].d.remove(); feedQ.splice(i, 1); } }
       if (phase === 'intro' && pt <= 0) { phase = 'fight'; ctx.banner('FIGHT', '', 0.8); say(pickOf(SAY.start)); ctx.tone({ type: 'square', f0: 440, f1: 880, dur: 0.3, vol: 0.1 }); }
-      if (phase === 'fight') { clock -= dt; if (clock <= 0) { clock = 0; const a = ST[0].hp / ST[0].max, b = ST[1].hp / ST[1].max; const d = [0, 1].map(t => F.filter(f => f.team === t).reduce((s, f) => s + f.dmg, 0)); win(Math.abs(a - b) > 0.005 ? (a > b ? 0 : 1) : (d[0] >= d[1] ? 0 : 1), 'time'); } }
+      if (phase === 'fight') { const c0 = clock; clock -= dt;
+        if (c0 > 60 && clock <= 60 && LIMIT > 90) { surge = true; ctx.banner('LAST MINUTE', 'the keg fills twice as fast · fleets rebuild faster', ctx.test ? 0.8 : 2.4); hud.classList.add('surge'); ctx.tone({ type: 'sawtooth', f0: 220, f1: 660, dur: 0.6, vol: 0.08 }); }
+        if (clock <= 10 && Math.ceil(c0) !== Math.ceil(clock)) ctx.tone({ type: 'square', f0: clock <= 3 ? 1320 : 880, dur: 0.08, vol: 0.06 });
+        if (clock <= 0) { clock = 0; const a = ST[0].hp / ST[0].max, b = ST[1].hp / ST[1].max; const d = [0, 1].map(t => F.filter(f => f.team === t).reduce((s, f) => s + f.dmg, 0)); win(Math.abs(a - b) > 0.005 ? (a > b ? 0 : 1) : (d[0] >= d[1] ? 0 : 1), 'time'); } }
       if (phase === 'end') { ts = Math.min(1, ts + dt0 * 0.25); if (pt <= 0 && !G.done) finish(); }
       for (const f of F) stepFleet(f, dt);
       let all = [];
@@ -553,7 +587,7 @@ export default {
     G.fx = { beamM, boltM, torpM, boomM };
     G.hurtStation = (t, amt) => hurt(ST[t], amt, null); G.setKeg = m => { keg.m = m; }; G.hp = i => fleetHp(F[i]);
     G.resize = (w, h) => { camera.aspect = w / h; camera.updateProjectionMatrix(); };
-    G.dispose = () => { for (const f of F) { if (f.ch) f.ch.dispose(); f.tag.material.map.dispose(); f.tag.material.dispose(); } for (const I of Object.values(INST)) { I.hull.dispose(); I.trim.dispose(); } for (const m of [boltM, torpM, boomM, bubbleM, ringM, beamM]) m.dispose(); for (const o of own) o.dispose && o.dispose(); };
+    G.dispose = () => { for (const f of F) { if (f.ch) f.ch.dispose(); f.tag.material.map.dispose(); f.tag.material.dispose(); } for (const I of Object.values(INST)) { I.hull.dispose(); I.trim.dispose(); } for (const m of [boltM, torpM, boomM, bubbleM, ringM, beamM, sparkM, chevM, pingM]) m.dispose(); for (const o of own) o.dispose && o.dispose(); };
     G.resize(innerWidth, innerHeight);
     return G;
   },

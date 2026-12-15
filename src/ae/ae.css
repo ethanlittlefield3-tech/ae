@@ -600,3 +600,9 @@ body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
 @keyframes bt-pop { 0% { transform: translateX(-50%) scale(1.5); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 .hud-battle .ae-banner { color: #E6FBFF; -webkit-text-stroke: 3px #050a14; text-shadow: 0 0 16px #5AE0FF, 0 0 34px #5AE0FF, 6px 6px 0 #050a14; letter-spacing: .1em; }
 body:has(.hud-battle) #ae-kb { top: 13vh; bottom: auto; }
+.hud-battle .bt-flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+.hud-battle .bt-flash.go { animation: bt-flash .45s ease-out both; }
+@keyframes bt-flash { 0% { opacity: var(--fo, .5); } 100% { opacity: 0; } }
+.hud-battle.surge .bt-clock { color: #FFE27A; border-bottom-color: #FF4A3D; animation: bt-beat .5s ease-in-out infinite; }
+.hud-battle.surge .bt-kegtxt::after { content: " ×2"; color: #fff; }
+@keyframes bt-beat { 50% { transform: scale(1.08); } }
