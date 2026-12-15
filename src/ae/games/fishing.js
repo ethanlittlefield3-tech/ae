@@ -102,6 +102,14 @@ export default {
       return { seat, ch, x, z, hold, bar, thrown, held: 0, lit: false, done: false, fly: null, catch: [], selfs: 0, wasDown: false, botHold: 0, buzz: 0 };
     });
 
+    // ----- aim markers: a spinning arrow over where your stick lands if you let go now (one draw for everybody) -----
+    const aim = new THREE.InstancedMesh(keep(new THREE.ConeGeometry(0.32, 0.75, 4).rotateX(PI)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff })), C.length);
+    aim.frustumCulled = false; aim.renderOrder = 5; C.forEach((c, i) => aim.setColorAt(i, new THREE.Color(ctx.color(c.seat)))); scene.add(aim);
+    const aimO = new THREE.Object3D(), reach = held => Math.min(SHORE + 2.2 + Math.min(held, FUSE) / FUSE * 21, 23.5);
+    let crackle = 0;
+    const gain = (c, text, big) => { const d = document.createElement('div'); d.className = 'gain' + (big ? ' big' : ''); d.textContent = text; d.style.setProperty('--pc', ctx.color(c.seat)); v3.set(c.ch.root.position.x, c.ch.height * 1.25 + 0.4, c.z).project(camera); d.style.left = ((v3.x * 0.5 + 0.5) * 100).toFixed(1) + '%'; d.style.top = ((0.5 - v3.y * 0.5) * 100).toFixed(1) + '%'; hud.appendChild(d); setTimeout(() => d.remove(), 1600); };
+    const v3 = new THREE.Vector3();
+
     // ----- the weigh-in board -----
     hud.innerHTML = `<div class="card"><small>GREETINGS FROM</small><b>LAKE KABOOM</b></div><div class="cast"></div><div class="board">${C.map(c => `<div style="--pc:${ctx.color(c.seat)}"><span>${c.seat.name}</span><b>0.0</b><i>LB</i></div>`).join('')}</div><div class="pop"></div>`;
     const el = { cast: hud.querySelector('.cast'), board: [...hud.querySelectorAll('.board > div')], pop: hud.querySelector('.pop') };
@@ -142,8 +150,8 @@ export default {
       ctx.sfx(ctx.hasSound('df-boom') ? 'df-boom' : 'thud', 0.9, 0.9 + Math.random() * 0.2);
       const got = fish.filter(f => !f.dead && Math.hypot(f.x - f0.x, (f.y - f0.y) * 1.2) < BLAST);
       for (const f of got) { f.dead = true; f.by = c; f.up = 0; c.catch.push(f); }
-      if (got.length) { const best = got.reduce((m, f) => f.lb > m.lb ? f : m); const sum = Math.round(got.reduce((a, f) => a + f.lb, 0) * 10) / 10; if (best.def.rare || best.lb >= 15) pop(`${c.seat.name}: ${best.def.name}!`, best.def.boot ? '0 lb. it is a boot.' : `${best.lb} lb`); ctx.status(c.seat, { msg: `+${sum} LB` }); }
-      else ctx.status(c.seat, { msg: 'NOTHING. JUST WET.' });
+      if (got.length) { const best = got.reduce((m, f) => f.lb > m.lb ? f : m); const sum = Math.round(got.reduce((a, f) => a + f.lb, 0) * 10) / 10; setTimeout(() => { if (!dead) gain(c, `+${sum} LB`, sum >= 15); }, 1500); if (best.def.rare || best.lb >= 15) pop(`${c.seat.name}: ${best.def.name}!`, best.def.boot ? '0 lb. it is a boot.' : `${best.lb} lb`); ctx.status(c.seat, { msg: `+${sum} LB` }); }
+      else { ctx.status(c.seat, { msg: 'NOTHING. JUST WET.' }); gain(c, 'JUST WET', false); }
       c.fly = null; board();
     }
     function finish() {
@@ -191,6 +199,10 @@ export default {
       for (const b of booms) if (b.t < 1) { b.t += dt * 1.6; b.m.scale.setScalar(0.4 + b.t * BLAST * 1.1); b.m.material.opacity = Math.max(0, 0.7 * (1 - b.t)); if (b.t >= 1) b.m.visible = false; }
       for (const s of splash) if (s.t < 1) { s.t += dt * 1.4; s.m.scale.set(1 + s.t, 0.4 + Math.sin(s.t * PI) * 2.6, 1 + s.t); s.m.position.y = 0.2 + s.m.scale.y / 2 - 0.4; s.m.material.opacity = Math.max(0, 0.85 * (1 - s.t)); if (s.t >= 1) s.m.visible = false; }
       syncFish();
+      let anyLit = false;
+      C.forEach((c, i) => { if (c.lit && phase === 'cast') { anyLit = true; const k = c.held / FUSE, pulse = 1 + Math.sin(T * (8 + k * 16)) * 0.08; aimO.position.set(reach(c.held), 0.75 + Math.abs(Math.sin(T * 5 + i)) * 0.3 + (i % 3) * 0.45, c.z * 0.6); aimO.rotation.set(0, T * 3 + i, 0); aimO.scale.setScalar((0.75 + k * 0.6) * pulse); } else aimO.scale.setScalar(0); aimO.updateMatrix(); aim.setMatrixAt(i, aimO.matrix); });
+      aim.instanceMatrix.needsUpdate = true; aim.visible = anyLit;
+      if (anyLit && (crackle -= dt) <= 0) { crackle = 0.09 + Math.random() * 0.08; ctx.noise({ dur: 0.03, vol: 0.05, f: 3200 + Math.random() * 1800 }); }
       for (const c of C) c.ch.update(T, dt);
       shake = Math.max(0, shake - dt * 1.4); fitCam(); camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
     };

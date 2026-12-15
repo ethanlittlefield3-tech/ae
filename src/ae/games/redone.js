@@ -91,6 +91,10 @@ export default {
     function setGlove(seat) { glove.clear(); const col = new THREE.Color(ctx.color(seat)); const g = Gp(P(new THREE.SphereGeometry(0.1, 12, 9), col, [0, 0, 0.24], { s: [1.1, 0.8, 1.2] }), P(new THREE.CylinderGeometry(0.07, 0.085, 0.5, 10), col.clone().multiplyScalar(0.7), [0, -0.03, 0.55], { r: [PI / 2 - 0.12, 0, 0] }), ...[-0.07, 0, 0.07].map(x => P(new THREE.SphereGeometry(0.04, 8, 6), col, [x, 0.01, 0.15], { s: [1, 1, 1.6] }))); glove.add(bake(g, [], { shadows: true })); }
     // smoke for the bad ending
     const puffG = keep(new THREE.SphereGeometry(0.3, 10, 8)), puffM = keep(new THREE.MeshBasicMaterial({ color: 0x1a1a1a, transparent: true, opacity: 0.85 })), puffs = Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(puffG, puffM); m.visible = false; m.userData.a = i / 7 * PI * 2; scene.add(m); return m; });
+    // a fireball for BANG, a spark for each snip
+    const ballM = keep(new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })), ball = new THREE.Mesh(puffG, ballM); ball.visible = false; ball.position.set(0, 1.0, -0.1); scene.add(ball);
+    const sparkM = keep(new THREE.MeshBasicMaterial({ color: 0xfff1a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })), spark = new THREE.Mesh(puffG, sparkM); spark.visible = false; rig.add(spark);
+    let ballT = 0, sparkT = 0, beatT = 0, camPush = 0;
     // everyone, peering over the bomb
     const W = players.map((seat, i) => { const ch = ctx.makeChar(seat.spec, { shadows: false }); ch.root.scale.setScalar(0.56); const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 0.62 }); tag.position.y = ch.height + 0.12; ch.root.add(tag); scene.add(ch.root); return { seat, ch, take: 0, give: 0, win: false, note: '', time: null }; });
     if (!ctx.test) for (const [nm, f] of [['r-bang', 'kenney-scifi/explosionCrunch_000.ogg'], ['r-low', 'kenney-scifi/lowFrequency_explosion_000.ogg'], ['r-snip', 'kenney-impact/impactMetal_light_002.ogg'], ['r-ok', 'kenney-jingles/jingles_STEEL07.ogg'], ['r-new', 'kenney-scifi/computerNoise_001.ogg']]) ctx.sound(nm, f);
@@ -129,7 +133,7 @@ export default {
     function bang(why) {
       phase = 'boom'; pt = ctx.test ? 1.2 : 3.8; shake = 1; rig.visible = false; hud.classList.remove('calm'); el.flash.classList.remove('go'); void el.flash.offsetWidth; el.flash.classList.add('go');
       ctx.sfx(ctx.hasSound('r-bang') ? 'r-bang' : 'thud', 1); if (ctx.hasSound('r-low')) ctx.sfx('r-low', 0.9); ctx.noise({ dur: 0.9, vol: 0.5, f: 500 });
-      puffs.forEach(p => { p.visible = true; p.position.set(0, 1.0, -0.1); p.scale.setScalar(0.4); });
+      puffs.forEach(p => { p.visible = true; p.position.set(0, 1.0, -0.1); p.scale.setScalar(0.4); }); ballT = 0.55; ball.visible = true;
       for (const w of W) { w.take += w === cutter ? 2 : 1; w.ch.root.visible = true; w.ch.st.move = 'sit'; ctx.vibrate(w.seat, 400); ctx.screen(w.seat, { kind: 'wait', title: 'BANG', body: w === cutter ? `${why} That is 2 sips.` : `${cutter.seat.name} blew you up. Drink.` }); }
       cutter.ch.root.position.set(0, 0.3, -1.7); cutter.note = 'Blew everyone up';
       ctx.banner('BANG', why, pt);
@@ -141,7 +145,7 @@ export default {
       ctx.banner('DEFUSED', `${cutter.seat.name} with ${Math.ceil(left)} s to spare`, pt);
     }
     function cut(wi) {
-      const w = wires[wi]; if (!w || w.cut || phase !== 'live') return; w.cut = true; snip = 0.3; w.a.rotation.x = -0.9; w.b.rotation.x = 0.9; ctx.sfx(ctx.hasSound('r-snip') ? 'r-snip' : 'click', 0.9);
+      const w = wires[wi]; if (!w || w.cut || phase !== 'live') return; w.cut = true; snip = 0.3; sparkT = 0.2; spark.visible = true; spark.position.set(w.x, 0.24, 0.0); shake = Math.max(shake, 0.12); w.a.rotation.x = -0.9; w.b.rotation.x = 0.9; ctx.sfx(ctx.hasSound('r-snip') ? 'r-snip' : 'click', 0.9);
       if (wi !== stage.safe) { bang(`${cutter.seat.name} cut the wrong wire.`); return; }
       cuts++; live = live.filter(i => i !== wi); aim = -1;
       if (cuts >= plan.cuts) { dots(); safe(); return; }
@@ -164,14 +168,20 @@ export default {
       else if (phase === 'live') {
         left -= dt; used += dt; drawClock(Math.max(0, left)); hud.classList.toggle('late', left <= 10);
         if ((tick -= dt) <= 0) { tick = left <= 10 ? 0.25 : left <= 25 ? 0.5 : 1; ctx.tone({ type: 'square', f0: 1100, f1: 1100, dur: 0.04, vol: 0.05 }); }
+        if (left <= 15 && (beatT -= dt) <= 0) { beatT = left <= 6 ? 0.45 : 0.7; ctx.tone({ type: 'sine', f0: 72, f1: 44, dur: 0.13, vol: 0.16 }); }
         if (left <= 0) bang('Out of time.');
       } else if ((pt -= dt) <= 0) { if (idx + 1 >= BOMBS) finish(); else nextBomb(); }
       // lights, camera, panic
       const beat = 0.5 + 0.5 * Math.sin(T * (phase === 'live' && left <= 10 ? 14 : 5.6)); alarm.intensity = phase === 'safe' ? 0 : 6 + beat * 26; bulbM.emissiveIntensity = phase === 'safe' ? 2.2 : 1 + beat * 1.4;
-      shake = Math.max(0, shake - dt * 1.4); camera.position.copy(CAM); camera.position.x += (Math.random() - 0.5) * shake * 0.25 + Math.sin(T * 0.6) * 0.015; camera.position.y += (Math.random() - 0.5) * shake * 0.25; camera.lookAt(LOOK);
+      // the camera creeps in on the bomb as the clock runs down, and leans toward the wire in the cutters
+      const push = phase === 'live' ? Math.min(1, Math.max(0, 1 - left / plan.secs) * 1.15) : phase === 'safe' ? -0.25 : 0; camPush += (push - camPush) * Math.min(1, dt * 1.5); const pk = camPush;
+      shake = Math.max(0, shake - dt * 1.4); camera.position.copy(CAM); camera.position.x += (Math.random() - 0.5) * shake * 0.25 + Math.sin(T * 0.6) * 0.015 + tool.position.x * 0.22 * Math.max(0, pk); camera.position.y += (Math.random() - 0.5) * shake * 0.25 - pk * 0.17; camera.position.z -= pk * 0.3;
+      camera.lookAt(LOOK.x + tool.position.x * 0.3 * Math.max(0, pk), LOOK.y, LOOK.z);
+      if (ballT > 0) { ballT -= dt; const k = 1 - Math.max(0, ballT) / 0.55; ball.scale.setScalar(0.3 + k * 3.4); ballM.opacity = (1 - k) * 0.95; ballM.color.setHex(k < 0.3 ? 0xfff0c0 : 0xff8a30); if (ballT <= 0) ball.visible = false; }
+      if (sparkT > 0) { sparkT -= dt; const k = 1 - Math.max(0, sparkT) / 0.2; spark.scale.setScalar(0.08 + k * 0.5); sparkM.opacity = 1 - k; if (sparkT <= 0) spark.visible = false; }
       for (const w of W) { if (w.ch.root.visible) w.ch.update(T, dt); }
       // the cutters hover over the aimed wire, and bite when they cut
-      const tx = aim >= 0 && wires[aim] ? wires[aim].x : 0; tool.position.x += (tx - tool.position.x) * Math.min(1, dt * 12); tool.position.y = 0.34 + Math.sin(T * 5) * 0.012 + (aim < 0 ? 0.12 : 0); tool.visible = phase === 'live' || phase === 'safe';
+      const tx = aim >= 0 && wires[aim] ? wires[aim].x : 0; tool.position.x += (tx - tool.position.x) * Math.min(1, dt * 12); tool.position.y = 0.34 + Math.sin(T * 5) * 0.012 + (aim < 0 ? 0.12 : 0); const quake = phase === 'live' && left <= 20 ? (20 - left) / 20 : 0; tool.rotation.z = (Math.random() - 0.5) * quake * 0.09; tool.position.y += (Math.random() - 0.5) * quake * 0.012; tool.visible = phase === 'live' || phase === 'safe';
       snip = Math.max(0, snip - dt); const open = snip > 0 ? 0.02 : 0.2 + Math.sin(T * 7) * 0.05; jawA.rotation.y = open; jawB.rotation.y = -open;
       if (phase === 'boom') puffs.forEach((p, i) => { const k = 1 - Math.max(0, pt) / 3.8; p.position.set(Math.cos(p.userData.a) * k * 1.3, 1.0 + k * (1.1 + i * 0.12), -0.1 + Math.sin(p.userData.a) * k * 0.7); p.scale.setScalar(0.5 + k * 2.2); });
     };
