@@ -9,6 +9,7 @@
 // ice with jumps. First into the punch bowl at the bottom wins, then LAST DROP counts down for everyone else.
 // No physics engine: a racer is a point sliding on the height field, with its own simple rules.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake, SKIN } from '../chars.js';
 import { rng } from '../rng.js';
 import { makeCourse, S, GW, WALL, SKIX, n2 } from './liquid-course.js';
@@ -16,7 +17,7 @@ import { makeCourse, S, GW, WALL, SKIX, n2 } from './liquid-course.js';
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pickOf = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 const ORD = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
 // slope pull, air gravity, quadratic drag, top speed, steering (water, ice, air), flow, hop, the hardest landing that is not a splat
-const GRAV = 26, GAIR = 30, C2 = 0.011, VMAX = 34, STEER = [17, 4.5, 3], PUSH = 3.6, BRAKE = 7, CUR = 1.6, HOP = 8.5, IMPACT = 15, SHATTER = 12, BEHIND = 46;
+const GRAV = 26, GAIR = 30, C2 = 0.011, VMAX = 34, STEER = [17, 4.5, 3], PUSH = 3.6, BRAKE = 7, CUR = 1.6, HOP = 8.5, IMPACT = 15, SHATTER = 12, BEHIND = 46, TURN = [1.3, 0.3];
 // linear drag on each surface for [water, ice]: water soaks into snow, ice flies on it
 const DRAG = [[1.0, 0.12], [0.35, 0.06], [0.42, 0.24], [0.42, 0.24], [0.5, 0.38], [0.28, 0.18], [0.55, 0.42], [0.42, 0.32], [0.3, 0.2]];
 const SAY = {
@@ -250,6 +251,14 @@ export default {
     const WHITE = new THREE.Color(0xffffff), STEAM = new THREE.Color(0xe8eef2), PINK = new THREE.Color(0xff3b6b), CYAN = new THREE.Color(0xbff4ff);
     // clouds: four puffs a cloud, one mesh
     const cloudM = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(1, 10, 7)), keep(new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.9, transparent: true, opacity: 0.92 })), n * 4); cloudM.count = 0; cloudM.frustumCulled = false; scene.add(cloudM);
+    // splat stains: a puddle of your colour where you burst, shrinking away (one mesh)
+    const SN = 28, stains = [], stainM = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(1, 14).rotateX(-PI / 2)), keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 })), SN); stainM.count = 0; stainM.frustumCulled = false; stainM.receiveShadow = true; scene.add(stainM);
+    for (let i = 0; i < SN; i++) stainM.setColorAt(i, col.setHex(0xffffff));
+    let stainI = 0; const stain = (r, color, size) => { const st = { x: r.x, s: r.s, size: size * (0.8 + Math.random() * 0.4), t: 0, life: 14, rot: Math.random() * PI, color }; stains[stainI % SN] = st; stainI++; };
+    // the leader's gold crown, floating over the front blob
+    const crown = (() => { const parts = [new THREE.CylinderGeometry(0.5, 0.42, 0.28, 10, 1, true).toNonIndexed()]; for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; parts.push(new THREE.ConeGeometry(0.13, 0.34, 5).translate(Math.cos(a) * 0.46, 0.28, Math.sin(a) * 0.46).toNonIndexed()); } const geo = mergeGeometries(parts); parts.forEach(q => q.dispose()); return new THREE.Mesh(keep(geo), keep(new THREE.MeshStandardMaterial({ color: 0xffc83a, emissive: 0x5a3a00, roughness: 0.3, metalness: 0.7, side: THREE.DoubleSide }))); })(); crown.visible = false; scene.add(crown);
+    // screen shake: kick(amount), it settles in about half a second
+    let shake = 0, fovT = 55; const kick = a => { shake = Math.min(1.2, shake + a); };
 
     // ================= the HUD: a section card, the standings, a mountain tube, LAST DROP, the commentator =================
     hud.innerHTML = `<div class="lq-sec"><small>NOW ENTERING</small><b>THE SUMMIT</b><i></i></div>
@@ -260,11 +269,11 @@ export default {
     const tell = (r, msg, secs = 1.8) => { r.msg = msg; r.msgT = secs; };
 
     // ================= the race =================
-    let T = 0, lead0 = 0, phase = 'intro', pt = ctx.test ? 1.2 : 6.6, raceT = 0, lastT = -1, finished = 0, secShown = '', leadI = -1, boardT = 0, camS = -14, camSp = 0, camX = 0, camY = h(0, -14) + 9, said = {};
+    let T = 0, firstT = 0, lead0 = 0, phase = 'intro', pt = ctx.test ? 1.2 : 6.6, raceT = 0, lastT = -1, finished = 0, secShown = '', leadI = -1, crownPop = 0, boardT = 0, camS = -14, camSp = 0, camX = 0, camY = h(0, -14) + 9, said = {};
     const chars = [];
     const G = {
       scene, camera, done: false, results: [], headline: '', R, CO, grates, goats, plow, LEN, FIN, BOWL,
-      get phase() { return phase; }, get lastT() { return lastT; }, get finished() { return finished; },
+      get phase() { return phase; }, get raceT() { return raceT; }, get lastT() { return lastT; }, get finished() { return finished; },
       place(i, x, s, o = {}) { const r = R[i]; r.x = x; r.s = s; r.y = g(x, s) + (o.up || 0); r.vx = o.vx || 0; r.vs = o.vs || 0; r.vy = 0; r.vyg = 0; r.air = !!o.up; r.st = 'race'; r.inv = 0; r.peak = r.y; if (o.vol) r.vol = o.vol; },
       ground: g, surf, skip() { pt = 0; }, drive(i, f) { R[i].force = f; },
     };
@@ -290,7 +299,7 @@ export default {
           const [gx, gs] = grad(r.x, r.s), ln = Math.hypot(gx, 1, gs), nx = -gx / ln, ny = 1 / ln, ns = -gs / ln;
           const vn = r.vx * nx + r.vy * ny + r.vs * ns, water = surf(r.x, r.s) === S.WATER;
           r.y = gy; r.air = false; r.vx -= nx * vn; r.vs -= ns * vn; r.vyg = 0;
-          if (water) { burst(r, 10, 4, CYAN, 0.16, 5, 0.7); r.vx *= 0.8; r.vs *= 0.8; if (vn < -IMPACT) bloop(0.7); }
+          if (water) { burst(r, 10, 4, CYAN, 0.16, 5, 0.7); r.vx *= 0.8; r.vs *= 0.8; if (vn < -IMPACT) { bloop(0.7); kick(0.2); } }
           else if (r.inv <= 0 && vn < -IMPACT) { splat(r, ice ? 'shatter' : 'fall'); return; }
           else { r.sq = Math.min(1, -vn / 14); if (vn < -6) burst(r, 5, 3, r.color, 0.12, 3, 0.5); }
         }
@@ -298,9 +307,11 @@ export default {
       }
       const [gx, gs] = grad(r.x, r.s), k = 1 / (1 + gx * gx + gs * gs), sf = surf(r.x, r.s);
       let ax = -GRAV * gx * k, as = -GRAV * gs * k;
-      ax += inp.x * STEER[r.form]; as += Math.max(0, inp.y) * PUSH - (inp.y < 0 ? -inp.y * BRAKE * Math.sign(r.vs) : 0);
+      ax += inp.x * STEER[r.form] * 0.75; as += Math.max(0, inp.y) * PUSH - (inp.y < 0 ? -inp.y * BRAKE * Math.sign(r.vs) : 0);
       if (sf === S.WATER && !ice) { const t = CO.dc(r.s), tl = Math.hypot(t, 1); ax += (t / tl) * CUR; as += (1 / tl) * CUR; ax += (c(r.s) - r.x) * 0.6; }
       r.vx += ax * dt; r.vs += as * dt;
+      // carving: the stick also turns the way you are already flowing, so a turn keeps its speed
+      { const sp0 = Math.hypot(r.vx, r.vs); if (sp0 > 2 && inp.x) { const a = inp.x * TURN[r.form] * (r.seat.bot && !r.force ? 0.3 : 1) * Math.min(1, sp0 / 8) * dt, ca = Math.cos(a), sa = Math.sin(a), vx = r.vx; r.vx = vx * ca + r.vs * sa; r.vs = r.vs * ca - vx * sa; } }
       const sp = Math.hypot(r.vx, r.vs);
       if (sp > 0.001) { const band = 1 - clamp((lead0 - r.s - 14) / 90, 0, 0.3), drag = (DRAG[sf][r.form] * sp + C2 * sp * sp / Math.cbrt(r.vol)) * band, ns = Math.max(0, sp - drag * dt), cap = Math.min(ns, VMAX) / sp; r.vx *= cap; r.vs *= cap; }
       const oy = r.y; r.x = clamp(r.x + r.vx * dt, -WALL - 14, WALL + 14); r.s += r.vs * dt;
@@ -314,7 +325,7 @@ export default {
       r.st = 'splat'; r.t = sh ? 1.8 : 1.15; r.vx = r.vs = r.vy = 0; r.air = false; r.y = g(r.x, r.s);
       if (sh) { r.shatters++; burst(r, 22, 7, CYAN, 0.2, 6, 1.1); burst(r, 6, 5, WHITE, 0.14, 7, 0.9); snd('lq-shatter', 'thud', 0.9, 0.9 + Math.random() * 0.2); tell(r, 'SHATTERED! Thawing…'); if (Math.random() < 0.7) say(pickOf(SAY.shatter(r.seat.name))); }
       else { r.splats++; burst(r, 26, 8, r.color, 0.22, 7, 1.1); snd('lq-splat', 'thud', 1, 0.8 + Math.random() * 0.3); tell(r, why === 'plow' ? 'PLOWED! Pulling yourself together…' : 'SPLAT! Pulling yourself together…'); if (Math.random() < 0.7) say(pickOf(why === 'plow' ? SAY.plow(r.seat.name) : SAY.splat(r.seat.name))); }
-      r.form = 0; r.frz = -0.8; ctx.vibrate(r.seat, 300);
+      r.form = 0; r.frz = -0.8; ctx.vibrate(r.seat, 300); kick(why === 'plow' ? 0.9 : 0.55); stain(r, sh ? CYAN : r.color, sh ? 1.4 : 2);
     }
     function evaporate(r, why) {
       r.st = 'cloud'; r.t = ctx.test ? 1.2 : 2.6; r.evaps += why === 'heat' ? 1 : 0; r.fromX = r.x; r.fromS = r.s; r.fromY = r.y + 2;
@@ -327,9 +338,13 @@ export default {
       finished++; r.place = finished; r.st = 'fin'; r.finT = 0; r.form = 0; r.fromX = r.x; r.fromS = r.s; r.fromY = r.y;
       const a = r.i / Math.max(1, n) * PI * 2 + 0.4, rad = 3.5 + (r.i % 3) * 2.6; r.toX = Math.cos(a) * rad; r.toS = BOWL + Math.sin(a) * rad;
       snd('lq-bell', 'ding', 0.8); tell(r, `${ORD(r.place)} into the bowl!`, 99); ctx.vibrate(r.seat, 200);
-      if (finished === 1) { lastT = LAST; ctx.banner(`${r.seat.name} WINS`, 'LAST DROP: everyone else, hurry', ctx.test ? 1 : 2.6); snd('lq-fin', 'ding', 0.9); for (const o of R) if (o !== r && o.st !== 'fin') tell(o, `LAST DROP! ${LAST} seconds to the bowl`, 3); }
+      confetti(finished === 1 ? 46 : 14);
+      if (finished === 1) { firstT = raceT; kick(0.35); lastT = LAST; ctx.banner(`${r.seat.name} WINS`, 'LAST DROP: everyone else, hurry', ctx.test ? 1 : 2.6); snd('lq-fin', 'ding', 0.9); for (const o of R) if (o !== r && o.st !== 'fin') tell(o, `LAST DROP! ${LAST} seconds to the bowl`, 3); }
+      else if (finished === 2 && raceT - firstT < 0.7) { ctx.banner('PHOTO FINISH!', `${r.seat.name} by a drop`, ctx.test ? 0.6 : 1.6); snd('lq-bell', 'ding', 0.9, 1.3); }
       else say(pickOf(SAY.fin(r.seat.name)));
     }
+    const GOLD = new THREE.Color(0xffc83a), CONF = [PINK, GOLD, CYAN, WHITE];
+    function confetti(nc) { for (let k = 0; k < nc; k++) { const a = Math.random() * PI * 2, sp = 2 + Math.random() * 5; spawnP(Math.cos(a) * 2, PUNCH + 1, -BOWL + Math.sin(a) * 2, Math.cos(a) * sp, 9 + Math.random() * 7, Math.sin(a) * sp, 1.6 + Math.random(), 0.12 + Math.random() * 0.1, CONF[k % 4], 0.45); } }
     const leadS = () => { let m = -1e9; for (const r of R) if (r.st !== 'fin' && r.st !== 'out') m = Math.max(m, r.st === 'cloud' ? r.toS : r.s); return m; };
 
     // ---------- a bot: picks a line (the creek, a ridge, or the best of both), freezes on the fast bits, hops dams ----------
@@ -483,7 +498,7 @@ export default {
         for (const r of R) {
           if (r.st === 'splat' && (r.t -= dt) <= 0) { r.st = 'race'; r.inv = 0.6; r.vol = Math.max(r.vol, 0.6); tell(r, 'Back together. GO!', 1.2); }
           else if (r.st === 'cloud') { r.t -= dt; if (r.why === 'behind') { let m = -1e9; for (const o of R) if (o.st === 'race' || o.st === 'pipe' || o.st === 'splat') m = Math.max(m, o.s); if (m > -1e9) { r.toS = Math.max(r.toS, m - 24); r.toX = c(r.toS); } } if (Math.random() < dt * 18 && r.t < 1) spawnP(r.x + (Math.random() - 0.5) * 2, r.y + 2.2, -r.s, 0, -8, 0, 0.5, 0.08, CYAN); if (r.t <= 0) { r.st = 'race'; r.x = r.toX; r.s = r.toS; r.y = g(r.x, r.s) + 3; r.air = true; r.vy = -2; r.vs = 6; r.vx = 0; r.vol = Math.max(r.vol, 0.75); r.inv = 0.8; r.grace = 6; r.peak = r.y; tell(r, 'Rained back down. GO!', 1.2); } }
-          else if (r.st === 'pipe' && (r.t -= dt) <= 0) { r.st = 'race'; r.x = r.toX; r.s = r.toS; r.y = r.toY; r.air = true; r.vy = 3; r.vs = 15; r.vx = 0; r.peak = r.y; r.inv = 0.8; burst(r, 16, 5, CYAN, 0.16, 4, 0.8); snd('lq-splat', 'thud', 0.6, 1.4); tell(r, 'SHOT OUT OF THE PIPE!', 1.2); }
+          else if (r.st === 'pipe' && (r.t -= dt) <= 0) { r.st = 'race'; r.x = r.toX; r.s = r.toS; r.y = r.toY; r.air = true; r.vy = 3; r.vs = 15; r.vx = 0; r.peak = r.y; r.inv = 0.8; burst(r, 16, 5, CYAN, 0.16, 4, 0.8); kick(0.25); snd('lq-splat', 'thud', 0.6, 1.4); tell(r, 'SHOT OUT OF THE PIPE!', 1.2); }
           if (r.st === 'race' && r.s >= FIN) finishRacer(r);
         }
         // anyone far behind whoever is in front gets carried forward by a cloud (a sip), so the camera can keep everyone
@@ -491,7 +506,14 @@ export default {
         if (ls > 120 && LEASH > 0) for (const r of R) { r.grace = (r.grace || 0) - dt; if (r.st === 'race' && r.grace <= 0 && ls - r.s > LEASH) evaporate(r, 'behind'); }
         // who leads, and the section the leader is in
         let li = -1, best = -1e9; for (const r of R) if (r.st !== 'out') { const v = r.st === 'fin' ? 1e9 - r.place : r.s; if (v > best) { best = v; li = r.i; } }
-        if (li !== leadI && li >= 0 && raceT > 4 && R[li].st !== 'fin') { if (leadI >= 0 && Math.random() < 0.6) say(pickOf(SAY.lead(R[li].seat.name))); } leadI = li;
+        if (li !== leadI && li >= 0 && raceT > 4 && R[li].st !== 'fin') { if (leadI >= 0) { ctx.tone({ type: 'triangle', f0: 1320, f1: 1760, dur: 0.12, vol: 0.04 }); crownPop = 1; if (Math.random() < 0.6) say(pickOf(SAY.lead(R[li].seat.name))); } } leadI = li;
+        // heads-up on the phone before the big things: a cliff off the creek, the road's drains, hot rocks
+        for (const r of R) if (r.st === 'race') {
+          const w = r.warned || (r.warned = {});
+          const cl = nextCliff(r.s); if (cl && cl.d >= 6 && !w['c' + cl.s] && cl.s - r.s < 38 && cl.s - r.s > 6) { w['c' + cl.s] = 1; if (Math.abs(r.x - c(cl.s)) > GW) { tell(r, cl.d > 15 ? 'BIG DROP! Only the creek (waterfall) is safe 💧' : 'CLIFF AHEAD! Get in the creek 💧 or SPLAT', 2.4); ctx.vibrate(r.seat, 80); } }
+          if (!w.road && CO.road.s0 - r.s < 45 && CO.road.s0 > r.s) { w.road = 1; tell(r, 'ROAD: drains swallow water and shoot it way down 🕳️', 2.4); }
+          if (!w.hot && hotSec.s0 - r.s < 40 && hotSec.s0 > r.s) { w.hot = 1; tell(r, 'HOT ROCKS ahead! Hold FREEZE 🧊 or stay in the creek', 2.4); ctx.vibrate(r.seat, 80); }
+        }
         const sc = CO.secAt(clamp(ls, 0, FIN - 1)); if (ls > -1e8 && sc.id !== secShown) { secShown = sc.id; el.secB.textContent = sc.name; el.secI.textContent = sc.tip; el.sec.classList.remove('pop'); void el.sec.offsetWidth; el.sec.classList.add('pop'); if (sc.id === 'drop') say(SAY.drop[0]); }
       }
       // ----- finished racers fly into the bowl and float -----
@@ -524,12 +546,16 @@ export default {
           r.tag.position.set(r.x, r.y + rad * 2 + 1.1, -r.s);
           // drips left behind a water blob
           if (racing && r.st === 'race' && !r.air && r.form === 0 && sp > 3 && (r.drip -= dt) <= 0) { r.drip = 0.07; spawnP(r.x + (Math.random() - 0.5) * rad, r.y + 0.05, -r.s + 0.3, 0, 0, 0, 1.3, rad * 0.32, r.color, 0); }
+          // speed spray: ice throws snow powder, water throws a rooster tail in the creek
+          if (racing && r.st === 'race' && !r.air && sp > 12 && (r.spr = (r.spr || 0) - dt) <= 0) { r.spr = 0.05; const wet = surf(r.x, r.s) === S.WATER, side = Math.random() < 0.5 ? -1 : 1; spawnP(r.x + side * rad * 0.6, r.y + 0.2, -r.s + rad, side * (1.5 + Math.random() * 2) + r.vx * 0.3, 2.5 + Math.random() * 2.5, r.vs * 0.25, 0.55, (wet ? 0.13 : 0.1) + Math.random() * 0.06, wet ? CYAN : WHITE, 0.9); }
         } else if (r.st === 'cloud') {
           const k = 1 - clamp(r.t / (ctx.test ? 1.2 : 2.6), 0, 1); r.x = r.fromX + (r.toX - r.fromX) * k; r.s = r.fromS + (r.toS - r.fromS) * k; r.y = Math.max(r.fromY, g(r.x, r.s) + 5) + Math.sin(k * PI) * 2;
           for (let p = 0; p < 4; p++) { V.set(r.x + (p - 1.5) * 0.8, r.y + (p % 2) * 0.4, -r.s + Math.sin(p * 2.1) * 0.4); M4.compose(V, Q.identity(), SC.setScalar(0.8 + (p % 2) * 0.35)); cloudM.setMatrixAt(ci++, M4); }
           r.tag.position.set(r.x, r.y + 2, -r.s);
         } else if (r.st === 'splat') { r.tag.position.set(r.x, r.y + 1.5, -r.s); }
       }
+      { let si = 0; for (const st of stains) { if (!st || (st.t += dt) > st.life) continue; const k = st.t < 0.25 ? st.t / 0.25 : 1 - Math.max(0, (st.t - st.life * 0.6) / (st.life * 0.4)); V.set(st.x, g(st.x, st.s) + 0.04, -st.s); Q2.setFromAxisAngle(UP, st.rot); M4.compose(V, Q2, SC.set(st.size * k * 1.4, 1, st.size * k)); stainM.setMatrixAt(si, M4); stainM.setColorAt(si, st.color); si++; } stainM.count = si; stainM.instanceMatrix.needsUpdate = true; if (stainM.instanceColor) stainM.instanceColor.needsUpdate = true; }
+      { const ld = R[leadI]; crownPop = Math.max(0, crownPop - dt * 2.5); crown.visible = racing && !!ld && ld.st === 'race'; if (crown.visible) { const rad = radius(ld) * ld.grow; crown.position.set(ld.x, ld.y + rad * (ld.form ? 2.1 : 1.55) + 0.45 + Math.sin(T * 4) * 0.08, -ld.s); crown.rotation.set(Math.sin(T * 3) * 0.12, T * 1.6, 0); crown.scale.setScalar((1 + rad * 0.4) * (1 + crownPop * 0.8)); } }
       eyeW.count = eyeP.count = ei; eyeW.instanceMatrix.needsUpdate = eyeP.instanceMatrix.needsUpdate = true; cloudM.count = ci; cloudM.instanceMatrix.needsUpdate = true;
       // goats: chew when they drink; the plow
       goats.forEach((gt, i) => { V.set(gt.x, h(gt.x, gt.s), -gt.s); E.set(gt.chew > 0 ? Math.sin(T * 30) * 0.08 : 0, gt.ry + Math.sin(T * 0.4 + i) * 0.3, 0); Q2.setFromEuler(E); goatM.setMatrixAt(i, M2.compose(V, Q2, SC.setScalar(1.2))); }); goatM.instanceMatrix.needsUpdate = true;
@@ -568,7 +594,11 @@ export default {
         camS += (fs - back - camS) * Math.min(1, dt * 3.5); camX += (clamp(fx * 0.85, -36, 36) - camX) * Math.min(1, dt * 2.5);
         const wantY = Math.max(g(camX, camS), g(camX, camS + back) + 3) + up; camY += (wantY - camY) * Math.min(1, dt * 3);
         camera.position.set(camX, camY, -camS); V.set(camX + (fx - camX) * 0.5, g(fx, fs + 5) + 0.5, -(fs + 5)); camera.lookAt(V);
+        // speed you can feel: the lens widens as the pack flies, and big hits shake the picture
+        let vsum = 0, vn = 0; for (const r of live) if (r.st === 'race') { vsum += Math.hypot(r.vx, r.vs); vn++; } fovT = 55 + clamp(((vn ? vsum / vn : 0) - 9) / 15, 0, 1) * 12;
+        if (shake > 0.01) { camera.position.x += (Math.random() - 0.5) * shake * 0.9; camera.position.y += (Math.random() - 0.5) * shake * 0.7; shake *= Math.exp(-dt * 5); } else shake = 0;
       }
+      if (phase !== 'race') fovT = 55; if (Math.abs(camera.fov - fovT) > 0.03) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 1.6); camera.updateProjectionMatrix(); }
       sun.position.set(camera.position.x - 18, camera.position.y + 30, camera.position.z + 6); sun.target.position.set(camera.position.x, camera.position.y - 18, camera.position.z - 30);
 
       // ----- the HUD (ten times a second is plenty) -----
