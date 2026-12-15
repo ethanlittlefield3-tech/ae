@@ -312,6 +312,36 @@ body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 .hud-van .radio { position:absolute; left:2.4vw; bottom:24vh; max-width:34vw; font:700 clamp(11px,1.1vw,18px)/1.3 Oxanium,sans-serif; color:#9fd0ff; background:#0a0603d0; border-left:.4vw solid #3a7bff; padding:.6vh .8vw; opacity:0; transition:opacity .3s; }
 .hud-van .radio.on { opacity:1; }
 .hud-van .ae-banner { font-family: Georgia, serif; font-style: italic; color:#F2B33D; -webkit-text-stroke:4px #3B2416; text-shadow:8px 8px 0 #E0612B, 14px 14px 0 #000; }
+.hud-van .dmg { position:absolute; left:2.4vw; top:21.5vh; width:12vw; transform:rotate(-2deg); }
+.hud-van .dmg i { font:italic 900 clamp(9px,.85vw,14px)/1 Georgia,serif; letter-spacing:.25em; color:var(--cr); text-shadow:2px 2px 0 #000; }
+.hud-van .dmg .bar { margin-top:.4vh; height:1.3vh; border:.22vw solid var(--br); background:#2a1a10; border-radius:1vh; overflow:hidden; }
+.hud-van .dmg .bar b { display:block; height:100%; width:100%; transform-origin:left; background:linear-gradient(90deg,#ff3b30,#F2B33D 45%,#7BD389); background-size:12vw 100%; }
+.hud-van .dmg.low .bar { animation: vnblink .5s steps(2) infinite; }
+.hud-van .warn { position:absolute; left:50%; top:19vh; transform:translateX(-50%) scale(0); background:#FFC21F; color:#111; border:.4vw solid #111; padding:.8vh 1.6vw .9vh; text-align:center; box-shadow:.4vw .4vw 0 #000a; transition:transform .15s; }
+.hud-van .warn.on { transform:translateX(-50%) scale(1) rotate(-2deg); animation: vnwarn .5s ease-in-out infinite alternate; }
+.hud-van .warn b { display:block; font:900 clamp(16px,2vw,36px)/1 Oxanium,sans-serif; letter-spacing:.06em; }
+.hud-van .warn small { display:block; font:800 clamp(11px,1.1vw,19px)/1.2 Oxanium,sans-serif; margin-top:.3vh; }
+.hud-van .dyebox { position:absolute; left:50%; top:34vh; transform:translateX(-50%) scale(0); background:#1f4fd8; color:#fff; border:.4vw solid #0a1a50; padding:1vh 1.8vw; text-align:center; box-shadow:.5vw .5vw 0 #000a; transition:transform .15s; }
+.hud-van .dyebox.on { transform:translateX(-50%) scale(1) rotate(2deg); animation: vnwarn .25s ease-in-out infinite alternate; }
+.hud-van .dyebox b { display:block; font:italic 900 clamp(22px,3vw,52px)/1 Georgia,serif; }
+.hud-van .dyebox small { display:block; font:800 clamp(11px,1.15vw,20px)/1.2 Oxanium,sans-serif; }
+.hud-van .dyebox em { display:block; font:900 clamp(20px,2.4vw,42px)/1.1 Oxanium,sans-serif; font-style:normal; color:#ffd23a; }
+.hud-van .dye { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity 4.5s ease-in; background: radial-gradient(circle at 22% 30%, #1f4fd8ee 0 9%, transparent 9.5%), radial-gradient(circle at 70% 22%, #1f4fd8dd 0 12%, transparent 12.5%), radial-gradient(circle at 55% 70%, #2a5ff0cc 0 15%, transparent 15.5%), radial-gradient(circle at 12% 78%, #1f4fd8dd 0 8%, transparent 8.5%), radial-gradient(circle at 88% 62%, #1f4fd8cc 0 10%, transparent 10.5%), #1f4fd833; }
+.hud-van .dye.on { opacity:1; transition:opacity .08s; }
+.hud-van .credits { position:absolute; inset:6.5vh 0; background:linear-gradient(90deg,#0a060300,#0a0603c8 30%,#0a0603c8 70%,#0a060300); display:flex; justify-content:center; align-items:flex-start; overflow:hidden; opacity:0; transition:opacity .6s; z-index:3; }
+.hud-van .credits.on { opacity:1; }
+.hud-van .credits .roll { margin-top:60vh; text-align:center; color:var(--cr); }
+.hud-van .credits.on .roll { animation: vnroll var(--rt,6s) linear forwards; }
+.hud-van .credits h3 { margin:0 0 .3em; font:italic 900 clamp(30px,4.6vw,80px)/1 Georgia,serif; color:var(--mu); text-shadow:.4vw .4vw 0 var(--or); }
+.hud-van .credits h4 { margin:0 0 3vh; font:italic 700 clamp(13px,1.4vw,24px)/1.2 Georgia,serif; letter-spacing:.3em; color:var(--cr); }
+.hud-van .credits .row { margin:0 0 2.6vh; }
+.hud-van .credits .row b { display:block; font:800 clamp(22px,2.8vw,50px)/1 Oxanium,sans-serif; color:var(--pc); text-shadow:.2vw .2vw 0 #000; }
+.hud-van .credits .row i { display:block; font:italic 900 clamp(13px,1.4vw,24px)/1.3 Georgia,serif; letter-spacing:.2em; color:var(--mu); }
+.hud-van .credits .row small { display:block; font:700 clamp(11px,1.05vw,18px)/1.3 Oxanium,sans-serif; color:#f4e4c1b0; }
+.hud-van .credits.bust .row { border:.25vw solid #f4e4c160; padding:1vh 2vw; display:block; width:fit-content; margin:0 auto 2.6vh; min-width:30vw; background:repeating-linear-gradient(0deg,#ffffff08 0 2.4vh,transparent 2.4vh 4.8vh); }
+.hud-van .credits.bust .row i { color:#ff6b5a; }
+@keyframes vnwarn { from { transform:translateX(-50%) scale(1) rotate(-2deg); } to { transform:translateX(-50%) scale(1.06) rotate(1deg); } }
+@keyframes vnroll { from { transform:translateY(0); } to { transform:translateY(calc(-100% - 20vh)); } }
 @keyframes vnhit { 0% { color:#ff3b30; } 100% { color:inherit; } }
 @keyframes vnblink { 50% { border-color:#ff3b30; } }
 @keyframes vnwob { from { transform:rotate(40deg) scale(1); } to { transform:rotate(50deg) scale(1.08); } }
