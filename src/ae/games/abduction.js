@@ -183,7 +183,7 @@ export default {
     for (let k = 0; k < PINGS; k++) { pingMesh.setMatrixAt(k, Z); pingMesh.setColorAt(k, tmpC.set(0)); }
     const ping = c => { const p = pings[pingI++ % PINGS]; p.x = c.x; p.z = c.z; p.t = 0; };
     function drawPings(dt) {
-      for (let k = 0; k < PINGS; k++) { const p = pings[k]; p.t += dt; if (p.t > 0.9) { pingMesh.setMatrixAt(k, Z); continue; } const r = 0.6 + p.t * 1.6; pingMesh.setMatrixAt(k, M.compose(v3.set(p.x, 0.08, p.z), q.setFromEuler(e3.set(-PI / 2, 0, 0)), s3.set(r, r, r))); pingMesh.setColorAt(k, tmpC.setRGB(1, 0.35, 0.3).multiplyScalar(1 - p.t / 0.9)); }
+      for (let k = 0; k < PINGS; k++) { const p = pings[k]; p.t += dt; if (p.t > 0.9) { pingMesh.setMatrixAt(k, Z); continue; } const r = 0.5 + p.t * 1.1; pingMesh.setMatrixAt(k, M.compose(v3.set(p.x, 0.08, p.z), q.setFromEuler(e3.set(-PI / 2, 0, 0)), s3.set(r, r, r))); pingMesh.setColorAt(k, tmpC.setRGB(0.8, 0.28, 0.24).multiplyScalar(1 - p.t / 0.9)); }
       pingMesh.instanceMatrix.needsUpdate = true; pingMesh.instanceColor.needsUpdate = true;
     }
 
@@ -249,7 +249,7 @@ export default {
       const looks = shuffle(combos, rnd);
       for (const c of cows) { c.placed = false; }
       for (const c of cows) {
-        const [a, b, e] = looks[c.i]; Object.assign(c, { coat: a, mark: b, extra: e, F: null, gone: false, y: 0, vy: 0, spin: 0, lift: 0, v: 0, g: 0, look: 0, spook: 0, freeze: 0, trot: 0, susp: 0, mode: 'walk', aiT: rnd() * 1.5 });
+        const [a, b, e] = looks[c.i]; Object.assign(c, { coat: a, mark: b, extra: e, F: null, gone: false, y: 0, vy: 0, spin: 0, lift: 0, v: 0, g: 0, look: 0, ox: (rnd() - 0.5) * 16, oz: (rnd() - 0.5) * 10, spook: 0, freeze: 0, trot: 0, susp: 0, mode: 'walk', aiT: rnd() * 1.5 });
         const [x, z] = freeSpot(); c.x = x; c.z = z; c.h = rnd() * PI * 2; c.wantH = c.h; c.placed = true; c.dx = x; c.dz = z;
       }
       paintCows();
@@ -349,7 +349,7 @@ export default {
       if ((c.aiT -= dt) <= 0) {
         const r = rnd(), calm = phase === 'hunt';
         if (r < (calm ? 0.5 : 0.25)) { c.mode = 'graze'; c.aiT = 2.5 + rnd() * 5; }
-        else if (r < 0.88) { c.mode = 'walk'; c.aiT = 1.5 + rnd() * 3.5; c.dx = herd.x + (rnd() - 0.5) * 11; c.dz = herd.z + (rnd() - 0.5) * 7; c.spd = 0.55 + rnd() * 0.45; if (bot && rnd() < 0.06) c.trot = 0.8 + rnd() * 0.8; }
+        else if (r < 0.88) { c.mode = 'walk'; c.aiT = 1.5 + rnd() * 3.5; c.dx = herd.x + c.ox + (rnd() - 0.5) * 3; c.dz = herd.z + c.oz + (rnd() - 0.5) * 2; c.spd = 0.55 + rnd() * 0.45; if (bot && rnd() < 0.06) c.trot = 0.8 + rnd() * 0.8; }
         else { c.mode = 'look'; c.aiT = 1 + rnd() * 2; c.lookTo = (rnd() - 0.5) * 1.6; if (rnd() < 0.18) sayMoo(c); }
       }
       if (c.mode === 'graze') { c.wantV = 0; c.wantG = 1; }
@@ -381,7 +381,7 @@ export default {
       if ((aiRe -= dt) <= 0 || !aiTgt || aiTgt.gone) { aiRe = 2 + rnd() * 2; let best = null, bs = -1; for (const c of cows) { if (c.gone) continue; const s = c.susp + rnd() * 0.9; if (s > bs) { bs = s; best = c; } } aiTgt = best; }
       if (!aiTgt) return { x: 0, y: 0, press: false };
       const dx = aiTgt.x - ufo.x, dz = aiTgt.z - ufo.z, d = Math.hypot(dx, dz) || 1, sp = Math.min(1, d / 2);
-      return { x: dx / d * sp, y: -dz / d * sp, press: d < 0.5 && sinceBeam > (TEST ? 2 : 6.5) && tR > (TEST ? 1 : 4) };
+      return { x: dx / d * sp, y: -dz / d * sp, press: d < 0.5 && sinceBeam > (TEST ? 4 : 6.5) && tR > (TEST ? 1 : 4) };
     }
 
     const proj = new THREE.Vector3();
@@ -406,7 +406,7 @@ export default {
         // the herd wanders to a new part of the field now and then, so whoever stands still ends up alone
         if ((herd.t -= dt) <= 0) { const hs = HERD_SPOTS[Math.floor(rnd() * HERD_SPOTS.length)]; herd = { x: hs[0], z: hs[1], t: 14 + rnd() * 8 }; }
         // a dog barks: the whole herd moves at once (cover for anyone who needs to go somewhere)
-        if ((stirT -= dt) <= 0) { stirT = 15 + rnd() * 6; const s = pickOf(STIRS); log(`${s[0]}: ${s[1]}`, true); for (const c of cows) if (!c.F && !c.gone && c.y === 0) { c.mode = 'walk'; c.aiT = 2 + rnd() * 2; c.dx = herd.x + (rnd() - 0.5) * 10; c.dz = herd.z + (rnd() - 0.5) * 6; c.spd = 1.1 + rnd() * 0.5; c.freeze = rnd() * 0.4; if (rnd() < 0.25) sayMoo(c); } for (const f of hiders()) if (f.cow) ctx.vibrate(f.seat, 90); ctx.tone({ type: 'square', f0: 330, f1: 260, dur: 0.2, vol: 0.05 }); }
+        if ((stirT -= dt) <= 0) { stirT = 15 + rnd() * 6; const s = pickOf(STIRS); log(`${s[0]}: ${s[1]}`, true); for (const c of cows) if (!c.F && !c.gone && c.y === 0) { c.mode = 'walk'; c.aiT = 2 + rnd() * 2; c.dx = herd.x + c.ox + (rnd() - 0.5) * 4; c.dz = herd.z + c.oz + (rnd() - 0.5) * 3; c.spd = 1.1 + rnd() * 0.5; c.freeze = rnd() * 0.4; if (rnd() < 0.25) sayMoo(c); } for (const f of hiders()) if (f.cow) ctx.vibrate(f.seat, 90); ctx.tone({ type: 'square', f0: 330, f1: 260, dur: 0.2, vol: 0.05 }); }
         const left = LIMIT - tR; if (left <= 10 && Math.ceil(left) !== lastBeep && left > 0) { lastBeep = Math.ceil(left); ctx.tone({ type: 'square', f0: 1200, f1: 1200, dur: 0.06, vol: 0.06 }); }
         if (tR >= LIMIT && !beam) endRound('time is up: the saucer goes home');
       }
@@ -431,18 +431,18 @@ export default {
       for (const c of cows) {
         if (c.gone) continue;
         const up = beam && beam.cow === c && beam.st !== 'reveal';
-        if (up) { if (c.F && c.F.role === 'cow' && beam.st === 'lift') { const fl = c.F; if (fl.seat.bot) { if (rnd() < dt * 2.2) fl.mash++; } else if (ctx.ctl(fl.seat).pressed(0)) { fl.mash++; ctx.vibrate(fl.seat, 25); } } continue; }
+        if (up) { if (c.F && c.F.role === 'cow' && beam.st === 'lift') { const fl = c.F; if (fl.seat.bot) { if (rnd() < dt * 1.6) fl.mash++; } else if (ctx.ctl(fl.seat).pressed(0)) { fl.mash++; ctx.vibrate(fl.seat, 25); } } continue; }
         if (!c.F) { if (phase === 'over') { c.wantV = 0; c.wantG = 1; } else cowAI(c, dt, false); }
         else if (phase === 'over') { c.wantV = 0; }
         moveCow(c, dt);
         if (phase === 'hunt' && c.v > 1.6 && (c.pingT = (c.pingT || 0) - dt) <= 0) { c.pingT = 0.8; ping(c); }
       }
       // cows push each other apart
-      for (let i = 0; i < cows.length; i++) { const a = cows[i]; if (a.gone || a.y > 0) continue; for (let j = i + 1; j < cows.length; j++) { const b = cows[j]; if (b.gone || b.y > 0) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 1.15 && d > 1e-4) { const p = (1.15 - d) / 2; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p; } } }
+      for (let i = 0; i < cows.length; i++) { const a = cows[i]; if (a.gone || a.y > 0) continue; for (let j = i + 1; j < cows.length; j++) { const b = cows[j]; if (b.gone || b.y > 0) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 1.4 && d > 1e-4) { const p = Math.min(0.05, (1.4 - d) / 2); a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p; } } }
       for (const c of cows) drawCow(c, T0); drawPings(dt);
       for (const k in PARTS) PARTS[k].m.instanceMatrix.needsUpdate = true; shadows.instanceMatrix.needsUpdate = true;
       // phones: where your cow is, once a second (and only when it changes)
-      if (Math.floor(T0 * 2) !== Math.floor((T0 - dt) * 2)) for (const f of F) { if (!f.cow || f === pilot || phase === 'over') continue; const z = zoneOf(f.cow); if (z !== f.zone) { f.zone = z; ctx.status(f.seat, { msg: (f.role === 'bait' ? 'BAIT · ' : '') + z }); } }
+      if (Math.floor(T0 * 2) !== Math.floor((T0 - dt) * 2)) for (const f of F) { if (!f.cow || f === pilot || phase === 'over') continue; const z = zoneOf(f.cow); const flip = Math.floor(T0 / 3) % 2, msg = flip ? (f.role === 'bait' ? 'BAIT: ' : 'YOU: ') + desc(f.cow) : (f.role === 'bait' ? 'BAIT · ' : '') + z; if (msg !== f.zone) { f.zone = msg; ctx.status(f.seat, { msg }); } }
       // the HUD
       const left = Math.max(0, Math.ceil(hunting ? LIMIT - tR : LIMIT)); el.clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; el.clock.classList.toggle('hot', hunting && left <= 10);
       el.coord.textContent = `LAT ${(41.62 + ufo.z * 0.0013).toFixed(4)}  LON ${(-88.21 + ufo.x * 0.0013).toFixed(4)}  ALT 300M  SPECIMENS IN VIEW ${cows.filter(c => !c.gone).length}`;
