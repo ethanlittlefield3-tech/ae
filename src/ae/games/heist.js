@@ -163,6 +163,7 @@ export default {
     const clearFx = () => { for (const b of BT) b.on = false; for (const p of SM) p.on = false; };
 
     // ================= the camera: every scene says where it wants to be; cuts snap, moves glide =================
+    const _dolly = new THREE.Vector3();
     const CAM = { p: V(0, 5, 12), t: V(0, 0, 0), wp: V(0, 5, 12), wt: V(0, 0, 0), rate: 3, fov: 50, wfov: 50, shake: 0 };
     const aim = (p, t, rate) => { CAM.wp.copy(p); CAM.wt.copy(t); if (rate != null) CAM.rate = rate; };
     const snap = () => { CAM.p.copy(CAM.wp); CAM.t.copy(CAM.wt); CAM.fov = CAM.wfov; };
@@ -209,13 +210,13 @@ export default {
 
     // ================= the HUD: letterbox, scene cards, the take, the heat, subtitles =================
     hud.innerHTML = `<div class="lb t"></div><div class="lb b"></div><div class="vig"></div>
-      <div class="obj"><i></i><b></b><div class="tm"><u></u></div></div>
+      <div class="obj"><i></i><s></s><b></b><div class="tm"><u></u></div></div>
       <div class="take"><i>THE TAKE</i><b>$0</b><em></em><div class="pops"></div></div>
       <div class="heat"><i>HEAT</i><div class="bar"><b></b></div></div>
       <div class="card"><em></em><h2></h2><p></p><small></small></div>
       <div class="mtr"><i></i><div class="bar"><b></b><u></u></div><em></em></div>
       <div class="sub"></div><div class="tags"></div><div class="xhs"></div><div class="xtra"></div><div class="flash"></div><div class="big"></div><div class="fin"></div>`;
-    const $ = s => hud.querySelector(s), el = { obj: $('.obj'), objI: $('.obj i'), objB: $('.obj b'), tm: $('.obj .tm u'), takeB: $('.take b'), takeE: $('.take em'), pops: $('.take .pops'), heatB: $('.heat .bar b'), heat: $('.heat'), card: $('.card'), mtr: $('.mtr'), mtrI: $('.mtr i'), mtrB: $('.mtr .bar b'), mtrU: $('.mtr .bar u'), mtrE: $('.mtr em'), sub: $('.sub'), tags: $('.tags'), xhs: $('.xhs'), xtra: $('.xtra'), flash: $('.flash'), big: $('.big'), fin: $('.fin') };
+    const $ = s => hud.querySelector(s), el = { obj: $('.obj'), objI: $('.obj i'), objS: $('.obj s'), objB: $('.obj b'), tm: $('.obj .tm u'), takeB: $('.take b'), takeE: $('.take em'), pops: $('.take .pops'), heatB: $('.heat .bar b'), heat: $('.heat'), card: $('.card'), mtr: $('.mtr'), mtrI: $('.mtr i'), mtrB: $('.mtr .bar b'), mtrU: $('.mtr .bar u'), mtrE: $('.mtr em'), sub: $('.sub'), tags: $('.tags'), xhs: $('.xhs'), xtra: $('.xtra'), flash: $('.flash'), big: $('.big'), fin: $('.fin') };
     for (const c of C) { c.el = document.createElement('div'); c.el.className = 'tg'; c.el.style.setProperty('--pc', c.col); c.el.innerHTML = `<i></i><b>${esc(c.seat.name)}</b>`; el.tags.appendChild(c.el); c.elI = c.el.querySelector('i'); }
     el.takeE.textContent = 'TARGET ' + money(target(n));
     let subT = 0, bigT = 0;
@@ -434,7 +435,7 @@ export default {
       si = i; bigT = 0; el.big.classList.remove('on'); const m = SCENES[i]; S = sc[m.id]; S.m = m; S.len = m.len * LEN; st = 0; ending = -1; tagsOn = true; CAM.wfov = 50; CAM.rate = 3; xtra(''); meter(null); xhairs(false);
       for (const c of C) { c.stun = 0; c.k = {}; c.st = ''; c.y = 0; c.vx = c.vz = 0; c.tagAt = null; c.hideTag = false; c.ch.st.squash = 0; c.ch.st.spin = 0; c.ch.st.y = 0; c.ch.st.vy = 0; c.ch.root.scale.setScalar(1); c.ch.root.rotation.set(0, 0, 0); c.ch.root.visible = true; c.ch.body.rotation.z = 0; c.lab = ''; c.labT = 0; hold(c, true); }
       VAN.roof.visible = true; VAN.root.position.set(0, 0, 0); VAN.root.rotation.set(0, 0, 0);
-      setsOn(S.sets); S.enter(); snap(); card(m); flash(0.45, '#000'); if (i > 0) snd('hs-sting', 'ding', 0.45);
+      setsOn(S.sets); S.enter(); snap(); _dolly.subVectors(CAM.p, CAM.t).multiplyScalar(0.28); CAM.p.add(_dolly); CAM.p.y += 0.9; CAM.fov += 6; card(m); flash(0.45, '#000'); if (i > 0) snd('hs-sting', 'ding', 0.45);
       for (const c of C) { pad(c); status(c, `${roleOf(c.role).short} · ${String(m.no).padStart(2, '0')} ${m.name}`); }
       hud.className = 'hud-heist sc-' + m.id;
     }
@@ -666,10 +667,10 @@ export default {
     sc.vents = {
       sets: ['vents'],
       enter() {
-        mood(0x050607, 0xd8e6ff, 0x202428, 0.9); lightAt(20, 0, 0, 40, 0xb8d0ff, 1.2, [-4, 12, 9]);
+        mood(0x050607, 0xd8e6ff, 0x30343a, 1.45); lightAt(20, 0, 0, 40, 0xd0dcff, 1.9, [-4, 12, 9]);
         S.grate = VGRATE.map(() => 1); S.stuck = null; S.push = 0; S.stuckDone = false; S.fanPh = VFAN.map((_, k) => k * 1.3);
         C.forEach((c, k) => { c.x = 1.2 - k * 0.9; c.z = (k % 2 ? 0.35 : -0.35); c.st = 'crawl'; c.k.clean = true; hold(c, false); });
-        aim(V(4, 1.7, 6.6), V(4, 0.55, 0), 3); CAM.wfov = 48;
+        aim(V(4, 1.6, 5.4), V(4, 0.5, 0), 3); CAM.wfov = 44;
         say(who('muscle').seat.name, 'Who designed these? A cat?', 2.2);
       },
       fast(k, t = st) { const p = ((t + S.fanPh[k]) % 4.4); return p < 2.6; },
@@ -720,7 +721,7 @@ export default {
           if (c.k.pad !== this.pad(c).buttons?.[0]?.label) { c.k.pad = this.pad(c).buttons?.[0]?.label; pad(c); }
         }
         const live = C.filter(c => c.st !== 'out'), mx = live.length ? live.reduce((a, c) => a + c.x, 0) / live.length : VEND;
-        aim(V(clamp(mx + 1.5, 4, 56), 1.7, 6.6), V(clamp(mx + 1.5, 4, 56), 0.55, 0), 2.5);
+        aim(V(clamp(mx + 1.5, 4, 56), 1.6, 5.4), V(clamp(mx + 1.5, 4, 56), 0.5, 0), 2.5);
         if (!live.length) wrap(0.8);
       },
       timeUp() { const left = C.filter(c => c.st !== 'out'); if (left.length) { addHeat(2 * left.length); say('', 'They make it through. Eventually. Covered in dust.', 2.2); } wrap(1.4); },
@@ -742,7 +743,7 @@ export default {
         mood(0x07080c, 0x9aa8c8, 0x101014, 0.75); lightAt(0, 0, 0, 16, 0xd8e0ff, 1.3, [-5, 18, 6]);
         S.off = 0; S.cd = 0; S.beams = [];
         C.forEach((c, k) => { c.x = -12.6 + (k % 2) * 0.7; c.z = -3 + k * (6 / Math.max(1, n - 1)); c.st = 'go'; c.k.clean = true; c.k.dash = 0; c.k.dashT = 0; c.k.inv = 0; c.face = PI / 2; });
-        aim(V(0, 21, 11), V(0, 0, 0.5), 3); CAM.wfov = 46;
+        aim(V(-6, 15, 9.5), V(-6, 0, 0.3), 3); CAM.wfov = 48;
         say(who('hacker').seat.name, 'Lasers. Real ones. Don\'t touch the red.', 2.4);
       },
       pad(c) {
@@ -778,6 +779,7 @@ export default {
           if (c.x > 12.6) { c.st = 'in'; earn(c.k.clean ? 10000 : 6000, c.k.clean ? 'NOT A SCRATCH' : 'ACROSS', c); pad(c); snd('hs-beep', 'click', 0.4); }
           place(c);
         }
+        { const go = C.filter(c => c.st === 'go'), mx = go.length ? go.reduce((a, c) => a + c.x, 0) / go.length : 10, cx = clamp(mx + 3, -6, 6); aim(V(cx, 15, 9.5), V(cx, 0, 0.3), 2); }
         if (C.every(c => c.st === 'in')) wrap(0.8);
       },
       timeUp() { const left = C.filter(c => c.st !== 'in'); if (left.length) { addHeat(3 * left.length); say(who('hacker').seat.name, 'I pulled the whole breaker. Go go go.', 2); } wrap(1.4); },
@@ -1132,11 +1134,11 @@ export default {
     sc.chase = {
       sets: ['road', 'van'],
       enter() {
-        mood(0x06070e, 0x8aa0d8, 0x101018, 0.7, [40, 170]); lightAt(0, 0, 0, 16, 0xc8d4ff, 1.2, [-6, 14, 6]);
+        mood(0x06070e, 0x9ab0e8, 0x181824, 1.05, [40, 170]); lightAt(0, 0, 0, 16, 0xd0dcff, 1.6, [-6, 14, 6]);
         VAN.roof.visible = false; S.vx = 0; S.sp = 24; S.cars = []; S.carT = 1.5; S.cops = []; S.copT = 0.5; S.block = null; S.blockAt = S.len - (test ? 3 : 7.5);
         const drv = who('wheel'); S.seat = new Map(); let k = 1; for (const c of C) S.seat.set(c, c === drv ? 0 : k++); for (const c of C) hold(c, false);
         scrollRoad(0); xhairs(true); if (drv.xh) drv.xh.style.display = 'none';
-        aim(V(0, 10, 19), V(0, 0.5, -3), 3); CAM.wfov = 55;
+        aim(V(0, 8, 16.5), V(0, 0.6, -3), 3); CAM.wfov = 54;
         big('GO GO GO', '', 1, 'gold'); say(drv.seat.name, 'Hold on to something. Anything.', 2);
       },
       pad(c) {
@@ -1188,7 +1190,7 @@ export default {
         const cops = [...S.cops]; if (S.block && S.block.z < 20) for (const lx of LANES) if (lx !== S.block.gap) cops.push({ x: lx, z: S.block.z, yaw: PI / 2 });
         drawCars(copCarM, cops); drawFlash(cops.flatMap((p, i) => [{ x: p.x - 0.3, y: 1.62, z: p.z + 0.2, c: 0, ph: i }, { x: p.x + 0.3, y: 1.62, z: p.z + 0.2, c: 1, ph: i }]));
         for (const c of C) seatInVan(c, S.seat.get(c), c.stun > 0);
-        aim(V(S.vx * 0.4, 10, 19), V(S.vx * 0.7, 0.5, -3), 3);
+        aim(V(S.vx * 0.4, 8 + CAM.shake * 0.6, 16.5), V(S.vx * 0.7, 0.6, -3), 3);
       },
       timeUp() { if (!S.block || !S.block.done) { for (const p of S.cops) if (p.st === 'chase') { p.st = 'spin'; p.sx = 1; } say(who('wheel').seat.name, 'Lost them. LOST THEM!', 2); } wrap(2); },
       exit() { xhairs(false); drawFlash([]); },
@@ -1252,6 +1254,7 @@ export default {
       scene, camera, done: false, results: [], headline: '', C, CAM, VAN,
       get sc() { return S && S.m.id; }, get st() { return st; }, get T() { return T; }, get take() { return take; }, get heat() { return heat; }, get S() { return S; }, get crew() { return crewName; },
     };
+    let clockLab = null, hurryOn = false, tickS = -1;
     G.update = dt => {
       if (G.done) return;
       T += dt;
@@ -1260,6 +1263,11 @@ export default {
       for (const c of C) { if (c.ch.root.visible) c.ch.update(T, dt); }
       stepFx(dt); stepCam(dt); paintTags();
       const left = Math.max(0, S.len - st); el.tm.style.transform = `scaleX(${clamp(left / Math.min(S.len, 200), 0, 1).toFixed(3)})`;
+      // the scene clock: seconds left, and the last few tick and go red
+      const timed = !['pitch', 'split'].includes(S.m.id) && ending < 0, sec = Math.ceil(left), lab = timed ? `0:${String(Math.min(59, sec)).padStart(2, '0')}` : '';
+      if (lab !== clockLab) { clockLab = lab; el.objS.textContent = lab; }
+      const hurry = timed && left < 8; if (hurry !== hurryOn) { hurryOn = hurry; el.obj.classList.toggle('hurry', hurry); }
+      if (hurry && sec !== tickS) { tickS = sec; beep(sec <= 3 ? 1320 : 990, 0.06, 0.045); }
       if (T > subT) el.sub.classList.remove('on'); if (T > bigT) el.big.classList.remove('on');
     };
     G.dispose = () => {

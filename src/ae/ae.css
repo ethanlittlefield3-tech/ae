@@ -562,6 +562,11 @@ body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
 .hud-heist .obj b { display:block; margin-top:.4vh; font:800 clamp(13px,1.45vw,25px)/1.15 Oxanium,sans-serif; letter-spacing:.05em; color:var(--hi); }
 .hud-heist .obj .tm { margin-top:.8vh; height:.5vh; background:#ffffff1f; overflow:hidden; }
 .hud-heist .obj .tm u { display:block; height:100%; background:linear-gradient(90deg,var(--hm),var(--hg)); transform-origin:left; }
+.hud-heist .obj s { position:absolute; right:1vw; top:.8vh; font:800 clamp(11px,1vw,18px)/1.1 Oxanium,sans-serif; letter-spacing:.12em; color:var(--hi); text-decoration:none; }
+.hud-heist .obj { transform-origin:left top; transition:border-color .2s; }
+.hud-heist .obj.hurry { border-color:var(--hr); animation:hs-hurry .5s ease-in-out infinite alternate; }
+.hud-heist .obj.hurry .tm u { background:var(--hr); } .hud-heist .obj.hurry s { color:var(--hr); }
+@keyframes hs-hurry { from { transform:scale(1); } to { transform:scale(1.04); } }
 .hud-heist .heat { position:absolute; left:2vw; top:calc(7.8vh + 12.5vh); width:20vw; z-index:4; }
 .hud-heist .heat i { font:800 clamp(10px,.9vw,15px)/1 Oxanium,sans-serif; letter-spacing:.35em; color:#ff8a7a; font-style:normal; text-shadow:.12vw .12vw 0 #000; }
 .hud-heist .heat .bar { margin-top:.5vh; height:1.4vh; background:#05080ccc; border:.12vw solid #ff8a7a; overflow:hidden; }
