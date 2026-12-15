@@ -61,13 +61,13 @@ export default {
     Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 26, bottom: -26, near: 5, far: 90 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; scene.add(sun);
 
     // ----- the ground: one painted texture (roads, sidewalks, the park, crossings) -----
-    const GW = 112, GD = 88;
+    const GW = 130, GD = 124;
     {
       const c = document.createElement('canvas'); c.width = 1600; c.height = Math.round(1600 * GD / GW); const x = c.getContext('2d'), k = c.width / GW;
       const R = (wx, wz, w, d, col) => { x.fillStyle = col; x.fillRect((wx + GW / 2) * k, (wz + GD / 2) * k, w * k, d * k); };
       x.fillStyle = '#34363d'; x.fillRect(0, 0, c.width, c.height);
       for (let i = 0; i < 2600; i++) { x.fillStyle = Math.random() < 0.5 ? '#2f3137' : '#3a3c44'; x.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 2); }
-      const bxs = [-54, -45, -36, -27, ...XS, 27, 36, 45, 54], bzs = [-45, -36, -27, -18, ...ZS, 18, 27, 36, 45];
+      const bxs = [-63, -54, -45, -36, -27, ...XS, 27, 36, 45, 54, 63], bzs = [-63, -54, -45, -36, -27, -18, ...ZS, 18, 27, 36, 45, 54, 63];
       for (const bx of bxs) for (const bz of bzs) {
         R(bx - 3, bz - 3, 6, 6, '#9a958c'); R(bx - 2.85, bz - 2.85, 5.7, 5.7, '#8a857c');
         if (bx === 0 && bz === 0) { R(bx - 2.7, bz - 2.7, 5.4, 5.4, '#4f7a3a'); x.strokeStyle = '#c9b48a'; x.lineWidth = 0.35 * k; x.beginPath(); x.arc((bx + GW / 2) * k, (bz + GD / 2) * k, 1.6 * k, 0, PI * 2); x.stroke(); }
@@ -75,7 +75,7 @@ export default {
       }
       x.fillStyle = '#e2b13c';
       for (const sx of [-49.5, -40.5, -31.5, ...SX, 31.5, 40.5, 49.5]) for (let z = -GD / 2; z < GD / 2; z += 1.6) R(sx - 0.06, z, 0.12, 0.8, '#e2b13c');
-      for (const sz of [-40.5, -31.5, -22.5, ...SZ, 22.5, 31.5, 40.5]) for (let w = -GW / 2; w < GW / 2; w += 1.6) R(w, sz - 0.06, 0.8, 0.12, '#e2b13c');
+      for (const sz of [-58.5, -49.5, -40.5, -31.5, -22.5, ...SZ, 22.5, 31.5, 40.5, 49.5, 58.5]) for (let w = -GW / 2; w < GW / 2; w += 1.6) R(w, sz - 0.06, 0.8, 0.12, '#e2b13c');
       // zebra crossings at the town's own crossings
       for (const sx of SX) for (const sz of SZ) for (let i = -2; i <= 2; i++) { R(sx + i * 0.5 - 0.15, sz - 2.4, 0.3, 0.9, '#d8d6cf'); R(sx + i * 0.5 - 0.15, sz + 1.5, 0.3, 0.9, '#d8d6cf'); R(sx - 2.4, sz + i * 0.5 - 0.15, 0.9, 0.3, '#d8d6cf'); R(sx + 1.5, sz + i * 0.5 - 0.15, 0.9, 0.3, '#d8d6cf'); }
       const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
@@ -155,7 +155,7 @@ export default {
     // the town keeps going past the edge of play: a ring of buildings nobody can reach
     {
       const far = [];
-      for (const bx of [-45, -36, -27, ...XS, 27, 36, 45]) for (const bz of [-36, -27, -18, ...ZS, 18, 27]) { if (Math.abs(bx) < 25 && Math.abs(bz) < 15) continue; const q = rnd() < 0.5; if (q) for (const sx of [-1, 1]) far.push({ x: bx + sx * 1.425, z: bz, w: 2.15, d: 5, h: 4 + rnd() * 8 }); else far.push({ x: bx, z: bz, w: 5, d: 5, h: 6 + rnd() * 10 }); }
+      for (const bx of [-45, -36, -27, ...XS, 27, 36, 45]) for (const bz of [-54, -45, -36, -27, -18, ...ZS, 18, 27]) { if (Math.abs(bx) < 25 && Math.abs(bz) < 15) continue; const q = rnd() < 0.5; if (q) for (const sx of [-1, 1]) far.push({ x: bx + sx * 1.425, z: bz, w: 2.15, d: 5, h: 4 + rnd() * 8 }); else far.push({ x: bx, z: bz, w: 5, d: 5, h: 6 + rnd() * 10 }); }
       const fm = new THREE.InstancedMesh(boxGeo(far.length), winMat, far.length); fm.castShadow = false; fm.receiveShadow = true;
       far.forEach((f, i) => { fm.setMatrixAt(i, _m.compose(_p.set(f.x, 0, f.z), _q.identity(), _s.set(f.w, f.h, f.d))); fm.setColorAt(i, new THREE.Color(TINTS[i % TINTS.length]).multiplyScalar(0.85)); });
       scene.add(fm);

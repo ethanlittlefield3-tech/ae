@@ -562,7 +562,7 @@ body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
 .hud-gorilla .gw-clock.low b { color: #FFD23A; animation: gw-live .5s steps(2) infinite; }
 .hud-gorilla .gw-bill { position: absolute; right: 2.4vw; top: 2.4vh; text-align: right; padding: .35em .8em .4em; background: linear-gradient(180deg, #1a2550, var(--gw-navy)); border-left: 6px solid var(--gw-lime); color: var(--gw-ink); min-width: 9em; pointer-events: none; box-shadow: 0 4px 0 #0008; }
 .hud-gorilla .gw-bill small { display: block; font: 800 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .2em; opacity: .85; }
-.hud-gorilla .gw-bill b { display: block; font: 900 clamp(24px, 3vw, 52px)/1.05 var(--font); color: var(--gw-lime); text-shadow: 0 0 14px #a6ff3b66; }
+.hud-gorilla .gw-bill b { display: block; padding-right: .1em; white-space: nowrap; font: 900 clamp(22px, 2.6vw, 46px)/1.05 var(--font); color: var(--gw-lime); text-shadow: 0 0 14px #a6ff3b66; }
 .hud-gorilla .gw-bill em { display: block; font: 800 clamp(9px, .9vw, 15px)/1 var(--font); font-style: normal; letter-spacing: .1em; color: #FFD23A; min-height: 1em; }
 .hud-gorilla .gw-bill.bump b { animation: gw-bump .3s ease-out; }
 @keyframes gw-bump { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
