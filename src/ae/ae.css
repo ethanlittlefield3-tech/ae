@@ -166,7 +166,15 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 .hud-alley .bug b { background: #FF2A2A; color: #fff; padding: .12em .4em; border-radius: 6px; }
 .hud-alley .board { position: absolute; right: 2.2vw; top: 3vh; display: flex; flex-direction: column; align-items: flex-end; gap: .7vh; }
 .hud-alley .board span { font: 800 clamp(11px, 1.15vw, 19px)/1 var(--font); letter-spacing: .08em; color: var(--ink); background: #0E1512d9; border-left: 6px solid var(--pc); padding: .4em .7em; border-radius: 6px; min-width: 7em; text-align: left; }
+.hud-alley .board span em { font-style: normal; color: #FFB21F; display: inline-block; min-width: 1.3em; }
 .hud-alley .board span b { color: #FFD23A; margin-left: .5em; } .hud-alley .board span.out { opacity: .5; }
+.hud-alley .bug .where { color: #FFB21F; font-size: .72em; letter-spacing: .14em; margin-left: .3em; }
+.hud-alley .prog { position: absolute; left: 2.2vw; top: calc(3vh + clamp(14px, 1.7vw, 28px) * 2.3); width: 24vw; height: 6px; background: #0E1512b0; border-radius: 99px; box-shadow: 0 0 0 3px #0E151280; }
+.hud-alley .prog u { position: absolute; inset: 0; border-radius: 99px; background: repeating-linear-gradient(90deg, #FFB21F55 0 10px, transparent 10px 20px); }
+.hud-alley .prog s { position: absolute; top: 50%; width: 1.1vw; min-width: 11px; aspect-ratio: 1; border-radius: 50%; background: var(--pc); border: 2px solid #0E1512; transform: translate(-50%, -50%); transition: left .1s linear; }
+.hud-alley .prog s.out { opacity: .25; }
+.hud-alley .prog i { position: absolute; right: -1.6vw; top: 50%; transform: translateY(-50%); font-style: normal; font-size: clamp(14px, 1.5vw, 24px); }
+.hud-alley.night .bug b { background: #2a5cff; }
 .hud-alley .third { position: absolute; left: 0; right: 0; bottom: 4vh; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; }
 .hud-alley .third .tag { grid-row: 1 / span 2; display: flex; align-items: center; padding: 0 1.4vw 0 2.2vw; background: #D11F1F; color: #fff; font: 800 clamp(14px, 1.7vw, 28px)/1 var(--font); letter-spacing: .12em; }
 .hud-alley .third .head { background: #F4F1E6; color: #14181c; font: 800 clamp(15px, 1.9vw, 31px)/1.1 var(--font); padding: .45em 1em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
