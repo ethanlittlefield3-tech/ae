@@ -98,3 +98,38 @@ test('Every catalog line matches its game file (id, title, colour, tagline, tags
     assert.deepEqual(c.tags, g.tags, `${c.id}.tags`); assert.equal(typeof g.create, 'function', c.id);
   }
 });
+
+// ----- HIGHJACK: the script, the questions, the review and the drinks -----
+import { SCENES, sceneIndex, ASKS, PREZ, asksFor, topAsk, voted, review, credit, goofs, tally } from '../src/ae/games/highjack-logic.js';
+test('HIGHJACK is ten scenes in order, about five minutes long', () => {
+  assert.equal(SCENES.length, 10); assert.deepEqual(SCENES.map(s => s.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(sceneIndex('drop'), 0); assert.equal(sceneIndex('end'), 9); assert.equal(sceneIndex('nope'), -1);
+  const len = SCENES.reduce((a, s) => a + s.len, 0); assert.ok(len >= 240 && len <= 330, `${len} s`);
+  assert.ok(SCENES.every(s => s.name && s.obj && s.tag));
+});
+test('each crew member gets three different questions for the President, and the most picked one gets asked', () => {
+  for (let s = 1; s < 50; s++) { const q = asksFor(rng(s)); assert.equal(q.length, 3); assert.equal(new Set(q).size, 3); assert.ok(q.every(i => ASKS[i])); }
+  assert.ok(ASKS.every(a => a.q && a.a) && PREZ.length >= 5);
+  assert.equal(topAsk([4, 2, 4, 2, 7]), 4, 'a tie goes to the one picked first');
+  assert.equal(topAsk([]), -1);
+});
+test("the President's pick: the crew member pointed at most drinks (a tie, both drink)", () => {
+  assert.deepEqual(voted(['a', 'b', 'a']), ['a']);
+  assert.deepEqual(voted(['a', 'b']).sort(), ['a', 'b']);
+  assert.deepEqual(voted([]), []);
+});
+test('the review: a big box office is FRESH, a flop is ROTTEN, and the score stays between 8 and 99', () => {
+  assert.ok(!review(0, 7).fresh); assert.equal(review(0, 7).pct, 12); assert.ok(review(1000, 7).fresh); assert.equal(review(1000, 7).pct, 99);
+  assert.ok(review(-50, 3).pct >= 8); assert.match(review(80, 4).quote, /^".+"$/);
+});
+test('HIGHJACK drinks: every screw-up is a sip (3 at most), the MVP hands out 3, the pick drinks 1 more', () => {
+  assert.equal(goofs({}), 0); assert.equal(goofs({ booted: 1, missed: 1, flat: 5, blown: 2 }), 4, 'cargo and grenades count 2 at most');
+  const rows = tally([{ id: 'a', pts: 9, kos: 5 }, { id: 'b', pts: 2, booted: 1, sucked: 1, off: 1, charred: 1 }, { id: 'c', pts: 0 }], { fresh: true, pick: ['c'] });
+  assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[0, 3, true], [3, 0, true], [1, 0, true]]);
+  assert.equal(rows[0].note, 'MVP · 5 KOs'); assert.equal(rows[2].note, 'Pres. pick');
+  assert.ok(tally([{ id: 'a', pts: 0 }], {}).every(r => r.give === 0 && !r.win), 'no points, no MVP');
+});
+test('the drinks card notes are short (they sit under each player)', () => {
+  const all = [{}, { kos: 9 }, { hits: 12 }, { bull: 1 }, { finish: 1 }, { boss: 30 }, { booted: 1 }, { sucked: 1 }, { missed: 1 }, { charred: 1 }, { off: 1 }, { flat: 3 }, { splat: 1 }, { blown: 4 }, { plant: 9 }, { kos: 1 }, { hits: 1 }];
+  for (const s of all) assert.ok(credit(s).length <= 15, credit(s));
+});
