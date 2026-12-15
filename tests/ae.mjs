@@ -693,7 +693,7 @@ try {
       ok('...their phone says WRIGGLE and the gorilla\'s says THROW', await waitFor(phones[V], () => /WRIGGLE/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000) && await waitFor(apeP, () => /THROW/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
       await tv.waitForTimeout(700); await holdB(apeP, 1, 73);
       ok('THROW sends them across town, flat', await waitFor(tv, v => AE.game.Cs[v].flats === 1 && AE.game.Cs[v].st === 'flat', V, 6000), JSON.stringify(await tv$(v => [AE.game.Cs[v].st, AE.game.Cs[v].flats], V))); }
-    { const R = LI.slice(2, 5); await tv$(([a, r]) => { const G = AE.game; G.place(a, 4.5, -4.5, 0); G.ape.safe = 0; G.ape.hits = []; r.forEach((i, k) => { G.place(i, 13.5, -10 + k * 2.5); }); }, [AP, R]);
+    { const R = LI.slice(2, 5); await tv$(([a, r]) => { const G = AE.game; G.crates.forEach(k => { k.on = false; }); G.place(a, 4.5, -4.5, 0); G.ape.safe = 0; G.ape.hits = []; r.forEach((i, k) => { G.place(i, 13.5, -10 + k * 2.5); }); }, [AP, R]);
       for (const i of R) await tv$(i => { const c = AE.game.Cs[i]; AE.game.crate(c.x, c.z); }, i);
       ok('Running over a red crate gives a little guy a rocket', await waitFor(tv, r => r.every(i => AE.game.Cs[i].rocket), R, 6000));
       ok('...and the phone says so', await waitFor(phones[R[0]], () => /fire at the gorilla/i.test(document.getElementById('scr').textContent), null, 6000));
@@ -928,7 +928,7 @@ try {
   await tv$(() => AE.game.goto('vents'));
   await tv$(i => { AE.game.C[i].x = 19.4; }, HM);
   ok('THE VENTS: at a grate the muscle\'s button says KICK', await waitFor(phones[HM], () => /KICK/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
-  await tapB(phones[HM], 0, 82); await tv.waitForTimeout(200); await tapB(phones[HM], 0, 83);
+  await tapB(phones[HM], 0, 82); await waitFor(tv, () => AE.game.S.grate[0] < 1, null, 4000); await tapB(phones[HM], 0, 83); // one kick at a time: two taps inside one slow TV frame count once
   ok('...and two kicks from the muscle break it', await waitFor(tv, () => AE.game.S.grate[0] <= 0, null, 5000), JSON.stringify(await tv$(() => AE.game.S.grate)));
   await tv$(() => AE.game.goto('lasers'));
   ok('THE LASER HALL: the hacker gets CUT POWER', await waitFor(phones[HH], () => /CUT POWER/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
@@ -997,7 +997,8 @@ try {
     const h2 = H[2]; await tv$(i => { const c = AE.game.cowOf(i); AE.game.place(i, -6, -3); for (const o of AE.game.cows) if (o !== c && !o.gone && Math.hypot(o.x + 6, o.z + 3) < 2.6) { o.x = 6; o.z = 3; } AE.game.aim(-6, -3); }, h2);
     await tv.waitForTimeout(300); await tapB(phones[PL], 0, 63);
     await waitFor(phones[h2], () => /WRIGGLE/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000);
-    for (let k = 0; k < 12 && !(await tv$(i => AE.game.F[i].escapes > 0, h2)); k++) { await tapB(phones[h2], 0, 70 + k); await phones[h2].waitForTimeout(90); }
+    // one tap per TV frame (taps inside one slow frame count once), and the beam is held low so a slow machine can't run it out
+    for (let k = 0; k < 14 && !(await tv$(i => AE.game.F[i].escapes > 0, h2)); k++) { const m = await tv$(i => { const b = AE.game.beam; if (b && b.st === 'lift') b.t = Math.min(b.t, 0.6); return AE.game.F[i].mash; }, h2); await tapB(phones[h2], 0, 70 + k); await waitFor(tv, ([i, m]) => AE.game.F[i].mash > m || AE.game.F[i].escapes > 0, [h2, m], 1500); }
     ok('Mashing WRIGGLE in the beam drops you back in the field', await waitFor(tv, i => AE.game.F[i].escapes === 1 && AE.game.F[i].role === 'cow', h2, 6000), JSON.stringify(await tv$(i => [AE.game.F[i].mash, AE.game.F[i].role, AE.game.beam && AE.game.beam.st], h2)));
     // beam a real cow: the pilot owes a drink
     await waitFor(tv, () => AE.game.ready, null, 8000);

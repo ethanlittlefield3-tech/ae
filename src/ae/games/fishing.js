@@ -165,7 +165,8 @@ export default {
     G.update = dt => {
       T += dt; pt -= dt; if ((popT -= dt) <= 0) el.pop.classList.remove('on');
       shine.material.opacity = 0.3 + Math.sin(T * 1.3) * 0.05;
-      if (phase === 'intro') { if (pt <= 0) { phase = 'cast'; pt = ctx.test ? 6 : WIN; ctx.sfx('ding', 0.5); } }
+      if (phase === 'intro') { for (const c of C) if (c.wasDown && !c.seat.bot && !ctx.ctl(c.seat).down(0)) c.wasDown = false; // let go during the intro: a press from now on counts
+        if (pt <= 0) { phase = 'cast'; pt = ctx.test ? 6 : WIN; ctx.sfx('ding', 0.5); } }
       else if (phase === 'cast') {
         el.cast.textContent = `CAST ${cast} / ${CASTS} · ${Math.max(0, Math.ceil(pt))}`;
         for (const c of C) {
