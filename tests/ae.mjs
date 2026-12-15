@@ -560,6 +560,14 @@ try {
     ok('...and the splatted racer is put back on a roof', await waitFor(tv, () => { const c = AE.game.Cs[3]; return c.down <= 0 && !!c.ground; }, null, 8000)); }
   { await tv$(() => { const G = AE.game, k = G.W.cans.find(k => !k.got); G.place(4, k.x, k.y - 1.3); });
     ok('Swinging through a beer grabs it (a point)', await waitFor(tv, () => AE.game.Cs[4].beers > 0, null, 5000)); }
+  { await tv$(() => { const G = AE.game, k = G.W.bolts.find(k => !k.got); G.place(6, k.x, k.y - 1.3); });
+    ok('Swinging through a BOLT can is turbo', await waitFor(tv, () => AE.game.Cs[6].bolt > 0 && AE.game.Cs[6].boltN === 1, null, 5000)); }
+  // the police chopper: hang in its searchlight and it takes your string (held in the air right under it)
+  ok('Hanging in the police searchlight gets you BUSTED', await waitFor(tv, () => { const G = AE.game, c = G.Cs[5]; if (c.busts > 0) return true; G.place(5, G.chop.x + 0.8, G.chop.y - 4); G.track(5); return false; }, null, 12000), JSON.stringify(await tv$(() => { const G = AE.game, c = G.Cs[5]; return [c.lit, c.busts, G.chop.x, G.chop.y, G.chop.ang, G.chop.g.visible]; })));
+  await tv$(() => AE.game.track(-1));
+  { // a seagull flying into somebody in the air knocks them off their string
+    await tv$(() => { const G = AE.game; G.place(2, G.cam.x, G.cam.y + 2); G.gullAt(2); });
+    ok('A seagull flying into you knocks you off your string', await waitFor(tv, () => { const G = AE.game; if (G.Cs[2].gulled > 0) return true; G.place(2, G.cam.x, G.cam.y + 2); return false; }, null, 6000)); }
   await tv.screenshot({ path: 'tests/out/tv-strungout.png' });
   ok('STRUNG OUT draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => { const G = AE.game; G.place(0, G.W.END - 1.5, G.W.bar.top + 1.5); G.Cs[0].vx = 6; });
@@ -704,6 +712,10 @@ try {
     for (let k = 0; k < 30 && await tv$(() => AE.state === 'game'); k++) { await tv$(() => AE.game && AE.game.skip()); await tv.waitForTimeout(400); }
     ok('After the last round: final scores, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Getting shot is a sip; the top score hands out 3', r[V][0] >= 1 && r.some(x => x[1] === 3 && x[2]) && r.every(x => x[0] <= 4), JSON.stringify(r)); } }
+  ok('Reaching the bar first calls LAST CALL, with fireworks over the bar', await waitFor(tv, () => AE.game.Cs[0].place === 1 && AE.game.callT > 0 && AE.game.fireLive > 0, null, 6000));
+  ok('LAST CALL runs out and the leg card shows everyone, with who drinks', await waitFor(tv, () => { const c = document.querySelector('.hud-strungout .so-card.on'); return !!c && c.querySelectorAll('div').length === 7 && /SIP/.test(c.textContent); }, null, 40000));
+  ok('...then the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('First in hands out 3; everyone who missed last call drinks, a splat or a bust costs one more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => x[0] >= 1 && !x[2]) && r[3][0] >= 2 && r[5][0] >= 2, JSON.stringify(r)); }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }

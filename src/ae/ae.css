@@ -804,3 +804,32 @@ body:has(.hud-battle) #ae-kb { top: 13vh; bottom: auto; }
 @keyframes ph-beat { 0%, 100% { opacity: .3; } 15% { opacity: .7; } 30% { opacity: .4; } 45% { opacity: .62; } }
 body:has(.hud-prophunt) #ae-kb { top: 9vh; bottom: auto; }
 @media (prefers-reduced-motion: reduce) { .hud-prophunt.ph-tense .ph-edge, .hud-prophunt .ph-clock.low, .hud-prophunt .ph-say.pop, .hud-prophunt .ph-flash.on { animation: none; } }
+.hud-strungout .so-count { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.4); font: 900 clamp(80px, 16vw, 260px)/1 var(--font); color: #fff; opacity: 0; pointer-events: none; text-shadow: 0 0 18px var(--so-pink), 0 0 50px var(--so-pink), 8px 8px 0 #12061A; }
+.hud-strungout .so-count.on { opacity: 1; animation: so-tick 1s ease-out infinite; }
+.hud-strungout .so-count.n2 { text-shadow: 0 0 18px var(--so-cyan), 0 0 50px var(--so-cyan), 8px 8px 0 #12061A; }
+.hud-strungout .so-count.n1 { text-shadow: 0 0 18px #FFD23A, 0 0 50px #FFD23A, 8px 8px 0 #12061A; }
+@keyframes so-tick { 0% { transform: translate(-50%, -50%) scale(1.5) rotate(-6deg); opacity: 0; } 18% { transform: translate(-50%, -50%) scale(1) rotate(-3deg); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(.85) rotate(-3deg); opacity: 0; } }
+.hud-strungout .so-wind { position: absolute; left: 50%; top: 13vh; transform: translateX(-50%); padding: .2em .9em; font: 900 clamp(16px, 2vw, 32px)/1.1 var(--font); letter-spacing: .14em; color: #fff; border: 3px dashed #bfe9ff; border-radius: 12px; background: #0a0418b8; opacity: 0; pointer-events: none; text-shadow: 0 0 10px var(--so-cyan); }
+.hud-strungout .so-wind.on { opacity: 1; animation: so-flick .5s steps(2) infinite; }
+.hud-strungout .so-wind.go { animation: none; border-style: solid; border-color: var(--so-cyan); box-shadow: 0 0 22px var(--so-cyan); transform: translateX(-50%) skewX(-12deg); }
+.hud-strungout .so-pops { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.hud-strungout .so-pops b { position: absolute; transform: translate(-50%, -50%) rotate(var(--r)); font: 900 clamp(14px, 1.7vw, 28px)/1 var(--font); letter-spacing: .06em; color: var(--c); white-space: nowrap; text-shadow: 3px 3px 0 #12061A, 0 0 10px #12061A; animation: so-popup 1.1s ease-out both; }
+.hud-strungout .so-pops b.big { font-size: clamp(22px, 2.8vw, 46px); }
+@keyframes so-popup { 0% { transform: translate(-50%, -50%) rotate(var(--r)) scale(.3); opacity: 0; } 15% { transform: translate(-50%, -60%) rotate(var(--r)) scale(1.25); opacity: 1; } 30% { transform: translate(-50%, -70%) rotate(var(--r)) scale(1); } 75% { opacity: 1; } 100% { transform: translate(-50%, -140%) rotate(var(--r)) scale(.9); opacity: 0; } }
+.hud-strungout .so-card { position: absolute; left: 50%; top: 50%; min-width: min(30em, 70vw); transform: translate(-50%, -46%) rotate(-1.5deg) scale(.9); padding: .8em 1.2em 1em; border: 4px solid var(--so-pink); border-radius: 18px; background: #12061aee; box-shadow: 0 0 30px var(--so-pink), inset 0 0 24px #ff4fd844; color: var(--so-ink); opacity: 0; pointer-events: none; transition: opacity .25s, transform .3s cubic-bezier(.2, 1.6, .4, 1); }
+.hud-strungout .so-card.on { opacity: 1; transform: translate(-50%, -50%) rotate(-1.5deg) scale(1); }
+.hud-strungout .so-card h3 { margin: 0 0 .5em; text-align: center; font: 900 clamp(20px, 2.4vw, 40px)/1.1 var(--font); letter-spacing: .1em; color: #fff; text-shadow: 0 0 10px var(--so-cyan), 0 0 24px var(--so-cyan); }
+.hud-strungout .so-card div { display: grid; grid-template-columns: 3em 1fr 3em 3em; align-items: center; gap: .5em; padding: .2em .5em; margin: .18em 0; border-left: 5px solid var(--pc); background: #ffffff0d; font: 800 clamp(12px, 1.3vw, 21px)/1.2 var(--font); letter-spacing: .06em; }
+.hud-strungout .so-card div i { font-style: normal; color: #FFD23A; }
+.hud-strungout .so-card div em { font-style: normal; color: #ff6a8a; text-align: center; }
+.hud-strungout .so-card div b { text-align: right; color: var(--pc); text-shadow: 0 0 8px var(--pc); }
+.hud-strungout .so-board div.bolt { box-shadow: inset 0 0 0 2px #5AD8FF, 0 0 12px #5AD8FF; }
+.hud-strungout .so-board div.bolt span::after { content: " ⚡"; }
+.hud-strungout .so-track span.lit { background: #fff; box-shadow: 0 0 14px #fff, 0 0 4px #FF3A3A; animation: so-flick .3s steps(2) infinite; }
+.hud-strungout .so-card p { margin: .6em 0 0; text-align: center; font: 900 clamp(12px, 1.25vw, 20px)/1.2 var(--font); letter-spacing: .1em; color: #FFD23A; text-shadow: 0 0 10px #ffd23a88; }
+.hud-strungout .so-count.last { color: #FFF3B0; text-shadow: 0 0 18px #FFD23A, 0 0 60px #FF6A2B, 8px 8px 0 #12061A; animation: so-tick 1s ease-out both; }
+.hud-strungout.so-call::before { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 10vw #ff2a6a99, inset 0 0 2.2vw #ffd23a77; animation: so-beat .9s ease-in-out infinite; }
+@keyframes so-beat { 0%, 100% { opacity: .35; } 15% { opacity: 1; } 45% { opacity: .55; } }
+.hud-strungout .so-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 70% 55%, #fff 0, #ffd6f6 30%, transparent 70%); opacity: 0; }
+.hud-strungout .so-flash.on { animation: so-flash .9s ease-out both; }
+@keyframes so-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
