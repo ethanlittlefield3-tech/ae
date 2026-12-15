@@ -60,7 +60,7 @@ const BILLING = [
   ['moved', 'THE HORN SECTION', c => `honked ${c.moved} car${c.moved > 1 ? 's' : ''} aside`],
   ['dyes', 'THE HERO', c => `threw out the dye pack`],
   ['miles', 'THE WHEELMAN', c => { const m = Math.max(1, Math.round(c.miles)); return `${m} mile${m > 1 ? 's' : ''} with no roof`; }],
-  ['crashes', 'THE CRASH TEST DUMMY', c => `crashed ${c.crashes} times`],
+  ['crashes', 'THE CRASH TEST DUMMY', c => `crashed ${c.crashes} time${c.crashes > 1 ? 's' : ''}`],
 ];
 const CHARGES = { thrown: 'LITTERING (MONEY)', honks: 'RECKLESS HONKING', checks: 'BRAKING WITH INTENT', crashes: 'HITTING EVERYTHING', stops: 'BRIBING AN OFFICER, LOUDLY', miles: 'DRIVING WITHOUT A ROOF', none: ['BEING IN THE VAN', 'LOOKING GUILTY', 'SNACKING DURING A FELONY', 'CONSPIRACY TO SIT THERE'] };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
