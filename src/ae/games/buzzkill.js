@@ -263,6 +263,17 @@ export default {
     const TRAF = [], NT = 10, trafIM = new THREE.InstancedMesh(carGeo, townM, NT); trafIM.frustumCulled = false; world.add(trafIM);
     for (let i = 0; i < NT; i++) { const lane = i % 4, dir = lane < 2 ? 1 : -1; TRAF.push({ x: -70 + Math.random() * 140, z: [-284.5, -288, -294, -297.5][lane], dir, v: 15 + Math.random() * 8 }); trafIM.setColorAt(i, col.set(pickOf(CARS, r))); }
     function stepTraffic(dt) { TRAF.forEach((c, i) => { c.x += c.dir * c.v * dt; if (c.x > 70) c.x = -70; if (c.x < -70) c.x = 70; _m.makeRotationY(c.dir > 0 ? 0 : PI).setPosition(c.x, 7.6, c.z); trafIM.setMatrixAt(i, _m); }); trafIM.instanceMatrix.needsUpdate = true; }
+    // the crowd: partygoers on the block party's sidewalks and shoppers behind the market stalls. One instanced mesh, looks only
+    const folkGeo = (() => { const parts = []; const add = (g, c, p) => { paint(g, c, 0); g.translate(...p); parts.push(g); };
+      add(new THREE.CapsuleGeometry(0.27, 0.6, 3, 8), '#ffffff', [0, 0.75, 0]); add(new THREE.SphereGeometry(0.22, 10, 8), '#ffe2c8', [0, 1.5, 0]); add(new THREE.BoxGeometry(0.12, 0.5, 0.12), '#ffffff', [0.3, 1.25, 0]);
+      const g = mergeGeometries(parts, false); parts.forEach(x => x.dispose()); return keep(g); })();
+    const FOLK = [[], []];
+    for (let k = 0; k < 200 && FOLK[0].length < 14; k++) { const x = (r() < 0.5 ? -1 : 1) * (2.6 + r() * 3.6), z = -2 - r() * 16; if (FOLK[0].some(f => Math.hypot(f.x - x, f.z - z) < 1.4)) continue; FOLK[0].push({ x, z, dance: 1 }); solid(x - 0.3, x + 0.3, 0, 1.75, z - 0.3, z + 0.3); }
+    for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) FOLK[1].push({ x: sd * 6.85, z: -328 - i * 11 - r() * 4, dance: 0 });
+    const folkIMs = FOLK.map(list => { const im = new THREE.InstancedMesh(folkGeo, townM, list.length); world.add(im);
+      list.forEach((f, i) => { f.ph = r() * 10; f.h = Math.atan2(-f.x, 0) + (r() - 0.5); im.setColorAt(i, col.set(pickOf(['#ff6a2b', '#ffd23a', '#57d26b', '#3aa8ff', '#b07cff', '#ff6fb5', '#edf3ea'], r))); }); return im; });
+    function stepFolk() { FOLK.forEach((list, g) => { const im = folkIMs[g]; list.forEach((f, i) => { const k = f.dance ? Math.abs(Math.sin(T * 7 + f.ph)) * 0.18 : 0;
+      _e.set(0, f.h + (f.dance ? Math.sin(T * 3.5 + f.ph) * 0.5 : Math.sin(T * 0.7 + f.ph) * 0.3), f.dance ? Math.sin(T * 7 + f.ph) * 0.12 : 0); _q.setFromEuler(_e); _m.compose(_p.set(f.x, k, f.z), _q, _s.set(1, 1, 1)); im.setMatrixAt(i, _m); }); im.instanceMatrix.needsUpdate = true; }); }
     const carAt = (x, y, z) => y > 7.4 && y < 9.6 && z < -282 && z > -300 && TRAF.some(c => Math.abs(c.x - x) < 2.4 && Math.abs(c.z - z) < 1.3);
     const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
     function boomFx(x, y, z, big = 1, hue = '#ffb040') {
@@ -308,7 +319,7 @@ export default {
     function newDrone(seat, i) { return { seat, i, ai: !seat, x: 0, y: 14, z: 14, h: 0, p: 0, roll: 0, hr: 0, spd: CRUISE, boost: 1, alive: true, dead: 0, cause: '', kill: 0, botK: 0.7 + Math.random() * 0.5, botW: Math.random() * 10, lastPress: false }; }
     function launch(d, first = false, only = false) { // only: move it to where it will relaunch, still down (its pilot watches from there through the static)
       const ahead = R ? R.z : 0;
-      d.x = (d.i % 2 ? 1 : -1) * (1.5 + (d.i >> 1) * 2.2); d.y = first ? 15 + (d.i % 3) * 1.6 : 17 + Math.random() * 4; d.z = first ? 16 + (d.i % 3) * 1.5 : Math.min(ahead + 46 + Math.random() * 10, 18);
+      d.x = (d.i % 2 ? 1 : -1) * (2 + (d.i >> 1) * 3.6); d.y = first ? 15 + (d.i % 3) * 1.6 : 17 + Math.random() * 4; d.z = first ? 16 + (d.i % 3) * 1.5 : Math.min(ahead + 46 + Math.random() * 10, 18);
       if (!first && R) { d.x = clamp(R.x + (Math.random() - 0.5) * 14, -30, 30); }
       d.h = R ? Math.atan2(-((R ? R.x : 0) - d.x), -((R ? R.z : 0) - d.z)) : 0; d.p = first ? -0.25 : -0.3; d.roll = 0; d.hr = 0; d.spd = CRUISE; if (only) return; d.alive = true; d.dead = 0; d.boost = 1; d.got = 0;
       if (d.seat) { ctx.vibrate(d.seat, 40); }
@@ -350,6 +361,7 @@ export default {
       if (!lay) return;
       views.forEach((v, i) => { const [x, y, w, h] = lay.v[i]; v.rect = [x * W, y * H, w * W, h * H]; v.cam.aspect = (w * W) / (h * H); v.cam.updateProjectionMatrix();
         Object.assign(v.p.style, { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' }); v.p.classList.toggle('small', w * h < 0.15); });
+      { const [x, y, w, h] = lay.v[0]; el.big.style.left = (x + w / 2) * 100 + '%'; el.big.style.top = (y + h * 0.42) * 100 + '%'; el.big.style.fontSize = `clamp(26px, ${(6 * Math.max(0.55, w)).toFixed(2)}vw, 110px)`; }
       el.map.style.display = lay.map ? '' : 'none';
       if (lay.map) { const [x, y, w, h] = lay.map; Object.assign(el.map.style, { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' }); el.map.width = Math.max(64, Math.round(w * W)); el.map.height = Math.max(32, Math.round(h * H)); mapBg = null; }
     }
@@ -603,7 +615,7 @@ export default {
       if (phase === 'run') { tR += dt; if (tR >= LIMIT) endRound('late'); }
       const sprinting = stepRunner(dt);
       for (const d of D) stepDrone(d, dt);
-      stepFx(dt); buzz(dt); stepTraffic(dt);
+      stepFx(dt); buzz(dt); stepTraffic(dt); stepFolk();
       D.forEach((d, i) => { if (!d.alive) { glowIM.setMatrixAt(i, ZERO); return; } const s = 0.8 + Math.sin(T * 12 + i) * 0.12; _m.makeScale(s, s, s).setPosition(d.x, d.y, d.z); glowIM.setMatrixAt(i, _m); }); glowIM.instanceMatrix.needsUpdate = true;
       if (phase === 'run' && !stretch && R.z < FIN + 55) { stretch = true; say('LAST STRETCH: THE BUS IS RIGHT THERE', true); for (let k = 0; k < 2; k++) ctx.tone({ type: 'square', f0: 330, f1: 330, dur: 0.28, vol: 0.08, at: k * 0.36 }); }
       if (phase === 'run' && R.hearts === 1 && (beatT -= dt) <= 0) { beatT = 0.75; ctx.tone({ type: 'sine', f0: 70, f1: 45, dur: 0.12, vol: 0.25 }); ctx.tone({ type: 'sine', f0: 65, f1: 42, dur: 0.12, vol: 0.18, at: 0.17 }); }
@@ -630,6 +642,7 @@ export default {
       arm() { if (phase === 'run') tR = Math.max(tR, HEAD + 0.01); },
       grace(v) { R.grace = v; }, inBox, secAt,
     }));
+    stepFolk(); folkIMs.forEach(im => im.computeBoundingSphere());
     startRound();
     return G;
   },
