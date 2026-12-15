@@ -1,0 +1,16 @@
+// ---------- the game catalog: what the menu shows, and how to load each game ----------
+// Only these few fields are in the first download. A game's own file (src/ae/games/<id>.js) is a separate small file
+// that loads when someone picks it, so the pack can grow to 50+ games without a slower start.
+// To add a game: write src/ae/games/<id>.js and add ONE line here (menu order). tests/logic.test.mjs checks that each
+// line matches its game file.
+export const CATALOG = [
+  { id: 'bluelights', title: 'BLUE LIGHTS', color: '#3FA0FF', tagline: 'The party got loud. The cops got called. Run.', tags: ['Side-scroller', 'Last one running', '3 runs'], load: () => import('./games/bluelights.js') },
+  { id: 'will', title: 'THE WILL', color: '#E9E4D4', tagline: 'Grampa is dead. There is one will. Take it.', tags: ['Stage brawl', 'Everyone for themselves', '3 minutes'], load: () => import('./games/will.js') },
+  { id: 'redone', title: 'CUT THE RED ONE', color: '#FF4A3D', tagline: 'One of you has the cutters. The rest have the manual. In pieces.', tags: ['First person', 'Co-op', '3 bombs'], load: () => import('./games/redone.js') },
+  { id: 'alley', title: 'CRACK HEAD ALLEY', color: '#FFB21F', tagline: 'Junk cars. Back alleys. Live on Sky 6.', tags: ['Race', 'Everyone for themselves', 'First to 3'], load: () => import('./games/alley.js') },
+  { id: 'bear', title: 'BEAR CAMP', color: '#7BD389', tagline: 'There is a bear. Be faster than one friend.', tags: ['Top-down', 'Last camper standing', '3 rounds'], load: () => import('./games/bear.js') },
+  { id: 'fishing', title: 'DYNAMITE FISHING', color: '#3FC6FF', tagline: 'Hold. Let go. Collect the fish.', tags: ['Side view', 'Everyone at once', '5 casts'], load: () => import('./games/fishing.js') },
+  { id: 'blackfriday', title: 'BLACK FRIDAY', color: '#FFD23A', tagline: 'The doors open at midnight. Hold the store.', tags: ['Horde defence', 'Everyone together', 'Until closing'], load: () => import('./games/blackfriday.js') },
+  { id: 'queso', title: 'THE FLOOR IS QUESO', color: '#FFB020', tagline: 'The basement flooded with nacho cheese. Climb.', tags: ['Climb race', 'Everyone for themselves', 'Two climbs'], load: () => import('./games/queso.js') },
+  { id: 'sobriety', title: 'FIELD SOBRIETY', color: '#EDF3EA', tagline: 'Everybody out of the car. Walk the line.', tags: ['Balance', 'Everyone at once', '3 tests'], load: () => import('./games/sobriety.js') },
+];

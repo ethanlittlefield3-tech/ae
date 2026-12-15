@@ -87,3 +87,14 @@ test('the biggest drinker picks the next game; the first seat picks when nobody 
   assert.equal(nextPicker([{ uid: 'a', sips: 1, idx: 0 }, { uid: 'b', sips: 4, idx: 1 }, { uid: 'c', sips: 4, idx: 2 }]), 'b');
   assert.equal(nextPicker([]), null);
 });
+
+// ----- the menu catalog matches every game file -----
+import { CATALOG } from '../src/ae/catalog.js';
+test('Every catalog line matches its game file (id, title, colour, tagline, tags)', async () => {
+  const ids = new Set();
+  for (const c of CATALOG) {
+    const g = (await c.load()).default; assert.ok(!ids.has(c.id), 'duplicate ' + c.id); ids.add(c.id);
+    for (const k of ['id', 'title', 'color', 'tagline']) assert.equal(c[k], g[k], `${c.id}.${k}`);
+    assert.deepEqual(c.tags, g.tags, `${c.id}.tags`); assert.equal(typeof g.create, 'function', c.id);
+  }
+});

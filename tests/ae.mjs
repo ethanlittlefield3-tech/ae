@@ -70,7 +70,7 @@ try {
   { const x0 = await tv$(() => AE.pg.feet(AE.seats.list[1]).x), za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
     await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 60, ay, { steps: 4 });
     ok('The stick walks them around', await waitFor(tv, a => AE.pg.feet(AE.seats.list[1]).x > a + 0.5, x0, 10000), JSON.stringify([x0, await tv$(() => [AE.pg.feet(AE.seats.list[1]), AE.seats.ctl(AE.seats.list[1]).x, AE.seats.list[1].ui && AE.seats.list[1].ui.kind])])); await phones[1].mouse.up(); }
-  await tv$(() => { const s = AE.seats.list[2], p = AE.pg.props[3]; AE.pg.place(s, 0.5, 0.2, Math.PI); const f = AE.pg.feet(s); p.body.setTranslation({ x: f.x, y: 0.3, z: f.z - 0.75 }, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); });
+  await tv$(() => { AE.pg.place(AE.seats.list[1], -2.3, 1.8, 0); const s = AE.seats.list[2], p = AE.pg.props[3]; AE.pg.place(s, 1.6, 0.2, Math.PI); const f = AE.pg.feet(s); p.body.setTranslation({ x: f.x, y: 0.3, z: f.z - 0.75 }, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); });
   await tapB(phones[2], 0, 31);
   ok('GRAB picks up the thing in front', await waitFor(tv, () => !!AE.pg.holding(AE.seats.list[2]), null, 8000));
   ok('...and the button turns into THROW', await waitFor(phones[2], () => /THROW/.test(document.getElementById('scr').textContent), null, 8000));

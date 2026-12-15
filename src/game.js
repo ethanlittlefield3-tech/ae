@@ -9,19 +9,12 @@ import { sfx, music, tone, noise, libSound, hasSound } from './kit/audio.js';
 import { lib, libUrl } from './kit/assets.js';
 import { makeChar, COLORS, HEADS, ARMS, LEGS, nameTag } from './ae/chars.js';
 import { createSeats } from './ae/seats.js';
-import { createPlayground } from './ae/playground.js';
+import { CATALOG } from './ae/catalog.js';
 import { openCard, give, finish, nextPicker } from './ae/drinks.js';
-import bluelights from './ae/games/bluelights.js';
-import will from './ae/games/will.js';
-import redone from './ae/games/redone.js';
-import alley from './ae/games/alley.js';
-import bear from './ae/games/bear.js';
-import fishing from './ae/games/fishing.js';
-import blackfriday from './ae/games/blackfriday.js';
-import queso from './ae/games/queso.js';
-import sobriety from './ae/games/sobriety.js';
 
-export const GAMES = [bluelights, will, redone, alley, bear, fishing, blackfriday, queso, sobriety];
+export const GAMES = CATALOG; // menu entries; each game's code loads when it is picked
+const defs = new Map();
+const loadGame = g => defs.has(g.id) ? Promise.resolve(defs.get(g.id)) : g.load().then(m => { defs.set(g.id, m.default); return m.default; });
 const SOON = ['ZOMBIE PROM', 'BIG DUMB ROBOT', 'GETAWAY VAN', 'DR. NOBODY', 'SHAPE UP', 'KAIJU NIGHT', 'ABDUCTION', 'BABYSITTER', 'LAST PARACHUTE', 'PALLBEARERS', 'BAD TRIP', 'STANDOFF'];
 const MUSIC = n => libUrl(`audio/music/${n}.ogg`);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -55,7 +48,7 @@ export function createGame({ renderer, net, couch, quality }) {
   // the lobby playground (physics): ready players walk around, grab, throw and smack. Loads in the background.
   let pg = null;
   const pgOn = () => pg && state === 'lobby';
-  createPlayground({ stage, sfx, tone, vibrate: (s, ms) => seats.vibrate(s, ms), onHold: s => { if (state === 'lobby' && s.ready) lobbyScreen(s); } })
+  import('./ae/playground.js').then(m => m.createPlayground({ stage, sfx, tone, vibrate: (s, ms) => seats.vibrate(s, ms), onHold: s => { if (state === 'lobby' && s.ready) lobbyScreen(s); } }))
     .then(p => { pg = p; if (state === 'lobby') { pg.show(true); for (const s of seats.list) if (s.ready) lobbyScreen(s); } }).catch(e => console.warn('playground', e));
   function body(s) { // (re)build a seat's character on the stage
     const old = s.ch; if (old) { stage.remove(old.root); old.dispose(); }
@@ -76,7 +69,7 @@ export function createGame({ renderer, net, couch, quality }) {
       s.ch.st.move = !s.on ? 'sulk' : state === 'drinks' && row ? (drinksOn && row.take + row.got > 0 ? 'drink' : row.give > 0 || row.win ? 'cheer' : 'stand') : state === 'lobby' ? (s.ready ? 'dance' : 'stand') : state === 'menu' && s === picker ? 'cheer' : 'stand';
       s.ch.update(t, dt);
     });
-    if (state === 'lobby') { want.z = pg ? 11.2 : 8.4 + Math.max(0, n - 3) * 0.95; want.cy = pg ? 4.2 : 1.7; want.ty = pg ? 0.55 : 1.05; } else { want.cy = 1.7; } // the playground needs a higher camera
+    if (state === 'lobby') { want.z = pg ? 11.2 * Math.pow(Math.max(1, 1.78 / (W / H)), 0.6) : 8.4 + Math.max(0, n - 3) * 0.95; want.cy = pg ? 4.2 : 1.7; want.ty = pg ? 0.55 : 1.05; } else { want.cy = 1.7; } // the playground needs a higher camera
     for (const k of ['x', 'y', 'z', 'ty', 'cy']) view[k] = lerp(view[k], want[k], Math.min(1, dt * 4));
     cam.position.set(0, view.cy, view.z); cam.lookAt(0, view.ty, 0);
     cam.setViewOffset(W, H, -view.x * W, -view.y * H, W, H);
@@ -249,7 +242,7 @@ export function createGame({ renderer, net, couch, quality }) {
     if (state === 'lobby') { if (id === '_edit') { s.ready = false; lobbyScreen(s, true); who(); } else if (id === 'start' && s === seats.captain && s.ready) goMenu(); }
     else if (state === 'menu' && s === picker) {
       if (id === '_drinks') { drinksOn = !drinksOn; menuScreens(); } else if (id === '_lobby') goLobby();
-      else { const g = GAMES.find(g => g.id === id); if (g) goStory(g); }
+      else { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { if (state === 'menu') goStory(d); }).catch(e => console.warn('game', id, e)); }
     } else if (state === 'story' && s === picker) { if (id === 'go') startGame(def); else if (id === '_back') goMenu(); }
     else if (state === 'game' && game && game.onPick) game.onPick(s, id);
     else if (state === 'drinks' && card) {
@@ -278,7 +271,7 @@ export function createGame({ renderer, net, couch, quality }) {
     if (state === 'lobby') {
       const now = performance.now(); for (const s of [...seats.list]) if (!s.on && now - s.goneAt > 20000) seats.remove(s);
       if (pg) pg.update(dt, t, s => seats.ctl(s));
-      if (auto.need && !auto.done && seats.list.filter(s => s.ready).length >= auto.need) { auto.done = true; const g = GAMES.find(g => g.id === auto.game); for (const s of seats.list) s.ready = true; picker = seats.captain; if (g) startGame(g); else goMenu(); return; }
+      if (auto.need && !auto.done && seats.list.filter(s => s.ready).length >= auto.need) { auto.done = true; const g = GAMES.find(g => g.id === auto.game); for (const s of seats.list) s.ready = true; picker = seats.captain; if (g) loadGame(g).then(d => { if (state === 'lobby') startGame(d); }); else goMenu(); return; }
     } else if (state === 'story') {
       storyT -= dt; $('ae-bar').style.transform = `scaleX(${Math.max(0, storyT / 16)})`; if (storyT <= 0) { startGame(def); return; }
     } else if (state === 'drinks' && card) {
@@ -294,11 +287,12 @@ export function createGame({ renderer, net, couch, quality }) {
     netErr = error ? 'No connection, so phones cannot join. Check the internet and reload. (K adds a keyboard seat.)' : ''; showRoom(); goLobby();
     for (let i = 0; i < +(QS.get('bots') || 0); i++) seats.addBot();
     if (QS.has('kb')) seats.addKeyboard();
+    setTimeout(() => CATALOG.forEach(g => loadGame(g).catch(() => { })), 6000); // fetch the games in the background once the line-up is up, so picks are instant
   }
   const G = {
     start, frame, resize, onQuality, running: true, seats, GAMES,
     get state() { return state; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; },
-    go(id) { const g = GAMES.find(g => g.id === id); if (g) { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; startGame(g); } }, menu: goMenu, lobby: goLobby,
+    go(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; startGame(d); }); }, menu: goMenu, lobby: goLobby,
   };
   return G;
 }

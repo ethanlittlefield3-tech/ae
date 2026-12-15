@@ -262,7 +262,7 @@ body:has(.hud-queso) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-sobriety .stamp.pass { opacity: 1; color: #57D26B; border-color: #57D26B; background: #0E1512cc; animation: pin .3s ease-out both; --tilt: -8deg; }
 .hud-sobriety .stamp.fail { opacity: 1; color: #FF3B30; border-color: #FF3B30; background: #0E1512cc; animation: pin .3s ease-out both; --tilt: 6deg; }
 .hud-sobriety .stamp.warn { opacity: 1; color: #FFD23A; border-color: transparent; font-size: clamp(9px, .9vw, 14px); }
-.hud-sobriety .exc { position: absolute; transform: translate(-50%, -260%); max-width: 16vw; text-align: center; font: 700 clamp(10px, 1vw, 16px)/1.2 var(--font); color: #0E1512; background: #fff; border-radius: 12px; padding: .4em .6em; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.hud-sobriety .exc { position: absolute; transform: translate(-50%, -260%); max-width: 12vw; text-align: center; font: 700 clamp(10px, 1vw, 16px)/1.2 var(--font); color: #0E1512; background: #fff; border-radius: 12px; padding: .4em .6em; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .hud-sobriety .exc.on { opacity: 1; }
 .hud-sobriety .ae-banner { color: #EDF3EA; }
 body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }

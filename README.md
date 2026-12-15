@@ -37,6 +37,7 @@ TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; di
 | `src/ae/drinks.js` | The drinks card: who takes, who gives, handing out, leftovers, next picker |
 | `src/ae/playground.js` | The lobby playground: ready players walk the stage, GRAB/THROW props and SMACK each other. Rapier physics (`src/kit/physics.js`), TV only |
 | `src/ae/games/*.js` | One file per game (logic that can be tested without a browser goes in its own `*-logic.js`) |
+| `src/ae/catalog.js` | The menu: one line per game (id, title, colour, tagline, tags, `load`). Game files and the lobby physics are split out by the build and load only when needed; the logic tests check each line against its game file |
 | `src/ae/ae.css` | Menus and each game's own HUD (Oxanium, ember on dark green) |
 | `src/pad.html`, `src/pad.js` | The phone page: body builder, stick, buttons, picks, text pages |
 | `src/kit/` | The shared kit (fixes go back to nunchuck-kit) |
