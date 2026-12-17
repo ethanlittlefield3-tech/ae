@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=90`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -1081,6 +1081,38 @@ try {
   ok('Run him dry and it is TIME OF DEATH', await waitFor(tv, () => AE.game.lost === 1, null, 12000));
   ok('Two patients (one lost): the shift ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('A lost patient is a sip each, and one of two saved is not a win', r.length === 7 && r.every(x => x[0] >= 1 && !x[2]), JSON.stringify(r)); }
+  // ================= WEDDING CRASHERS =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('wedding');
+  ok('WEDDING CRASHERS starts: seven crashers at the side door, the bride\'s mom on patrol', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'wedding' && AE.game.Cs.length === 7 && AE.game.phase === 'sneak', null, 20000));
+  ok('Every phone gets a stick and BLEND IN', (await Promise.all(phones.map(p => waitFor(p, () => /BLEND IN/.test(document.querySelector('.bigb')?.textContent || ''))))).every(Boolean));
+  await tv$(() => AE.game.place(0, 7, -6.3));
+  ok('Waiting at the bar gets a drink poured', await waitFor(tv, () => AE.game.Cs[0].carry, null, 8000));
+  await tv$(() => AE.game.place(0, -10.4, 6));
+  ok('Carrying it out the side door smuggles it out', await waitFor(tv, () => AE.game.Cs[0].score === 1 && AE.game.total === 1 && !AE.game.Cs[0].carry, null, 6000));
+  await tv.screenshot({ path: 'tests/out/tv-wedding.png' });
+  ok('WEDDING CRASHERS draws in under 200 draw calls', (await draws()) < 200, await draws());
+  await tv$(() => { const G = AE.game, m = G.mom; G.place(1, m.x + Math.sin(m.look) * 1.6, m.z + Math.cos(m.look) * 1.6); G.spot(1); });
+  ok('Spotted: the bride\'s mom charges and throws the crasher out', await waitFor(tv, () => AE.game.Cs[1].caught === 1 && !AE.game.mom.tgt, null, 12000) && await waitFor(tv, () => { const c = AE.game.Cs[1]; return c.x < -9.3 && c.z > 4.9; }, null, 3000));
+  await waitFor(tv, () => AE.game.mom.pause <= 0 && !AE.game.mom.tgt, null, 5000);
+  await tv$(() => AE.game.place(2, 0, 1)); await holdOn(phones[2], 0, 80);
+  ok('BLEND IN on the dance floor: the crasher dances', await waitFor(tv, () => AE.game.Cs[2].blend && AE.game.Cs[2].ch.st.move === 'dance', null, 5000));
+  await tv$(() => { const G = AE.game; G.mom.x = 10.6; G.mom.z = 0.4; G.mom.pause = 0; G.spot(2); });
+  ok('Dancing on the dance floor loses her', await waitFor(tv, () => AE.game.mom.tgt !== AE.game.Cs[2], null, 6000) && await tv$(() => AE.game.Cs[2].caught === 0));
+  await letGo(phones[2], 80);
+  await waitFor(tv, () => !AE.game.mom.tgt, null, 12000);
+  await tv$(() => AE.game.toast());
+  ok('Somebody taps a glass: THE TOAST, everybody freezes', await waitFor(tv, () => AE.game.toastS.st === 'freeze' && /NOBODY MOVE/.test(document.querySelector('.hud-wedding .toast').textContent), null, 8000));
+  await tv$(() => AE.game.place(3, -6, -1));
+  ok('Moving during the toast gets you spotted', await waitFor(tv, () => { const G = AE.game, c = G.Cs[3]; if (G.toastS.st === 'freeze') c.vx = 4; return c.spotted > 0 || c.sus >= 0.85; }, null, 8000));
+  await tv$(() => AE.game.bouquet());
+  await waitFor(tv, () => AE.game.bq.fly <= 0, null, 6000);
+  await tv$(() => { const G = AE.game; G.place(4, G.bq.x, G.bq.z); });
+  ok('The bride throws the bouquet, and catching it is worth 2', await waitFor(tv, () => AE.game.Cs[4].bouquets === 1 && AE.game.Cs[4].score === 2, null, 6000));
+  await tv$(() => AE.game.end());
+  ok('Last call: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Thrown out is a sip; the best smuggler hands out 2', r.length === 7 && r[1][0] >= 1 && r[4][2] && r.every(x => x[2] ? x[1] === 2 : x[1] === 0) && r.every(x => x[0] <= 3), JSON.stringify(r)); }
+  await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
   // ----- late joiners: a friend's phone leaves for good; between games a new phone takes that seat, builds a body, and plays from the next game -----
   { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); } // closing the tab says goodbye; a bare context close would take the TV 15 s to notice
   ok('A phone that leaves for good is marked asleep', await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000));
