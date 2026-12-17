@@ -209,3 +209,38 @@ test('in a tunnel the wires still in one piece change colour, the cut ones keep 
     assert.deepEqual(solve(st, b2, live), [st.safe]);
   }
 });
+
+test('INSIDE GRAMPA: eight scenes in order, everybody flies before anyone flies twice, and nobody flies two in a row', async () => {
+  const G = await import('../src/ae/games/grampa-logic.js');
+  assert.deepEqual(G.SCENES.map(s => s.id), ['shrink', 'throat', 'stomach', 'blood', 'clog', 'heart', 'exit', 'end']);
+  G.SCENES.forEach((s, i) => { assert.equal(s.no, i + 1); assert.equal(G.sceneIndex(s.id), i); });
+  assert.ok(G.INSIDE.every(id => G.sceneIndex(id) > 0));
+  const total = G.SCENES.reduce((a, s) => a + s.len, 0); assert.ok(total > 240 && total < 330, 'about five minutes: ' + total);
+  let x = 11; const r = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) for (let k = 0; k < 40; k++) {
+    const p = G.pilots(n, r); assert.equal(p.length, G.INSIDE.length); assert.ok(p.every(i => i >= 0 && i < n));
+    if (n > 1) for (let i = 1; i < p.length; i++) assert.notEqual(p[i], p[i - 1], `n=${n}: ${p}`);
+    const first = p.slice(0, Math.min(n, p.length)); assert.equal(new Set(first).size, first.length, `n=${n}: everybody once first: ${p}`);
+  }
+});
+test('INSIDE GRAMPA heart: taps are judged against the nearest beat with a little lag allowed, and the meter fills faster with more of the crew on the beat', async () => {
+  const G = await import('../src/ae/games/grampa-logic.js');
+  const beats = [1, 2, 3];
+  assert.equal(G.judge(2.05, beats).k, 'perfect'); assert.equal(G.judge(2.05, beats).i, 1);
+  assert.equal(G.judge(2.25, beats).k, 'good'); assert.equal(G.judge(1.9, beats).k, 'good');
+  assert.equal(G.judge(2.5, beats).k, 'miss'); assert.equal(G.judge(5, []).k, 'miss');
+  assert.ok(G.beatGain(7, 7, 7) > G.beatGain(3, 0, 7)); assert.ok(G.beatGain(7, 7, 7) <= 0.16); assert.equal(G.beatGain(0, 0, 4), 0);
+  assert.ok(Math.abs(G.beatGap(1, () => 0) - 0.9) < 1e-9, 'a heart in time keeps time'); assert.ok(Math.abs(G.beatGap(1, () => 0, 1) - 0.65) < 1e-9, 'and speeds up by the end');
+  for (let k = 0; k < 50; k++) { const g = G.beatGap(0, Math.random, k / 49); assert.ok(g >= 0.4 && g <= 1.15, g); }
+  assert.ok(G.beatCount(1) >= 30 && G.beatCount(0.1) === 8);
+});
+test('INSIDE GRAMPA drinks: screw-ups are sips (3 at most), the MVP hands out 3, and if grampa dies everybody drinks 2 for him', async () => {
+  const G = await import('../src/ae/games/grampa-logic.js');
+  assert.equal(G.outcome(50, 0).lives, true); assert.equal(G.outcome(50, 3).lives, false); assert.ok(G.outcome(80, 0).age > 90); assert.equal(G.outcome(0, 3).age, 90);
+  const stats = [{ id: 'a', pts: 40, crash: 2, thrown: 1, acid: 3 }, { id: 'b', pts: 10, burns: 30 }, { id: 'c', pts: 0 }];
+  const live = G.tally(stats, { lives: true }); assert.deepEqual(live.map(r => [r.take, r.give, r.win]), [[3, 3, true], [1, 1, true], [0, 1, true]]);
+  const dead = G.tally(stats, { lives: false }); assert.deepEqual(dead.map(r => [r.take, r.give, r.win]), [[5, 3, false], [3, 0, false], [2, 0, false]]);
+  assert.equal(G.tally([{ id: 'x' }, { id: 'y' }], { lives: true }).filter(r => r.give === 3).length, 0, 'no points, no MVP');
+  for (const s of [{}, { pts: 123456 }, { crash: 9 }, { wrong: 1 }, { thrown: 2 }, { burns: 40 }, { kills: 999 }, { beats: 99 }]) { assert.ok(G.credit(s, false).length <= 15, G.credit(s, false)); assert.ok(G.credit(s, true).length <= 15); }
+  for (const k of Object.keys(G.LINES)) assert.ok(G.LINES[k].length > 0);
+});
