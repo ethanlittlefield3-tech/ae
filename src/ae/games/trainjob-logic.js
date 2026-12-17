@@ -44,15 +44,15 @@ export function shares(picks, haul) {
   return out;
 }
 
-// what each outlaw is remembered for: their biggest moment, good or bad (short: it sits on the drinks card)
+// what each outlaw is remembered for: their biggest moment, good or bad (16 letters at most: it sits on the drinks card)
 export function credit(s) {
   const pl = (k, one, many) => (k === 1 ? one : many.replace('N', k));
   const c = [
-    [s.fast >= 2 ? 10 + s.fast : 0, 'Fastest gun'], [s.dyn ? 8 + s.dyn : 0, pl(s.dyn, 'Shot the dynamite', 'Shot N dynamite')], [s.guards >= 3 ? s.guards * 2 : 0, `${s.guards} guards off`],
+    [s.fast >= 2 ? 10 + s.fast : 0, 'Fastest gun'], [s.dyn ? 8 + s.dyn : 0, pl(s.dyn, 'Shot dynamite', 'Shot N dynamite')], [s.guards >= 3 ? s.guards * 2 : 0, `${s.guards} guards off`],
     [s.hats >= 4 ? s.hats * 2 : 0, `${s.hats} hats`], [s.gold >= 6 ? s.gold : 0, `${s.gold} gold bars`], [s.perfect ? 9 : 0, 'Blew the bridge'],
     [s.foot ? 9 : 0, 'Shot own foot'], [s.rode ? 8 : 0, 'Rode it in'], [s.lassoed ? 8 : 0, 'Got lassoed'], [s.charred ? 7 : 0, 'Charred'],
     [s.fell ? 6 : 0, 'Fell off'], [s.bucked ? 6 : 0, 'Bucked off'], [s.prickled ? 5 : 0, 'Prickled'], [s.clothes ? 4 + s.clothes : 0, pl(s.clothes, 'Clotheslined', 'Clotheslined Nx')],
-    [s.hatoff ? 3 + s.hatoff : 0, pl(s.hatoff, 'Lost his hat', 'Lost N hats')], [s.early ? 5 : 0, 'Jumped the gun'], [s.fast ? 4 : 0, 'Beat the Sheriff'],
+    [s.hatoff ? 3 + s.hatoff : 0, pl(s.hatoff, 'Lost a hat', 'Lost N hats')], [s.early ? 5 : 0, 'Jumped the gun'], [s.fast ? 4 : 0, 'Beat the Sheriff'],
     [s.guards ? s.guards : 0, pl(s.guards, '1 guard off', 'N guards off')], [s.hats ? s.hats : 0, pl(s.hats, '1 hat', 'N hats')], [s.gold ? s.gold * 0.6 : 0, pl(s.gold, '1 gold bar', 'N gold bars')],
   ].filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
   return c.length ? c[0][1] : 'Held the horses';
@@ -69,8 +69,8 @@ export function tally(stats, { legend, split: sp = { kind: 'honor', thieves: [] 
   return stats.map(s => {
     const thief = sp.thieves.includes(s.id), lone = sp.kind === 'thief' && thief, stand = sp.kind === 'standoff' && thief;
     const sips = Math.min(3, goofs(s)) + (sp.kind === 'thief' && !thief ? 1 : 0) + (stand ? 2 : 0);
-    const note = lone ? (s === mvp ? 'Most wanted · thief' : 'Took it all') : stand ? 'Greedy' : (s === mvp ? 'Most wanted · ' : '') + credit(s);
-    return { id: s.id, take: sips, give: (s === mvp ? 3 : 0) + (lone ? 2 : 0), win: lone || (!!legend && !stand), note: note.length > 22 ? note.slice(0, 22) : note, mvp: s === mvp };
+    const note = lone ? 'Took it all' : stand ? 'Greedy' : s === mvp ? 'Most wanted' : credit(s);
+    return { id: s.id, take: sips, give: (s === mvp ? 3 : 0) + (lone ? 2 : 0), win: lone || (!!legend && !stand), note: note.slice(0, 16), mvp: s === mvp };
   });
 }
 

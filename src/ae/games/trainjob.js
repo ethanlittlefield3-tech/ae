@@ -417,11 +417,11 @@ export default {
     function paintXh() { for (const c of C) if (c.xh) { c.xh.style.transform = `translate(${c.hx.toFixed(0)}px,${c.hy.toFixed(0)}px)`; c.xh.classList.toggle('off', !!c.k.ducked || c.stun > 0); } }
     const focal = () => (innerHeight / 2) / Math.tan(camera.fov * PI / 360);
     // move a crosshair by the stick; bots ask for a point and glide to it
-    function steerXh(c, dt) { c.hx = clamp(c.hx + c.I.x * innerWidth * 0.72 * dt, innerWidth * 0.03, innerWidth * 0.97); c.hy = clamp(c.hy - c.I.y * innerHeight * 0.85 * dt, innerHeight * 0.1, innerHeight * 0.9); }
-    function botXh(c, tx, ty, dt) { const dx = tx - c.hx, dy = ty - c.hy, d = Math.hypot(dx, dy) || 1, sp = Math.min(1, d / (innerWidth * 0.08)); return { x: dx / d * sp, y: -dy / d * sp, near: d }; }
+    function steerXh(c, dt) { if (!Number.isFinite(c.hx) || !Number.isFinite(c.hy)) { c.hx = innerWidth / 2; c.hy = innerHeight / 2; } if (!Number.isFinite(c.I.x) || !Number.isFinite(c.I.y)) return; c.hx = clamp(c.hx + c.I.x * innerWidth * 0.72 * dt, innerWidth * 0.03, innerWidth * 0.97); c.hy = clamp(c.hy - c.I.y * innerHeight * 0.85 * dt, innerHeight * 0.1, innerHeight * 0.9); }
+    function botXh(c, tx, ty, dt) { if (!Number.isFinite(tx) || !Number.isFinite(ty)) return { x: 0, y: 0, near: 1e9 }; const dx = tx - c.hx, dy = ty - c.hy, d = Math.hypot(dx, dy) || 1, sp = Math.min(1, d / (innerWidth * 0.08)); return { x: dx / d * sp, y: -dy / d * sp, near: d }; }
     // fire from the crosshair: answers the nearest target (a list of { x, y, z, r: metres, o }) under it, and shows the shot
     function shoot(c, targets, floorPt) {
-      const hand = handOf(c); let best = null, bd = 1e9; const f = focal();
+      const hand = handOf(c); let best = null, bd = 1e9; const f = focal(); c.k.shots = (c.k.shots || 0) + 1;
       for (const t of targets) { const p = toScreen(t.x, t.y, t.z); if (p.z > 1) continue; const dist = camera.position.distanceTo(_v3.set(t.x, t.y, t.z)), R = Math.max(20, t.r * f / dist) + innerWidth * 0.012, d = Math.hypot(p.x - c.hx, p.y - c.hy); if (d < R && d < bd) { bd = d; best = t; } }
       let end; if (best) end = V(best.x, best.y, best.z); else { const ray = new THREE.Raycaster(); ray.setFromCamera({ x: c.hx / innerWidth * 2 - 1, y: -(c.hy / innerHeight * 2 - 1) }, camera); end = ray.ray.at(floorPt || 40, new THREE.Vector3()); }
       line(hand, end, 0xfff2a0, 0.08); spark(hand.x, hand.y, hand.z, 0.5, 0xffd060, 0.08); bang(0.35); ctx.vibrate(c.seat, 25);
@@ -489,6 +489,7 @@ export default {
       g.add(new THREE.Mesh(keep(A.signPlanes(L)), signMat));
       const post = A.shapes(); post.add(A.box(0.25, 5, 0.25), 0x5a3a22, [-3.5, 2.5, -8.4]).add(A.box(0.25, 5, 0.25), 0x5a3a22, [-3.5, 2.5, -4.0]); g.add(new THREE.Mesh(keep(post.geo()), SKIN));
       TOWN.cover = COVERS.map(cv => { const m = new THREE.Mesh(keep(A.coverGeo(cv.k)), SKIN); m.castShadow = m.receiveShadow = true; m.position.set(cv.x, 0, 0); g.add(m); return m; });
+      TOWN.barr = new THREE.Mesh(keep(A.barricadeGeo()), SKIN); TOWN.barr.castShadow = TOWN.barr.receiveShadow = true; TOWN.barr.visible = false; g.add(TOWN.barr);
       TOWN.bottles = new THREE.InstancedMesh(keep(A.bottleGeo()), SKIN, BOTTLES.length); TOWN.bottles.frustumCulled = false; g.add(TOWN.bottles);
       return g;
     };
@@ -975,7 +976,7 @@ export default {
     sc.steam = {
       sets: ['desert', 'train', 'law'],
       enter() {
-        S.p = 0.4; S.gap = test ? 70 : 140; S.vG = speedOf(0.4); S.vL = 24; S.rearV = 0; S.cow = null; S.cowT = test ? 2 : 4; S.blowT = 0; S.slowT = 0; S.camT = 0; S.boardT = 0;
+        S.p = 0.4; S.gap = test ? 70 : 110; S.vG = speedOf(0.4); S.vL = 26; S.rearV = 0; S.cow = null; S.cowT = test ? 2 : 4; S.blowT = 0; S.slowT = 0; S.camT = 0; S.boardT = 0;
         if (!cowM) { cowM = new THREE.Mesh(keep(A.cowGeo()), SKIN); cowM.castShadow = true; scene.add(cowM); } cowM.visible = false;
         C.forEach((c, k) => { c.st = 'coal'; c.x = 15.9 + (k >> 1) * 1.25; c.z = k % 2 ? 0.55 : -0.55; c.y = roofAt(c.x); c.tool = 'shovel'; });
         fireM.visible = true; scrollV = S.vG; bitSlide = scrollV; say('', 'Uncouple the cars. The law has a train too.', 2.4); snd('tj-metal', 'thud', 0.6);
@@ -1007,7 +1008,7 @@ export default {
           for (const c of C) { c.stun = 0.8; ctx.vibrate(c.seat, 200); }
         }
         // speeds: ours by the pressure, theirs a little more every second
-        S.vG = ease(S.vG, speedOf(S.p) * (S.slowT > 0 ? 0.55 : 1), 1.4, dt); S.vL = 24 + 3 * clamp(t / 28, 0, 1);
+        S.vG = ease(S.vG, speedOf(S.p) * (S.slowT > 0 ? 0.55 : 1), 1.4, dt); S.vL = 26.5 + 4.5 * clamp(t / 28, 0, 1);
         S.gap += (S.vG - S.vL) * dt; scrollV = S.vG; bitSlide = scrollV; TRAINS[1].v = S.vL;
         LT.position.x = CARS.express[0] - S.gap - NOSE;
         if (S.gap < 14 && st > S.boardT) { S.boardT = st + 4; earn(-300, 'BOARDED'); big('THEY JUMPED ACROSS!', 'the gang throws them back', 1.8, 'red'); say('A DEPUTY', 'Hands where I can see… OOF', 2); S.gap = 55; CAM.shake = 0.5; smack(0.7); }
@@ -1039,8 +1040,8 @@ export default {
     }
     function steamCam(first) {
       const alt = !first && (S.camK = (S.camK || 0) + 1) % 2 === 1;
-      if (alt) { aim(V(12.5, 6.4, 6.5), V(19.5, 3.1, 0), 9); CAM.wfov = 50; S.camT = 2.6; }
-      else { aim(V(47, 5.2, 13.5), V(2, 2.8, -1), 9); CAM.wfov = 34; S.camT = 7; }
+      if (alt) { aim(V(12.5, 6.4, 6.5), V(19.5, 3.1, 0), 9); CAM.wfov = 50; S.camT = 3; }
+      else { aim(V(38, 5.6, 10.5), V(10, 2.9, -0.6), 9); CAM.wfov = 42; S.camT = 5; }
       if (!first) { snap(); flash(0.2); }
       lightAt(10, 0, 0, 34, 120);
     }
@@ -1133,8 +1134,9 @@ export default {
         for (const c of C) {
           const ch = c.ch;
           if (c.st === 'roof') {
-            if (S.live === undefined) {} c.x = TR.position.x + c.lx; ch.root.position.set(c.x, c.y, c.z); ch.root.rotation.set(0, PI / 2, Math.sin(T * 3 + c.i) * 0.06); ch.st.move = 'stand';
-            if (c.I.p0 && !S.hit && t > 1) jumpOff(c, T0);
+            c.x = TR.position.x + c.lx; ch.root.position.set(c.x, c.y, c.z); ch.root.rotation.set(0, PI / 2, Math.sin(T * 3 + c.i) * 0.06); ch.st.move = 'stand';
+            if (c.I.p0 && t <= 1) c.k.early = true; // (a press during the scene's first second counts once it is over)
+            if ((c.I.p0 || c.k.early) && !S.hit && t > 1) jumpOff(c, T0);
           } else if (c.st === 'jump' || c.st === 'rode') {
             if (c.y > 0 || c.vy > 0) { c.vy -= 14 * k; c.y = Math.max(0, c.y + c.vy * k); if (c.y === 0) { c.vy = 0; puff(c.x, 0.3, c.z, 0.9, 1); ch.st.squash = 1; } }
             else { const sp = Math.max(0, Math.abs(c.vx) - 10 * k); c.vx = Math.sign(c.vx) * sp; c.vz *= 1 - Math.min(1, 4 * k); if (sp > 1 && Math.random() < 0.3) puff(c.x, 0.2, c.z, 0.5, 0.7); }
@@ -1176,7 +1178,7 @@ export default {
     function upY(sp) { return sp[3] === 'roof' ? sp[1] - 0.65 : sp[3] === 'win' && sp[1] < 2 ? 0.25 : sp[1] === 0.25 ? 0.25 : sp[1]; }
     function addDeputy(cx) {
       const used = new Set(DEP.filter(d => d.st !== 'gone').map(d => d.spot));
-      const L = POPS.filter(sp => sp[0] > cx + 4 && sp[0] < cx + 34 && !used.has(sp)); if (!L.length) return null;
+      const L = POPS.filter(sp => sp[0] > cx + 4 && sp[0] < cx + 38 && !used.has(sp)); if (!L.length) return null;
       const sp = L[(rnd() * L.length) | 0], y1 = upY(sp), p = { k: 'deputy', x: sp[0], y: y1 - 1.6, z: sp[2], yaw: 0, sc: 1, hat: [0x5a4a3a, 0x3a2a1e, 0x8a7a5a, 0x2a2a2a][(rnd() * 4) | 0], hats: 1 };
       NPC.push(p); const d = { p, spot: sp, y0: y1 - 1.6, y1, st: 'rise', t: 0, up: 0.6 + rnd() * 0.8, tg: null }; DEP.push(d); return d;
     }
@@ -1186,7 +1188,7 @@ export default {
     sc.street = {
       sets: ['town', 'ground'],
       enter() {
-        crosshairs(true); DEP.length = 0; S.cv = 0; S.moving = -1; S.bottles = BOTTLES.map(() => true); S.bell = true; S.clear = false;
+        TOWN.barr.visible = true; for (const m of TOWN.cover) m.visible = true; crosshairs(true); DEP.length = 0; S.cv = 0; S.moving = -1; S.bottles = BOTTLES.map(() => true); S.bell = true; S.clear = false;
         C.forEach((c, k) => { c.st = 'street'; c.x = COVERS[0].x - 1.7; c.z = n > 1 ? -2.3 + 4.6 * k / (n - 1) : 0; c.y = 0; c.k.cd = 0; });
         startWave(); streetCam(COVERS[0].x); CAM.wfov = 52; paintBottles();
         say('A DEPUTY', 'There they are! The train robbers!', 2.2);
@@ -1250,7 +1252,7 @@ export default {
         }
       },
       timeUp() { say('THE SHERIFF', 'Enough! High noon. Out front.', 2); wrap(1.6); },
-      exit() { crosshairs(false); for (const d of DEP) d.p.hide = true; DEP.length = 0; EXTRA_RINGS = []; },
+      exit() { TOWN.barr.visible = false; crosshairs(false); for (const d of DEP) d.p.hide = true; DEP.length = 0; EXTRA_RINGS = []; },
     };
     function startWave() { S.left = Math.max(2, ((3 + n + (lawLate ? 1 : 0)) * (test ? 0.6 : 1)) | 0); S.cap = Math.min(5, 2 + Math.ceil(n / 2)); S.spawnT = 0.6; S.waveT = test ? 9 : 13; }
     function paintBottles() { let k = 0; BOTTLES.forEach((b, i) => { if (!S.bottles || !S.bottles[i]) return; _o.position.set(b[0], b[1], b[2]); _o.rotation.set(0, 0, 0); _o.scale.setScalar(1.4); _o.updateMatrix(); TOWN.bottles.setMatrixAt(k++, _o.matrix); }); TOWN.bottles.count = k; TOWN.bottles.visible = k > 0; TOWN.bottles.instanceMatrix.needsUpdate = true; }
@@ -1264,8 +1266,9 @@ export default {
         if (!SH) { SH = A.makeSheriff(SKIN); scene.add(SH.root); }
         Object.assign(S, { round: 0, won: 0, ph: 'intro', t: 0, cutT: 0, drawSt: 0, sh: 0, fake: -1, runT: -1 });
         SH.root.visible = true; SH.root.position.set(82, 0, 0); SH.root.rotation.set(0, -PI / 2, 0); SH.hat.visible = SH.gun.visible = SH.belt.visible = true; SH.pants.position.y = 0; SH.shorts.visible = false; SH.arms.forEach(a => a.rotation.set(0, 0, 0));
+        for (const m of TOWN.cover) m.visible = false; TOWN.barr.visible = false;
         C.forEach((c, k) => { c.st = 'noon'; c.x = 62; c.z = n > 1 ? -3.2 + 6.4 * k / (n - 1) : 0; c.y = 0; c.k.out = false; c.k.rt = null; });
-        aim(V(72, 2.3, 19), V(72, 2.0, 0)); CAM.wfov = 40; lightAt(72, 0, 0, 24, 80);
+        aim(V(55.2, 2.7, 0.6), V(82, 1.9, 0)); CAM.wfov = 40; lightAt(72, 0, 0, 24, 80);
         say('', 'High noon. Dry Gulch holds its breath.', 2.4); snd('tj-bell', 'ding', 0.4, 0.7);
         weedsOn = true; for (const w of WEED) { w.z = 20 + rnd() * 10; w.x = 60 + rnd() * 30; w.vz = -3 - rnd() * 2; }
       },
@@ -1287,7 +1290,7 @@ export default {
         else if (S.ph === 'stare') {
           if (st > S.cutT) noonCut();
           if (S.fake > 0 && st > S.fake) { S.fake = -1; const crow = rnd() < 0.5; big(crow ? 'CAW!' : 'DING!', '', 0.6, 'fake'); if (crow) ctx.tone({ type: 'sawtooth', f0: 900, f1: 500, dur: 0.25, vol: 0.06 }); else snd('tj-bell', 'ding', 0.4, 1.6); }
-          if (st >= S.drawAt) { S.ph = 'draw'; S.drawSt = st; S.sh = sheriffDraw(S.round, rnd); big('DRAW!', '', 0.9, 'draw'); snd('tj-sting', 'ding', 0.7); padAll(); aim(V(72, 2.0, 15), V(72, 2.0, 0)); CAM.wfov = 46; snap(); for (const c of C) c.tool = 'gun'; }
+          if (st >= S.drawAt) { S.ph = 'draw'; S.drawSt = st; S.sh = G.shDraw ?? sheriffDraw(S.round, rnd); big('DRAW!', '', 0.9, 'draw'); snd('tj-sting', 'ding', 0.7); padAll(); aim(V(72, 2.0, 15), V(72, 2.0, 0)); CAM.wfov = 46; snap(); for (const c of C) c.tool = 'gun'; }
         } else if (S.ph === 'draw') {
           const e = st - S.drawSt; SH.arms[1].rotation.x = -1.5 * clamp(e / S.sh, 0, 1);
           if (e >= S.sh) resolveRound();
@@ -1317,7 +1320,7 @@ export default {
     function resolveRound() {
       S.ph = 'result'; S.t = 0; bang(0.55); spark(82, 2.3, 0.6, 0.8, 0xffe08a, 0.1);
       const win = C.filter(c => !c.k.out && c.k.rt != null && c.k.rt < S.sh).sort((a, b) => a.k.rt - b.k.rt), slow = C.filter(c => !c.k.out && !win.includes(c));
-      aim(V(72, 2.3, 19), V(72, 2.0, 0)); CAM.wfov = 40; snap();
+      aim(V(76.5, 2.3, 6.5), V(82, 1.8, 0)); CAM.wfov = 42; snap();
       if (win.length) {
         const lose = LOSE[S.won]; S.won++; earn(400, 'FASTEST GUN', win[0]); win[0].s.fast++; for (const c of win.slice(1)) earn(150, 'BEAT HIM', c); tag(win[0], 'FASTEST GUN', 2.2);
         if (lose === 'hat') { SH.hat.visible = false; hatFly(82, 2.9, 0, 0xf3efe6, 2, 0, 0, 1.6); pow(82, 3.4, 0, 'HAT!', 'gold'); }
@@ -1328,7 +1331,7 @@ export default {
       for (const c of slow) if (c.hatOn) { hatOff(c, -2, 0, 0); c.s.hatoff++; tag(c, 'HAT GONE', 1.5); }
     }
     function endDuel() {
-      S.ph = 'end'; S.t = 0; aim(V(68, 3.2, 17), V(66, 1.8, -3)); CAM.wfov = 46; snap();
+      S.ph = 'end'; S.t = 0; aim(V(73.5, 2.5, 2), V(62, 1.5, -1)); CAM.wfov = 52; snap();
       if (S.won >= 2) { S.runT = 0; earn(1000, 'DRY GULCH IS YOURS'); big('HE RUNS!', 'Dry Gulch is yours', 2, 'gold'); say('THE SHERIFF', 'I… have paperwork. In the jail. Bye.', 2.6); }
       else { say('THE SHERIFF', 'Get outta my town. Take your gold. Just go.', 2.6); big('HE LETS YOU GO', '', 1.6); }
     }
@@ -1340,8 +1343,8 @@ export default {
       enter() {
         skyMode(true); lightAt(0, 0, 0, 14, 60); tagsOn = true; S.ph = 'talk'; S.t = 0; S.pick = new Map(); S.order = []; S.shown = 0; S.res = null; splitRes = { kind: 'honor', thieves: [] };
         C.forEach((c, k) => { c.st = 'camp'; const a = PI * 0.55 + (k + 0.5) / n * PI * 1.1; c.x = Math.cos(a) * 2.4; c.z = Math.sin(a) * 2.4; c.y = 0; c.face = Math.atan2(-c.x, -c.z); c.k.go = 0; });
-        C.forEach((c, k) => { const h = c.h; Object.assign(h, { on: true, x: -7 - (k % 3) * 2.2, z: -5 + (k >> 1) * 3, y: 0, yaw: 0.4 + k, gait: 0, graze: 1, rider: null, sc: 1, rear: 0 }); });
-        aim(V(-6.5, 3.4, 6.5), V(1.2, 0.6, 0)); CAM.wfov = 46; HILL.flame.visible = true;
+        C.forEach((c, k) => { const h = c.h; Object.assign(h, { on: true, x: -9 + k * 1.9, z: -6 - (k % 2) * 1.8, y: 0, yaw: 0.4 + k * 0.7, gait: 0, graze: 1, rider: null, sc: 1, rear: 0 }); });
+        aim(V(5.6, 2.9, 5.4), V(-0.9, 0.7, -0.3)); CAM.wfov = 46; HILL.flame.visible = true;
         say('', 'Sundown. A campfire. More gold than anybody has ever seen.', 2.6);
       },
       pad(c) {
@@ -1357,7 +1360,7 @@ export default {
         if (S.ph === 'talk' && S.t > 2.6 * L) { S.ph = 'pick'; S.t = 0; padAll(); big('SPLIT IT?', 'or take it all · pick on your phone', 1.8, 'gold'); paintList('THE GOLD', C.map(c => [c, '…'])); }
         else if (S.ph === 'pick') {
           for (const c of C) { if (S.pick.has(c)) continue; if (awake(c)) { c.k.pt ??= 1 + rnd() * 2.4; if (S.t > c.k.pt * L) choose(c, rnd() < 0.15 ? 'take' : 'split'); } }
-          if (S.pick.size >= n || S.t > 12 * L) { for (const c of C) if (!S.pick.has(c)) choose(c, 'split'); S.ph = 'reveal'; S.t = 0; aim(V(-4.2, 2.4, 3.8), V(0.4, 1.0, 0)); CAM.wfov = 44; snap(); say('', 'Hands where everyone can see them.', 1.8); }
+          if (S.pick.size >= n || S.t > 12 * L) { for (const c of C) if (!S.pick.has(c)) choose(c, 'split'); S.ph = 'reveal'; S.t = 0; aim(V(3.4, 1.8, 3.6), V(-1.3, 1.0, -0.2)); CAM.wfov = 46; snap(); say('', 'Hands where everyone can see them.', 1.8); }
         } else if (S.ph === 'reveal') {
           const k = Math.floor(S.t / (0.75 * L)); while (S.shown < Math.min(n, k)) { const c = C[S.shown++], take = S.pick.get(c) === 'take'; tag(c, take ? 'TAKE IT ALL' : 'SPLIT IT', 9); c.el.classList.toggle('thief', take); snd(take ? 'tj-metal' : 'tj-gold', 'ding', 0.4); paintList('THE GOLD', C.map(o => [o, C.indexOf(o) < S.shown ? (S.pick.get(o) === 'take' ? 'TAKE IT ALL' : 'SPLIT IT') : '…', C.indexOf(o) < S.shown ? (S.pick.get(o) === 'take' ? 'bad' : 'ok') : ''])); }
           if (S.shown >= n && S.t > (n * 0.75 + 1) * L) settle();
@@ -1436,6 +1439,7 @@ export default {
     G.skip = () => { if (S && ending < 0) ending = st; };
     G.goto = id => { const i = sceneIndex(id); if (i >= 0) go(i); };
     G.earn = earn; G.blast = blast; G.pack = v => { if (S && S.m.id === 'safe') S.pack = v; };
+    G.SAFE_AT = SAFE_AT; G.shDraw = null; // (a test sets shDraw to slow the Sheriff down)
     G.onPick = (seat, id) => { const c = C.find(c => c.seat === seat); if (c && S && S.onPick) S.onPick(c, id); };
     go(Math.max(0, sceneIndex(QSscene())));
     return G;

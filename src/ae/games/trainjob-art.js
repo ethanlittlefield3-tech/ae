@@ -387,11 +387,23 @@ export function townGeo() {
   for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; s.add(box(0.06, 0.16, 0.05), 0x222222, [ch - 8.32, 7.0 + Math.cos(a) * 0.9, Math.sin(a) * 0.9], [a, 0, 0]); }
   s.add(box(0.5, 0.6, 0.5), 0x2a2a2a, [ch - 6.4, 10.2, 0]); // the bell's housing
   // a water tower, a well, troughs, barrels and a wagon, hitching rails
-  const wt = [58, 13]; for (const [dx, dz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) s.add(box(0.3, 7, 0.3), 0x5a3a22, [wt[0] + dx, 3.5, wt[1] + dz]); s.add(cyl(2.2, 2.2, 3, 16), wood(0x8a6a44), [wt[0], 8.5, wt[1]]).add(cone(2.5, 1.4, 16), 0x5a3a22, [wt[0], 10.7, wt[1]]);
+  const wt = [65, 12.5]; for (const [dx, dz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) s.add(box(0.3, 7, 0.3), 0x5a3a22, [wt[0] + dx, 3.5, wt[1] + dz]); s.add(cyl(2.2, 2.2, 3, 16), wood(0x8a6a44), [wt[0], 8.5, wt[1]]).add(cone(2.5, 1.4, 16), 0x5a3a22, [wt[0], 10.7, wt[1]]);
+  s.add(box(3.4, 0.15, 1.3), wood(0x6a4a2e), [wt[0], 6.95, wt[1] - 2.6]).add(box(3.4, 0.08, 0.08), 0x3a2a1e, [wt[0], 7.9, wt[1] - 3.2]); POPS.push([wt[0], 7.05, wt[1] - 2.5, 'tower']); // a deputy on the water tower's catwalk
+  POPS.push([70.9, 0, -4.0, 'crate'], [70.9, 0, -2.5, 'crate'], [70.9, 0, 3.2, 'crate'], [80.9, 0, -2.2, 'crate'], [80.9, 0, 0.2, 'crate'], [80.9, 0, 4.0, 'crate'], [91.2, 0.25, 0, 'door']); // behind the barricade (barricadeGeo) and the church door
   for (const [x, z] of [[18, -6.5], [27, 6.3], [41, -6.4], [49, 6.4]]) s.add(box(2.4, 0.6, 0.8), wood(0x6a4a2e), [x, 0.3, z]).add(box(2.2, 0.08, 0.6), 0x4f8fbf, [x, 0.58, z]);
   for (const [x, z] of [[12, -6], [12.8, -6.3], [24, 6.2], [36, -6.2], [44.5, 6.4], [62, -6.3]]) s.add(cyl(0.42, 0.42, 1.0, 12), wood(0x8a5a32), [x, 0.5, z]).add(cyl(0.44, 0.44, 0.06, 12), 0x333333, [x, 0.75, z]);
   for (const [x, z] of [[16, 7.0], [33, -7.0], [46, 7.0]]) s.add(box(3, 0.1, 0.1), 0x5a3a22, [x, 1.0, z]).add(box(0.12, 1.0, 0.12), 0x5a3a22, [x - 1.4, 0.5, z]).add(box(0.12, 1.0, 0.12), 0x5a3a22, [x + 1.4, 0.5, z]);
   for (const x of [32, 33.5, 35]) s.add(box(0.7, 2.1, 0.3), 0x3a2a1e, [x, 1.15, 7.4], [-0.2, 0, 0]); // coffins outside the undertaker's
+  return s.geo();
+}
+// the law's last stand down the end of Main Street: crates and barrels, a wagon on its side, hay (shown only for the street fight: high noon needs the street clear)
+export function barricadeGeo() {
+  const s = shapes(), wood = c => grain(c, 0.1);
+  const crate = grain(0xa07040, 0.15);
+  for (const [x, y, z, r] of [[70, 0.55, -4.6, 0.1], [70, 0.55, -3.5, -0.05], [70.1, 1.6, -4.0, 0.3], [70, 0.55, 2.7, 0.2], [70, 0.55, 3.8, -0.1]]) s.add(box(1.1, 1.1, 1.1), crate, [x, y, z], [0, r, 0]);
+  for (const [x, z] of [[69.8, -2.4], [69.9, 1.7], [70.2, 4.9]]) s.add(cyl(0.45, 0.45, 1.1, 12), wood(0x8a5a32), [x, 0.55, z]).add(cyl(0.47, 0.47, 0.06, 12), 0x333333, [x, 0.8, z]);
+  s.add(box(1.0, 1.5, 4.4), wood(0x7a5232), [80, 0.75, -1.0], [0, 0, 0.12]); for (const z of [-2.6, 0.6]) s.add(new THREE.TorusGeometry(0.62, 0.07, 6, 16), 0x3a2a1a, [79.4, 1.2, z], [0, PI / 2, 0]);
+  for (const [z, r] of [[3.4, 0.1], [4.6, -0.2]]) s.add(box(1.2, 1.0, 1.0), 0xd9b25a, [80, 0.5, z], [0, r, 0]);
   return s.geo();
 }
 // cover in the street: a wagon, a trough, a well (each across the street, long along z)
@@ -399,7 +411,7 @@ export function coverGeo(k) {
   const s = shapes(), W = grain(0x8a5a32, 0.12);
   if (k === 'wagon') { s.add(box(2.2, 0.9, 5.2), W, [0, 1.2, 0]).add(box(2.3, 0.12, 5.3), 0x5a3a22, [0, 0.72, 0]); for (const z of [-2, 2]) for (const sd of [-1, 1]) s.add(new THREE.TorusGeometry(0.62, 0.07, 6, 16), 0x3a2a1a, [sd * 1.2, 0.62, z], [0, PI / 2, 0]); for (let i = 0; i < 4; i++) s.add(box(0.7, 0.7, 0.7), grain(0xa07040, 0.15), [0.2, 1.95, -1.6 + i * 1.05], [0, i, 0]); }
   else if (k === 'trough') { s.add(box(1.2, 1.0, 5.4), W, [0, 0.5, 0]).add(box(1.0, 0.06, 5.2), 0x4f8fbf, [0, 0.96, 0]); for (const z of [-2.8, 2.8]) s.add(box(1.4, 1.2, 0.5), grain(0xa07040, 0.15), [0.1, 0.6, z]); s.add(box(0.8, 0.8, 0.8), grain(0xa07040, 0.15), [-0.3, 1.4, -2.2], [0, 0.4, 0]); }
-  else { s.add(cyl(1.4, 1.5, 1.1, 18), grain(0x9a8a7a, 0.2), [0, 0.55, 0]).add(cyl(1.2, 1.2, 0.1, 18), 0x22313a, [0, 1.08, 0]); for (const z of [-1.3, 1.3]) s.add(box(0.2, 2.4, 0.2), 0x5a3a22, [0, 1.8, z]); s.add(new THREE.ConeGeometry(2.0, 1.0, 4), 0x6a4a2e, [0, 3.4, 0], [0, PI / 4, 0]); for (const sd of [-1, 1]) s.add(box(1.2, 1.0, 1.5), grain(0xa07040, 0.15), [0.1, 0.5, sd * 2.4], [0, sd * 0.3, 0]); }
+  else { s.add(cyl(1.4, 1.5, 1.1, 18), grain(0x9a8a7a, 0.2), [0, 0.55, 0]).add(cyl(1.2, 1.2, 0.1, 18), 0x22313a, [0, 1.08, 0]); for (const z of [-1.3, 1.3]) s.add(box(0.2, 1.5, 0.2), 0x5a3a22, [0, 1.35, z]); s.add(cyl(0.07, 0.07, 2.8, 8), 0x3a2a1e, [0, 2.05, 0], [PI / 2, 0, 0]).add(cyl(0.22, 0.18, 0.35, 10), 0x6a4a2e, [0, 1.6, 0.3]); for (const sd of [-1, 1]) s.add(box(1.2, 1.0, 1.5), grain(0xa07040, 0.15), [0.1, 0.5, sd * 2.4], [0, sd * 0.3, 0]); }
   return s.geo();
 }
 export function stationGeo() { // the end of the line: a buffer stop, a little station and a platform (the track ends at x = -6)
