@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&rdshift=0&rdjolt=0&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -226,10 +226,22 @@ try {
   await tapOpt(phones[b1.cutter], 'w' + b1.safe);
   ok('One tap only aims the cutters', await waitFor(tv, s => AE.game.aim === s && AE.game.phase === 'live', b1.safe));
   await phones[b1.cutter].screenshot({ path: 'tests/out/phone-cutter.png' }); await tv.screenshot({ path: 'tests/out/tv-redone.png' });
-  ok('CUT THE RED ONE draws in under 200 draw calls', (await draws()) < 200, await draws());
+  ok('CUT THE RED ONE (the train) draws in under 150 draw calls', (await draws()) < 150, await draws());
   await waitFor(phones[b1.cutter], () => /AGAIN/i.test(document.getElementById('scr').textContent)); await tapOpt(phones[b1.cutter], 'w' + b1.safe);
   ok('The second tap cuts, and the right wire defuses bomb 1', await waitFor(tv, () => AE.game.phase === 'safe' || AE.game.bombNo === 2));
   ok('Bomb 2 has a new cutter and needs two cuts', await waitFor(tv, c => AE.game.bombNo === 2 && AE.game.phase === 'live' && AE.seats.list.indexOf(AE.game.cutter.seat) === (c + 1) % 7 && document.querySelectorAll('.hud-redone .dots i').length === 2, b1.cutter, 20000));
+  { // the train: a tunnel repaints the wires and deals a new manual; a jolt knocks the cutters off their wire
+    const t0 = await tv$(() => ({ cols: AE.game.colors.join(), scraps: AE.game.stage.scraps.map(s => s.text).join('|'), cutter: AE.seats.list.indexOf(AE.game.cutter.seat) }));
+    await waitFor(phones[t0.cutter], () => document.querySelectorAll('.opts button[data-id^="w"]').length > 0);
+    await tv$(() => AE.game.tunnel());
+    ok('In a tunnel it goes dark and the cutter\'s phone loses its wires', await waitFor(phones[t0.cutter], () => /TUNNEL/.test(document.getElementById('scr').textContent) && !document.querySelector('.opts button[data-id^="w"]')) && await tv$(() => AE.game.dark > 0 || AE.game.tunnels === 1));
+    ok('Out of the tunnel the wires have new colours and the readers have a new manual', await waitFor(tv, o => AE.game.dark === 0 && AE.game.tunnels === 1 && AE.game.colors.join() !== o.cols && AE.game.stage.scraps.map(s => s.text).join('|') !== o.scraps, t0, 10000), JSON.stringify(await tv$(() => AE.game.colors)));
+    const cols = await tv$(() => AE.game.live.map(i => AE.game.bomb.wires[i]));
+    ok('The cutter\'s phone shows the new colours', await waitFor(phones[t0.cutter], c => { const b = [...document.querySelectorAll('.opts button[data-id^="w"]')].map(e => e.textContent); return b.length === c.length && c.every((k, i) => b[i].toUpperCase().includes(k.toUpperCase())); }, cols));
+    const a = await tv$(() => AE.game.live[0]); await tapOpt(phones[t0.cutter], 'w' + a); await waitFor(tv, s => AE.game.aim === s, a);
+    await tv$(() => AE.game.jolt());
+    ok('A jolt knocks the cutters off their wire', await waitFor(tv, () => AE.game.aim === -1 && AE.game.jolts === 1 && AE.game.phase === 'live', null, 5000));
+  }
   const b2 = await tv$(() => ({ cutter: AE.seats.list.indexOf(AE.game.cutter.seat), safe: AE.game.stage.safe, live: AE.game.live.slice(), kinds: AE.game.stage.scraps.map(s => s.kind) }));
   ok('From bomb 2 the true rule is split over two scraps', b2.kinds.includes('pointer') && b2.kinds.filter(k => k === 'marked').length >= 2, b2.kinds.join());
   await waitFor(phones[b2.cutter], n => document.querySelectorAll('.opts button[data-id^="w"]').length === n, b2.live.length);
