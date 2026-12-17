@@ -1370,3 +1370,52 @@ body:has(.hud-surgeon) #ae-kb { top: 12vh; bottom: auto; right: 2vw; left: auto;
 .hud-abduction .ab-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, #f4ffe8 0, #b8ff9a88 30%, #0000 70%); opacity: 0; }
 .hud-abduction .ab-flash.on { animation: ab-flash .6s ease-out both; }
 @keyframes ab-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+
+/* ---------- GOD'S EYE: the super computer's own interface over a security feed ---------- */
+.hud-godseye { --ge: #FF3D7F; --gc: #3FE7FF; font-family: var(--font); }
+.hud-godseye .ge-scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000 0 2px, #00081433 2px 4px); }
+.hud-godseye .ge-scan::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 75% 70% at 50% 50%, #0000 70%, #05080ccc 100%); }
+.hud-godseye .ge-frame i { position: absolute; width: 5vw; height: 5vw; border: 3px solid #3FE7FF99; pointer-events: none; }
+.hud-godseye .ge-frame i:nth-child(1) { left: 1.6vw; top: 1.6vw; border-right: 0; border-bottom: 0; } .hud-godseye .ge-frame i:nth-child(2) { right: 1.6vw; top: 1.6vw; border-left: 0; border-bottom: 0; }
+.hud-godseye .ge-frame i:nth-child(3) { left: 1.6vw; bottom: 1.6vw; border-right: 0; border-top: 0; } .hud-godseye .ge-frame i:nth-child(4) { right: 1.6vw; bottom: 1.6vw; border-left: 0; border-top: 0; }
+.hud-godseye .ge-top { position: absolute; left: 3vw; right: 3vw; top: 2.6vh; display: flex; justify-content: space-between; align-items: flex-start; }
+.hud-godseye .ge-logo { display: flex; align-items: center; gap: .8vw; }
+.hud-godseye .ge-logo strong { display: block; font: 900 clamp(18px, 2.3vw, 40px)/1 var(--font); letter-spacing: .14em; color: var(--ge); text-shadow: 0 0 14px #ff3d7f88, 3px 3px 0 #000; }
+.hud-godseye .ge-logo small { display: block; margin-top: .3em; font: 800 clamp(10px, 1vw, 17px)/1 var(--font); letter-spacing: .2em; color: #EDF3EA; text-shadow: 2px 2px 0 #000; }
+.hud-godseye .ge-eye { position: relative; width: clamp(34px, 3.6vw, 64px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #ff3d7f 0 22%, #5a0b22 40%, #12050a 70%); border: 3px solid var(--ge); box-shadow: 0 0 18px #ff3d7f99, inset 0 0 10px #000; animation: ge-eye 2.4s ease-in-out infinite; }
+.hud-godseye .ge-eye b { position: absolute; left: 34%; top: 34%; width: 32%; height: 32%; border-radius: 50%; background: #fff; box-shadow: 0 0 10px #fff; transition: transform .12s linear; }
+.hud-godseye .ge-clock { text-align: center; color: #EDF3EA; text-shadow: 0 0 10px #3fe7ff66, 3px 3px 0 #000; }
+.hud-godseye .ge-clock small { display: block; font: 800 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .4em; color: var(--gc); }
+.hud-godseye .ge-clock b { display: block; font: 900 clamp(30px, 4vw, 66px)/1 var(--font); letter-spacing: .04em; }
+.hud-godseye .ge-clock.hot b { color: var(--ge); animation: blink .5s steps(1) infinite; }
+.hud-godseye .ge-round { font: 800 clamp(12px, 1.3vw, 22px)/1 var(--font); letter-spacing: .2em; color: var(--gc); text-shadow: 2px 2px 0 #000; padding-top: .4em; }
+.hud-godseye .ge-rec { position: absolute; right: 3vw; top: 8vh; font: 700 clamp(9px, .85vw, 14px)/1 'Courier New', monospace; letter-spacing: .12em; color: #EDF3EAcc; text-shadow: 1px 1px 0 #000; }
+.hud-godseye .ge-rec i { display: inline-block; width: .8em; height: .8em; margin-right: .5em; border-radius: 50%; background: #ff2030; animation: blink 1s steps(1) infinite; }
+.hud-godseye .ge-abil { position: absolute; left: 50%; bottom: 4vh; transform: translateX(-50%); display: flex; gap: 1vw; }
+.hud-godseye .ge-a { position: relative; min-width: 9vw; padding: .5em .9em .7em; border: 2px solid #ffffff33; border-radius: 8px; background: #08070acc; text-align: center; overflow: hidden; opacity: .65; transition: transform .15s, opacity .15s; }
+.hud-godseye .ge-a b { display: block; font: 900 clamp(13px, 1.5vw, 26px)/1 var(--font); letter-spacing: .12em; color: var(--ac); }
+.hud-godseye .ge-a small { display: block; margin-top: .25em; font: 700 clamp(8px, .75vw, 13px)/1 var(--font); letter-spacing: .12em; color: #EDF3EAaa; text-transform: uppercase; }
+.hud-godseye .ge-a i { position: absolute; left: 0; bottom: 0; height: 4px; width: calc(var(--p, 0) * 100%); background: var(--ac); }
+.hud-godseye .ge-a.rd { opacity: .9; } .hud-godseye .ge-a.sel { opacity: 1; border-color: var(--ac); transform: translateY(-.6vh) scale(1.08); box-shadow: 0 0 16px color-mix(in srgb, var(--ac) 50%, #0000); }
+.hud-godseye .ge-a.sel.rd b { animation: blink .6s steps(1) infinite; }
+.hud-godseye .ge-roster { position: absolute; left: 3vw; top: 16vh; display: flex; flex-direction: column; gap: .6vh; }
+.hud-godseye .ge-roster span { font: 800 clamp(11px, 1.15vw, 19px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 0 0 6px #000, 2px 2px 0 #000; }
+.hud-godseye .ge-roster span b { color: #3FE7FF; font-size: .75em; } .hud-godseye .ge-roster span.down { opacity: .7; } .hud-godseye .ge-roster span.down b { color: var(--ge); animation: blink .8s steps(1) infinite; }
+.hud-godseye .ge-log { position: absolute; left: 50%; top: 13vh; transform: translateX(-50%); max-width: 60vw; white-space: nowrap; font: 700 clamp(11px, 1.25vw, 21px)/1.2 'Courier New', monospace; letter-spacing: .06em; color: var(--gc); text-shadow: 0 0 6px #000, 1px 1px 0 #000; opacity: 0; transition: opacity .4s; }
+.hud-godseye .ge-log.pop { opacity: 1; animation: ge-type .5s steps(18) both; } .hud-godseye .ge-log.hot { color: var(--ge); }
+.hud-godseye .ge-card { position: absolute; right: 4vw; top: 14vh; min-width: 15vw; padding: .7em 1.1em; border: 3px solid var(--ge); border-radius: 6px; background: #12050ae6; box-shadow: 0 0 24px #ff3d7f55; text-align: center; opacity: 0; transform: scale(.6) rotate(-3deg); transition: opacity .2s, transform .2s; }
+.hud-godseye .ge-card.on { opacity: 1; transform: scale(1) rotate(-3deg); }
+.hud-godseye .ge-card b { display: block; font: 900 clamp(26px, 3.8vw, 64px)/1 var(--font); letter-spacing: .06em; text-shadow: 3px 3px 0 #000; }
+.hud-godseye .ge-card small { display: block; margin-top: .35em; font: 800 clamp(11px, 1.1vw, 19px)/1.1 var(--font); letter-spacing: .14em; color: #EDF3EA; text-transform: uppercase; }
+.hud-godseye .ge-card.board { left: 50%; right: auto; top: 56vh; transform: translateX(-50%) rotate(-1deg); min-width: 26vw; text-align: left; }
+.hud-godseye .ge-card.board b { font-size: clamp(16px, 2vw, 32px); color: var(--ge); text-align: center; margin-bottom: .3em; }
+.hud-godseye .ge-card.board p { display: flex; justify-content: space-between; margin: .15em 0; font: 800 clamp(12px, 1.4vw, 24px)/1.1 var(--font); letter-spacing: .1em; color: var(--pc); }
+.hud-godseye .ge-card.board em { font-style: normal; color: #fff; }
+.hud-godseye .ge-glitch { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: repeating-linear-gradient(0deg, #ff3d7f22 0 3px, #0000 3px 9px), linear-gradient(90deg, #3fe7ff22, #0000 30%, #ff3d7f22); }
+.hud-godseye .ge-glitch.on { animation: ge-glitch .45s steps(5) both; }
+.hud-godseye .ae-banner { color: var(--ge); text-shadow: 0 0 18px #ff3d7f88, 8px 8px 0 #050306; }
+.hud-godseye.ge-hot .ge-frame i { border-color: #FF3D7F; animation: blink .5s steps(1) infinite; }
+body:has(.hud-godseye) #ae-kb { left: auto; right: 12px; top: 22vh; bottom: auto; }
+@keyframes ge-eye { 0%, 100% { box-shadow: 0 0 14px #ff3d7f88, inset 0 0 10px #000; } 50% { box-shadow: 0 0 26px #ff3d7fcc, inset 0 0 10px #000; } }
+@keyframes ge-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ge-glitch { 0% { opacity: 1; transform: translateX(-1.5vw); } 40% { opacity: .8; transform: translateX(1vw); } 100% { opacity: 0; transform: none; } }
