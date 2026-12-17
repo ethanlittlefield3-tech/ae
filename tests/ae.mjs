@@ -377,41 +377,54 @@ try {
   await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
 
   // ================= GETAWAY VAN =================
+  // two crews race: the even seats in the brown van (steer, gas, cash, horn), the odd in the green (steer, gas, cash)
   await play('van');
-  ok('GETAWAY VAN starts: seven in one van, every job handed out', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'van' && AE.game.C.length === 7 && AE.game.jobs().join() === 'steer,gas,cash,brake,horn,cash,cash', null, 20000));
-  { const want = [['steer', p => !!document.getElementById('zl')], ['GAS', null], ['THROW CASH', null], ['BRAKE', null], ['HONK', null], ['THROW CASH', null], ['THROW CASH', null]];
-    ok('Every phone shows its own job', (await Promise.all(phones.map((p, i) => want[i][1] ? waitFor(p, want[i][1]) : waitFor(p, w => (document.querySelector('.bigb')?.textContent || '').includes(w), want[i][0])))).every(Boolean)); }
+  ok('GETAWAY VAN starts: two vans, two crews, every job handed out', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'van' && AE.game.race && AE.game.R.length === 2 && AE.game.C.length === 7 && AE.game.jobs().join() === 'steer,steer,gas,gas,cash,cash,horn' && AE.game.crew(0).ids.join() === '0,2,4,6' && AE.game.crew(1).ids.join() === '1,3,5', null, 20000), await tv$(() => AE.game && AE.game.jobs && AE.game.jobs().join()));
+  { const want = [['steer', p => !!document.getElementById('zl')], ['steer', p => !!document.getElementById('zl')], ['GAS', null], ['GAS', null], ['THROW CASH', null], ['THROW CASH', null], ['HONK', null]];
+    ok('Every phone shows its own job', (await Promise.all(phones.map((p, i) => want[i][1] ? waitFor(p, want[i][1]) : waitFor(p, w => (document.querySelector('.bigb')?.textContent || '').includes(w), want[i][0])))).every(Boolean));
+    ok('Each phone wears its van\'s colour', (await Promise.all(phones.map((p, i) => waitFor(p, bg => getComputedStyle(document.body).getPropertyValue('--pbg').trim().toUpperCase() === bg, i % 2 ? '#0F241C' : '#2A1A10')))).every(Boolean)); }
+  ok('The TV shows a board for each van', await tv$(() => document.querySelectorAll('.hud-van.race .side').length === 2 && document.querySelectorAll('.hud-van .crew .grp').length === 2));
   await waitFor(tv, () => AE.game.phase === 'drive', null, 10000);
-  { const g = phones[1].locator('.bigb'); await g.dispatchEvent('pointerdown', { pointerId: 40, pointerType: 'touch', bubbles: true });
-    ok('Holding GAS on one phone speeds the whole van up', await waitFor(tv, () => AE.game.van.v > 6, null, 8000), await tv$(() => AE.game.van.v.toFixed(1)));
-    const za = await phones[0].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, l0 = await tv$(() => AE.game.van.lat);
+  { const g = phones[2].locator('.bigb'), g2 = phones[3].locator('.bigb'); await g.dispatchEvent('pointerdown', { pointerId: 40, pointerType: 'touch', bubbles: true }); await g2.dispatchEvent('pointerdown', { pointerId: 46, pointerType: 'touch', bubbles: true });
+    ok('Holding GAS speeds that crew\'s van up', await waitFor(tv, () => AE.game.crew(0).v > 6 && AE.game.crew(1).v > 6, null, 8000), await tv$(() => AE.game.crew(0).v.toFixed(1) + ' / ' + AE.game.crew(1).v.toFixed(1)));
+    const za = await phones[0].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, l0 = await tv$(() => AE.game.crew(0).lat);
     await phones[0].mouse.move(ax, ay); await phones[0].mouse.down(); await phones[0].mouse.move(ax + 60, ay, { steps: 4 });
-    ok('The STEER phone\'s stick steers the van', await waitFor(tv, l0 => AE.game.van.lat > l0 + 0.6 || AE.game.phase !== 'drive', l0, 8000)); await phones[0].mouse.up();
-    await tapB(phones[2], 0, 41);
-    ok('THROW CASH drops money on the road behind', await waitFor(tv, () => AE.game.loot < 1000000 && AE.game.piles.some(p => p.on), null, 6000));
-    await tapB(phones[4], 0, 42);
-    ok('HONK honks', await waitFor(tv, () => AE.game.C[4].honks >= 1, null, 6000));
-    const b = phones[3].locator('.bigb'); await b.dispatchEvent('pointerdown', { pointerId: 43, pointerType: 'touch', bubbles: true });
-    ok('Holding BRAKE stops the van', await waitFor(tv, () => AE.game.brake && AE.game.van.v < 3, null, 8000)); await b.dispatchEvent('pointerup', { pointerId: 43, pointerType: 'touch', bubbles: true });
-    await g.dispatchEvent('pointerup', { pointerId: 40, pointerType: 'touch', bubbles: true }); }
+    ok('The STEER phone\'s stick steers its van', await waitFor(tv, l0 => AE.game.crew(0).lat > l0 + 0.6 || AE.game.phase !== 'drive', l0, 8000)); await phones[0].mouse.up();
+    await tapB(phones[4], 0, 41);
+    ok('THROW CASH drops money on the road behind', await waitFor(tv, () => AE.game.crew(0).loot < 1000000 && AE.game.piles.some(p => p.on), null, 6000));
+    await tapB(phones[6], 0, 42);
+    ok('HONK honks', await waitFor(tv, () => AE.game.C[6].honks >= 1, null, 6000));
+    const b = phones[0].locator('.bigb'); await b.dispatchEvent('pointerdown', { pointerId: 43, pointerType: 'touch', bubbles: true });
+    ok('A crew with no brake player: the driver\'s button is BRAKE, and holding it stops the van', (await phones[0].locator('.bigb').textContent()).includes('BRAKE') && await waitFor(tv, () => AE.game.crew(0).brake && AE.game.crew(0).v < 3, null, 8000)); await b.dispatchEvent('pointerup', { pointerId: 43, pointerType: 'touch', bubbles: true });
+    await tv$(() => { const [a, b] = AE.game.R; b.van.d = a.van.d; b.van.lat = a.van.lat + 1; b.van.lv = -3; });
+    ok('Two vans side by side trade paint: they bounce apart', await waitFor(tv, () => { const [a, b] = AE.game.R; return Math.abs(a.van.lat - b.van.lat) > 2 || Math.abs(a.van.d - b.van.d) > 4.4; }, null, 4000));
+    await g.dispatchEvent('pointerup', { pointerId: 40, pointerType: 'touch', bubbles: true }); await g2.dispatchEvent('pointerup', { pointerId: 46, pointerType: 'touch', bubbles: true }); }
   await tv.screenshot({ path: 'tests/out/tv-van.png' });
   ok('GETAWAY VAN draws in under 200 draw calls', (await draws()) < 200, await draws());
-  await tv$(() => AE.game.endLeg());
-  ok('At the next leg the jobs swap, and the phones follow', await waitFor(tv, () => AE.game.leg === 1 && AE.game.jobs()[0] === 'gas', null, 6000) && await waitFor(phones[0], () => /GAS/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
+  await tv$(() => { AE.game.R[1].van.d = 2; AE.game.R[0].van.d = 20; AE.game.endLeg(0); });
+  ok('The first van to the end of a leg starts the next one ahead, and the jobs swap', await waitFor(tv, () => AE.game.leg === 1 && AE.game.jobs()[0] === 'gas' && AE.game.crew(0).d > AE.game.crew(1).d + 10, null, 6000) && await waitFor(phones[0], () => /GAS/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000), await tv$(() => AE.game.jobs().join() + ' ' + AE.game.crew(0).d.toFixed(0) + '/' + AE.game.crew(1).d.toFixed(0)));
   await waitFor(tv, () => AE.game.phase === 'drive', null, 8000);
-  { // the highway: a motorbike cop alongside, a dye pack in the bag, a spike strip ahead
-    const jobs = await tv$(() => AE.game.jobs()), horn = jobs.indexOf('horn'), cash = jobs.indexOf('cash');
-    await tv$(() => { const g = AE.game, c = g.cops.find(c => c.kind === 'bike'); Object.assign(c, { on: true, stop: 0, d: g.van.d - 1, lat: g.van.lat + 2.3, v: g.van.v }); c.root.visible = true; });
+  { // the highway: a motorbike cop alongside the brown van, a dye pack in its bag, a spike strip ahead
+    const jobs = await tv$(() => AE.game.jobs()), horn = jobs.findIndex((j, i) => j === 'horn' && i % 2 === 0), cash = jobs.findIndex((j, i) => j === 'cash' && i % 2 === 0);
+    await tv$(() => { const g = AE.game, v = g.R[0].van, c = g.cops.find(c => c.kind === 'bike'); Object.assign(c, { on: true, tk: g.R[0], stop: 0, d: v.d - 1, lat: v.lat + 2.3, v: v.v }); c.root.visible = true; });
     await tapB(phones[horn], 0, 44);
     ok('HONK at a motorbike cop and he falls off', await waitFor(tv, () => AE.game.cops.some(c => c.kind === 'bike' && c.stop > 0 && c.why === 'honk'), null, 6000));
-    await tv$(() => AE.game.startDye()); await tapB(phones[cash], 0, 45);
-    ok('A dye pack in the bag: THROW CASH throws it out first, as blue money', await waitFor(tv, () => !AE.game.dye && AE.game.piles.some(p => p.on && p.blue), null, 6000));
-    const sp = await tv$(() => { const g = AE.game, e = g.events.find(e => e.k === 'spikes' && !e.hit); if (!e) return false; g.van.d = e.d - 4; g.van.lat = (e.a + e.b) / 2; g.van.v = 10; return true; });
-    if (sp) ok('Driving over a spike strip blows a tyre', await waitFor(tv, () => AE.game.van.flat > 0, null, 6000)); }
-  await tv$(() => AE.game.bust());
-  ok('Busted: the mugshots roll', await waitFor(tv, () => AE.game && AE.game.credits, null, 5000));
-  ok('Busted: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 30000));
-  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Busted: everyone drinks, the driver 2', r.every(x => x[0] >= 1 && x[1] === 0 && !x[2]) && r.filter(x => x[0] === 2).length === 1 && r[6][0] === 2, JSON.stringify(r)); }
+    await tv$(() => AE.game.startDye(0)); await tapB(phones[cash], 0, 45);
+    ok('A dye pack in the bag: THROW CASH throws it out first, as blue money', await waitFor(tv, () => !AE.game.crew(0).dye && AE.game.piles.some(p => p.on && p.blue), null, 6000));
+    const sp = await tv$(() => { const g = AE.game, v = g.R[0].van, e = g.events.find(e => e.k === 'spikes' && !e.hit); if (!e) return false; v.d = e.d - 4; v.lat = (e.a + e.b) / 2; v.v = 10; return true; });
+    if (sp) ok('Driving over a spike strip blows a tyre', await waitFor(tv, () => AE.game.R[0].van.flat > 0, null, 6000)); }
+  { const l0 = await tv$(() => AE.game.crew(0).loot); await tv$(() => AE.game.bust(0));
+    ok('Heat full in a race: the cops box the van in', await waitFor(tv, () => AE.game.crew(0).box, null, 4000));
+    ok('...and a $200,000 bribe gets it back out', await waitFor(tv, l0 => !AE.game.crew(0).box && !AE.game.crew(0).out && AE.game.crew(0).loot === l0 - 200000 && AE.game.phase === 'drive', l0, 10000), await tv$(() => JSON.stringify(AE.game.crew(0)))); }
+  await tv$(() => AE.game.bust(1, true));
+  ok('Busted with no way out: the green crew is out, the brown van races on', await waitFor(tv, () => AE.game.crew(1).out === 'busted' && AE.game.phase === 'drive', null, 5000) && (await Promise.all([1, 3, 5].map(i => waitFor(phones[i], () => /BUSTED/.test(document.body.textContent), null, 5000)))).every(Boolean));
+  await tv$(() => AE.game.endLeg(0)); await waitFor(tv, () => AE.game.leg === 2 && AE.game.phase === 'drive', null, 8000);
+  ok('The busted van sits out the next leg', await tv$(() => AE.game.leg === 2 && !AE.game.R[1].van.root.visible));
+  await tv$(() => AE.game.endLeg(0));
+  ok('The brown van gets to the boat first: the end credits roll', await waitFor(tv, () => AE.game && AE.game.winner === AE.game.R[0] && AE.game.credits, null, 6000));
+  ok('Race over: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 30000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])), w = r.filter(x => x[2]), l = r.filter(x => !x[2]);
+    ok('The brown crew wins and its MVP hands out 3; the busted green crew drinks, its driver 2', w.length === 4 && w.reduce((a, x) => a + x[1], 0) === 3 && w.every(x => x[0] === 0) && l.length === 3 && l.map(x => x[0]).sort().join() === '1,1,2', JSON.stringify(r)); }
   // ================= BIG DUMB ROBOT =================
   await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
   await play('robot');

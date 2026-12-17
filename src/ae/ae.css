@@ -397,6 +397,41 @@ body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 .hud-van .speed { position:absolute; inset:-6%; pointer-events:none; opacity:0; transition:opacity .3s; background:repeating-conic-gradient(from 0deg at 50% 52%, #fff0 0deg 2.6deg, #fff4 2.9deg 3.2deg, #fff0 3.5deg 7.7deg); -webkit-mask:radial-gradient(circle at 50% 52%, transparent 0 34%, #000 75%); mask:radial-gradient(circle at 50% 52%, transparent 0 34%, #000 75%); animation:vnspeed .14s steps(2) infinite; }
 .hud-van .pop { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%) scale(0); font:italic 900 clamp(26px,3.6vw,64px)/1 Georgia,serif; -webkit-text-stroke:.25vw #3B2416; paint-order:stroke fill; text-shadow:.35vw .35vw 0 #000; pointer-events:none; white-space:nowrap; }
 .hud-van .pop.on { animation:vnpop .9s ease-out forwards; }
+.hud-van .side { position:absolute; inset:0; pointer-events:none; }
+.hud-van .slip { display:none; }
+.hud-van:not(.race) .crew .grp { display:contents; }
+/* two crews race: a board each side (brown left, green right), the race strip in the middle */
+.hud-van.race .s1 { --or:#3FBF8A; --br:#123a2e; --cr:#eef0e4; }
+.hud-van.race .take i { font-size:clamp(9px,.85vw,14px); }
+.hud-van.race .s1 .take { left:auto; right:2.4vw; transform:rotate(2deg); text-align:right; }
+.hud-van.race .heat { left:2.4vw; top:18.4vh; transform:none; width:17vw; text-align:left; }
+.hud-van.race .heat i { font-size:clamp(9px,.9vw,15px); }
+.hud-van.race .s1 .heat { left:auto; right:2.4vw; text-align:right; }
+.hud-van.race .dmg { top:25vh; }
+.hud-van.race .s1 .dmg { left:auto; right:2.4vw; transform:rotate(2deg); text-align:right; }
+.hud-van.race .mph { right:auto; left:2.4vw; bottom:auto; top:29.5vh; text-align:left; }
+.hud-van.race .mph b { display:inline; font-size:clamp(20px,2.4vw,42px); margin-right:.3vw; }
+.hud-van.race .s1 .mph { left:auto; right:2.4vw; text-align:right; }
+.hud-van.race .slip { display:block; position:absolute; left:2.4vw; top:35.5vh; font:800 clamp(10px,1vw,16px)/1 Oxanium,sans-serif; letter-spacing:.2em; color:#9fd0ff; text-shadow:2px 2px 0 #000; opacity:0; transition:opacity .3s; }
+.hud-van.race .s1 .slip { left:auto; right:2.4vw; }
+.hud-van.race .slip.on { opacity:1; animation: vnblink .6s steps(2) infinite; }
+.hud-van.race .side.lead .take { box-shadow:0 0 0 .3vw var(--mu), .4vw .4vw 0 #000a; }
+.hud-van.race .side[data-out="busted"] > *, .hud-van.race .side[data-out="missed"] > * { filter:grayscale(1); opacity:.55; }
+.hud-van.race .side[data-out="busted"] .take i::after { content:' · BUSTED'; }
+.hud-van.race .side[data-out="missed"] .take i::after { content:' · MISSED THE BOAT'; }
+.hud-van.race .side[data-out="home"] .take i::after { content:' · ON THE BOAT'; }
+.hud-van.race .leg { right:auto; left:50%; transform:translateX(-50%); }
+.hud-van.race .prog { right:auto; left:50%; width:30vw; margin-left:-15vw; height:1vh; overflow:visible; }
+.hud-van.race .prog b { display:none; }
+.hud-van.race .prog em { position:absolute; top:50%; left:0; width:1.9vw; height:1.9vw; margin:-.95vw 0 0 -.95vw; border-radius:50%; border:.25vw solid #0a0603; background:#E0612B; box-shadow:.2vw .2vw 0 #000a; }
+.hud-van.race .prog em.m1 { background:#3FBF8A; }
+.hud-van.race .prog em.out { opacity:.35; }
+.hud-van .crew .grp { display:flex; gap:.6vw; padding:.6vh .6vw; border-radius:1.1vw; background:#0a0603a0; border-top:.6vh solid var(--cc); }
+.hud-van .crew .grp.out { opacity:.45; filter:grayscale(1); }
+.hud-van.race .crew { gap:2.4vw; }
+.hud-van.race .crew div { min-width:7.4vw; }
+.hud-van .card p .brk { flex-basis:100%; height:0; }
+.hud-van .card p span.vn { background:var(--pc); color:#0a0603; font-style:italic; letter-spacing:.15em; border-left:0; }
 @keyframes vnspeed { 50% { transform:rotate(1.6deg); } }
 @keyframes vnpop { 0% { transform:translate(-50%,-50%) scale(.3) rotate(-8deg); opacity:1; } 18% { transform:translate(-50%,-50%) scale(1.15) rotate(-4deg); } 30% { transform:translate(-50%,-50%) scale(1) rotate(-4deg); } 75% { opacity:1; } 100% { transform:translate(-50%,-90%) scale(1) rotate(-4deg); opacity:0; } }
 @keyframes vnwarn { from { transform:translateX(-50%) scale(1) rotate(-2deg); } to { transform:translateX(-50%) scale(1.06) rotate(1deg); } }
@@ -1370,3 +1405,6 @@ body:has(.hud-surgeon) #ae-kb { top: 12vh; bottom: auto; right: 2vw; left: auto;
 .hud-abduction .ab-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, #f4ffe8 0, #b8ff9a88 30%, #0000 70%); opacity: 0; }
 .hud-abduction .ab-flash.on { animation: ab-flash .6s ease-out both; }
 @keyframes ab-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+.hud-van.race .side[data-out="box"] .take i::after { content:' · BOXED IN'; }
+.hud-van.race .side[data-out="box"] .take { animation: vnblink .5s steps(2) infinite; }
+.hud-van.race .prog em.m0 { margin-top:-1.5vw; } .hud-van.race .prog em.m1 { margin-top:-.4vw; }
