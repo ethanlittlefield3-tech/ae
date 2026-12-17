@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2&nsauto=0&nsbang=3`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -1255,6 +1255,51 @@ try {
   ok('One left standing: the round ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The first one knocked out drinks 1, the last one standing hands out 2', r.filter(x => x[0] === 1).length === 1 && r.filter(x => x[2]).length === 1 && r.every(x => x[2] ? x[1] === 2 : x[1] === 0), JSON.stringify(r)); }
   ok('The picture filter is gone after the saloon', (await tv$(() => document.getElementById('cv').style.filter)) === '');
+  // ================= NIGHT SHIFT =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('nightshift');
+  ok('NIGHT SHIFT starts: seven on the night shift, the clock at 1 AM', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'nightshift' && AE.game.F.length === 7 && AE.game.phase === 'shift' && /^1:/.test(document.querySelector('.hud-nightshift .ns-clock b').textContent), null, 20000));
+  ok('Every phone gets a stick, a USE button and KICK OUT', (await Promise.all(phones.map(p => waitFor(p, () => /KICK OUT/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || '') && !!document.querySelector('.bigb[data-i="0"]'), null, 8000)))).every(Boolean));
+  { const nsTry = async (setup, ph, i, id, check, arg) => { for (let k = 0; k < 3; k++) { if (setup) await tv$(setup); await holdB(ph, i, id + k); if (await waitFor(tv, check, arg, 3000)) return true; } return false; };
+    await tv$(() => AE.game.spawn({ at: 'slot', slot: 0, want: ['coffee'], look: 1 }));
+    ok('A customer at the counter shows what they want, and what they pay with', await waitFor(tv, () => [...document.querySelectorAll('.hud-nightshift .ns-bub.on')].some(b => /COFFEE/.test(b.textContent) && /PAYS WITH/.test(b.textContent)), null, 6000));
+    ok('USE at the coffee machine pours a coffee', await nsTry(() => { const G = AE.game; G.place(0, G.ST.coffee.x, G.ST.coffee.z); }, phones[0], 0, 90, () => AE.game.F[0].hold === 'coffee'));
+    ok('Handing it over across the counter serves them, and the review goes up', await nsTry(() => { const G = AE.game; G.place(0, G.SLOTS[0].x, 4.1); }, phones[0], 0, 93, () => AE.game.served === 1 && AE.game.stars > 3));
+    ok('Gas on a pump: RING UP at the register', await nsTry(() => { const G = AE.game; if (!G.C.some(c => c.want[0] === 'gas' && c.st === 'wait')) G.spawn({ at: 'slot', slot: 1, want: ['gas'], look: 5 }); G.place(1, G.ST.reg.x, G.ST.reg.z); }, phones[1], 0, 96, () => AE.game.served === 2));
+    await tv$(() => AE.game.spawn({ mimic: true, at: 'slot', slot: 2, want: ['smokes'], tells: ['cat', 'pay'], look: 0 }));
+    ok('Something that is not human at the counter: the cat hisses at it', await waitFor(tv, () => !!AE.game.cat.at && /HISSING/.test(document.querySelector('.hud-nightshift .ns-cat b').textContent), null, 6000));
+    ok('...and it pays with something wrong', await tv$(() => /TEETH|LEAVES|ROCK|MOTH|1887|PHOTO|WALLET|FINGERNAIL/.test([...document.querySelectorAll('.hud-nightshift .ns-bub.on')].map(b => b.textContent).join(' '))));
+    await tv.screenshot({ path: 'tests/out/tv-nightshift.png' });
+    ok('NIGHT SHIFT draws in under 150 draw calls', (await draws()) < 150, await draws());
+    await tv$(() => { const G = AE.game; G.place(2, G.ST.cams.x, G.ST.cams.z); });
+    ok('Standing at the camera desk turns the security feed on', await waitFor(tv, () => AE.game.cams && !document.querySelector('.hud-nightshift .ns-cam').classList.contains('off'), null, 6000));
+    await tv$(() => { const G = AE.game; G.place(3, G.SLOTS[2].x, 4.1); }); await holdOn(phones[3], 1, 100);
+    ok('Holding KICK OUT on it: it unfolds out of the person and runs', await waitFor(tv, () => AE.game.caught === 1 && AE.game.F[3].caught === 1, null, 6000));
+    await letGo(phones[3], 100);
+    await tv$(() => { const G = AE.game; G.spawn({ at: 'slot', slot: 3, want: ['ice'], look: 3 }); G.place(4, G.SLOTS[3].x, 4.1); });
+    { const s0 = await tv$(() => AE.game.stars); await holdOn(phones[4], 1, 101);
+      ok('Throwing out a real person: they storm off and the review drops', await waitFor(tv, s => AE.game.wrong === 1 && AE.game.stars < s, s0, 6000));
+      await letGo(phones[4], 101); }
+    await tv$(() => { const G = AE.game, m = G.spawn({ mimic: true, at: 'slot', slot: 0, want: ['hotdog'], tells: ['shadow'], look: 6 }); G.place(5, G.SLOTS[0].x + 1.2, 0.4); G.hunt(m, 5); });
+    ok('When one hunts the lights die, and it drags someone into the fog', await waitFor(tv, () => !!AE.game.F[5].taken && AE.game.power < 0.6, null, 8000));
+    ok('...whose phone turns into BANG ON THE GLASS', await waitFor(phones[5], () => /BANG/.test(document.getElementById('scr').textContent), null, 8000));
+    await waitFor(tv, () => AE.game.F[5].taken && AE.game.F[5].taken.st === 'fog', null, 12000);
+    for (let k = 0; k < 3; k++) { await tapB(phones[5], 0, 102 + k); await waitFor(tv, n => !AE.game.F[5].taken || AE.game.F[5].taken.bangs >= n, k + 1, 4000); }
+    ok('Mashing BANG brings them back inside', await waitFor(tv, () => !AE.game.F[5].taken, null, 6000));
+    await tv$(() => { const G = AE.game; G.cut(); G.place(6, G.ST.breaker.x, G.ST.breaker.z); });
+    ok('A power cut: the POWER\'S OUT sign', await waitFor(tv, () => AE.game.outage && document.querySelector('.hud-nightshift .ns-power').classList.contains('on'), null, 4000));
+    await holdOn(phones[6], 0, 106);
+    ok('Holding USE on the breaker outside brings the lights back', await waitFor(tv, () => !AE.game.outage && AE.game.F[6].score >= 1, null, 8000));
+    await letGo(phones[6], 106);
+    await tv$(() => { const G = AE.game; G.spawn({ doppel: G.F[2].seat, at: 'door' }); });
+    ok('Something wearing a crew member\'s face walks in and goes behind the counter', await waitFor(tv, () => AE.game.C.some(c => c.doppel && c.st === 'wait' && c.z > 3.4), null, 20000));
+    await tv$(() => { const G = AE.game, d = G.C.find(c => c.doppel); G.place(2, d.x + 1.1, d.z); }); await holdOn(phones[2], 1, 107);
+    ok('KICK OUT on the copy: it was not them', await waitFor(tv, () => AE.game.caught === 2 && AE.game.F[2].caught === 1, null, 6000));
+    await letGo(phones[2], 107); }
+  await tv$(() => AE.game.end());
+  ok('6 AM: the shift ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The wrong throw-out drinks 1, the taken drinks 2, the best spotters hand out 2', r.length === 7 && r[4][0] >= 1 && r[5][0] >= 2 && r[2][2] && r[3][2] && r.every(x => x[2] ? x[1] === 2 : x[1] === 0), JSON.stringify(r)); }
+  await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
   // ----- late joiners: a friend's phone leaves for good; between games a new phone takes that seat, builds a body, and plays from the next game -----
   { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); } // closing the tab says goodbye; a bare context close would take the TV 15 s to notice
   ok('A phone that leaves for good is marked asleep', await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000));

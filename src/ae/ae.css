@@ -1588,3 +1588,76 @@ body:has(.hud-godseye) #ae-kb { left: auto; right: 12px; top: 22vh; bottom: auto
 .hud-van.race .side[data-out="box"] .take i::after { content:' · BOXED IN'; }
 .hud-van.race .side[data-out="box"] .take { animation: vnblink .5s steps(2) infinite; }
 .hud-van.race .prog em.m0 { margin-top:-1.5vw; } .hud-van.race .prog em.m1 { margin-top:-.4vw; }
+/* ---------- NIGHT SHIFT: a gas station at 3 AM. Fluorescent mint, a red LED clock, receipts for speech bubbles, a security monitor ---------- */
+.hud-nightshift { --ns: #8CFFC1; --led: #FF3B2F; font-family: var(--font); }
+.hud-nightshift .ns-dark { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 70% 65% at 50% 55%, #0000 30%, #000 100%); transition: opacity .3s; }
+.hud-nightshift.dark .ns-dark { background: radial-gradient(ellipse 60% 55% at 50% 55%, #1a000022 20%, #000 95%); }
+.hud-nightshift .ns-sign { position: absolute; left: 1.6vw; top: 2.2vh; padding: .45em 1em .5em; background: #0B1A14E6; border: 3px solid var(--ns); border-radius: 8px; box-shadow: 0 0 18px #8cffc155, inset 0 0 12px #8cffc122; }
+.hud-nightshift .ns-sign small { display: block; font: 700 clamp(8px, .75vw, 13px)/1 var(--font); letter-spacing: .22em; color: #FFD23A; }
+.hud-nightshift .ns-sign b { display: block; margin-top: .15em; font: 800 clamp(18px, 2.3vw, 40px)/1 var(--font); letter-spacing: .1em; color: var(--ns); text-shadow: 0 0 12px #8cffc1aa, 3px 3px 0 #000; animation: nsbuzz 7s steps(1) infinite; }
+@keyframes nsbuzz { 0%, 61%, 63%, 100% { opacity: 1; } 62% { opacity: .35; } 93% { opacity: .6; } }
+.hud-nightshift .ns-clock { position: absolute; left: 50%; top: 2vh; transform: translateX(-50%); display: flex; align-items: flex-end; gap: .3em; padding: .2em .7em .25em; background: #120404; border: 3px solid #3a1010; border-radius: 6px; box-shadow: 0 0 22px #ff3b2f33; }
+.hud-nightshift .ns-clock b { font: 800 clamp(30px, 4vw, 70px)/1 'Courier New', monospace; letter-spacing: .04em; color: var(--led); text-shadow: 0 0 10px #ff3b2fcc, 0 0 22px #ff3b2f66; }
+.hud-nightshift .ns-clock i { font: 800 clamp(12px, 1.3vw, 22px)/1.4 'Courier New', monospace; font-style: normal; color: var(--led); opacity: .8; }
+.hud-nightshift .ns-clock.w b { animation: blink .25s steps(1) infinite; }
+.hud-nightshift .ns-rev { position: absolute; left: 1.6vw; top: 12.5vh; padding: .35em .8em .45em; background: #0B1A14D9; border-radius: 8px; border: 2px solid #ffffff22; }
+.hud-nightshift .ns-rev small { display: block; font: 700 clamp(8px, .75vw, 13px)/1 var(--font); letter-spacing: .2em; color: #EDF3EAaa; margin-bottom: .3em; }
+.hud-nightshift .ns-stars { display: inline-flex; gap: .2em; vertical-align: middle; }
+.hud-nightshift .ns-stars i { position: relative; width: clamp(14px, 1.5vw, 26px); aspect-ratio: 1; background: #2a3a32; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.hud-nightshift .ns-stars em { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #FFD23A; transition: width .4s; }
+.hud-nightshift .ns-rev b { margin-left: .5em; font: 800 clamp(14px, 1.6vw, 28px)/1 var(--font); color: #FFD23A; vertical-align: middle; }
+.hud-nightshift .ns-rev.low em { background: var(--led); } .hud-nightshift .ns-rev.low b { color: var(--led); animation: blink .6s steps(1) infinite; }
+.hud-nightshift .ns-rev.hit { animation: nshit .5s ease-out; }
+@keyframes nshit { 0% { transform: translateX(-8px); background: #5a0f0c; } 25% { transform: translateX(7px); } 50% { transform: translateX(-4px); } 100% { transform: none; } }
+.hud-nightshift .ns-cam { position: absolute; right: 1.6vw; top: 2vh; width: 25vw; padding: 0 5px 5px; border: 3px solid #3a3e40; border-radius: 10px; box-shadow: 0 8px 22px #000a, inset 0 0 0 5px #1b1d1f; }
+.hud-nightshift .ns-camtop { background: #1b1d1f; margin: 0 -5px; padding-top: .35em !important; display: flex; align-items: center; gap: .5em; padding: 0 .3em .3em; font: 700 clamp(9px, .8vw, 14px)/1 'Courier New', monospace; letter-spacing: .1em; color: #b8ffcc; }
+.hud-nightshift .ns-camtop i { width: .7em; height: .7em; border-radius: 50%; background: #ff2030; animation: blink 1s steps(1) infinite; } .hud-nightshift .ns-camtop em { margin-left: auto; font-style: normal; color: #ff5050; }
+.hud-nightshift .ns-camv { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: repeating-linear-gradient(0deg, #0000 0 2px, #0003 2px 4px); }
+.hud-nightshift .ns-camv::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 30px #000c; }
+.hud-nightshift .ns-static { position: absolute; left: 5px; right: 5px; bottom: 5px; aspect-ratio: 16 / 9; display: none; flex-direction: column; align-items: center; justify-content: center; border-radius: 4px; background: repeating-linear-gradient(0deg, #2a2e2c 0 2px, #111 2px 3px, #3a3e3c 3px 5px); animation: nsnoise .18s steps(2) infinite; text-align: center; }
+.hud-nightshift .ns-cam.off .ns-static { display: flex; } .hud-nightshift .ns-cam.off .ns-camtop i { background: #555; animation: none; } .hud-nightshift .ns-cam.off .ns-camtop em { color: #777; }
+.hud-nightshift .ns-static b { font: 800 clamp(14px, 1.6vw, 28px)/1 'Courier New', monospace; color: #EDF3EA; text-shadow: 2px 2px 0 #000; letter-spacing: .1em; }
+.hud-nightshift .ns-static small { margin-top: .4em; font: 700 clamp(8px, .75vw, 13px)/1.2 var(--font); letter-spacing: .14em; color: #FFD23A; text-shadow: 1px 1px 0 #000; }
+@keyframes nsnoise { 0% { background-position: 0 0; } 100% { background-position: 0 7px; } }
+.hud-nightshift .ns-cat { position: absolute; left: 25vw; top: 2.2vh; max-width: 16vw; text-align: left; padding: .35em .8em; background: #0B1A14D9; border-radius: 8px; border: 2px solid #ffffff22; }
+.hud-nightshift .ns-cat small { display: block; font: 700 clamp(8px, .75vw, 13px)/1 var(--font); letter-spacing: .22em; color: #EDF3EAaa; }
+.hud-nightshift .ns-cat b { display: block; margin-top: .2em; font: 800 clamp(11px, 1.15vw, 20px)/1.05 var(--font); letter-spacing: .08em; color: #EDF3EA; }
+.hud-nightshift .ns-cat.hot { border-color: var(--led); background: #3a0806e6; animation: nshit .4s ease-out; } .hud-nightshift .ns-cat.hot b { color: #FFD23A; animation: blink .3s steps(1) infinite; }
+.hud-nightshift .ns-card { position: absolute; left: 1.6vw; top: 21vh; display: flex; flex-direction: column; gap: .35vh; padding: .5em .7em; background: #F2EEE2; color: #222; border-radius: 4px; box-shadow: 5px 5px 0 #0009; transform: rotate(-1.5deg); }
+.hud-nightshift .ns-card small { font: 800 clamp(8px, .75vw, 13px)/1 'Courier New', monospace; letter-spacing: .2em; color: #8a2a2a; border-bottom: 2px dashed #8a2a2a55; padding-bottom: .3em; }
+.hud-nightshift .ns-card span { display: grid; grid-template-columns: 5.4em 6.4em 2em; align-items: center; gap: .3em; font: 800 clamp(10px, 1vw, 17px)/1.1 'Courier New', monospace; }
+.hud-nightshift .ns-card em { font-style: normal; color: var(--pc); -webkit-text-stroke: .4px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-nightshift .ns-card i { font-style: normal; font-size: .8em; color: #5a5a5a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hud-nightshift .ns-card b { text-align: right; }
+.hud-nightshift .ns-card span.gone em { text-decoration: line-through; } .hud-nightshift .ns-card span.gone i { color: #c8231c; animation: blink .8s steps(1) infinite; }
+.hud-nightshift .ns-radio { position: absolute; left: 1.6vw; right: 1.6vw; bottom: 2vh; display: flex; align-items: center; gap: 1em; overflow: hidden; padding: .35em .8em; background: #0B0F0DE6; border: 2px solid #ffffff1a; border-radius: 99px; }
+.hud-nightshift .ns-radio b { flex: none; font: 800 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .2em; color: #0B0F0D; background: #FFD23A; border-radius: 99px; padding: .3em .7em; }
+.hud-nightshift .ns-radio span { flex: 1; overflow: hidden; white-space: nowrap; }
+.hud-nightshift .ns-radio i { display: inline-block; font: 700 clamp(11px, 1.15vw, 19px)/1.2 'Courier New', monospace; font-style: normal; letter-spacing: .06em; color: #EDF3EAdd; }
+.hud-nightshift .ns-radio.roll i { animation: nsradio 22s linear both; }
+@keyframes nsradio { 0% { transform: translateX(60vw); } 100% { transform: translateX(-100%); } }
+.hud-nightshift .ns-say { --tilt: -2deg; position: absolute; left: 22vw; right: 22vw; top: 11vh; text-align: center; font: 800 clamp(14px, 1.8vw, 30px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .08em; color: #EDF3EA; text-shadow: 3px 3px 0 #0c4a32, 5px 5px 0 #000; opacity: 0; transition: opacity .3s; }
+.hud-nightshift .ns-say.pop { opacity: 1; animation: pin .3s ease-out both; }
+.hud-nightshift .ns-power { --tilt: 2deg; position: absolute; left: 50%; top: 18vh; transform: translateX(-50%) rotate(2deg); text-align: center; padding: .35em .9em; background: #FFD23A; color: #120404; border: 4px solid #120404; border-radius: 6px; box-shadow: 6px 6px 0 #000a; opacity: 0; pointer-events: none; }
+.hud-nightshift .ns-power b { display: block; font: 800 clamp(20px, 2.6vw, 44px)/1 var(--font); letter-spacing: .08em; } .hud-nightshift .ns-power small { display: block; margin-top: .2em; font: 800 clamp(9px, .9vw, 15px)/1 var(--font); letter-spacing: .14em; }
+.hud-nightshift .ns-power.on { opacity: 1; animation: blink 1.2s steps(1) infinite; }
+.hud-nightshift .ns-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.hud-nightshift .ns-flash.red { background: #ff1a1a; } .hud-nightshift .ns-flash.black { background: #000; }
+.hud-nightshift .ns-flash.on { animation: nsflash .7s ease-out both; }
+@keyframes nsflash { 0% { opacity: .55; } 100% { opacity: 0; } }
+.hud-nightshift .ns-bubs { position: absolute; inset: 0; pointer-events: none; }
+.hud-nightshift .ns-bub { position: absolute; transform: translate(-50%, -100%) scale(.6); opacity: 0; transition: opacity .25s, transform .25s; min-width: 5.4vw; max-width: 8.6vw; padding: .3em .45em .4em; background: #FBF9F1; color: #1a1a1a; border-radius: 3px; box-shadow: 3px 3px 0 #000a; text-align: center; --edge: #FBF9F1; }
+.hud-nightshift .ns-bub::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--edge); }
+.hud-nightshift .ns-bub.on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+.hud-nightshift .ns-bub b { display: block; font: 800 clamp(10px, .95vw, 17px)/1.05 var(--font); letter-spacing: .02em; }
+.hud-nightshift .ns-bub b span { display: block; } .hud-nightshift .ns-bub b span.ok { text-decoration: line-through; color: #2a8a4a; }
+.hud-nightshift .ns-bub i { display: block; margin-top: .2em; font: italic 600 clamp(7px, .6vw, 11px)/1.12 Georgia, serif; color: #5a5a5a; }
+.hud-nightshift .ns-bub u { display: block; margin-top: .3em; padding-top: .25em; border-top: 1px dashed #0004; text-decoration: none; font: 700 clamp(7px, .56vw, 10px)/1.1 'Courier New', monospace; color: #3a3a3a; }
+.hud-nightshift .ns-bub s { display: block; height: 4px; margin-top: .35em; background: #0001; border-radius: 99px; overflow: hidden; } .hud-nightshift .ns-bub s em { display: block; height: 100%; width: 100%; background: #2a8a4a; border-radius: 99px; }
+.hud-nightshift .ns-bub.late s em { background: #c8231c; } .hud-nightshift .ns-bub.late { animation: nsshake .3s linear infinite; }
+@keyframes nsshake { 0%, 100% { margin-left: 0; } 50% { margin-left: 2px; } }
+.hud-nightshift .ns-bub.ok { --edge: #CFF5DA; background: #CFF5DA; } .hud-nightshift .ns-bub.mad { --edge: #FFC9C2; background: #FFC9C2; }
+.hud-nightshift .ns-bub.gone { opacity: 0 !important; }
+.hud-nightshift .ns-bub.dop { --edge: #E8E2FF; background: #E8E2FF; }
+.hud-nightshift.dark .ns-bub { filter: brightness(.45); }
+.hud-nightshift .ae-banner { color: var(--ns); }
+body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboard seat off the radio ticker */
