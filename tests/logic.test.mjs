@@ -256,3 +256,42 @@ test('SUBMARINE drinks: screw-ups are sips (3 at most), the MVP hands out 3, the
   for (const s of [{}, { final: 1 }, { eyes: 4 }, { hits: 9 }, { kos: 9 }, { burns: 9 }, { patched: 9 }, { clang: 2 }, { catches: 9 }, { sealed: 3 }, { wrong: 5 }, { kos: 1 }, { hits: 1 }]) assert.ok(sbCredit(s).length <= 15, sbCredit(s));
   for (const r of sbTally([{ id: 'x', pts: 9, catches: 9 }, { id: 'y', pts: 9, kos: 9 }], { pick: ['y'] })) assert.ok(r.note.length <= 15, r.note);
 });
+
+import { ROLES as MH_ROLES, rolesFor as mhRoles, coverFor as mhCover, SCENES as MH_SCENES, sceneIndex as mhScene, NAMES as MH_NAMES, namesFor as mhNames, topPick as mhTop, voted as mhVoted, touchdown as mhTouch, SAFE_VY as MH_SAFE, PAD_HALF as MH_PAD, inBand as mhIn, scaleBand as mhBand, CHUTE as MH_CHUTE, chuteGrade as mhChute, target as mhTarget, money as mhMoney, headline as mhHead, credit as mhCredit, tally as mhTally } from '../src/ae/games/moonheist-logic.js';
+test('MOON HEIST hands out a different job to every crook, and every job has somebody covering it', () => {
+  assert.equal(MH_ROLES.length, 7); assert.equal(new Set(MH_ROLES.map(r => r.id)).size, 7);
+  for (let n = 1; n <= 7; n++) {
+    const r = mhRoles(n); assert.equal(r.length, n); assert.equal(new Set(r).size, n);
+    for (const role of MH_ROLES) { const k = mhCover(role.id, n); assert.ok(k >= 0 && k < n, role.id + ' covered at ' + n); if (r.includes(role.id)) assert.equal(r[k], role.id, 'an owned job is its owner\'s'); }
+  }
+  assert.deepEqual(mhRoles(1), ['pilot'], 'one player is the pilot first');
+});
+test('MOON HEIST is twelve scenes from the launch to the split, each lead is a real job', () => {
+  assert.equal(MH_SCENES.length, 12); assert.equal(new Set(MH_SCENES.map(s => s.id)).size, 12);
+  assert.equal(MH_SCENES[0].id, 'pitch'); assert.equal(MH_SCENES[1].id, 'launch'); assert.equal(MH_SCENES[11].id, 'split');
+  MH_SCENES.forEach((s, i) => { assert.equal(s.no, i + 1); assert.equal(mhScene(s.id), i); assert.ok(s.name && s.obj, s.id); if (s.lead) assert.ok(MH_ROLES.some(r => r.id === s.lead), s.id); });
+  assert.ok(MH_SCENES.reduce((a, s) => a + s.len, 0) > 420, 'a long movie, about eight minutes');
+});
+test('MOON HEIST landing: slow on the pad is perfect, too fast is a crash, off the pad is never perfect', () => {
+  assert.equal(mhTouch(-1, 0).grade, 'perfect'); assert.equal(mhTouch(-1, MH_PAD + 0.5).grade, 'soft');
+  assert.equal(mhTouch(-MH_SAFE, 0).grade, 'good'); assert.equal(mhTouch(-MH_SAFE * 1.5, 0).grade, 'hard');
+  assert.ok(mhTouch(-MH_SAFE * 2, 0).crash); assert.ok(mhTouch(-MH_SAFE * 2, 0).on);
+  assert.equal(mhTouch(2, 0).grade, 'perfect', 'going up counts as not falling');
+});
+test('MOON HEIST chute and scale: the chute grades by altitude, the scale band stays inside the meter', () => {
+  assert.equal(mhChute(0.9), 'early'); assert.equal(mhChute(MH_CHUTE[1] + 0.1), 'bit early'); assert.equal(mhChute((MH_CHUTE[0] + MH_CHUTE[1]) / 2), 'perfect');
+  assert.equal(mhChute(0.1), 'late'); assert.equal(mhChute(0.01), 'splat');
+  for (let t = 0; t < 120; t += 0.37) { const b = mhBand(t); assert.ok(b[0] >= 0 && b[1] <= 1 && b[1] - b[0] > 0.2, 'band at ' + t); assert.ok(mhIn((b[0] + b[1]) / 2, b)); }
+});
+test('MOON HEIST names, votes, money and drinks', () => {
+  let x = 11; const r = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 50; k++) { const a = mhNames(r); assert.equal(new Set(a).size, 3); assert.ok(a.every(i => i >= 0 && i < MH_NAMES.length)); }
+  assert.equal(mhTop([2, 4, 4, 2]), 2); assert.equal(mhTop([-1, null]), -1); assert.deepEqual(mhVoted(['a', 'b', 'a']), ['a']); assert.deepEqual(mhVoted([]), []);
+  assert.equal(mhMoney(2500000), '$2.5M'); assert.equal(mhMoney(1000000), '$1M'); assert.equal(mhMoney(45000), '$45K'); assert.equal(mhMoney(-30000), '-$30K');
+  assert.ok(mhTarget(7) > mhTarget(2)); assert.equal(mhHead(mhTarget(5), 5).win, true); assert.equal(mhHead(mhTarget(5) - 1, 5).win, false); assert.equal(mhHead(-1, 3).win, false);
+  const stats = [{ id: 'a', pts: 800000, crash: 1, burnt: 3, zaps: 2 }, { id: 'b', pts: 20000 }, { id: 'c', pts: 0, splat: 1 }];
+  const rows = mhTally(stats, { win: true, rat: ['c'] });
+  assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[3, 3, true], [0, 0, true], [2, 0, true]]);
+  assert.ok(rows.every(r => r.note.length <= 15), rows.map(r => r.note).join());
+  for (const s of [{}, { crash: 1 }, { splat: 1 }, { burnt: 4 }, { zaps: 9 }, { spotted: 9 }, { singed: 1 }, { gasp: 1 }, { dents: 9 }, { hits: 12 }, { carried: 14 }, { wrong: 5 }]) assert.ok(mhCredit(s).length <= 15, mhCredit(s));
+});
