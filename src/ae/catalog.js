@@ -33,4 +33,5 @@ export const CATALOG = [
   { id: 'wedding', title: 'WEDDING CRASHERS', color: '#FF8FB8', tagline: 'Open bar. Closed guest list. The bride\'s mom has eyes.', tags: ['Sneak', 'Everyone together', 'One reception'], load: () => import('./games/wedding.js') },
   { id: 'godseye', title: "GOD'S EYE", color: '#FF3D7F', tagline: 'One of you just became the city\'s super computer. The rest of you are on its list.', tags: ['One vs the rest', 'Survive the clock', 'Everyone gets a turn'], load: () => import('./games/godseye.js') },
   { id: 'mech', title: 'SUPER MECH', color: '#FF3B6B', tagline: 'One of you built a giant mech in the garage. The rest of you have propane.', tags: ['Boss fight', 'One mech vs everyone', 'Until it drops'], load: () => import('./games/mech.js') },
+  { id: 'barfight', title: 'BAR FIGHT', color: '#E8A04A', tagline: 'Chairs. Bottles. One saloon. Last one standing.', tags: ['Brawl', 'Everyone for themselves', '3 rounds'], load: () => import('./games/barfight.js') },
 ];

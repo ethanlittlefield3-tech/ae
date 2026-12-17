@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=90&ger=1&get=120&smt=400&smdown=25`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=90&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -1199,6 +1199,28 @@ try {
     ok('Core at zero: the mech blows up and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
       ok('The crew wins: the pilot drinks 3, the best wrecker hands out 3, the flattened drink', !r[PL][2] && r[PL][0] === 3 && CI.every(i => r[i][2]) && CI.some(i => r[i][1] === 3) && r[C1][0] >= 1, JSON.stringify(r)); } }
+  // ================= BAR FIGHT =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('barfight');
+  ok('BAR FIGHT starts: seven brawlers in the saloon, chairs on the floor, bottles on the bar', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'barfight' && AE.game.F.length === 7 && AE.game.phase === 'fight' && AE.game.items.filter(i => i.k === 'chair' && i.st === 'rest').length >= 8 && AE.game.items.some(i => i.k === 'bottle' && i.slot >= 0), null, 20000));
+  ok('Every phone gets a stick, PUNCH and GRAB', (await Promise.all(phones.map(p => waitFor(p, () => /PUNCH/.test(document.getElementById('scr').textContent) && /GRAB/.test(document.getElementById('scr').textContent))))).every(Boolean));
+  const bfTry = async (setup, ph, i, id, check, arg) => { for (let k = 0; k < 3; k++) { await tv$(setup); await holdB(ph, i, id + k); if (await waitFor(tv, check, arg, 3000)) return true; } return false; };
+  ok('PUNCH hurts the friend in front', await bfTry(() => { const G = AE.game; G.place(0, -1, 0.4, 0); G.place(1, -1, 1.2, Math.PI); }, phones[0], 0, 71, () => AE.game.F[1].hp < 150));
+  ok('GRAB at the bar takes a bottle off it', await bfTry(() => { const G = AE.game; G.place(2, G.slots[3], -3.9, Math.PI); }, phones[2], 1, 74, () => AE.game.F[2].hold && AE.game.F[2].hold.k === 'bottle'));
+  ok('...and the buttons turn into SMASH and THROW', await waitFor(phones[2], () => /SMASH/.test(document.getElementById('scr').textContent) && /THROW/.test(document.getElementById('scr').textContent), null, 6000));
+  ok('THROW breaks the bottle over the friend you face', await bfTry(() => { const G = AE.game; if (!G.F[2].hold) G.give(2, 'bottle'); G.place(2, 3, -3.6, 0); G.place(3, 3, -0.4, Math.PI); }, phones[2], 1, 77, () => AE.game.F[3].hp < 150 && !AE.game.F[2].hold, null));
+  await tv$(() => AE.game.give(4, 'chair'));
+  ok('A chair in the hand: the phone says SWING', await waitFor(phones[4], () => /SWING/.test(document.getElementById('scr').textContent), null, 6000));
+  ok('SWING breaks the chair over the one in front (a big hit)', await bfTry(() => { const G = AE.game; if (!G.F[4].hold) G.give(4, 'chair'); G.place(4, 5.6, 0.3, 0); G.place(5, 5.6, 1.4, Math.PI); }, phones[4], 0, 80, () => AE.game.F[5].hp <= 120));
+  await tv.screenshot({ path: 'tests/out/tv-barfight.png' });
+  ok('BAR FIGHT draws in under 200 draw calls', (await draws()) < 200, await draws());
+  await tv$(() => AE.game.hit(6, 999, 0));
+  ok('Knocked out: the phone turns into a HECKLE button for the crowd at the door', await waitFor(tv, () => AE.game.F[6].out) && await waitFor(phones[6], () => /HECKLE/.test(document.getElementById('scr').textContent), null, 6000));
+  ok('HECKLE lobs a bottle in from the crowd', await bfTry(() => { }, phones[6], 0, 83, () => AE.game.F[6].heckles > 0));
+  await tv$(() => { for (const i of [1, 2, 3, 4, 5]) AE.game.hit(i, 999, 0); });
+  ok('One left standing: the round ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The first one knocked out drinks 1, the last one standing hands out 2', r.filter(x => x[0] === 1).length === 1 && r.filter(x => x[2]).length === 1 && r.every(x => x[2] ? x[1] === 2 : x[1] === 0), JSON.stringify(r)); }
+  ok('The picture filter is gone after the saloon', (await tv$(() => document.getElementById('cv').style.filter)) === '');
   // ----- late joiners: a friend's phone leaves for good; between games a new phone takes that seat, builds a body, and plays from the next game -----
   { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); } // closing the tab says goodbye; a bare context close would take the TV 15 s to notice
   ok('A phone that leaves for good is marked asleep', await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000));
