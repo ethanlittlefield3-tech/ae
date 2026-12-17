@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -1471,6 +1471,82 @@ try {
   for (let i = 0; i < 7; i++) await tapOpt(phones[i], i === 0 ? 'v1' : 'v0').catch(() => { });
   ok('The rat drinks, THE DAILY ORBIT comes out, then the drinks card', await waitFor(tv, () => !!document.querySelector('.hud-moonheist .np h1'), null, 25000) && await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 25000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, r.note])); ok('Six pointed at the first crook: the rat drinks', r[0][0] >= 1 && /rat/i.test(r[0][2]) && r.filter(x => x[1] === 3).length <= 1, JSON.stringify(r)); }
+  // ================= INSIDE GRAMPA =================
+  const grDown = async (ph, i, id) => { await ph.locator(`.bigb[data-i="${i}"]`).dispatchEvent('pointerdown', { pointerId: id, pointerType: 'touch', bubbles: true }); };
+  const grUp = async (ph, id) => { await ph.evaluate(id => dispatchEvent(new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true })), id); };
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('grampa');
+  ok('INSIDE GRAMPA starts in the living room: seven friends, grampa in his chair', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'grampa' && AE.game.F.length === 7 && AE.game.sc === 'shrink' && !!document.querySelector('.hud-grampa .gramp canvas'), null, 20000));
+  ok('Every phone gets SHRINK ME', (await Promise.all(phones.map(p => waitFor(p, () => /SHRINK ME/.test(document.getElementById('scr').textContent), null, 8000)))).every(Boolean));
+  await tapB(phones[0], 0, 90);
+  ok('Tapping SHRINK ME zaps that friend with the shrink ray', await waitFor(tv, () => AE.game.F[0].shrunk, null, 6000));
+  ok('...and the phone says you are in the pill', await waitFor(phones[0], () => /Shrunk/.test(document.getElementById('scr').textContent), null, 6000));
+  for (let i = 1; i < 7; i++) await tapB(phones[i], 0, 90 + i);
+  ok('Everybody shrunk: grampa drinks the pill and the crew is in his throat', await waitFor(tv, () => AE.game.sc === 'throat' && !AE.game.trans, null, 25000));
+  await tv$(() => { AE.game.PS.lock = true; }); // (hold the pill still while the checks run)
+  { const PL = await tv$(() => AE.game.pilot), G1 = (PL + 1) % 7;
+    ok('The pilot\'s phone says BOOST, a gunner\'s says FIRE', await waitFor(phones[PL], () => /BOOST/.test(document.getElementById('scr').textContent), null, 8000) && await waitFor(phones[G1], () => /FIRE/.test(document.getElementById('scr').textContent), null, 8000));
+    await tv.screenshot({ path: 'tests/out/tv-grampa-throat.png' });
+    ok('INSIDE GRAMPA (the throat) draws in under 150 draw calls', (await draws()) < 150, await draws());
+    const za = await phones[PL].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, x0 = await tv$(() => AE.game.PS.x);
+    await phones[PL].mouse.move(ax, ay); await phones[PL].mouse.down(); await phones[PL].mouse.move(ax + 60, ay, { steps: 4 });
+    ok('The pilot\'s stick steers the pill', await waitFor(tv, x => AE.game.PS.x > x + 0.4, x0, 6000)); await phones[PL].mouse.up();
+    await tv$(g => AE.game.dummy(g), G1); const k0 = await tv$(g => AE.game.F[g].st.kills, G1);
+    await grDown(phones[G1], 0, 97);
+    ok('Holding FIRE lasers what is in your sights', await waitFor(tv, ([g, k]) => AE.game.dummyDead() && AE.game.F[g].st.kills > k, [G1, k0], 6000)); await grUp(phones[G1], 97);
+    // he coughs: everybody HOLD ON (thumbs already down when it comes, so the check doesn't race a short event)
+    for (let i = 0; i < 7; i++) await grDown(phones[i], 0, 100 + i);
+    await tv.waitForTimeout(300); await tv$(() => { AE.game.cough(); if (AE.game.ev) AE.game.ev.t = 4; });
+    ok('He coughs: every phone says HOLD ON', (await Promise.all(phones.map(p => waitFor(p, () => /HOLD ON/.test(document.getElementById('scr').textContent), null, 6000)))).every(Boolean));
+    ok('Everybody holding on: nobody gets thrown about', await waitFor(tv, () => !AE.game.ev, null, 10000) && (await tv$(() => AE.game.F.every(f => f.st.thrown === 0))), JSON.stringify(await tv$(() => AE.game.F.map(f => f.st.thrown))));
+    for (let i = 0; i < 7; i++) await grUp(phones[i], 100 + i); }
+  // the stomach: drill through on the X
+  await tv$(() => { AE.game.goto('stomach'); AE.game.skip(); });
+  ok('The stomach: at the far wall the pill drills, and every phone says DRILL', await waitFor(tv, () => AE.game.S.phase === 'drill', null, 10000) && (await Promise.all(phones.map(p => waitFor(p, () => /DRILL/.test(document.getElementById('scr').textContent), null, 6000)))).every(Boolean));
+  { const g = (await tv$(() => AE.game.pilot) + 2) % 7; await tv$(g => AE.game.aimAt(g, AE.game.S.X), g); const p0 = await tv$(g => AE.game.F[g].st.pts, g);
+    await grDown(phones[g], 0, 110);
+    ok('A gunner holding DRILL with the sights on the X drills', await waitFor(tv, ([g, p]) => AE.game.F[g].st.pts > p + 0.05 || AE.game.sc !== 'stomach', [g, p0], 6000));
+    await grUp(phones[g], 110); }
+  // the bloodstream: BOOST, and a flatline on the way
+  await tv$(() => AE.game.goto('blood'));
+  { const PL = await tv$(() => AE.game.pilot);
+    await waitFor(tv, () => AE.game.sc === 'blood' && AE.game.PS.cd <= 0, null, 6000); await tapB(phones[PL], 0, 120);
+    ok('BOOST on the pilot\'s phone boosts the pill', await waitFor(tv, () => AE.game.PS.boost > 0 || AE.game.PS.cd > 0, null, 6000));
+    await tv.screenshot({ path: 'tests/out/tv-grampa-blood.png' });
+    ok('INSIDE GRAMPA (the blood) draws in under 150 draw calls', (await draws()) < 150, await draws()); }
+  await tv$(() => { AE.game.PS.lock = true; AE.game.flat(); });
+  await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'zap', null, 6000); await tv$(() => { if (AE.game.ev) AE.game.ev.t = 6; });
+  ok('His heart stops: FLATLINE, and every phone says ZAP', await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'zap' && AE.game.deaths === 1, null, 6000) && (await Promise.all(phones.map(p => waitFor(p, () => /ZAP/.test(document.getElementById('scr').textContent), null, 6000)))).every(Boolean));
+  for (let k = 0; k < 3; k++) for (let i = 0; i < 7; i++) { await tapB(phones[i], 0, 130 + k * 7 + i); await tv.waitForTimeout(40); }
+  ok('Mashing ZAP brings him back', await waitFor(tv, () => !AE.game.ev && AE.game.heart > 16 && AE.game.deaths === 1, null, 12000), JSON.stringify(await tv$(() => [AE.game.heart, AE.game.deaths, AE.game.ev && AE.game.ev.presses])));
+  // the clog: crack it, then the pilot RAMs it
+  await tv$(() => { AE.game.goto('clog'); AE.game.skip(); });
+  ok('The clog: the pill stops at the wall of bacon fat', await waitFor(tv, () => AE.game.S.phase === 'blast', null, 12000));
+  await tv$(() => { AE.game.crackAll(); if (AE.game.S.phase === 'ram') AE.game.S.ramT = 8; });
+  { const PL = await tv$(() => AE.game.pilot);
+    ok('Cracked: the pilot\'s phone says RAM', await waitFor(tv, () => AE.game.S.phase === 'ram', null, 6000) && await waitFor(phones[PL], () => /RAM/.test(document.getElementById('scr').textContent), null, 6000));
+    await tapB(phones[PL], 0, 160);
+    ok('RAM smashes through', await waitFor(tv, () => AE.game.S.phase === 'rammed' || AE.game.sc === 'heart', null, 6000)); }
+  // the heart: the peanut, then be his pacemaker, then CLEAR
+  ok('Through the clog into his heart', await waitFor(tv, () => AE.game.sc === 'heart' && !AE.game.trans, null, 12000));
+  await tv$(() => AE.game.popNut());
+  ok('Peanut out of the valve: every phone says BEAT', await waitFor(tv, () => AE.game.S.phase === 'beat', null, 8000) && (await Promise.all(phones.map(p => waitFor(p, () => /BEAT/.test(document.getElementById('scr').textContent), null, 6000)))).every(Boolean));
+  await tapB(phones[2], 0, 170);
+  ok('A tap of BEAT is judged against the beat', await waitFor(tv, () => !!AE.game.F[2].lastTap, null, 6000));
+  await tv.screenshot({ path: 'tests/out/tv-grampa-heart.png' });
+  ok('INSIDE GRAMPA (the heart) draws in under 150 draw calls', (await draws()) < 150, await draws());
+  await tv$(() => AE.game.beatsDone(0.8));
+  ok('Enough beats in time: 3, 2, 1...', await waitFor(tv, () => AE.game.S.phase === 'zap', null, 6000));
+  await waitFor(tv, () => AE.game.S.zapT > 2.05, null, 8000);
+  await Promise.all(phones.map((p, i) => tapB(p, 0, 180 + i)));
+  ok('...CLEAR! ZAP on time fixes his heart', await waitFor(tv, () => AE.game.S.phase === 'fixed' && AE.game.S.zaps.size >= 4 && AE.game.heart > 50, null, 8000), JSON.stringify(await tv$(() => [AE.game.S.phase, AE.game.S.zaps && AE.game.S.zaps.size, AE.game.heart])));
+  // out through the nose
+  ok('Fixed: out through the nose', await waitFor(tv, () => AE.game.sc === 'exit' && !AE.game.trans, null, 15000));
+  await tv$(() => AE.game.skip());
+  ok('A sneeze at the end: HOLD ON', await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'hold', null, 15000));
+  ok('Sneezed out into the cake: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
+    ok('Grampa lives: everybody wins and the MVP hands out 3', r.every(x => x[2]) && r.filter(x => x[1] === 3).length === 1 && r.every(x => x[0] <= 3), JSON.stringify(r)); }
   // ----- late joiners: a friend's phone leaves for good; between games a new phone takes that seat, builds a body, and plays from the next game -----
   { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); } // closing the tab says goodbye; a bare context close would take the TV 15 s to notice
   ok('A phone that leaves for good is marked asleep', await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000));
