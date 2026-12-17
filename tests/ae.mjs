@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=90`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=90&ger=1&get=120`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -1113,6 +1113,48 @@ try {
   ok('Last call: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Thrown out is a sip; the best smuggler hands out 2', r.length === 7 && r[1][0] >= 1 && r[4][2] && r.every(x => x[2] ? x[1] === 2 : x[1] === 0) && r.every(x => x[0] <= 3), JSON.stringify(r)); }
   await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
+  // ================= GOD'S EYE =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('godseye');
+  ok('GOD\'S EYE starts: one friend is the computer, the other six run', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'godseye' && AE.game.F.length === 7 && AE.game.op >= 0 && AE.game.F.filter(f => f.role === 'run').length === 6 && AE.game.phase === 'hunt', null, 20000));
+  { const OP = await tv$(() => AE.game.op), R = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== OP);
+    // everyone stands still somewhere out of the way, in a row along the top, unless a check moves them
+    const park = () => tv$(R => R.forEach((i, k) => AE.game.place(i, -11 + k * 1.3, -6.2)), R);
+    await park();
+    ok('The computer\'s phone gets a stick, a power button and NEXT', await waitFor(phones[OP], () => /LASER/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /NEXT/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
+    ok('Every runner\'s phone gets a stick and DASH', (await Promise.all(R.map(i => waitFor(phones[i], () => /DASH/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
+    { const h = R[0]; await tv$(i => AE.game.place(i, -5.4, 1.2), h); const x0 = await tv$(i => AE.game.F[i].x, h), za = await phones[h].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await phones[h].mouse.move(ax, ay); await phones[h].mouse.down(); await phones[h].mouse.move(ax + 60, ay, { steps: 4 });
+      ok('A runner\'s stick runs them around', await waitFor(tv, ([i, x]) => AE.game.F[i].x > x + 0.6, [h, x0], 8000)); await phones[h].mouse.up(); }
+    { const x0 = await tv$(() => { AE.game.aim(0, 0); return AE.game.cur.x; }), za = await phones[OP].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await phones[OP].mouse.move(ax, ay); await phones[OP].mouse.down(); await phones[OP].mouse.move(ax - 60, ay, { steps: 4 });
+      ok('The computer\'s stick flies the targeting eye', await waitFor(tv, x => AE.game.cur.x < x - 1, x0, 8000)); await phones[OP].mouse.up(); }
+    await tv$(() => AE.game.pick(0)); await tapB(phones[OP], 1, 80);
+    ok('NEXT swaps to the next power (and the phone says which)', await waitFor(tv, () => AE.game.sel === 1, null, 5000) && await waitFor(phones[OP], () => /CAR/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 5000));
+    // the LASER, fired from the phone, on a runner standing still
+    await park(); const h1 = R[1];
+    await tv$(i => { const G = AE.game; G.place(i, 5.2, -1.6); G.aim(5.2, -1.6); G.cd[0] = 0; G.pick('laser'); }, h1);
+    await waitFor(phones[OP], () => /LASER/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /READY/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 5000);
+    await tapB(phones[OP], 0, 81);
+    ok('LASER on a runner who does not move puts them DOWN', await waitFor(tv, i => AE.game.F[i].down && AE.game.F[i].hits === 1, h1, 8000), JSON.stringify(await tv$(() => [AE.game.LASERS.map(l => l.on), AE.game.cd])));
+    ok('...and their phone says DOWN with a HELP! button', await waitFor(phones[h1], () => /HELP/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
+    const h2 = R[2]; await tv$(([i, j]) => { const G = AE.game, f = G.F[j]; G.place(i, f.x + 0.8, f.z); }, [h2, h1]);
+    ok('A friend standing next to them reboots them', await waitFor(tv, ([i, j]) => !AE.game.F[j].down && AE.game.F[i].revives === 1, [h2, h1], 8000));
+    // a hacked CAR down the road a runner is standing on
+    await park(); const h3 = R[3]; await tv$(i => { AE.game.place(i, 0.5, 4.2); AE.game.use('car', 0, 4.2); }, h3);
+    ok('A hacked CAR runs down a runner standing in its road', await waitFor(tv, i => AE.game.F[i].down, h3, 8000));
+    await tv.screenshot({ path: 'tests/out/tv-godseye.png' }); await phones[OP].screenshot({ path: 'tests/out/phone-godseye.png' });
+    ok('GOD\'S EYE draws in under 150 draw calls', (await draws()) < 150, await draws());
+    // a CAGE keeps whoever is inside it in
+    await park(); const h4 = R[4]; await tv$(i => { AE.game.place(i, -5.2, 1.4); AE.game.use('cage', -5.2, 1.4); }, h4);
+    await tv.waitForTimeout(300); await tv$(i => AE.game.place(i, -1.2, 1.4), h4); await tv.waitForTimeout(300);
+    ok('A runner inside the CAGE can not get out', await tv$(([i]) => { const f = AE.game.F[i], c = AE.game.cage; return !!c && Math.hypot(f.x - c.x, f.z - c.z) < 2.4; }, [h4]));
+    // a hunter DRONE goes for the nearest runner
+    await park(); const h5 = R[5]; await tv$(i => { AE.game.place(i, 5, 2.6); AE.game.use('drone', 3.4, 2.6); }, h5);
+    ok('A hunter DRONE catches a runner who stands still', await waitFor(tv, i => AE.game.F[i].down, h5, 10000));
+    await tv$(() => AE.game.skip());
+    ok('Time up: the round ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
+    { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Every hit is a sip; the computer drinks for everyone still standing', r[h1][0] >= 1 && r[h3][0] >= 1 && r[OP][0] >= 1 && r.some(x => x[2]), JSON.stringify(r)); } }
   // ----- late joiners: a friend's phone leaves for good; between games a new phone takes that seat, builds a body, and plays from the next game -----
   { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); } // closing the tab says goodbye; a bare context close would take the TV 15 s to notice
   ok('A phone that leaves for good is marked asleep', await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000));
