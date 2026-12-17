@@ -1588,3 +1588,139 @@ body:has(.hud-godseye) #ae-kb { left: auto; right: 12px; top: 22vh; bottom: auto
 .hud-van.race .side[data-out="box"] .take i::after { content:' · BOXED IN'; }
 .hud-van.race .side[data-out="box"] .take { animation: vnblink .5s steps(2) infinite; }
 .hud-van.race .prog em.m0 { margin-top:-1.5vw; } .hud-van.race .prog em.m1 { margin-top:-.4vw; }
+
+/* ---------- MOON HEIST: a space-age casino brochure. Deep space panels with round corners, moon lavender and cyan for the plan, gold for the money, hot pink-red for trouble ---------- */
+.hud-moonheist { --hm:#7FE8FF; --hi:#EAF6FF; --hk:#05060F; --hg:#FFCF5A; --hr:#FF3B6B; --hb:#141A3A; font-family: Oxanium, sans-serif; }
+.hud-moonheist .lb { position:absolute; left:0; right:0; height:6vh; background:var(--hk); z-index:3; transition:height .5s; }
+.hud-moonheist .lb.t { top:0; } .hud-moonheist .lb.b { bottom:0; }
+.hud-moonheist .vig { position:absolute; inset:0; background: radial-gradient(ellipse at 50% 48%, transparent 55%, #000000b8 100%); }
+.hud-moonheist.sc-flip .vig, .hud-moonheist.sc-diamond.alarm .vig { animation: mh-siren 1s steps(2) infinite; }
+.hud-moonheist .obj { position:absolute; left:2vw; top:7.8vh; min-width:20vw; max-width:38vw; padding:.8vh 1vw 1vh; background:linear-gradient(#ffffff0c 1px, transparent 1px) 0 0/12px 12px, linear-gradient(90deg,#ffffff0c 1px, transparent 1px) 0 0/12px 12px, #141a3ae8; border:.15vw solid var(--hi); box-shadow:.4vw .4vw 0 #000a; z-index:4; }
+.hud-moonheist .obj i { display:block; font:700 clamp(10px,.9vw,15px)/1.1 Oxanium,sans-serif; letter-spacing:.3em; color:var(--hm); font-style:normal; }
+.hud-moonheist .obj b { display:block; margin-top:.4vh; font:800 clamp(13px,1.45vw,25px)/1.15 Oxanium,sans-serif; letter-spacing:.05em; color:var(--hi); }
+.hud-moonheist .obj .tm { margin-top:.8vh; height:.5vh; background:#ffffff1f; overflow:hidden; }
+.hud-moonheist .obj .tm u { display:block; height:100%; background:linear-gradient(90deg,var(--hm),var(--hg)); transform-origin:left; }
+.hud-moonheist .obj s { position:absolute; right:1vw; top:.8vh; font:800 clamp(11px,1vw,18px)/1.1 Oxanium,sans-serif; letter-spacing:.12em; color:var(--hi); text-decoration:none; }
+.hud-moonheist .obj { transform-origin:left top; transition:border-color .2s; }
+.hud-moonheist .obj.hurry { border-color:var(--hr); animation:mh-hurry .5s ease-in-out infinite alternate; }
+.hud-moonheist .obj.hurry .tm u { background:var(--hr); } .hud-moonheist .obj.hurry s { color:var(--hr); }
+@keyframes mh-hurry { from { transform:scale(1); } to { transform:scale(1.04); } }
+.hud-moonheist .heat { position:absolute; left:2vw; top:calc(7.8vh + 12.5vh); width:20vw; z-index:4; }
+.hud-moonheist .heat i { font:800 clamp(10px,.9vw,15px)/1 Oxanium,sans-serif; letter-spacing:.35em; color:#ff8a7a; font-style:normal; text-shadow:.12vw .12vw 0 #000; }
+.hud-moonheist .heat .bar { margin-top:.5vh; height:1.4vh; background:#05060fcc; border:.12vw solid #ff8a7a; overflow:hidden; }
+.hud-moonheist .heat .bar b { display:block; height:100%; background:repeating-linear-gradient(-45deg,#ff3b30 0 .6vw,#ff6a2b .6vw 1.2vw); transform-origin:left; transform:scaleX(0); transition:transform .3s; }
+.hud-moonheist .heat.hot .bar { animation: mh-hot .5s steps(2) infinite; }
+.hud-moonheist .heat.bump { animation: mh-bump .3s ease-out; }
+.hud-moonheist .take { position:absolute; right:2vw; top:7.8vh; padding:.7vh 1.2vw .9vh 1.4vw; background:var(--hm); color:var(--hk); text-align:right; transform:rotate(1.5deg); box-shadow:.35vw .35vw 0 #000a; z-index:4; }
+.hud-moonheist .take i { display:block; font:800 clamp(9px,.85vw,14px)/1 Oxanium,sans-serif; letter-spacing:.3em; font-style:normal; }
+.hud-moonheist .take b { display:block; font:800 clamp(22px,2.7vw,46px)/1.05 Oxanium,sans-serif; }
+.hud-moonheist .take em { display:block; font:700 clamp(9px,.8vw,13px)/1 Oxanium,sans-serif; letter-spacing:.18em; font-style:normal; opacity:.75; }
+.hud-moonheist .take .pops { position:absolute; right:0; top:100%; margin-top:1.2vh; display:flex; flex-direction:column; align-items:flex-end; gap:.4vh; transform:rotate(-1.5deg); }
+.hud-moonheist .take .pops div { font:800 clamp(11px,1.1vw,18px)/1 Oxanium,sans-serif; letter-spacing:.06em; color:var(--hm); background:#05060fdd; padding:.45vh .6vw; white-space:nowrap; animation: mh-pop 2.2s ease-out both; }
+.hud-moonheist .take .pops div.neg { color:#ff6a5a; }
+.hud-moonheist .card { position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); text-align:center; opacity:0; z-index:5; pointer-events:none; }
+.hud-moonheist .card::before { content:''; position:absolute; left:8vw; right:8vw; top:-4vh; bottom:-4vh; background:linear-gradient(#ffffff10 1px, transparent 1px) 0 0/16px 16px, linear-gradient(90deg,#ffffff10 1px, transparent 1px) 0 0/16px 16px, #141a3aee; border-top:.3vh solid var(--hm); border-bottom:.3vh solid var(--hm); z-index:-1; }
+.hud-moonheist .card.on { animation: mh-card 2.6s ease-out both; }
+.hud-moonheist .card em { display:block; font:800 clamp(11px,1.2vw,20px)/1 Oxanium,sans-serif; letter-spacing:.6em; color:var(--hm); font-style:normal; }
+.hud-moonheist .card h2 { margin:.12em 0 .08em; font:800 clamp(48px,8vw,140px)/.95 Oxanium,sans-serif; letter-spacing:.05em; white-space:nowrap; color:var(--hi); text-shadow:.5vw .5vw 0 #000; }
+.hud-moonheist .card p { margin:0; font:800 clamp(12px,1.45vw,24px)/1.2 Oxanium,sans-serif; letter-spacing:.2em; color:#FF6A2B; }
+.hud-moonheist .card small { display:block; margin-top:.7em; font:700 clamp(10px,1vw,17px)/1 Oxanium,sans-serif; letter-spacing:.25em; color:var(--hg); }
+.hud-moonheist .mtr { position:absolute; left:50%; bottom:16vh; width:40vw; transform:translateX(-50%); text-align:center; opacity:0; transition:opacity .25s; z-index:4; }
+.hud-moonheist .mtr.on { opacity:1; }
+.hud-moonheist .mtr i { font:800 clamp(11px,1.1vw,18px)/1 Oxanium,sans-serif; letter-spacing:.35em; color:var(--hi); font-style:normal; text-shadow:.15vw .15vw 0 #000; }
+.hud-moonheist .mtr .bar { position:relative; margin:.7vh 0; height:2.4vh; background:#05060fcc; border:.2vw solid var(--hi); overflow:hidden; }
+.hud-moonheist .mtr .bar b { position:absolute; inset:0; background:linear-gradient(90deg,var(--hm),var(--hg),var(--hr)); transform-origin:left; transform:scaleX(0); }
+.hud-moonheist .mtr .bar u { position:absolute; top:0; bottom:0; display:none; background:#7fe8ff44; border-left:.2vw solid var(--hm); border-right:.2vw solid var(--hm); }
+.hud-moonheist .mtr em { font:800 clamp(14px,1.6vw,27px)/1 Oxanium,sans-serif; color:var(--hg); font-style:normal; letter-spacing:.08em; text-shadow:.15vw .15vw 0 #000; }
+.hud-moonheist .mtr.hot .bar { border-color:var(--hr); animation: mh-hot .3s steps(2) infinite; } .hud-moonheist .mtr.hot em { color:var(--hr); }
+.hud-moonheist .mtr.sus { bottom:auto; top:7.8vh; width:26vw; } .hud-moonheist .mtr.sus .bar b { background:linear-gradient(90deg,#7fe8ff,#e8b84a,#ff3b30); }
+.hud-moonheist .sub { position:absolute; left:50%; bottom:8.5vh; transform:translateX(-50%); max-width:72vw; text-align:center; font:700 clamp(15px,1.7vw,29px)/1.25 Oxanium,sans-serif; color:#fff; -webkit-text-stroke:.22vw #000; paint-order:stroke fill; opacity:0; transition:opacity .2s; z-index:4; }
+.hud-moonheist .sub.on { opacity:1; } .hud-moonheist .sub b { color:var(--hm); letter-spacing:.06em; }
+.hud-moonheist .tags { position:absolute; inset:0; z-index:2; }
+.hud-moonheist .tg { position:absolute; left:0; top:0; text-align:center; white-space:nowrap; transition:opacity .2s; }
+.hud-moonheist .tg b { display:inline-block; font:800 clamp(10px,.95vw,16px)/1 Oxanium,sans-serif; color:#fff; background:#05060fcc; border-bottom:.35vh solid var(--pc); padding:.35vh .45vw; }
+.hud-moonheist .tg i { display:none; font:800 clamp(12px,1.3vw,22px)/1 Oxanium,sans-serif; font-style:normal; color:var(--hk); background:var(--hm); padding:.45vh .6vw; margin-bottom:.4vh; transform:rotate(-4deg); box-shadow:.25vw .25vw 0 #000a; }
+.hud-moonheist .tg.lab i { display:block; animation: mh-lab .3s ease-out both; }
+.hud-moonheist .xhs { position:absolute; inset:0; z-index:3; }
+.hud-moonheist .xh { position:absolute; left:0; top:0; width:4.2vw; height:4.2vw; margin:-2.1vw 0 0 -2.1vw; border:.3vw dashed var(--pc); border-radius:50%; box-shadow:0 0 0 .15vw #000a; animation: mh-turn 4s linear infinite; }
+.hud-moonheist .xh::before { content:'$'; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:800 clamp(14px,1.6vw,26px)/1 Oxanium,sans-serif; color:var(--pc); text-shadow:0 0 .3vw #000; }
+.hud-moonheist .xh b { position:absolute; left:50%; top:110%; transform:translateX(-50%); font:800 clamp(9px,.85vw,14px)/1 Oxanium,sans-serif; color:#fff; background:#000a; padding:.2vh .3vw; white-space:nowrap; }
+.hud-moonheist .xh.fire { animation: mh-fire .18s ease-out; }
+.hud-moonheist .flash { position:absolute; inset:0; background:#fff; opacity:0; z-index:6; pointer-events:none; }
+.hud-moonheist .big { position:absolute; left:50%; top:28%; transform:translate(-50%,-50%); text-align:center; opacity:0; z-index:5; font:800 clamp(44px,7.5vw,130px)/1 Oxanium,sans-serif; letter-spacing:.05em; white-space:nowrap; color:var(--hi); -webkit-text-stroke:.3vw var(--hk); paint-order:stroke fill; text-shadow:.6vw .6vw 0 #141a3a, 1vw 1vw 0 #000a; }
+.hud-moonheist .big.on { animation: mh-big .35s cubic-bezier(.2,1.6,.4,1) both; }
+.hud-moonheist .big.gold { color:var(--hg); } .hud-moonheist .big.red { color:#ff5a4a; text-shadow:.6vw .6vw 0 #4a0a0a, 1vw 1vw 0 #000a; } .hud-moonheist .big.role { color:var(--rc, var(--hm)); top:72%; }
+.hud-moonheist .big small { display:block; margin-top:.25em; font-size:.26em; letter-spacing:.3em; color:#fff; -webkit-text-stroke:0; text-shadow:.2vw .2vw 0 #000; }
+.hud-moonheist .xtra { position:absolute; inset:0; z-index:4; pointer-events:none; }
+.hud-moonheist .names { position:absolute; right:2vw; top:30vh; width:24vw; background:#141a3ae8; border:.15vw solid var(--hi); padding:1vh 1vw; box-shadow:.4vw .4vw 0 #000a; }
+.hud-moonheist .names h4 { margin:0 0 .6vh; font:800 clamp(11px,1vw,17px)/1 Oxanium,sans-serif; letter-spacing:.3em; color:var(--hm); }
+.hud-moonheist .names p { margin:.4vh 0; font:700 clamp(11px,1.05vw,18px)/1.2 Oxanium,sans-serif; color:#fff; border-left:.35vw solid var(--pc); padding-left:.5vw; }
+.hud-moonheist .names p b { display:block; font-size:.75em; color:var(--pc); letter-spacing:.1em; }
+.hud-moonheist .kp { position:absolute; right:3vw; bottom:16vh; background:#05060fee; border:.2vw solid var(--hm); padding:1.2vh 2vw; text-align:center; box-shadow:0 0 2vw #7fe8ff44; }
+.hud-moonheist .kp i { display:block; font:800 clamp(10px,1vw,16px)/1 Oxanium,sans-serif; letter-spacing:.4em; color:var(--hm); font-style:normal; }
+.hud-moonheist .kp b { display:block; margin-top:.6vh; font:800 clamp(28px,4vw,70px)/1 'Courier New',monospace; letter-spacing:.2em; color:#3dff8a; text-shadow:0 0 1vw #3dff8a88; }
+.hud-moonheist .vd { position:absolute; left:3vw; bottom:20vh; display:flex; flex-direction:column; align-items:center; gap:1vh; }
+.hud-moonheist .vd .dial { position:relative; width:11vw; height:11vw; border-radius:50%; background:radial-gradient(circle,#2a2d33 0 55%,#141a3a 56% 100%); border:.35vw solid var(--hi); box-shadow:.4vw .4vw 0 #000a; }
+.hud-moonheist .vd .dial::before { content:''; position:absolute; left:50%; top:-.6vw; width:1.6vw; height:2.2vw; margin-left:-.8vw; background:#7fe8ff66; border:.18vw solid var(--hm); }
+.hud-moonheist .vd .dial u { position:absolute; inset:0; }
+.hud-moonheist .vd .dial u::before { content:''; position:absolute; left:50%; top:.6vw; width:.5vw; height:3vw; margin-left:-.25vw; background:var(--hg); box-shadow:0 0 .6vw var(--hg); }
+.hud-moonheist .vd .tb { font:800 clamp(11px,1.1vw,18px)/1 Oxanium,sans-serif; letter-spacing:.15em; color:var(--hg); text-shadow:.15vw .15vw 0 #000; }
+.hud-moonheist .vd .pg { width:16vw; text-align:center; } .hud-moonheist .vd .pg i { font:800 clamp(10px,.9vw,15px)/1 Oxanium; letter-spacing:.35em; color:var(--hi); font-style:normal; }
+.hud-moonheist .vd .pg b { display:block; margin-top:.4vh; height:1.6vh; background:var(--hm); border:.15vw solid var(--hi); transform-origin:left; transform:scaleX(0); }
+.hud-moonheist .gq { position:absolute; left:50%; top:30vh; transform:translateX(-50%) scale(0); font:800 clamp(40px,6vw,100px)/1 Oxanium; color:var(--hg); -webkit-text-stroke:.25vw #000; paint-order:stroke fill; transition:transform .15s; z-index:4; }
+.hud-moonheist .gq.on { transform:translateX(-50%) scale(1); animation: mh-lab .3s ease-out; }
+.hud-moonheist .fin { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; opacity:0; z-index:7; pointer-events:none; transition:opacity .5s; }
+.hud-moonheist .fin.on { opacity:1; }
+.hud-moonheist .np { width:min(60vw,110vh); padding:3vh 3vw; background:#efe9dc; color:#1b1712; box-shadow:1.4vw 1.4vw 0 #000c; transform:rotate(-2.4deg); animation: mh-spin .9s cubic-bezier(.2,1.2,.4,1) both; font-family:Georgia, 'Times New Roman', serif; }
+.hud-moonheist .np .mast { text-align:center; font:900 clamp(26px,3.6vw,64px)/1 Georgia,serif; letter-spacing:.04em; border-bottom:.4vh double #1b1712; padding-bottom:.6vh; }
+.hud-moonheist .np .dl { text-align:center; font:700 clamp(9px,.85vw,14px)/1 Oxanium,sans-serif; letter-spacing:.3em; margin:.6vh 0 1.4vh; }
+.hud-moonheist .np h1 { margin:0; text-align:center; font:900 clamp(34px,5.2vw,92px)/.95 Georgia,serif; text-transform:uppercase; }
+.hud-moonheist .np h3 { margin:1vh 0 .4vh; text-align:center; font:800 clamp(14px,1.6vw,28px)/1.1 Oxanium,sans-serif; letter-spacing:.08em; color:#8a1a10; }
+.hud-moonheist .np p { margin:.4vh 0 1.4vh; text-align:center; font:italic 400 clamp(12px,1.2vw,21px)/1.3 Georgia,serif; }
+.hud-moonheist .np .row { display:flex; justify-content:center; gap:3vw; border-top:.2vh solid #1b1712; border-bottom:.2vh solid #1b1712; padding:.8vh 0; }
+.hud-moonheist .np .row span { font:700 clamp(9px,.85vw,14px)/1 Oxanium,sans-serif; letter-spacing:.25em; text-align:center; } .hud-moonheist .np .row b { display:block; margin-top:.4vh; font:800 clamp(16px,1.9vw,32px)/1 Oxanium,sans-serif; letter-spacing:0; }
+.hud-moonheist .np .cast { margin-top:1vh; text-align:center; font:700 clamp(9px,.85vw,14px)/1.4 Oxanium,sans-serif; letter-spacing:.12em; }
+@keyframes mh-card { 0% { opacity:0; transform:translateY(-50%) scale(1.15); } 10% { opacity:1; transform:translateY(-50%) scale(1); } 78% { opacity:1; } 100% { opacity:0; transform:translateY(-50%) scale(.97); } }
+@keyframes mh-big { 0% { transform:translate(-50%,-50%) scale(.3) rotate(-6deg); opacity:0; } 100% { transform:translate(-50%,-50%) scale(1) rotate(-2deg); opacity:1; } }
+@keyframes mh-pop { 0% { opacity:0; transform:translateX(2vw); } 12% { opacity:1; transform:none; } 80% { opacity:1; } 100% { opacity:0; } }
+@keyframes mh-lab { 0% { transform:scale(.3) rotate(-14deg); } 100% { transform:scale(1) rotate(-4deg); } }
+@keyframes mh-fire { 0% { transform:scale(1.5); } 100% { transform:scale(1); } }
+@keyframes mh-turn { to { rotate: 360deg; } }
+@keyframes mh-hot { 0% { border-color:#ff3b30; } 100% { border-color:#fff; } }
+@keyframes mh-bump { 0% { transform:scale(1.12); } 100% { transform:scale(1); } }
+@keyframes mh-siren { 0% { box-shadow: inset 0 0 12vw #ff202055; } 100% { box-shadow: inset 0 0 12vw #2050ff55; } }
+@keyframes mh-spin { 0% { transform: rotate(-200deg) scale(.1); opacity: 0; } 100% { transform: rotate(-2.4deg) scale(1); opacity: 1; } }
+.hud-moonheist.sc-pitch .lb, .hud-moonheist.sc-split .lb { height:9vh; }
+.hud-moonheist .obj, .hud-moonheist .names, .hud-moonheist .dm { border-radius:1.2vw; background:radial-gradient(circle at 1px 1px,#ffffff22 1px,transparent 1.5px) 0 0/14px 14px, #141a3ae8; }
+.hud-moonheist .obj i::before { content:'☾ '; }
+.hud-moonheist .take { background:linear-gradient(160deg,#FFCF5A,#FF9F3A); border-radius:.6vw; }
+.hud-moonheist .card::before { background:radial-gradient(circle at 1px 1px,#ffffff26 1px,transparent 1.6px) 0 0/18px 18px, linear-gradient(90deg,#070a1af0,#1a2150f0,#070a1af0); border-top-color:#B8C6FF; border-bottom-color:#B8C6FF; }
+.hud-moonheist .card h2 { color:#fff; text-shadow:.35vw .35vw 0 #7fe8ff55, .6vw .6vw 0 #000; }
+.hud-moonheist .mtr .bar { border-radius:1.2vh; }
+.hud-moonheist .mtr .bar b { background:linear-gradient(90deg,#7fe8ff,#B8C6FF,#FFCF5A,#FF3B6B); }
+.hud-moonheist .mtr .bar a { position:absolute; top:-.3vh; bottom:-.3vh; width:.45vw; margin-left:-.22vw; display:none; background:#fff; box-shadow:0 0 .6vw #fff, 0 0 0 .12vw #000; }
+.hud-moonheist .mtr.fuel .bar b { background:linear-gradient(90deg,#ff3b6b,#ffcf5a 30%,#7fe8ff); }
+.hud-moonheist .xh::before { content:attr(data-s); }
+.hud-moonheist .xh { border-style:solid; border-width:.22vw; box-shadow:0 0 1vw var(--pc), 0 0 0 .15vw #000a; }
+.hud-moonheist .big { text-shadow:.6vw .6vw 0 #1a2150, 1vw 1vw 0 #000a; }
+.hud-moonheist .big.red { text-shadow:.6vw .6vw 0 #4a0a1a, 1vw 1vw 0 #000a; }
+.hud-moonheist .heat .bar { border-radius:.7vh; }
+.hud-moonheist .dm { position:absolute; left:2vw; top:calc(7.8vh + 20vh); width:22vw; padding:1.2vh 1vw; border:.15vw solid var(--hi); box-shadow:.4vw .4vw 0 #000a; }
+.hud-moonheist .dm .row { display:flex; align-items:center; gap:.8vw; margin:.7vh 0; }
+.hud-moonheist .dm .row i { width:5vw; font:800 clamp(9px,.85vw,14px)/1 Oxanium,sans-serif; letter-spacing:.25em; color:var(--hm); font-style:normal; }
+.hud-moonheist .dm .bar { position:relative; flex:1; height:1.6vh; background:#05060fcc; border:.12vw solid var(--hi); border-radius:.8vh; overflow:hidden; }
+.hud-moonheist .dm .bar b.cut { position:absolute; inset:0; background:linear-gradient(90deg,#7fe8ff,#fff); transform-origin:left; transform:scaleX(0); }
+.hud-moonheist .dm .bar.heat { overflow:visible; background:linear-gradient(90deg,#3a6cff 0 41%,#2a3a50 41% 75%,#ff6a2b 75% 86%,#ff3b6b 86%); }
+.hud-moonheist .dm .bar.heat u { position:absolute; top:0; bottom:0; left:41%; width:33.5%; background:#3dff8a55; border-left:.15vw solid #3dff8a; border-right:.15vw solid #3dff8a; }
+.hud-moonheist .dm .bar.heat b.tmp { position:absolute; top:-.5vh; bottom:-.5vh; width:.4vw; margin-left:-.2vw; background:#fff; box-shadow:0 0 .6vw #fff; transition:left .1s linear; }
+.hud-moonheist .dm .bar.heat.hot { animation: mh-hot .3s steps(2) infinite; }
+.hud-moonheist .dm .rg { display:flex; gap:.6vw; }
+.hud-moonheist .dm .rg s { width:1.8vw; height:1.8vw; border-radius:50%; border:.2vw solid #ffffff55; text-decoration:none; }
+.hud-moonheist .dm .rg s.on { background:#3dff8a; border-color:#3dff8a; box-shadow:0 0 .8vw #3dff8a; }
+.hud-moonheist .dm .rg s.now { border-color:var(--hg); animation: mh-hurry .4s ease-in-out infinite alternate; }
+.hud-moonheist.sc-flip .lb.t { background:repeating-linear-gradient(-45deg,#05060f 0 1.4vw,#2a0a14 1.4vw 2.8vw); }
+.hud-moonheist.sc-reentry .vig { background: radial-gradient(ellipse at 50% 48%, transparent 45%, #ff6a2b55 85%, #000000c8 100%); }
+.hud-moonheist.sc-launch .vig, .hud-moonheist.sc-pods .vig { background: radial-gradient(ellipse at 50% 48%, transparent 58%, #000000a8 100%); }
+.hud-moonheist .np { background:#f1ecdf; }
+.hud-moonheist .np .mast::before, .hud-moonheist .np .mast::after { content:' ☾ '; color:#8a1a10; }
+.hud-moonheist .ae-banner { color: var(--hi); text-shadow: 8px 8px 0 #7FE8FF; }

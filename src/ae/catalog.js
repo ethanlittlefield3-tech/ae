@@ -34,4 +34,5 @@ export const CATALOG = [
   { id: 'godseye', title: "GOD'S EYE", color: '#FF3D7F', tagline: 'One of you just became the city\'s super computer. The rest of you are on its list.', tags: ['One vs the rest', 'Survive the clock', 'Everyone gets a turn'], load: () => import('./games/godseye.js') },
   { id: 'mech', title: 'SUPER MECH', color: '#FF3B6B', tagline: 'One of you built a giant mech in the garage. The rest of you have propane.', tags: ['Boss fight', 'One mech vs everyone', 'Until it drops'], load: () => import('./games/mech.js') },
   { id: 'barfight', title: 'BAR FIGHT', color: '#E8A04A', tagline: 'Chairs. Bottles. One saloon. Last one standing.', tags: ['Brawl', 'Everyone for themselves', '3 rounds'], load: () => import('./games/barfight.js') },
+  { id: 'moonheist', title: 'MOON HEIST', color: '#B8C6FF', tagline: 'One casino on the moon. One rocket made of water heaters. Twelve scenes.', tags: ['Co-op movie', 'One job each', '12 scenes'], load: () => import('./games/moonheist.js') },
 ];
