@@ -22,7 +22,7 @@ const errors = [];
 async function open(name, url, ctxOpts = {}, ctx = null) {
   ctx = ctx || await browser.newContext({ viewport: { width: 1280, height: 720 }, ...ctxOpts });
   await ctx.addInitScript(() => { if (!localStorage.getItem('nk-quality')) localStorage.setItem('nk-quality', 'low'); });
-  const page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
+  const page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${name}: ${e.message} @ ${((e.stack || '').split('\n')[1] || '').trim().slice(0, 120)}`));
   await page.goto(url, { timeout: 60000 * SLOW }); return page;
 }
 const waitFor = async (page, fn, arg, ms = 30000) => { try { await page.waitForFunction(fn, arg, { timeout: ms * SLOW, polling: 100 }); return true; } catch { return false; } };
@@ -1248,8 +1248,9 @@ try {
     ok('CLIMB next to it puts you on the mech', await waitFor(tv, c => AE.game.F[c].climb >= 0, C3, 6000));
     { const d0 = await tv$(c => AE.game.F[c].dmg, C3); await btn(phones[C3], 0, 'RIP'); await holdB(phones[C3], 0, 87);
       ok('...and RIP tears into its core', await waitFor(tv, ([c, d]) => AE.game.F[c].dmg > d + 0.5 && AE.game.M.core < AE.game.M.maxCore, [C3, d0], 6000)); }
-    await holdB(pp, 0, 88);
-    ok('The pilot mashing SHAKE throws a climber off', await waitFor(tv, c => AE.game.F[c].climb < 0, C3, 6000));
+    await waitFor(tv, () => AE.game.M.shakeCd <= 0, null, 3000); // going down sets a short SHAKE cooldown: a busy TV can still be inside it
+    { let off = false; for (let t = 0; t < 4 && !off; t++) { await holdB(pp, 0, 88); off = await waitFor(tv, c => AE.game.F[c].climb < 0, C3, 1500); } // mash: press again only if nobody came off
+      ok('The pilot mashing SHAKE throws a climber off', off || await waitFor(tv, c => AE.game.F[c].climb < 0, C3, 3000)); }
     await tv.screenshot({ path: 'tests/out/tv-mech.png' });
     ok('SUPER MECH draws in under 150 draw calls', (await draws()) < 150, await draws());
     await tv$(() => AE.game.finishOff());
@@ -1356,7 +1357,8 @@ try {
     ok('Holding USE on the breaker outside brings the lights back', await waitFor(tv, () => !AE.game.outage && AE.game.F[6].score >= 1, null, 8000));
     await letGo(phones[6], 106);
     await tv$(() => { const G = AE.game; G.spawn({ doppel: G.F[2].seat, at: 'door' }); });
-    ok('Something wearing a crew member\'s face walks in and goes behind the counter', await waitFor(tv, () => AE.game.C.some(c => c.doppel && c.st === 'wait' && c.z > 3.4), null, 20000));
+    ok('Something wearing a crew member\'s face walks in and goes behind the counter', await waitFor(tv, () => AE.game.C.some(c => c.doppel && c.st === 'wait' && c.z > 3.4), null, 20000),
+      JSON.stringify(await tv$(() => [AE.game.phase, +AE.game.T.toFixed(1), AE.game.C.filter(c => c.doppel).map(c => [c.st, c.next, +c.x.toFixed(2), +c.z.toFixed(2), c.path.length, c.gone, +c.t.toFixed(1)])])));
     await tv$(() => { const G = AE.game, d = G.C.find(c => c.doppel); G.place(2, d.x + 1.1, d.z); }); await holdOn(phones[2], 1, 107);
     ok('KICK OUT on the copy: it was not them', await waitFor(tv, () => AE.game.caught === 2 && AE.game.F[2].caught === 1, null, 6000));
     await letGo(phones[2], 107); }
@@ -1392,7 +1394,8 @@ try {
     for (let k = 0; k < 6 && (await tv$(() => AE.game.DOOR[1].k)) < 1; k++) { const n0 = await tv$(() => AE.game.S.sealN[1]); await tapB(phones[4], 0, 110 + k); await waitFor(tv, n => AE.game.S.sealN[1] > n, n0, 3000); }
     ok('...and mashing it shuts the door on the sea', await waitFor(tv, () => AE.game.DOOR[1].k >= 1 && AE.game.C[4].s.sealed > 0, null, 4000), await tv$(() => [AE.game.DOOR[1].k, AE.game.S.sealN[1]]));
     await tv$(() => AE.game.goto('crush'));
-    ok('Crush depth: every phone gets BLOW! and the depth gauge is up', (await Promise.all(phones.map(p => waitFor(p, () => /BLOW/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean) && await tv$(() => document.querySelector('.hud-sub .gauge').classList.contains('on')));
+    const gaugeUp = await waitFor(tv, () => document.querySelector('.hud-sub .gauge').classList.contains('on'), null, 6000); // the HUD catches up on the TV's next frame
+    ok('Crush depth: every phone gets BLOW! and the depth gauge is up', gaugeUp && (await Promise.all(phones.map(p => waitFor(p, () => /BLOW/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
     { let got = false; for (let k = 0; k < 8 && !got; k++) {
         await tv$(() => { const G = AE.game, c = G.C[5], v = G.VALVES[2]; c.x = v.x; c.z = -0.5; c.vx = c.vz = 0; c.stun = 0; G.S.depth = 330; });
         await waitFor(tv, () => { const u = (AE.game.st / 1.6) % 2; return u > 0.41 && u < 0.47; }, null, 4500); await tapB(phones[5], 0, 120 + k);
@@ -1502,7 +1505,10 @@ try {
   await tapB(phones[0], 0, 90);
   ok('Tapping SHRINK ME zaps that friend with the shrink ray', await waitFor(tv, () => AE.game.F[0].shrunk, null, 6000));
   ok('...and the phone says you are in the pill', await waitFor(phones[0], () => /Shrunk/.test(document.getElementById('scr').textContent), null, 6000));
-  for (let i = 1; i < 7; i++) await tapB(phones[i], 0, 90 + i);
+  for (let i = 1; i < 7; i++) { // the ray also zaps whoever is still big after a few seconds: on a fast machine a button can be gone before its tap
+    if (await tv$(i => AE.game.F[i].shrunk, i)) continue;
+    const b = phones[i].locator('.bigb[data-i="0"]'), ev = { pointerId: 90 + i, pointerType: 'touch', bubbles: true };
+    try { await b.dispatchEvent('pointerdown', ev, { timeout: 1500 }); await b.dispatchEvent('pointerup', ev, { timeout: 1500 }); } catch { } }
   ok('Everybody shrunk: grampa drinks the pill and the crew is in his throat', await waitFor(tv, () => AE.game.sc === 'throat' && !AE.game.trans, null, 25000));
   await tv$(() => { AE.game.PS.lock = true; }); // (hold the pill still while the checks run)
   { const PL = await tv$(() => AE.game.pilot), G1 = (PL + 1) % 7;

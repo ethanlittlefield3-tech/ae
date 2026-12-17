@@ -354,7 +354,7 @@ export default {
       else if (!mimic && rnd() < 0.75) { // a car
         const pump = PUMPS.findIndex((x, i) => !C.some(o => o.car && o.car.pump === i && !o.gone)); if (pump >= 0) { c.car = makeCar(pump); c.st = 'drive'; } else { c.onFoot = true; c.x = (rnd() - 0.5) * 16; c.z = -22; c.path = [[c.x * 0.4, -12], [DO.x, DO.z], [DI.x, DI.z]]; c.st = 'walk'; }
       } else { c.onFoot = true; c.x = (rnd() - 0.5) * 18; c.z = -24; c.path = [[c.x * 0.3, -13], [DO.x, DO.z], [DI.x, DI.z]]; c.st = 'walk'; }
-      if (c.st === 'walk') c.next = 'inside';
+      if (c.st === 'walk' && at !== 'door') c.next = 'inside'; // through the door already: keep where goIn() sent them
       if (o.doppel) c.speed = 2.4;
       // the bubble over their head
       c.el = document.createElement('div'); c.el.className = 'ns-bub' + (o.doppel ? ' dop' : '');
@@ -711,7 +711,7 @@ export default {
           if (!c.fpath) c.fpath = [...route(c.x, c.z, DI.x, DI.z), [DO.x, DO.z], [c.x * 0.3 + (rnd() - 0.5) * 8, -26]];
           const [a, b2, done] = steer(c, c.fpath, c.st === 'drag' ? 6.5 : 9); vx = a; vz = b2;
           const d = c.ch ? c.ch.body : c.body; d.visible = false; (c.legs || []).forEach(l => { l.visible = false; }); layerAll(c.form, true); c.form.scale.setScalar(1.12);
-          if (c.st === 'drag' && c.drag) { const f = c.drag; f.x = c.x - Math.sin(c.h) * 0.9; f.z = c.z - Math.cos(c.h) * 0.9; f.ch.st.move = 'tumble'; if (done || c.z < -18) { f.taken.st = 'fog'; f.x = (rnd() - 0.5) * 10; f.z = -19; f.h = 0; ctx.screen(f.seat, { kind: 'one', label: { label: 'BANG ON THE GLASS', sub: 'mash it: get back inside' } }); } }
+          if (c.st === 'drag' && c.drag) { const f = c.drag; f.x = c.x - Math.sin(c.h) * 0.9; f.z = c.z - Math.cos(c.h) * 0.9; f.ch.st.move = 'tumble'; if ((done || c.z < -18) && f.taken && f.taken.st === 'drag') { f.taken.st = 'fog'; f.x = (rnd() - 0.5) * 10; f.z = -19; f.h = 0; c.drag = null; ctx.screen(f.seat, { kind: 'one', label: { label: 'BANG ON THE GLASS', sub: 'mash it: get back inside' } }); } } // hand them to the fog once and let go: they may bang their way back in before it is gone
           if (done || c.z < -22) { if (c.drag && c.drag.taken && c.drag.taken.st === 'drag') { c.drag.taken.st = 'fog'; c.drag.x = 0; c.drag.z = -19; } drop(c); continue; }
         }
         else if (c.st === 'hunt') {
