@@ -419,7 +419,9 @@ try {
     ok('FIELD SOBRIETY draws in under 150 draw calls', (await draws()) < 150, await draws());
     ok('The badge goes to somebody else at the next stop', await waitFor(tv, c => AE.state !== 'game' || (AE.game.stop === 1 && !!AE.game.cop && AE.game.cop.i !== c), ci, 90000)); }
   ok('After the last stop the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 150000));
-  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Failed tests are sips and the cops hand out the bookings', r.reduce((a, x) => a + x[0], 0) >= 7 && r.some(x => x[1] > 0), JSON.stringify(r)); }
+  { // a suspect is booked only when they fail every test at a stop, and idle phones do not fail every test kind, so a night can end with nobody booked
+    const r = await tv$(() => AE.card.rows.map(r => { const m = /booked (\d+) as the cop/.exec(r.note || ''); return [r.take, r.give, !!r.win, m ? +m[1] : -1]; })), cops = r.filter(x => x[3] >= 0);
+    ok('Failed tests are sips; a cop hands out 1 per booking, and a cop who booked nobody drinks 1', r.reduce((a, x) => a + x[0], 0) >= 7 && cops.length > 0 && cops.every(x => x[3] > 0 ? x[1] === Math.min(3, x[3]) : x[1] === 0 && x[0] >= 1) && r.every(x => x[3] >= 0 || x[1] === 0), JSON.stringify(r)); }
   ok('The bodycam filter is gone afterwards', (await tv$(() => document.getElementById('cv').style.filter)) === '');
   await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
 
