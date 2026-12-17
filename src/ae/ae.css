@@ -1370,3 +1370,20 @@ body:has(.hud-surgeon) #ae-kb { top: 12vh; bottom: auto; right: 2vw; left: auto;
 .hud-abduction .ab-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, #f4ffe8 0, #b8ff9a88 30%, #0000 70%); opacity: 0; }
 .hud-abduction .ab-flash.on { animation: ab-flash .6s ease-out both; }
 @keyframes ab-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+
+/* BAR FIGHT: a saloon sign for the round and the clock, wanted posters along the bottom, the room's chatter up top */
+.hud-barfight::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 60%, #1a0c04cc 100%); }
+.hud-barfight .sign { position: absolute; left: 50%; top: 2.6vh; transform: translateX(-50%) rotate(-1.5deg); display: flex; align-items: center; gap: 1.1em; padding: .45em 1.2em; background: #3a2010; border: 3px solid #1a0c04; border-radius: 6px; box-shadow: 0 5px 0 #1a0c04, inset 0 0 0 2px #e8a04a55; font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); letter-spacing: .14em; color: #F2C46A; white-space: nowrap; }
+.hud-barfight .sign .clk { color: #EDF3EA; min-width: 3.2em; text-align: right; }
+.hud-barfight .say { --tilt: -2deg; position: absolute; left: 12vw; right: 12vw; top: 10.5vh; text-align: center; font: 800 clamp(15px, 2vw, 32px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .08em; color: #FFD23A; text-shadow: 3px 3px 0 #1a0c04; opacity: 0; transition: opacity .3s; }
+.hud-barfight .say.pop { opacity: 1; animation: pin .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.hud-barfight .posters { position: absolute; left: 2vw; right: 2vw; bottom: 2.2vh; display: flex; justify-content: center; gap: 1vw; }
+.hud-barfight .pst { position: relative; width: clamp(70px, 9.5vw, 150px); padding: .45em .5em .55em; background: #E9D6A8; border: 2px solid #6b4a24; box-shadow: 3px 4px 0 #1a0c04aa; text-align: center; font-family: var(--font); color: #2a170b; transform: rotate(var(--r, -1deg)); transition: transform .3s, filter .3s; }
+.hud-barfight .pst:nth-child(even) { --r: 1.5deg; }
+.hud-barfight .pst small { display: block; font: 800 clamp(8px, .8vw, 13px)/1 var(--font); letter-spacing: .22em; color: #7a2a14; }
+.hud-barfight .pst b { display: block; margin: .15em 0 .3em; font: 800 clamp(11px, 1.25vw, 21px)/1.05 var(--font); letter-spacing: .06em; color: #2a170b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 3px solid var(--pc); }
+.hud-barfight .pst i { display: block; height: clamp(6px, .8vh, 10px); background: #2a170b44; border-radius: 3px; overflow: hidden; }
+.hud-barfight .pst i u { display: block; height: 100%; background: linear-gradient(90deg, #c8361e, #e8a04a); transform-origin: 0 50%; transition: transform .25s; }
+.hud-barfight .pst em { position: absolute; top: -.7em; right: -.4em; font: 800 clamp(11px, 1.2vw, 20px)/1 var(--font); font-style: normal; color: #FFD23A; text-shadow: 2px 2px 0 #1a0c04; }
+.hud-barfight .pst.out { filter: grayscale(.8) brightness(.75); transform: rotate(var(--r, -1deg)) translateY(.6vh); }
+.hud-barfight .pst.out::after { content: 'K.O.'; position: absolute; inset: 0; display: grid; place-items: center; font: 800 clamp(16px, 2vw, 32px)/1 var(--font); color: #c8361e; letter-spacing: .1em; transform: rotate(-14deg); text-shadow: 2px 2px 0 #E9D6A8; }

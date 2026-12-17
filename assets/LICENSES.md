@@ -34,3 +34,4 @@ CC0 needs no credit, but we credit anyway: it costs nothing and it is how we kno
 | `fonts/Oxanium.woff2` | [Oxanium](https://fonts.google.com/specimen/Oxanium) | Severin Meyer | SIL Open Font License 1.1 |
 | `library/audio/music/russian.ogg` (RUSSIAN) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down DEEP WELL | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
 | `library/audio/music/liquid.ogg` (LIQUID) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down GRAVITY | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
+| `library/audio/kenney-impact/` and `library/audio/kenney-jingles/` in BAR FIGHT (glass, wood, punch, bell, PIZZI04) and its music (prophunt.ogg) | already listed above | Kenney, Abstraction | CC0 1.0. Nothing new downloaded |
