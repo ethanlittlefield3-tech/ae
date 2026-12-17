@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&dfchase=30&dfbar=0.6&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -339,8 +339,27 @@ try {
     await b1.dispatchEvent('pointerup', { pointerId: 31, pointerType: 'touch', bubbles: true }); }
   await tv.screenshot({ path: 'tests/out/tv-fishing.png' });
   ok('DYNAMITE FISHING draws in under 200 draw calls', (await draws()) < 200, await draws());
-  ok('After the last cast the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 60000));
-  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The heaviest catch hands out 2; blowing yourself up is a sip', r[1][0] >= 1 && r.filter(x => x[2]).every(x => x[1] === 2), JSON.stringify(r)); }
+  // ----- after the last cast: the game warden, Uncle Dale's pontoon, the chase to the county line -----
+  ok('After the last cast the game warden comes and the crew runs in Uncle Dale\'s boat', await waitFor(tv, () => AE.state === 'game' && AE.game.phase === 'chase' && AE.game.W.on, null, 60000), await tv$(() => AE.game && AE.game.phase));
+  ok('Every phone turns into a throw-it-at-the-warden button', (await Promise.all(phones.map(p => waitFor(p, () => /HOLD/.test(document.querySelector('.bigb')?.textContent || '') && /warden/i.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
+  { const b0 = phones[0].locator('.bigb');
+    await b0.dispatchEvent('pointerdown', { pointerId: 40, pointerType: 'touch', bubbles: true });
+    await waitFor(tv, () => AE.game.C[0].lit && AE.game.C[0].held > 0.6, null, 8000); await tv$(() => AE.game.park(0)); // the warden waits right under phone 1's arrow
+    await b0.dispatchEvent('pointerup', { pointerId: 40, pointerType: 'touch', bubbles: true });
+    ok('A stick thrown into the warden\'s boat spins him out and counts as a hit', await waitFor(tv, () => AE.state !== 'game' || AE.game.C[0].hits >= 1 && AE.game.W.hits >= 1, null, 10000), await tv$(() => AE.game && JSON.stringify({ hits: AE.game.C[0].hits, lit: AE.game.C[0].lit, fly: AE.game.C[0].fly && AE.game.C[0].fly.state }))); }
+  await tv.screenshot({ path: 'tests/out/tv-fishing-chase.png' });
+  ok('The chase draws in under 200 draw calls', (await draws()) < 200, await draws());
+  await tv$(() => AE.game.sandbar());
+  ok('A sandbar stops the boat and every phone says PUSH', await waitFor(tv, () => AE.game.run.bar && !AE.game.run.bar.done) && (await Promise.all(phones.map(p => waitFor(p, () => /PUSH/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
+  for (let i = 0; i < 7; i++) await phones[i].locator('.bigb').dispatchEvent('pointerdown', { pointerId: 50 + i, pointerType: 'touch', bubbles: true });
+  ok('Everybody holding PUSH gets the boat off the sandbar', await waitFor(tv, () => AE.state !== 'game' || AE.game.run.bar.done && AE.game.run.bar.most >= 5, null, 12000), await tv$(() => AE.game && JSON.stringify(AE.game.run.bar)));
+  for (let i = 0; i < 7; i++) await phones[i].evaluate(id => dispatchEvent(new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true })), 50 + i);
+  { const lb = await tv$(() => { const G = AE.game; if (AE.state !== 'game') return -1; G.C[3].catch.push({ def: { name: 'TEST PIKE', len: 1 }, lb: 99 }); Object.assign(G.W, { park: null, stun: 0, back: 0, cool: 0, hold: 0, stuck: 0 }); G.W.x = G.bx - 4.6 - 2.7; return 99; });
+    ok('When the warden catches the boat he takes the heaviest fish aboard', lb < 0 || await waitFor(tv, w => AE.state !== 'game' || AE.game.lastBust && AE.game.lastBust.lb === w && AE.game.C[3].lost >= 1, lb, 8000), await tv$(() => AE.game && JSON.stringify({ last: AE.game.lastBust, gap: AE.game.gap, ph: AE.game.phase }))); }
+  ok('A deputy on a jet ski joins the chase', await waitFor(tv, () => AE.state !== 'game' || AE.game.D.on || AE.game.D.done, null, 40000));
+  ok('Reaching the county line gets the crew away from the warden', await waitFor(tv, () => AE.state !== 'game' || AE.game.run.escaped, null, 60000));
+  ok('After the county line the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 30000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The heaviest catch hands out 2 and a hit on the warden 1; blowing yourself up or losing a fish to him is a sip', r[1][0] >= 1 && r[3][0] >= 1 && r[0][1] >= 1 && r.filter(x => x[2]).every(x => x[1] >= 2), JSON.stringify(r)); }
   // ================= BLACK FRIDAY =================
   await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
   await play('blackfriday');
