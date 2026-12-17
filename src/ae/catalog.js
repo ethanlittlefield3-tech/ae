@@ -5,7 +5,7 @@
 // line matches its game file.
 export const CATALOG = [
   { id: 'bluelights', title: 'BLUE LIGHTS', color: '#3FA0FF', tagline: 'The party got loud. The cops got called. Run.', tags: ['Side-scroller', 'Last one running', '3 runs'], load: () => import('./games/bluelights.js') },
-  { id: 'will', title: 'THE WILL', color: '#E9E4D4', tagline: 'Grampa is dead. There is one will. Take it.', tags: ['Stage brawl', 'Everyone for themselves', '3 minutes'], load: () => import('./games/will.js') },
+  { id: 'will', title: 'THE WILL', color: '#E9E4D4', tagline: 'Grampa hid his will somewhere in the mansion. Find it first.', tags: ['Mansion chase', 'Everyone for themselves', '4 minutes'], load: () => import('./games/will.js') },
   { id: 'redone', title: 'CUT THE RED ONE', color: '#FF4A3D', tagline: 'A bomb on a moving train. One of you has the cutters. The wires keep changing colour.', tags: ['First person', 'Co-op', 'Train', '3 bombs'], load: () => import('./games/redone.js') },
   { id: 'alley', title: 'CRACK HEAD ALLEY', color: '#FFB21F', tagline: 'Junk cars. Four bad parts of town. Live on Sky 6.', tags: ['Race', 'Everyone for themselves', 'First to 3'], load: () => import('./games/alley.js') },
   { id: 'bear', title: 'BEAR CAMP', color: '#7BD389', tagline: 'There is a bear. Be faster than one friend.', tags: ['Top-down', 'Last camper standing', '3 rounds'], load: () => import('./games/bear.js') },

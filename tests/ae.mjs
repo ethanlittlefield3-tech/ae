@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=90&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=90&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -187,19 +187,31 @@ try {
   await tapOpt(phones[victim], 'next');
   ok('NEXT goes back to the menu, and the thirstiest picks', await waitFor(tv, v => AE.state === 'menu' && AE.picker === AE.seats.list[v], victim));
 
-  // ================= THE WILL =================
+  // ================= THE WILL: a mansion chase =================
   await tapOpt(phones[victim], 'will'); await waitFor(tv, () => AE.state === 'story'); await waitFor(phones[victim], () => !!document.querySelector('.opts button[data-id="go"]')); await tapOpt(phones[victim], 'go');
-  ok('THE WILL starts with the whole family in the room', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'will' && AE.game.F.length === 7 && AE.game.phase === 'play'));
+  ok('THE WILL starts with the whole family in the mansion, round 1 of 2', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'will' && AE.game.F.length === 7 && AE.game.phase === 'play' && AE.game.round === 1 && AE.game.rounds === 2));
   ok('The picture goes black and white', /grayscale/.test(await tv$(() => document.getElementById('cv').style.filter)));
-  // phone 1 walks to the will: hold the stick toward it
-  const dir = await tv$(() => { const f = AE.game.F[0], w = AE.game.will, d = Math.hypot(w.x - f.x, w.z - f.z); return [(w.x - f.x) / d, (w.z - f.z) / d]; });
+  const w1 = await tv$(() => { const G = AE.game, it = G.spots[G.will.spot]; return { spot: G.will.spot, room: it && it.room, law: G.lawyer.room, seen: G.will.g.visible, rooms: new Set(G.spots.map(s => s.room)).size }; });
+  ok('The will is hidden in a piece of furniture, out of sight, and the lawyer waits in another room', w1.spot >= 0 && !w1.seen && w1.law >= 0 && w1.law !== w1.room && w1.rooms === 6, JSON.stringify(w1));
+  await tv$(() => { window.__holds = []; const t = setInterval(() => { if (!AE.game || AE.game.def.id !== 'will') return clearInterval(t); window.__holds = AE.game.F.map(f => [f.wins, f.hold]); }, 50); });
+  // phone 1 stands at the will's furniture and does nothing: standing still searches
+  await tv$(() => { const G = AE.game, it = G.spots[G.will.spot], f = G.F[0]; f.x = it.sx; f.z = it.sz; f.vx = f.vz = 0; });
+  ok('Standing still at furniture searches it, and the will is found', await waitFor(tv, () => AE.game.will.holder === AE.game.F[0], null, 8000));
+  ok('The holder\'s phone says so and names the lawyer\'s room', await waitFor(phones[0], () => /HAVE THE WILL\. TO THE [A-Z]+/i.test(document.getElementById('pmsg').textContent)));
+  ok('The searched furniture is marked', await tv$(s => AE.game.spots[s].done, w1.spot));
+  // phone 1 walks into the lawyer's circle with its own stick
+  await tv$(() => { const G = AE.game, f = G.F[0]; f.x = G.lawyer.x - 2.0; f.z = G.lawyer.z; f.vx = f.vz = 0; f.kx = f.kz = 0; });
   const zb = await phones[0].locator('#zl').boundingBox(), bx = zb.x + zb.width / 2, by = zb.y + zb.height / 2;
-  await phones[0].mouse.move(bx, by); await phones[0].mouse.down(); await phones[0].mouse.move(bx + dir[0] * 60, by + dir[1] * 60, { steps: 4 });
-  const got = await waitFor(tv, () => AE.game.will.holder === AE.game.F[0], null, 20000); await phones[0].mouse.up();
-  ok('Walking into the will picks it up', got);
-  await tv$(() => { window.__holds = []; const t = setInterval(() => { if (!AE.game || AE.game.def.id !== 'will') return clearInterval(t); window.__holds = AE.game.F.map(f => f.hold); }, 50); });
-  ok('The holder\'s phone says so', await waitFor(phones[0], () => /HAVE THE WILL/i.test(document.getElementById('pmsg').textContent)));
-  ok('Holding the will runs up the ledger', await waitFor(tv, () => AE.game.F[0].hold > 0.8 && /^[1-9]/.test(document.querySelector('.hud-will .ledger div em').textContent)));
+  await phones[0].mouse.move(bx, by); await phones[0].mouse.down(); await phones[0].mouse.move(bx + 60, by, { steps: 4 });
+  const inRing = await waitFor(tv, () => { const G = AE.game, f = G.F[0]; return Math.hypot(G.lawyer.x - f.x, G.lawyer.z - f.z) < 1.1; }, null, 8000); await phones[0].mouse.move(bx, by); await phones[0].mouse.up();
+  ok('The stick walks the holder to the lawyer', inRing);
+  ok('The lawyer signs: a round won, and the ledger shows it', await waitFor(tv, () => AE.game.F[0].wins === 1 && document.querySelector('.hud-will .ledger div em').textContent === '1', null, 8000));
+  ok('A new round hides the will somewhere new, with no marks left', await waitFor(tv, s => { const G = AE.game; return G.round === 2 && G.phase === 'play' && G.will.spot >= 0 && G.will.spot !== s && G.spots.every(x => !x.done); }, w1.spot, 10000));
+  ok('Holding the will runs up the ledger', await tv$(() => AE.game.F[0].hold > 0.3 && parseFloat(document.querySelector('.hud-will .ledger div i b').style.transform.slice(7)) > 0));
+  // phone 1 finds it again, then waits in the middle of its room
+  await tv$(() => { const G = AE.game, it = G.spots[G.will.spot], f = G.F[0]; f.x = it.sx; f.z = it.sz; f.vx = f.vz = 0; });
+  ok('Round 2: found again', await waitFor(tv, () => AE.game.will.holder === AE.game.F[0], null, 8000));
+  await tv$(() => { const G = AE.game, f = G.F[0], r = G.rooms[G.spots.findIndex(x => x.done) >= 0 ? G.spots.find(x => x.done).room : 0]; f.x = r.x + 0.5; f.z = r.z; f.vx = f.vz = 0; });
   // phone 2 is put on a prop, then next to the holder, and swings
   await tv$(() => { const f = AE.game.F[1], p = AE.game.props.find(p => !p.by && p.away <= 0); f.x = p.x; f.z = p.z; });
   ok('Walking into a prop picks it up', await waitFor(tv, () => !!AE.game.F[1].prop));
@@ -207,11 +219,11 @@ try {
   await phones[1].locator('.bigb').dispatchEvent('pointerdown', { pointerId: 7, pointerType: 'touch', bubbles: true }); await phones[1].locator('.bigb').dispatchEvent('pointerup', { pointerId: 7, pointerType: 'touch', bubbles: true });
   ok('A prop to the head sits the holder down and the will flies', await waitFor(tv, () => AE.game.F[0].stun > 0 && AE.game.will.holder !== AE.game.F[0]));
   await tv.screenshot({ path: 'tests/out/tv-will.png' });
-  ok('THE WILL draws in under 200 draw calls', (await draws()) < 200, await draws());
+  ok('THE WILL draws in under 150 draw calls', (await draws()) < 150, await draws());
   ok('Time runs out and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 50000));
-  const w = await tv$(() => ({ holds: window.__holds, rows: AE.card.rows.map(r => [r.take, r.give, !!r.win]) })), top = Math.max(...w.holds), low = Math.min(...w.holds);
-  const lows = w.holds.filter(h => h === low).length;
-  ok('The longest hold hands out 2; the shortest drinks 2, or 1 each on a tie', w.rows.every((r, i) => (r[1] === 2) === (w.holds[i] === top) && r[2] === (w.holds[i] === top) && r[0] === (w.holds[i] === low ? (lows === 1 ? 2 : 1) : 0)), JSON.stringify(w.rows.map((r, i) => [w.holds[i].toFixed(1), r[0], r[1]])));
+  const w = await tv$(() => ({ holds: window.__holds, rows: AE.card.rows.map(r => [r.take, r.give, !!r.win]) })), sc = w.holds.map(([a, h]) => a * 1000 + h), top = Math.max(...sc), low = Math.min(...sc);
+  const lows = sc.filter(h => h === low).length;
+  ok('Most rounds won hands out 2; last place drinks 2, or 1 each on a tie', w.rows.every((r, i) => (r[1] === 2) === (sc[i] === top) && r[2] === (sc[i] === top) && r[0] === (sc[i] === low ? (lows === 1 ? 2 : 1) : 0)), JSON.stringify(w.rows.map((r, i) => [w.holds[i][0], w.holds[i][1].toFixed(1), r[0], r[1]])));
   ok('The picture is back in colour for the drinks card', (await tv$(() => document.getElementById('cv').style.filter)) === '');
   await waitFor(tv, () => AE.card.phase === 'tally', null, 12000); // nobody hands the sips out: time runs out and they land at random
   ok('Sips nobody handed out land on friends at random', await tv$(() => AE.card.rows.reduce((a, r) => a + r.got, 0) === AE.card.rows.reduce((a, r) => a + r.give, 0) && AE.card.rows.every(r => r.left === 0)));
