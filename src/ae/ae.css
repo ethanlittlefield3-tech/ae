@@ -1469,10 +1469,10 @@ body:has(.hud-surgeon) #ae-kb { top: 12vh; bottom: auto; right: 2vw; left: auto;
 .hud-wedding .clock.late { border-color: #FF3050; } .hud-wedding .clock.late b { color: #FF3050; animation: blink .6s steps(1) infinite; }
 .hud-wedding .haul.done { border-color: #FFD23A; } .hud-wedding .haul.done b { color: #FFD23A; }
 .hud-wedding .mom { position: absolute; right: 1.8vw; top: 13vh; display: flex; flex-direction: column; align-items: flex-end; gap: .2em; }
-.hud-wedding .mom span { font: 700 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .2em; color: #FF8FB8; text-shadow: 0 0 6px #000; }
+.hud-wedding .mom span { font: 700 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .2em; color: var(--wc, #FF8FB8); margin-top: .3em; text-shadow: 0 0 6px #000; }
 .hud-wedding .mom b { font: 800 clamp(13px, 1.4vw, 24px)/1 var(--font); letter-spacing: .08em; color: #FFF7EE; background: #E85A8A; border-radius: 6px; padding: .25em .5em; box-shadow: 3px 3px 0 #0008; }
-.hud-wedding .mom.hot b { background: #FF3050; animation: pin .3s ease-out both; --tilt: 2deg; }
-.hud-wedding .roster { position: absolute; right: 1.8vw; top: 22vh; display: flex; flex-direction: column; gap: .5vh; background: #1A0C12CC; border-radius: 10px; padding: .8vh .8vw; }
+.hud-wedding .mom b.hot { background: #FF3050; animation: pin .3s ease-out both; --tilt: 2deg; }
+.hud-wedding .roster { position: absolute; right: 1.8vw; top: 32vh; display: flex; flex-direction: column; gap: .5vh; background: #1A0C12CC; border-radius: 10px; padding: .8vh .8vw; }
 .hud-wedding .roster span { display: grid; grid-template-columns: 5.5em 4em 1.6em; align-items: center; gap: .6em; font: 800 clamp(10px, 1.05vw, 17px)/1 var(--font); letter-spacing: .08em; }
 .hud-wedding .roster em { font-style: normal; color: var(--pc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hud-wedding .roster u { display: block; height: .55em; border-radius: 99px; background: #3A2430; overflow: hidden; } .hud-wedding .roster u i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #FFD23A, #FF3050); }
