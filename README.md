@@ -25,7 +25,7 @@ TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; di
 | DYNAMITE FISHING | side cutaway of the lake, postcard HUD | one HOLD button: hold to light, let go to throw | heaviest catch hands out 2, lightest drinks 2, a blast in your hand is a sip |
 | BLACK FRIDAY | tabletop view of a whole superstore, price-tag HUD; a horde of up to 300 shoppers (3 instanced meshes, flow field) | two sticks: walk, aim; the weapon fires by itself; crates give power-ups; stand next to a downed friend to revive | every down is a sip; top stopper hands out 1, or 3 when the crew lasts to closing or beats its best time |
 | THE FLOOR IS QUESO | dollhouse cutaway of the house, rising cheese, measuring-stick HUD | stick + JUMP; stairs and doors fit one; run into people to shove; in the cheese you are a bubble that POPs | the cheese costs a sip; last one dry each climb hands out 2 |
-| FIELD SOBRIETY | first person on the officer's bodycam | stick only: lean against the lean; EXCUSE button does nothing | a sip per failed test; pass all three and hand out 2 |
+| FIELD SOBRIETY | a traffic stop on the bodycam of the player who is the cop (a new cop each stop) | cop: pick the tests, stick aims the flashlight, HEY! startles; suspects: stick and the test's button (LEG UP, TOUCH, BLOW), EXCUSE does nothing | a sip per failed test; the cop hands out 1 per booking, books nobody and drinks 1 |
 
 ## Layout
 
@@ -64,7 +64,7 @@ npm test        # logic tests, build, then a whole night: TV + 7 phones on a loc
 
 ## Test switches (add to the address)
 
-`?nosplash=1` · `?net=local` · `?test=1` light mode · `?mute=1` · `?bots=N` · `?kb` keyboard seat · `?game=bluelights|will|redone|alley|bear|fishing|blackfriday|queso|sobriety&autostart=N` straight into a game · `?drinks=off` · `?seed=N` · `?code=XXXXX` room code · BLUE LIGHTS `?runs=N` · THE WILL `?round=S` · CUT THE RED ONE `?bombs=N&fuse=S` · CRACK HEAD ALLEY `?wins=N&sprints=N&len=N&time=S` · BEAR CAMP `?rounds=N&round=S` · DYNAMITE FISHING `?casts=N` · BLACK FRIDAY `?close=S&horde=X&cap=N` · QUESO `?climbs=N&rise=X` · FIELD SOBRIETY `?wobble=X`
+`?nosplash=1` · `?net=local` · `?test=1` light mode · `?mute=1` · `?bots=N` · `?kb` keyboard seat · `?game=bluelights|will|redone|alley|bear|fishing|blackfriday|queso|sobriety&autostart=N` straight into a game · `?drinks=off` · `?seed=N` · `?code=XXXXX` room code · BLUE LIGHTS `?runs=N` · THE WILL `?round=S` · CUT THE RED ONE `?bombs=N&fuse=S` · CRACK HEAD ALLEY `?wins=N&sprints=N&len=N&time=S` · BEAR CAMP `?rounds=N&round=S` · DYNAMITE FISHING `?casts=N` · BLACK FRIDAY `?close=S&horde=X&cap=N` · QUESO `?climbs=N&rise=X` · FIELD SOBRIETY `?wobble=X&sobstops=N&sobtests=N`
 
 ## Rules
 

@@ -195,7 +195,7 @@ export const randomSpec = (color = 0) => ({ head: Math.floor(Math.random() * HEA
 export const cleanSpec = s => ({ head: ((s.head | 0) % HEADS.length + HEADS.length) % HEADS.length, arms: ((s.arms | 0) % ARMS.length + ARMS.length) % ARMS.length, legs: ((s.legs | 0) % LEGS.length + LEGS.length) % LEGS.length, color: ((s.color | 0) % COLORS.length + COLORS.length) % COLORS.length });
 
 /* ---------- one character on one skeleton ----------
-   Faces +Z. st.move picks the pose: stand run carry stomp dance cheer sulk drink tug sit swing air duck panic tumble.
+   Faces +Z. st.move picks the pose: stand run carry stomp dance cheer sulk drink tug sit swing air duck panic tumble oneleg.
    st.rate is the run speed of the legs; st.swingT (0..1) drives a swing; st.spin tumbles the body. */
 export function makeChar(spec, { shadows = true } = {}) {
   spec = cleanSpec(spec);
@@ -244,6 +244,8 @@ export function makeChar(spec, { shadows = true } = {}) {
       const s = Math.sin(T * 16); aZ = [2.6 + s * 0.4, 2.6 - s * 0.4]; hop = Math.abs(Math.sin(T * 9)) * 0.08; hZ = s * 0.12; lX = [s * 0.3, -s * 0.3];
     } else if (m === 'tumble') {
       aZ = [2.2, 2.2]; lX = [0.8, -0.6]; lZ = [0.4, 0.4];
+    } else if (m === 'oneleg') {       // one foot off the ground, arms out for balance
+      lX = [0, -1.05]; aZ = [1.35 + Math.sin(T * 3.1) * 0.15, 1.35 - Math.sin(T * 3.1) * 0.15]; hZ = Math.sin(T * 1.3) * 0.08; bob = Math.sin(T * 2.6) * 0.01;
     } else {
       bob = Math.sin(T * 2.2) * 0.012; aZ = [0.12 + Math.sin(T * 2.2) * 0.04, 0.12 + Math.sin(T * 2.2) * 0.04]; aX = [Math.sin(T * 1.1) * 0.08 * fl, -Math.sin(T * 1.1) * 0.08 * fl]; hZ = Math.sin(T * 0.9) * 0.06;
     }

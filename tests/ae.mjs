@@ -392,14 +392,22 @@ try {
   // ================= FIELD SOBRIETY =================
   await play('sobriety');
   ok('FIELD SOBRIETY starts on the bodycam with seven suspects', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'sobriety' && AE.game.F.length === 7 && !!document.querySelector('.hud-sobriety .rec'), null, 20000));
-  ok('Every phone gets a stick and EXCUSE', (await Promise.all(phones.map(p => waitFor(p, () => /EXCUSE/.test(document.querySelector('.bigb')?.textContent || ''))))).every(Boolean));
-  await tapB(phones[2]);
-  ok('EXCUSE puts words in their mouth on the TV', await waitFor(tv, () => document.querySelectorAll('.hud-sobriety .exc.on').length > 0, null, 6000));
-  ok('Nobody holding the stick falls over', await waitFor(tv, () => AE.state !== 'game' || AE.game.F.some(f => f.state === 'fail'), null, 30000));
-  await tv.screenshot({ path: 'tests/out/tv-sobriety.png' });
-  ok('FIELD SOBRIETY draws in under 200 draw calls', (await draws()) < 200, await draws());
-  ok('After three tests the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 120000));
-  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Every failed test is a sip', r.reduce((a, x) => a + x[0], 0) >= 7 && r.every(x => x[1] === (x[0] === 0 ? 2 : 0)), JSON.stringify(r)); }
+  ok('One player gets the badge and three tests to pick from', await waitFor(tv, () => AE.state === 'game' && AE.game.phase === 'choose' && !!AE.game.cop && AE.game.offered.length === 3 && AE.game.sus.length === 6, null, 20000));
+  { const ci = await tv$(() => AE.game.cop.i), pick = await tv$(() => AE.game.offered[1]), si = ci === 2 ? 3 : 2;
+    ok("The cop's phone lists the tests", await waitFor(phones[ci], k => !!document.querySelector(`.opts button[data-id="t:${k}"]`), pick, 8000));
+    await tapOpt(phones[ci], 't:' + pick).catch(() => { });
+    ok('The test the cop picked is the one on the TV', await waitFor(tv, k => AE.game.test === k, pick, 6000), await tv$(() => AE.game.test));
+    ok('Suspects get a stick and EXCUSE, the cop gets HEY!', await waitFor(phones[si], () => /EXCUSE/.test(document.getElementById('scr').textContent)) && await waitFor(phones[ci], () => /HEY!/.test(document.getElementById('scr').textContent)));
+    await tapB(phones[si], await tv$(() => AE.game.TESTS[AE.game.test].btn ? 1 : 0));
+    ok('EXCUSE puts words in their mouth on the TV', await waitFor(tv, () => document.querySelectorAll('.hud-sobriety .exc.on').length > 0, null, 6000));
+    await waitFor(tv, () => AE.game.phase === 'go', null, 8000); await tapB(phones[ci], 0);
+    ok("The cop's HEY! goes off on the TV", await waitFor(tv, () => AE.game.heys > 0 || AE.game.phase !== 'go', null, 5000) && await tv$(() => AE.game.heys > 0));
+    ok('Doing nothing fails the test', await waitFor(tv, () => AE.state !== 'game' || AE.game.F.some(f => f.fails > 0), null, 30000));
+    await tv.screenshot({ path: 'tests/out/tv-sobriety.png' });
+    ok('FIELD SOBRIETY draws in under 150 draw calls', (await draws()) < 150, await draws());
+    ok('The badge goes to somebody else at the next stop', await waitFor(tv, c => AE.state !== 'game' || (AE.game.stop === 1 && !!AE.game.cop && AE.game.cop.i !== c), ci, 90000)); }
+  ok('After the last stop the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 150000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Failed tests are sips and the cops hand out the bookings', r.reduce((a, x) => a + x[0], 0) >= 7 && r.some(x => x[1] > 0), JSON.stringify(r)); }
   ok('The bodycam filter is gone afterwards', (await tv$(() => document.getElementById('cv').style.filter)) === '');
   await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
 
