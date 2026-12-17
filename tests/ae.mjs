@@ -1112,7 +1112,8 @@ try {
   await tv$(() => { const G = AE.game; G.wake(); G.place(5, G.PORT.x, G.PORT.z); });
   ok('When he wakes up the syringe\'s phone says so', await waitFor(phones[5], () => /AWAKE/i.test(document.getElementById('pmsg').textContent), null, 6000));
   await holdOn(phones[5], 0, 62);
-  ok('Holding JAB on the IV puts him back to sleep', await waitFor(tv, () => !AE.game.awake, null, 6000));
+  // awake, he jostles the hands at random: keep the needle on the IV port while JAB is held (on the couch a friend steers back)
+  ok('Holding JAB on the IV puts him back to sleep', await waitFor(tv, () => { const G = AE.game; if (!G.awake) return true; G.place(5, G.PORT.x, G.PORT.z); return false; }, null, 6000));
   await letGo(phones[5], 62);
   await tv$(() => { const G = AE.game, h = G.heart(); G.flatline(); G.F.forEach((f, i) => i !== 4 && G.place(i, 2.8, -1.2 + (i % 3) * 0.2)); G.place(4, h.x, h.z); });
   for (let k = 0; k < 2; k++) { await holdOn(phones[4], 0, 63 + k); await waitFor(tv, () => AE.game.F[4].charge >= 0.95, null, 5000); await letGo(phones[4], 63 + k); await waitFor(tv, n => AE.game.shocks >= n, k + 1, 4000); }
@@ -1184,7 +1185,8 @@ try {
     { const x0 = await tv$(() => { AE.game.aim(0, 0); return AE.game.cur.x; }), za = await phones[OP].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await phones[OP].mouse.move(ax, ay); await phones[OP].mouse.down(); await phones[OP].mouse.move(ax - 60, ay, { steps: 4 });
       ok('The computer\'s stick flies the targeting eye', await waitFor(tv, x => AE.game.cur.x < x - 1, x0, 8000)); await phones[OP].mouse.up(); }
-    await tv$(() => AE.game.pick(0)); await tapB(phones[OP], 1, 80);
+    await tv$(() => AE.game.pick(0)); await phones[OP].waitForTimeout(300); // pick() sends the phone a fresh screen: let it land before tapping
+    { let nx = false; for (let t = 0; t < 3 && !nx; t++) { await tapB(phones[OP], 1, 80); nx = await waitFor(tv, () => AE.game.sel !== 0, null, 1500); } } // a tap on a screen being swapped can be lost: tap again only if nothing changed
     ok('NEXT swaps to the next power (and the phone says which)', await waitFor(tv, () => AE.game.sel === 1, null, 5000) && await waitFor(phones[OP], () => /CAR/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 5000));
     // the LASER, fired from the phone, on a runner standing still
     await park(); const h1 = R[1];
