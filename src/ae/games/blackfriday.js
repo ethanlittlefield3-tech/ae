@@ -31,6 +31,9 @@ const TYPES = [
   { k: 'manager', name: 'WANTS THE MANAGER', hp: 14, sp: 1.75, dps: 22, body: 0x7d5bbf, acc: 0xf2cf6a, s: 1.4, loot: 0 },
   { k: 'reseller', name: 'RESELLER', hp: 12, sp: 5.1, dps: 4, body: 0x2e3440, acc: 0x39ff6a, s: 1.05, loot: 1, heavy: true },
 ];
+// the boss: a giant shopper on a mobility scooter. She drives for the TVs, rams the staff and throws coupons.
+const BOSS = { k: 'boss', name: 'THE BIG SPENDER', hp: 1, sp: 2.3, dps: 0, body: 0x7d5bbf, acc: 0xf2cf6a, s: 2.4, loot: 0, heavy: true };
+const BOSS_R = 1.15, BOSS_SAY = ['PRICE MATCH!', 'I HAVE A COUPON!', 'IS THIS ON SALE?', 'OUT OF MY WAY!', 'I WAS HERE FIRST!'];
 const SKINS = [0xf1c7a5, 0xd9a47c, 0xb07650, 0x7a4b31, 0xffdcc0, 0x5a3a26].map(c => new THREE.Color(c));
 const WEAPONS = [
   { k: 'gun', name: 'PRICE-TAG GUN', cd: 0.13, range: 10.5 },
@@ -80,8 +83,8 @@ export default {
   wins: 'Most shoppers stopped wins. Last until closing for a bonus.',
 
   create(ctx) {
-    const { players, hud } = ctx, n = players.length, CLOSE = Math.max(10, ctx.opt('close', 240)), L = ctx.quality.L(), rich = !ctx.test;
-    let CAP = Math.max(20, ctx.opt('cap', 300)); const HORDE = ctx.opt('horde', 1), STOCK = Math.max(1, ctx.opt('stock', 24)), HOUR = CLOSE / 4, LOOT = Math.min(1, 0.3 + n * 0.1); // fewer thieves for a small crew
+    const { players, hud } = ctx, n = players.length, L0 = Math.max(10, ctx.opt('close', 240)), L = ctx.quality.L(), rich = !ctx.test;
+    let CAP = Math.max(20, ctx.opt('cap', 300)), CLOSE = L0; const HORDE = ctx.opt('horde', 1), STOCK = Math.max(1, ctx.opt('stock', 24)), HOUR = L0 / 4, BOSS_AT = ctx.opt('bfboss', L0 * 0.68), LOOT = Math.min(1, 0.3 + n * 0.1); // fewer thieves for a small crew
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0d14); scene.fog = new THREE.Fog(0x0b0d14, 40, 70);
     const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 90); camera.position.set(0, 27.5, 15.2); camera.lookAt(0, 0, 0.2);
     scene.add(new THREE.HemisphereLight(0xf4f8ff, 0x4a4438, 1.35));
@@ -216,17 +219,18 @@ export default {
       return s;
     }
     function kill(s, by) {
-      if (s.fall) return; s.fall = 0.001; s.hp = 0;
+      if (s.fall) return; if (s.boss) { bossDown(s, by); return; } s.fall = 0.001; s.hp = 0;
       if (s.tv) { s.tv = false; stock++; saved++; showStock(); el.stock.classList.remove('hit'); void el.stock.offsetWidth; el.stock.classList.add('save'); if (titleT < 0.6) title('TV SAVED', by ? `${by.seat.name} put it back on the pallet` : 'back on the pallet', 1.1); ctx.tone({ type: 'triangle', f0: 520, f1: 1040, dur: 0.14, vol: 0.06 }); }
       if (by) { by.ko++; if (s.t.k === 'manager') { by.ko += 2; title(`${by.seat.name} handled the manager request`, 'store credit issued'); } }
       if (Math.random() < 0.35) ctx.tone({ type: 'square', f0: 900, f1: 1300, dur: 0.05, vol: 0.035 });
     }
-    function hurt(s, dmg, by, kx = 0, kz = 0) { if (!s.on || s.fall) return; s.hp -= dmg * (by && by.boost > 0 && by.w.k === 'blower' ? 2 : 1); const k = s.t.heavy ? 0.2 : 1; s.kx += kx * k; s.kz += kz * k; if (s.hp <= 0) kill(s, by); }
+    function hurt(s, dmg, by, kx = 0, kz = 0) { if (!s.on || s.fall) return; const dd = dmg * (by && by.boost > 0 && by.w.k === 'blower' ? 2 : 1); s.hp -= dd; if (s.boss) { if (by) by.bd += dd; s.hitT = 0.12; return void (s.hp <= 0 && kill(s, by)); } const k = s.t.heavy ? 0.2 : 1; s.kx += kx * k; s.kz += kz * k; if (s.hp <= 0) kill(s, by); }
 
     // spatial hash for the horde
     const HEAD = new Int32Array(GW * GH), NEXT = new Int32Array(MAXS);
-    function hash() { HEAD.fill(-1); for (const s of S) if (s.on && !s.fall) { const k = cz(s.z) * GW + cx(s.x); NEXT[s.i] = HEAD[k]; HEAD[k] = s.i; } }
-    function near(x, z, r, fn) { const i0 = cx(x - r), i1 = cx(x + r), j0 = cz(z - r), j1 = cz(z + r); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let q = HEAD[j * GW + i]; q >= 0; q = NEXT[q]) fn(S[q]); }
+    let boss = null, bossCalled = false, bossOut = 0; // bossOut: 1 = beaten, -1 = got away
+    function hash() { HEAD.fill(-1); for (const s of S) if (s.on && !s.fall && !s.boss) { const k = cz(s.z) * GW + cx(s.x); NEXT[s.i] = HEAD[k]; HEAD[k] = s.i; } }
+    function near(x, z, r, fn) { const i0 = cx(x - r), i1 = cx(x + r), j0 = cz(z - r), j1 = cz(z + r); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let q = HEAD[j * GW + i]; q >= 0; q = NEXT[q]) fn(S[q]); if (boss && boss.on && !boss.fall && Math.abs(boss.x - x) < r + BOSS_R && Math.abs(boss.z - z) < r + BOSS_R) fn(boss); } // she is too big for one cell: every search checks her on its own
 
     // ----- effects: blast rings, livestream rings -----
     const fxM = instM(keep(new THREE.RingGeometry(0.72, 1, 32).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), 16, { color: true });
@@ -251,7 +255,7 @@ export default {
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.55 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
       const help = ctx.nameTag('HELP!', '#FF3B30', { scale: 1.4 }); help.position.y = ch.height + 1.0; help.visible = false; ch.root.add(help);
       const [x, z] = STAFF_SPOTS[i % STAFF_SPOTS.length];
-      return { seat, ch, w, prop, tag, help, x, z, vx: 0, vz: 0, face: PI, hp: 100, hurtT: 9, down: false, rev: 0, downs: 0, ko: 0, rank: 0, cd: Math.random() * 0.3, boost: 0, jack: 0, inv: 0, sw: 0, aimT: 0, bt: Math.random(), task: null, beamT: 0 };
+      return { seat, ch, w, prop, tag, help, x, z, vx: 0, vz: 0, face: PI, hp: 100, hurtT: 9, down: false, rev: 0, downs: 0, ko: 0, bd: 0, rank: 0, cd: Math.random() * 0.3, boost: 0, jack: 0, inv: 0, sw: 0, aimT: 0, bt: Math.random(), task: null, beamT: 0 };
     });
     // the leaf blowers' gust, the scanners' beam and the pallet jacks
     const gustG = keep(new THREE.ConeGeometry(1.3, 5, 14, 1, true).rotateX(-PI / 2).translate(0, 0.8, 2.6)), gustMat = keep(new THREE.MeshBasicMaterial({ color: 0xe9f6ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
@@ -308,12 +312,126 @@ export default {
       ctx.status(f.seat, { msg: c.p.name });
     }
 
+    // ----- THE BIG SPENDER: late in the night a giant shopper rolls in on a mobility scooter. She drives for the TVs, loads
+    // three into her basket and heads for the doors; every few seconds she honks and rams, throws coupons, or calls her
+    // friends. Ram her into a shelf and she's dizzy. Beat her and the whole crew gets back up. -----
+    const bossRoot = new THREE.Group(); bossRoot.visible = false; scene.add(bossRoot);
+    bossRoot.add(bake(Gp(
+      P(G_.box(1.5, 0.32, 2.5), 0xd8352a, [0, 0.42, 0]), P(G_.box(1.3, 0.08, 1.4), 0x2b2b33, [0, 0.62, 0.35]),
+      P(G_.box(1.15, 0.5, 0.95), 0x2b2b33, [0, 0.9, -0.55]), P(G_.box(1.15, 1.0, 0.22), 0x2b2b33, [0, 1.45, -1.05]),
+      P(G_.cyl(0.07, 0.07, 1.25, 8), 0x9aa0a8, [0, 1.15, 1.0], { r: [0.35, 0, 0] }), P(G_.box(1.0, 0.08, 0.08), 0x15151a, [0, 1.74, 1.2]),
+      P(G_.box(1.25, 0.6, 0.75), 0xb9bec7, [0, 0.98, 1.6]), P(G_.box(1.1, 0.5, 0.62), 0x6b7280, [0, 1.02, 1.6]),
+      ...[-0.72, 0.72].flatMap(x => [-0.85, 0.85].map(z => P(G_.cyl(0.27, 0.27, 0.2, 12), 0x15151a, [x, 0.27, z], { r: [0, 0, PI / 2] }))),
+      P(G_.sph(0.14), 0xffd23a, [0, 0.62, 1.27]), P(G_.cyl(0.025, 0.025, 2.4, 6), 0x9aa0a8, [-0.62, 2.1, -1.18]),
+      P(G_.cyl(0.9, 1.1, 1.5, 14), 0x7d5bbf, [0, 1.85, -0.45]), P(G_.sph(0.78), 0x7d5bbf, [0, 2.55, -0.45], { s: [1, 0.72, 0.95] }),
+      P(G_.sph(0.58), 0xf1c7a5, [0, 3.28, -0.35]), P(G_.box(0.82, 0.17, 0.12), 0x15151a, [0, 3.34, 0.17]), P(G_.box(0.3, 0.06, 0.06), 0xd8352a, [0, 3.04, 0.2]),
+      ...[-0.32, 0, 0.32].map(x => P(G_.cyl(0.11, 0.11, 0.32, 8), 0xff6fb5, [x, 3.78, -0.42], { r: [0, 0, PI / 2] })),
+      P(G_.cyl(0.19, 0.16, 1.15, 8), 0x7d5bbf, [-0.6, 2.05, 0.45], { r: [1.05, 0, 0.18] }), P(G_.cyl(0.19, 0.16, 1.15, 8), 0x7d5bbf, [0.6, 2.05, 0.45], { r: [1.05, 0, -0.18] }),
+      P(G_.box(0.45, 0.38, 0.3), 0xf2cf6a, [0.95, 1.55, -0.1])), [], { shadows: L.sh }));
+    { const fl = new THREE.Mesh(keep(new THREE.PlaneGeometry(1.5, 0.56)), keep(new THREE.MeshBasicMaterial({ map: keep(canvasTex(256, 96, x => { x.fillStyle = '#FF6A2B'; x.fillRect(0, 0, 256, 96); x.font = '800 40px Oxanium, system-ui, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText('PRICE MATCH!', 128, 62, 240); })), side: THREE.DoubleSide })));
+      fl.position.set(0.15, 3.05, -1.18); bossRoot.add(fl); bossRoot.userData.flag = fl; }
+    const bossTVs = [0, 1, 2].map(i => { const m = new THREE.Mesh(tvG, tvMat); m.scale.setScalar(0.72); m.position.set((i - 1) * 0.36, 1.45 + (i % 2) * 0.12, 1.6); m.rotation.y = (i - 1) * 0.4; m.visible = false; bossRoot.add(m); return m; });
+    const dizzy = ctx.nameTag('DIZZY!', '#FFD23A', { scale: 2.3 }); dizzy.position.y = 4.5; dizzy.visible = false; bossRoot.add(dizzy);
+    const yell = ctx.nameTag('', '#FFFFFF', { scale: 2.6 }); yell.position.y = 4.6; yell.visible = false; bossRoot.add(yell); let yellTxt = '';
+    const sayIt = (txt, secs = 1.4) => { if (txt !== yellTxt) { yellTxt = txt; const c = yell.material.map.image, x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.font = '800 38px Oxanium, system-ui, sans-serif'; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 9; x.strokeStyle = '#0E1512'; x.strokeText(txt, 128, 45, 240); x.fillStyle = '#FFD23A'; x.fillText(txt, 128, 45, 240); yell.material.map.needsUpdate = true; } yell.visible = true; boss.sayT = secs; };
+    const lane = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5)), keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.4, depthWrite: false })));
+    lane.position.y = 0.05; lane.visible = false; scene.add(lane);
+    const CP = [], cpM = instM(keep(new THREE.BoxGeometry(0.42, 0.05, 0.26)), keep(new THREE.MeshBasicMaterial({ color: 0x9be37a })), 24);
+    function callBoss() {
+      if (bossCalled || phase !== 'play') return boss; const s = spawn(BOSS, 1, 'staff'); if (!s) return null; bossCalled = true; boss = s;
+      const hp = Math.round((120 + 110 * n) * ctx.opt('bfbosshp', 1)); // the whole crew's weapons fire at her: she has to last about half a minute
+      Object.assign(s, { boss: true, hp, max: hp, x: 0, z: -13.4, face: 0, mode: 'enter', mt: 0, tvs: 0, act: 4.5, next: 0, stun: 0, dx: 0, dz: 1, sayT: 0, hitT: 0, rode: 0 });
+      bossRoot.visible = true; el.boss.classList.add('on'); el.bossBar.style.transform = 'scaleX(1)';
+      title('BOSS WAVE: THE BIG SPENDER', 'she wants every TV on that pallet', 2.6); ctx.sfx('ding', 0.8, 0.5); ctx.tone({ type: 'square', f0: 330, f1: 300, dur: 0.6, vol: 0.08 });
+      for (let i = 0; i < (10 + n * 3) * HORDE; i++) spawn(TYPES[i % 4 === 0 ? 1 : 0]); // her entourage
+      return s;
+    }
+    function bossDown(s, by) {
+      s.fall = 0.001; s.hp = 0; bossOut = 1; lane.visible = false; dizzy.visible = false; yell.visible = false; CP.length = 0;
+      if (s.tvs) { stock += s.tvs; saved += s.tvs; s.tvs = 0; showStock(); }
+      if (by) by.ko += 10; ring(s.x, s.z, 3.2, 0xff6a2b); ring(s.x, s.z, 2.2, 0xffd23a); ctx.noise && ctx.noise({ dur: 0.5, vol: 0.12, f: 400 }); snd('bf-boom', 0.8);
+      for (const f of F) { f.hp = 100; if (f.down) { f.down = false; f.rev = 0; f.help.visible = false; f.inv = 2; } ctx.vibrate(f.seat, 200); }
+      title('THE BIG SPENDER IS DOWN', 'store credit: the whole crew is back on its feet', 2.6); spawnCrate(null, s.x + 1.6, s.z); spawnCrate(null, s.x - 1.6, s.z);
+      setTimeout(() => el.boss.classList.remove('on'), 2200);
+    }
+    const bossMode = (s, m) => { s.mode = m; s.mt = 0; };
+    function bossStep(s, dt) {
+      s.kx = s.kz = 0; s.hitT -= dt; if ((s.sayT -= dt) <= 0) yell.visible = false;
+      if (s.fall) { // over she goes, scooter and all
+        s.fall += dt; const k = Math.min(1, s.fall / 0.5); bossRoot.position.set(s.x, -Math.max(0, s.fall - 2.2) * 1.4, s.z); bossRoot.rotation.set(0, s.face, k * 1.5, 'YXZ');
+        if (s.fall > 3.3) { s.on = false; free.push(s.i); live--; bossRoot.visible = false; } return;
+      }
+      const play = phase === 'play'; s.mt += dt; let tx = 0, tz = 0, sp = 0; const hurtMul = s.hp < s.max * 0.5 ? 1.3 : 1;
+      dizzy.visible = s.stun > 0; lane.visible = s.mode === 'honk';
+      if (!play) { }
+      else if (s.stun > 0) { s.stun -= dt; }
+      else if (s.mode === 'enter') { tx = -s.x; tz = 1; sp = 3.2; const mid = SH[1]; if (mid.t > 0 && s.z > -12.4) { shutter(mid, false); title('SHE RAMMED THE SHUTTER', 'it rolls back up'); } if (s.z > -8.2) bossMode(s, 'roam'); }
+      else if (s.mode === 'honk') { // the warning: horn, and a red lane on the floor where she will go
+        lane.position.set(s.x, 0.05, s.z); lane.rotation.y = Math.atan2(s.dx, s.dz); lane.scale.set(BOSS_R * 2, 1, 11); lane.material.opacity = 0.3 + 0.3 * Math.abs(Math.sin(s.mt * 14));
+        if (s.mt >= 1.0) { bossMode(s, 'charge'); snd('bf-boom', 0.3); }
+      } else if (s.mode === 'charge') {
+        s.x += s.dx * 10.5 * dt; s.z += s.dz * 10.5 * dt; s.face = Math.atan2(s.dx, s.dz);
+        for (const f of F) { if (f.down || f.inv > 0) continue; const ex = f.x - s.x, ez = f.z - s.z, d = Math.hypot(ex, ez); if (d < BOSS_R + RAD) { f.hp -= 32 * hurtMul; f.hurtT = 0; f.inv = 0.9; const side = Math.sign(ex * s.dz - ez * s.dx) || 1; f.x += s.dz * side * 1.4; f.z -= s.dx * side * 1.4; ctx.vibrate(f.seat, 220); if (titleT < 0.4) title(`${f.seat.name} got run over`, 'by a mobility scooter', 1.2); } }
+        near(s.x, s.z, BOSS_R + 0.5, o => { if (o !== s && !o.fall && !o.hold && Math.hypot(o.x - s.x, o.z - s.z) < BOSS_R + 0.3) kill(o, null); });
+        const hit = solids.some(b => Math.abs(s.x - b.x) < b.hx + BOSS_R * 0.8 && Math.abs(s.z - b.z) < b.hz + BOSS_R * 0.8) || Math.abs(s.x) > HX - 1 || s.z > HZ - 1 || s.z < -10.2;
+        if (hit) { s.x -= s.dx * 0.5; s.z -= s.dz * 0.5; s.stun = 2.4; bossMode(s, 'roam'); ring(s.x + s.dx * 1.2, s.z + s.dz * 1.2, 1.6, 0xffffff); ctx.noise && ctx.noise({ dur: 0.25, vol: 0.1, f: 300 }); title('CRASH!', 'she is dizzy: hit her now', 1.3); }
+        else if (s.mt > 1.3) bossMode(s, 'roam');
+      } else if (s.mode === 'coupons') {
+        if (s.mt >= 0.6 && !s.threw) { s.threw = true; for (let i = 0; i < 14 && CP.length < 24; i++) { const a = i / 14 * PI * 2 + s.mt; CP.push({ x: s.x, z: s.z, vx: Math.sin(a) * 7, vz: Math.cos(a) * 7, a, life: 1.7 }); } ctx.tone({ type: 'square', f0: 900, f1: 500, dur: 0.2, vol: 0.06 }); }
+        if (s.mt >= 1.0) { s.threw = false; bossMode(s, 'roam'); }
+      } else { // roam, load, leave
+        if (s.mode === 'roam') {
+          if (stock > 0 && s.tvs < 3) { if (Math.abs(s.x - PAL.x) < PAL.hx + 1.6 && Math.abs(s.z - PAL.z) < PAL.hz + 1.6) bossMode(s, 'load'); else { const h = stepTo(distTV, s); if (h) { tx = h[0]; tz = h[1]; } else { tx = PAL.x - s.x; tz = PAL.z - s.z; } } }
+          else if (s.tvs > 0) bossMode(s, 'leave');
+          else { const h = stepTo(dist, s); if (h) { tx = h[0]; tz = h[1]; } }
+          sp = BOSS.sp * hurtMul;
+        } else if (s.mode === 'load') {
+          if (s.mt >= 1.4) { s.mt = 0; if (stock > 0 && s.tvs < 3) { stock--; s.tvs++; grabbed++; showStock(); el.stock.classList.remove('save'); void el.stock.offsetWidth; el.stock.classList.add('hit'); sayIt(s.tvs === 1 ? 'MINE!' : s.tvs === 2 ? 'AND THIS ONE!' : 'I NEED A BIGGER CART'); } if (s.tvs >= 3 || stock <= 0) bossMode(s, s.tvs ? 'leave' : 'roam'); }
+        } else if (s.mode === 'leave') {
+          const h = stepTo(distEX, s); if (h) { tx = h[0]; tz = h[1]; } else { tx = nearDoor(s.x) - s.x; tz = -1; } sp = BOSS.sp * 0.9 * hurtMul;
+          if (s.z < OUT_Z) { // out the doors with her TVs
+            stolen += s.tvs; el.stolen.textContent = `${stolen} WALKED OUT`; bossOut = -1; title('THE BIG SPENDER GOT AWAY', `with ${s.tvs} TV${s.tvs === 1 ? '' : 's'} in her basket`, 2.4);
+            s.tvs = 0; s.on = false; free.push(s.i); live--; bossRoot.visible = false; lane.visible = false; el.boss.classList.remove('on'); return;
+          }
+        }
+        // her moves, every few seconds
+        if ((s.act -= dt) <= 0 && s.mode !== 'enter') {
+          s.act = (s.hp < s.max * 0.5 ? 3.8 : 5.4) + Math.random() * 2; const k = s.next++ % 3; let tgt = null, td = 10;
+          for (const f of F) if (!f.down) { const d = Math.hypot(f.x - s.x, f.z - s.z); if (d < td) { td = d; tgt = f; } }
+          if (k === 0 && tgt) { const ex = tgt.x - s.x, ez = tgt.z - s.z, m = Math.hypot(ex, ez) || 1; s.dx = ex / m; s.dz = ez / m; bossMode(s, 'honk'); sayIt('BEEP BEEP!', 1.1); ctx.tone({ type: 'square', f0: 420, f1: 420, dur: 0.35, vol: 0.09 }); setTimeout(() => ctx.tone({ type: 'square', f0: 420, f1: 420, dur: 0.35, vol: 0.09 }), 420); }
+          else if (k === 1) { bossMode(s, 'coupons'); sayIt('I HAVE COUPONS!'); }
+          else { sayIt(BOSS_SAY[(Math.random() * BOSS_SAY.length) | 0]); for (let i = 0; i < 5 + n; i++) { const o = spawn(TYPES[0]); if (o) { const a = i / (5 + n) * PI * 2; o.x = s.x + Math.sin(a) * 2; o.z = Math.max(-10, s.z + Math.cos(a) * 2); } } }
+        }
+      }
+      if (sp > 0) { const m = Math.hypot(tx, tz) || 1; s.vx += (tx / m * sp - s.vx) * Math.min(1, dt * 4); s.vz += (tz / m * sp - s.vz) * Math.min(1, dt * 4); } else { s.vx *= 0.8; s.vz *= 0.8; }
+      if (s.mode !== 'charge') { s.x += s.vx * dt; s.z += s.vz * dt; if (Math.hypot(s.vx, s.vz) > 0.3) { let d = Math.atan2(s.vx, s.vz) - s.face; d = Math.atan2(Math.sin(d), Math.cos(d)); s.face += d * Math.min(1, dt * 5); } }
+      if (s.mode === 'honk') { let d = Math.atan2(s.dx, s.dz) - s.face; d = Math.atan2(Math.sin(d), Math.cos(d)); s.face += d * Math.min(1, dt * 10); }
+      const r = BOSS_R * 0.8; for (const b of solids) { const dx = s.x - b.x, dz = s.z - b.z, ox = b.hx + r - Math.abs(dx), oz = b.hz + r - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) s.x += Math.sign(dx || 1) * ox; else s.z += Math.sign(dz || 1) * oz; } }
+      s.x = Math.max(-HX + r, Math.min(HX - r, s.x)); s.z = Math.max(ZMIN + 0.3, Math.min(HZ - r, s.z));
+      // she takes up room: the crew and the shoppers get pushed aside, and standing against her hurts
+      if (play) {
+        for (const f of F) { const ex = f.x - s.x, ez = f.z - s.z, d = Math.hypot(ex, ez); if (d < BOSS_R + RAD && d > 1e-3) { const k = (BOSS_R + RAD - d) / d; f.x += ex * k; f.z += ez * k; if (!f.down && f.inv <= 0) { f.hp -= 10 * dt; f.hurtT = 0; } } }
+        near(s.x, s.z, BOSS_R + 0.6, o => { if (o === s || o.fall) return; const ex = o.x - s.x, ez = o.z - s.z, d = Math.hypot(ex, ez); if (d < BOSS_R + 0.3 && d > 1e-3) { const k = (BOSS_R + 0.3 - d) / d; o.x += ex * k; o.z += ez * k; } });
+      }
+      const wob = s.hitT > 0 ? 1.04 : 1; bossRoot.position.set(s.x, Math.abs(Math.sin(T * 9)) * 0.04 * (Math.hypot(s.vx, s.vz) > 0.4 ? 1 : 0), s.z); bossRoot.rotation.set(0, s.face, s.stun > 0 ? Math.sin(T * 9) * 0.08 : 0, 'YXZ'); bossRoot.scale.setScalar(wob);
+      bossRoot.userData.flag.rotation.y = Math.sin(T * 6) * 0.25; bossTVs.forEach((m, i) => { m.visible = i < s.tvs; });
+      el.bossBar.style.transform = `scaleX(${Math.max(0, s.hp / s.max).toFixed(3)})`; const tv = s.tvs ? `${s.tvs} TV${s.tvs === 1 ? '' : 'S'} IN HER BASKET` : s.stun > 0 ? 'DIZZY: HIT HER NOW' : s.mode === 'honk' ? 'GET OUT OF THE RED LANE' : 'ON A MOBILITY SCOOTER'; if (el.bossTv.textContent !== tv) el.bossTv.textContent = tv;
+    }
+    function couponsStep(dt) { // her coupons fly out in a ring and sting
+      let k = 0;
+      for (let i = CP.length - 1; i >= 0; i--) { const c = CP[i]; c.life -= dt; c.x += c.vx * dt; c.z += c.vz * dt; let gone = c.life <= 0 || tallAt(c.x, c.z);
+        if (!gone && phase === 'play') for (const f of F) if (!f.down && f.inv <= 0 && Math.hypot(f.x - c.x, f.z - c.z) < 0.6) { f.hp -= 12; f.hurtT = 0; ctx.vibrate(f.seat, 60); gone = true; break; }
+        if (gone) { CP.splice(i, 1); continue; }
+        dum.position.set(c.x, 1.0, c.z); dum.rotation.set(0, c.a + T * 10, 0); dum.scale.setScalar(1); dum.updateMatrix(); cpM.setMatrixAt(k++, dum.matrix); }
+      flush(cpM, k);
+    }
+
     // ----- the HUD -----
     const stars = r => r ? `<s>${'★'.repeat(r)}</s>` : '';
     hud.insertAdjacentHTML('beforeend', `<div class="sign"><small>STORE CLOSES IN</small><b>${fmt(CLOSE)}</b><em>${HOURS[0].t} · ${HOURS[0].name}</em></div><div class="inside"><b>0</b><small>SHOPPERS INSIDE</small></div>
-      <div class="stock"><b>${STOCK}</b><small>DOORBUSTER TVs</small><i>NONE WALKED OUT</i></div><div class="best"></div><div class="pa">ATTENTION SHOPPERS: FREE TVs IN AISLE 9</div>
+      <div class="stock"><b>${STOCK}</b><small>DOORBUSTER TVs</small><i>NONE WALKED OUT</i></div><div class="best"></div><div class="pa">ATTENTION SHOPPERS: FREE TVs IN AISLE 9</div><div class="boss"><b>THE BIG SPENDER</b><i><u></u></i><em>ON A MOBILITY SCOOTER</em></div>
       <div class="crew">${F.map(f => `<div style="--pc:${ctx.color(f.seat)}"><span>${f.seat.name}</span><i><b></b></i><em>${f.w.name}</em><u>0</u></div>`).join('')}</div><div class="title"></div>`);
-    const el = { clock: hud.querySelector('.sign b'), sign: hud.querySelector('.sign'), hour: hud.querySelector('.sign em'), inside: hud.querySelector('.inside b'), stock: hud.querySelector('.stock'), stockN: hud.querySelector('.stock b'), stolen: hud.querySelector('.stock i'), best: hud.querySelector('.best'), pa: hud.querySelector('.pa'), rows: [...hud.querySelectorAll('.crew div')], title: hud.querySelector('.title') };
+    const el = { boss: hud.querySelector('.boss'), bossBar: hud.querySelector('.boss u'), bossTv: hud.querySelector('.boss em'), clock: hud.querySelector('.sign b'), sign: hud.querySelector('.sign'), hour: hud.querySelector('.sign em'), inside: hud.querySelector('.inside b'), stock: hud.querySelector('.stock'), stockN: hud.querySelector('.stock b'), stolen: hud.querySelector('.stock i'), best: hud.querySelector('.best'), pa: hud.querySelector('.pa'), rows: [...hud.querySelectorAll('.crew div')], title: hud.querySelector('.title') };
     let titleT = 0; function title(a, b = '', secs = 1.8) { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
     let best = 0; try { best = +localStorage.getItem('ae-bf-best') || 0; } catch (e) { }
     el.best.textContent = best ? `CREW BEST ${fmt(best)}` : 'NO CREW BEST YET';
@@ -323,6 +441,7 @@ export default {
       scene, camera, done: false, results: [], headline: '', F, S, crates, puddles, spawnCrate, TYPES, shutters: SH,
       spawn: (k, door, goal) => spawn(TYPES.find(t => t.k === k) || TYPES[0], door, goal), kill: s => kill(s, null), blocked: (x, z) => !!solid[cz(z) * GW + cx(x)], field: (k, x, z) => ({ staff: dist, tv: distTV, out: distEX }[k])[cz(z) * GW + cx(x)],
       get phase() { return phase; }, get live() { return live; }, get T() { return T; }, get pa() { return paT; }, get cap() { return CAP; }, get hour() { return hour; },
+      callBoss: () => callBoss(), bossHit: d => { if (boss && boss.on && !boss.fall) hurt(boss, d, F[0]); }, more: s => { CLOSE += s; }, get boss() { return boss; }, get bossOut() { return bossOut; },
       get stock() { return stock; }, get stolen() { return stolen; }, get carried() { return carried; }, get grabbed() { return grabbed; }, get saved() { return saved; },
     };
     for (const f of F) { ctx.screen(f.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim (fires by itself)' }); ctx.status(f.seat, { msg: f.w.name }); }
@@ -344,18 +463,19 @@ export default {
       else if (crate) { tx = crate.x; tz = crate.z; }
       else { const [sx, sz] = melee ? [F.indexOf(f) % 2 ? 2.7 : -2.7, -2.7] : STAFF_SPOTS[F.indexOf(f) % STAFF_SPOTS.length]; tx = sx + Math.sin(T * 0.4 + f.bt * 7) * (melee ? 1.4 : 2.5); tz = sz + Math.cos(T * 0.5 + f.bt * 5) * 1.2; }
       let ax = tx - f.x, az = tz - f.z; const m = Math.hypot(ax, az); if (m > 0.3) { ax /= m; az /= m; } else ax = az = 0;
-      if (!park) { let rx = 0, rz = 0; near(f.x, f.z, 2.6, s => { const dx = f.x - s.x, dz = f.z - s.z, d = Math.hypot(dx, dz) || 1; if (d < 2.6 && !s.tv) { rx += dx / d / d; rz += dz / d / d; } }); ax += rx * 1.6; az += rz * 1.6; }
+      if (boss && boss.on && !boss.fall) { const dx = f.x - boss.x, dz = f.z - boss.z, d = Math.hypot(dx, dz) || 1, r = boss.mode === 'honk' || boss.mode === 'charge' ? 6 : 3.5; if (d < r) { const side = boss.mode === 'honk' ? Math.sign(dx * boss.dz - dz * boss.dx) || 1 : 0; ax += dx / d * 1.6 + boss.dz * side * 2; az += dz / d * 1.6 - boss.dx * side * 2; } }
+      if (!park) { let rx = 0, rz = 0; near(f.x, f.z, 2.6, s => { if (s.boss) return; const dx = f.x - s.x, dz = f.z - s.z, d = Math.hypot(dx, dz) || 1; if (d < 2.6 && !s.tv) { rx += dx / d / d; rz += dz / d / d; } }); ax += rx * 1.6; az += rz * 1.6; }
       const q = Math.hypot(ax, az); if (q > 1) { ax /= q; az /= q; } c.x = ax; c.y = -az; return c;
     }
     function target(f, ax, az, aimed) { // the closest shopper in range (TV thieves count as closer; in the aimed direction when the right stick is held)
-      let best = null; const rg = rangeOf(f); let bd = rg; near(f.x, f.z, rg, s => { if (s.z < -10.9 || s.hold) return; const dx = s.x - f.x, dz = s.z - f.z, d = Math.hypot(dx, dz); if (d >= rg) return; const dd = s.tv ? d * 0.7 : d; if (dd >= bd) return; if (aimed && (dx * ax + dz * az) / (d || 1) < 0.5) return; bd = dd; best = s; }); return best;
+      let best = null; const rg = rangeOf(f); let bd = rg; near(f.x, f.z, rg, s => { if (s.z < -10.9 || s.hold) return; const dx = s.x - f.x, dz = s.z - f.z, d = Math.max(0.01, Math.hypot(dx, dz) - (s.boss ? BOSS_R : 0)); if (d >= rg) return; const dd = s.tv ? d * 0.7 : d; if (dd >= bd) return; if (aimed && (dx * ax + dz * az) / (d || 1) < 0.5) return; bd = dd; best = s; }); return best;
     }
     function fire(f, fx, fz, tg) {
       const r = f.rank, k = f.w.k;
       if (k === 'gun') { const nS = 1 + r; for (let i = 0; i < nS; i++) { const o = (i - (nS - 1) / 2) * 0.13; shoot(f, 'tag', Math.sin(f.face + o), Math.cos(f.face + o)); } }
       else if (k === 'cannon') { shoot(f, 'shirt', fx, fz); ctx.tone({ type: 'sine', f0: 200, f1: 90, dur: 0.12, vol: 0.05 }); }
-      else if (k === 'mop') { f.sw = 0.001; const reach = rangeOf(f); near(f.x, f.z, reach + 0.2, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < reach && (ex * fx + ez * fz) / (d || 1) > -0.2) hurt(s, 3 + r, f, ex / (d || 1) * 6, ez / (d || 1) * 6); }); }
-      else if (k === 'blower') { const rg = rangeOf(f); near(f.x, f.z, rg + 0.2, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez); if (d < rg && (ex * fx + ez * fz) / (d || 1) > 0.86) hurt(s, 0.42 * (1 + r * 0.35), f, fx * 1.8, fz * 1.8); }); }
+      else if (k === 'mop') { f.sw = 0.001; const reach = rangeOf(f); near(f.x, f.z, reach + 0.2, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez) - (s.boss ? BOSS_R : 0); if (d < reach && (ex * fx + ez * fz) / (d || 1) > -0.2) hurt(s, 3 + r, f, ex / (d || 1) * 6, ez / (d || 1) * 6); }); }
+      else if (k === 'blower') { const rg = rangeOf(f); near(f.x, f.z, rg + 0.2, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez) - (s.boss ? BOSS_R : 0); if (d < rg && (ex * fx + ez * fz) / (d || 1) > 0.86) hurt(s, 0.42 * (1 + r * 0.35), f, fx * 1.8, fz * 1.8); }); }
       else if (k === 'scanner') { // a beam that goes through every shopper in a line
         const len = f.w.range, dmg = 2.2 + r; f.beamT = 0.09; f.beam.scale.z = len; f.beam.visible = true;
         near(f.x + fx * len / 2, f.z + fz * len / 2, len / 2 + 0.5, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, along = ex * fx + ez * fz; if (along < 0 || along > len) return; if (Math.abs(ex * fz - ez * fx) < 0.5 * s.t.s) hurt(s, dmg, f, fx * 2, fz * 2); });
@@ -391,6 +511,7 @@ export default {
         const TE = Math.min(T, 140) + Math.max(0, T - 140) * 0.55, ranks = F.reduce((a, f) => a + f.rank, 0), rate = (1.2 + TE * 0.055) * (0.55 + n * 0.22) * HORDE * (1 + ranks * 0.06); spawnAcc += dt * rate;
         const wC = hour === 1 ? 0.7 : 0.35, wS = hour === 2 ? 0.62 : 0.25, wM = hour === 3 ? Math.max(0.08, T > 50 ? 0.05 + T * 0.0004 : 0) * 2.2 : T > 50 ? 0.05 + T * 0.0004 : 0, wR = (hour === 1 ? 0.38 : hour > 1 ? 0.22 : T > 10 ? 0.1 : 0) * LOOT, wT = 0.4 + wC + wS + wM + wR;
         while (spawnAcc >= 1) { spawnAcc -= 1; let r = Math.random() * wT; const k = (r -= 0.4) < 0 ? 0 : (r -= wC) < 0 ? 1 : (r -= wS) < 0 ? 2 : (r -= wM) < 0 ? 3 : 4; spawn(TYPES[k]); }
+        if (!bossCalled && T >= BOSS_AT && BOSS_AT > 0) callBoss();
         if (T >= nextBust) { nextBust += 45; const door = (Math.random() * 3) | 0; for (let i = 0; i < (20 + n * 6) * HORDE; i++) spawn(TYPES[i % 7 === 0 ? 3 : i % 3 === 0 ? 4 : 1], door); title('DOORBUSTER DEAL', `at the ${DOOR_NAME[door]} doors`, 1.8); ctx.sfx('ding', 0.6, 0.7); }
         if ((crateT -= dt) <= 0) { crateT = 14 + Math.random() * 6; spawnCrate(); }
         if (T >= CLOSE) end(true);
@@ -441,7 +562,7 @@ export default {
           else st.move = f.jack > 0 ? 'drive' : Math.hypot(f.vx, f.vz) > 0.5 ? 'run' : 'stand';
           st.rate = 12;
           // the pallet jack rams whatever is in front
-          if (f.jack > 0) { const fx = Math.sin(f.face), fz = Math.cos(f.face); near(f.x + fx * 0.8, f.z + fz * 0.8, 1, s => { const ex = s.x - f.x, ez = s.z - f.z; if (Math.hypot(ex, ez) < 1.3) hurt(s, 6 * dt * 10, f, fx * 8, fz * 8); }); }
+          if (f.jack > 0) { const fx = Math.sin(f.face), fz = Math.cos(f.face); near(f.x + fx * 0.8, f.z + fz * 0.8, 1, s => { const ex = s.x - f.x, ez = s.z - f.z; if (Math.hypot(ex, ez) < 1.3 + (s.boss ? BOSS_R : 0)) hurt(s, 6 * dt * 10, f, fx * 8, fz * 8); }); }
           // crates
           for (const k of crates) if (Math.hypot(k.x - f.x, k.z - f.z) < 0.9) { crates.splice(crates.indexOf(k), 1); k.m.removeFromParent(); k.m.traverse(o => { if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); power(f, k); break; }
           // promotions
@@ -459,6 +580,7 @@ export default {
       let bi = 0, ci = 0, ri = 0, carriedNow = 0;
       for (const s of S) {
         if (!s.on) continue;
+        if (s.boss) { bossStep(s, dt); continue; }
         if (s.fall) { // knocked out: tip over, then sink away
           s.fall += dt; const k = Math.min(1, s.fall / 0.3);
           if (s.fall > 1.1) { s.on = false; free.push(s.i); live--; continue; }
@@ -566,6 +688,7 @@ export default {
         dum.position.set(c.x, Math.abs(Math.sin(T * 30 + k)) * 0.03, c.z); dum.rotation.set(0, c.a, 0); dum.scale.setScalar(1); dum.updateMatrix(); cartM.setMatrixAt(ki++, dum.matrix);
       }
       flush(cartM, ki);
+      couponsStep(dt);
       // blast rings fade out
       let fi = 0;
       for (let k = FX.length - 1; k >= 0; k--) { const e = FX[k]; e.t += dt / 0.4; if (e.t >= 1) { FX.splice(k, 1); continue; } accD.position.set(e.x, 0.06, e.z); accD.rotation.set(0, 0, 0); accD.scale.setScalar(e.r * (0.35 + 0.65 * e.t)); accD.updateMatrix(); fxM.setMatrixAt(fi, accD.matrix); fxM.setColorAt(fi++, col.copy(e.c).multiplyScalar(1 - e.t)); }
@@ -593,10 +716,11 @@ export default {
       if (phase === 'over') return; phase = 'over'; won = closed; why = how; pt = ctx.test ? 1.2 : 4; for (const f of F) { if (f.gust) f.gust.visible = false; if (f.beam) f.beam.visible = false; f.task = null; }
       const lasted = Math.min(T, CLOSE), newBest = closed ? lasted > best + 0.5 || !best : lasted > best + 0.5; if (newBest) try { localStorage.setItem('ae-bf-best', String(Math.round(lasted))); } catch (e) { }
       const top = Math.max(...F.map(f => f.ko)), tops = F.filter(f => f.ko === top && top > 0), big = closed || (newBest && best > 0), crewSip = Math.floor(stolen / 8);
+      const slayer = bossOut === 1 ? F.reduce((a, f) => f.bd > a.bd ? f : a, F[0]) : null; if (boss && boss.on && !boss.fall) { lane.visible = false; CP.length = 0; }
       if (closed) for (const s of S) if (s.on && !s.fall) { s.slip = 99; }
       ctx.sfx('ding', 0.7, closed ? 1.2 : 0.6);
       title(closed ? 'THE STORE IS CLOSED' : why === 'sold' ? 'SOLD OUT' : 'The store fell', closed ? `${stock} of ${STOCK} TVs still on the pallet` : why === 'sold' ? `every doorbuster TV walked out after ${fmt(lasted)}` : `you lasted ${fmt(lasted)}${newBest ? ', a new crew best' : ''}`, pt);
-      G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(3, f.downs) + crewSip, give: tops.includes(f) ? (big ? 3 : 1) : 0, win: tops.includes(f), note: `Stopped ${f.ko} · ${RANKS[f.rank].name.toLowerCase()} · down ${f.downs}x${crewSip ? ` · ${stolen} TVs gone` : ''}` }));
+      G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(3, f.downs) + crewSip + (bossOut === -1 ? 1 : 0), give: (tops.includes(f) ? (big ? 3 : 1) : 0) + (f === slayer ? 2 : 0), win: tops.includes(f), note: `Stopped ${f.ko} · ${RANKS[f.rank].name.toLowerCase()} · down ${f.downs}x${f === slayer ? ' · beat the boss' : ''}${crewSip ? ` · ${stolen} TVs gone` : ''}` }));
       G.headline = closed ? `The crew held the store until closing with ${stock} TVs left${tops.length ? `, ${tops.map(f => f.seat.name).join(' & ')} stopped the most` : ''}` : why === 'sold' ? `Sold out: every doorbuster TV walked out after ${fmt(lasted)}` : `The shoppers took the store after ${fmt(lasted)}${newBest ? ' (a new crew best)' : ''}`;
       for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: closed ? 'Store closed!' : why === 'sold' ? 'Sold out' : 'Overrun', body: `You stopped ${f.ko} shoppers, made ${RANKS[f.rank].name.toLowerCase()} and went down ${f.downs} time${f.downs === 1 ? '' : 's'}.` });
     }

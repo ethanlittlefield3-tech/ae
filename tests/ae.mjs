@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -137,6 +137,11 @@ try {
   await tv.screenshot({ path: 'tests/out/tv-story.png' }); await tapOpt(phones[0], 'go');
   ok('BLUE LIGHTS starts with all seven running', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'bluelights' && AE.game.R.length === 7 && AE.game.phase === 'run'));
   ok('Every phone gets a stick and a JUMP button', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && /JUMP/.test(document.querySelector('.bigb').textContent))))).every(Boolean));
+  { // a phone drops mid-game and joins again: same seat, and the game's screen comes back
+    const c6 = phones[6].context(); await phones[6].close();
+    ok('A phone that drops mid-game is marked asleep', await waitFor(tv, () => AE.seats.list[6].on === false && AE.state === 'game', null, 8000));
+    phones[6] = await open('phone7', phoneUrl, {}, c6);
+    ok('It joins again mid-game: same seat, the TV says so, and the game\'s screen comes back', await waitFor(tv, () => AE.seats.list[6].on && AE.seats.list[6].name === 'GUS' && /GUS<\/b> is back/.test(document.getElementById('ae-toast').innerHTML), null, 8000) && await waitFor(phones[6], () => document.body.classList.contains('playing') && !document.querySelector('.frow') && document.getElementById('scr').textContent.trim().length > 0, null, 8000)); }
   // phone 2 pushes ahead: hold the stick right
   const px0 = await tv$(() => AE.game.R[1].px), z = await phones[1].locator('#zl').boundingBox(), cx = z.x + z.width / 2, cy = z.y + z.height / 2;
   await phones[1].mouse.move(cx, cy); await phones[1].mouse.down(); await phones[1].mouse.move(cx + 60, cy, { steps: 4 });
@@ -338,10 +343,19 @@ try {
   await tv$(() => { const f = AE.game.F[0]; f.ko = Math.max(f.ko, 19); });
   ok('Stopping 20 shoppers gets you promoted', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.F[0].rank >= 1, null, 12000));
   ok('The night moves on to 1 AM', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.hour >= 1, null, 12000));
+  // the boss wave: THE BIG SPENDER (the test URL holds her back with bfboss=999, so she comes when called)
+  await tv$(() => { const g = AE.game; if (AE.state === 'game' && g.phase === 'play') { g.more(25); g.callBoss(); } });
+  ok('BOSS WAVE: THE BIG SPENDER rolls in on her scooter, with her own health bar on the TV', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || (!!AE.game.boss && AE.game.boss.on && !!document.querySelector('.hud-blackfriday .boss.on')), null, 6000));
+  { const h0 = await tv$(() => AE.game.boss ? AE.game.boss.hp : 0);
+    ok('The crew\'s weapons wear her down', await waitFor(tv, h0 => { const g = AE.game, b = g.boss; if (AE.state !== 'game' || g.phase !== 'play' || !b || !b.on || b.fall) return true; const f = g.F[0]; b.x = Math.max(-14, Math.min(14, f.x + 2.6)); b.z = Math.max(-8, Math.min(8, f.z)); b.stun = 1; b.vx = b.vz = 0; return b.hp < h0; }, h0, 15000), h0); }
+  await tv$(() => { const g = AE.game; if (AE.state === 'game' && g.phase === 'play') { const f = g.F[2]; f.inv = 0; f.hp = -1; } });
+  await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.F[2].down, null, 3000);
+  await tv$(() => { if (AE.state === 'game' && AE.game.phase === 'play') AE.game.bossHit(99999); });
+  ok('Knock her over and the whole crew is back on its feet', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || (AE.game.bossOut === 1 && AE.game.F.every(f => !f.down && f.hp > 0)), null, 5000));
   await tv.screenshot({ path: 'tests/out/tv-blackfriday.png' });
   ok('BLACK FRIDAY draws in under 200 draw calls', (await draws()) < 200, await draws());
   ok('The store closes and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 90000));
-  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Going down is a sip; the top stopper hands out', r[1][0] >= 1 && r.some(x => x[2]) && r.every(x => x[2] ? x[1] === 1 || x[1] === 3 : x[1] === 0), JSON.stringify(r)); }
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win, /beat the boss/.test(r.note || '')])); ok('Going down is a sip; the top stopper hands out, and whoever hit the boss hardest hands out 2 more', r[1][0] >= 1 && r.some(x => x[2]) && r.filter(x => x[3]).length <= 1 && r.every(x => { const g = x[1] - (x[3] ? 2 : 0); return x[2] ? g === 1 || g === 3 : g === 0; }), JSON.stringify(r)); }
   await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
 
   // ================= THE FLOOR IS QUESO =================
@@ -1055,6 +1069,18 @@ try {
   ok('Run him dry and it is TIME OF DEATH', await waitFor(tv, () => AE.game.lost === 1, null, 12000));
   ok('Two patients (one lost): the shift ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('A lost patient is a sip each, and one of two saved is not a win', r.length === 7 && r.every(x => x[0] >= 1 && !x[2]), JSON.stringify(r)); }
+  // ----- late joiners: a friend's phone leaves for good; between games a new phone takes that seat, builds a body, and plays from the next game -----
+  { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); } // closing the tab says goodbye; a bare context close would take the TV 15 s to notice
+  ok('A phone that leaves for good is marked asleep', await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000));
+  await tv.waitForTimeout(1800); // stale=1500: asleep long enough to give up the seat
+  const late = await open('phone9', phoneUrl, devices['iPhone 13']);
+  ok('Between games a new phone takes the asleep seat, and the TV says who joined', await waitFor(tv, () => AE.seats.list.length === 7 && !AE.seats.list.some(s => s.name === 'GUS') && AE.seats.list.some(s => s.late) && /joined/.test(document.getElementById('ae-toast').textContent), null, 10000), await tv$(() => AE.seats.list.map(s => s.name + (s.late ? '*' : '')).join()));
+  ok('...and its phone gets the body builder', await waitFor(late, () => !!document.querySelector('.frow[data-r="head"]') && !!document.querySelector('[data-go]'), null, 8000));
+  await late.locator('#fname').fill('HAL'); await late.locator('[data-go]').click();
+  ok('READY: the late joiner waits for the next game', await waitFor(tv, () => AE.seats.list.some(s => s.name === 'HAL' && s.late && s.ready), null, 6000) && await waitFor(late, () => /You're in, HAL/.test(document.getElementById('scr').textContent), null, 6000));
+  await tv.screenshot({ path: 'tests/out/tv-latejoin.png' }); await late.screenshot({ path: 'tests/out/phone-latejoin.png' });
+  await tv$(() => AE.menu());
+  ok('On the menu the late joiner is one of the crew', await waitFor(tv, () => AE.state === 'menu' && AE.seats.list.some(s => s.name === 'HAL' && !s.late), null, 6000) && await waitFor(late, () => /is picking/.test(document.getElementById('scr').textContent), null, 6000));
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }

@@ -26,18 +26,33 @@ $('pj').innerHTML = `<div class="nk-panel">
 $('pjcode').value = (QS.get('room') || '').toUpperCase(); $('pjcode').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
 
 async function join() {
+  if (joining) return; joining = true; try { await joinNow(); } finally { joining = false; }
+}
+async function joinNow() {
   const code = $('pjcode').value.trim().toUpperCase(); if (code.length < 4) { $('pjerr').textContent = 'Type the code on the big screen.'; return; }
   $('pjerr').textContent = 'Joining…'; $('pjgo').disabled = true;
-  net = new Net(); net.on('hostmsg', got); net.on('close', why => lost(why));
+  const n = new Net(); net = n; n.on('hostmsg', got); n.on('close', why => { if (net === n) lost(why); });
   try {
     await net.joinRoom(code, me); $('pjerr').textContent = ''; document.body.classList.add('playing'); document.body.classList.remove('lost');
     $('pname').textContent = me.name; net.send({ t: 'padev', e: 'hello' });
-  } catch (e) { $('pjerr').textContent = String(e); try { net.leave(); } catch { } net = null; }
+  } catch (e) { $('pjerr').textContent = String(e); net = null; try { n.leave(); } catch { } }
   $('pjgo').disabled = false;
 }
 $('pjgo').onclick = () => { fullscreen(); wake(); join(); }; $('pjcode').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
-$('prejoin').onclick = () => { document.body.classList.remove('lost', 'playing'); join(); };
-function lost(why) { document.body.classList.add('lost'); $('plostwhy').textContent = why || 'The connection dropped.'; }
+$('prejoin').onclick = () => { clearTimeout(retryT); if (net) return; document.body.classList.remove('lost', 'playing'); join(); };
+// a dropped phone (it slept, the wifi blinked) joins again by itself: same browser id, so it gets its seat back
+let tries = 0, retryT = 0, joining = false;
+function lost(why) {
+  document.body.classList.add('lost'); const old = net; net = null; try { old && old.leave(); } catch { }
+  const kicked = /removed you/.test(why || ''); $('plostwhy').textContent = (why || 'The connection dropped.') + (kicked ? '' : ' Joining again…');
+  if (!kicked) { tries = 0; retry(); }
+}
+function retry() {
+  clearTimeout(retryT); if (document.visibilityState !== 'visible') return; // a sleeping phone tries again when it wakes
+  if (tries >= 6) { $('plostwhy').textContent = 'Could not get back in. Check the wifi, then tap Join again.'; return; }
+  retryT = setTimeout(async () => { if (joining || net) return; tries++; $('plostwhy').textContent = `Joining again… (try ${tries})`; await join(); if (!net) retry(); }, Math.min(8000, 900 * 2 ** tries));
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.classList.contains('lost') && !net) { tries = 0; retry(); } });
 const hexOf = c => typeof c === 'number' ? '#' + (c >>> 0).toString(16).padStart(6, '0') : c;
 function setColor(c) { if (c != null) document.documentElement.style.setProperty('--c', hexOf(c)); }
 

@@ -11,7 +11,7 @@ const NAMES = ['MOOSE', 'PICKLE', 'GRAVY', 'BISCUIT', 'NOODLE', 'TURBO', 'WAFFLE
 const ZERO = { x: 0, y: 0, down: () => false, pressed: () => false };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function createSeats({ net, couch, max = 7 }) {
+export function createSeats({ net, couch, max = 7, canFree = () => false, staleMs = 45000 }) {
   const list = [], handlers = {}, keys = new Set(), taps = new Set();
   const emit = (ev, ...a) => { for (const f of handlers[ev] || []) f(...a); };
   const freeColor = () => { const used = new Set(list.map(s => s.spec.color)); const i = COLORS.findIndex((_, i) => !used.has(i)); return i < 0 ? Math.floor(Math.random() * COLORS.length) : i; };
@@ -74,7 +74,11 @@ export function createSeats({ net, couch, max = 7 }) {
   couch.on('join', id => {
     const pl = net.players.get(id) || {}, uid = pl.uid || id, old = S.byUid(uid);
     if (old) { old.id = id; old.on = true; if (old.ui) couch.screen(id, old.ui); couch.status(id, { name: old.name, color: COLORS[old.spec.color] }); emit('back', old); return; }
-    const s = sit(uid, id, pl.name === 'Player' ? '' : pl.name);
+    let s = sit(uid, id, pl.name === 'Player' ? '' : pl.name);
+    if (!s && canFree()) { // a full house between games: a real phone takes a bot's seat, or the seat of a phone that has been asleep a while
+      const now = performance.now(), out = list.find(x => x.bot) || list.filter(x => !x.on && !x.kb && !x.bot && now - (x.goneAt || now) > staleMs).sort((a, b) => a.goneAt - b.goneAt)[0];
+      if (out) { S.remove(out); s = sit(uid, id, pl.name === 'Player' ? '' : pl.name); }
+    }
     if (!s) couch.screen(id, { kind: 'wait', title: 'FULL HOUSE', body: 'Seven is the limit. Fight someone for their phone.' });
   });
   couch.on('leave', id => { const s = list.find(s => s.id === id && !s.kb && !s.bot); if (s) { s.on = false; s.goneAt = performance.now(); emit('gone', s); } });

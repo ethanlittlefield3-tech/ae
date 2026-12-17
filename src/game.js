@@ -23,7 +23,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export function createGame({ renderer, net, couch, quality }) {
-  const seats = createSeats({ net, couch, max: CONFIG.maxPlayers - 1 });
+  const seats = createSeats({ net, couch, max: CONFIG.maxPlayers - 1, canFree: () => state !== 'game', staleMs: +(QS.get('stale') || 45000) }); // between games a full house frees a seat that has been asleep a while
   const ui = $('ae-ui'), hud = $('ae-hud'), tags = $('ae-tags'), canvas = renderer.domElement;
   let state = 'boot', t = 0, game = null, def = null, picker = null, card = null, storyT = 0, drinksOn = QS.get('drinks') !== 'off', W = innerWidth, H = innerHeight, netErr = '';
   const auto = { game: QS.get('game'), need: +(QS.get('autostart') || 0), done: false };
@@ -136,7 +136,7 @@ export function createGame({ renderer, net, couch, quality }) {
 
   // ================= states =================
   // who picks the next game: the thirstiest player. While the table is dry it is the captain. A bot picks only when nobody else can.
-  function whoPicks() { const live = seats.list.filter(s => s.on), people = live.filter(s => !s.bot), from = people.length ? people : live; return from.some(s => s.sips > 0) ? seats.byUid(nextPicker(from)) : (seats.captain && seats.captain.on ? seats.captain : from[0]) || null; }
+  function whoPicks() { const live = seats.list.filter(s => s.on && !s.late), people = live.filter(s => !s.bot), from = people.length ? people : live; return from.some(s => s.sips > 0) ? seats.byUid(nextPicker(from)) : (seats.captain && seats.captain.on ? seats.captain : from[0]) || null; }
   function set(s) { if (state === 'lobby' && s !== 'lobby' && pg) { pg.reset(); pg.show(false); } for (const c of [...document.body.classList]) if (c.startsWith('st-')) document.body.classList.remove(c); document.body.classList.add('st-' + s); state = s; }
   const NAMEROWS = [{ id: 'head', label: 'Head', options: HEADS.map(h => h.name) }, { id: 'arms', label: 'Arms', options: ARMS.map(h => h.name) }, { id: 'legs', label: 'Legs', options: LEGS.map(h => h.name) }];
   function lobbyScreen(s, fresh) {
@@ -149,7 +149,7 @@ export function createGame({ renderer, net, couch, quality }) {
     seats.screen(s, { kind: 'stick', hint: 'Walk around', buttons: [held ? { label: 'THROW', sub: held } : { label: 'GRAB', sub: 'pick stuff up' }, { label: 'SMACK', sub: 'hit whoever is in front' }], links });
   }
   function goLobby() {
-    set('lobby'); want.x = 0.21; want.y = 0.03; want.ty = 1.05; music(MUSIC('menu'), 0.45); card = null; if (pg) pg.show(true);
+    for (const s of seats.list) s.late = false; set('lobby'); want.x = 0.21; want.y = 0.03; want.ty = 1.05; music(MUSIC('menu'), 0.45); card = null; if (pg) pg.show(true);
     for (const s of seats.list) lobbyScreen(s, true); who();
   }
   function who() {
@@ -158,7 +158,7 @@ export function createGame({ renderer, net, couch, quality }) {
     $('ae-err').textContent = netErr;
   }
   function goMenu() {
-    for (const s of seats.list) s.ready = true;
+    for (const s of seats.list) if (!dressing(s)) { s.late = false; s.ready = true; } // a late joiner still building a body keeps building
     set('menu'); want.x = 0; want.y = lots ? 0.36 : 0.31; want.z = 12.5; want.ty = 1.0; for (const c of cardEls) c.classList.remove('hot'); gaunt = null; build = null; music(MUSIC('menu'), 0.45); card = null;
     picker = whoPicks();
     menuScreens();
@@ -170,6 +170,7 @@ export function createGame({ renderer, net, couch, quality }) {
     for (const c of cardEls) { const k = build ? build.indexOf(c.dataset.g) : -1; c.classList.toggle('pick', k >= 0); c.dataset.n = k >= 0 ? k + 1 : ''; }
     $('ae-cards').classList.toggle('building', !!build);
     for (const s of seats.list) {
+      if (s.late) continue;
       if (s === picker) seats.screen(s, build
         ? { kind: 'pick', title: `Gauntlet: ${nb} picked`, body: 'Tap games to add them (they play in that order). Tap again to take one out.', cols: 2, keep: true, stay: true, sels: build.map(id => 'gb:' + id),
           options: [{ id: '_ggo', label: nb >= 2 ? `START · ${nb} GAMES` : 'PICK 2 OR MORE', off: nb < 2, color: '#FF6A2B' }, { id: '_grand', label: 'ADD 5 RANDOM', sub: 'feeling lucky' }, ...GAMES.map(g => ({ id: 'gb:' + g.id, label: g.title, color: g.color })), { id: '_gback', label: 'BACK', sub: 'to the menu' }] }
@@ -211,7 +212,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function storyScreens() {
     const g = def; $('ae-go').innerHTML = picker ? `<b>${esc(picker.name)}</b>: press START on your phone` : '';
-    for (const s of seats.list) seats.screen(s, { kind: s === picker ? 'pick' : 'text', title: g.title, body: g.phone, sub: s === picker ? '' : 'Starting in a moment…', options: gaunt ? [{ id: 'go', label: 'START' }, { id: '_skip', label: 'SKIP THIS ONE' }, { id: '_gend', label: 'END THE GAUNTLET', sub: 'crown whoever leads' }] : [{ id: 'go', label: 'START' }, { id: '_back', label: 'BACK' }], keep: true });
+    for (const s of seats.list) if (!s.late) seats.screen(s, { kind: s === picker ? 'pick' : 'text', title: g.title, body: g.phone, sub: s === picker ? '' : 'Starting in a moment…', options: gaunt ? [{ id: 'go', label: 'START' }, { id: '_skip', label: 'SKIP THIS ONE' }, { id: '_gend', label: 'END THE GAUNTLET', sub: 'crown whoever leads' }] : [{ id: 'go', label: 'START' }, { id: '_back', label: 'BACK' }], keep: true });
   }
   const ctxFor = (g, players) => ({
     THREE, renderer, canvas, hud, players, seats, test: TEST, quality, drinksOn,
@@ -222,7 +223,7 @@ export function createGame({ renderer, net, couch, quality }) {
   });
   function startGame(g) {
     def = g; set('game'); hud.className = 'hud-' + g.id; hud.innerHTML = ''; canvas.style.filter = '';
-    for (const s of seats.list) { seats.status(s, { name: s.name, color: seats.color(s), msg: g.title }); if (s.tag) s.tag.style.opacity = 0; }
+    for (const s of seats.list) { s.late = false; s.ready = true; seats.status(s, { name: s.name, color: seats.color(s), msg: g.title }); if (s.tag) s.tag.style.opacity = 0; }
     game = g.create(ctxFor(g, seats.list.slice())); game.def = g; music(TEST ? null : MUSIC(g.music), g.musicVol ?? 0.4);
     resize(W, H);
   }
@@ -239,7 +240,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function giveScreens() {
     for (const s of seats.list) {
-      const r = card.rows.find(r => r.id === s.uid);
+      if (s.late) continue; const r = card.rows.find(r => r.id === s.uid);
       if (r && r.left > 0) seats.screen(s, { kind: 'pick', title: `Hand out ${r.left} sip${r.left === 1 ? '' : 's'}`, body: 'One tap, one sip. Be cruel.', keep: true, options: seats.list.filter(o => o !== s).map(o => ({ id: 'to:' + o.uid, label: o.name, color: seats.color(o) })) });
       else seats.screen(s, { kind: 'wait', title: r && r.take + r.got > 0 ? `Drink ${r.take + r.got}` : 'Safe… so far', body: 'Sips are still being handed out.' });
     }
@@ -252,7 +253,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function tallyScreens(buzz) {
     for (const s of seats.list) {
-      const r = card.rows.find(r => r.id === s.uid) || { take: 0, got: 0, give: 0 }, n = r.take + r.got;
+      if (s.late) continue; const r = card.rows.find(r => r.id === s.uid) || { take: 0, got: 0, give: 0 }, n = r.take + r.got;
       const title = !drinksOn ? (r.win ? 'You won that one' : 'Not your game') : n > 0 ? `Drink ${n}` : 'Dry. Lucky you';
       const nx = gaunt && GAMES.find(g => g.id === gaunt.ids[gaunt.i + 1]), next = !gaunt ? 'NEXT GAME' : nx ? `NEXT: ${nx.title}` : 'THE CROWN';
       seats.screen(s, s === picker ? { kind: 'pick', title, body: r.note || '', options: [{ id: 'next', label: next }, ...(gaunt ? [{ id: '_gend', label: 'END THE GAUNTLET', sub: 'crown whoever leads' }] : [])], keep: true } : { kind: 'wait', title, body: r.note || '', sub: picker ? `${picker.name} picks the next game.` : '' });
@@ -265,9 +266,18 @@ export function createGame({ renderer, net, couch, quality }) {
   seats.on('join', s => {
     body(s); sfx('ding', 0.5);
     if (state === 'lobby') { lobbyScreen(s, true); for (const o of seats.list) if (o !== s && o.ready) lobbyScreen(o); who(); }
-    else { s.ready = true; seats.status(s, { name: s.name, color: seats.color(s) }); seats.screen(s, { kind: 'wait', title: `You're in, ${s.name}`, body: 'You got a random body. You play from the next game.' }); if (state === 'menu') menuScreens(); }
+    else { s.late = true; s.ready = false; seats.status(s, { name: s.name, color: seats.color(s) }); lateScreen(s); toast(`<b>${esc(s.name)}</b> joined · plays ${state === 'game' ? 'from the next game' : 'next'}`); if (state === 'menu') menuScreens(); }
   });
-  seats.on('back', s => { if (state === 'lobby') { lobbyScreen(s, true); who(); } else if (state === 'menu') menuScreens(); });
+  // a late joiner (came in after the night started) builds a body while the others play, then waits for the next game
+  const dressing = s => s.late && !s.ready;
+  function lateScreen(s) {
+    const now = state === 'game' && def ? `${def.title} is on right now.` : 'A game is about to start.';
+    if (!s.ready) seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: `${now} Build your body, you play from the next game.` });
+    else seats.screen(s, { kind: 'pick', title: `You're in, ${s.name}`, body: `${now} You play from the next game.`, options: [{ id: '_edit', label: 'CHANGE MY BODY' }], keep: true });
+  }
+  const toastEl = document.createElement('div'); toastEl.id = 'ae-toast'; document.body.appendChild(toastEl); let toastT = 0;
+  function toast(html) { toastEl.innerHTML = html; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 4500); }
+  seats.on('back', s => { if (state !== 'lobby') toast(`<b>${esc(s.name)}</b> is back`); if (state === 'lobby') { lobbyScreen(s, true); who(); } else if (s.late) lateScreen(s); else if (state === 'menu') menuScreens(); });
   // the picker's phone slept or died: hand the pick to someone still here, so the night never stalls
   seats.on('gone', s => {
     if (state === 'lobby') who();
@@ -278,11 +288,13 @@ export function createGame({ renderer, net, couch, quality }) {
   });
   seats.on('removed', s => { if (pg) pg.leave(s); unseat(s); if (state === 'lobby') { for (const o of seats.list) if (o.ready) lobbyScreen(o); who(); } });
   seats.on('form', (s, v, done) => {
-    if (state !== 'lobby') return; const was = s.ready; seats.setBody(s, v); s.ready = done;
+    if (state !== 'lobby') { if (s.late) { seats.setBody(s, v); s.ready = done; seats.status(s, { name: s.name, color: seats.color(s) }); if (done) { lateScreen(s); sfx('ding', 0.5); } } return; }
+    const was = s.ready; seats.setBody(s, v); s.ready = done;
     seats.status(s, { name: s.name, color: seats.color(s) });
     if (done) { lobbyScreen(s); if (!was) sfx('ding', 0.7); } for (const o of seats.list) if (o !== s && o.ready) lobbyScreen(o); who();
   });
   seats.on('pick', (s, id) => {
+    if (s.late && state !== 'lobby') { if (id === '_edit') { s.ready = false; lateScreen(s); } return; }
     if (state === 'lobby') { if (id === '_edit') { s.ready = false; lobbyScreen(s, true); who(); } else if (id === 'start' && s === seats.captain && s.ready) goMenu(); }
     else if (state === 'menu' && s === picker) {
       if (id === '_drinks') { drinksOn = !drinksOn; menuScreens(); } else if (id === '_lobby') goLobby();
