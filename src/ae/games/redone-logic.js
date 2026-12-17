@@ -155,3 +155,14 @@ export function deal(scraps, readers, rnd = Math.random) {
   shuffle(scraps, rnd).forEach((s, i) => hands[i % readers].push(s));
   return hands;
 }
+// the train's tunnels: the wires still in one piece take new colours (at least three colours, and at least two wires change).
+// Cut wires keep theirs. Answers a new wires array; the bomb itself is left alone.
+export function recolor(bomb, live, rnd = Math.random) {
+  const old = live.map(i => bomb.wires[i]), n = live.length;
+  for (let tries = 0; tries < 40; tries++) {
+    const pal = shuffle(COLORS.map(c => c.id), rnd).slice(0, Math.min(n, Math.max(3, n - 1 - Math.floor(rnd() * 2))));
+    const now = shuffle([...pal, ...Array.from({ length: Math.max(0, n - pal.length) }, () => pick(pal, rnd))], rnd).slice(0, n);
+    if (now.filter((c, k) => c !== old[k]).length >= Math.min(2, n) && (n < 3 || new Set(now).size >= 3)) { const w = bomb.wires.slice(); live.forEach((i, k) => { w[i] = now[k]; }); return w; }
+  }
+  const w = bomb.wires.slice(); live.forEach((i, k) => { w[i] = old[(k + 1) % n]; }); return w;
+}

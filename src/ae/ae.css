@@ -192,6 +192,19 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 .hud-redone .flash.go { animation: bang 1.6s ease-out both; }
 @keyframes bang { 0% { opacity: 1; } 30% { opacity: 1; background: #FFD23A; } 100% { opacity: 0; background: #FF6A2B; } }
 .hud-redone .ae-banner { color: #FF3B30; } .hud-redone.calm .ae-banner { color: #9DFF5A; }
+/* the train: tunnel blackout, HOLD ON for a jolt, and a track strip with the next tunnel sliding in */
+.hud-redone .dark { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, #0000 30%, #000d 100%); opacity: 0; transition: opacity .25s; pointer-events: none; }
+.hud-redone.dark .dark { opacity: 1; }
+.hud-redone .hold { position: absolute; left: 50%; top: 4vh; transform: translateX(-50%) scale(.6); opacity: 0; padding: .35em 1.1em; font: 800 clamp(18px, 2.6vw, 44px)/1 var(--font); letter-spacing: .18em; color: #14181c; background: repeating-linear-gradient(-45deg, #FFD23A 0 18px, #F2B800 18px 36px); border: 4px solid #14181c; border-radius: 8px; box-shadow: 0 0 0 3px #FFD23A; transition: transform .15s, opacity .15s; }
+.hud-redone.hold .hold { opacity: 1; transform: translateX(-50%) scale(1); animation: hold .3s steps(2) infinite; }
+@keyframes hold { 50% { filter: brightness(1.35); } }
+.hud-redone .track { position: absolute; left: 50%; bottom: 3vh; transform: translateX(-50%); width: 46vw; display: flex; align-items: center; gap: 1vw; padding: .8vh 1vw; background: #0E1512e6; border: 2px solid #2A3A32; border-radius: 12px; font: 800 clamp(11px, 1.1vw, 18px)/1 var(--font); letter-spacing: .14em; color: var(--dim); }
+.hud-redone .track .secs { min-width: 6.5em; text-align: right; color: #FFD23A; }
+.hud-redone .track .line { position: relative; flex: 1; height: 2.2vh; min-height: 14px; overflow: hidden; border-radius: 4px; background: repeating-linear-gradient(90deg, #4a3b2c 0 6px, transparent 6px 18px), linear-gradient(#0000 35%, #9aa4ae 35% 45%, #0000 45% 60%, #9aa4ae 60% 70%, #0000 70%); }
+.hud-redone .track .tun { position: absolute; inset: 0 0 0 8%; transform: translateX(100%); }
+.hud-redone .track .tun::before { content: ''; position: absolute; left: 0; top: -2px; bottom: -2px; width: 100%; background: #050505; border-left: 6px solid #6b6b6b; border-radius: 10px 0 0 10px; }
+.hud-redone .track .loco { position: absolute; left: 1%; top: 10%; width: 7%; height: 80%; background: var(--ember); border-radius: 3px 8px 3px 3px; box-shadow: inset -4px 0 0 #FFD23A; }
+.hud-redone.dark .track .secs { color: #FF3B30; }
 
 /* ---------- CRACK HEAD ALLEY: a local news chopper feed ---------- */
 .hud-alley::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000 0 3px, #00000014 3px 4px); }

@@ -194,3 +194,18 @@ test('HEIST drinks: screw-ups are sips (3 at most), the top earner hands out 3, 
   for (const s of [{}, { locked: 1 }, { zaps: 9 }, { spotted: 9 }, { hits: 12 }, { carried: 9 }, { wrong: 4 }, { fan: 1 }, { stuck: 1 }, { splat: 1 }]) assert.ok(hsCredit(s).length <= 16, hsCredit(s));
   assert.equal(hsMoney(1500000), '$1.5M'); assert.equal(hsMoney(1000000), '$1M'); assert.equal(hsMoney(40000), '$40K'); assert.equal(hsMoney(-8000), '-$8K');
 });
+
+test('in a tunnel the wires still in one piece change colour, the cut ones keep theirs, and the new manual still names one wire', async () => {
+  const { recolor } = await import('../src/ae/games/redone-logic.js');
+  for (let s = 1; s <= 300; s++) {
+    const r = rng(s * 13), b = makeBomb(4 + s % 3, r), live = b.wires.map((_, i) => i).filter(i => i !== s % b.wires.length || s % 2);
+    const w = recolor(b, live, r);
+    assert.equal(w.length, b.wires.length);
+    for (let i = 0; i < w.length; i++) if (!live.includes(i)) assert.equal(w[i], b.wires[i], 'a cut wire keeps its colour');
+    assert.ok(live.filter(i => w[i] !== b.wires[i]).length >= 2, 'at least two wires change');
+    if (live.length >= 3) assert.ok(new Set(live.map(i => w[i])).size >= 3, 'still three colours or more');
+    assert.ok(w.every(c => COLORS.some(x => x.id === c)));
+    const b2 = { ...b, wires: w }, st = makeStage(b2, live, { scraps: 5, level: 2, rnd: r });
+    assert.deepEqual(solve(st, b2, live), [st.safe]);
+  }
+});
