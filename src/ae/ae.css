@@ -309,7 +309,7 @@ body:has(.hud-queso) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-sobriety .test { position: absolute; left: 50%; top: 4vh; transform: translateX(-50%); text-align: center; font: 800 clamp(18px, 2.4vw, 40px)/1 var(--font); letter-spacing: .14em; color: #EDF3EA; text-shadow: 3px 3px 0 #000; white-space: nowrap; }
 .hud-sobriety .test small { display: block; margin-top: .4em; font: 700 .42em/1 'Courier New', monospace; letter-spacing: .3em; color: #9DB3FF; }
 .hud-sobriety .say { position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); max-width: 78vw; text-align: center; font: 700 clamp(14px, 1.65vw, 26px)/1.3 'Courier New', monospace; color: #fff; background: #000c; padding: .35em .8em; opacity: 0; }
-.hud-sobriety .say::before { content: '[OFFICER] '; color: #FFE14D; }
+.hud-sobriety .say::before { content: '[' attr(data-who) '] '; color: #FFE14D; }
 .hud-sobriety .say.on { opacity: 1; transition: opacity .2s; }
 .hud-sobriety .stamp { position: absolute; transform: translate(-50%, -100%) rotate(-8deg); font: 800 clamp(11px, 1.25vw, 20px)/1 var(--font); letter-spacing: .1em; padding: .3em .5em; border: 3px solid; border-radius: 6px; white-space: nowrap; opacity: 0; }
 .hud-sobriety .stamp.pass { opacity: 1; color: #57D26B; border-color: #57D26B; background: #0E1512cc; animation: pin .3s ease-out both; --tilt: -8deg; }
@@ -320,6 +320,28 @@ body:has(.hud-queso) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-sobriety .exc.on { opacity: 1; }
 .hud-sobriety .ae-banner { color: #EDF3EA; }
 body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
+.hud-sobriety .cards { position: absolute; left: 50%; bottom: 19vh; transform: translateX(-50%); display: flex; gap: 1.4vw; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.hud-sobriety .cards.on { opacity: 1; }
+.hud-sobriety .card { width: 15vw; padding: .8em .7em; background: #0B0F14e6; border: 2px solid #9DB3FF66; border-radius: 6px; text-align: center; font: 800 clamp(12px, 1.3vw, 22px)/1.15 var(--font); letter-spacing: .08em; color: #EDF3EA; transform: rotate(-1.5deg); }
+.hud-sobriety .card:nth-child(2) { transform: rotate(1.2deg); } .hud-sobriety .card:nth-child(3) { transform: rotate(-.6deg); }
+.hud-sobriety .card small { display: block; margin-top: .45em; font: 700 .62em/1.2 'Courier New', monospace; letter-spacing: .04em; color: #9DB3FF; }
+.hud-sobriety .card.sel { border-color: #FFE14D; color: #FFE14D; box-shadow: 0 0 0 3px #FFE14D55; animation: pin .3s ease-out both; --tilt: 0deg; }
+.hud-sobriety .cards:has(.sel) .card:not(.sel) { opacity: .25; }
+.hud-sobriety .hey { position: absolute; left: 50%; bottom: 16vh; transform: translateX(-50%); font: 800 clamp(30px, 5vw, 84px)/1 var(--font); letter-spacing: .06em; color: #FFE14D; text-shadow: 4px 4px 0 #000; opacity: 0; pointer-events: none; }
+.hud-sobriety .hey.on { animation: sobhey .7s ease-out both; }
+@keyframes sobhey { 0% { opacity: 0; transform: translateX(-50%) scale(2.2) rotate(-6deg); } 20% { opacity: 1; transform: translateX(-50%) scale(1) rotate(-6deg); } 100% { opacity: 0; transform: translateX(-50%) scale(.9) rotate(-6deg); } }
+.hud-sobriety .mt { position: absolute; width: 7.5vw; height: 1.1vw; min-height: 9px; transform: translateX(-50%); border: 2px solid #EDF3EAaa; border-radius: 99px; background: #0B0F14cc; opacity: 0; pointer-events: none; }
+.hud-sobriety .mt.mt-eyes, .hud-sobriety .mt.mt-nose, .hud-sobriety .mt.mt-blow, .hud-sobriety .mt.mt-leg { opacity: 1; }
+.hud-sobriety .mt.mt-leg { border-color: transparent; background: none; }
+.hud-sobriety .mt b { position: absolute; top: 0; bottom: 0; display: block; }
+.hud-sobriety .mt .band { left: 0; width: 0; background: #57D26B88; border-radius: 99px; }
+.hud-sobriety .mt .mk { width: 1.2vw; margin-left: -.6vw; top: -40%; bottom: -40%; border-radius: 50%; background: radial-gradient(circle, #fff8d0 0 35%, #fff8d055 60%, transparent 70%); display: none; }
+.hud-sobriety .mt-eyes .mk { display: block; }
+.hud-sobriety .mt .dot { width: .9vw; min-width: 7px; margin-left: -.45vw; border-radius: 50%; background: #FF6A2B; box-shadow: 0 0 0 2px #0B0F14; }
+.hud-sobriety .mt-eyes .dot { background: #9DB3FF; } .hud-sobriety .mt-leg .dot { display: none; } .hud-sobriety .mt-blow .dot { width: 3px; min-width: 3px; margin-left: -1px; border-radius: 0; background: #FFE14D; top: -30%; bottom: -30%; }
+.hud-sobriety .mt .tx { position: absolute; left: 50%; top: 120%; transform: translateX(-50%); white-space: nowrap; font: 800 clamp(10px, .95vw, 15px)/1 var(--font); letter-spacing: .1em; color: #EDF3EA; text-shadow: 2px 2px 0 #000; }
+.hud-sobriety .mt-leg .tx { top: -10%; font-size: clamp(14px, 1.6vw, 26px); color: #FFE14D; }
+
 
 /* ----- GETAWAY VAN: a 70s heist film (letterbox, grain, serif titles in mustard and burnt orange) ----- */
 .hud-van { --mu:#F2B33D; --or:#E0612B; --br:#3B2416; --cr:#F4E4C1; font-family: Georgia, 'Times New Roman', serif; }
