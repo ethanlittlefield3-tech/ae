@@ -128,14 +128,15 @@ export default {
 
     // ----- the crew on the dock -----
     const sparkM = keep(new THREE.MeshBasicMaterial({ color: 0xffe27a })), sparkG = keep(new THREE.SphereGeometry(0.07, 6, 5));
-    const makeStick = () => { const g = new THREE.Group(), b = bake(Gp(P(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 8), 0xd8342a, [0, 0, 0]), P(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 4), 0x222222, [0, 0.28, 0])), [], { shadows: false }), sp = new THREE.Mesh(sparkG, sparkM); sp.position.y = 0.36; g.add(b, sp); g.spark = sp; return g; };
+    // a stick in the hand is one draw (its spark baked in); a thrown one keeps a flickering spark of its own
+    const makeStick = flick => { const g = new THREE.Group(), b = bake(Gp(P(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 8), 0xd8342a, [0, 0, 0]), P(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 4), 0x222222, [0, 0.28, 0]), ...(flick ? [] : [P(new THREE.SphereGeometry(0.08, 6, 5), 0xffe27a, [0, 0.36, 0])])), [], { shadows: false }), sp = flick ? new THREE.Mesh(sparkG, sparkM) : new THREE.Object3D(); sp.position.y = 0.36; g.add(b, sp); g.spark = sp; return g; };
     const barM = keep(new THREE.MeshBasicMaterial({ color: 0x9dff5a })), barBg = keep(new THREE.MeshBasicMaterial({ color: 0x0e1512 })), barG = keep(new THREE.PlaneGeometry(1, 0.14)), barG2 = keep(new THREE.PlaneGeometry(1, 0.1));
     const C = players.map((seat, i) => {
       const span = Math.min(6, (n - 1) * 1.05), ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }), x = -11.2 - span / 2 + (n > 1 ? i * span / (n - 1) : 0), z = 0.4; ch.root.position.set(x, 0.12, z); ch.root.rotation.y = PI / 2 - 0.35; ch.root.scale.setScalar(1.25); scene.add(ch.root);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.05 }); tag.position.y = ch.height + 0.55 + (i % 3) * 0.42; ch.root.add(tag); // tags sit on three heights so neighbours never overlap
       const hold = makeStick(); hold.visible = false; ch.hold(hold);
       const bar = new THREE.Group(), bg = new THREE.Mesh(barG, barBg), fg = new THREE.Mesh(barG2, barM.clone()); own.push(fg.material); fg.position.z = 0.01; bar.add(bg, fg); bar.position.set(0, ch.height + 0.45, 0); bar.visible = false; ch.root.add(bar); bar.fg = fg;
-      const thrown = makeStick(); thrown.visible = false; scene.add(thrown);
+      const thrown = makeStick(true); thrown.visible = false; scene.add(thrown);
       return { seat, ch, x, z, lx: 0, lz: 0, hold, bar, thrown, held: 0, lit: false, done: false, fly: null, catch: [], selfs: 0, hits: 0, lost: 0, stun: 0, cool: 0, push: false, wasDown: false, botHold: 0, botAt: 0, botWait: 0, botErr: 0, botPush: 0, botFumble: false, buzz: 0 };
     });
     let inBoat = false; // false on the dock; true once the crew stands on the pontoon
@@ -220,14 +221,11 @@ export default {
     const slide = (geo, col, count, span, place) => { const im = new THREE.InstancedMesh(keep(geo), keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })), count); im.visible = false; scene.add(im);
       const items = Array.from({ length: count }, (_, i) => ({ x: -span / 2 + (i + rnd()) * span / count, ...place(i) })); items.forEach((it, i) => im.setColorAt(i, new THREE.Color(Array.isArray(col) ? col[i % col.length] : col))); return { im, items, span }; };
     const trees = slide(new THREE.ConeGeometry(0.8, 2.6, 7), [0x2f6b3a, 0x3a7d45], 30, 60, () => ({ y: 0, z: -9 - rnd() * 5, s: 0.9 + rnd() * 0.9, k: 'tree' }));
-    const trunks = { im: new THREE.InstancedMesh(keep(new THREE.CylinderGeometry(0.1, 0.14, 0.5, 6)), keep(new THREE.MeshStandardMaterial({ color: 0x5a3e28 })), 30) }; trunks.im.visible = false; scene.add(trunks.im);
     const weeds = slide(new THREE.ConeGeometry(0.12, 1.6, 5), [0x3a8a4a, 0x2f7a3e], 22, 56, () => ({ y: -DEEP + 0.6, z: -2.4 + rnd() * 5, s: 0.6 + rnd() * 1.1, k: 'weed' }));
     const rocks = slide(new THREE.DodecahedronGeometry(0.5), 0x8a8a80, 10, 56, () => ({ y: -DEEP + 0.1, z: -3 + rnd() * 6, s: 0.6 + rnd() * 0.8, k: 'rock' }));
     const slideM = new THREE.Object3D();
     function slideBy() {
-      for (const S of [trees, weeds, rocks]) { S.items.forEach((it, i) => { while (it.x < cx - S.span / 2 - 4) it.x += S.span; slideM.position.set(it.x, it.k === 'tree' ? 1.3 * it.s : it.y + (it.k === 'weed' ? 0.8 * it.s - 0.8 : 0), it.z); slideM.scale.setScalar(it.s); if (it.k === 'weed') slideM.scale.y = it.s * 1.3; slideM.rotation.set(0, i, 0); slideM.updateMatrix(); S.im.setMatrixAt(i, slideM.matrix);
-          if (S === trees) { slideM.position.y = 0.05; slideM.scale.setScalar(it.s); slideM.updateMatrix(); trunks.im.setMatrixAt(i, slideM.matrix); } }); S.im.instanceMatrix.needsUpdate = true; }
-      trunks.im.instanceMatrix.needsUpdate = true;
+      for (const S of [trees, weeds, rocks]) { S.items.forEach((it, i) => { while (it.x < cx - S.span / 2 - 4) it.x += S.span; slideM.position.set(it.x, it.k === 'tree' ? 1.3 * it.s : it.y + (it.k === 'weed' ? 0.8 * it.s - 0.8 : 0), it.z); slideM.scale.setScalar(it.s); if (it.k === 'weed') slideM.scale.y = it.s * 1.3; slideM.rotation.set(0, i, 0); slideM.updateMatrix(); S.im.setMatrixAt(i, slideM.matrix); }); S.im.instanceMatrix.needsUpdate = true; }
     }
     const sandbar = bake(Gp(P(new THREE.SphereGeometry(1, 20, 8), 0xd8c08a, [0, -0.56, 0], { s: [4.4, 0.62, 5.2] }), ...[[-1.5, -1.4], [0.6, -2.2], [1.8, 0.9], [-0.4, 1.6], [2.6, -0.6]].map(([x, z]) => P(new THREE.ConeGeometry(0.16, 0.5, 5), 0x6a9a3a, [x, 0.16, z])), P(new THREE.CylinderGeometry(0.16, 0.16, 0.9, 10), 0xf4f4f0, [-3.6, 0.3, -2.6]), P(new THREE.CylinderGeometry(0.17, 0.17, 0.2, 10), 0xff7a1a, [-3.6, 0.5, -2.6])), [], { shadows: false });
     sandbar.visible = false; scene.add(sandbar);
@@ -236,7 +234,7 @@ export default {
       const g = new THREE.Group(); g.add(P(new THREE.BoxGeometry(2.6, 0.3, 17), 0x8f6a40, [0, 2.9, -2.5]));
       for (const x of [-1.22, 1.22]) g.add(P(new THREE.BoxGeometry(0.1, 0.5, 17), 0x6b4a2f, [x, 3.3, -2.5]));
       for (const x of [-1.0, 1.0]) for (const z of [-9, -4.4, 4.4]) g.add(P(new THREE.CylinderGeometry(0.16, 0.16, 9.4, 8), 0x6b4a2f, [x, -1.8, z]));
-      bake(g, [], { shadows: L.sh }); bridge.add(g); bridge.visible = false; scene.add(bridge);
+      bake(g, [], { shadows: false }); bridge.add(g); bridge.visible = false; scene.add(bridge);
     }
     const line = new THREE.Group();
     {
@@ -337,7 +335,7 @@ export default {
       for (const c of C) { c.ch.st.move = 'panic'; ctx.screen(c.seat, { kind: 'wait', title: 'THE WARDEN!', body: 'Everybody in Uncle Dale\'s boat. Make for the county line.' }); ctx.status(c.seat, { msg: 'RUN' }); }
     }
     function setupChase() {
-      inBoat = true; post.visible = false; boat.visible = wb.visible = ride.visible = trees.im.visible = trunks.im.visible = weeds.im.visible = rocks.im.visible = true; sandbar.visible = bridge.visible = line.visible = true;
+      inBoat = true; post.visible = false; boat.visible = wb.visible = ride.visible = trees.im.visible = weeds.im.visible = rocks.im.visible = true; sandbar.visible = bridge.visible = line.visible = true;
       bx = 0; vb = VB; cx = bx - 6.5; boat.position.set(bx, 0, -0.35);
       run.len = VB * CHASE; run.barX = run.len * Math.min(0.9, Math.max(0.1, ctx.opt('dfbar', 0.4))); run.bridgeX = run.len * 0.72; run.lineX = run.len;
       sandbar.position.set(run.barX, 0, -0.3); bridge.position.set(run.bridgeX, 0, 0); line.position.set(run.lineX, 0, 0);
