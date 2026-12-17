@@ -1467,3 +1467,41 @@ body:has(.hud-godseye) #ae-kb { left: auto; right: 12px; top: 22vh; bottom: auto
 @keyframes ge-eye { 0%, 100% { box-shadow: 0 0 14px #ff3d7f88, inset 0 0 10px #000; } 50% { box-shadow: 0 0 26px #ff3d7fcc, inset 0 0 10px #000; } }
 @keyframes ge-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes ge-glitch { 0% { opacity: 1; transform: translateX(-1.5vw); } 40% { opacity: .8; transform: translateX(1vw); } 100% { opacity: 0; transform: none; } }
+/* ---------- SUPER MECH: an arcade boss fight. Hot pink and hazard yellow, skewed bars, a big call in the middle ---------- */
+.hud-mech { --mc: #FF3B6B; --my: #FFD23A; font-family: var(--font); }
+.hud-mech .mc-vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 55%, #0000 60%, #0a0410aa 100%); }
+.hud-mech .mc-boss { position: absolute; left: 50%; top: 2.2vh; width: min(62vw, 980px); transform: translateX(-50%); }
+.hud-mech .mc-name { display: flex; justify-content: space-between; align-items: flex-end; margin: 0 .6vw .5vh; font: 800 clamp(12px, 1.25vw, 21px)/1 var(--font); letter-spacing: .16em; color: #EDF3EA; text-shadow: 2px 2px 0 #000; }
+.hud-mech .mc-name > b { font: 900 clamp(22px, 2.6vw, 44px)/1 var(--font); letter-spacing: .08em; color: var(--mc); -webkit-text-stroke: 1.5px #14070C; paint-order: stroke fill; text-shadow: 3px 3px 0 var(--my), 5px 5px 0 #000a; font-style: italic; }
+.hud-mech .mc-bar { position: relative; height: clamp(16px, 2.3vh, 30px); transform: skewX(-18deg); background: #14070Cdd; border: 3px solid #EDF3EA; box-shadow: 4px 4px 0 #000a; overflow: hidden; }
+.hud-mech .mc-bar i { position: absolute; inset: 0; transform-origin: 0 50%; }
+.hud-mech .mc-ghost { background: #EDF3EA; opacity: .55; }
+.hud-mech .mc-fill { background: linear-gradient(#ff7a98, var(--mc) 55%, #b81840); z-index: 1; transition: transform .12s; }
+.hud-mech .mc-bar em { position: absolute; top: 0; bottom: 0; width: 3px; background: #14070C; z-index: 2; }
+.hud-mech .mc-boss[data-stage="1"] .mc-fill { background: linear-gradient(#ffb070, #ff6a2b 55%, #b83a10); }
+.hud-mech .mc-boss[data-stage="2"] .mc-fill { background: linear-gradient(#fff0a0, var(--my) 55%, #c08a10); animation: blink .3s steps(1) infinite; }
+.hud-mech .mc-sub { display: flex; justify-content: space-between; align-items: center; margin-top: .9vh; font: 800 clamp(10px, 1.05vw, 17px)/1 var(--font); letter-spacing: .18em; color: #EDF3EA; text-shadow: 2px 2px 0 #000; }
+.hud-mech .mc-armor i { display: inline-grid; place-items: center; width: 1.9em; height: 1.9em; margin-left: .35em; font-style: normal; color: #14070C; background: #FF6A2B; border: 2px solid #EDF3EA; transform: skewX(-12deg); box-shadow: 2px 2px 0 #000; }
+.hud-mech .mc-armor i.dent { background: #a23a24; color: #EDF3EA; }
+.hud-mech .mc-armor i.off { background: transparent; color: #EDF3EA66; border-style: dashed; border-color: #EDF3EA66; box-shadow: none; }
+.hud-mech .mc-stag { display: flex; align-items: center; gap: .6em; opacity: .45; }
+.hud-mech .mc-stag.open { opacity: 1; }
+.hud-mech .mc-stag b { position: relative; display: block; width: 14vw; height: 1.1em; border: 2px solid var(--my); transform: skewX(-18deg); background: #14070Ccc; overflow: hidden; }
+.hud-mech .mc-stag b i { position: absolute; inset: 0; background: repeating-linear-gradient(-45deg, var(--my) 0 8px, #14070C 8px 14px); transform-origin: 0 50%; transform: scaleX(0); }
+.hud-mech .mc-boss.downed .mc-stag { opacity: 1; color: var(--mc); }
+.hud-mech .mc-boss.downed .mc-stag b { border-color: var(--mc); }
+.hud-mech .mc-boss.downed .mc-stag b i { background: repeating-linear-gradient(-45deg, var(--mc) 0 8px, #14070C 8px 14px); }
+.hud-mech .mc-clock { position: absolute; right: 2.4vw; top: 2.2vh; font: 900 clamp(24px, 3vw, 50px)/1 var(--font); color: #EDF3EA; text-shadow: 3px 3px 0 #000; font-variant-numeric: tabular-nums; }
+.hud-mech .mc-clock.hot { color: var(--mc); animation: blink .5s steps(1) infinite; }
+.hud-mech .mc-call { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.5) rotate(-4deg); text-align: center; opacity: 0; transition: opacity .2s, transform .25s cubic-bezier(.2, 1.6, .4, 1); pointer-events: none; }
+.hud-mech .mc-call.on { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
+.hud-mech .mc-call b { display: block; font: 900 clamp(40px, 7.5vw, 130px)/.95 var(--font); font-style: italic; letter-spacing: .04em; color: var(--my); -webkit-text-stroke: 3px #14070C; paint-order: stroke fill; text-shadow: 6px 6px 0 var(--mc), 10px 10px 0 #000a; }
+.hud-mech .mc-call.down b, .hud-mech .mc-call.stage b { color: var(--mc); text-shadow: 6px 6px 0 var(--my), 10px 10px 0 #000a; }
+.hud-mech .mc-call small { display: inline-block; margin-top: .6em; padding: .3em .9em; font: 800 clamp(12px, 1.4vw, 24px)/1 var(--font); letter-spacing: .18em; text-transform: uppercase; color: #14070C; background: #EDF3EA; transform: skewX(-12deg); box-shadow: 3px 3px 0 #000; }
+.hud-mech .mc-log { position: absolute; left: 2.4vw; bottom: 9vh; max-width: 46vw; padding: .35em .8em; font: 800 clamp(11px, 1.2vw, 20px)/1.15 var(--font); letter-spacing: .1em; color: #EDF3EA; background: #14070Ccc; border-left: 5px solid var(--mc); opacity: 0; transform: translateX(-2vw); transition: opacity .3s, transform .3s; }
+.hud-mech .mc-log.pop { opacity: 1; transform: none; }
+.hud-mech .mc-crew { position: absolute; left: 0; right: 0; bottom: 2vh; display: flex; justify-content: center; gap: .8vw; flex-wrap: wrap; }
+.hud-mech .mc-crew span { padding: .3em .8em; font: 800 clamp(10px, 1.05vw, 17px)/1 var(--font); letter-spacing: .12em; color: #14070C; background: var(--pc); border: 2px solid #14070C; transform: skewX(-12deg); box-shadow: 3px 3px 0 #000a; }
+.hud-mech .mc-crew span b { margin-left: .5em; font-size: .8em; }
+.hud-mech .mc-crew span.ko { background: #3a2a30; color: #EDF3EA88; text-decoration: line-through; }
+.hud-mech .mc-crew span.up { outline: 3px solid var(--my); animation: blink .4s steps(1) infinite; }
