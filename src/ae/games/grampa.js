@@ -448,7 +448,7 @@ export default {
         else if (s.phase === 'fixed') { s.beatT -= dt; if (s.beatT <= 0) { s.beatT = 0.62; beatEvent(true); } if ((s.fT -= dt) <= 0 && !trans) cutTo(sceneIndex('exit'), '#2a020a'); }
         // squirts
         ringM.count = 0;
-        for (const j of s.jets) { j.t += dt; if (j.t < 0.8) { ringM.setMatrixAt(ringM.count++, M4.compose(j.tp, Q.identity(), S3.setScalar(0.6 + j.t * 0.6))); } else if (!j.fired) { j.fired = true; ctx.noise({ dur: 0.25, vol: 0.08, f: 600 }); if (j.tp.distanceTo(pill.root.position) < 1.25) hurtPill(9, pill.root.position.clone(), 'SQUIRTED'); for (let q = 0; q < 10; q++) thing({ k: 'jet', pos: new V(j.tp.x * 0.1, j.tp.y * 0.1, VZ + 1), vel: V1.subVectors(j.tp, V2.set(j.tp.x * 0.1, j.tp.y * 0.1, VZ + 1)).normalize().multiplyScalar(16 + q * 1.5).clone(), r: 0.2, s: 0.25 + Math.random() * 0.2, shoot: false, solid: false, life: 0.9 }); } }
+        for (const j of s.jets) { j.t += dt; if (j.t < 0.8) { ringM.setMatrixAt(ringM.count++, M4.compose(j.tp, Q.identity(), S3.setScalar(0.42 + j.t * 0.4))); } else if (!j.fired) { j.fired = true; ctx.noise({ dur: 0.25, vol: 0.08, f: 600 }); if (j.tp.distanceTo(pill.root.position) < 1.25) hurtPill(9, pill.root.position.clone(), 'SQUIRTED'); for (let q = 0; q < 10; q++) thing({ k: 'jet', pos: new V(j.tp.x * 0.1, j.tp.y * 0.1, VZ + 1), vel: V1.subVectors(j.tp, V2.set(j.tp.x * 0.1, j.tp.y * 0.1, VZ + 1)).normalize().multiplyScalar(16 + q * 1.5).clone(), r: 0.2, s: 0.25 + Math.random() * 0.2, shoot: false, solid: false, life: 0.9 }); } }
         s.jets = s.jets.filter(j => j.t < 1.2); ringM.instanceMatrix.needsUpdate = true;
         for (const t of things) if (t.k === 'jet' && t.alive) { t.pos.addScaledVector(t.vel, dt); if ((t.life -= dt) <= 0) t.alive = false; }
       };
@@ -650,8 +650,11 @@ export default {
       // bumping into things
       for (const t of things) if (t.alive && t.solid && t.onBump) { if (t.k === 'hair') { if (segDist(pill.root.position, t.base, t.dir, t.len) < 0.42 * PS.grow + 0.12) t.onBump(t); } else if (t.pos.distanceTo(pill.root.position) < t.r * (t.s || 1) + PILL_R()) t.onBump(t); }
       // the camera: behind and a little above, inside the tube
-      const camD = PS.d - 5.4 * (0.8 + PS.grow * 0.2), cr = Math.max(0.2, s.room(camD) - 0.3); let cx = PS.x * 0.5, cy = PS.y * 0.5 + 1.6 * (0.8 + PS.grow * 0.2); const co = Math.hypot(cx, cy); if (co > cr) { cx *= cr / co; cy *= cr / co; }
-      A.runPoint(s.run, camD, cx, cy, V2, F1); const look = A.runPoint(s.run, PS.d + 7, PS.x * 0.7, PS.y * 0.7 + 0.75, V3, F1);
+      // (when the pill parks to shoot something big ahead, the camera comes in over its shoulder so the target is clear)
+      const close = (s.id === 'clog' && (s.phase === 'blast' || s.phase === 'ram')) || (s.id === 'heart' && s.phase === 'jam');
+      s.camK = ease(s.camK || 0, close ? 1 : 0, 2.5, dt); const ck = s.camK;
+      const camD = PS.d - lerp(5.4 * (0.8 + PS.grow * 0.2), 3.7, ck), cr = Math.max(0.2, s.room(camD) - 0.3); let cx = PS.x * lerp(0.5, 0.8, ck), cy = PS.y * lerp(0.5, 0.9, ck) + lerp(1.6 * (0.8 + PS.grow * 0.2), 1.45, ck); const co = Math.hypot(cx, cy); if (co > cr) { cx *= cr / co; cy *= cr / co; }
+      A.runPoint(s.run, camD, cx, cy, V2, F1); const look = A.runPoint(s.run, PS.d + lerp(7, 10, ck), PS.x * 0.7, PS.y * 0.7 + lerp(0.75, 0.3, ck), V3, F1);
       camP.lerp(V2, 1 - Math.exp(-dt * 7)); camL.lerp(look, 1 - Math.exp(-dt * 9)); A.runAt(s.run, PS.d, F1); camU.lerp(F1.u, 1 - Math.exp(-dt * 5)).normalize();
     }
     const PILL_R = () => 0.62 * PS.grow;
