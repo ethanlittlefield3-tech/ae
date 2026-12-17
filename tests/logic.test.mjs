@@ -209,3 +209,50 @@ test('in a tunnel the wires still in one piece change colour, the cut ones keep 
     assert.deepEqual(solve(st, b2, live), [st.safe]);
   }
 });
+
+import { SCENES as SB_SCENES, sceneIndex as sbScene, SEQUELS as SB_SEQ, BLAME as SB_BLAME, picksFor as sbPicks, topPick as sbTop, voted as sbVoted, steer as sbSteer, noiseOf as sbNoise, needleAt as sbNeedle, inGreen as sbGreen, blowLift as sbLift, target as sbTarget, review as sbReview, money as sbMoney, credit as sbCredit, goofs as sbGoofs, tally as sbTally } from '../src/ae/games/sub-logic.js';
+test('SUBMARINE is ten scenes in order, about six minutes, from the dive to the surface', () => {
+  assert.equal(SB_SCENES.length, 10); assert.deepEqual(SB_SCENES.map(s => s.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(sbScene('dive'), 0); assert.equal(sbScene('kraken'), 8); assert.equal(sbScene('surface'), 9); assert.equal(sbScene('nope'), -1);
+  const len = SB_SCENES.reduce((a, s) => a + s.len, 0); assert.ok(len >= 300 && len <= 420, len);
+  assert.equal(new Set(SB_SCENES.map(s => s.id)).size, 10);
+  for (const s of SB_SCENES) { assert.ok(s.name && s.tag && s.obj); assert.ok(s.obj.length <= 34, s.obj); }
+});
+test('SUBMARINE: every phone gets three different sequel titles, the most picked wins, ties go to the first pick', () => {
+  let x = 11; const r = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 60; k++) { const a = sbPicks(r, SB_SEQ.length); assert.equal(a.length, 3); assert.equal(new Set(a).size, 3); assert.ok(a.every(i => i >= 0 && i < SB_SEQ.length)); }
+  assert.deepEqual(sbPicks(r, 2).sort(), [0, 1], 'a short list gives what it has');
+  assert.equal(sbTop([4, 2, 2, 4]), 4); assert.equal(sbTop([1, 7, 7]), 7); assert.equal(sbTop([null, -1]), -1);
+  assert.deepEqual(sbVoted(['a', 'b', 'a']), ['a']); assert.deepEqual(sbVoted(['a', 'b']).sort(), ['a', 'b']); assert.deepEqual(sbVoted([null]), []);
+  assert.ok(SB_BLAME.length >= 8 && SB_BLAME.every(q => q.endsWith('?')));
+});
+test('SUBMARINE steering is the room\'s average stick: a resting thumb does nothing, two crewmates pulling apart cancel out', () => {
+  assert.deepEqual(sbSteer([]), { x: 0, y: 0 });
+  assert.deepEqual(sbSteer([{ x: 0.1, y: 0.05 }, { x: -0.12, y: 0 }]), { x: 0, y: 0 }, 'inside the dead zone');
+  const all = sbSteer([{ x: 1, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 0 }]); assert.ok(Math.abs(all.x - 1) < 1e-9 && all.y === 0);
+  const tug = sbSteer([{ x: 1, y: 0 }, { x: -1, y: 0 }]); assert.ok(Math.abs(tug.x) < 1e-9);
+  const half = sbSteer([{ x: 1, y: 0 }, { x: 0, y: 0 }]); assert.ok(Math.abs(half.x - 0.5) < 1e-9, 'one of two pushing gives half');
+  const up = sbSteer([{ x: 0, y: 1 }, null]); assert.ok(up.y > 0.99, 'an empty seat is skipped');
+});
+test('SUBMARINE gauges: creeping is far quieter than running, the needle sweeps back and forth, a blow lifts less with a bigger crew', () => {
+  assert.ok(sbNoise(0) === 0 && sbNoise(1) < 0.07 && sbNoise(4.4) > sbNoise(2) * 3);
+  for (let t = 0; t < 10; t += 0.05) { const v = sbNeedle(t); assert.ok(v >= 0 && v <= 1); }
+  assert.equal(sbNeedle(0), 0); assert.ok(Math.abs(sbNeedle(1.6) - 1) < 1e-9); assert.ok(Math.abs(sbNeedle(3.2)) < 1e-9);
+  assert.ok(sbGreen(0.5) && !sbGreen(0.2) && !sbGreen(0.8));
+  assert.ok(sbLift(1) > sbLift(4) && sbLift(4) > sbLift(7)); assert.ok(sbLift(7) * 7 > sbLift(1) * 1, 'a full crew still lifts more per green than one');
+});
+test('SUBMARINE review: the box office against a target that grows with the crew; 60% and up is FRESH', () => {
+  assert.equal(sbTarget(1), 76); assert.equal(sbTarget(4), 118);
+  assert.ok(sbReview(sbTarget(4) * 0.55, 4).fresh); assert.ok(!sbReview(10, 4).fresh); assert.equal(sbReview(-40, 3).pct, 12);
+  assert.equal(sbReview(9999, 7).pct, 99);
+  assert.equal(sbMoney(12.345), '$12.3M'); assert.equal(sbMoney(1500), '$1.50B');
+});
+test('SUBMARINE drinks: screw-ups are sips (3 at most), the MVP hands out 3, the Skipper\'s pick drinks 1 more, FRESH wins for all', () => {
+  const stats = [{ id: 'a', pts: 40, hits: 4, eyes: 2 }, { id: 'b', pts: 5, wet: 1, achoo: 1, clang: 3, loud: 1 }, { id: 'c', pts: 0, dragged: 1 }];
+  const rows = sbTally(stats, { fresh: true, pick: ['c'] });
+  assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[0, 3, true], [3, 0, true], [2, 0, true]]);
+  assert.equal(sbTally(stats, { fresh: false })[0].win, false);
+  assert.equal(sbGoofs({ clang: 5 }), 2, 'dropped pans count two at most');
+  for (const s of [{}, { final: 1 }, { eyes: 4 }, { hits: 9 }, { kos: 9 }, { burns: 9 }, { patched: 9 }, { clang: 2 }, { catches: 9 }, { sealed: 3 }, { wrong: 5 }, { kos: 1 }, { hits: 1 }]) assert.ok(sbCredit(s).length <= 15, sbCredit(s));
+  for (const r of sbTally([{ id: 'x', pts: 9, catches: 9 }, { id: 'y', pts: 9, kos: 9 }], { pick: ['y'] })) assert.ok(r.note.length <= 15, r.note);
+});

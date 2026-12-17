@@ -36,4 +36,5 @@ export const CATALOG = [
   { id: 'barfight', title: 'BAR FIGHT', color: '#E8A04A', tagline: 'Chairs. Bottles. One saloon. Last one standing.', tags: ['Brawl', 'Everyone for themselves', '3 rounds'], load: () => import('./games/barfight.js') },
   { id: 'basement', title: 'HEY BUDDY', color: '#FF2E4D', tagline: 'Somebody bought a party robot for the basement. It locked the door.', tags: ['Basement horror', 'A job each', '3 nights'], load: () => import('./games/basement.js') },
   { id: 'nightshift', title: 'NIGHT SHIFT', color: '#8CFFC1', tagline: 'A gas station at 3 AM. Keep the customers happy. Spot the one that is not human.', tags: ['Horror', 'Whole crew together', '1 AM to 6 AM'], load: () => import('./games/nightshift.js') },
+  { id: 'sub', title: 'SUBMARINE', color: '#6C7BFF', tagline: 'One rusty sub. A gold one with torpedoes. And something big down there.', tags: ['Co-op movie', 'Everyone together', '10 scenes'], load: () => import('./games/sub.js') },
 ];

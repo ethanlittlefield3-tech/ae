@@ -30,6 +30,7 @@ CC0 needs no credit, but we credit anyway: it costs nothing and it is how we kno
 | `library/audio/music/buzzkill.ogg` (BUZZKILL) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Freefall GLIDE | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
 | `library/audio/music/heist.ogg` (HEIST) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down GRAVITY | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
 | `library/audio/music/abduction.ogg` (ABDUCTION) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down DEEP WELL | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
+| `library/audio/music/abduction.ogg` (SUBMARINE, reused) | Same file as ABDUCTION above: [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle), Pull Me Down DEEP WELL | Abstraction (abstractionmusic.com) | CC0 1.0 |
 | `library/audio/music/surgeon.ogg` (DRUNK SURGEON) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Primordial Soup MELODY | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
 | `fonts/Oxanium.woff2` | [Oxanium](https://fonts.google.com/specimen/Oxanium) | Severin Meyer | SIL Open Font License 1.1 |
 | `library/audio/music/russian.ogg` (RUSSIAN) | [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle): Pull Me Down DEEP WELL | Abstraction (abstractionmusic.com) | CC0 1.0. Re-encoded to a smaller mono OGG |
