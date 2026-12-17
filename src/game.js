@@ -120,10 +120,10 @@ export function createGame({ renderer, net, couch, quality }) {
     <div class="go" id="ae-go"></div><div class="bar"><i id="ae-bar"></i></div></section>
   <section id="ae-drinks"><div class="ae-gboard hide" id="ae-gboard"></div><div class="head"><h1 class="ae-h1" id="ae-dh">Bottoms <em>up</em></h1><div class="line" id="ae-dline"></div></div><div class="foot" id="ae-dfoot"></div></section>`;
   // the menu: three big cards, rows of three for a few more, a dense wall of tiles once the pack is big (the full list is on the picker's phone)
-  const NG = GAMES.length, lots = NG > 9, cols = NG > 25 ? 6 : NG > 16 ? 5 : 4;
+  const NG = GAMES.length, lots = NG > 9, cols = NG > 30 ? 7 : NG > 25 ? 6 : NG > 16 ? 5 : 4; // past 30 games: 7 across, so every row clears the crowd on the stage
   $('ae-cards').classList.toggle('many', NG > 3); $('ae-cards').classList.toggle('lots', lots); $('ae-cards').style.setProperty('--cols', cols);
   $('ae-menu').classList.toggle('lots', lots);
-  $('ae-cards').innerHTML = (NG > 3 ? `<div class="ae-card gaunt" data-g="_gauntlet" style="--kc:#FF6A2B"><div class="no">★</div><h2>GAUNTLET</h2><p>All ${NG} back to back, or build your own set. Most wins takes the crown.</p><div class="tags"><span>Every game</span><span>Running score</span></div></div>` : '') + GAMES.map((g, i) => `<div class="ae-card" data-g="${g.id}" style="--kc:${g.color};--tilt:${lots ? (((i * 7) % 5) - 2) * 0.45 : ''}deg;animation-delay:${lots ? (i * 0.022).toFixed(3) : ''}s"><div class="no">${i + 1}</div><h2>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`).join('').replace(/--tilt:deg;animation-delay:s/g, '');
+  $('ae-cards').innerHTML = (NG > 3 ? `<div class="ae-card gaunt" data-g="_gauntlet" style="--kc:#FF6A2B"><div class="no">★</div><h2>GAUNTLET</h2><p>All ${NG} back to back, or build your own set. Most wins takes the crown.</p><div class="tags"><span>Every game</span><span>Running score</span></div></div>` : '') + GAMES.map((g, i) => `<div class="ae-card" data-g="${g.id}" style="--kc:${g.color};--tilt:${lots ? (((i * 7) % 5) - 2) * 0.45 : ''}deg;animation-delay:${lots ? (i * 0.022).toFixed(3) : ''}s"><div class="no">${i + 1}</div><h2${g.title.length > 16 ? ' class="long"' : ''}>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`).join('').replace(/--tilt:deg;animation-delay:s/g, '');
   const cardEls = [...$('ae-cards').children]; let spotT = 1.2, spotOn = null;
   function spotlight(dt) { // while somebody picks, the wall keeps nudging a random game forward
     if (build && spotOn) { spotOn.classList.remove('spot'); spotOn = null; } if (!lots || build || (spotT -= dt) > 0) return; spotT = 1.6 + Math.random() * 0.8;
@@ -159,7 +159,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function goMenu() {
     for (const s of seats.list) if (!dressing(s)) { s.late = false; s.ready = true; } // a late joiner still building a body keeps building
-    set('menu'); want.x = 0; want.y = lots ? 0.36 : 0.31; want.z = 12.5; want.ty = 1.0; for (const c of cardEls) c.classList.remove('hot'); gaunt = null; build = null; music(MUSIC('menu'), 0.45); card = null;
+    set('menu'); want.x = 0; want.y = NG > 30 ? 0.4 : lots ? 0.36 : 0.31; want.z = NG > 30 ? 15.5 : 12.5; want.ty = 1.0; for (const c of cardEls) c.classList.remove('hot'); gaunt = null; build = null; music(MUSIC('menu'), 0.45); card = null;
     picker = whoPicks();
     menuScreens();
   }
@@ -218,7 +218,7 @@ export function createGame({ renderer, net, couch, quality }) {
     THREE, renderer, canvas, hud, players, seats, test: TEST, quality, drinksOn,
     ctl: s => seats.ctl(s), screen: (s, u) => seats.screen(s, { ...u, theme: { acc: g.color, bg: g.phoneBg || '#0E1512', ...(u.theme || {}) } }), status: (s, st) => seats.status(s, st), vibrate: (s, ms) => seats.vibrate(s, ms),
     opt: (k, d) => QS.get(k) != null && isFinite(+QS.get(k)) ? +QS.get(k) : d,
-    banner(text, small = '', secs = 1.8) { hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); const b = document.createElement('div'); b.className = 'ae-banner'; b.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); hud.appendChild(b); setTimeout(() => b.remove(), secs * 1000); },
+    banner(text, small = '', secs = 1.8) { hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); const b = document.createElement('div'); b.className = 'ae-banner'; b.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); hud.appendChild(b); const w = hud.clientWidth * 0.94, sw = b.scrollWidth; if (w > 0 && sw > w) b.style.fontSize = Math.max(18, parseFloat(getComputedStyle(b).fontSize) * w / sw) + 'px'; setTimeout(() => b.remove(), secs * 1000); }, // long names shrink to fit the screen instead of running off it
     color: s => seats.color(s), sfx, tone, noise, lib, hasSound, sound: (name, path) => TEST ? Promise.resolve() : libSound(name, path).catch(() => { }), nameTag, makeChar,
   });
   function startGame(g) {
@@ -228,8 +228,20 @@ export function createGame({ renderer, net, couch, quality }) {
     resize(W, H);
   }
   function endGame() {
-    const res = game.results || [], line = game.headline || ''; try { game.dispose(); } catch (e) { console.warn(e); }
-    game = null; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); goDrinks(res, line);
+    const res = game.results || [], line = game.headline || '', sc = game.scene; try { game.dispose(); } catch (e) { console.warn(e); }
+    freeDrawn(sc); game = null; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); goDrinks(res, line);
+  }
+  // name tags, speech bubbles and painted labels are fresh canvases every game and few games free them: free what is left in the scene.
+  // Same for the lights' shadow maps (a 2048 map is two big textures on the graphics card, every game played)
+  function freeDrawn(sc) {
+    if (!sc) return;
+    try {
+      sc.traverse(o => {
+        if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; }
+        const ms = !o.material ? [] : Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of ms) { let drawn = false; for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m[k] && m[k].isCanvasTexture) { m[k].dispose(); drawn = true; } if (drawn && o.isSprite) m.dispose(); }
+      });
+    } catch (e) { console.warn(e); }
   }
   function goDrinks(results, line, crown = false) {
     set('drinks'); want.x = 0; want.y = 0.19; want.z = 10.4; want.ty = 1.25; music(MUSIC('drinks'), 0.45); // y: low enough that the tallest heads keep their sips under the headline

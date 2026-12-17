@@ -43,7 +43,7 @@ export default {
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05070b); scene.fog = new THREE.Fog(0x05070b, 9, 30);
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 60); camera.position.set(0, 1.85, 3.4);
     const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
-    scene.add(new THREE.HemisphereLight(0x5a6a90, 0x0a0a0a, 0.95));
+    scene.add(new THREE.HemisphereLight(0x5a6a90, 0x0a0a0a, 1.25)); // enough moonlight that the suspects at the ends of the line still read
     const torch = new THREE.SpotLight(0xfff4dc, 60, 26, 0.42, 0.6, 1.2); torch.position.set(0.4, 1.7, 4.2); torch.target.position.set(0, 0.6, -4); torch.castShadow = L.sh; torch.shadow.mapSize.set(L.map, L.map); scene.add(torch, torch.target);
     const red = new THREE.PointLight(0xff2a2a, 0, 16, 1.4), blue = new THREE.PointLight(0x2a5aff, 0, 16, 1.4); red.position.set(5.6, 1.9, 1.2); blue.position.set(6.3, 1.9, 1.4); scene.add(red, blue);
     const own = [], keep = o => { own.push(o); return o; };
@@ -318,7 +318,7 @@ export default {
         pen.visible = false;
       }
       // the bodycam: breathing, a slow drift, the lights on the car
-      rig.rotation.z = Math.sin(T * 0.7) * 0.006; rig.position.set(Math.sin(T * 0.5) * 0.04, Math.sin(T * 1.6) * 0.02, 0); camera.lookAt(0, 0.55, key === 'line' ? -4.2 : -3.2);
+      rig.rotation.z = Math.sin(T * 0.7) * 0.006; rig.position.set(Math.sin(T * 0.5) * 0.04, Math.sin(T * 1.6) * 0.02, 0); camera.lookAt(0, 0.85, key === 'line' ? -4.2 : -3.2); // aimed a little higher, so tall heads and their stamps clear the title
       const fl = Math.floor(T * 6) % 4; red.intensity = fl < 2 ? 22 : 0; blue.intensity = fl < 2 ? 0 : 22; barR.visible = fl < 2; barB.visible = fl >= 2;
       if (phase !== 'choose') el.cards.classList.toggle('on', phase === 'count');
       const d = new Date(Date.UTC(2026, 11, 14, 2, 13, 0) + T * 1000); el.ts.textContent = d.toISOString().replace('T', ' ').slice(0, 19) + 'Z';

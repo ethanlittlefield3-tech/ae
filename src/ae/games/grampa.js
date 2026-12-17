@@ -152,7 +152,7 @@ export default {
     // instanced kinds of thing: one InstancedMesh per kind, drawn from the alive things each frame
     const kindIM = (s, k, geo, mat, max) => { const m = new THREE.InstancedMesh(trash(s, geo), trash(s, mat), max); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); s.g.add(m); s.ims[k] = m; return m; };
     const thing = o => { const t = { alive: true, hp: 1, r: 0.5, shoot: true, solid: true, pos: new V(), q: new THREE.Quaternion(), s: 1, spin: new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), sp: 1 + Math.random() * 2, ...o }; things.push(t); return t; };
-    const wetMat = (col, o = {}) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0.05, vertexColors: !!o.vc, ...o, vc: undefined });
+    const wetMat = (col, { vc, ...o } = {}) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0.05, vertexColors: !!vc, ...o });
 
     // the living room: the crew gets shrunk, the pill goes in the prune juice, grampa drinks it
     function setShrink() {

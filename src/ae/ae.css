@@ -81,6 +81,7 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 .ae-cards.lots .ae-card h2 { font-size: calc(6.4vw / var(--cols, 5)); letter-spacing: .03em; text-shadow: 2px 2px 0 #050806; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
 .ae-cards.lots .ae-card p { font-size: calc(4.2vw / var(--cols, 5)); line-height: 1.22; color: #C9D3CC; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; position: relative; }
 .ae-cards.lots .ae-card .tags { display: none; }
+.ae-cards.lots .ae-card h2.long { font-size: calc(5.3vw / var(--cols, 5)); letter-spacing: .01em; } /* WILD WEST TRAIN JOB fits without the dots */
 .ae-cards.lots .ae-card.spot { scale: 1.07; outline-width: 4px; background: color-mix(in srgb, var(--kc) 16%, #121C17); z-index: 2; }
 .ae-cards.lots .ae-card.spot .no { opacity: .32; }
 .ae-cards.lots .ae-card.hot { scale: 1.12; outline-width: 5px; z-index: 3; animation: bop .5s ease-in-out infinite; }

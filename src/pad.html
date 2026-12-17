@@ -20,6 +20,7 @@ body.playing #pj{display:none} body.playing #pp{display:block}
 #pbar i{width:16px;height:16px;border-radius:50%;background:var(--c,#ff6a2b);flex:none}
 #pname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw;font-weight:700;letter-spacing:.04em}
 #pmsg{flex:1;text-align:right;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-aspect-ratio:1/1){#pmsg{white-space:normal;font-size:12px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}} /* upright phones: the game's note gets two lines instead of being cut off */
 #php{width:20vw;max-width:140px;height:10px;border-radius:5px;background:#26332c;overflow:hidden;display:none}
 #php b{display:block;height:100%;width:100%;background:#9dff5a;transform-origin:left;transition:transform .15s}
 #scr{position:absolute;left:0;right:0;top:46px;bottom:0;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}

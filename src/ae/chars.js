@@ -37,9 +37,11 @@ export function bake(root, movers = [], { shadows = true } = {}) {
     for (const ch of o.children) {
       if (movers.includes(ch)) continue;
       if (ch.isMesh && !ch.userData.keep && !ch.userData.baked) {
-        const g = ch.geometry.clone(); g.applyMatrix4(_m.multiplyMatrices(inv, ch.matrixWorld));
-        for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-        if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+        // copy only what the merge keeps (a geometry's own clone() first builds a fresh default box/cylinder, then throws it away)
+        const src = ch.geometry, g = new THREE.BufferGeometry(), np = src.attributes.position.count;
+        g.setAttribute('position', src.attributes.position.clone()); if (src.attributes.normal) g.setAttribute('normal', src.attributes.normal.clone());
+        if (src.index) g.setIndex(src.index.clone()); else { const ix = new (np > 65535 ? Uint32Array : Uint16Array)(np); for (let i = 0; i < np; i++) ix[i] = i; g.setIndex(new THREE.BufferAttribute(ix, 1)); }
+        g.applyMatrix4(_m.multiplyMatrices(inv, ch.matrixWorld));
         const n = g.attributes.position.count, col = new Float32Array(n * 3); _c.copy(ch.userData.col); // (a THREE.Color made from a hex number is already in the renderer's working colours)
         for (let i = 0; i < n; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; }
         g.setAttribute('color', new THREE.BufferAttribute(col, 3)); geos.push(g); kill.push(ch);

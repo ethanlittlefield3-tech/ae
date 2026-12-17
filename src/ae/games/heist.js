@@ -124,7 +124,7 @@ export default {
     const own = [], keep = o => { own.push(o); return o; };
     if (!test) for (const [k, f] of [['hs-boom', 'kenney-scifi/explosionCrunch_000.ogg'], ['hs-punch', 'kenney-impact/impactPunch_heavy_001.ogg'], ['hs-thud', 'kenney-impact/impactPunch_medium_002.ogg'],
       ['hs-metal', 'kenney-impact/impactMetal_heavy_002.ogg'], ['hs-glass', 'kenney-impact/impactGlass_heavy_001.ogg'], ['hs-sting', 'kenney-jingles/jingles_STEEL04.ogg'], ['hs-win', 'kenney-jingles/jingles_SAX07.ogg'],
-      ['hs-door', 'kenney-scifi/doorOpen_000.ogg'], ['hs-zap', 'kenney-scifi/laserSmall_002.ogg'], ['hs-beep', 'kenney-interface/click_002.ogg'], ['hs-cash', 'kenney-interface/confirmation_002.ogg']]) ctx.sound(k, f);
+      ['hs-door', 'kenney-scifi/doorOpen_000.ogg'], ['hs-zap', 'kenney-scifi/forceField_000.ogg'], ['hs-beep', 'kenney-interface/click_002.ogg'], ['hs-cash', 'kenney-interface/confirmation_002.ogg']]) ctx.sound(k, f);
     const snd = (k, alt = 'thud', v = 0.7) => ctx.sfx(ctx.hasSound(k) ? k : alt, v);
     const beep = (f = 880, d = 0.08, v = 0.05, type = 'square') => ctx.tone({ type, f0: f, f1: f, dur: d, vol: v });
 
