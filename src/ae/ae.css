@@ -266,6 +266,20 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 .hud-fishing .gain { position: absolute; transform: translate(-50%, -100%); font: 800 clamp(14px, 1.7vw, 28px)/1 var(--font); letter-spacing: .06em; color: #0E1512; background: var(--pc); border: 3px solid #14181c; border-radius: 10px; padding: .25em .5em; box-shadow: 4px 4px 0 #14181c66; white-space: nowrap; animation: fishgain 1.6s ease-out both; pointer-events: none; }
 .hud-fishing .gain.big { font-size: clamp(20px, 2.6vw, 44px); }
 @keyframes fishgain { 0% { opacity: 0; margin-top: 2vh; scale: .6; } 12% { opacity: 1; margin-top: 0; scale: 1.15; } 25% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; margin-top: -5vh; } }
+/* the chase: the run to the county line, the warden's megaphone, the siren at the screen's edges, the cut to the boat */
+.hud-fishing .run { position: absolute; left: 50%; top: 9.2vh; width: 30vw; height: 1.1vh; min-height: 8px; transform: translateX(-50%); background: #14181c99; border: 3px solid #14181c; border-radius: 99px; display: none; }
+.hud-fishing .run.on { display: block; }
+.hud-fishing .run::after { content: 'LINE'; position: absolute; right: -.4em; top: 50%; transform: translate(100%, -50%); font: 800 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .1em; color: #FFF6DC; background: #2f7a3a; border: 2px solid #14181c; border-radius: 4px; padding: .15em .35em; }
+.hud-fishing .run i { position: absolute; top: 50%; width: 1.6vw; height: 1.6vw; min-width: 12px; min-height: 12px; border: 3px solid #14181c; border-radius: 50%; transform: translate(-50%, -50%); }
+.hud-fishing .run .me { background: #FFD23A; z-index: 1; } .hud-fishing .run .wd { background: #2f7a3a; animation: blink .4s steps(1) infinite; }
+.hud-fishing .meg { position: absolute; transform: translate(-50%, -100%); max-width: 26vw; font: 800 clamp(12px, 1.4vw, 24px)/1.1 var(--font); letter-spacing: .04em; color: #14181c; background: #FFF6DC; border: 3px solid #14181c; border-radius: 14px; padding: .35em .7em; box-shadow: 4px 4px 0 #14181c66; text-align: center; opacity: 0; pointer-events: none; }
+.hud-fishing .meg::after { content: ''; position: absolute; left: 30%; bottom: -12px; border: 10px solid transparent; border-top-color: #14181c; border-bottom: 0; }
+.hud-fishing .meg.on { opacity: 1; animation: pin .25s ease-out both; --tilt: 2deg; }
+.hud-fishing .siren { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s; box-shadow: inset 0 0 6vw #ff2a2a; }
+.hud-fishing .siren.on { opacity: .55; animation: siren .5s steps(1) infinite; } .hud-fishing .siren.hot { opacity: 1; animation: siren .25s steps(1) infinite; }
+@keyframes siren { 0% { box-shadow: inset 0 0 6vw #ff2a2a; } 50% { box-shadow: inset 0 0 6vw #2a6aff; } }
+@media (prefers-reduced-motion: reduce) { .hud-fishing .siren.on, .hud-fishing .siren.hot { animation: none; } .hud-fishing .run .wd { animation: none; } }
+.hud-fishing .fade { position: absolute; inset: 0; background: #050806; opacity: 0; transition: opacity .22s; pointer-events: none; } .hud-fishing .fade.on { opacity: 1; }
 body:has(.hud-alley) #ae-kb { bottom: auto; top: 11vh; } /* keep the keyboard seat off the news ticker */
 .hud-alley .bug em { font-style: normal; color: #FFB21F; margin-left: .3em; min-width: 2.6em; } .hud-alley .bug em.low { color: #FF2A2A; animation: blink .5s steps(1) infinite; }
 
