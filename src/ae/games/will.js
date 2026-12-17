@@ -207,12 +207,13 @@ export default {
     title(['Grampa hid his will', 'somewhere in this house'], pt);
 
     // a new round: hide the will somewhere new, far from everyone, and send the lawyer to a room far from it
+    let hidAt = -1; // where the will was hidden last round (will.spot turns -2 once someone finds it)
     function hide() {
       round++; left = SECS; hintT = 0; hint = 0; ghost.visible = false; late = false; el.film.classList.remove('late'); el.watch.classList.remove('late');
       FURN.forEach((it, i) => { it.done = false; hideMark(i); }); for (const f of F) { f.srch = null; f.srT = 0; f.sign = 0; f.goal = -1; }
-      const last = will.spot, score = it => Math.min(...F.map(f => Math.hypot(f.x - it.sx, f.z - it.sz))) + Math.random() * 3;
+      const last = hidAt, score = it => Math.min(...F.map(f => Math.hypot(f.x - it.sx, f.z - it.sz))) + Math.random() * 3;
       const pick = FURN.filter(it => it.i !== last && (last < 0 || it.room !== FURN[last].room)).sort((a, b) => score(b) - score(a)).slice(0, 5);
-      will.spot = pick[Math.floor(Math.random() * pick.length)].i; will.holder = null; will.fly = 0; will.lock = null; will.g.visible = false;
+      will.spot = hidAt = pick[Math.floor(Math.random() * pick.length)].i; will.holder = null; will.fly = 0; will.lock = null; will.g.visible = false;
       const wr = ROOMS[FURN[will.spot].room], far = ROOMS.filter(r => r.i !== wr.i && r.i !== lawyer.room && Math.abs(r.c - wr.c) + Math.abs(r.r - wr.r) >= 2);
       const lr = far.length ? far[Math.floor(Math.random() * far.length)] : ROOMS.find(r => r.i !== wr.i);
       lawyer.room = lr.i; lawyer.x = lr.x + (lr.c === 1 ? 0 : lr.c === 0 ? 0.6 : -0.6); lawyer.z = lr.z + (lr.r ? -0.2 : 0.4); lawyer.g.position.set(lawyer.x, 0, lawyer.z); lawyer.g.rotation.y = 0; ring.position.set(lawyer.x, 0.035, lawyer.z);
