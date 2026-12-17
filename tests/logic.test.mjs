@@ -330,3 +330,46 @@ test('INSIDE GRAMPA drinks: screw-ups are sips (3 at most), the MVP hands out 3,
   for (const s of [{}, { pts: 123456 }, { crash: 9 }, { wrong: 1 }, { thrown: 2 }, { burns: 40 }, { kills: 999 }, { beats: 99 }]) { assert.ok(G.credit(s, false).length <= 15, G.credit(s, false)); assert.ok(G.credit(s, true).length <= 15); }
   for (const k of Object.keys(G.LINES)) assert.ok(G.LINES[k].length > 0);
 });
+
+// ----- WILD WEST TRAIN JOB: the script, the bounty, the split, the duel and the drinks -----
+import { SCENES as TJ_SCENES, sceneIndex as tjScene, money as tjMoney, target as tjTarget, review as tjReview, split as tjSplit, shares as tjShares, credit as tjCredit, tally as tjTally, sheriffDraw as tjDraw, bridgeGrade as tjBridge } from '../src/ae/games/trainjob-logic.js';
+test('WILD WEST TRAIN JOB is ten scenes in order, from the ride to the split, about five and a half minutes', () => {
+  assert.equal(TJ_SCENES.length, 10); assert.equal(new Set(TJ_SCENES.map(s => s.id)).size, 10);
+  TJ_SCENES.forEach((s, i) => { assert.equal(s.no, i + 1); assert.equal(tjScene(s.id), i); assert.ok(s.name && s.tag && s.obj, s.id); });
+  assert.equal(TJ_SCENES[0].id, 'ride'); assert.equal(TJ_SCENES[9].id, 'split');
+  const total = TJ_SCENES.reduce((a, s) => a + s.len, 0); assert.ok(total > 300 && total < 400, String(total));
+});
+test('the verdict: reaching the target is a LEGEND, nothing earned is not, and the score stays between 5 and 99', () => {
+  for (let n = 1; n <= 7; n++) {
+    assert.equal(tjReview(tjTarget(n), n).legend, true); assert.equal(tjReview(0, n).legend, false);
+    assert.equal(tjReview(Math.ceil(tjTarget(n) * 5 / 9), n).legend, true, 'five ninths of the target is just enough');
+    for (const b of [-99999, 0, 1234, 1e7]) { const r = tjReview(b, n); assert.ok(r.pct >= 5 && r.pct <= 99); assert.ok(r.quote.length > 4); }
+  }
+  assert.ok(tjTarget(7) > tjTarget(2), 'a bigger gang needs a bigger bounty');
+  assert.equal(tjMoney(12500), '$12,500'); assert.equal(tjMoney(-500), '-$500');
+});
+test('the split: nobody takes it is honor, one taker rides off with all of it, two takers is a standoff and the takers get nothing', () => {
+  const P = t => ['a', 'b', 'c', 'd'].map(id => ({ id, take: t.includes(id) }));
+  assert.equal(tjSplit(P([])).kind, 'honor'); assert.deepEqual(tjShares(P([]), 1000), { a: 250, b: 250, c: 250, d: 250 });
+  assert.deepEqual(tjSplit(P(['c'])), { kind: 'thief', thieves: ['c'] }); assert.deepEqual(tjShares(P(['c']), 1000), { a: 0, b: 0, c: 1000, d: 0 });
+  assert.equal(tjSplit(P(['a', 'd'])).kind, 'standoff'); assert.deepEqual(tjShares(P(['a', 'd']), 1000), { a: 0, b: 500, c: 500, d: 0 });
+  assert.deepEqual(tjShares(P(['a', 'b', 'c', 'd']), 1000), { a: 0, b: 0, c: 0, d: 0 }, 'all greedy, nobody paid');
+});
+test('WILD WEST drinks: screw-ups are sips (3 at most), the most wanted hands out 3, a lone thief hands out 2 more, a standoff costs the greedy 2', () => {
+  const stats = [{ id: 'a', pts: 4000, hats: 6 }, { id: 'b', pts: 900, lassoed: 1, bucked: 1, clothes: 3, hatoff: 3, foot: 1 }, { id: 'c', pts: 200, fell: 1 }];
+  let rows = tjTally(stats, { legend: true });
+  assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[0, 3, true], [3, 0, true], [1, 0, true]]);
+  rows = tjTally(stats, { legend: false, split: { kind: 'thief', thieves: ['c'] } });
+  assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[1, 3, false], [4, 0, false], [1, 2, true]], 'the thief always wins, the rest drink 1 for trusting them');
+  rows = tjTally(stats, { legend: true, split: { kind: 'standoff', thieves: ['a', 'c'] } });
+  assert.deepEqual(rows.map(r => [r.take, r.win]), [[2, false], [3, true], [3, false]], 'a greedy outlaw drinks 2 and loses even a LEGEND');
+  for (const s of [{}, { fast: 3 }, { dyn: 2 }, { guards: 9 }, { hats: 12 }, { gold: 14 }, { perfect: 1 }, { foot: 1 }, { rode: 1 }, { clothes: 4 }, { hatoff: 5 }, { early: 1 }]) assert.ok(tjCredit(s).length <= 16, tjCredit(s));
+  assert.ok(rows.concat(tjTally(stats, {})).every(r => r.note.length <= 16), 'the drinks card notes are short');
+});
+test("HIGH NOON: the Sheriff draws faster every round but never faster than 0.32 s; the bridge pays most when it blows right at the edge", () => {
+  const mid = () => 0.5;
+  assert.ok(tjDraw(0, mid) > tjDraw(1, mid) && tjDraw(1, mid) > tjDraw(2, mid));
+  for (let r = 0; r < 9; r++) for (const v of [0, 0.5, 0.999]) assert.ok(tjDraw(r, () => v) >= 0.32);
+  assert.equal(tjBridge(3).k, 'perfect'); assert.equal(tjBridge(-1).k, 'late'); assert.equal(tjBridge(15).k, 'good'); assert.equal(tjBridge(40).k, 'early');
+  assert.ok(tjBridge(3).pay > tjBridge(15).pay && tjBridge(15).pay > tjBridge(40).pay && tjBridge(40).pay > tjBridge(-1).pay);
+});
