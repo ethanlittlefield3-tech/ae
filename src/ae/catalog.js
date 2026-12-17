@@ -30,4 +30,5 @@ export const CATALOG = [
   { id: 'heist', title: 'HEIST', color: '#3FE0A0', tagline: 'One bank. Twelve scenes. Everybody has a job.', tags: ['Co-op movie', 'One job each', '12 scenes'], load: () => import('./games/heist.js') },
   { id: 'abduction', title: 'ABDUCTION', color: '#9DFF5A', tagline: 'One of you has a flying saucer. The rest of you are cows. Badly.', tags: ['One vs the rest', 'Hide in the herd', '3 passes'], load: () => import('./games/abduction.js') },
   { id: 'surgeon', title: 'DRUNK SURGEON', color: '#2EE6C8', tagline: 'One patient. Seven surgeons. Nobody is sober.', tags: ['Co-op', 'One patient each time', '3 patients'], load: () => import('./games/surgeon.js') },
+  { id: 'mech', title: 'SUPER MECH', color: '#FF3B6B', tagline: 'One of you built a giant mech in the garage. The rest of you have propane.', tags: ['Boss fight', 'One mech vs everyone', 'Until it drops'], load: () => import('./games/mech.js') },
 ];
