@@ -2543,3 +2543,26 @@ body:has(.hud-hostage) #ae-kb { left: 12px; right: auto; top: auto; bottom: 12px
 .hud-orbit .or-full.on { opacity: 1; animation: blink 1s steps(1) infinite; }
 .hud-orbit.or-fullmoon::before { background: radial-gradient(ellipse at 50% 55%, transparent 55%, #3a0a0099 100%); }
 .hud-orbit .ae-banner { color: var(--or); }
+
+/* ---------- ELEVATOR: a brass floor indicator, a button panel with everyone on it, the finish board ---------- */
+.hud-elevator .ind { position: absolute; left: 50%; top: 2vh; transform: translateX(-50%); text-align: center; padding: .9vh 2.2vw 1vh; background: linear-gradient(#3a2c14, #1c150a); border: .3vw solid #C9A24A; border-radius: 1.6vw 1.6vw .6vw .6vw; box-shadow: 0 .5vh 0 #0008, inset 0 0 1.4vw #000a; }
+.hud-elevator .ind b { display: block; font: 800 clamp(20px, 2.6vw, 44px)/1 var(--font); letter-spacing: .3em; color: #FFC24A; text-shadow: 0 0 .6vw #FF8A00, 3px 3px 0 #000; }
+.hud-elevator .ind .race { display: block; margin-top: .7vh; font: 800 clamp(9px, .9vw, 15px)/1 var(--font); letter-spacing: .2em; color: #F4EFE2; }
+.hud-elevator .panel { position: absolute; left: 1.6vw; top: 13vh; bottom: 7vh; width: 4.2vw; min-width: 44px; background: linear-gradient(90deg, #8a7a5a, #d8c08a 45%, #8a7a5a); border-radius: 1vw; border: .25vw solid #3a2c14; box-shadow: .4vw .4vw 0 #0008; }
+.hud-elevator .panel .fb { position: absolute; left: 50%; transform: translate(-50%, 50%); }
+.hud-elevator .panel .fb u { display: flex; align-items: center; justify-content: center; width: 1.9vw; height: 1.9vw; min-width: 20px; min-height: 20px; border-radius: 50%; text-decoration: none; font: 800 clamp(8px, .75vw, 13px)/1 var(--font); color: #5a4a2a; background: #efe3c0; border: .15vw solid #5a4a2a; transition: all .2s; }
+.hud-elevator .panel .fb.lit u { color: #14110A; background: #FFC24A; box-shadow: 0 0 .9vw #FF8A00; }
+.hud-elevator .panel .fb.goal u { color: #fff; background: #FF6A2B; border-color: #fff; animation: elgoal .8s ease-in-out infinite alternate; }
+.hud-elevator .panel i { position: absolute; width: .9vw; height: .9vw; min-width: 9px; min-height: 9px; transform: translate(-50%, 50%); margin-left: 3vw; border-radius: 50%; background: var(--pc); border: 2px solid #14110A; transition: bottom .12s linear; }
+.hud-elevator .panel i.done { opacity: .35; }
+.hud-elevator .board { position: absolute; right: 2vw; top: 3vh; display: flex; flex-direction: column; gap: .6vh; }
+.hud-elevator .board p { margin: 0; padding: .4vh .8vw .4vh .3vw; font: 800 clamp(12px, 1.2vw, 20px)/1 var(--font); letter-spacing: .08em; color: #F4EFE2; background: #14110Acc; border-left: .4vw solid var(--pc); animation: elin .3s ease-out; }
+.hud-elevator .board p u { display: inline-block; width: 1.8em; text-decoration: none; color: #FFC24A; text-align: center; }
+.hud-elevator .clock { position: absolute; right: 2vw; bottom: 4vh; font: 800 clamp(18px, 2.2vw, 36px)/1 var(--font); letter-spacing: .12em; color: #FFC24A; text-shadow: 3px 3px 0 #000; }
+.hud-elevator .clock.hot { color: #FF6A2B; animation: elgoal .5s ease-in-out infinite alternate; }
+.hud-elevator .title { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%) rotate(-1.5deg); text-align: center; white-space: nowrap; font: 800 clamp(20px, 2.7vw, 44px)/1.05 var(--font); color: #F4EFE2; letter-spacing: .05em; text-shadow: 3px 3px 0 #8a5a10, 6px 6px 0 #000; opacity: 0; transition: opacity .25s; }
+.hud-elevator .title.on { opacity: 1; } .hud-elevator .title small { display: block; font-size: .45em; letter-spacing: .22em; color: #FFC24A; text-shadow: 2px 2px 0 #000; margin-top: .3em; }
+.hud-elevator .ae-banner { color: #FFC24A; }
+body:has(.hud-elevator) #ae-kb { left: auto; right: 12px; bottom: 12px; }
+@keyframes elgoal { to { filter: brightness(1.35); scale: 1.08; } }
+@keyframes elin { from { opacity: 0; translate: 2vw 0; } }
