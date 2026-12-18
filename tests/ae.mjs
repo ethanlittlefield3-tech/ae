@@ -1674,6 +1674,13 @@ try {
     await tapB(phones[f1], 0, 83);
     ok('BUBBLE blows bubbles up from the gutter', await waitFor(tv, i => AE.game.F[i].bubCD > 0, f1, 6000));
     await phones[f1].screenshot({ path: 'tests/out/phone-snowglobe.png' });
+    { const h = H[5]; await tv$(i => { const G = AE.game; G.trainAt(0); G.place(i, Math.cos(0.55) * 5.35, Math.sin(0.55) * 5.35); }, h);
+      ok('The toy train going round bowls over whoever stands on the track', await waitFor(tv, i => AE.game.F[i].trainT > 0 || AE.game.F[i].out, h, 8000), JSON.stringify(await tv$(i => [AE.game.train, AE.game.F[i].x, AE.game.F[i].z], h))); }
+    { const h = H[0]; await tv$(i => { const G = AE.game, f = G.F[i]; G.place(i, -1, 1); G.drop('BOOTS', -1, 1.2); }, h);
+      ok('Touching a pickup takes it: SPIKED BOOTS', await waitFor(tv, i => AE.game.F[i].boots > 0, h, 6000));
+      ok('...and the phone says so', await waitFor(phones[h], () => /BOOTS/.test(document.getElementById('pmsg').textContent), null, 6000)); }
+    await tv$(() => AE.game.swat(1));
+    ok('The cat swats the globe: eyes first, then the paw', await waitFor(tv, () => AE.game.cat === 'swipe', null, 6000) && await waitFor(tv, () => AE.game.cat === 'idle', null, 6000));
     await tv$(() => AE.game.skip());
     ok('Time up: the round ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Whoever fell in drinks; somebody wins', r[f1][0] >= 1 && r.some(x => x[2]), JSON.stringify(r)); } }
