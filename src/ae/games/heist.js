@@ -243,14 +243,25 @@ export default {
     }
     const _v3 = new THREE.Vector3();
     const toScreen = (x, y, z) => { _v3.set(x, y, z).project(camera); return { x: (_v3.x * 0.5 + 0.5) * innerWidth, y: (0.5 - _v3.y * 0.5) * innerHeight, z: _v3.z }; };
-    let tagsOn = true;
-    function paintTags() {
+    let tagsOn = true; const TG = [], PL = [];
+    function paintTags(dt = 1 / 60) {
+      TG.length = 0; PL.length = 0;
       for (const c of C) {
-        if (!tagsOn || !c.ch.root.visible || c.hideTag) { c.el.style.opacity = 0; continue; }
+        if (!tagsOn || !c.ch.root.visible || c.hideTag) { c.el.style.opacity = 0; c._oy = null; continue; }
         const r = c.ch.root, p = c.tagAt ? toScreen(c.tagAt.x, c.tagAt.y, c.tagAt.z) : toScreen(r.position.x, r.position.y + c.ch.height * r.scale.y + 0.2, r.position.z);
-        if (p.z > 1) { c.el.style.opacity = 0; continue; }
-        c.el.style.opacity = 1; c.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;
-        const lab = T < c.labT ? c.lab : ''; if (c._lab !== lab) { c._lab = lab; c.elI.textContent = lab; c.el.classList.toggle('lab', !!lab); }
+        if (p.z > 1) { c.el.style.opacity = 0; c._oy = null; continue; }
+        const lab = T < c.labT ? c.lab : ''; if (c._lab !== lab) { c._lab = lab; c.elI.textContent = lab; c.el.classList.toggle('lab', !!lab); c._wh = null; }
+        if (!c._wh) c._wh = [c.el.offsetWidth || 60, c.el.offsetHeight || 22];
+        c._px = p.x; c._py = p.y; TG.push(c);
+      }
+      // tags that would sit on top of each other stack up (as in HIGHJACK): the lowest on the screen keeps its place
+      TG.sort((a, b) => b._py - a._py);
+      for (const c of TG) {
+        const [w, h] = c._wh; let y = c._py;
+        for (let k = 0; k < 8; k++) { const o = PL.find(q => Math.abs(q.x - c._px) < (q.w + w) / 2 + 2 && y > q.y - q.h - 2 && y - h < q.y + 2); if (!o) break; y = o.y - o.h - 3; }
+        PL.push({ x: c._px, y, w, h });
+        c._oy = c._oy == null ? y - c._py : c._oy + (y - c._py - c._oy) * Math.min(1, dt * 16);
+        c.el.style.opacity = 1; c.el.style.transform = `translate(${c._px.toFixed(1)}px,${(c._py + c._oy).toFixed(1)}px) translate(-50%,-100%)`;
       }
     }
     // crosshairs, one per crook, for the scenes where everybody throws things at the screen
@@ -1265,7 +1276,7 @@ export default {
       for (const c of C) c.I = input(c, dt);
       stepScene(dt); if (G.done) return;
       for (const c of C) { if (c.ch.root.visible) c.ch.update(T, dt); }
-      stepFx(dt); stepCam(dt); paintTags();
+      stepFx(dt); stepCam(dt); paintTags(dt);
       const left = Math.max(0, S.len - st); el.tm.style.transform = `scaleX(${clamp(left / Math.min(S.len, 200), 0, 1).toFixed(3)})`;
       // the scene clock: seconds left, and the last few tick and go red
       const timed = !['pitch', 'split'].includes(S.m.id) && ending < 0, sec = Math.ceil(left), lab = timed ? `0:${String(Math.min(59, sec)).padStart(2, '0')}` : '';

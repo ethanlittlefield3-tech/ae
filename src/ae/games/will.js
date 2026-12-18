@@ -298,6 +298,20 @@ export default {
       if (still && d < still) return c; c.x = dx / d; c.y = -dz / d; return c;
     }
 
+    // name chips that would sit on top of each other stack up: the lowest on the screen keeps its place, the others move up out of its way
+    const TAGS = [], PLC = []; let tagSz = 0;
+    const tagAt = (node, x, y, z) => { v3.set(x, y, z).project(camera); node._px = (v3.x * 0.5 + 0.5) * innerWidth; node._py = (0.5 - v3.y * 0.5) * innerHeight; if (!TAGS.includes(node)) TAGS.push(node); };
+    function stackTags(dt) {
+      if ((tagSz -= dt) <= 0) { tagSz = 0.5; for (const n of TAGS) n._wh = [n.offsetWidth || 60, n.offsetHeight || 24]; } // sizes read twice a second, not every frame
+      PLC.length = 0; const order = TAGS.slice().sort((a, b) => b._py - a._py);
+      for (const n of order) {
+        const [w, h] = n._wh || [60, 24]; let y = n._py;
+        for (let k = 0; k < 8; k++) { const o = PLC.find(q => Math.abs(q.x - n._px) < (q.w + w) / 2 + 2 && y > q.y - q.h - 2 && y - h < q.y + 2); if (!o) break; y = o.y - o.h - 3; }
+        PLC.push({ x: n._px, y, w, h });
+        n._oy = n._oy == null ? y - n._py : n._oy + (y - n._py - n._oy) * Math.min(1, dt * 16);
+        n.style.left = n._px.toFixed(1) + 'px'; n.style.top = (n._py + n._oy).toFixed(1) + 'px';
+      }
+    }
     const v3 = new THREE.Vector3(), place2D = (node, x, y, z) => { v3.set(x, y, z).project(camera); node.style.left = ((v3.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px'; node.style.top = ((0.5 - v3.y * 0.5) * innerHeight).toFixed(1) + 'px'; };
     G.update = dt => {
       T += dt; if ((titleT -= dt) <= 0) el.title.classList.remove('on');
@@ -362,7 +376,7 @@ export default {
         }
         if (f._has !== (will.holder === f)) { f._has = will.holder === f; f.tag.classList.toggle('has', f._has); }
         const sk = f.srch ? Math.min(1, f.srT / SEARCH) : 0; if (f._sk !== sk) { f._sk = sk; f.tag.style.setProperty('--s', sk.toFixed(3)); f.tag.classList.toggle('srch', sk > 0); }
-        place2D(f.tag, f.x, f.ch.height + 0.25, f.z);
+        tagAt(f.tag, f.x, f.ch.height + 0.25, f.z);
       }
       // the will
       if ((will.lockT -= dt) <= 0) will.lock = null;
@@ -376,7 +390,7 @@ export default {
       // the lawyer taps his watch; his circle glows when the holder is close
       const hold = will.holder, sk = hold ? Math.min(1, hold.sign / SIGN) : 0; lawyer.g.rotation.y = Math.sin(T * 1.3) * 0.25; lawyer.g.position.y = sk > 0 ? Math.abs(Math.sin(T * 12)) * 0.04 : 0;
       ring.material.opacity = 0.35 + (hold ? 0.25 + Math.sin(T * 8) * 0.15 : 0); ring.scale.setScalar(1 + sk * 0.12);
-      el.law.style.setProperty('--s', sk.toFixed(3)); el.law.classList.toggle('srch', sk > 0); place2D(el.law, lawyer.x, 2.15, lawyer.z);
+      el.law.style.setProperty('--s', sk.toFixed(3)); el.law.classList.toggle('srch', sk > 0); tagAt(el.law, lawyer.x, 2.15, lawyer.z); stackTags(dt);
       for (const p of props) {
         if (p.away > 0) { if ((p.away -= dt) <= 0) place(p); continue; }
         if (!p.by) { p.g.position.set(p.x, Math.abs(Math.sin(T * 2 + p.t)) * 0.12, p.z); p.g.rotation.y = T * 1.2 + p.t; }

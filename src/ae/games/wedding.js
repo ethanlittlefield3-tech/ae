@@ -134,7 +134,7 @@ export default {
       bake(b, [], { shadows: true }); w.g.add(b);
       const piv = Gp(P(new THREE.CylinderGeometry(0.07, 0.06, 0.7, 8), d.id === 'mom' ? skin : 0x2b2b3a, [0, -0.35, 0])); piv.position.set(0.3, 1.6, 0); w.arm = piv; bake(piv, [], { shadows: true }); w.g.add(piv);
       w.g.scale.setScalar(1.2); scene.add(w.g);
-      const tag = ctx.nameTag(d.name, d.css, { scale: 1.8 }); tag.position.y = 2.95; w.g.add(tag);
+      const tag = ctx.nameTag(d.name, d.css, { scale: 1.8 }); tag.position.y = 2.95; w.g.add(tag); w.tag = tag;
       w.coneM = keep(new THREE.MeshBasicMaterial({ color: d.id === 'mom' ? 0xfff2a0 : 0xd8d0ff, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending })); w.coneC = w.coneM.color.clone();
       const cone = new THREE.Mesh(keep(new THREE.CircleGeometry(d.coneR, 20, -d.coneA, d.coneA * 2)), w.coneM); cone.rotation.x = -PI / 2; w.coneG = new THREE.Group(); w.coneG.add(cone); w.coneG.position.y = 0.04 + wi * 0.005; scene.add(w.coneG);
       return w;
@@ -344,7 +344,11 @@ export default {
       cam.x += (Math.max(-hx, Math.min(hx, (x0 + x1) / 2)) - cam.x) * ease; cam.z += (Math.max(-hz, Math.min(hz, (z0 + z1) / 2)) - cam.z) * ease;
       const back = cam.k * Math.max(1, 1.75 / asp);
       camera.position.set(cam.x, 21.5 * back, cam.z + 13.2 * back + 0.6); camera.lookAt(cam.x, 0, cam.z + 0.6);
+      // the mom's and the planner's labels: at the top of the hall they would slide under the clock and the panels, so they drop down to stay in view
+      camera.updateMatrixWorld();
+      for (const w of W) { const t = w.tag; t.getWorldPosition(tv1); tv2.copy(tv1); tv2.y += t.scale.y * 1.2; tv1.project(camera); tv2.project(camera); const y = (0.5 - tv1.y * 0.5) * innerHeight, hp = Math.max(1, Math.abs(tv2.y - tv1.y) * 0.5 * innerHeight), top = innerHeight * 0.16; t.center.y = y < top ? 0.5 + (top - y) / hp : 0.5; }
     };
+    const tv1 = new THREE.Vector3(), tv2 = new THREE.Vector3();
     G.dispose = () => { for (const c of Cs) { c.ch.hold(null); c.ch.dispose(); } scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); };
     roster();
     return G;
