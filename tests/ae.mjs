@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bct=300&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -1643,6 +1643,37 @@ try {
   ok('Wanted posters, the verdict, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
     ok('The thief wins and hands out 2 more; everyone who trusted them drinks', r.length === 7 && r[3][2] && r[3][1] >= 2 && r.every((x, i) => i === 3 || x[0] >= 1), JSON.stringify(r)); }
+  // ================= BODYCAM SPLIT =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('bodycam');
+  ok('BODYCAM SPLIT starts: seven helmet cams on the TV, everyone hunting somebody else', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'bodycam' && AE.game.views.length === 7 && AE.game.phase === 'play' && AE.game.P.every(p => p.tgt >= 0 && p.tgt !== p.i), null, 20000));
+  { const tn = await tv$(() => AE.game.P.map(p => AE.game.P[p.tgt].seat.name));
+    ok('Every phone gets SNAP and RUN, and the name of its secret target', (await Promise.all(phones.map((p, i) => waitFor(p, n => { const t = document.getElementById('scr').textContent; return /SNAP/.test(t) && /RUN/.test(t) && t.includes('FIND ' + n); }, tn[i], 10000)))).every(Boolean), JSON.stringify(tn)); }
+  { await tv$(() => { const G = AE.game; G.hold(true, 1); G.place(1, -31, -4, -Math.PI / 2); });
+    const x0 = await tv$(() => AE.game.P[1].x), za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax, ay - 60, { steps: 4 });
+    ok('Stick UP walks you down the concourse', await waitFor(tv, x => AE.game.P[1].x > x + 1.5, x0, 8000), JSON.stringify(await tv$(() => [AE.game.P[1].x, AE.game.P[1].z])));
+    await phones[1].mouse.up(); }
+  { const put = () => tv$(() => { const G = AE.game; G.hold(true, 2); G.P.forEach((p, k) => { if (k !== 2 && k !== 3) G.place(k, 22 + (k % 3) * 3.5, 15 + Math.floor(k / 3) * 3.5, 0); }); G.setTarget(2, 3); G.place(2, -31, -4, -Math.PI / 2); G.place(3, -25, -4, Math.PI / 2); G.grace(3, 0); G.cool(2); });
+    await put(); await tapB(phones[2], 0, 141);
+    if (!await waitFor(tv, () => AE.game.P[3].lost > 0, null, 2500)) { await put(); await tapB(phones[2], 0, 142); }
+    ok('SNAP with your target in the viewfinder gets them: a point, and their cam loses the signal', await waitFor(tv, () => AE.game.score.get(AE.game.P[2].seat).snaps === 1 && AE.game.views[3].d.classList.contains('lost'), null, 4000), JSON.stringify(await tv$(() => [AE.game.P[3].lost, AE.game.P[2].cd, AE.game.inView(2, 3)])));
+    ok('...and the snapper gets a new target', await waitFor(tv, () => AE.game.P[2].tgt !== 3 && AE.game.P[2].tgt !== 2, null, 3000));
+    ok('The snapped player wakes up somewhere else in the mall', await waitFor(tv, () => AE.game.P[3].lost <= 0 && AE.game.P[3].grace > 0 && Math.hypot(AE.game.P[3].x + 25, AE.game.P[3].z + 4) > 6, null, 6000)); }
+  { const put = () => tv$(() => { const G = AE.game; G.hold(true, 4); G.P.forEach((p, k) => { if (k !== 4 && k !== 6) G.place(k, 22 + (k % 3) * 3.5, 15 + Math.floor(k / 3) * 3.5, 0); }); G.setTarget(4, 5); G.place(5, 30, 20, 0); G.place(4, -31, -4, -Math.PI / 2); G.place(6, -26, -4, Math.PI / 2); G.cool(4); });
+    await put(); await tapB(phones[4], 0, 143);
+    if (!await waitFor(tv, () => AE.game.P[6].blind > 0, null, 2500)) { await put(); await tapB(phones[4], 0, 144); }
+    ok('SNAP on the wrong person only blinds them for a moment', await waitFor(tv, () => AE.game.score.get(AE.game.P[4].seat).wrong >= 1 && AE.game.P[6].lost <= 0, null, 4000)); }
+  await tv$(() => AE.game.lightsOut());
+  ok('LIGHTS OUT: every cam goes to night vision', await waitFor(tv, () => !AE.game.lights && AE.game.views.every(v => v.d.classList.contains('nv')), null, 4000));
+  await tv.waitForTimeout(400); await tv.screenshot({ path: 'tests/out/tv-bodycam-dark.png' });
+  ok('Seven cams draw in under 150 draw calls', (await draws()) < 150, await draws());
+  await tv$(() => AE.game.scramble());
+  ok('CAMS SCRAMBLED: the feeds lose their names', await waitFor(tv, () => AE.game.scrambled && AE.game.views.every(v => /^CAM \d$/.test(v.q.tag.textContent)), null, 4000));
+  await tv$(() => AE.game.end());
+  ok('Time: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
+    ok('The most snaps wins and hands out 3; getting snapped is a sip', r[2][2] && r[2][1] === 3 && r[3][0] >= 1 && !r[3][2], JSON.stringify(r)); }
   // ----- late joiners: a friend's phone leaves for good; between games a new phone takes that seat, builds a body, and plays from the next game -----
   { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); } // closing the tab says goodbye; a bare context close would take the TV 15 s to notice
   ok('A phone that leaves for good is marked asleep', await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000));
