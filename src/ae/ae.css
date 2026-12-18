@@ -2328,3 +2328,9 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 @keyframes sgflash { 0% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes sghot { 50% { transform: scale(1.12) rotate(6deg); } }
 @keyframes sgfrost { 50% { opacity: .55; } }
+.hud-snowglobe .sg-eyes { position: absolute; top: 34vh; display: flex; gap: 2.4vw; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.hud-snowglobe .sg-eyes.r { right: 2vw; } .hud-snowglobe .sg-eyes.l { left: 2vw; }
+.hud-snowglobe .sg-eyes.on { opacity: 1; animation: sgeyes 1.8s ease-in-out both; }
+.hud-snowglobe .sg-eyes i { width: clamp(40px, 5vw, 90px); aspect-ratio: 1 / .62; border-radius: 50%; background: radial-gradient(ellipse 14% 46% at 50% 50%, #120a04 96%, #0000), radial-gradient(circle, #fff27a, #e8b020 70%, #7a5a10); box-shadow: 0 0 24px #ffd23a99; }
+.hud-snowglobe.sg-mom .sg-frost { background: radial-gradient(ellipse 75% 70% at 50% 50%, #0000 66%, #ff3b3033 84%, #ff3b30aa 100%); }
+@keyframes sgeyes { 0% { transform: scaleY(.05); } 15% { transform: scaleY(1); } 55% { transform: scaleY(1); } 60% { transform: scaleY(.1); } 66% { transform: scaleY(1); } }
