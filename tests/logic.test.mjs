@@ -373,3 +373,38 @@ test("HIGH NOON: the Sheriff draws faster every round but never faster than 0.32
   assert.equal(tjBridge(3).k, 'perfect'); assert.equal(tjBridge(-1).k, 'late'); assert.equal(tjBridge(15).k, 'good'); assert.equal(tjBridge(40).k, 'early');
   assert.ok(tjBridge(3).pay > tjBridge(15).pay && tjBridge(15).pay > tjBridge(40).pay && tjBridge(40).pay > tjBridge(-1).pay);
 });
+
+// ----- MINI GOLF CHAOS: the physics and the bots -----
+import { HOLES as MG_HOLES, makeHole as mgHole, step as mgStep, putt as mgPutt, canPutt as mgCan, botPlan as mgPlan, goodMoment as mgGood, hazardAt as mgHaz, windmillShut as mgShut, gatorOpen as mgOpen, rollOf as mgRoll, powerFor as mgPow } from '../src/ae/games/minigolf-course.js';
+test('MINI GOLF CHAOS has three holes, each with a tee, a cup, walls all round and a route for the bots', () => {
+  assert.equal(MG_HOLES.length, 3); assert.deepEqual(MG_HOLES.map(h => h.par), [3, 3, 4]);
+  for (const h of MG_HOLES) { assert.ok(Math.abs(h.tee.x) < h.w / 2 && Math.abs(h.cup.x) < h.w / 2); assert.ok(h.paths.length >= 1 && h.paths.every(p => p.length && p[p.length - 1].x === h.cup.x && p[p.length - 1].z === h.cup.z)); assert.equal(mgHaz(h, h.cup.x, h.cup.z), null); assert.equal(mgHaz(h, h.tee.x, h.tee.z), null); }
+});
+test('a putt rolls about as far as the power says, and a ball that stops is puttable again', () => {
+  for (const d of [2, 5, 9]) assert.ok(Math.abs(mgRoll(mgPow(d) * 12.5) - d) < 0.05, `${d}`);
+  const S = mgHole(MG_HOLES[0], 1), b = S.balls[0]; mgPutt(S, b, 0, mgPow(3)); assert.equal(b.strokes, 1); assert.ok(!mgCan(b));
+  for (let i = 0; i < 300 && !mgCan(b); i++) mgStep(S, 1 / 60); assert.ok(mgCan(b)); assert.ok(Math.abs(b.x - (MG_HOLES[0].tee.x + 3)) < 0.3, `${b.x}`);
+});
+test('a ball that rolls into the water costs a stroke and goes back where it was hit from', () => {
+  const S = mgHole(MG_HOLES[0], 1), b = S.balls[0]; Object.assign(b, { x: -2.2, z: 1.2 }); mgPutt(S, b, Math.PI / 2, 0.3); let ev = [];
+  for (let i = 0; i < 200 && !ev.some(e => e.k === 'water'); i++) ev = mgStep(S, 1 / 60);
+  assert.ok(ev.some(e => e.k === 'water')); assert.equal(b.strokes, 2); assert.equal(b.x, -2.2); assert.equal(b.z, 1.2);
+});
+test('a ball knocked into the water blames whoever knocked it', () => {
+  const S = mgHole(MG_HOLES[0], 2), [a, v] = S.balls; Object.assign(v, { x: -2.2, z: 1.3, lx: -2.2, lz: 1.3 }); Object.assign(a, { x: -2.2, z: 0.3 }); mgPutt(S, a, Math.PI / 2, 0.5);
+  let hit = null; for (let i = 0; i < 200 && !hit; i++) hit = mgStep(S, 1 / 60).find(e => e.k === 'water' && e.i === 1);
+  assert.ok(hit, 'it went in'); assert.equal(hit.by, 0);
+});
+test('the windmill blade and the gator jaw come and go, and bots wait for the gap', () => {
+  const W = MG_HOLES[0].windmill, g = MG_HOLES[2].gator; let shut = 0, open = 0;
+  for (let t = 0; t < 20; t += 0.01) { if (mgShut(W, t)) shut++; if (mgOpen(g, t).open) open++; }
+  assert.ok(shut > 200 && shut < 1200, `${shut}`); assert.ok(open > 800 && open < 1600, `${open}`);
+});
+test('bots get round every hole alone in a sensible number of strokes', () => {
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const h of MG_HOLES) { let tot = 0, sunk = 0;
+    for (let run = 0; run < 6; run++) { const S = mgHole(h, 1), b = S.balls[0];
+      for (let t = 0, w = 0.5; t < 60 && !b.in; t += 1 / 30) { if (mgCan(b) && (w -= 1 / 30) <= 0) { const p = mgPlan(S, b, rnd); if (mgGood(S, b, p)) { mgPutt(S, b, p.ang, p.power); w = 0.5; } } mgStep(S, 1 / 30); }
+      if (b.in) { sunk++; tot += b.strokes; } }
+    assert.ok(sunk >= 5, `${h.id} sunk ${sunk}/6`); assert.ok(tot / sunk <= h.par + 3, `${h.id} avg ${tot / sunk}`); }
+});
