@@ -2573,3 +2573,24 @@ body:has(.hud-elevator) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-snowglobe .sg-eyes i { width: clamp(40px, 5vw, 90px); aspect-ratio: 1 / .62; border-radius: 50%; background: radial-gradient(ellipse 14% 46% at 50% 50%, #120a04 96%, #0000), radial-gradient(circle, #fff27a, #e8b020 70%, #7a5a10); box-shadow: 0 0 24px #ffd23a99; }
 .hud-snowglobe.sg-mom .sg-frost { background: radial-gradient(ellipse 75% 70% at 50% 50%, #0000 66%, #ff3b3033 84%, #ff3b30aa 100%); }
 @keyframes sgeyes { 0% { transform: scaleY(.05); } 15% { transform: scaleY(1); } 55% { transform: scaleY(1); } 60% { transform: scaleY(.1); } 66% { transform: scaleY(1); } }
+
+/* ---------- MINI GOLF CHAOS: a wooden hole sign, a pencilled scorecard, a cheeky announcer ---------- */
+.hud-minigolf .sign { position: absolute; left: 50%; top: 2.2vh; translate: -50% 0; rotate: -1.5deg; background: linear-gradient(#8a5a32, #6b4426); border: 4px solid #3a2414; border-radius: 10px; padding: .35em 1.1em .4em; text-align: center; box-shadow: 0 6px 0 #3a241466; white-space: nowrap; }
+.hud-minigolf .sign b { display: block; font: 800 clamp(16px, 2.2vw, 36px)/1 var(--font); letter-spacing: .08em; color: #FFF3D6; text-shadow: 0 2px 0 #3a2414; }
+.hud-minigolf .sign span { display: block; margin-top: .25em; font: 700 clamp(11px, 1.1vw, 18px)/1 var(--font); letter-spacing: .2em; color: #FFD23A; }
+.hud-minigolf .clock { position: absolute; right: 2.6vw; top: 2.6vh; font: 800 clamp(18px, 2.6vw, 42px)/1 var(--font); color: #fff; background: #14181cdd; border-radius: 10px; padding: .2em .5em; letter-spacing: .06em; }
+.hud-minigolf .clock:empty { display: none; }
+.hud-minigolf .clock.hurry { color: #FF3B30; animation: blink .5s steps(1) infinite; }
+.hud-minigolf .card { position: absolute; left: 1.6vw; top: 2.6vh; rotate: -2deg; border-collapse: collapse; background: #FFFBEA; border: 3px solid #14181c; box-shadow: 5px 5px 0 #14181c55; font: 700 clamp(10px, 1.05vw, 17px)/1.15 'Comic Sans MS', 'Chalkboard SE', 'Marker Felt', var(--font); color: #1c2a5a; }
+.hud-minigolf .card th, .hud-minigolf .card td { border: 1px solid #9fb4d8; padding: .22em .45em; text-align: center; min-width: 1.5em; }
+.hud-minigolf .card thead th { background: #5BE37D; color: #0B1A10; font-family: var(--font); letter-spacing: .06em; }
+.hud-minigolf .card tr.par td { color: #7a869c; font-size: .85em; }
+.hud-minigolf .card tbody td:first-child { text-align: left; color: var(--pc); -webkit-text-stroke: .4px #14181c; font-family: var(--font); letter-spacing: .04em; max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-minigolf .card td.live { color: #9aa3b5; }
+.hud-minigolf .card td.ace { color: #fff; background: #FF6A2B; border-radius: 50%; }
+.hud-minigolf .card td.under { color: #d12a2a; text-decoration: underline; }
+.hud-minigolf .card td.over { color: #7a869c; }
+.hud-minigolf .card td.tot { font-weight: 900; background: #fff3c4; }
+.hud-minigolf .say { --tilt: -2deg; position: absolute; left: 14vw; right: 14vw; bottom: 3vh; text-align: center; font: 800 clamp(16px, 2.1vw, 34px)/1.1 var(--font); letter-spacing: .08em; color: #fff; -webkit-text-stroke: 1.5px #14181c; paint-order: stroke fill; text-shadow: 0 4px 0 #14181c; opacity: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-minigolf .say.pop { opacity: 1; animation: pin .3s ease-out both; }
+.hud-minigolf .ae-banner { color: #5BE37D; }

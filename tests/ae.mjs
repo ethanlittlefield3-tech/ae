@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -1946,6 +1946,36 @@ try {
     ok('The winner hands out 2; anyone left in the building drinks 1 a race', r[4][1] === 2 && r[4][2] && r[4][0] === 1 && r.every((x, i) => i === 4 || (x[0] === 2 && x[1] === 0)), JSON.stringify(r)); }
   await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
 
+  // ================= MINI GOLF CHAOS =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('minigolf');
+  ok('MINI GOLF CHAOS starts: seven balls on the tee of THE WINDMILL', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'minigolf' && AE.game.S.balls.length === 7 && AE.game.S.H.id === 'windmill' && AE.game.phase === 'play', null, 20000));
+  ok('Every phone gets a stick and PUTT', (await Promise.all(phones.map(p => waitFor(p, () => /PUTT/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000)))).every(Boolean));
+  ok('MINI GOLF CHAOS draws in under 150 draw calls', (await draws()) < 150, await draws());
+  { const za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, a0 = await tv$(() => AE.game.Cs[1].ang);
+    await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax, ay + 60, { steps: 4 });
+    ok('The stick turns the aim', await waitFor(tv, a => Math.abs(Math.atan2(Math.sin(AE.game.Cs[1].ang - a), Math.cos(AE.game.Cs[1].ang - a))) > 0.5, a0, 6000)); await phones[1].mouse.up(); }
+  { const b = phones[2].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 140, pointerType: 'touch', bubbles: true });
+    ok('Holding PUTT winds up the shot (the arrow grows)', await waitFor(tv, () => AE.game.Cs[2].charge >= 0 && AE.game.Cs[2].pow > 0.08, null, 6000));
+    await tv.screenshot({ path: 'tests/out/tv-minigolf.png' });
+    await phones[2].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 140, pointerType: 'touch', bubbles: true })));
+    ok('...and letting go hits it', await waitFor(tv, () => AE.game.S.balls[2].strokes >= 1, null, 6000), await tv$(() => AE.game.S.balls[2].strokes)); }
+  await tv$(() => { const G = AE.game; G.place(3, -2.2, 1.25); G.place(4, -2.2, 0.25); G.shoot(4, Math.PI / 2, 0.5); });
+  ok('Knock a friend into the pond: it costs them a stroke and you get the blame', await waitFor(tv, () => AE.game.Cs[4].knocks >= 1 && AE.game.Cs[3].dunks >= 1, null, 6000), await tv$(() => [AE.game.Cs[4].knocks, AE.game.Cs[3].dunks]));
+  await tv$(() => { const G = AE.game, c = G.S.H.cup; G.place(5, c.x - 1.5, c.z); G.shoot(5, 0, 0.32); });
+  ok('A ball in the cup: the phone says so', await waitFor(phones[5], () => /In with|HOLE IN ONE/.test(document.getElementById('scr').textContent), null, 8000));
+  await tv$(() => AE.game.endHole());
+  ok('Hole 2 is THE VOLCANO, with its moat of lava', await waitFor(tv, () => AE.state === 'game' && AE.game.S.H.id === 'volcano' && AE.game.phase === 'play', null, 15000));
+  await tv$(() => { const G = AE.game; G.place(6, -0.75, 0.6); G.shoot(6, 0, 0.2); });
+  ok('Rolling into the lava costs a stroke and puts you back', await waitFor(tv, () => AE.game.Cs[6].dunks >= 1 && AE.game.S.balls[6].strokes >= 2, null, 6000), await tv$(() => [AE.game.Cs[6].dunks, AE.game.S.balls[6].strokes]));
+  await tv$(() => AE.game.endHole());
+  ok('Hole 3 is THE GATOR', await waitFor(tv, () => AE.state === 'game' && AE.game.S.H.id === 'gator' && AE.game.phase === 'play', null, 15000));
+  await tv.waitForTimeout(400); await tv.screenshot({ path: 'tests/out/tv-minigolf-gator.png' });
+  ok('THE GATOR draws in under 150 draw calls', (await draws()) < 150, await draws());
+  await tv$(() => AE.game.endHole());
+  ok('After the last hole: the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
+    ok('Lowest total wins and hands out 2; the blame for the pond is a sip to hand out', r.length === 7 && r.some(x => x[2] && x[1] >= 2) && r[4][1] >= 1, JSON.stringify(r)); }
   // ----- late joiners: a friend's phone leaves for good; between games a new phone takes that seat, builds a body, and plays from the next game -----
   { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); } // closing the tab says goodbye; a bare context close would take the TV 15 s to notice
   ok('A phone that leaves for good is marked asleep', await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000));
