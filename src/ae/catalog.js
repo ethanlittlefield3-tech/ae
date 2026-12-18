@@ -40,4 +40,5 @@ export const CATALOG = [
   { id: 'moonheist', title: 'MOON HEIST', color: '#B8C6FF', tagline: 'One casino on the moon. One rocket made of water heaters. Twelve scenes.', tags: ['Co-op movie', 'One job each', '12 scenes'], load: () => import('./games/moonheist.js') },
   { id: 'grampa', title: 'INSIDE GRAMPA', color: '#FF5A7A', tagline: "Grampa's heart is quitting. You're going in.", tags: ['Co-op movie', 'One tiny sub', '8 scenes'], load: () => import('./games/grampa.js') },
   { id: 'trainjob', title: 'WILD WEST TRAIN JOB', color: '#E2724E', tagline: 'Horses. A gold train. A bridge full of dynamite. High noon.', tags: ['Co-op movie', 'Everyone together', '10 scenes'], load: () => import('./games/trainjob.js') },
+  { id: 'orbit', title: 'ORBIT', color: '#FFD95A', tagline: 'One of you is the moon. The moon is throwing rocks.', tags: ['Tiny planet', 'One vs the rest', '3 rounds'], load: () => import('./games/orbit.js') },
 ];
