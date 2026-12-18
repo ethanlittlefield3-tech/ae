@@ -2386,3 +2386,34 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-bodycam .bc-big small { display: block; margin-top: .3em; font-size: .28em; letter-spacing: .2em; color: #fff; text-shadow: 2px 2px 0 #000; }
 .hud-bodycam .bc-big.pop { animation: bc-big .35s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes bc-big { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+/* ---------- MOWER: suburban Saturday: a wooden YARD OF THE MONTH sign, a striped lawn clock, a lawn bar, a car mirror for the far side ---------- */
+.hud-mower { --mw: #8BE04E; --wood: #B97A43; font-family: var(--font); }
+.hud-mower .mw-sign { position: absolute; left: 2.4vw; top: 2.6vh; padding: .5em 1.2em .6em; background: repeating-linear-gradient(0deg, var(--wood) 0 9px, #A86C3A 9px 11px); color: #fff8e6; border: 4px solid #6A3E1E; border-radius: 6px; transform: rotate(-3deg); box-shadow: 0 7px 0 #0006; text-align: center; min-width: 12vw; }
+.hud-mower .mw-sign small { display: block; font: 900 clamp(10px, 1vw, 17px)/1 var(--font); letter-spacing: .2em; color: #ffe9a8; text-shadow: 1px 1px 0 #5a2e10; }
+.hud-mower .mw-sign b { display: block; margin-top: .2em; font: 900 clamp(16px, 2.1vw, 36px)/1 var(--font); letter-spacing: .05em; -webkit-text-stroke: 2px #3a1e08; paint-order: stroke fill; }
+.hud-mower .mw-sign i { position: absolute; left: 50%; bottom: -3.2vh; width: .9vw; height: 3vh; transform: translateX(-50%); background: #6A3E1E; z-index: -1; }
+.hud-mower .mw-clock { position: absolute; left: 50%; top: 2.2vh; transform: translateX(-50%); padding: .35em 1.4em .4em; border-radius: 99px; text-align: center; background: repeating-linear-gradient(90deg, #4caf3a 0 18px, #6cc84a 18px 36px); border: 4px solid #fff; box-shadow: 0 5px 0 #0006; }
+.hud-mower .mw-clock b { display: block; font: 900 clamp(20px, 2.8vw, 46px)/1 var(--font); color: #fff; -webkit-text-stroke: 3px #1f4a12; paint-order: stroke fill; }
+.hud-mower .mw-clock small { display: block; font: 800 clamp(9px, .85vw, 14px)/1 var(--font); letter-spacing: .18em; color: #eaffd8; text-shadow: 1px 1px 0 #1f4a12; }
+.hud-mower .mw-clock.hot { animation: mwhot .5s ease-in-out infinite; }
+.hud-mower .mw-say { position: absolute; left: 50%; top: 15vh; transform: translateX(-50%); font: 900 clamp(18px, 2.6vw, 44px)/1 var(--font); letter-spacing: .05em; color: #fff; -webkit-text-stroke: 2px #1f3a10; paint-order: stroke fill; text-shadow: 0 4px 0 #1f3a1088; opacity: 0; white-space: nowrap; }
+.hud-mower .mw-say.pop { animation: mwpop 2.4s ease-out both; } .hud-mower .mw-say.hot { color: #ffe14a; }
+.hud-mower .mw-bar { position: absolute; left: 3vw; right: 33vw; bottom: 3.2vh; }
+.hud-mower .mw-fill { display: flex; height: clamp(14px, 2vh, 26px); border-radius: 99px; overflow: hidden; border: 3px solid #fff; background: repeating-linear-gradient(-45deg, #3f8f2e 0 10px, #4ea33a 10px 20px); box-shadow: 0 4px 0 #0006; }
+.hud-mower .mw-fill i { display: block; height: 100%; background: var(--pc); transition: width .25s; box-shadow: inset -2px 0 0 #0004; }
+.hud-mower .mw-names { display: flex; flex-wrap: wrap; gap: .5vw; margin-top: .6vh; }
+.hud-mower .mw-names span { padding: .25em .7em; border-radius: 6px; background: #fffbea; color: #2a2a1a; border-left: 6px solid var(--pc); font: 800 clamp(10px, 1.05vw, 18px)/1 var(--font); letter-spacing: .06em; box-shadow: 0 3px 0 #0005; }
+.hud-mower .mw-names span.top { background: #ffe14a; transform: translateY(-3px) rotate(-2deg); }
+.hud-mower .mw-names em { font-style: normal; color: #3a7a22; }
+.hud-mower .mw-mirror { position: absolute; border-radius: 10px; border: 6px solid #d8dee4; box-shadow: 0 0 0 3px #3a3f44, 0 8px 0 #0007, inset 0 0 18px #fff6; }
+.hud-mower .mw-mirror small { position: absolute; left: 50%; top: -1.1em; transform: translateX(-50%); padding: .25em .8em; border-radius: 6px; background: #3a3f44; color: #fff; font: 900 clamp(9px, .9vw, 15px)/1 var(--font); letter-spacing: .18em; white-space: nowrap; }
+.hud-mower .mw-board { position: absolute; left: 50%; top: 50vh; transform: translateX(-50%) rotate(-1.5deg) scale(.7); min-width: 24vw; padding: .7em 1.2em; background: #fffbea; border: 5px solid var(--wood); border-radius: 10px; box-shadow: 0 0 0 4px #fff, 0 10px 0 #0007; opacity: 0; transition: opacity .3s, transform .3s; }
+.hud-mower .mw-board.on { opacity: 1; transform: translateX(-50%) rotate(-1.5deg) scale(1); }
+.hud-mower .mw-board b { display: block; text-align: center; font: 900 clamp(15px, 1.8vw, 30px)/1 var(--font); letter-spacing: .14em; color: #3a7a22; margin-bottom: .3em; }
+.hud-mower .mw-board p { display: flex; justify-content: space-between; gap: 2em; margin: .15em 0; font: 800 clamp(12px, 1.35vw, 22px)/1.1 var(--font); color: #2a2a1a; border-left: 6px solid var(--pc); padding-left: .5em; }
+.hud-mower .mw-board em { font-style: normal; color: #3a7a22; }
+.hud-mower.mw-hot .mw-fill { animation: mwpulse .5s ease-in-out infinite; }
+.hud-mower .ae-banner { color: #fff; -webkit-text-stroke: 3px #1f3a10; paint-order: stroke fill; text-shadow: 6px 6px 0 #4caf3a; }
+@keyframes mwpop { 0% { opacity: 0; transform: translateX(-50%) scale(.4) rotate(-6deg); } 12% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(2deg); } 22% { transform: translateX(-50%) scale(1) rotate(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-2vh); } }
+@keyframes mwhot { 50% { transform: translateX(-50%) scale(1.08); } }
+@keyframes mwpulse { 50% { box-shadow: 0 0 0 5px #ffe14a, 0 4px 0 #0006; } }

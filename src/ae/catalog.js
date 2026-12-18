@@ -42,4 +42,5 @@ export const CATALOG = [
   { id: 'trainjob', title: 'WILD WEST TRAIN JOB', color: '#E2724E', tagline: 'Horses. A gold train. A bridge full of dynamite. High noon.', tags: ['Co-op movie', 'Everyone together', '10 scenes'], load: () => import('./games/trainjob.js') },
   { id: 'snowglobe', title: 'SNOW GLOBE', color: '#8FE3FF', tagline: 'A tiny town in a snow globe. One of you has the mittens on.', tags: ['One vs the rest', 'Last one standing', 'Everyone gets the mittens'], load: () => import('./games/snowglobe.js') },
   { id: 'bodycam', title: 'BODYCAM SPLIT', color: '#FF3B3B', tagline: 'Everyone wears a helmet cam. Find your friend in somebody else\'s feed.', tags: ['First person', 'Everyone hunts someone', 'Split screen'], load: () => import('./games/bodycam.js') },
+  { id: 'mower', title: 'MOWER', color: '#8BE04E', tagline: 'A planet the size of a back yard. Mow the most of it.', tags: ['Everyone for themselves', 'Steal their stripes', 'Tiny planet'], load: () => import('./games/mower.js') },
 ];

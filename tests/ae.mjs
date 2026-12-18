@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -1708,6 +1708,49 @@ try {
   ok('Time: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
     ok('The most snaps wins and hands out 3; getting snapped is a sip', r[2][2] && r[2][1] === 3 && r[3][0] >= 1 && !r[3][2], JSON.stringify(r)); }
+  // ================= MOWER =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('mower');
+  ok('MOWER starts: seven mowers on a tiny planet, and they start cutting', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'mower' && AE.game.F.length === 7 && AE.game.phase === 'live' && AE.game.counts().some(c => c > 0), null, 20000));
+  ok('Every phone gets a stick and TURBO', (await Promise.all(phones.map(p => waitFor(p, () => /TURBO/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000)))).every(Boolean));
+  { const sp = await tv$(() => AE.game.openSpot());
+    await tv$(([x, y, z]) => AE.game.place(0, x, y, z, -y, x, 0.3), sp);
+    const h0 = await tv$(() => AE.game.F[0].h.toArray()), za = await phones[0].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await phones[0].mouse.move(ax, ay); await phones[0].mouse.down(); await phones[0].mouse.move(ax + 70, ay, { steps: 4 });
+    ok('The stick steers the mower round the planet', await waitFor(tv, h => { const f = AE.game.F[0]; return f.h.x * h[0] + f.h.y * h[1] + f.h.z * h[2] < 0.7; }, h0, 8000));
+    await phones[0].mouse.up();
+    ok('Mowing turns the grass your colour', await tv$(() => { const G = AE.game; let k = 0; for (let i = 0; i < G.cellCount(); i++) if (G.owner(i) === 0) k++; return G.F[0].cells > 0 && k === G.F[0].cells; })); }
+  // stealing: paint a patch round mower 0 in mower 2's colour, and let mower 0 drive over it
+  { const sp = await tv$(() => AE.game.openSpot());
+    await tv$(([x, y, z]) => { const G = AE.game; G.place(0, x, y, z, -y, x, 0.3); G.paint(0, 2, 2.5); }, sp);
+    ok('Driving over someone else\'s stripes steals them', await waitFor(tv, () => AE.game.F[0].stolen > 0 && AE.game.F[2].lost > 0, null, 8000), JSON.stringify(await tv$(() => [AE.game.F[0].stolen, AE.game.F[2].lost]))); }
+  // ramming: mower 1 just ahead of mower 0, same way; TURBO on phone 0 kills mower 1's engine
+  { const sp = await tv$(() => AE.game.openSpot());
+    await tv$(([x, y, z]) => { const G = AE.game, p = new G.F[0].p.constructor(x, y, z).normalize(), h = new G.F[0].p.constructor(-y, x, 0.3); h.addScaledVector(p, -h.dot(p)).normalize();
+      const q = p.clone().multiplyScalar(Math.cos(0.2)).addScaledVector(h, Math.sin(0.2)), hq = h.clone().multiplyScalar(Math.cos(0.2)).addScaledVector(p, -Math.sin(0.2));
+      G.place(0, p.x, p.y, p.z, h.x, h.y, h.z); G.place(1, q.x, q.y, q.z, hq.x, hq.y, hq.z); G.F[0].turboCD = 0; G.F[1].safe = 0; }, sp);
+    await tapB(phones[0], 0, 121);
+    ok('TURBO into someone kills their engine', await waitFor(tv, () => AE.game.F[1].stall && AE.game.F[0].rams === 1, null, 6000), JSON.stringify(await tv$(() => [AE.game.F[0].turbo, AE.game.F[0].p.distanceTo(AE.game.F[1].p) * 7, AE.game.F[1].stall])));
+    ok('...and their phone says PULL!', await waitFor(phones[1], () => /PULL/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000));
+    await tapB(phones[1], 0, 122);
+    ok('A tap on PULL! pulls the cord', await waitFor(tv, () => AE.game.F[1].pulls >= 1 || !AE.game.F[1].stall, null, 4000));
+    for (let k = 0; k < 6; k++) { if (!(await tv$(() => AE.game.F[1].stall))) break; const was = await tv$(() => AE.game.F[1].pulls); await tapB(phones[1], 0, 123 + k); await waitFor(tv, w => AE.game.F[1].pulls !== w || !AE.game.F[1].stall, was, 3000); }
+    ok('Four pulls and the engine starts again', await waitFor(tv, () => !AE.game.F[1].stall, null, 8000));
+    ok('...and the phone goes back to TURBO', await waitFor(phones[1], () => /TURBO/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000)); }
+  // a gnome right in front of mower 3
+  await tv$(() => { const G = AE.game; G.F[3].safe = 0; G.F[3].stall = false; G.gnomeAt(0, 3, 1.4); });
+  ok('Hitting a gnome kills your engine, and the gnome flies', await waitFor(tv, () => AE.game.F[3].gnomesHit === 1 && AE.game.gnomes[0].fly > 0, null, 6000));
+  await tv$(() => AE.game.spawnCan(4));
+  ok('The gas can gives a BIG DECK', await waitFor(tv, () => AE.game.F[4].big > 0, null, 4000));
+  await tv$(() => AE.game.dogOut());
+  ok('The dog gets out and goes after whoever has the most lawn', await waitFor(tv, () => { const G = AE.game, best = Math.max(...G.F.filter(f => !f.stall).map(f => f.cells)); return G.dog.out && G.dog.tgt && G.dog.tgt.cells === best; }, null, 4000));
+  await tv.screenshot({ path: 'tests/out/tv-mower.png' });
+  ok('MOWER draws in under 150 draw calls (the far-side mirror included)', (await draws()) < 150, await draws());
+  await phones[0].screenshot({ path: 'tests/out/phone-mower.png' });
+  await tv$(() => AE.game.skip());
+  ok('Dad gets home: the buzzer, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
+    ok('Most lawn wins and hands out 2; a dead engine is a drink', r.length === 7 && r.some(x => x[2] && x[1] >= 2) && r[1][0] >= 1 && r[3][0] >= 1, JSON.stringify(r)); }
   // ----- late joiners: a friend's phone leaves for good; between games a new phone takes that seat, builds a body, and plays from the next game -----
   { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); } // closing the tab says goodbye; a bare context close would take the TV 15 s to notice
   ok('A phone that leaves for good is marked asleep', await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000));
