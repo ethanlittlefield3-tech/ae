@@ -2451,3 +2451,30 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-dronestrike .peek i { font: 800 clamp(30px, 5vw, 80px)/1 'Courier New', monospace; font-style: normal; color: #EDF3EA; text-shadow: 0 0 10px #000; }
 .hud-dronestrike .ae-banner { color: var(--ds); }
 @keyframes dsheat { 0% { scale: .9; } 100% { scale: 1.08; } }
+
+/* ---------- CHASE CAM: a movie camera: letterbox, REC and timecode, the slate, the cast's in-frame bars, CUT! ---------- */
+.hud-chasecam .lb { position: absolute; left: 0; right: 0; height: 7vh; background: #000; pointer-events: none; } .hud-chasecam .lb.top { top: 0; } .hud-chasecam .lb.bot { bottom: 0; }
+.hud-chasecam .rec { position: absolute; left: 2.4vw; top: 1.8vh; display: flex; align-items: center; gap: .45em; font: 800 clamp(14px, 1.6vw, 26px)/1 var(--font); letter-spacing: .12em; color: #FF3D5A; }
+.hud-chasecam .rec i { width: .7em; height: .7em; border-radius: 50%; background: #FF3D5A; animation: blink 1s steps(1) infinite; }
+.hud-chasecam .rec .tc { color: #EDF3EA; font: 700 .85em/1 'Courier New', monospace; letter-spacing: .06em; }
+.hud-chasecam .slate { position: absolute; right: 2.4vw; top: 2vh; font: 800 clamp(12px, 1.3vw, 21px)/1 var(--font); letter-spacing: .14em; color: #EDF3EA; } .hud-chasecam .slate b { color: #FF3D5A; }
+.hud-chasecam .star { position: absolute; left: 50%; top: 1.6vh; transform: translateX(-50%); font: 800 clamp(14px, 1.7vw, 28px)/1 var(--font); letter-spacing: .12em; color: #EDF3EA; white-space: nowrap; } .hud-chasecam .star i { color: #FFD23A; font-style: normal; }
+.hud-chasecam .cast { position: absolute; left: 0; right: 0; bottom: 1.5vh; display: flex; justify-content: center; gap: 1.4vw; }
+.hud-chasecam .cast span { display: flex; flex-direction: column; align-items: center; gap: .35vh; min-width: 6vw; font: 800 clamp(11px, 1.1vw, 18px)/1 var(--font); letter-spacing: .08em; color: var(--pc); }
+.hud-chasecam .cast span i { display: block; width: 100%; height: .5em; background: #ffffff22; border-radius: 3px; overflow: hidden; } .hud-chasecam .cast span u { display: block; height: 100%; width: 100%; background: var(--pc); }
+.hud-chasecam .cast span em { font: 700 .75em/1 var(--font); color: #EDF3EA99; font-style: normal; min-height: .75em; }
+.hud-chasecam .cast span.warn u { background: #FF3D5A; } .hud-chasecam .cast span.warn b { animation: blink .3s steps(1) infinite; }
+.hud-chasecam .cast span.lead b::before { content: '★ '; color: #FFD23A; }
+.hud-chasecam .cast span.out { opacity: .45; } .hud-chasecam .cast span.out b { text-decoration: line-through; }
+.hud-chasecam .offs .off { position: absolute; bottom: 10vh; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: .4vh; padding: .5vh .7vw; border: 3px solid #FF3D5A; border-radius: 6px; background: #14060Acc; font: 800 clamp(12px, 1.3vw, 22px)/1 var(--font); color: var(--pc); letter-spacing: .08em; }
+.hud-chasecam .offs .off.on { display: flex; } .hud-chasecam .offs .off::before { content: 'OUT OF FRAME'; color: #FF3D5A; font-size: .6em; letter-spacing: .16em; }
+.hud-chasecam .offs .off i { display: block; width: 6vw; height: .45em; background: #ffffff22; border-radius: 3px; overflow: hidden; } .hud-chasecam .offs .off u { display: block; height: 100%; width: 0; background: #FF3D5A; }
+.hud-chasecam .say { --tilt: -1deg; position: absolute; left: 14vw; right: 14vw; top: 10vh; text-align: center; font: 800 clamp(14px, 1.6vw, 26px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .1em; color: #FFD23A; text-shadow: 3px 3px 0 #000; opacity: 0; transition: opacity .3s; }
+.hud-chasecam .say.pop { opacity: 1; animation: pin .3s ease-out both; }
+.hud-chasecam .say::before { content: '📣 '; }
+.hud-chasecam .cutstamp { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) rotate(-8deg); padding: .1em .4em; border: .12em solid #FF3D5A; border-radius: .12em; font: 800 clamp(44px, 9vw, 150px)/1 var(--font); color: #FF3D5A; letter-spacing: .06em; opacity: 0; pointer-events: none; }
+.hud-chasecam .cutstamp.on { animation: ccstamp 1.4s ease-out both; }
+.hud-chasecam .cast span s { display: block; width: 100%; height: .22em; background: #ffffff14; border-radius: 2px; overflow: hidden; text-decoration: none; } .hud-chasecam .cast span s a { display: block; height: 100%; width: 100%; background: #9DFF5A; }
+.hud-chasecam .ae-banner { color: #FF3D5A; }
+.hud-chasecam.dark .say { color: #9DFF5A; }
+@keyframes ccstamp { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(2.4); } 12% { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }

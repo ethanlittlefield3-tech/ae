@@ -44,4 +44,5 @@ export const CATALOG = [
   { id: 'bodycam', title: 'BODYCAM SPLIT', color: '#FF3B3B', tagline: 'Everyone wears a helmet cam. Find your friend in somebody else\'s feed.', tags: ['First person', 'Everyone hunts someone', 'Split screen'], load: () => import('./games/bodycam.js') },
   { id: 'mower', title: 'MOWER', color: '#8BE04E', tagline: 'A planet the size of a back yard. Mow the most of it.', tags: ['Everyone for themselves', 'Steal their stripes', 'Tiny planet'], load: () => import('./games/mower.js') },
   { id: 'dronestrike', title: 'DRONE STRIKE', color: '#4FE3FF', tagline: 'One drone. Forty water balloons. Nowhere good to hide.', tags: ['Top-down', 'One pilot vs everyone', 'A pilot each round'], load: () => import('./games/dronestrike.js') },
+  { id: 'chasecam', title: 'CHASE CAM', color: '#FF3D5A', tagline: 'The camera only follows the star. Fall out of the shot and you are cut.', tags: ['Over the shoulder', 'Last one in the shot', '3 scenes'], load: () => import('./games/chasecam.js') },
 ];
