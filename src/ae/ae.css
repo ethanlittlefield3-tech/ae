@@ -2298,3 +2298,50 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 @keyframes tjhot { 50% { border-color:#ff3b20; } }
 @keyframes tjhurry { 50% { background:#5a0a0a; } }
 @keyframes tjposter { 0% { opacity:0; translate:0 6vh; scale:.8; } 100% { opacity:1; translate:0 0; scale:1; } }
+/* ---------- HOSTAGE: a tactical screen. Blueprint cyan, radio green, alarm red; the helmet cam in a taped-on frame ---------- */
+.hud-hostage { --hc: #4FD1FF; --hg: #7CFF6B; --hr: #FF4A3D; font-family: var(--font); }
+.hud-hostage .hg-scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000 0 3px, #00081422 3px 5px); }
+.hud-hostage .hg-scan::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 60% 70% at 35% 50%, #0000 70%, #020408bb 100%); }
+.hud-hostage.hg-alarm .hg-scan::after { background: radial-gradient(ellipse 60% 70% at 35% 50%, #0000 60%, #ff4a3d44 100%); animation: blink .5s steps(1) infinite; }
+.hud-hostage .hg-side { position: absolute; top: 2.2vh; display: flex; justify-content: space-between; align-items: flex-start; }
+.hud-hostage .hg-title b { display: block; font: 900 clamp(20px, 2.6vw, 46px)/1 var(--font); letter-spacing: .12em; color: var(--hc); text-shadow: 0 0 14px #4fd1ff77, 3px 3px 0 #000; }
+.hud-hostage .hg-title small { display: block; margin-top: .35em; font: 800 clamp(8px, .8vw, 14px)/1 var(--font); letter-spacing: .18em; color: #EDF3EAbb; }
+.hud-hostage .hg-clock { text-align: right; color: #EDF3EA; text-shadow: 3px 3px 0 #000; }
+.hud-hostage .hg-clock small { display: block; font: 800 clamp(7px, .65vw, 12px)/1 var(--font); letter-spacing: .2em; color: #FFD23A; }
+.hud-hostage .hg-clock b { display: block; font: 900 clamp(22px, 2.8vw, 50px)/1 var(--font); }
+.hud-hostage .hg-clock.hot b { color: var(--hr); animation: blink .5s steps(1) infinite; }
+.hud-hostage .hg-pip { position: absolute; border: 3px solid var(--hg); border-radius: 4px; box-shadow: 0 0 20px #7cff6b44, 6px 6px 0 #000a; overflow: hidden; pointer-events: none; }
+.hud-hostage .hg-pip::before, .hud-hostage .hg-pip::after { content: ''; position: absolute; width: 22%; height: 9%; background: #e8dcb0cc; z-index: 2; } /* duct tape */
+.hud-hostage .hg-pip::before { left: -4%; top: 3%; transform: rotate(-24deg); } .hud-hostage .hg-pip::after { right: -4%; bottom: 3%; transform: rotate(-24deg); }
+.hud-hostage .hg-vig { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 75% at 50% 52%, #0000 55%, #000c 100%); }
+.hud-hostage .hg-cam { position: absolute; left: 6%; top: 6%; font: 700 clamp(8px, .8vw, 14px)/1 'Courier New', monospace; letter-spacing: .1em; color: var(--hg); text-shadow: 1px 1px 0 #000; }
+.hud-hostage .hg-cam i { display: inline-block; width: .8em; height: .8em; margin-right: .5em; border-radius: 50%; background: #ff2030; animation: blink 1s steps(1) infinite; }
+.hud-hostage .hg-cross { position: absolute; left: 50%; top: 50%; width: 1.6vw; height: 1.6vw; transform: translate(-50%, -50%); border: 2px solid #7cff6b88; border-radius: 50%; }
+.hud-hostage .hg-nosig { position: absolute; inset: 0; display: none; place-content: center; text-align: center; background: repeating-linear-gradient(0deg, #222 0 2px, #444 2px 4px, #111 4px 6px); animation: hgstatic .2s steps(3) infinite; font: 900 clamp(16px, 2vw, 34px)/1 var(--font); letter-spacing: .14em; color: #EDF3EA; text-shadow: 3px 3px 0 #000; }
+.hud-hostage .hg-nosig small { display: block; margin-top: .4em; font: 800 clamp(8px, .8vw, 14px)/1 var(--font); letter-spacing: .14em; color: var(--hg); }
+.hud-hostage .hg-nosig.on { display: grid; }
+.hud-hostage .hg-pip.dead { border-color: #888; box-shadow: 6px 6px 0 #000a; }
+.hud-hostage .hg-pip.flash { animation: hgflash .35s ease-out; }
+.hud-hostage .hg-radio { position: absolute; padding: .6em .8em; border: 2px solid #7cff6b55; border-radius: 4px; background: #04101ae6; }
+.hud-hostage .hg-radio small { display: block; font: 800 clamp(8px, .75vw, 13px)/1 var(--font); letter-spacing: .2em; color: var(--hg); }
+.hud-hostage .hg-radio p { margin: .4em 0 0; font: 700 clamp(11px, 1.05vw, 18px)/1.25 'Courier New', monospace; color: #EDF3EA; }
+.hud-hostage .hg-radio p em { font-style: normal; color: #000; background: #EDF3EA; letter-spacing: -.1em; }
+.hud-hostage .hg-radio.pop { animation: hgpop .4s ease-out; }
+.hud-hostage .hg-goal { position: absolute; left: 0; top: 2.4vh; text-align: center; font: 900 clamp(16px, 2vw, 34px)/1 var(--font); letter-spacing: .16em; color: #FFD23A; text-shadow: 0 0 12px #ffd23a55, 3px 3px 0 #000; }
+.hud-hostage .hg-roster { position: absolute; bottom: 3vh; display: grid; grid-template-columns: 1fr 1fr; gap: .5vh 1vw; }
+.hud-hostage .hg-roster span { font: 800 clamp(10px, 1vw, 17px)/1 var(--font); letter-spacing: .08em; color: var(--pc); text-shadow: 2px 2px 0 #000; }
+.hud-hostage .hg-roster span b { margin-left: .5em; font-size: .7em; color: var(--hc); } .hud-hostage .hg-roster span.down b { color: var(--hr); animation: blink .8s steps(1) infinite; }
+.hud-hostage .hg-card { position: absolute; left: 35vw; top: 46vh; transform: translate(-50%, -50%) scale(.6) rotate(-2deg); padding: .6em 1.1em; border: 3px solid var(--hc); border-radius: 6px; background: #04101Ae6; text-align: center; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
+.hud-hostage .hg-card.on { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-2deg); }
+.hud-hostage .hg-card b { display: block; font: 900 clamp(24px, 3.4vw, 58px)/1 var(--font); letter-spacing: .06em; text-shadow: 3px 3px 0 #000; }
+.hud-hostage .hg-card small { display: block; margin-top: .35em; font: 800 clamp(10px, 1vw, 17px)/1.1 var(--font); letter-spacing: .12em; color: #EDF3EA; text-transform: uppercase; }
+.hud-hostage .hg-card.board { top: 60vh; min-width: 24vw; text-align: left; }
+.hud-hostage .hg-card.board b { font-size: clamp(16px, 2vw, 32px); color: var(--hc); text-align: center; margin-bottom: .3em; }
+.hud-hostage .hg-card.board p { display: flex; justify-content: space-between; margin: .15em 0; font: 800 clamp(12px, 1.3vw, 22px)/1.1 var(--font); letter-spacing: .1em; color: var(--pc); }
+.hud-hostage .hg-card.board em { font-style: normal; color: #fff; }
+.hud-hostage .ae-banner { color: var(--hc); right: 30vw; font-size: clamp(32px, 6vw, 110px); text-shadow: 0 0 18px #4fd1ff88, 8px 8px 0 #02060a; }
+body:has(.hud-hostage) #ae-kb { left: 12px; right: auto; top: auto; bottom: 12px; }
+@keyframes hgstatic { 0% { background-position: 0 0; } 100% { background-position: 0 6px; } }
+@keyframes hgflash { 0% { box-shadow: 0 0 0 999px #ffffff55 inset; } 100% { box-shadow: 0 0 20px #7cff6b44; } }
+@keyframes hgpop { 0% { border-color: var(--hg); background: #0a2a14f0; } 100% { border-color: #7cff6b55; } }
+.hud-hostage.hg-hunt .hg-goal { color: var(--hr); text-shadow: 0 0 12px #ff4a3d66, 3px 3px 0 #000; }
