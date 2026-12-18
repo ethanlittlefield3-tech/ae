@@ -203,11 +203,11 @@ export default {
       ctx.sfx(ctx.hasSound('r-bang') ? 'r-bang' : 'thud', 1); if (ctx.hasSound('r-low')) ctx.sfx('r-low', 0.9); ctx.noise({ dur: 0.9, vol: 0.5, f: 500 });
       puffs.forEach(p => { p.visible = true; p.position.set(0, 0.85, -0.1); p.scale.setScalar(0.4); }); ballT = 0.55; ball.visible = true;
       for (const w of W) { w.take += w === cutter ? 2 : 1; w.ch.root.visible = true; w.ch.st.move = 'sit'; w.trip = 0; ctx.vibrate(w.seat, 400); ctx.screen(w.seat, { kind: 'wait', title: 'BANG', body: w === cutter ? `${why} That is 2 sips.` : `${cutter.seat.name} blew you up. Drink.` }); }
-      cutter.ch.root.position.set(0, 0, -2.0); cutter.note = 'Blew everyone up';
+      cutter.ch.root.position.set(0, 0, -2.0); cutter.blew = true; cutter.note = cutter.win ? `${cutter.note} · blew one up` : 'Blew everyone up'; // a cutter who defused an earlier bomb keeps that on the card
       ctx.banner('BANG', why, pt);
     }
     function safe() {
-      phase = 'safe'; pt = ctx.test ? 1.2 : 3.4; defused++; cutter.give += 1; cutter.win = true; cutter.time = used; cutter.note = `Defused it in ${Math.round(used)} s`;
+      phase = 'safe'; pt = ctx.test ? 1.2 : 3.4; defused++; cutter.give += 1; cutter.win = true; cutter.time = used; cutter.note = (cutter.blew ? 'Blew one up · ' : '') + `Defused it in ${Math.round(used)} s`;
       hud.classList.add('calm'); hud.classList.remove('hold'); bulbM.emissive.setHex(0x2aff5a); ctx.sfx(ctx.hasSound('r-ok') ? 'r-ok' : 'ding', 0.9);
       for (const w of W) { w.ch.st.move = 'cheer'; w.trip = 0; ctx.screen(w.seat, { kind: 'wait', title: 'Defused', body: w === cutter ? 'Steady hands on a moving train. You hand out a sip.' : `${cutter.seat.name} did it. Somehow.` }); }
       ctx.banner('DEFUSED', `${cutter.seat.name} with ${Math.ceil(left)} s to spare`, pt);

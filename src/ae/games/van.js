@@ -169,7 +169,7 @@ export default {
     const clear = (px, pz, r, i) => { for (let j = Math.max(0, i - 160); j < Math.min(S.length, i + 160); j += 3) { const s = S[j]; if (Math.hypot(px - s.x, pz - s.z) < leg.hw + r) return false; } return true; };
     function buildLeg(i) {
       legI = i; leg = LEGS[i];
-      if (legG) { scene.remove(legG); legG.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.userData.own) o.material.dispose(); } }); }
+      if (legG) { scene.remove(legG); legG.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.userData.own) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } } }); } // (the road's painted texture too: one per leg)
       legG = new THREE.Group(); scene.add(legG);
       S = makeRoad(); END = (S.length - 70) * SEG; rampAt = END;
       paintSky(leg.sky); scene.fog.color.set(leg.fog); groundM.color.set(leg.ground); groundM.roughness = leg.id === 'docks' ? 0.35 : 1; ground.position.y = leg.id === 'docks' ? -0.9 : -0.02;

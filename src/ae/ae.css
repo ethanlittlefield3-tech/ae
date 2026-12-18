@@ -366,6 +366,7 @@ body:has(.hud-queso) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 .hud-sobriety .cards { position: absolute; left: 50%; bottom: 19vh; transform: translateX(-50%); display: flex; gap: 1.4vw; opacity: 0; transition: opacity .25s; pointer-events: none; }
 .hud-sobriety .cards.on { opacity: 1; }
+.hud-sobriety:has(.cards.on) .mt { opacity: 0 !important; } /* the meters sit where the cards are */
 .hud-sobriety .card { width: 15vw; padding: .8em .7em; background: #0B0F14e6; border: 2px solid #9DB3FF66; border-radius: 6px; text-align: center; font: 800 clamp(12px, 1.3vw, 22px)/1.15 var(--font); letter-spacing: .08em; color: #EDF3EA; transform: rotate(-1.5deg); }
 .hud-sobriety .card:nth-child(2) { transform: rotate(1.2deg); } .hud-sobriety .card:nth-child(3) { transform: rotate(-.6deg); }
 .hud-sobriety .card small { display: block; margin-top: .45em; font: 700 .62em/1.2 'Courier New', monospace; letter-spacing: .04em; color: #9DB3FF; }

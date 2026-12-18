@@ -219,12 +219,36 @@ export function createGame({ renderer, net, couch, quality }) {
     ctl: s => seats.ctl(s), screen: (s, u) => seats.screen(s, { ...u, theme: { acc: g.color, bg: g.phoneBg || '#0E1512', ...(u.theme || {}) } }), status: (s, st) => seats.status(s, st), vibrate: (s, ms) => seats.vibrate(s, ms),
     opt: (k, d) => QS.get(k) != null && isFinite(+QS.get(k)) ? +QS.get(k) : d,
     banner(text, small = '', secs = 1.8) { hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); const b = document.createElement('div'); b.className = 'ae-banner'; b.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); hud.appendChild(b); const w = hud.clientWidth * 0.94, sw = b.scrollWidth; if (w > 0 && sw > w) b.style.fontSize = Math.max(18, parseFloat(getComputedStyle(b).fontSize) * w / sw) + 'px'; setTimeout(() => b.remove(), secs * 1000); }, // long names shrink to fit the screen instead of running off it
-    color: s => seats.color(s), sfx, tone, noise, lib, hasSound, sound: (name, path) => TEST ? Promise.resolve() : libSound(name, path).catch(() => { }), nameTag, makeChar,
+    color: s => seats.color(s), sfx, tone, noise, lib, hasSound, sound: (name, path) => TEST ? Promise.resolve() : libSound(name, path).catch(() => { }), nameTag: (name, color, o) => { const t = nameTag(name, color, o); if (players.some(p => p.name === name)) t.userData.aeTag = 1; return t; }, makeChar,
   });
+  // ----- players' name tags that overlap on screen stack upwards instead of piling on one another (a crowd of seven was one unreadable smear).
+  // Only tags that carry a player's name; a game with more than one view of its scene turns it off with game.declutter = false.
+  const TV1 = new THREE.Vector3(), TV2 = new THREE.Vector3(), TUP = new THREE.Vector3(), placed = []; let tagList = [], tagT = 0;
+  function declutter(dt) {
+    if (!game || game.declutter === false || !game.camera) return;
+    if ((tagT -= dt) <= 0) { tagT = 0.5; tagList = []; game.scene.traverse(o => { if (o.isSprite && o.userData.aeTag) tagList.push(o); }); }
+    if (tagList.length < 2) return;
+    const cam = game.camera, k = Math.min(1, dt * 10), rows = []; placed.length = 0; TUP.setFromMatrixColumn(cam.matrixWorld, 1).normalize();
+    for (const s of tagList) {
+      let v = s.visible && !!s.parent; for (let p = s.parent; v && p; p = p.parent) v = p.visible;
+      if (!v) { s.center.y = 0.5; continue; }
+      s.getWorldPosition(TV1); s.getWorldScale(TV2); const hw = TV2.y, ww = TV2.x; TV2.copy(TV1).addScaledVector(TUP, hw); TV1.project(cam); TV2.project(cam);
+      if (TV1.z > 1 || TV1.z < -1) continue;
+      const x = (TV1.x * 0.5 + 0.5) * W, y = (0.5 - TV1.y * 0.5) * H, h = Math.abs(TV2.y - TV1.y) * 0.5 * H, w = h * (ww / Math.max(1e-6, hw)) * (s.userData.tw || 1);
+      if (!(h > 0.5 && h < H)) continue; rows.push({ s, x, y, h, w });
+    }
+    rows.sort((a, b) => b.y - a.y); // from the bottom of the screen up: the lower tag keeps its place
+    for (const r of rows) {
+      const th = r.h * 0.62; let n = 0; // the words fill about 0.6 of the tag's height
+      for (; n < 6; n++) { const cy = r.y - n * th; if (!placed.some(p => Math.abs(p.x - r.x) < (p.w + r.w) / 2 && Math.abs(p.y - cy) < (p.h + th) / 2)) break; }
+      placed.push({ x: r.x, y: r.y - n * th, w: r.w, h: th });
+      r.s.center.y += (0.5 - n * 0.62 - r.s.center.y) * k;
+    }
+  }
   function startGame(g) {
     def = g; set('game'); hud.className = 'hud-' + g.id; hud.innerHTML = ''; canvas.style.filter = '';
     for (const s of seats.list) { s.late = false; s.ready = true; seats.status(s, { name: s.name, color: seats.color(s), msg: g.title }); if (s.tag) s.tag.style.opacity = 0; }
-    game = g.create(ctxFor(g, seats.list.slice())); game.def = g; music(TEST ? null : MUSIC(g.music), g.musicVol ?? 0.4);
+    tagList = []; tagT = 0; game = g.create(ctxFor(g, seats.list.slice())); game.def = g; music(TEST ? null : MUSIC(g.music), g.musicVol ?? 0.4);
     resize(W, H);
   }
   function endGame() {
@@ -340,7 +364,7 @@ export function createGame({ renderer, net, couch, quality }) {
     t += dt; seats.update(dt);
     if (state === 'game' && game) {
       game.update(dt);
-      if (draw) renderer.render(game.scene, game.camera);
+      if (draw) { declutter(dt); renderer.render(game.scene, game.camera); }
       if (game.done) endGame();
       return;
     }

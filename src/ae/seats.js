@@ -43,7 +43,7 @@ export function createSeats({ net, couch, max = 7, canFree = () => false, staleM
         if (s.kb) {
           const k = c => keys.has(c) ? 1 : 0, b = [k('Space'), k('KeyE') | k('ShiftLeft')];
           const kx = Math.max(-1, Math.min(1, k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'))), ky = Math.max(-1, Math.min(1, k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown'))), kl = Math.max(1, Math.hypot(kx, ky));
-          s._ctl = mk(kx / kl, ky / kl, b, [b[0] && !s._b[0] || taps.has('Space'), b[1] && !s._b[1]]); s._b = b;
+          s._ctl = mk(kx / kl, ky / kl, b, [b[0] && !s._b[0] || taps.has('Space'), b[1] && !s._b[1] || taps.has('KeyE') || taps.has('ShiftLeft')]); s._b = b;
         } else if (s.bot) {
           s._t -= dt; const press = [false, false];
           if (s._t <= 0) { s._t = 0.35 + Math.random() * 0.7; const a = Math.random() * 6.283; s._x = Math.cos(a); s._y = Math.sin(a); press[0] = Math.random() < 0.6; }
@@ -59,11 +59,12 @@ export function createSeats({ net, couch, max = 7, canFree = () => false, staleM
   };
   // ----- the shared stick feel, for every game: a round dead zone, finer control near the middle, and a short glide
   // (about 50 ms on a phone, a little longer on keys) so steps from the network or from on/off keys turn into smooth moves.
-  // Games read x and y; rx and ry are the raw stick.
+  // Games read x and y; rx and ry are the raw stick. A phone's stick already has its dead zone and curve (pad.js), so
+  // here it only glides: twice over, half tilt walked at a fifth of full speed and the middle quarter of the pad did nothing.
   const DEAD = 0.12;
   function feel(s, dt) {
-    const c = s._ctl, rx = c.x, ry = c.y, m = Math.min(1, Math.hypot(rx, ry));
-    let tx = 0, ty = 0; if (m > DEAD) { const k = Math.pow((m - DEAD) / (1 - DEAD), 1.25) / m; tx = rx * k; ty = ry * k; }
+    const c = s._ctl, rx = c.x, ry = c.y, m = Math.min(1, Math.hypot(rx, ry)), phone = !s.kb && !s.bot;
+    let tx = 0, ty = 0; if (phone) { const h = Math.hypot(rx, ry), k = h > 1 ? 1 / h : 1; tx = rx * k; ty = ry * k; } else if (m > DEAD) { const k = Math.pow((m - DEAD) / (1 - DEAD), 1.25) / m; tx = rx * k; ty = ry * k; }
     const rate = s.kb ? 12 : 20, a = Math.min(1, dt * rate); s._sx = (s._sx || 0) + (tx - (s._sx || 0)) * a; s._sy = (s._sy || 0) + (ty - (s._sy || 0)) * a;
     if (Math.abs(s._sx) < 0.01 && !tx) s._sx = 0; if (Math.abs(s._sy) < 0.01 && !ty) s._sy = 0;
     s._ctl = { ...c, x: s._sx, y: s._sy, rx, ry };

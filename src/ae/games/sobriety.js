@@ -320,7 +320,7 @@ export default {
       // the bodycam: breathing, a slow drift, the lights on the car
       rig.rotation.z = Math.sin(T * 0.7) * 0.006; rig.position.set(Math.sin(T * 0.5) * 0.04, Math.sin(T * 1.6) * 0.02, 0); camera.lookAt(0, 0.85, key === 'line' ? -4.2 : -3.2); // aimed a little higher, so tall heads and their stamps clear the title
       const fl = Math.floor(T * 6) % 4; red.intensity = fl < 2 ? 22 : 0; blue.intensity = fl < 2 ? 0 : 22; barR.visible = fl < 2; barB.visible = fl >= 2;
-      if (phase !== 'choose') el.cards.classList.toggle('on', phase === 'count');
+      if (phase !== 'choose') el.cards.classList.toggle('on', phase === 'count' && pt > (TEST ? 0.5 : 1.2)); // the pick shows for a moment, then clears the way for the meters
       const d = new Date(Date.UTC(2026, 11, 14, 2, 13, 0) + T * 1000); el.ts.textContent = d.toISOString().replace('T', ' ').slice(0, 19) + 'Z';
     };
     function end() {

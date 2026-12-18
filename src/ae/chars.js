@@ -276,5 +276,6 @@ export function nameTag(name, color, { scale = 1 } = {}) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
   x.font = '800 38px Oxanium, system-ui, sans-serif'; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 9; x.strokeStyle = '#0E1512'; x.strokeText(name, 128, 45, 240); x.fillStyle = color; x.fillText(name, 128, 45, 240);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); s.scale.set(1.6 * scale, 0.4 * scale, 1); s.renderOrder = 10; return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); s.scale.set(1.6 * scale, 0.4 * scale, 1); s.renderOrder = 10;
+  s.userData.tw = Math.min(240, x.measureText(name).width + 12) / 256; return s; // how much of the sprite's width the words take (the shell stacks tags that overlap)
 }

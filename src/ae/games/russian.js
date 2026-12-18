@@ -54,7 +54,7 @@ export default {
     const tex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
     const lamp = { smoke: [], warm: new THREE.Color(0xffd7a0), hot: new THREE.Color(0xff6a4a) };
     const lampG = new THREE.Group(); lampG.position.set(0, 3.9, 0); scene.add(lampG); // the lamp swings from the ceiling
-    const spot = new THREE.SpotLight(0xffd7a0, 95, 14, 1.0, 0.55, 1.15); spot.position.set(0, -0.8, 0); lampG.add(spot);
+    const spot = new THREE.SpotLight(0xffd7a0, 70, 14, 1.0, 0.55, 1.15); spot.position.set(0, -0.8, 0); lampG.add(spot);
     const spotT = new THREE.Object3D(); spotT.position.set(0, -4, 0); lampG.add(spotT); spot.target = spotT;
     spot.castShadow = L.sh; spot.shadow.mapSize.set(L.map, L.map); spot.shadow.bias = -0.0006; spot.shadow.camera.near = 0.5; spot.shadow.camera.far = 8;
     {
