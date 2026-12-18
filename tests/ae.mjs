@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -1643,6 +1643,53 @@ try {
   ok('Wanted posters, the verdict, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
     ok('The thief wins and hands out 2 more; everyone who trusted them drinks', r.length === 7 && r[3][2] && r[3][1] >= 2 && r.every((x, i) => i === 3 || x[0] >= 1), JSON.stringify(r)); }
+  // ================= ELEVATOR =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
+  await play('elevator');
+  ok('ELEVATOR starts with all seven in the lobby, racing up', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'elevator' && AE.game.phase === 'play' && AE.game.race === 1 && AE.game.dir === 1 && AE.game.F.length === 7 && AE.game.F.every(f => f.fl === 0 && f.st === 'walk'), null, 20000));
+  ok('Every phone gets a stick and JUMP', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && /JUMP/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
+  // everyone stands clear of the doors and the stairs, so nobody calls a car by standing still
+  await tv$(() => { const g = AE.game; g.F.forEach((f, i) => { f.x = -1 + i * 0.3; f.vx = 0; }); });
+  { const za = await phones[0].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, x0 = await tv$(() => AE.game.F[0].x);
+    await phones[0].mouse.move(ax, ay); await phones[0].mouse.down(); await phones[0].mouse.move(ax + 60, ay, { steps: 4 });
+    ok('The stick runs them along the floor', await waitFor(tv, x0 => AE.game.F[0].x > x0 + 1, x0, 8000)); await phones[0].mouse.up(); }
+  await tapB(phones[5], 0, 120);
+  ok('JUMP jumps', await waitFor(tv, () => AE.game.F[5].y > 0.2, null, 6000));
+  const stickUp = async (ph, fn, arg, ms = 10000) => { const za = await ph.locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await ph.mouse.move(ax, ay); await ph.mouse.down(); await ph.mouse.move(ax, ay - 60, { steps: 4 }); const r = await waitFor(tv, fn, arg, ms); await ph.mouse.up(); return r; };
+  // the stairs: the flight up from the lobby is in the left stairwell
+  await tv$(() => { const f = AE.game.F[1]; f.x = -11.2; f.vx = 0; });
+  ok('Holding UP at the stairwell climbs the stairs to the next floor', await stickUp(phones[1], () => AE.game.F[1].fl === 1 && AE.game.F[1].st === 'walk', null, 12000), await tv$(() => [AE.game.F[1].st, AE.game.F[1].fl, AE.game.F[1].t]));
+  // a vent: two floors in one go
+  const vi = await tv$(() => { const g = AE.game, v = g.vents.find(v => v.a + 2 < g.NF - 1) || g.vents[0], f = g.F[3]; f.fl = v.a; f.x = v.x; f.vx = 0; f.y = 0; return v.i; });
+  ok('Pushing UP under a vent grate crawls two floors up the duct', await stickUp(phones[3], v => { const f = AE.game.F[3], g = AE.game.vents[v]; return f.st === 'walk' && f.fl === g.a + 2; }, vi, 12000), await tv$(() => [AE.game.F[3].st, AE.game.F[3].fl]));
+  await tv$(v => { const g = AE.game, f = g.F[3], w = g.vents[v]; f.fl = w.a; f.x = w.x; f.vx = 0; f.y = 0; }, vi);
+  ok('...and stuck in a vent, the button says WIGGLE', await stickUp(phones[3], () => { const f = AE.game.F[3]; if (f.st === 'vent' && f.stuck === -1 && f.t > 0.2) f.stuck = f.t + 0.05; return f.st === 'vent' && f.stuck === -2; }, null, 8000) && await waitFor(phones[3], () => /WIGGLE/.test(document.querySelector('.bigb')?.textContent || ''), null, 5000));
+  for (let k = 0; k < 12 && await tv$(() => AE.game.F[3].stuck === -2); k++) { await tapB(phones[3], 0, 130 + k); await tv.waitForTimeout(150); }
+  ok('Tapping WIGGLE frees them', await waitFor(tv, () => AE.game.F[3].stuck !== -2, null, 5000), await tv$(() => [AE.game.F[3].stuck, AE.game.F[3].wig]));
+  // the local elevator: step in, push up, ride
+  await tv$(() => { const g = AE.game, c = g.cars[0], f = g.F[2]; Object.assign(c, { y: 0, state: 'open', t: 0, riders: [], dir: 0, stall: 0 }); c.calls.clear(); f.fl = 0; f.x = c.x; f.vx = 0; });
+  ok('Pushing UP at an open elevator door gets in', await stickUp(phones[2], () => AE.game.F[2].st === 'car', null, 8000));
+  ok('...the phone says how to ride', await waitFor(phones[2], () => /ride/i.test(document.getElementById('scr').textContent), null, 5000));
+  ok('...and holding UP rides the car up the shaft', await stickUp(phones[2], () => AE.game.cars[0].y > 1.2, null, 10000), await tv$(() => [AE.game.cars[0].y, AE.game.cars[0].state]));
+  ok('Let go and the car stops at the next floor and opens', await waitFor(tv, () => { const c = AE.game.cars[0]; return c.state === 'open' && c.y >= 1; }, null, 8000));
+  { const za = await phones[2].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await phones[2].mouse.move(ax, ay); await phones[2].mouse.down(); await phones[2].mouse.move(ax + 60, ay, { steps: 4 });
+    ok('Sideways steps out onto that floor', await waitFor(tv, () => AE.game.F[2].st === 'walk' && AE.game.F[2].fl >= 1, null, 6000)); await phones[2].mouse.up(); }
+  await tv.screenshot({ path: 'tests/out/tv-elevator.png' });
+  ok('ELEVATOR draws in under 150 draw calls', (await draws()) < 150, await draws());
+  // reaching the bar
+  await tv$(() => { const g = AE.game, f = g.F[4]; f.fl = g.NF - 1; f.x = 2; f.vx = 0; f.y = 0; });
+  { const za = await phones[4].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await phones[4].mouse.move(ax, ay); await phones[4].mouse.down(); await phones[4].mouse.move(ax - 60, ay, { steps: 4 });
+    ok('Running into the roof bar finishes the race, and the last call clock starts', await waitFor(tv, () => AE.game.order[0] === AE.game.F[4] && AE.game.lastT > 0, null, 8000)); await phones[4].mouse.up(); }
+  ok('...and their phone says FIRST', await waitFor(phones[4], () => /FIRST/.test(document.getElementById('scr').textContent), null, 5000));
+  ok('Last call ends the race; race 2 starts on the roof, going down', await waitFor(tv, () => AE.state === 'game' && AE.game.race === 2 && AE.game.dir === -1 && AE.game.phase === 'play' && AE.game.F.every(f => f.fl === AE.game.NF - 1), null, 30000));
+  ok('Race 2 runs out of time and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 60000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
+    ok('The winner hands out 2; anyone left in the building drinks 1 a race', r[4][1] === 2 && r[4][2] && r[4][0] === 1 && r.every((x, i) => i === 4 || (x[0] === 2 && x[1] === 0)), JSON.stringify(r)); }
+  await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
+
   // ----- late joiners: a friend's phone leaves for good; between games a new phone takes that seat, builds a body, and plays from the next game -----
   { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); } // closing the tab says goodbye; a bare context close would take the TV 15 s to notice
   ok('A phone that leaves for good is marked asleep', await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000));

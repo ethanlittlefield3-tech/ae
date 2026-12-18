@@ -373,3 +373,43 @@ test("HIGH NOON: the Sheriff draws faster every round but never faster than 0.32
   assert.equal(tjBridge(3).k, 'perfect'); assert.equal(tjBridge(-1).k, 'late'); assert.equal(tjBridge(15).k, 'good'); assert.equal(tjBridge(40).k, 'early');
   assert.ok(tjBridge(3).pay > tjBridge(15).pay && tjBridge(15).pay > tjBridge(40).pay && tjBridge(40).pay > tjBridge(-1).pay);
 });
+
+// ----- ELEVATOR: the tower and the two cars -----
+import { makeTower, makeCars, stepCar, voteOf, call as elCall, flightSide as elSide, tally as elTally, FH as EL_FH, XIN as EL_XIN } from '../src/ae/games/elevator-logic.js';
+test('ELEVATOR: the same seed builds the same tower; vents and desks never sit in a doorway, the finish or each other', () => {
+  for (let s = 1; s <= 60; s++) for (const NF of [6, 12, 16]) {
+    const t = makeTower(NF, s), u = makeTower(NF, s);
+    assert.deepEqual(t.vents.map(v => [v.a, v.x]), u.vents.map(v => [v.a, v.x])); assert.deepEqual(t.furn, u.furn);
+    assert.ok(t.vents.length >= Math.floor(NF / 4), `seed ${s}: ${t.vents.length} vents in ${NF} floors`);
+    for (const v of t.vents) {
+      assert.ok(v.a >= 0 && v.a + 2 < NF && Math.abs(v.x) < EL_XIN - 1);
+      for (const c of t.cars) for (const f of [v.a, v.a + 2]) if (c.floors.includes(f)) assert.ok(Math.abs(v.x - c.x) > c.w / 2 + 0.9, `vent in a doorway (seed ${s})`);
+    }
+    for (const b of t.furn) {
+      assert.ok(Math.abs(b.x) + b.hw < EL_XIN - 0.5, 'desks stay off the stairs');
+      for (const c of t.cars) if (c.floors.includes(b.f)) assert.ok(Math.abs(b.x - c.x) > c.w / 2 + 0.9, 'desk in a doorway');
+      for (const v of t.vents) if (v.a === b.f || v.a + 2 === b.f) assert.ok(Math.abs(b.x - v.x) > b.hw + 0.6, 'desk on a vent grate');
+      if (b.f === 0) assert.ok(Math.abs(b.x) > 1.4 + b.hw, 'desk in the lobby exit');
+    }
+  }
+});
+test('ELEVATOR: the stairs zig-zag, so every floor has a flight up on one side and down on the other', () => {
+  for (let a = 0; a < 15; a++) assert.equal(elSide(a), -elSide(a + 1));
+  for (let s = 1; s <= 40; s++) for (const b of makeTower(10, s).furn) assert.ok(b.h <= 1.0, 'every desk can be jumped (a jump tops out near 1.15)');
+});
+test('ELEVATOR: riders steer by the sum of their sticks, a waiting caller stops the car, the express skips floors', () => {
+  const [loc, exp] = makeCars(12), run = (c, vote, secs) => { const out = []; for (let t = 0; t < secs; t += 1 / 60) { const e = stepCar(c, 1 / 60, typeof vote === 'function' ? vote() : vote); if (e === 'open') out.push(Math.round(c.y)); } return out; };
+  assert.deepEqual(exp.floors, [0, 4, 8, 10]); assert.equal(loc.floors.length, 12);
+  assert.equal(voteOf([1, 1, -1]), 1); assert.equal(voteOf([1, -1]), 0); assert.equal(voteOf([0.2, -0.3]), 0);
+  loc.riders = ['a', 'b']; assert.deepEqual(run(loc, 2, 20), [11], 'two riders pushing up ride straight to the top');
+  loc.y = 0; loc.state = 'open'; loc.t = 0; elCall(loc, 5); assert.deepEqual(run(loc, 1, 20), [5, 11], 'someone waiting on 5 makes the car stop there');
+  loc.y = 0; loc.state = 'open'; loc.t = 0; let k = 0; const opens = run(loc, () => (k++ < 140 ? 1 : 0), 6); assert.equal(opens.length, 1, 'stop pushing and it stops at the next floor'); assert.ok(opens[0] >= 1 && opens[0] <= 2, opens);
+  loc.y = 3; loc.state = 'open'; loc.t = 0; assert.deepEqual(run(loc, 0, 3), [], 'riders who cancel out go nowhere');
+  exp.riders = ['c']; assert.deepEqual(run(exp, 1, 12), [10], 'the express runs to the floor under the roof without stopping between');
+  exp.riders = []; elCall(exp, 4); assert.deepEqual(run(exp, 0, 12), [4], 'an empty car comes to a call');
+  elCall(exp, 5); assert.ok(!exp.calls.has(5), 'the express cannot be called to a floor it skips');
+});
+test('ELEVATOR drinks: the last one in (and anyone still in the building) drinks 1, each race winner hands out 2', () => {
+  const t = elTally(['a', 'b', 'c'], [{ order: ['a', 'b', 'c'] }, { order: ['b'] }]);
+  assert.deepEqual([t.a.take, t.a.give, t.b.take, t.b.give, t.c.take, t.c.give], [1, 2, 0, 2, 2, 0]);
+});
