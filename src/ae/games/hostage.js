@@ -557,8 +557,9 @@ export default {
     };
     G.dispose = () => {
       scene.onAfterRender = () => { }; renderer.setScissorTest(false);
+      world.traverse(o => { if ((o.isMesh || o.isInstancedMesh) && o.userData.baked) o.geometry.dispose(); }); // first, while the pizza box and the hand radio are still in the world
+      radioHand.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       for (const f of F) { f.ch.hold(null); f.ch.dispose(); } H.ch.hold(null); H.ch.dispose();
-      world.traverse(o => { if ((o.isMesh || o.isInstancedMesh) && o.userData.baked) o.geometry.dispose(); });
       lamps.dispose(); rings.dispose(); for (const o of own) { if (o.isSprite) { o.material.map && o.material.map.dispose(); o.material.dispose(); } else if (o.dispose) o.dispose(); }
     };
     // start: the crew at the van, the radio with someone, a word from Ronnie
