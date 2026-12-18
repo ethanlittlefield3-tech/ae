@@ -46,4 +46,5 @@ export const CATALOG = [
   { id: 'dronestrike', title: 'DRONE STRIKE', color: '#4FE3FF', tagline: 'One drone. Forty water balloons. Nowhere good to hide.', tags: ['Top-down', 'One pilot vs everyone', 'A pilot each round'], load: () => import('./games/dronestrike.js') },
   { id: 'chasecam', title: 'CHASE CAM', color: '#FF3D5A', tagline: 'The camera only follows the star. Fall out of the shot and you are cut.', tags: ['Over the shoulder', 'Last one in the shot', '3 scenes'], load: () => import('./games/chasecam.js') },
   { id: 'hostage', title: 'HOSTAGE', color: '#4FD1FF', tagline: 'Big Ronnie has Gary the pizza guy. Whoever has the radio is the helmet cam.', tags: ['Top-down + helmet cam', 'Co-op rescue', '3 minutes'], load: () => import('./games/hostage.js') },
+  { id: 'orbit', title: 'ORBIT', color: '#FFD95A', tagline: 'One of you is the moon. The moon is throwing rocks.', tags: ['Tiny planet', 'One vs the rest', '3 rounds'], load: () => import('./games/orbit.js') },
 ];

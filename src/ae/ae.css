@@ -2525,3 +2525,21 @@ body:has(.hud-hostage) #ae-kb { left: 12px; right: auto; top: auto; bottom: 12px
 @keyframes hgflash { 0% { box-shadow: 0 0 0 999px #ffffff55 inset; } 100% { box-shadow: 0 0 20px #7cff6b44; } }
 @keyframes hgpop { 0% { border-color: var(--hg); background: #0a2a14f0; } 100% { border-color: #7cff6b55; } }
 .hud-hostage.hg-hunt .hg-goal { color: var(--hr); text-shadow: 0 0 12px #ff4a3d66, 3px 3px 0 #000; }
+/* ----- ORBIT: a space-mission readout over a tiny planet ----- */
+.hud-orbit { --or: #FFD95A; font-family: var(--font); }
+.hud-orbit::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 60%, #02031099 100%); }
+.hud-orbit .or-top { position: absolute; left: 0; right: 0; top: 2.6vh; display: flex; justify-content: center; align-items: baseline; gap: 3vw; font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); letter-spacing: .16em; color: #C9D3FF; text-shadow: 2px 2px 0 #000; }
+.hud-orbit .or-top b { letter-spacing: .1em; }
+.hud-orbit .or-clock { color: var(--or); font-size: 1.5em; min-width: 3.2em; text-align: center; } .hud-orbit .or-clock.low { color: #FF5A4A; animation: blink .5s steps(1) infinite; }
+.hud-orbit .or-roster { position: absolute; left: 2.4vw; bottom: 3.6vh; display: flex; flex-direction: column; gap: .55vh; }
+.hud-orbit .or-roster span { display: flex; gap: .7em; align-items: baseline; font: 800 clamp(11px, 1.2vw, 19px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 2px 2px 0 #000; }
+.hud-orbit .or-roster span b { color: var(--or); } .hud-orbit .or-roster span.moon em::after { content: ' ☾'; color: var(--or); } .hud-orbit .or-roster span.flat { opacity: .6; }
+.hud-orbit .or-pins i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: block; }
+.hud-orbit .or-pins i::before { content: ''; position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 0 3px #000a, 0 0 12px var(--pc); }
+.hud-orbit .or-pins i b { position: absolute; left: 14px; top: -.55em; font: 800 clamp(10px, 1vw, 16px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 2px 2px 0 #000; white-space: nowrap; transform-origin: -14px 50%; }
+.hud-orbit .or-say { --tilt: -2deg; position: absolute; left: 12vw; right: 12vw; top: 9vh; text-align: center; font: 800 clamp(15px, 1.9vw, 30px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .1em; color: var(--or); text-shadow: 3px 3px 0 #000; opacity: 0; }
+.hud-orbit .or-say.pop { opacity: 1; animation: pin .3s ease-out both; }
+.hud-orbit .or-full { position: absolute; right: 2.4vw; bottom: 3.6vh; font: 800 clamp(16px, 2.2vw, 36px)/1 var(--font); letter-spacing: .14em; color: #FF7A3A; text-shadow: 0 0 14px #ff5a2a, 3px 3px 0 #000; opacity: 0; transition: opacity .4s; }
+.hud-orbit .or-full.on { opacity: 1; animation: blink 1s steps(1) infinite; }
+.hud-orbit.or-fullmoon::before { background: radial-gradient(ellipse at 50% 55%, transparent 55%, #3a0a0099 100%); }
+.hud-orbit .ae-banner { color: var(--or); }
