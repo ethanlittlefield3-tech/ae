@@ -2417,3 +2417,37 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 @keyframes mwpop { 0% { opacity: 0; transform: translateX(-50%) scale(.4) rotate(-6deg); } 12% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(2deg); } 22% { transform: translateX(-50%) scale(1) rotate(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-2vh); } }
 @keyframes mwhot { 50% { transform: translateX(-50%) scale(1.08); } }
 @keyframes mwpulse { 50% { box-shadow: 0 0 0 5px #ffe14a, 0 4px 0 #0006; } }
+
+/* ---------- DRONE STRIKE: the drone's viewfinder ---------- */
+.hud-dronestrike { --ds: #4FE3FF; }
+.hud-dronestrike::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, transparent 62%, #0008 100%); }
+.hud-dronestrike .vf { position: absolute; inset: 2.6vh 1.8vw; pointer-events: none; background:
+  linear-gradient(var(--ds), var(--ds)) left top / 5vw 3px, linear-gradient(var(--ds), var(--ds)) left top / 3px 8vh,
+  linear-gradient(var(--ds), var(--ds)) right top / 5vw 3px, linear-gradient(var(--ds), var(--ds)) right top / 3px 8vh,
+  linear-gradient(var(--ds), var(--ds)) left bottom / 5vw 3px, linear-gradient(var(--ds), var(--ds)) left bottom / 3px 8vh,
+  linear-gradient(var(--ds), var(--ds)) right bottom / 5vw 3px, linear-gradient(var(--ds), var(--ds)) right bottom / 3px 8vh; background-repeat: no-repeat; opacity: .8; }
+.hud-dronestrike .top { position: absolute; left: 3.4vw; top: 4.4vh; display: flex; align-items: center; gap: 1.2vw; font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); letter-spacing: .14em; color: #EDF3EA; text-shadow: 0 0 6px #000; }
+.hud-dronestrike .rec { display: flex; align-items: center; gap: .4em; color: #FF3B30; } .hud-dronestrike .rec i { width: .7em; height: .7em; border-radius: 50%; background: #FF3B30; animation: blink 1s steps(1) infinite; }
+.hud-dronestrike .cam { color: var(--ds); }
+.hud-dronestrike .clk { position: absolute; right: 3.4vw; top: 3.6vh; font: 800 clamp(22px, 3.2vw, 52px)/1 'Courier New', monospace; color: #EDF3EA; text-shadow: 0 0 8px #000; } .hud-dronestrike .clk.hot { color: #FF3B30; animation: blink .5s steps(1) infinite; }
+.hud-dronestrike .rnd { position: absolute; right: 3.4vw; top: 10vh; font: 700 clamp(11px, 1.1vw, 18px)/1 var(--font); letter-spacing: .16em; color: var(--ds); text-shadow: 0 0 6px #000; }
+.hud-dronestrike .ammo { position: absolute; left: 3.4vw; bottom: 5vh; display: flex; flex-direction: column; gap: 1vh; }
+.hud-dronestrike .ammo > div { display: flex; align-items: center; gap: .5vw; } .hud-dronestrike .ammo span { font: 800 clamp(11px, 1.1vw, 18px)/1 var(--font); letter-spacing: .16em; color: #EDF3EA; text-shadow: 0 0 6px #000; margin-left: .4vw; }
+.hud-dronestrike .bl i { width: 1.5vw; height: 1.9vw; min-width: 14px; min-height: 18px; border-radius: 50% 50% 46% 46%; background: #ffffff22; border: 2px solid #ffffff55; } .hud-dronestrike .bl i.on { background: radial-gradient(circle at 35% 30%, #fff 0 12%, #ff4a6a 14%); border-color: #fff; }
+.hud-dronestrike .sc i { width: 1vw; height: 1vw; min-width: 10px; min-height: 10px; border-radius: 2px; background: #ffffff22; border: 2px solid #ffffff55; } .hud-dronestrike .sc i.on { background: #FF8A1F; border-color: #FFD23A; }
+.hud-dronestrike .roster { position: absolute; right: 3.4vw; bottom: 5vh; display: flex; flex-direction: column; align-items: flex-end; gap: .6vh; }
+.hud-dronestrike .roster span { font: 800 clamp(11px, 1.15vw, 18px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 0 0 6px #000, 0 0 2px #000; } .hud-dronestrike .roster span b { color: #EDF3EA; }
+.hud-dronestrike .roster span.out em { opacity: .6; text-decoration: line-through; } .hud-dronestrike .roster span.pil em { text-decoration: underline; }
+.hud-dronestrike .say { --tilt: -2deg; position: absolute; left: 18vw; right: 18vw; top: 10.5vh; text-align: center; font: 800 clamp(15px, 1.9vw, 30px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .1em; color: var(--ds); text-shadow: 3px 3px 0 #000; opacity: 0; transition: opacity .3s; }
+.hud-dronestrike .say.pop { opacity: 1; animation: pin .3s ease-out both; }
+.hud-dronestrike .heat { position: absolute; inset: 0; pointer-events: none; display: none; }
+.hud-dronestrike.scan .heat { display: block; } .hud-dronestrike.scan::before { background: radial-gradient(ellipse at 50% 50%, #0a1e3a55 40%, #000b 100%); }
+.hud-dronestrike.scan .cam::after { content: ' · THERMAL'; color: #FF8A1F; }
+.hud-dronestrike .heat i { position: absolute; width: 7vw; height: 7vw; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #fff 0 10%, #FFD23A 22%, #FF6A2B 42%, #c8202000 70%); mix-blend-mode: screen; animation: dsheat .4s ease-in-out infinite alternate; }
+.hud-dronestrike .peek { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14vh; gap: 1vh; pointer-events: none; }
+.hud-dronestrike .peek.on { display: flex; }
+.hud-dronestrike .peek b { font: 800 clamp(22px, 3.6vw, 60px)/1 var(--font); letter-spacing: .1em; color: #FF3B30; text-shadow: 4px 4px 0 #000; background: #000a; padding: .3em .6em; border: 3px solid #FF3B30; }
+.hud-dronestrike .peek small { font: 700 clamp(12px, 1.4vw, 22px)/1 var(--font); letter-spacing: .14em; color: #EDF3EA; text-shadow: 0 0 6px #000; }
+.hud-dronestrike .peek i { font: 800 clamp(30px, 5vw, 80px)/1 'Courier New', monospace; font-style: normal; color: #EDF3EA; text-shadow: 0 0 10px #000; }
+.hud-dronestrike .ae-banner { color: var(--ds); }
+@keyframes dsheat { 0% { scale: .9; } 100% { scale: 1.08; } }
