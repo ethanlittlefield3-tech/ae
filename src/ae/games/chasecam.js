@@ -210,7 +210,7 @@ export default {
     const ringG = keep(new THREE.RingGeometry(0.42, 0.56, 24).rotateX(-PI / 2));
     const C = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(0.9);
-      const tag = ctx.nameTag(seat.name, ctx.color(seat)); tag.material.sizeAttenuation = false; tag.scale.set(0.13, 0.0325, 1); tag.position.y = ch.height + 0.35; ch.root.add(tag); // the same size near the lens and far away
+      const tag = ctx.nameTag(seat.name, ctx.color(seat)); tag.material.sizeAttenuation = false; tag.scale.set(0.2, 0.05, 1); tag.position.y = ch.height + 0.35; ch.root.add(tag); // the same size near the lens and far away
       const ring = new THREE.Mesh(ringG, ringM.clone()); own.push(ring.material); ring.material.color.set(ctx.color(seat)); ring.position.y = 0.04; ring.visible = false; scene.add(ring, ch.root);
       return { seat, ch, ring, i, d: 0, lat: 0, v: 0, y: 0, vy: 0, down: 0, slide: 0, slideCD: 0, stam: 1, boost: 0, offT: 0, out: false, fall: false, hideT: 0, cuts: 0, falls: 0, pts: 0, stars: 0, crateT: 0, safeT: 0, trips: 0, crateHits: 0, botT: 0, botLat: 0, fumble: null, warned: 0 };
     });
