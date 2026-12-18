@@ -394,6 +394,9 @@ test('a ball knocked into the water blames whoever knocked it', () => {
   const S = mgHole(MG_HOLES[0], 2), [a, v] = S.balls; Object.assign(v, { x: -2.2, z: 1.3, lx: -2.2, lz: 1.3 }); Object.assign(a, { x: -2.2, z: 0.3 }); mgPutt(S, a, Math.PI / 2, 0.5);
   let hit = null; for (let i = 0; i < 200 && !hit; i++) hit = mgStep(S, 1 / 60).find(e => e.k === 'water' && e.i === 1);
   assert.ok(hit, 'it went in'); assert.equal(hit.by, 0);
+  const S2 = mgHole(MG_HOLES[0], 2), [v2, a2] = S2.balls; Object.assign(v2, { x: -2.2, z: 1.3, lx: -2.2, lz: 1.3 }); Object.assign(a2, { x: -2.2, z: 0.3 }); mgPutt(S2, a2, Math.PI / 2, 0.5);
+  let hit2 = null; for (let i = 0; i < 200 && !hit2; i++) hit2 = mgStep(S2, 1 / 60).find(e => e.k === 'water' && e.i === 0);
+  assert.ok(hit2, 'it went in (knocker listed second)'); assert.equal(hit2.by, 1);
 });
 test('the windmill blade and the gator jaw come and go, and bots wait for the gap', () => {
   const W = MG_HOLES[0].windmill, g = MG_HOLES[2].gator; let shut = 0, open = 0;

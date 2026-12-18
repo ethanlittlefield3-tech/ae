@@ -1644,6 +1644,7 @@ try {
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
     ok('The thief wins and hands out 2 more; everyone who trusted them drinks', r.length === 7 && r[3][2] && r[3][1] >= 2 && r.every((x, i) => i === 3 || x[0] >= 1), JSON.stringify(r)); }
   // ================= MINI GOLF CHAOS =================
+  await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
   await play('minigolf');
   ok('MINI GOLF CHAOS starts: seven balls on the tee of THE WINDMILL', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'minigolf' && AE.game.S.balls.length === 7 && AE.game.S.H.id === 'windmill' && AE.game.phase === 'play', null, 20000));
   ok('Every phone gets a stick and PUTT', (await Promise.all(phones.map(p => waitFor(p, () => /PUTT/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000)))).every(Boolean));

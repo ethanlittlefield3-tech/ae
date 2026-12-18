@@ -142,9 +142,9 @@ export function step(S, dt) {
       if (d >= R * 2 || d < 1e-7) continue;
       const nx = dx / d, nz = dz / d, p = (R * 2 - d) / 2; a.x -= nx * p; a.z -= nz * p; c.x += nx * p; c.z += nz * p;
       const rv = (a.vx - c.vx) * nx + (a.vz - c.vz) * nz; if (rv <= 0) continue;
+      // the one that was moving faster before they met is the knocker
+      const sa = Math.hypot(a.vx, a.vz), sc = Math.hypot(c.vx, c.vz);
       const J = rv * (1 + 0.92) / 2; a.vx -= J * nx; a.vz -= J * nz; c.vx += J * nx; c.vz += J * nz;
-      // the faster one is the knocker
-      const sa = Math.hypot(a.vx, a.vz) + J, sc = Math.hypot(c.vx, c.vz);
       if (J > 0.6) { if (sa >= sc) { c.by = a.i; c.byT = 3; } else { a.by = c.i; a.byT = 3; } ev.push({ k: 'clack', i: a.i, j: c.i, v: J }); }
     }
   }
