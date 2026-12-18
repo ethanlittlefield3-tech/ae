@@ -2298,3 +2298,33 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 @keyframes tjhot { 50% { border-color:#ff3b20; } }
 @keyframes tjhurry { 50% { background:#5a0a0a; } }
 @keyframes tjposter { 0% { opacity:0; translate:0 6vh; scale:.8; } 100% { opacity:1; translate:0 0; scale:1; } }
+/* ---------- SNOW GLOBE: a gift-shop look: a paper gift tag, candy-cane stripes, an ornament clock, frost in the corners ---------- */
+.hud-snowglobe { --sg: #8FE3FF; --sgr: #D8433A; font-family: var(--font); }
+.hud-snowglobe .sg-frost { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 50%, #0000 70%, #dff4ff22 86%, #eef9ffaa 100%); }
+.hud-snowglobe .sg-tag { position: absolute; left: 2.6vw; top: 3vh; padding: .55em 1.1em .55em 2.2em; background: #FBF5E6; color: #3a2214; clip-path: polygon(14% 0, 100% 0, 100% 100%, 14% 100%, 0 50%); transform: rotate(-4deg); box-shadow: 0 6px 0 #0006; font: 800 clamp(12px, 1.3vw, 22px)/1.1 var(--font); letter-spacing: .12em; }
+.hud-snowglobe .sg-tag i { position: absolute; left: 1.1em; top: 50%; width: .6em; height: .6em; margin-top: -.3em; border-radius: 50%; background: #2a1a10; }
+.hud-snowglobe .sg-tag small { display: block; font-size: .7em; color: var(--sgr); letter-spacing: .25em; }
+.hud-snowglobe .sg-tag b { display: block; font-size: 1.5em; -webkit-text-stroke: 1px #3a2214; }
+.hud-snowglobe .sg-round { position: absolute; left: 50%; top: 2.6vh; transform: translateX(-50%); padding: .35em 1.2em; border-radius: 99px; color: #fff; background: repeating-linear-gradient(-45deg, var(--sgr) 0 14px, #fff 14px 28px); font: 900 clamp(12px, 1.3vw, 22px)/1 var(--font); letter-spacing: .2em; text-shadow: 0 0 3px #000, 2px 2px 0 #7a1010; border: 3px solid #fff; box-shadow: 0 4px 0 #0006; }
+.hud-snowglobe .sg-clock { position: absolute; right: 3vw; top: 2.2vh; width: clamp(70px, 8vw, 130px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a8a, var(--sgr) 45%, #6a1010); display: grid; place-items: center; box-shadow: 0 6px 0 #0006, inset 0 -6px 12px #0005; }
+.hud-snowglobe .sg-clock i { position: absolute; top: -10%; left: 50%; width: 26%; height: 16%; transform: translateX(-50%); background: linear-gradient(#f2d070, #a8802a); border-radius: 4px 4px 2px 2px; }
+.hud-snowglobe .sg-clock b { font: 900 clamp(16px, 2vw, 34px)/1 var(--font); color: #fff; text-shadow: 2px 2px 0 #5a0808; }
+.hud-snowglobe .sg-clock.hot { animation: sghot .5s ease-in-out infinite; }
+.hud-snowglobe .sg-say { position: absolute; left: 50%; top: 13vh; transform: translateX(-50%); font: 900 clamp(18px, 2.6vw, 44px)/1 var(--font); letter-spacing: .06em; color: #fff; -webkit-text-stroke: 2px #0b2a3a; paint-order: stroke fill; text-shadow: 0 4px 0 #0b2a3a88; opacity: 0; white-space: nowrap; }
+.hud-snowglobe .sg-say.pop { animation: sgpop 2.6s ease-out both; } .hud-snowglobe .sg-say.hot { color: var(--sg); }
+.hud-snowglobe .sg-roster { position: absolute; left: 0; right: 0; bottom: 2.4vh; display: flex; justify-content: center; flex-wrap: wrap; gap: .6vw; }
+.hud-snowglobe .sg-roster span { padding: .3em .8em; border-radius: 6px; background: #FBF5E6; border-bottom: 4px solid var(--pc); font: 800 clamp(11px, 1.15vw, 19px)/1 var(--font); letter-spacing: .1em; color: #3a2214; box-shadow: 0 3px 0 #0005; }
+.hud-snowglobe .sg-roster span.out { background: #bfe6f7; color: #4a6a7a; text-decoration: line-through; transform: translateY(4px) rotate(-3deg); }
+.hud-snowglobe .sg-board { position: absolute; left: 50%; top: 56vh; transform: translateX(-50%) rotate(-1.5deg) scale(.7); min-width: 24vw; padding: .7em 1.2em; background: #FBF5E6; border: 4px solid var(--sgr); border-radius: 10px; box-shadow: 0 0 0 4px #fff, 0 10px 0 #0007; opacity: 0; transition: opacity .3s, transform .3s; }
+.hud-snowglobe .sg-board.on { opacity: 1; transform: translateX(-50%) rotate(-1.5deg) scale(1); }
+.hud-snowglobe .sg-board b { display: block; text-align: center; font: 900 clamp(15px, 1.8vw, 30px)/1 var(--font); letter-spacing: .14em; color: var(--sgr); margin-bottom: .3em; }
+.hud-snowglobe .sg-board p { display: flex; justify-content: space-between; gap: 2em; margin: .15em 0; font: 800 clamp(12px, 1.35vw, 22px)/1.1 var(--font); color: #3a2214; border-left: 6px solid var(--pc); padding-left: .5em; }
+.hud-snowglobe .sg-board em { font-style: normal; color: var(--sgr); }
+.hud-snowglobe .sg-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, #ffffffcc, #dff4ff55 40%, #0000 75%); opacity: 0; }
+.hud-snowglobe .sg-flash.on { animation: sgflash .7s ease-out both; }
+.hud-snowglobe.sg-hot .sg-frost { animation: sgfrost 1s ease-in-out infinite; }
+.hud-snowglobe .ae-banner { color: #fff; -webkit-text-stroke: 3px #0b2a3a; paint-order: stroke fill; text-shadow: 6px 6px 0 var(--sgr); }
+@keyframes sgpop { 0% { opacity: 0; transform: translateX(-50%) scale(.4) rotate(-6deg); } 12% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(2deg); } 22% { transform: translateX(-50%) scale(1) rotate(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-2vh); } }
+@keyframes sgflash { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sghot { 50% { transform: scale(1.12) rotate(6deg); } }
+@keyframes sgfrost { 50% { opacity: .55; } }
