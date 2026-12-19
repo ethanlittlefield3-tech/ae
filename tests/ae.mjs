@@ -914,8 +914,10 @@ try {
   ok('Standing on the flag takes the crossroads, and push 3 starts with OLD THUNDER', await waitFor(tv, () => AE.game.stage === 3 && AE.game.phase === 'cine', null, 15000), JSON.stringify(await tv$(() => [AE.game.cap, AE.game.stage, AE.game.phase])));
   await waitFor(phones[0], () => /SKIP/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000); await skipScene(90);
   await waitFor(tv, () => AE.game.phase === 'play' && AE.game.stage === 3, null, 15000);
-  await tv$(() => { const G = AE.game; G.clear(); G.CH.forEach((c, i) => { c.p = 0.97; G.place(i, c.x, c.z); }); });
-  ok('Three charges on the gun: GET CLEAR!', await waitFor(tv, () => AE.game.fuse > 0, null, 8000));
+  // (the rest of the squad comes into the pit too: nobody may walk more than a screen ahead of the last soldier, and with
+  // the other four left 29 m behind, under fire, the third planter was held back to within 0.4 m of missing its charge)
+  await tv$(() => { const G = AE.game; G.clear(); G.F.forEach((f, i) => { if (i > 2) G.place(i, (i - 4.5) * 1.3, -95); }); G.CH.forEach((c, i) => { c.p = 0.97; G.place(i, c.x, c.z); }); });
+  ok('Three charges on the gun: GET CLEAR!', await waitFor(tv, () => AE.game.fuse > 0, null, 8000), JSON.stringify(await tv$(() => AE.game.CH.map(c => [+c.p.toFixed(2), !!c.done]))));
   await tv$(() => { const G = AE.game; G.clear(); G.F.forEach((f, i) => G.place(i, (i - 3) * 1.2, -84)); });
   ok('It blows: the ending scene, then the drinks card', await waitFor(tv, () => AE.game && AE.game.cineName === 'end', null, 12000) && await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The hero hands out 3; going down costs a sip', r.filter(x => x[1] === 3 && x[2]).length === 1 && r[3][0] >= 1, JSON.stringify(r)); }
