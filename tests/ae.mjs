@@ -21,7 +21,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const errors = [];
 async function open(name, url, ctxOpts = {}, ctx = null) {
   ctx = ctx || await browser.newContext({ viewport: { width: 1280, height: 720 }, ...ctxOpts });
-  await ctx.addInitScript(() => { if (!localStorage.getItem('nk-quality')) localStorage.setItem('nk-quality', 'low'); });
+  await ctx.addInitScript(() => { if (!localStorage.getItem('nk-quality-nk-ae')) localStorage.setItem('nk-quality-nk-ae', 'low'); });
   const page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${name}: ${e.message} @ ${((e.stack || '').split('\n')[1] || '').trim().slice(0, 120)}`));
   await page.goto(url, { timeout: 60000 * SLOW }); return page;
 }
@@ -32,7 +32,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -136,6 +136,8 @@ try {
   ok('Picking a game shows its story card', await waitFor(tv, () => AE.state === 'story' && document.getElementById('ae-title').textContent === 'BLUE LIGHTS'));
   await tv.screenshot({ path: 'tests/out/tv-story.png' }); await tapOpt(phones[0], 'go');
   ok('BLUE LIGHTS starts with all seven running', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'bluelights' && AE.game.R.length === 7 && AE.game.phase === 'run'));
+  // (a comment slipped into the middle of the line that starts a run and cut the rest of it off: the first fence stood on the start line and hit the back four in the first half second)
+  ok('The first fence stands well down the street, not on the start line', await waitFor(tv, () => AE.game.obs.length > 0, null, 5000) && await tv$(() => Math.min(...AE.game.obs.map(o => o.x), ...AE.game.items.map(o => o.x)) >= 23.9), await tv$(() => 'first fence at ' + Math.min(...AE.game.obs.map(o => o.x)).toFixed(1) + ' m'));
   ok('Every phone gets a stick and a JUMP button', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && /JUMP/.test(document.querySelector('.bigb').textContent))))).every(Boolean));
   { // a phone drops mid-game and joins again: same seat, and the game's screen comes back
     const c6 = phones[6].context(); await phones[6].close();
@@ -535,6 +537,7 @@ try {
     await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 45, ay - 45, { steps: 4 });
     ok('Pushing the stick up makes the crew climb harder', await waitFor(tv, () => AE.game.push > 0.05 || AE.game.phase !== 'climb', null, 6000));
     ok('Leaning right steers the coffin right', await waitFor(tv, l => AE.game.lat > l + 0.15 || AE.game.phase !== 'climb', lat0, 8000), JSON.stringify(await tv$(() => [AE.game.lat, AE.game.phase])));
+    ok('...and the camera drifts after it (the line that does it was cut off by a comment: the camera never left the middle of the path)', await waitFor(tv, () => (AE.game.lat > 0.15 && AE.game.camera.position.x > 0.25 * AE.game.lat) || AE.game.phase !== 'climb', null, 8000), JSON.stringify(await tv$(() => [AE.game.camera.position.x, AE.game.lat])));
     await phones[1].mouse.up(); }
   { const sv = await tv$(() => AE.game.F[2].saves); await tv$(() => AE.game.slip(2)); await tapB(phones[2], 0, 41);
     ok('A slip buzzes the phone, and DIG IN in time saves it', await waitFor(tv, n => AE.game.F[2].saves > n || AE.game.phase !== 'climb', sv, 5000)); }
@@ -1679,8 +1682,11 @@ try {
     { const h = H[0]; await tv$(i => { const G = AE.game, f = G.F[i]; G.place(i, -1, 1); G.drop('BOOTS', -1, 1.2); }, h);
       ok('Touching a pickup takes it: SPIKED BOOTS', await waitFor(tv, i => AE.game.F[i].boots > 0, h, 6000));
       ok('...and the phone says so', await waitFor(phones[h], () => /BOOTS/.test(document.getElementById('pmsg').textContent), null, 6000)); }
-    await tv$(() => AE.game.swat(1));
-    ok('The cat swats the globe: eyes first, then the paw', await waitFor(tv, () => AE.game.cat === 'swipe', null, 6000) && await waitFor(tv, () => AE.game.cat === 'idle', null, 6000));
+    await tv$(() => AE.game.swat(-1));
+    { // from the left: the arm must lead away from the glass (the line that turns the paw round was cut off by a comment, and the arm lay straight through the globe)
+      const away = await waitFor(tv, () => { const paw = AE.game.scene.getObjectByName('paw'); return AE.game.cat === 'swipe' && paw.visible && paw.children[0].getWorldPosition(paw.position.clone()).x < paw.position.x - 5; }, null, 6000);
+      ok('The cat swats the globe: eyes first, then the paw', await waitFor(tv, () => AE.game.cat === 'idle', null, 6000));
+      ok('From the left the cat\'s arm leads away to the left, not through the globe', away); }
     await tv$(() => AE.game.skip());
     ok('Time up: the round ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Whoever fell in drinks; somebody wins', r[f1][0] >= 1 && r.some(x => x[2]), JSON.stringify(r)); } }
@@ -1964,7 +1970,9 @@ try {
   ok('Knock a friend into the pond: it costs them a stroke and you get the blame', await waitFor(tv, () => AE.game.Cs[4].knocks >= 1 && AE.game.Cs[3].dunks >= 1, null, 6000), await tv$(() => [AE.game.Cs[4].knocks, AE.game.Cs[3].dunks]));
   await tv$(() => { const G = AE.game, c = G.S.H.cup; G.place(5, c.x - 1.5, c.z); G.shoot(5, 0, 0.32); });
   ok('A ball in the cup: the phone says so', await waitFor(phones[5], () => /In with|HOLE IN ONE/.test(document.getElementById('scr').textContent), null, 8000));
-  await tv$(() => AE.game.endHole());
+  { const par = await tv$(() => AE.game.S.H.par), was = await tv$(() => AE.game.S.balls.map(b => !!b.in));
+    await tv$(() => AE.game.endHole());
+    ok('Out of time, a ball that is not in the cup costs two over par at best (one nobody hit used to take a 2, so a phone asleep on the tee won)', await waitFor(tv, ([par, was]) => AE.game.Cs.every((c, k) => c.scores[0] != null && (was[k] || c.scores[0] >= par + 2)), [par, was], 6000), await tv$(() => JSON.stringify(AE.game.Cs.map(c => c.scores[0])))); }
   ok('Hole 2 is THE VOLCANO, with its moat of lava', await waitFor(tv, () => AE.state === 'game' && AE.game.S.H.id === 'volcano' && AE.game.phase === 'play', null, 15000));
   await tv$(() => { const G = AE.game; G.place(6, -0.75, 0.6); G.shoot(6, 0, 0.2); });
   ok('Rolling into the lava costs a stroke and puts you back', await waitFor(tv, () => AE.game.Cs[6].dunks >= 1 && AE.game.S.balls[6].strokes >= 2, null, 6000), await tv$(() => [AE.game.Cs[6].dunks, AE.game.S.balls[6].strokes]));
@@ -1988,6 +1996,17 @@ try {
   await tv.screenshot({ path: 'tests/out/tv-latejoin.png' }); await late.screenshot({ path: 'tests/out/phone-latejoin.png' });
   await tv$(() => AE.menu());
   ok('On the menu the late joiner is one of the crew', await waitFor(tv, () => AE.state === 'menu' && AE.seats.list.some(s => s.name === 'HAL' && !s.late), null, 6000) && await waitFor(late, () => /is picking/.test(document.getElementById('scr').textContent), null, 6000));
+  // ================= BLUE LIGHTS once more, bots only and two runs: the second run starts over =================
+  { const tv2 = await open('tv2', `http://127.0.0.1:${PORT}/?nosplash=1&nofs=1&net=local&test=1&mute=1&bots=4&runs=2`);
+    await waitFor(tv2, () => window.AE && AE.state === 'lobby' && AE.seats.list.length === 4); await tv2.evaluate(() => AE.go('bluelights'));
+    ok('BLUE LIGHTS with two runs: run 1 of 2 starts', await waitFor(tv2, () => AE.state === 'game' && AE.game.def.id === 'bluelights' && AE.game.run === 1 && AE.game.phase === 'run'));
+    // four seconds into run 1 the cops get everyone but one; the page notes how run 2 looks the moment its first fence is out
+    await tv2.evaluate(() => { const G = AE.game; window.__r2 = null; const t = setInterval(() => { if (AE.game !== G) return clearInterval(t); if (G.run === 2 && G.phase === 'run' && G.obs.length) { window.__r2 = { speed: G.speed, first: Math.min(...G.obs.map(o => o.x)), camX: G.camX, dog: G.dog.on }; clearInterval(t); } }, 20); });
+    await waitFor(tv2, () => AE.game.speed > 6.65, null, 12000); await tv2.evaluate(() => { AE.game.R.forEach((p, i) => { if (i) p.px = -20; }); });
+    ok('Everyone but one busted ends run 1, and run 2 starts', await waitFor(tv2, () => AE.game && AE.game.run === 2 && AE.game.phase === 'run', null, 12000));
+    const r2 = await waitFor(tv2, () => !!window.__r2, null, 4000) ? await tv2.evaluate(() => window.__r2) : null;
+    ok('Run 2 starts over: back to jogging pace, and its first fence 24 m down the street (the speed used to carry over, and no fence came for a long while)', !!r2 && r2.speed < 6.3 && Math.abs(r2.first - 24) < 0.5 && !r2.dog, JSON.stringify(r2));
+    await tv2.context().close(); }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }

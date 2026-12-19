@@ -573,7 +573,8 @@ export default {
       // ----- camera: behind and below, looking up the mountain (pulls back for the burial) -----
       const tight = phase !== 'over' && Math.min(hw(cs), hw(cs + 3)) < HALF; camUp += ((tight ? 4.7 : 3.7) - camUp) * Math.min(1, dt * 1.5); camBack += ((tight ? 7.4 : 8.4) - camBack) * Math.min(1, dt * 1.5);
       let jx = 0, jy = 0; if (shakeT > 0) { shakeT -= dt; const a = shakeA * Math.min(1, shakeT * 4); jx = Math.sin(T * 41) * a; jy = Math.cos(T * 37) * a; } else shakeA = 0;
-      camS += ((phase === 'intro' ? -6 : cs) - camS) * Math.min(1, dt * (phase === 'drop' ? 4 : phase === 'intro' ? 1 : 2.2)); // the intro holds back on the hearse camL += (cl * 0.5 - camL) * Math.min(1, dt * 2);
+      camS += ((phase === 'intro' ? -6 : cs) - camS) * Math.min(1, dt * (phase === 'drop' ? 4 : phase === 'intro' ? 1 : 2.2)); // the intro holds back on the hearse
+      camL += (cl * 0.5 - camL) * Math.min(1, dt * 2); // half way after the coffin as the crew steers (this was cut off by the comment above: the camera never left the middle of the path)
       if (phase === 'over') { // the burial: the crew and the grave on the left, the eulogy on the right
         camera.position.set(camL + 3.1 + jx, h(camS - 9.5) + 4.6 + jy, -(camS - 9.5)); V.set(camL + 2.7, h(camS + 2) + 0.2, -(camS + 2)); camera.lookAt(V);
       } else {

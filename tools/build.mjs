@@ -6,7 +6,9 @@ import { createHash } from 'node:crypto';
 const dev = process.argv.includes('--dev');
 const PAGES = [['src/main.js', 'src/shell.html', 'index.html'], ['src/viewer.js', 'src/viewer.html', 'viewer.html'], ['src/pad.js', 'src/pad.html', 'pad.html']];
 export async function build() {
-  const css = readFileSync('src/kit/ui.css', 'utf8') + '\n' + readFileSync('src/ae/ae.css', 'utf8'); // the kit's look, then AE's own
+  const kit = readFileSync('src/kit/ui.css', 'utf8'), own = readFileSync('src/ae/ae.css', 'utf8'), css = kit + '\n' + own; // the kit's look, then AE's own
+  // the phone page draws none of the TV's pages: it gets the kit's look and the fonts, a third of a megabyte less to fetch before a phone can join
+  const padCss = kit + '\n' + (own.match(/@font-face\s*\{[^}]*\}/g) || []).join('\n');
   const title = (readFileSync('src/kit/config.js', 'utf8').match(/title:\s*'([^']+)'/) || [])[1] || 'Nunchuck Studios';
   mkdirSync('dist', { recursive: true }); let main = 0;
   for (const [entry, shell, out] of PAGES) {
@@ -22,7 +24,7 @@ export async function build() {
       tag = '<script>' + r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script') + '</script>';
     }
     // replace with functions so "$&" and friends inside the bundle stay as they are
-    const html = readFileSync(shell, 'utf8').replace('/*TITLE*/', () => title).replace('/*CSS*/', () => css).replace('<script>/*GAME*/</script>', () => tag);
+    const html = readFileSync(shell, 'utf8').replace('/*TITLE*/', () => title).replace('/*CSS*/', () => out === 'pad.html' ? padCss : css).replace('<script>/*GAME*/</script>', () => tag);
     writeFileSync('dist/' + out, html); if (!main) main = html.length + readFileSync('dist/js/main.js').length;
   }
   writeFileSync('dist/.nojekyll', '');

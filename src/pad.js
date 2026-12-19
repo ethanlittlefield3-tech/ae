@@ -10,10 +10,12 @@ import { stick } from './kit/input.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const saved = JSON.parse(localStorage.getItem('nk-me') || '{}');
-let uid = localStorage.getItem('nk-uid'); if (!uid || QS.get('newuid')) { uid = Math.random().toString(36).slice(2, 12); if (!QS.get('newuid')) localStorage.setItem('nk-uid', uid); }
+// (a browser set to block cookies refuses storage with an error: the page must still work, it only forgets its name)
+const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { } return null; };
+let saved = {}; try { saved = JSON.parse(mem('nk-me') || '{}') || {}; } catch { }
+let uid = mem('nk-uid'); if (!uid || QS.get('newuid')) { uid = Math.random().toString(36).slice(2, 12); if (!QS.get('newuid')) mem('nk-uid', uid); }
 const me = { name: QS.get('name') || saved.name || '', color: saved.color ?? 0, pad: true, uid };
-const save = () => localStorage.setItem('nk-me', JSON.stringify({ name: me.name, color: me.color }));
+const save = () => mem('nk-me', JSON.stringify({ name: me.name, color: me.color }));
 let net = null;
 
 // ----- the join screen: only seen without a QR code, or when joining failed -----
@@ -31,28 +33,38 @@ async function join() {
 async function joinNow() {
   const code = $('pjcode').value.trim().toUpperCase(); if (code.length < 4) { $('pjerr').textContent = 'Type the code on the big screen.'; return; }
   $('pjerr').textContent = 'Joining…'; $('pjgo').disabled = true;
-  const n = new Net(); net = n; n.on('hostmsg', got); n.on('close', why => { if (net === n) lost(why); });
+  const n = new Net(); net = n; n.on('hostmsg', got); n.on('close', (why, kind) => { if (net === n) lost(why, kind); });
   try {
-    await net.joinRoom(code, me); $('pjerr').textContent = ''; document.body.classList.add('playing'); document.body.classList.remove('lost');
+    await net.joinRoom(code, me); $('pjerr').textContent = ''; document.body.classList.add('playing'); document.body.classList.remove('lost'); stayOut = false;
+    S.v = -1; // the host counts this phone's screens from 1 again: whatever it sends first is new, even with a number seen before
     $('pname').textContent = me.name; net.send({ t: 'padev', e: 'hello' });
   } catch (e) { $('pjerr').textContent = String(e); net = null; try { n.leave(); } catch { } }
   $('pjgo').disabled = false;
 }
 $('pjgo').onclick = () => { fullscreen(); wake(); join(); }; $('pjcode').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
 $('prejoin').onclick = () => { clearTimeout(retryT); if (net) return; document.body.classList.remove('lost', 'playing'); join(); };
-// a dropped phone (it slept, the wifi blinked) joins again by itself: same browser id, so it gets its seat back
-let tries = 0, retryT = 0, joining = false;
-function lost(why) {
-  document.body.classList.add('lost'); const old = net; net = null; try { old && old.leave(); } catch { }
-  const kicked = /removed you/.test(why || ''); $('plostwhy').textContent = (why || 'The connection dropped.') + (kicked ? '' : ' Joining again…');
-  if (!kicked) { tries = 0; retry(); }
+// a dropped phone (it slept, the wifi blinked, the TV was reloaded) joins again by itself: same browser id, so it gets its seat back
+let tries = 0, retryT = 0, joining = false, stayOut = false;
+function lost(why, kind) {
+  document.body.classList.add('lost'); const old = net; net = null; try { old && old.leave(); } catch { } letGo();
+  stayOut = kind === 'kicked' || kind === 'moved'; // the host's own doing: joining again unasked would only start a fight with the other page
+  $('plostwhy').textContent = (why || 'The connection dropped.') + (stayOut ? '' : ' Joining again…'); $('prejoin').textContent = kind === 'moved' ? 'Play on this page' : 'Join again';
+  if (!stayOut) { tries = 0; retry(); }
 }
+// quick tries first (the wifi blinked), then one every 8 s for about five minutes (the TV is being reloaded, or woke up late)
 function retry() {
   clearTimeout(retryT); if (document.visibilityState !== 'visible') return; // a sleeping phone tries again when it wakes
-  if (tries >= 6) { $('plostwhy').textContent = 'Could not get back in. Check the wifi, then tap Join again.'; return; }
-  retryT = setTimeout(async () => { if (joining || net) return; tries++; $('plostwhy').textContent = `Joining again… (try ${tries})`; await join(); if (!net) retry(); }, Math.min(8000, 900 * 2 ** tries));
+  if (tries >= 30) { $('plostwhy').textContent = 'Could not get back in. Check the wifi, then tap Join again.'; return; }
+  retryT = setTimeout(async () => { if (joining || net) return; tries++; $('plostwhy').textContent = `Joining again… (try ${tries})`; await join(); if (!net) retry(); }, tries < 4 ? 900 * 2 ** tries : 8000);
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.classList.contains('lost') && !net) { tries = 0; retry(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') { letGo(); send(); return; } // going to sleep: let go of the stick first, so the character stops
+  if (net) net.checkLink(); // awake again: if the TV gave this phone up meanwhile, join again now instead of after seconds of dead buttons
+  if (document.body.classList.contains('lost') && !net) { if (!stayOut) { tries = 0; retry(); } }
+  else if (S.ui && (S.ui.kind === 'stick' || S.ui.kind === 'two' || S.ui.kind === 'one')) draw(); // fresh sticks: a touch that ended while the page was away can leave one stuck
+});
+// a page brought back by the browser's Back button has no connection any more: join again
+addEventListener('pageshow', e => { if (!e.persisted || !document.body.classList.contains('playing')) return; const old = net; net = null; try { old && old.leave(); } catch { } lost('Welcome back.'); });
 const hexOf = c => typeof c === 'number' ? '#' + (c >>> 0).toString(16).padStart(6, '0') : c;
 function setColor(c) { if (c != null) document.documentElement.style.setProperty('--c', hexOf(c)); }
 
@@ -61,11 +73,16 @@ const S = { mx: 0, my: 0, lx: 0, ly: 0, c: [0, 0, 0, 0], ui: null, v: 0, form: n
 const held = new Map(); // pointerId -> button index
 const buttonsDown = () => { let b = 0; for (const i of held.values()) b |= 1 << i; return b; };
 const r2 = v => Math.round(v * 100) / 100;
-let lastSend = 0;
-function send() { if (!net || !net.online) return; lastSend = performance.now(); net.send({ t: 'pad', x: r2(S.mx), y: r2(S.my), lx: r2(S.lx), ly: r2(S.ly), b: buttonsDown(), c: S.c.slice() }, true); }
+const sig = () => `${r2(S.mx)},${r2(S.my)},${r2(S.lx)},${r2(S.ly)},${buttonsDown()},${S.c}`;
+let lastSend = 0, lastSent = '';
+function send() { if (!net || !net.online) return; lastSend = performance.now(); lastSent = sig(); net.send({ t: 'pad', x: r2(S.mx), y: r2(S.my), lx: r2(S.lx), ly: r2(S.ly), b: buttonsDown(), c: S.c.slice() }, true); }
 const ev = (e, o) => { if (net && net.online) net.send({ t: 'padev', e, ...o }); };
-// sticks and buttons go 40 times a second; a screen with neither only says "still here" four times a second
-setInterval(() => { const live = S.ui && (S.ui.kind === 'stick' || S.ui.kind === 'two' || S.ui.kind === 'one'); if (live || performance.now() - lastSend > 240) send(); }, 25);
+// let go of every stick and button (the page is going away, or the connection dropped)
+function letGo() { S.mx = S.my = S.lx = S.ly = 0; held.clear(); document.querySelectorAll('.bigb.on').forEach(b => b.classList.remove('on')); }
+// A change goes out at once (66 times a second at most). With nothing new, a screen with sticks or buttons repeats itself
+// 10 times a second and any other screen 4 times: "still here", which is also how the TV knows this phone has not dropped.
+// (It used to send 40 times a second whatever happened: mostly the same numbers, and a real change waited for its turn.)
+setInterval(() => { const live = S.ui && (S.ui.kind === 'stick' || S.ui.kind === 'two' || S.ui.kind === 'one'), dt = performance.now() - lastSend; if (sig() !== lastSent ? dt >= 15 : dt > (live ? 100 : 240)) send(); }, 16);
 
 // ----- what the host tells the phone -----
 function got(m) {
@@ -97,8 +114,9 @@ function draw() {
     scr.innerHTML = `<div class="zone l" id="zl"><div class="stk" id="sl"><b></b></div><div class="zhint">${esc(ui.hint || 'Move')}</div></div>
       <div class="zone r${btns.length === 2 ? ' two' : ''}" id="zr">${ui.kind === 'two' ? `<div class="stk" id="sr"><b></b></div><div class="zhint">${esc(ui.hint2 || 'Aim')}</div>` : btns.map((b, i) => `<div class="bigb" data-i="${i}">${label(b)}</div>`).join('')}</div>`;
     if (ui.links && ui.links.length) { // small buttons along the top (START, CHANGE MY BODY): they send a pick like a menu does
-      const l = document.createElement('div'); l.className = 'opts links'; l.innerHTML = ui.links.map(o => `<button data-id="${esc(o.id)}">${esc(o.label)}</button>`).join(''); scr.appendChild(l);
-      l.addEventListener('pointerdown', e => e.stopPropagation()); l.onclick = e => { const b = e.target.closest('button[data-id]'); if (!b) return; if (navigator.vibrate) navigator.vibrate(10); ev('pick', { id: b.dataset.id, v: S.v }); };
+      const l = document.createElement('div'); l.className = 'opts links'; l.innerHTML = ui.links.map(o => `<button data-id="${esc(o.id)}"${o.share ? ' data-share' : ''}>${esc(o.label)}</button>`).join(''); scr.appendChild(l);
+      l.addEventListener('pointerdown', e => e.stopPropagation()); l.onclick = e => { const b = e.target.closest('button[data-id]'); if (!b) return; if (navigator.vibrate) navigator.vibrate(10); if (b.dataset.share != null) invite(b); else ev('pick', { id: b.dataset.id, v: S.v }); };
+      scr.classList.add('haslinks'); linkStrip();
     }
     zone($('zl'), $('sl'), (x, y) => { S.mx = x; S.my = y; });
     if (ui.kind === 'two') zone($('zr'), $('sr'), (x, y) => { S.lx = x; S.ly = y; }); else buttons($('zr'));
@@ -107,14 +125,25 @@ function draw() {
   } else if (ui.kind === 'pick') {
     const opts = ui.options || [], old = scr.querySelector('.sheet'), y0 = ui.stay && old ? old.scrollTop : 0; // stay: a list tapped again and again keeps its scroll
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}
-      <div class="opts" style="--cols:${ui.cols || (opts.length > 4 ? 2 : opts.length > 1 && opts.every(o => String(o.label).length < 9) ? 2 : 1)}">${opts.map(o => `<button data-id="${esc(o.id)}"${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}${o.off ? ' disabled' : ''} class="${o.id === ui.sel || (ui.sels || []).includes(o.id) ? 'sel' : ''}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>
+      <div class="opts" style="--cols:${ui.cols || (opts.length > 4 ? 2 : opts.length > 1 && opts.every(o => String(o.label).length < 9) ? 2 : 1)}">${opts.map(o => `<button data-id="${esc(o.id)}"${o.share ? ' data-share' : ''}${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}${o.off ? ' disabled' : ''} class="${o.id === ui.sel || (ui.sels || []).includes(o.id) ? 'sel' : ''}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>
       ${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
     if (y0) scr.querySelector('.sheet').scrollTop = y0;
-    scr.querySelector('.opts').onclick = e => { const b = e.target.closest('button[data-id]'); if (!b || b.disabled) return; if (navigator.vibrate) navigator.vibrate(10); if (!ui.keep) { scr.querySelectorAll('.opts button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } ev('pick', { id: b.dataset.id, v: S.v }); };
+    scr.querySelector('.opts').onclick = e => { const b = e.target.closest('button[data-id]'); if (!b || b.disabled) return; if (navigator.vibrate) navigator.vibrate(10); if (b.dataset.share != null) { invite(b); return; } if (!ui.keep) { scr.querySelectorAll('.opts button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } ev('pick', { id: b.dataset.id, v: S.v }); };
   } else if (ui.kind === 'text') {
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
   } else if (ui.kind === 'form') form(ui, scr);
   else scr.innerHTML = `<div class="sheet center"><h2>${esc(ui.title || 'Watch the big screen')}</h2>${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
+}
+// the strip the links sit in is as tall as they are (they wrap to two rows on a narrow phone)
+function linkStrip() { const l = document.querySelector('#scr .opts.links'); if (l) $('scr').style.setProperty('--linksh', (l.offsetHeight + 12) + 'px'); }
+addEventListener('resize', linkStrip);
+// An option or link with share: true passes the room on instead of telling the host: the phone's own share sheet
+// (a text, a group chat) with the join link, or the clipboard where there is no sheet. The friend who opens the link is in.
+function joinLink() { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', (net && net.code) || $('pjcode').value); for (const k of ['net', 'peerhost', 'peerport', 'turn']) if (QS.get(k)) u.searchParams.set(k, QS.get(k)); return u.toString(); }
+async function invite(b) {
+  const url = joinLink(), was = b.innerHTML, say = t => { b.textContent = t; setTimeout(() => { if (b.isConnected) b.innerHTML = was; }, 1800); };
+  if (navigator.share) { try { await navigator.share({ title: CONFIG.title, text: `Join us on ${CONFIG.title}: room ${(net && net.code) || ''}`, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } // (AbortError: they closed the sheet)
+  try { await navigator.clipboard.writeText(url); say('LINK COPIED'); } catch { say(url.replace(/^https?:\/\//, '')); }
 }
 const label = b => { const o = typeof b === 'string' ? { label: b } : b || {}; return `<span>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>`; };
 const pages = ui => (ui.pages || []).map(p => `<div class="page"><b>${esc(p.head || '')}</b>${esc(p.text)}</div>`).join('');
@@ -130,6 +159,7 @@ function zone(el, knob, out) {
     if (e.pointerId !== id) return; let dx = (e.clientX - ox) / R, dy = (e.clientY - oy) / R; const m = Math.hypot(dx, dy);
     if (m > 1) { dx /= m; dy /= m; ox = e.clientX - dx * R; oy = e.clientY - dy * R; const r = el.getBoundingClientRect(); knob.style.left = ox - r.left + 'px'; knob.style.top = oy - r.top + 'px'; } // the stick follows a thumb that goes past its edge, so it never runs out of room
     const [x, y] = stick(dx, dy, 0.14, 1.15); out(x, -y); knob.firstChild.style.transform = `translate(${dx * 36}px,${dy * 36}px)`;
+    if (performance.now() - lastSend >= 15 && sig() !== lastSent) send(); // with the touch itself, not with the next tick of the clock below
   });
   const up = e => { if (e.pointerId !== id) return; id = null; out(0, 0); knob.classList.remove('on'); knob.firstChild.style.transform = ''; knob.style.left = knob.style.top = ''; send(); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
@@ -168,7 +198,7 @@ function form(ui, scr) {
     else if (b.dataset.go != null) { done = !done; paint(); push(true); }
   };
 }
-window.PAD = { S, send, held, get net() { return net; }, uid }; // for the headless test
+window.PAD = { S, send, held, get net() { return net; }, uid, joinLink }; // for the headless test
 
 // ----- keep the phone awake and full screen while it is a controller -----
 let lock = null;

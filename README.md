@@ -11,7 +11,24 @@ Made from the [nunchuck-kit](https://github.com/ethanlittlefield3-tech/nunchuck-
 3. The picker (the thirstiest player, the captain at first) chooses a game on their phone. A story card plays, then the game.
 4. The drinks card: who drinks, and winners hand out their sips from their phones. Then back to the menu.
 
-TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; digits pick, 1 to 7, R and Enter in the builder), **B** add a bot, **N** remove a bot.
+TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; digits pick, 1 to 7, R and Enter in the builder), **B** add a bot, **N** remove a bot, **Q** twice stops the game that is running (no drinks card), **G** steps the graphics through Auto, Low, Medium, High, **F3** shows frames a second and the picture's size.
+
+## When the connection misbehaves
+
+What the TV and the phones do by themselves (`tests/net.mjs` plays each of these):
+
+| What happens | What you see |
+| --- | --- |
+| The join service (the PeerJS broker that introduces a phone to the TV) is slow or out of reach | The line-up comes up anyway, says "Opening the room…", then why phones can't join. It keeps trying, and the code goes up by itself. Phones already in keep playing: they talk to the TV directly. |
+| The relay lookup (the TURN list, for phones on mobile data) is slow or hangs | Nothing waits on it for more than 3 s. The room opens without it, and the list is used and kept once it does arrive. |
+| The TV's page is busy for seconds (a slow TV building a game) | Nobody hangs up: a phone tells a busy TV from a dead link by the browser's own check of the path. |
+| A phone's wifi blinks or it falls asleep | Its character lets go of the stick within a second. The phone notices a dead link in about 6 s and joins again by itself, into its own seat. The TV calls a drop only when a phone stays away. |
+| The same phone opens the link again (a reload, a second tab) | The new page takes the seat at once, full house or not. The old page says so and offers "Play on this page". |
+| The TV's page is reloaded, or the browser restores it | Same room code, and every seat is kept for this tab (names, bodies, sips, wins, no-drinks mode). The phones find the room again by themselves; a seat whose phone never comes back leaves the line-up after a minute and a half. A game that was running is lost. |
+| The TV dims or sleeps | The TV's page asks the browser to keep the screen awake while it is in front. |
+| A game will not end | **Q** twice on the TV. |
+
+Any phone in the line-up has **INVITE**: its own share sheet (a text, a group chat) with the join link, or a copied link where the browser has no sheet.
 
 ## Games (batch 1)
 
@@ -40,7 +57,7 @@ TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; di
 | `src/ae/catalog.js` | The menu: one line per game (id, title, colour, tagline, tags, `load`). Game files and the lobby physics are split out by the build and load only when needed; the logic tests check each line against its game file |
 | `src/ae/ae.css` | Menus and each game's own HUD (Oxanium, ember on dark green) |
 | `src/pad.html`, `src/pad.js` | The phone page: body builder, stick, buttons, picks, text pages |
-| `src/kit/` | The shared kit (fixes go back to nunchuck-kit) |
+| `src/kit/` | The shared kit (fixes go back to nunchuck-kit). `net.js` is the room (broker, relays, reconnecting, dead links), `couch.js` the phones as controllers, `quality.js` and `autoq.js` the picture's size and the auto quality rules |
 
 ### A game module
 
@@ -59,12 +76,13 @@ Phone screens (`ui.kind`): `stick`, `two`, `one`, `pick` (options, pages), `text
 npm install
 npm run dev     # http://localhost:8080, rebuilds on save; add ?net=local to play across tabs with no internet
 npm run build   # dist/index.html (TV), dist/pad.html (phone), dist/assets/
-npm test        # logic tests, build, then a whole night: TV + 7 phones on a local broker (64 checks)
+npm test        # logic tests, build, the connection test (tests/net.mjs), then a whole night: TV + 7 phones on a local broker
+npm run test:net   # build, then only the connection test: about three minutes
 ```
 
 ## Test switches (add to the address)
 
-`?nosplash=1` · `?net=local` · `?test=1` light mode · `?mute=1` · `?bots=N` · `?kb` keyboard seat · `?game=bluelights|will|redone|alley|bear|fishing|blackfriday|queso|sobriety&autostart=N` straight into a game · `?drinks=off` · `?seed=N` · `?code=XXXXX` room code · BLUE LIGHTS `?runs=N` · THE WILL `?round=S` · CUT THE RED ONE `?bombs=N&fuse=S` · CRACK HEAD ALLEY `?wins=N&sprints=N&len=N&time=S` · BEAR CAMP `?rounds=N&round=S` · DYNAMITE FISHING `?casts=N` · BLACK FRIDAY `?close=S&horde=X&cap=N` · QUESO `?climbs=N&rise=X` · FIELD SOBRIETY `?wobble=X&sobstops=N&sobtests=N`
+`?nosplash=1` · `?net=local` · `?test=1` light mode · `?mute=1` · `?bots=N` · `?kb` keyboard seat · `?game=bluelights|will|redone|alley|bear|fishing|blackfriday|queso|sobriety&autostart=N` straight into a game · `?drinks=off` · `?seed=N` · `?code=XXXXX` room code · `?hold=MS` how long a kept seat waits for its phone after a TV reload · `?grace=MS` how long a seat waits before a closed phone counts as dropped (4000) · `?stats=1` the frame meter · BLUE LIGHTS `?runs=N` · THE WILL `?round=S` · CUT THE RED ONE `?bombs=N&fuse=S` · CRACK HEAD ALLEY `?wins=N&sprints=N&len=N&time=S` · BEAR CAMP `?rounds=N&round=S` · DYNAMITE FISHING `?casts=N` · BLACK FRIDAY `?close=S&horde=X&cap=N` · QUESO `?climbs=N&rise=X` · FIELD SOBRIETY `?wobble=X&sobstops=N&sobtests=N`
 
 ## Rules
 

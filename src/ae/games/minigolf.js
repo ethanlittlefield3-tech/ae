@@ -169,7 +169,9 @@ export default {
       const b = S.balls[c.i]; c.done = true; b.in = true; c.scores[hi] = s; c.total += s; ctx.screen(c.seat, { kind: 'wait', title: `You take a ${s}`, body: why }); stat(c, `PICKED UP · ${s}`); card();
     }
     function endHole() {
-      for (const c of Cs) if (!c.done) pickUp(c, Math.min(MAXS, S.balls[c.i].strokes + 2), 'Time ran out. Two strokes for the trouble.');
+      // out of time: two strokes for the trouble, and never less than two over par. (A ball nobody hit used to take a 2:
+      // the phone that fell asleep on the tee won the game and handed out the sips.)
+      for (const c of Cs) if (!c.done) pickUp(c, Math.min(MAXS, Math.max(S.balls[c.i].strokes, hole.par) + 2), 'Time ran out. That costs two strokes, and never less than two over par.');
       const sc = Cs.map(c => c.scores[hi]), hiS = Math.max(...sc), loS = Math.min(...sc), worst = hiS > loS ? Cs.filter(c => c.scores[hi] === hiS) : [];
       for (const c of worst) c.worst++;
       phase = 'over'; pt = ctx.test ? 1.2 : 3.6;

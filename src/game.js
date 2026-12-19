@@ -23,9 +23,9 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export function createGame({ renderer, net, couch, quality }) {
-  const seats = createSeats({ net, couch, max: CONFIG.maxPlayers - 1, canFree: () => state !== 'game', staleMs: +(QS.get('stale') || 45000) }); // between games a full house frees a seat that has been asleep a while
+  const seats = createSeats({ net, couch, max: CONFIG.maxPlayers - 1, canFree: () => state !== 'game', staleMs: +(QS.get('stale') || 45000), graceMs: QS.has('grace') ? +QS.get('grace') : 4000 }); // between games a full house frees a seat that has been asleep a while
   const ui = $('ae-ui'), hud = $('ae-hud'), tags = $('ae-tags'), canvas = renderer.domElement;
-  let state = 'boot', t = 0, game = null, def = null, picker = null, card = null, storyT = 0, drinksOn = QS.get('drinks') !== 'off', W = innerWidth, H = innerHeight, netErr = '';
+  let state = 'boot', t = 0, game = null, def = null, picker = null, card = null, storyT = 0, drinksOn = QS.get('drinks') !== 'off', W = innerWidth, H = innerHeight, netErr = '', shownCode = '', downT = 0, quitAt = 0;
   const auto = { game: QS.get('game'), need: +(QS.get('autostart') || 0), done: false };
   // GAUNTLET: games back to back with no menu in between (all of them shuffled, or a set the picker builds); most wins takes the crown
   let gaunt = null, build = null; // gaunt = { ids, i, base: uid -> { w, s } at the start }; build = the ids picked so far
@@ -90,7 +90,7 @@ export function createGame({ renderer, net, couch, quality }) {
     }
   }
   function chipHtml(s) {
-    const nm = `<span class="nm">${esc(s.name)}</span>${s.on ? '' : '<span class="off">PHONE ASLEEP</span>'}`;
+    const nm = `<span class="nm">${esc(s.name)}</span>${s.on ? '' : `<span class="off">${held(s) ? 'JOINING AGAIN' : 'PHONE ASLEEP'}</span>`}`;
     if (state === 'lobby') return (s.ready && !pg ? '<span class="rd">READY</span>' : !s.ready && pg ? '<span class="rd">DRESSING</span>' : '') + nm;
     if (state === 'drinks' && card) {
       const r = card.rows.find(r => r.id === s.uid); if (!r) return nm;
@@ -112,7 +112,7 @@ export function createGame({ renderer, net, couch, quality }) {
       <div class="ae-qr"><div class="q" id="ae-q"></div><div><h3>SCAN TO PLAY</h3><div class="code" id="ae-code">·····</div><small id="ae-link"></small></div></div>
       <div class="err" id="ae-err"></div><div class="ae-quiet" id="ae-quiet">Press any key on this screen to turn the sound on</div>
       <div class="ae-steps"><span><b>1</b>Scan the code</span><span><b>2</b>Build your body</span><span><b>3</b>Hit READY</span><span><b>4</b>Mess around</span></div>
-      <div class="ae-keys">On this screen: <b>F</b> full screen · <b>M</b> mute · <b>K</b> play from this keyboard · <b>B</b> add a bot</div>
+      <div class="ae-keys">On this screen: <b>F</b> full screen · <b>M</b> mute · <b>K</b> play from this keyboard · <b>B</b> add a bot · <b>Q Q</b> stop a game · <b>G</b> graphics: <span id="ae-gfx"></span></div>
     </div><div class="ae-sticker">NO APP<br>NO SIGN-UP<br>NO SHAME</div><div class="who" id="ae-who"></div></section>
   <section id="ae-menu"><div class="head"><h1 class="ae-h1">Pick your <em>poison</em></h1><div class="ae-sub" id="ae-picker"></div></div>
     <div class="ae-cards" id="ae-cards"></div>
@@ -132,9 +132,21 @@ export function createGame({ renderer, net, couch, quality }) {
     if (build && spotOn) { spotOn.classList.remove('spot'); spotOn = null; } if (!lots || build || (spotT -= dt) > 0) return; spotT = 1.6 + Math.random() * 0.8;
     if (spotOn) spotOn.classList.remove('spot'); let c; do c = cardEls[Math.floor(Math.random() * cardEls.length)]; while (c === spotOn && cardEls.length > 1); spotOn = c; c.classList.add('spot');
   }
+  // The code goes up once the room is really open (a phone that scans it before then finds nothing). Once up it stays:
+  // the room keeps its code while the TV gets the join service back.
+  const GFX = { auto: 'AUTO', low: 'LOW', med: 'MEDIUM', high: 'HIGH' }; function gfx() { $('ae-gfx').textContent = GFX[quality.pick] || 'AUTO'; } gfx();
   function showRoom() {
-    if (!net.code || !net.online) return; const link = net.padLink();
+    if (!net.code || !net.online || (!net.brokerUp && shownCode !== net.code)) { shownCode = ''; $('ae-q').innerHTML = ''; $('ae-code').textContent = '·····'; $('ae-code2').textContent = '·····'; $('ae-link').textContent = 'Opening the room…'; return; }
+    if (shownCode === net.code) return; shownCode = net.code; const link = net.padLink();
     $('ae-q').innerHTML = qrSvg(link); $('ae-code').textContent = net.code; $('ae-code2').textContent = net.code; $('ae-link').textContent = link.replace(/^https?:\/\//, '').replace(/\?.*$/, '') + ' · code ' + net.code;
+  }
+  // The join service (it introduces a phone to this TV) comes and goes. Phones already in play on without it, so the
+  // line-up only says so, after a moment: a blink of a second or two is nobody's business.
+  function roomNews() {
+    clearTimeout(downT);
+    if (net.brokerUp) netErr = '';
+    else downT = setTimeout(() => { netErr = 'Can\'t reach the join service, so new phones can\'t join right now. Still trying… (K adds a keyboard seat.)'; who(); }, shownCode ? 4000 : 6000);
+    showRoom(); who();
   }
 
   // ================= states =================
@@ -146,7 +158,7 @@ export function createGame({ renderer, net, couch, quality }) {
     seats.status(s, { name: s.name, color: seats.color(s), msg: '' });
     if (pg && state === 'lobby') { if (s.ready) pg.join(s); else pg.leave(s); }
     if (!s.ready) { if (fresh || !s.ui || s.ui.kind !== 'form') seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: 'Looks only. Nobody is faster for having chicken legs.' }); return; }
-    const cap = seats.captain, mine = cap === s, links = [...(mine ? [{ id: 'start', label: 'START THE NIGHT' }] : []), { id: '_edit', label: 'CHANGE MY BODY' }];
+    const cap = seats.captain, mine = cap === s, links = [...(mine ? [{ id: 'start', label: 'START THE NIGHT' }] : []), { id: '_edit', label: 'CHANGE MY BODY' }, ...(s.kb || s.bot ? [] : [{ id: '_invite', label: 'INVITE', share: true }])]; // INVITE: the phone's own share sheet with the join link (see kit/couch.js)
     if (!pg) { seats.screen(s, { kind: 'pick', title: `You're in, ${s.name}`, body: mine ? 'You are the captain. Start when the line-up looks right.' : `${cap ? cap.name : 'The captain'} starts the night.`, options: links, keep: true }); return; }
     const held = pg.holding(s); // on the stage: walk around, pick stuff up, smack people
     seats.screen(s, { kind: 'stick', hint: 'Walk around', buttons: [held ? { label: 'THROW', sub: held } : { label: 'GRAB', sub: 'pick stuff up' }, { label: 'SMACK', sub: 'hit whoever is in front' }], links });
@@ -156,8 +168,8 @@ export function createGame({ renderer, net, couch, quality }) {
     for (const s of seats.list) lobbyScreen(s, true); who();
   }
   function who() {
-    const n = seats.list.length, r = seats.list.filter(s => s.ready).length, cap = seats.captain;
-    $('ae-who').innerHTML = !n ? '<span class="wait">Waiting for the first phone…</span>' : r < n ? `${r} of ${n} ready <span class="wait">· still dressing</span>` : `Everybody's in. <b>${esc(cap.name)}</b>, ${cap.kb ? 'press 1 (START THE NIGHT)' : 'press START on your phone'}`;
+    const n = seats.list.length, r = seats.list.filter(s => s.ready).length, cap = seats.captain, away = seats.list.filter(held).length;
+    $('ae-who').innerHTML = !n ? '<span class="wait">Waiting for the first phone…</span>' : away ? `Picking up where you left off <span class="wait">· ${away} phone${away === 1 ? '' : 's'} joining again</span>` : r < n ? `${r} of ${n} ready <span class="wait">· still dressing</span>` : `Everybody's in. <b>${esc(cap.name)}</b>, ${cap.kb ? 'press 1 (START THE NIGHT)' : 'press START on your phone'}`;
     $('ae-err').textContent = netErr;
   }
   function goMenu() {
@@ -254,9 +266,16 @@ export function createGame({ renderer, net, couch, quality }) {
     tagList = []; tagT = 0; game = g.create(ctxFor(g, seats.list.slice())); game.def = g; music(TEST ? null : MUSIC(g.music), g.musicVol ?? 0.4);
     resize(W, H);
   }
-  function endGame() {
-    const res = game.results || [], line = game.headline || '', sc = game.scene; try { game.dispose(); } catch (e) { console.warn(e); }
-    freeDrawn(sc); game = null; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); goDrinks(res, line);
+  function closeGame() {
+    const sc = game.scene; try { game.dispose(); } catch (e) { console.warn(e); }
+    freeDrawn(sc); game = null; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1);
+  }
+  function endGame() { const res = game.results || [], line = game.headline || ''; closeGame(); goDrinks(res, line); }
+  // Q twice on the TV: a game that will not end (or that nobody likes) stops here. No drinks card; a gauntlet moves on to its next game.
+  function stopGame() {
+    if (state !== 'game' || !game) return; closeGame(); sfx('back', 0.6);
+    if (gaunt) { gaunt.i++; set('menu'); gauntNext(); } else goMenu();
+    toast('Game stopped');
   }
   // name tags, speech bubbles and painted labels are fresh canvases every game and few games free them: free what is left in the scene.
   // Same for the lights' shadow maps (a 2048 map is two big textures on the graphics card, every game played)
@@ -275,8 +294,11 @@ export function createGame({ renderer, net, couch, quality }) {
     card = { rows: openCard(results, seats.list.map(s => s.uid)), phase: 'give', t: TEST ? 9 : 18, line, applied: false, crown };
     for (const r of results) { const row = card.rows.find(x => x.id === r.id); if (row && r.win) row.win = true; }
     $('ae-dh').innerHTML = crown ? 'Gauntlet <em>champion</em>' : drinksOn ? 'Bottoms <em>up</em>' : 'The <em>damage</em>'; $('ae-dline').textContent = line; gboard();
-    if (!drinksOn || seats.list.length < 2 || !card.rows.some(r => r.left > 0)) tally(); else { giveScreens(); sfx('ding', 0.7); }
+    if (!drinksOn || seats.list.length < 2 || !givers()) tally(); else { giveScreens(); sfx('ding', 0.7); }
   }
+  // who the card still waits for: somebody with sips left to hand out whose phone is there to do it. A phone that is asleep
+  // hands out nothing, and the card used to sit out its whole clock for it. (What it had left still goes round at random.)
+  function givers() { return card.rows.some(r => { if (r.left <= 0) return false; const s = seats.byUid(r.id); return !!s && s.on && !s.late; }); }
   function giveScreens() {
     for (const s of seats.list) {
       if (s.late) continue; const r = card.rows.find(r => r.id === s.uid);
@@ -303,6 +325,7 @@ export function createGame({ renderer, net, couch, quality }) {
 
   // ----- what the phones say -----
   seats.on('join', s => {
+    if (state === 'boot') return; // its phone found the room while the splash was still up: start() seats everyone
     body(s); sfx('ding', 0.5);
     if (state === 'lobby') { lobbyScreen(s, true); for (const o of seats.list) if (o !== s && o.ready) lobbyScreen(o); who(); }
     else { s.late = true; s.ready = false; seats.status(s, { name: s.name, color: seats.color(s) }); lateScreen(s); toast(`<b>${esc(s.name)}</b> joined · plays ${state === 'game' ? 'from the next game' : 'next'}`); if (state === 'menu') menuScreens(); }
@@ -316,14 +339,17 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   const toastEl = document.createElement('div'); toastEl.id = 'ae-toast'; document.body.appendChild(toastEl); let toastT = 0;
   function toast(html) { toastEl.innerHTML = html; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 4500); }
-  seats.on('back', s => { if (state !== 'lobby') toast(`<b>${esc(s.name)}</b> is back`); if (state === 'lobby') { lobbyScreen(s, true); who(); } else if (s.late) lateScreen(s); else if (state === 'menu') menuScreens(); });
+  seats.on('back', (s, wasOn) => { // wasOn: the same phone came in on a new page before the old one was missed
+    if (state === 'boot') return; if (state !== 'lobby' && !wasOn) toast(`<b>${esc(s.name)}</b> is back`); if (state === 'lobby') { lobbyScreen(s, true); who(); } else if (s.late) lateScreen(s); else if (state === 'menu') menuScreens();
+  });
   // the picker's phone slept or died: hand the pick to someone still here, so the night never stalls
   seats.on('gone', s => {
-    if (state === 'lobby') who();
-    else if (s === picker && (state === 'menu' || state === 'story' || (state === 'drinks' && card && card.phase === 'tally'))) {
+    if (state === 'lobby') { who(); return; }
+    toast(`<b>${esc(s.name)}</b>'s phone dropped · it joins again by itself`);
+    if (s === picker && (state === 'menu' || state === 'story' || (state === 'drinks' && card && card.phase === 'tally'))) {
       picker = whoPicks();
       if (state === 'menu') menuScreens(); else if (state === 'story') storyScreens(); else tallyScreens();
-    }
+    } else if (state === 'drinks' && card && card.phase === 'give' && !givers()) tally(); // the card was waiting for this phone alone
   });
   seats.on('removed', s => { if (pg) pg.leave(s); unseat(s); if (state === 'lobby') { for (const o of seats.list) if (o.ready) lobbyScreen(o); who(); } });
   seats.on('form', (s, v, done) => {
@@ -348,7 +374,7 @@ export function createGame({ renderer, net, couch, quality }) {
     } else if (state === 'story' && s === picker) { if (id === 'go') startGame(def); else if (id === '_back') goMenu(); else if (id === '_skip' && gaunt) { gaunt.i++; gauntNext(); } else if (id === '_gend' && gaunt) gauntEnd(); }
     else if (state === 'game' && game && game.onPick) game.onPick(s, id);
     else if (state === 'drinks' && card) {
-      if (card.phase === 'give' && id.startsWith('to:')) { if (give(card.rows, s.uid, id.slice(3))) { sfx('click', 0.8); giveScreens(); if (!card.rows.some(r => r.left > 0)) tally(); } }
+      if (card.phase === 'give' && id.startsWith('to:')) { if (give(card.rows, s.uid, id.slice(3))) { sfx('click', 0.8); giveScreens(); if (!givers()) tally(); } }
       else if (card.phase === 'tally' && id === 'next' && s === picker) advance();
       else if (card.phase === 'tally' && id === '_gend' && s === picker && gaunt) gauntEnd();
     }
@@ -361,10 +387,31 @@ export function createGame({ renderer, net, couch, quality }) {
     else if (state === 'lobby' && e.code === 'KeyK') seats.addKeyboard();
     else if (state === 'lobby' && e.code === 'KeyB') seats.addBot();
     else if (state === 'lobby' && e.code === 'KeyN') { const b = [...seats.list].reverse().find(s => s.bot); if (b) seats.remove(b); }
+    else if (e.code === 'KeyG') { const order = ['auto', 'low', 'med', 'high'], pick = order[(order.indexOf(quality.pick) + 1) % order.length]; quality.set(pick); gfx(); toast(`Graphics: <b>${GFX[pick]}</b>`); }
+    else if (state === 'game' && e.code === 'KeyQ') { const now = performance.now(); if (now - quitAt < 3000) { quitAt = 0; stopGame(); } else { quitAt = now; toast('Press <b>Q</b> again to stop this game'); } }
   });
+  net.on('broker', () => { if (state !== 'boot') roomNews(); });
+
+  // ----- the night outlives a reload of the TV's page: who is in, their bodies and their sips are kept for this tab,
+  // and so is the room's code (kit/net.js). The phones find the room again by themselves and sit back down.
+  const NIGHT = 'ae-night', NIGHT_MS = 3 * 3600e3; let nightJ = '', nightT = 0, nightAt = 0;
+  function held(s) { return !s.on && performance.now() < (s.hold || 0); } // a kept seat still waiting for its phone
+  function saveNight(now) {
+    if (now - nightT < 1000 || !net.code) return; nightT = now;
+    const night = { code: net.code, drinks: drinksOn, seats: seats.list.map(s => ({ uid: s.uid, name: s.name, spec: s.spec, sips: s.sips, given: s.given, wins: s.wins, ready: s.ready ? 1 : 0, ...(s.kb ? { kb: 1 } : s.bot ? { bot: 1 } : {}) })) };
+    const j = JSON.stringify(night); if (j === nightJ && now - nightAt < 30000) return; nightJ = j; nightAt = now;
+    try { sessionStorage.setItem(NIGHT, JSON.stringify({ t: Date.now(), ...night })); } catch (e) { }
+  }
+  function loadNight() {
+    let n = null; try { n = JSON.parse(sessionStorage.getItem(NIGHT) || 'null'); } catch (e) { }
+    if (!n || !n.code || n.code !== net.code || !(Date.now() - n.t < NIGHT_MS) || !Array.isArray(n.seats)) return;
+    if (QS.get('drinks') !== 'off') drinksOn = n.drinks !== false;
+    seats.restore(n.seats.filter(r => r && !(r.bot && QS.has('bots')) && !(r.kb && QS.has('kb'))), +(QS.get('hold') || 90000));
+  }
+  loadNight();
 
   function frame(dt, draw = true) {
-    t += dt; seats.update(dt);
+    t += dt; seats.update(dt); saveNight(performance.now());
     if (state === 'game' && game) {
       game.update(dt);
       if (draw) { declutter(dt); renderer.render(game.scene, game.camera); }
@@ -372,7 +419,7 @@ export function createGame({ renderer, net, couch, quality }) {
       return;
     }
     if (state === 'lobby') {
-      const now = performance.now(); for (const s of [...seats.list]) if (!s.on && now - s.goneAt > 20000) seats.remove(s);
+      const now = performance.now(); for (const s of [...seats.list]) if (!s.on && now - s.goneAt > 20000 && now > (s.hold || 0)) seats.remove(s);
       if (pg) pg.update(dt, t, s => seats.ctl(s));
       if (auto.need && !auto.done && seats.list.filter(s => s.ready).length >= auto.need) { auto.done = true; const g = GAMES.find(g => g.id === auto.game); for (const s of seats.list) s.ready = true; picker = seats.captain; if (g) loadGame(g).then(d => { if (state === 'lobby') startGame(d); }); else goMenu(); return; }
     } else if (state === 'menu') spotlight(dt);
@@ -387,8 +434,8 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function resize(w, h) { W = w; H = h; cam.aspect = w / h; cam.updateProjectionMatrix(); if (game) { if (game.camera.isPerspectiveCamera) { game.camera.aspect = w / h; game.camera.updateProjectionMatrix(); } game.resize && game.resize(w, h); } }
   function onQuality(level, L) { key.castShadow = L.sh; key.shadow.mapSize.set(L.map, L.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } if (game && game.onQuality) game.onQuality(level, L); }
-  function start({ error } = {}) {
-    netErr = error ? 'No connection, so phones cannot join. Check the internet and reload. (K adds a keyboard seat.)' : ''; showRoom(); goLobby();
+  function start() {
+    roomNews(); goLobby();
     for (let i = 0; i < +(QS.get('bots') || 0); i++) seats.addBot();
     if (QS.has('kb')) seats.addKeyboard();
     // fetch the games in the background once the line-up is up, so picks are instant: one at a time, so the TV never parses twenty games in one frame

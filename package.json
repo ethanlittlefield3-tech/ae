@@ -8,7 +8,8 @@
     "dev": "node tools/dev.mjs",
     "build": "node tools/build.mjs",
     "peer": "node tools/peerserver.cjs",
-    "test": "node --test tests/logic.test.mjs && node tools/build.mjs && node tests/ae.mjs",
+    "test": "node --test tests/logic.test.mjs && node tools/build.mjs && node tests/net.mjs && node tests/ae.mjs",
+    "test:net": "node tools/build.mjs && node tests/net.mjs",
     "test:logic": "node --test tests/logic.test.mjs"
   },
   "dependencies": {

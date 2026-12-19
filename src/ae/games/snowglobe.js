@@ -200,7 +200,7 @@ export default {
     for (let k = 0; k < n + 2; k++) { auras.setMatrixAt(k, Z0()); auras.setColorAt(k, new THREE.Color(0xffffff)); }
     let pickT = 0;
     // ----- the cat: it sits on the table, watches, and swats the globe. A paw comes in from one side -----
-    const paw = new THREE.Group(); { const pm = keep(new THREE.MeshLambertMaterial({ color: 0xe8963a })), bm = keep(new THREE.MeshLambertMaterial({ color: 0xff9ab0 }));
+    const paw = new THREE.Group(); paw.name = 'paw'; { const pm = keep(new THREE.MeshLambertMaterial({ color: 0xe8963a })), bm = keep(new THREE.MeshLambertMaterial({ color: 0xff9ab0 }));
       const arm = new THREE.Mesh(keep(new THREE.CapsuleGeometry(1.7, 14, 6, 14)), pm); arm.rotation.z = PI / 2; arm.position.x = 9.5; paw.add(arm);
       const foot = new THREE.Mesh(keep(new THREE.SphereGeometry(2.2, 18, 12)), pm); foot.scale.set(1, 0.8, 1.15); paw.add(foot);
       for (const [y, z, r] of [[-0.2, 0, 0.8], [1.1, 1.1, 0.45], [1.3, -0.05, 0.45], [1.05, -1.2, 0.45]]) { const b = new THREE.Mesh(keep(new THREE.SphereGeometry(r, 10, 8)), bm); b.position.set(-1.95, y - 0.3, z); b.scale.x = 0.35; paw.add(b); }
@@ -508,7 +508,8 @@ export default {
       if (cat.st === 'warn') { if ((cat.t -= dt) <= 0) { cat.st = 'swipe'; cat.t = 0; el.eyes.className = 'sg-eyes'; paw.visible = true; } }
       else if (cat.st === 'swipe') {
         cat.t += dt; const k = Math.min(1, cat.t / 0.9), reach = k < 0.45 ? k / 0.45 : 1 - (k - 0.45) / 0.55, e = reach * reach * (3 - 2 * reach);
-        const gc = glass.getWorldPosition(v3); paw.position.set(gc.x + cat.side * (DOME + 2.05 + (1 - e) * 14), gc.y + 0.6 + Math.sin(k * PI) * 0.8, gc.z + 0.6); // the toe beans just touch the glass paw.rotation.set(0, cat.side > 0 ? 0 : PI, -cat.side * 0.15);
+        const gc = glass.getWorldPosition(v3); paw.position.set(gc.x + cat.side * (DOME + 2.05 + (1 - e) * 14), gc.y + 0.6 + Math.sin(k * PI) * 0.8, gc.z + 0.6); // the toe beans just touch the glass
+        paw.rotation.set(0, cat.side > 0 ? 0 : PI, -cat.side * 0.15); // the arm leads away from the glass, on whichever side the cat is (this was cut off by the comment above: from the left the arm went straight through the globe)
         if (!cat.hit && k >= 0.45) { cat.hit = true; catHit(); }
         if (k >= 1) { cat.st = 'idle'; cat.t = 18 + rnd() * 8; paw.visible = false; }
       }

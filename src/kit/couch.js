@@ -1,6 +1,6 @@
 // ---------- couch: phones as controllers for a game on a TV or laptop ----------
 // The TV (or laptop) hosts the room and shows a QR code. A phone scans it, opens pad.html and joins the room as a
-// player with pad: true. The phone runs no game: it sends its sticks and buttons ~40 times a second, and the host
+// player with pad: true. The phone runs no game: it sends its sticks and buttons the moment they change, and the host
 // moves that player in its own world, like any other thing it simulates.
 //
 //   const couch = createCouch({ net });                     // on the host
@@ -18,10 +18,14 @@
 //   couch.screen(id, { kind: 'text', title, body })                     // something to read out loud
 //   couch.screen(id, { kind: 'form', title, rows: [{ id, label, options: [..] }], colors: [..], name: true, submit: 'READY', values })
 //   couch.on('pick', (id, optionId) => ...)   couch.on('form', (id, values, submitted) => ...)
+//   an option, or a link of a stick screen ({ kind: 'stick', links: [{ id, label }] }), with share: true is not sent to the
+//   host: the phone opens its share sheet with the room's join link (or copies it), so anyone in the room can bring a friend in
 // A screen stays until the next one. A phone that joins again is sent its last screen.
+// A phone that stops talking (asleep, out of wifi) reads as sticks at rest and no button held, at once.
 import { CONFIG } from './config.js';
 
 const clamp = v => Math.max(-1, Math.min(1, +v || 0));
+const STALE = 1000; // ms. A phone repeats where its sticks are at least 4 times a second, so a whole second of nothing is no hiccup of the wifi: it is asleep or out of reach
 
 export function createCouch({ net, lookSpeed = 2.6 } = {}) {
   const pads = new Map(), handlers = {};
@@ -57,6 +61,8 @@ export function createCouch({ net, lookSpeed = 2.6 } = {}) {
     update(dt) {
       const now = performance.now();
       for (const P of pads.values()) {
+        // a phone that went quiet lets go of everything: its last stick kept steering for 15 s, until the host gave up on it
+        if (P.seen && now - P.seen > STALE && (P._b || P.move.x || P.move.y || P.aim.x || P.aim.y)) { P.move.x = P.move.y = P.aim.x = P.aim.y = 0; P._b = 0; }
         P._press = ((P._b | P._taps) & ~P._prev) | P._taps; P._rel = P._prev & ~P._b; P._prev = P._b; P._taps = 0;
         P.look.x = P.aim.x * lookSpeed * dt; P.look.y = -P.aim.y * lookSpeed * 0.7 * dt;
         if (P._dirty && now - P._sentAt > 200) { net.sendTo(P.id, { t: 'padfb', ...P._dirty }); P._dirty = null; P._sentAt = now; }
@@ -64,7 +70,8 @@ export function createCouch({ net, lookSpeed = 2.6 } = {}) {
     },
   };
   net.on('join', id => { if (net.host && C.isPad(id)) { if (!pads.has(id)) make(id); emit('join', id); } });
-  net.on('leave', id => { if (pads.delete(id)) emit('leave', id); });
+  net.on('leave', (id, why) => { if (pads.delete(id)) emit('leave', id, why); });
+  net.on('swap', old => { pads.delete(old); }); // the same phone's new page took over: its 'join' follows, and the game keeps the player by its own id
   net.on('msg', (from, m) => {
     if (!net.host || !m || (m.t !== 'pad' && m.t !== 'padev')) return;
     const P = pads.get(from) || (C.isPad(from) ? make(from) : null); if (!P) return;

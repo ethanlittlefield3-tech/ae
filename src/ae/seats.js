@@ -4,14 +4,14 @@
 // or by a bot (press B: a dummy that wanders and mashes its button, for trying a game alone).
 //   seats.ctl(seat)            { x, y, down(i), pressed(i) }   the same for a phone, the keyboard and a bot
 //   seats.screen(seat, ui)     what that player's phone shows (see kit/couch.js for the screens)
-//   seats.on('join' | 'back' | 'gone' | 'pick' | 'form', fn)
+//   seats.on('join' | 'back' | 'gone' | 'pick' | 'form', fn)     back: (seat, wasOn) its phone joined again
 import { COLORS, HEADS, ARMS, LEGS, randomSpec, cleanSpec } from './chars.js';
 
 const NAMES = ['MOOSE', 'PICKLE', 'GRAVY', 'BISCUIT', 'NOODLE', 'TURBO', 'WAFFLE', 'GOOSE', 'SPUD'];
 const ZERO = { x: 0, y: 0, down: () => false, pressed: () => false };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function createSeats({ net, couch, max = 7, canFree = () => false, staleMs = 45000 }) {
+export function createSeats({ net, couch, max = 7, canFree = () => false, staleMs = 45000, graceMs = 4000 }) {
   const list = [], handlers = {}, keys = new Set(), taps = new Set();
   const emit = (ev, ...a) => { for (const f of handlers[ev] || []) f(...a); };
   const freeColor = () => { const used = new Set(list.map(s => s.spec.color)); const i = COLORS.findIndex((_, i) => !used.has(i)); return i < 0 ? Math.floor(Math.random() * COLORS.length) : i; };
@@ -34,8 +34,18 @@ export function createSeats({ net, couch, max = 7, canFree = () => false, staleM
     // ----- what a player is holding down, whatever they hold it on -----
     ctl(s) { return s && s._ctl || ZERO; },
     screen(s, ui) { if (!s) return; s.ui = ui; if (s.kb) paintKb(); else if (s.bot) botSees(s); else couch.screen(s.id, ui); },
-    status(s, st) { if (s && !s.kb && !s.bot) couch.status(s.id, st); },
+    status(s, st) { if (s && !s.kb && !s.bot) { s.st = st; couch.status(s.id, st); } }, // (kept, so a phone that joins again gets its top bar back)
     vibrate(s, ms) { if (s && !s.kb && !s.bot) couch.vibrate(s.id, ms); },
+    // The night's seats from before the TV's page was reloaded (game.js keeps them). A phone's seat is held empty for
+    // `hold` ms: its phone finds the room again by itself and sits back down in it ('back'). Call it before anyone can join.
+    restore(rows, hold = 90000) {
+      const now = performance.now(), num = v => Math.max(0, Math.min(9999, v | 0));
+      for (const r of rows) {
+        if (!r || typeof r.uid !== 'string' || !r.uid || list.length >= max || S.byUid(r.uid)) continue;
+        const kind = r.kb ? { id: 'kb', kb: true } : r.bot ? { id: 'bot' + list.filter(s => s.bot).length, bot: true, _t: 0, _x: 0, _y: 0 } : { id: '', on: false, goneAt: now, hold: now + hold };
+        list.push({ uid: r.uid.slice(0, 24), name: cleanName(r.name, 'P' + (list.length + 1)), spec: cleanSpec({ ...randomSpec(freeColor()), ...(r.spec && typeof r.spec === 'object' ? r.spec : {}) }), ready: !!r.ready, on: true, sips: num(r.sips), given: num(r.given), wins: num(r.wins), idx: list.length, ui: null, _b: [0, 0], _p: [0, 0], ...kind });
+      }
+    },
     addBot() { const n = list.filter(s => s.bot).length; const s = sit('bot' + Date.now() + n, 'bot' + n, 'BOT ' + (n + 1), { bot: true, ready: true, _t: 0, _x: 0, _y: 0 }); return s; },
     addKeyboard() { if (S.byUid('kb')) return null; return sit('kb', 'kb', 'KEYS', { kb: true }); },
     update(dt) {
@@ -74,7 +84,7 @@ export function createSeats({ net, couch, max = 7, canFree = () => false, staleM
   // ----- phones -----
   couch.on('join', id => {
     const pl = net.players.get(id) || {}, uid = pl.uid || id, old = S.byUid(uid);
-    if (old) { old.id = id; old.on = true; if (old.ui) couch.screen(id, old.ui); couch.status(id, { name: old.name, color: COLORS[old.spec.color] }); emit('back', old); return; }
+    if (old) { const wasOn = old.on; clearTimeout(old._goneT); old.id = id; old.on = true; old.hold = 0; if (old.ui) couch.screen(id, old.ui); couch.status(id, { ...(old.st || {}), name: old.name, color: COLORS[old.spec.color] }); emit('back', old, wasOn); return; } // wasOn: its page came again before the old one was missed
     let s = sit(uid, id, pl.name === 'Player' ? '' : pl.name);
     if (!s && canFree()) { // a full house between games: a real phone takes a bot's seat, or the seat of a phone that has been asleep a while
       const now = performance.now(), out = list.find(x => x.bot) || list.filter(x => !x.on && !x.kb && !x.bot && now - (x.goneAt || now) > staleMs).sort((a, b) => a.goneAt - b.goneAt)[0];
@@ -82,7 +92,14 @@ export function createSeats({ net, couch, max = 7, canFree = () => false, staleM
     }
     if (!s) couch.screen(id, { kind: 'wait', title: 'FULL HOUSE', body: 'Seven is the limit. Fight someone for their phone.' });
   });
-  couch.on('leave', id => { const s = list.find(s => s.id === id && !s.kb && !s.bot); if (s) { s.on = false; s.goneAt = performance.now(); emit('gone', s); } });
+  // A phone whose page was reloaded, or that hung up on a link it took for dead, is back within a second or two. Nobody
+  // needs to hear it was gone (the TV would call out a drop, the pick would pass to somebody else): the seat waits graceMs
+  // (4 s) first, steering nothing. A phone that said nothing for 15 s has had its wait already.
+  couch.on('leave', (id, why) => {
+    const s = list.find(s => s.id === id && !s.kb && !s.bot); if (!s) return;
+    const gone = () => { if (s.id === id && s.on && list.includes(s)) { s.on = false; s.goneAt = performance.now(); emit('gone', s); } };
+    clearTimeout(s._goneT); if (why === 'silent' || why === 'kicked' || graceMs <= 0) gone(); else s._goneT = setTimeout(gone, graceMs);
+  });
   couch.on('pick', (id, opt, v) => { const s = S.byId(id), p = couch.pad(id); if (!s || (v != null && p && p._v !== v)) return; emit('pick', s, String(opt)); });
   couch.on('form', (id, values, done) => { const s = S.byId(id); if (s) emit('form', s, values || {}, !!done); });
 

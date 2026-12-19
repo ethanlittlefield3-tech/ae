@@ -451,3 +451,55 @@ test('bots get round every hole alone in a sensible number of strokes', () => {
       if (b.in) { sunk++; tot += b.strokes; } }
     assert.ok(sunk >= 5, `${h.id} sunk ${sunk}/6`); assert.ok(tot / sunk <= h.par + 3, `${h.id} avg ${tot / sunk}`); }
 });
+
+// ----- auto quality (kit/autoq.js): when the picture steps down or up -----
+import { WINDOW as AQ_WINDOW, SHRINK as AQ_SHRINK, pace as aqPace, createAuto } from '../src/kit/autoq.js';
+// one window of frames at `fps`, with `hitches` frames of `hitch` seconds among them
+const aqWin = (fps, hitches = 0, hitch = 0.3) => { const a = []; let t = 0; for (let i = 0; i < hitches; i++) { a.push(hitch); t += hitch; } while (t < AQ_WINDOW) { a.push(1 / fps); t += 1 / fps; } return aqPace(a); };
+const aqRun = (A, wins) => wins.map(([w, inMatch]) => A.judge(w, inMatch));
+
+test('auto quality: a window is paced without its slowest tenth, so one hitch is not a slow machine', () => {
+  const smooth = aqWin(60), hitch = aqWin(60, 4, 0.4); // 1.6 s of the window lost to four long frames
+  assert.ok(Math.abs(smooth.fps - 60) < 0.5 && Math.abs(smooth.best - 60) < 0.5);
+  assert.ok(hitch.n / AQ_WINDOW < 45, 'the plain average of that window is under 45: the old rule stepped down for good here');
+  assert.ok(hitch.fps > 58, `without the slowest tenth it is ${hitch.fps.toFixed(1)}`);
+  assert.deepEqual(aqPace([]), { fps: 0, best: 0, n: 0 });
+});
+
+test('auto quality: smooth for three windows of a match steps up once, and never in the menus', () => {
+  const A = createAuto('med');
+  assert.deepEqual(aqRun(A, Array(6).fill([aqWin(60), false])), Array(6).fill(null), 'nothing changes while no game runs');
+  const r = aqRun(A, Array(5).fill([aqWin(60), true]));
+  assert.deepEqual(r, [null, null, null, { level: 'high' }, null], 'the window a match starts in is not judged; the third smooth one after it steps up');
+  assert.deepEqual(aqRun(A, Array(8).fill([aqWin(60), true])), Array(8).fill(null), 'High is the top');
+});
+
+test('auto quality: it takes two slow windows in a row to step down, and after that it never steps up', () => {
+  const A = createAuto('high'); aqRun(A, [[aqWin(60), false], [aqWin(60), true]]);
+  assert.deepEqual(aqRun(A, [[aqWin(30), true], [aqWin(60), true], [aqWin(30), true]]), [null, null, null], 'a slow window between smooth ones changes nothing');
+  assert.deepEqual(aqRun(A, [[aqWin(30), true]]), [{ level: 'med' }], 'the second slow window in a row steps down');
+  assert.deepEqual(aqRun(A, Array(12).fill([aqWin(60), true])), Array(12).fill(null), 'smooth again, and it stays where it is');
+  assert.equal(A.level, 'med');
+});
+
+test('auto quality: a 30 Hz screen is not a slow machine', () => {
+  const A = createAuto('med');
+  aqRun(A, Array(4).fill([aqWin(30), false])); // the line-up already runs at 30: that is all this screen shows
+  assert.ok(Math.abs(A.refresh - 30) < 1);
+  const r = aqRun(A, Array(6).fill([aqWin(30), true]));
+  assert.ok(!r.some(x => x && x.level === 'low'), 'the old rule (under 45 is slow) dropped this TV to Low for the night');
+  assert.deepEqual(r[3], { level: 'high' }, 'steady at the screen\'s own pace counts as smooth');
+  // but a 60 Hz screen whose game crawls at 30 is slow
+  const B = createAuto('med'); aqRun(B, Array(4).fill([aqWin(60), false]));
+  assert.deepEqual(aqRun(B, Array(3).fill([aqWin(30), true])), [null, null, { level: 'low' }]);
+});
+
+test('auto quality: still slow at Low, the picture gets smaller, and a smaller picture that did not help is taken back', () => {
+  const A = createAuto('low'); aqRun(A, [[aqWin(60), false], [aqWin(60), true]]);
+  assert.deepEqual(aqRun(A, [[aqWin(30), true], [aqWin(30), true]]), [null, { shrink: 1 }]);
+  assert.deepEqual(aqRun(A, [[aqWin(42), true], [aqWin(42), true]]), [null, null], 'one window to settle, then it is judged: a good deal faster, so it stays');
+  assert.deepEqual(aqRun(A, [[aqWin(42), true]]), [{ shrink: 2 }], 'still slow: smaller once more');
+  assert.deepEqual(aqRun(A, [[aqWin(43), true], [aqWin(43), true]]), [null, { shrink: 1 }], 'that bought nothing (the machine is busy elsewhere): taken back');
+  assert.deepEqual(aqRun(A, Array(6).fill([aqWin(43), true])), Array(6).fill(null), 'and not tried again');
+  assert.equal(AQ_SHRINK.length, 3);
+});

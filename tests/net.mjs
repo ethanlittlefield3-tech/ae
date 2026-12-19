@@ -1,0 +1,221 @@
+// ---------- headless test: what goes wrong with the connection on a real night, and what the TV and the phones do about it ----------
+// The join service is out of reach, a lookup hangs, a phone's wifi dies with the stick held, the same phone opens the
+// link twice, the join service blinks mid-night, the TV's page is reloaded, a game has to be stopped.
+// One TV and seven phones on a local PeerJS broker, as in tests/ae.mjs. A dead link is played by muting a page's own
+// data channels (nothing in, nothing out): that is all a page ever sees of dead wifi. Usage: node tests/net.mjs (after npm run build).
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdirSync } from 'node:fs';
+import { serve } from '../tools/serve.mjs';
+const require = createRequire(import.meta.url);
+let playwright; try { playwright = require('playwright'); } catch { playwright = await import('playwright'); }
+const { chromium, devices } = playwright;
+
+const PORT = 8098, PEER = 9003, PEER2 = 9004, TURN = 9005, NET = `nosplash=1&nofs=1&peerhost=127.0.0.1&peerport=${PEER}&turn=off`;
+const SLOW = Math.max(1, +process.env.TEST_SLOW || 1), NAMES = ['ANNA', 'BO', 'CAZ', 'DEX', 'EDIE', 'FINN', 'GUS'];
+mkdirSync('tests/out', { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const startPeer = port => spawn(process.execPath, ['tools/peerserver.cjs'], { stdio: 'ignore', env: { ...process.env, PORT: String(port) } });
+let peer = startPeer(PEER), peer2 = null;
+const http = serve('dist', PORT);
+const turn = createServer((req, res) => { // a relay lookup that hangs (never another word), or one that answers after four and a half seconds (/late)
+  res.setHeader('access-control-allow-origin', '*');
+  if (req.url.startsWith('/late')) setTimeout(() => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify([{ urls: 'turn:127.0.0.1:9', username: 'u', credential: 'c' }])); }, 4500);
+}).listen(TURN);
+await sleep(800);
+
+const results = []; const ok = (name, pass, info = '') => { results.push(!!pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  (' + info + ')' : ''}`); };
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const errors = [], logs = [];
+async function open(name, url, ctxOpts = {}, ctx = null, init = null) {
+  ctx = ctx || await browser.newContext({ viewport: { width: 1280, height: 720 }, ...ctxOpts });
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem('nk-quality-nk-ae')) localStorage.setItem('nk-quality-nk-ae', 'low'); } catch { } });
+  if (init) await ctx.addInitScript(init);
+  const page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${name}: ${e.message} @ ${((e.stack || '').split('\n')[1] || '').trim().slice(0, 120)}`));
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`${name} ${m.text().slice(0, 160)}`); });
+  await page.goto(url, { timeout: 60000 * SLOW }); return page;
+}
+const waitFor = async (page, fn, arg, ms = 30000) => { try { await page.waitForFunction(fn, arg, { timeout: ms * SLOW, polling: 50 }); return true; } catch { return false; } };
+const timed = async (page, fn, arg, ms) => { const t0 = Date.now(); return (await waitFor(page, fn, arg, ms)) ? Date.now() - t0 : -1; };
+const tv$ = (fn, arg) => tv.evaluate(fn, arg);
+const playing = p => waitFor(p, () => document.body.classList.contains('playing') && !document.body.classList.contains('lost'), null, 20000);
+// nothing in, nothing out, and the browser's own check of the path says "disconnected": a dead link, as a page sees one
+const mute = page => page.evaluate(() => { for (const c of [PAD.net.hostConn, PAD.net.fastConn]) if (c) { c._handleDataMessage = () => { }; if (c.dataChannel) c.dataChannel.send = () => { }; if (c.peerConnection) Object.defineProperty(c.peerConnection, 'iceConnectionState', { get: () => 'disconnected', configurable: true }); } });
+const hold = async ph => { const z = await ph.locator('#zl').boundingBox(), x = z.x + z.width / 2, y = z.y + z.height / 2; await ph.mouse.move(x, y); await ph.mouse.down(); await ph.mouse.move(x + 60, y, { steps: 4 }); };
+const stickOf = i => tv$(i => AE.seats.ctl(AE.seats.list[i]).x, i);
+const tvLines = name => logs.filter(l => l.startsWith(name + ' ') && !/GL Driver|GPU stall/.test(l)).length;
+let tv, phones = [];
+
+try {
+  // ================= the TV starts while the join service is out of reach =================
+  const tvA = await open('tvA', `http://127.0.0.1:${PORT}/?nosplash=1&nofs=1&peerhost=127.0.0.1&peerport=${PEER2}&turn=off&test=1&mute=1`);
+  ok('With the join service out of reach the TV still shows the line-up (it used to stay black)', await waitFor(tvA, () => window.AE && AE.state === 'lobby', null, 8000));
+  ok('...with no code to scan yet: it says the room is opening', await tvA.evaluate(() => !document.querySelector('#ae-q svg') && /Opening the room/.test(document.getElementById('ae-link').textContent) && !KIT.net.brokerUp));
+  ok('...and after a moment it says why phones cannot join', await waitFor(tvA, () => /join service/.test(document.getElementById('ae-err').textContent), null, 12000), await tvA.evaluate(() => document.getElementById('ae-err').textContent));
+  await tvA.keyboard.press('KeyK');
+  ok('...the keyboard seat still sits down', await waitFor(tvA, () => AE.seats.list.length === 1 && AE.seats.list[0].kb, null, 5000));
+  await tvA.screenshot({ path: 'tests/out/tv-no-join-service.png' });
+  const linesA = tvLines('tvA');
+  ok('...and it tries again without flooding the console', linesA < 24, linesA + ' lines');
+  peer2 = startPeer(PEER2);
+  const upA = await timed(tvA, () => KIT.net.brokerUp && !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === KIT.net.code && !document.getElementById('ae-err').textContent, null, 30000);
+  ok('When the join service is back the code goes up by itself', upA >= 0, upA + ' ms');
+  const phA = await open('phoneA', (await tvA.evaluate(() => KIT.net.padLink())) + '&nofs=1', devices['iPhone 13']);
+  ok('...and a phone that scans it sits down', await waitFor(tvA, () => AE.seats.list.length === 2 && AE.seats.list[1].on, null, 15000) && await playing(phA));
+  await phA.context().close(); await tvA.context().close(); peer2.kill(); peer2 = null;
+
+  // ================= a TURN lookup that never answers; a phone that refuses storage =================
+  const hang = encodeURIComponent(`http://127.0.0.1:${TURN}/hang`);
+  const tvB = await open('tvB', `http://127.0.0.1:${PORT}/?nosplash=1&nofs=1&peerhost=127.0.0.1&peerport=${PEER}&turn=${hang}&test=1&mute=1`);
+  const upB = await timed(tvB, () => window.AE && AE.state === 'lobby' && KIT.net.brokerUp && !!document.querySelector('#ae-q svg path'), null, 6000);
+  ok('A relay lookup that never answers does not hold up the room (the TV used to wait on it for ever)', upB >= 0, upB + ' ms');
+  const phB = await open('phoneB', (await tvB.evaluate(() => KIT.net.padLink())) + '&nofs=1', devices['iPhone 13']);
+  ok('...and a phone still gets in once its own lookup gives up', await waitFor(tvB, () => AE.seats.list.length === 1 && AE.seats.list[0].on, null, 15000));
+  await phB.context().close();
+  const phC = await open('phoneC', (await tvB.evaluate(() => KIT.net.padLink())).replace(/&turn=[^&]*/, '&turn=off') + '&nofs=1', devices['iPhone 13'], null,
+    () => { for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } }); });
+  ok('A phone whose browser refuses storage (cookies blocked) still gets in', await playing(phC) && await waitFor(tvB, () => AE.seats.list.some(s => s.on), null, 8000));
+  await phC.context().close(); await tvB.context().close();
+  const late = encodeURIComponent(`http://127.0.0.1:${TURN}/late`);
+  const tvL = await open('tvL', `http://127.0.0.1:${PORT}/?nosplash=1&nofs=1&peerhost=127.0.0.1&peerport=${PEER}&turn=${late}&test=1&mute=1`);
+  const upL = await timed(tvL, () => window.AE && AE.state === 'lobby' && KIT.net.brokerUp && !!document.querySelector('#ae-q svg path'), null, 4000);
+  ok('A relay lookup that answers late does not hold up the room either', upL >= 0 && !(await tvL.evaluate(() => KIT.net.peer.options.config.iceServers.some(s => /^turn:/.test(s.urls)))), upL + ' ms');
+  ok('...and its list is put to use when it does arrive, and kept for the next join (it used to be thrown away)', await waitFor(tvL, () => KIT.net.peer.options.config.iceServers.some(s => /^turn:/.test(s.urls)) && /turn:127/.test(localStorage.getItem('nk-ice') || ''), null, 9000));
+  await tvL.context().close();
+
+  // ================= a night: one TV, seven phones =================
+  const fakeLock = () => { window.__locks = 0; const wl = { request: async () => { window.__locks++; return { addEventListener() { }, release: async () => { } }; } }; Object.defineProperty(Navigator.prototype, 'wakeLock', { get: () => wl, configurable: true }); };
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&hold=9000`, {}, null, fakeLock);
+  ok('The TV opens a room', await waitFor(tv, () => window.AE && AE.state === 'lobby' && KIT.net.brokerUp && !!document.querySelector('#ae-q svg path')));
+  const CODE = await tv$(() => KIT.net.code);
+  ok('The TV asks the browser to keep its screen awake', await waitFor(tv, () => window.__locks >= 1 && KIT.awake === true, null, 5000));
+  const phoneUrl = `http://127.0.0.1:${PORT}/pad.html?room=${CODE}&${NET}`;
+  const fakeShare = () => { Object.defineProperty(Navigator.prototype, 'share', { value: async d => { window.__shared = d; }, configurable: true, writable: true }); };
+  let first = 0;
+  for (let i = 0; i < 7; i++) { const t0 = Date.now(); phones.push(await open('phone' + (i + 1), phoneUrl, i % 2 ? devices['iPhone 13'] : devices['Pixel 7 landscape'], null, i === 1 ? fakeShare : null)); await waitFor(tv, n => AE.seats.list.length === n, i + 1); if (!i) first = Date.now() - t0; }
+  ok('Seven phones sit down', await waitFor(tv, () => AE.seats.list.length === 7 && AE.seats.list.every(s => s.on)));
+  ok('A phone is in its seat within three seconds of opening the link', first < 3000 * SLOW, first + ' ms');
+  for (let i = 0; i < 7; i++) await phones[i].locator('#fname').fill(NAMES[i]);
+  for (const p of phones) await p.locator('[data-go]').click();
+  await waitFor(tv, () => AE.seats.list.every(s => s.ready)); await waitFor(tv, () => AE.pg && AE.pg.count === 7, null, 20000);
+  await tv$(() => { window.__gone = []; window.__back = []; AE.seats.on('gone', s => __gone.push(s.name)); AE.seats.on('back', (s, wasOn) => __back.push(s.name + (wasOn ? ':swap' : ':back'))); });
+
+  // ----- INVITE: anyone in the line-up can pass the room on -----
+  ok('Every phone in the line-up has INVITE', (await Promise.all(phones.map(p => waitFor(p, () => !!document.querySelector('.opts.links button[data-id="_invite"][data-share]'), null, 8000)))).every(Boolean));
+  await phones[1].locator('.opts.links button[data-id="_invite"]').click();
+  ok('INVITE opens the phone\'s share sheet with the join link', await waitFor(phones[1], c => window.__shared && new RegExp('/pad\\.html\\?room=' + c).test(window.__shared.url) && window.__shared.text.includes(c), CODE, 5000), JSON.stringify(await phones[1].evaluate(() => window.__shared || null)));
+  await phones[2].evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; }); await phones[2].locator('.opts.links button[data-id="_invite"]').click();
+  ok('...or copies it where a browser has no share sheet, and says so', await waitFor(phones[2], c => new RegExp('/pad\\.html\\?room=' + c).test(window.__copied || '') && /LINK COPIED/.test(document.querySelector('.opts.links button[data-id="_invite"]').textContent), CODE, 5000));
+  ok('...and nothing is sent to the TV', await tv$(() => AE.state === 'lobby' && AE.seats.list.every(s => s.ready)));
+  await phones[1].screenshot({ path: 'tests/out/phone-invite.png' });
+
+  // ----- the same phone opens the link again while the house is full -----
+  const again = await phones[2].context().newPage(); await again.goto(phoneUrl);
+  ok('The same phone opening the link again gets straight in, full house or not (it used to be told "Full house")', await playing(again), await again.evaluate(() => document.getElementById('pjerr').textContent));
+  ok('...into its own seat: still seven, same name', await tv$(() => AE.seats.list.length === 7 && AE.seats.list[2].name === 'CAZ' && AE.seats.list[2].on && KIT.net.players.size === 8 && KIT.couch.pads.size === 7), JSON.stringify(await tv$(() => [AE.seats.list.length, KIT.net.players.size, KIT.couch.pads.size])));
+  ok('...the page it left says so, and offers to take over', await waitFor(phones[2], () => document.body.classList.contains('lost') && /another page/.test(document.getElementById('plostwhy').textContent) && /this page/i.test(document.getElementById('prejoin').textContent), null, 5000));
+  await again.waitForTimeout(2500);
+  ok('...without the two pages fighting over the seat', await phones[2].evaluate(() => document.body.classList.contains('lost')) && await again.evaluate(() => document.body.classList.contains('playing') && !document.body.classList.contains('lost')));
+  await phones[2].locator('#prejoin').click();
+  ok('"Play on this page" takes the seat back', await playing(phones[2]) && await waitFor(again, () => document.body.classList.contains('lost'), null, 5000) && await tv$(() => AE.seats.list.length === 7 && AE.seats.list[2].on));
+  ok('...and the TV never thought anybody left', await tv$(() => __gone.length === 0 && __back.join() === 'CAZ:swap,CAZ:swap'), await tv$(() => __gone.join() + ' / ' + __back.join()));
+  await again.close();
+
+  // ----- a phone's link dies with the stick held -----
+  await hold(phones[1]);
+  ok('A held stick reaches the TV', await waitFor(tv, () => AE.seats.ctl(AE.seats.list[1]).x > 0.8, null, 5000), await stickOf(1));
+  await mute(phones[1]);
+  const let1 = await timed(tv, () => Math.abs(AE.seats.ctl(AE.seats.list[1]).x) < 0.05, null, 5000);
+  ok('When its link dies the character stops within two seconds (the stick used to stay held for fifteen)', let1 >= 0 && let1 < 2000 * SLOW, let1 + ' ms');
+  const saw1 = await timed(phones[1], () => document.body.classList.contains('lost'), null, 12000);
+  ok('The phone notices the dead link by itself (it used to show live buttons for half a minute)', saw1 >= 0, saw1 + ' ms');
+  ok('...joins again by itself', await playing(phones[1]));
+  ok('...and was never out of its seat: the TV did not call a drop', await tv$(() => AE.seats.list.length === 7 && AE.seats.list[1].on && AE.seats.list[1].name === 'BO' && !__gone.includes('BO') && __back.includes('BO:swap')), await tv$(() => __gone.join() + ' / ' + __back.join()));
+  await phones[1].mouse.up(); await waitFor(phones[1], () => !!document.getElementById('zl'), null, 8000); await hold(phones[1]);
+  ok('...its stick works again', await waitFor(tv, () => AE.seats.ctl(AE.seats.list[1]).x > 0.8, null, 6000), await stickOf(1));
+  await phones[1].mouse.up();
+
+  // ----- the TV's page is busy for eight seconds (a slow TV building a game): nobody hangs up -----
+  for (const p of phones) await p.evaluate(() => { window.__lost = 0; new MutationObserver(() => { if (document.body.classList.contains('lost')) window.__lost++; }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); });
+  { const g0 = await tv$(() => __gone.length + '/' + __back.length);
+    await tv$(() => { const t = Date.now(); while (Date.now() - t < 8000) { } }); await tv.waitForTimeout(2500);
+    ok('A TV that is busy for eight seconds loses nobody: no phone hangs up on it', (await Promise.all(phones.map(p => p.evaluate(() => window.__lost === 0 && document.body.classList.contains('playing'))))).every(Boolean) && (await tv$(() => __gone.length + '/' + __back.length)) === g0 && await tv$(() => AE.seats.list.every(s => s.on)), await tv$(() => __gone.join() + ' / ' + __back.join())); }
+
+  // ----- a phone that fell asleep and cannot notice anything -----
+  await phones[3].evaluate(() => clearInterval(PAD.net._dog)); await mute(phones[3]);
+  const off3 = await timed(tv, () => AE.seats.list[3].on === false, null, 25000);
+  ok('The TV marks a phone asleep after fifteen seconds of silence', off3 >= 12000 && off3 < 22000 * SLOW, off3 + ' ms');
+  ok('...and the phone, hung up on, joins again by itself: same seat', await waitFor(tv, () => AE.seats.list.length === 7 && AE.seats.list[3].on && AE.seats.list[3].name === 'DEX', null, 15000) && await playing(phones[3]), await tv$(() => __gone.join() + ' / ' + __back.join()));
+
+  // ----- a phone goes to its home screen with the stick held -----
+  await hold(phones[4]); await waitFor(tv, () => AE.seats.ctl(AE.seats.list[4]).x > 0.8, null, 5000);
+  await phones[4].evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  const let4 = await timed(tv, () => Math.abs(AE.seats.ctl(AE.seats.list[4]).x) < 0.05, null, 3000);
+  ok('A phone that leaves for its home screen lets go of the stick at once', let4 >= 0 && let4 < 1200 * SLOW, let4 + ' ms');
+  await phones[4].evaluate(() => { delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); }); await phones[4].mouse.up();
+  ok('...and is still in the room when it comes back', await playing(phones[4]) && await tv$(() => AE.seats.list[4].on));
+
+  // ----- the join service goes away mid-night -----
+  const n0 = tvLines('tv'); peer.kill(); await sleep(5000);
+  ok('The join service going away mid-night costs nobody a seat', await tv$(() => AE.seats.list.length === 7 && AE.seats.list.every(s => s.on)));
+  await hold(phones[5]);
+  ok('...the sticks go on working', await waitFor(tv, () => AE.seats.ctl(AE.seats.list[5]).x > 0.8, null, 5000)); await phones[5].mouse.up();
+  ok('...the line-up says new phones have to wait, and keeps its code up', await waitFor(tv, () => /join service/.test(document.getElementById('ae-err').textContent), null, 8000) && await tv$(() => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === KIT.net.code));
+  peer = startPeer(PEER);
+  const upN = await timed(tv, () => KIT.net.brokerUp && !document.getElementById('ae-err').textContent, null, 30000);
+  ok('...and the TV finds the join service again by itself', upN >= 0, upN + ' ms');
+  const eighth = await open('phone8', phoneUrl + '&newuid=1', devices['iPhone 13']);
+  ok('...so an eighth phone reaches the room again (and is told the house is full)', await waitFor(eighth, () => /full house/i.test(document.getElementById('pjerr').textContent), null, 20000), await eighth.evaluate(() => document.getElementById('pjerr').textContent));
+  await eighth.context().close();
+  ok('The TV kept its console quiet through all of it', tvLines('tv') - n0 < 24, (tvLines('tv') - n0) + ' lines');
+
+  // ----- the TV's page is reloaded mid-night -----
+  { const c6 = phones[6].context(); await phones[6].close(); await c6.close(); phones.pop(); } // GUS goes home first: his seat is kept too, for a while
+  await waitFor(tv, () => AE.seats.list[6] && AE.seats.list[6].on === false, null, 8000);
+  await tv$(() => { const L = AE.seats.list; L[0].sips = 5; L[0].wins = 2; L[1].sips = 3; L[1].given = 4; });
+  const night = () => tv$(() => AE.seats.list.map(s => [s.uid, s.name, JSON.stringify(s.spec), s.sips, s.given, s.wins, s.ready ? 1 : 0].join(':')).join(' | '));
+  const before = await night(); await tv.waitForTimeout(1600); // (the night is written down once a second)
+  const t0 = Date.now(); await tv.reload();
+  ok('After a reload the TV opens the same room (the code used to change, and every phone was stranded)', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c && KIT.net.brokerUp, CODE, 30000), await tv.evaluate(() => window.KIT && KIT.net.code));
+  ok('...with every seat as it was: names, bodies, sips, wins', (await night()) === before, (await night()) + '  WAS  ' + before);
+  ok('...and says it is picking up where it left off', await waitFor(tv, () => /Picking up where you left off/.test(document.getElementById('ae-who').textContent) || AE.seats.list.filter(s => s.on).length === 6, null, 5000));
+  const back = await timed(tv, () => AE.seats.list.filter(s => s.on).length === 6, null, 40000);
+  ok('...the phones find the room again by themselves', back >= 0, (Date.now() - t0) + ' ms after the reload');
+  ok('...each back on its own controls', (await Promise.all(phones.map(p => playing(p).then(v => v && waitFor(p, () => !!document.getElementById('zl') && /GRAB|THROW/.test(document.getElementById('scr').textContent), null, 10000))))).every(Boolean));
+  ok('...the seat whose phone has not come back waits for it', await waitFor(tv, () => [...document.querySelectorAll('.ae-chip')].some(c => /GUS/.test(c.textContent) && /JOINING AGAIN|PHONE ASLEEP/.test(c.textContent)), null, 5000));
+  await tv.screenshot({ path: 'tests/out/tv-after-reload.png' });
+  ok('...and leaves the line-up when it never does', await waitFor(tv, () => AE.seats.list.length === 6 && !AE.seats.list.some(s => s.name === 'GUS'), null, 35000));
+
+  // ----- a game that has to be stopped; a phone that drops in the middle of one -----
+  await tv$(() => AE.go('bluelights'));
+  ok('A game starts for the six who are left', await waitFor(tv, () => AE.state === 'game' && AE.game && AE.game.def.id === 'bluelights', null, 20000));
+  { const c5 = phones[5].context(); await phones[5].close();
+    ok('A phone that drops mid-game is named on the TV', await waitFor(tv, () => AE.seats.list[5].on === false && /FINN<\/b>.s phone dropped/.test(document.getElementById('ae-toast').innerHTML), null, 8000), await tv$(() => document.getElementById('ae-toast').innerHTML));
+    phones[5] = await open('phone6', phoneUrl, {}, c5);
+    ok('...and again when it is back', await waitFor(tv, () => AE.seats.list[5].on && /FINN<\/b> is back/.test(document.getElementById('ae-toast').innerHTML), null, 10000)); }
+  await tv.keyboard.press('KeyQ');
+  ok('Q on the TV asks before it stops a game', await waitFor(tv, () => /Press <b>Q<\/b> again/.test(document.getElementById('ae-toast').innerHTML), null, 3000) && await tv$(() => AE.state === 'game'));
+  await tv.keyboard.press('KeyQ');
+  ok('Q again stops it: back to the menu, no drinks card', await waitFor(tv, () => AE.state === 'menu' && !AE.game && !!AE.picker, null, 6000));
+  ok('...and the phones are back on the menu too', await waitFor(phones[0], () => /Pick the game/.test(document.getElementById('scr').textContent), null, 6000) && await waitFor(phones[1], () => /is picking/.test(document.getElementById('scr').textContent), null, 6000));
+  await tv.keyboard.press('KeyG');
+  ok('G on the TV steps through the graphics settings', await waitFor(tv, () => /Graphics: <b>(AUTO|LOW|MEDIUM|HIGH)<\/b>/.test(document.getElementById('ae-toast').innerHTML), null, 3000), await tv$(() => KIT.quality.pick));
+
+  // ----- the drinks card and a phone that is asleep -----
+  await tv$(() => AE.go('bluelights'));
+  await waitFor(tv, () => AE.state === 'game' && AE.game && AE.game.def.id === 'bluelights', null, 20000);
+  { const c4 = phones[4].context(); await phones[4].close(); await c4.close(); // EDIE's phone is gone, and she is owed two sips to hand out
+    await waitFor(tv, () => AE.seats.list[4].on === false, null, 9000);
+    await tv$(() => { const G = AE.game, L = AE.seats.list; G.results = [{ id: L[4].uid, take: 0, give: 2, win: true, note: 'asleep' }, { id: L[0].uid, take: 1, give: 1, note: 'awake' }]; G.headline = 'A test card'; G.done = true; });
+    ok('A drinks card opens with sips to hand out', await waitFor(tv, () => AE.state === 'drinks' && AE.card && AE.card.phase === 'give', null, 8000) && await waitFor(phones[0], () => /Hand out 1 sip/.test(document.getElementById('scr').textContent), null, 6000));
+    await phones[0].locator('.opts button[data-id^="to:"]').first().click();
+    const moved = await timed(tv, () => AE.card && AE.card.phase === 'tally', null, 5000);
+    ok('The card does not sit out its clock for a phone that is asleep: once everyone awake has handed out, it moves on', moved >= 0 && moved < 3000 * SLOW, moved + ' ms');
+    ok('...and the sleeper\'s sips still go round', await tv$(() => AE.card.rows.reduce((a, r) => a + r.got, 0) === 3), await tv$(() => JSON.stringify(AE.card.rows.map(r => [r.take, r.got, r.left])))); }
+  ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+} catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/net-fail.png' }); } catch { } }
+finally { await browser.close(); http.close(); turn.close(); peer.kill(); if (peer2) peer2.kill(); }
+const pass = results.filter(Boolean).length;
+console.log(`\n${pass}/${results.length} connection checks passed`);
+process.exit(pass === results.length ? 0 : 1);
