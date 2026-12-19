@@ -60,8 +60,8 @@ export default {
     {
       const shade = Gp(P(new THREE.CylinderGeometry(0.16, 0.62, 0.42, 20, 1, true), 0x1f3a2c, [0, -0.62, 0]), P(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 12), 0x14261d, [0, -0.38, 0]), P(new THREE.CylinderGeometry(0.012, 0.012, 2.2, 6), 0x111111, [0, 0.75, 0]));
       shade.children[0].material = keep(new THREE.MeshStandardMaterial({ color: 0x1f3a2c, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.3 })); shade.children[0].userData.keep = true; delete shade.children[0].userData.col;
-      bake(shade, [], { shadows: false }); lampG.add(shade);
-      const bulb = new THREE.Mesh(keep(new THREE.SphereGeometry(0.1, 12, 8)), keep(new THREE.MeshBasicMaterial({ color: 0xfff2d0 }))); bulb.position.y = -0.74; lampG.add(bulb);
+      bake(shade, [], { shadows: false }); lampG.add(shade); lamp.shade = shade;
+      const bulb = new THREE.Mesh(keep(new THREE.SphereGeometry(0.1, 12, 8)), keep(new THREE.MeshBasicMaterial({ color: 0xfff2d0 }))); bulb.position.y = -0.74; lampG.add(bulb); lamp.bulb = bulb;
       // a soft cone of light down to the felt, with dust turning in it
       const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.5, 2.0, 3.0, 28, 1, true)), keep(new THREE.MeshBasicMaterial({ color: 0xffd49a, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })));
       beam.position.y = -2.3; lampG.add(beam); lamp.beam = beam;
@@ -435,6 +435,7 @@ export default {
       // ----- the camera -----
       want(dt); const k = 1 - Math.exp(-dt * (phase === 'reveal' && turn && turn.after === 'bang' ? 5 : phase === 'pass' ? 4 : 2.6)); cam.p.lerp(cam.wp, k); cam.l.lerp(cam.wl, k);
       camera.position.copy(cam.p); if (shake > 0) camera.position.add(v4.set((Math.random() - 0.5) * shake * 0.3, (Math.random() - 0.5) * shake * 0.3, 0)); camera.lookAt(cam.l);
+      { const p = camera.position, near = p.y > 2.5 && Math.hypot(p.x, p.z) < 2.5; lamp.shade.visible = lamp.bulb.visible = !near; } // the close shots up by the lamp: its shade was a black blob over a third of the screen (and the whole screen when the gun slid across the table)
       if (phase === 'tension') camera.rotateZ(Math.sin(T * 0.8) * 0.03);
     };
     G.onPick = (s, id) => {

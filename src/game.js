@@ -79,11 +79,14 @@ export function createGame({ renderer, net, couch, quality }) {
     renderer.render(stage, cam);
     // the chips over their heads
     const show = state === 'lobby' || state === 'drinks' || state === 'menu';
+    // on the drinks card: each player's notes fit between their neighbours, and a tall body never pushes its chip into the headline
+    let roof = 0; if (state === 'drinks') { const g = Math.min(1.3, 7.6 / Math.max(1, n)); v3.set(0, 1.6, 0).project(cam); const a = v3.x; v3.set(g, 1.6, 0).project(cam); tags.style.setProperty('--gapw', Math.max(70, (v3.x - a) * 0.5 * W - 8).toFixed(0) + 'px'); const d = $('ae-dline'); roof = d && d.textContent ? d.getBoundingClientRect().bottom + 6 : 0; }
     for (const s of seats.list) {
       const el = chip(s); if (!show || !s.ch) { el.style.opacity = 0; continue; }
       v3.set(s.ch.root.position.x, s.ch.height + 0.22, s.ch.root.position.z).project(cam);
-      el.style.opacity = 1; el.style.left = ((v3.x * 0.5 + 0.5) * W).toFixed(1) + 'px'; el.style.top = ((0.5 - v3.y * 0.5) * H).toFixed(1) + 'px';
-      const html = chipHtml(s); if (el._h !== html) { el._h = html; el.innerHTML = html; el.className = 'ae-chip' + (state === 'drinks' ? ' dr' : ''); el.style.setProperty('--mine', seats.color(s)); }
+      const html = chipHtml(s); if (el._h !== html) { el._h = html; el.innerHTML = html; el.className = 'ae-chip' + (state === 'drinks' ? ' dr' : ''); el.style.setProperty('--mine', seats.color(s)); el._hh = 0; }
+      let y = (0.5 - v3.y * 0.5) * H; if (roof) { if (!el._hh) el._hh = el.offsetHeight; y = Math.max(y, roof + el._hh); }
+      el.style.opacity = 1; el.style.left = ((v3.x * 0.5 + 0.5) * W).toFixed(1) + 'px'; el.style.top = y.toFixed(1) + 'px';
     }
   }
   function chipHtml(s) {

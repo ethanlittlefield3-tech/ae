@@ -276,13 +276,13 @@ export default {
         for (let k = 0; k < 6; k++) blast(M.x + (rnd() - 0.5) * 3, 1 + rnd() * 4, M.z + (rnd() - 0.5) * 3, 1.5 + rnd() * 1.5, 0.8 + rnd() * 0.6);
       } else { ctx.banner('TIME', `${pilot ? pilot.seat.name + ' and the mech win' : 'the mech wins'}`, pt); call('THE MECH WINS', 'the crew ran out of time', ''); }
       snd('mc-win', 0.8, 'ding');
-      for (const f of F) { const won = (w === 'crew') === (f !== pilot); ctx.screen(f.seat, { kind: 'wait', title: won ? 'YOU WON' : 'YOU LOST', body: f === pilot ? `${f.kills} flattened.` : `${f.dmg} damage, ${f.plates} plates, flattened ${f.kos}×.` }); }
+      for (const f of F) { const won = (w === 'crew') === (f !== pilot); ctx.screen(f.seat, { kind: 'wait', title: won ? 'YOU WON' : 'YOU LOST', body: f === pilot ? `${f.kills} flattened.` : `${Math.round(f.dmg)} damage, ${f.plates} plates, flattened ${f.kos}×.` }); }
     }
     function finish() {
       const crewWin = winner === 'crew', best = [...crew].sort((a, b) => b.dmg - a.dmg)[0];
       G.results = F.map(f => f === pilot
         ? { id: f.seat.uid, take: crewWin ? 3 : 0, give: crewWin ? 0 : 3, win: !crewWin, note: `drove the mech · flattened ${f.kills}` }
-        : { id: f.seat.uid, take: Math.min(4, f.kos) + (crewWin ? 0 : 1), give: crewWin && f === best && f.dmg > 0 ? 3 : 0, win: crewWin, note: [`${f.dmg} damage`, f.plates ? `${f.plates} plate${f.plates > 1 ? 's' : ''}` : '', f.kos ? `flattened ${f.kos}×` : ''].filter(Boolean).join(' · ') });
+        : { id: f.seat.uid, take: Math.min(4, f.kos) + (crewWin ? 0 : 1), give: crewWin && f === best && f.dmg > 0 ? 3 : 0, win: crewWin, note: [`${Math.round(f.dmg)} damage`, f.plates ? `${f.plates} plate${f.plates > 1 ? 's' : ''}` : '', f.kos ? `flattened ${f.kos}×` : ''].filter(Boolean).join(' · ') });
       G.headline = crewWin ? (best && best.dmg > 0 ? `${best.seat.name} led the crew. The mech is scrap.` : 'The mech is scrap.') : `${pilot ? pilot.seat.name : 'The mech'} held the yard`;
       G.done = true;
     }

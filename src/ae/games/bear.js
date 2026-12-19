@@ -198,8 +198,8 @@ export default {
       let x0 = 99, x1 = -99, z0 = 99, z1 = -99, k = 0;
       const pts = Cs.filter(c => !c.out).map(c => [c.x, c.z]); if (bear.g.visible && Math.hypot(bear.x, bear.z) < R_ARENA + 1) pts.push([bear.x, bear.z]); if (!pts.length) pts.push([0, 0]);
       for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); k++; }
-      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, wantH = Math.max(15, Math.min(26.2, Math.max(((z1 - z0) / 2 + 3.2) / 0.37, ((x1 - x0) / 2 + 3.2) / (0.43 * Math.max(1.2, camera.aspect) * 0.85))));
-      const ease = Math.min(1, dt * 1.6); cam.h += (wantH - cam.h) * ease; const pull = (26.2 - cam.h) / 11.2; cam.x += (mx * pull - cam.x) * ease; cam.z += (1.25 + mz * pull - cam.z) * ease;
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, wantH = Math.max(15, Math.min(26.2, Math.max(((z1 - z0) / 2 + 3.8) / 0.37, ((x1 - x0) / 2 + 3.2) / (0.43 * Math.max(1.2, camera.aspect) * 0.85))));
+      const ease = Math.min(1, dt * 2.2); cam.h += (wantH - cam.h) * ease; const pull = (26.2 - cam.h) / 11.2; cam.x += (mx * pull - cam.x) * ease; cam.z += (1.25 + mz * pull - 0.3 * pull - cam.z) * ease; // a little toward the far edge: the tilt squeezes the top of the shot
       shake = Math.max(0, shake - dt * 1.6); const sx = (Math.random() - 0.5) * shake * 0.8, sz = (Math.random() - 0.5) * shake * 0.8;
       camera.position.set(cam.x + sx, cam.h, cam.z + cam.h * 0.502 + sz); camera.lookAt(cam.x + sx, 0, cam.z + sz);
     };

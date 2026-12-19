@@ -150,7 +150,7 @@ export default {
     const G = { scene, camera, done: false, results: [], headline: '', R, obs, dog, items, heli, taser, sprinkler, get level() { return level; }, get phase() { return phase; }, get run() { return run; }, get speed() { return v; }, get camX() { return camX; } };
 
     function startRun() {
-      run++; phase = 'intro'; pt = ctx.test ? 1 : 3; camX = 0; v = 0; tRun = 0; nextX = 24; dog.on = false; dog.g.visible = false; dog.cool = 2;
+      run++; phase = 'intro'; pt = ctx.test ? 1 : 3; camX = 0; chunks.forEach((g, i) => { g.position.x = i * CH - CH; }); // the street starts over with the run (it had scrolled far ahead: runs 2 and 3 had no houses) v = 0; tRun = 0; nextX = 24; dog.on = false; dog.g.visible = false; dog.cool = 2;
       level = RUNS === 1 ? 2 : Math.min(2, run - 1);
       for (const o of obs) o.mesh.visible = false; obs.length = 0; for (const it of items) it.mesh.visible = false; items.length = 0;
       sprinkler.on = false; sprinkler.g.visible = sprinkler.sheet.visible = false; taser.on = false; taser.mesh.visible = false; taser.cool = ctx.test ? 1 : 6;

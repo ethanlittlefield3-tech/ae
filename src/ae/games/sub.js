@@ -1002,7 +1002,7 @@ export default {
           if (!t.foe) {
             if (!S.dead && z0 > S.gz && t.z <= S.gz + 0.5 && Math.abs(t.x - S.gx) < 2.6 && Math.abs(t.y - S.gy) < 1.7) { gooseHit(t); TP.splice(j, 1); continue; }
             const m = MN.find(m => Math.abs(m.z - t.z) < 1.4 && Math.hypot(m.x - t.x, m.y - t.y) < 1.4); if (m) { blast(m.x, m.y, m.z, 2.4, true, 'cam'); snd('sb-boom', 'thud', 0.7); earn(1, 'MINE POPPED', t.by); t.by.s.mines++; MN.splice(MN.indexOf(m), 1); TP.splice(j, 1); continue; }
-          } else if (z0 < SUBZ && t.z >= SUBZ - 1 && Math.hypot(t.x - S.sx, t.y - S.sy) < 1.8) { subHit(t.last ? 'HIS LAST TORPEDO' : 'HIT', t.last ? 0 : 3); TP.splice(j, 1); continue; }
+          } else if (z0 < SUBZ && t.z >= SUBZ - 1 && (t.last || Math.hypot(t.x - S.sx, t.y - S.sy) < 1.8)) { /* his last one always finds us: the flood scene needs it, and a dodge left the duel running forever */ subHit(t.last ? 'HIS LAST TORPEDO' : 'HIT', t.last ? 0 : 3); TP.splice(j, 1); continue; }
           if (t.life <= 0 || t.z > 16 || t.z < -70) TP.splice(j, 1);
         }
         for (let j = MN.length - 1; j >= 0; j--) { const m = MN[j]; m.z += m.vz * dt; if (Math.abs(m.z - SUBZ) < 1.5 && Math.hypot(m.x - S.sx, m.y - S.sy) < 1.9) { MN.splice(j, 1); subHit('MINE', 2); continue; } if (m.z > 16) MN.splice(j, 1); }

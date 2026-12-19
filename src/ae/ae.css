@@ -52,7 +52,7 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 .ae-chip.dr .big i { display: block; font-style: normal; font-size: .36em; letter-spacing: .16em; margin-bottom: .12em; }
 .ae-chip.dr .big.dry { font-size: clamp(14px, 1.6vw, 26px); }
 .ae-chip.dr .big.take { background: #FF4F5E; color: #fff; } .ae-chip.dr .big.give { background: #9DFF5A; color: #0E1512; --tilt: 4deg; } .ae-chip.dr .big.dry { background: #1A2620; color: var(--dim); border-color: var(--line); box-shadow: none; }
-.ae-chip.dr .note { display: block; font: 600 clamp(10px, 1vw, 16px)/1.2 var(--font); color: var(--ink); max-width: 13vw; white-space: normal; margin: 0 auto .35em; text-shadow: 0 2px 0 #000; }
+.ae-chip.dr .note { display: block; font: 600 clamp(10px, 1vw, 16px)/1.2 var(--font); color: var(--ink); max-width: min(13vw, var(--gapw, 13vw)); white-space: normal; margin: 0 auto .35em; text-shadow: 0 2px 0 #000; }
 .ae-chip.dr .tot { display: block; font: 700 clamp(10px, .95vw, 15px)/1 var(--font); letter-spacing: .12em; color: var(--dim); margin-top: .35em; }
 
 /* ----- pick the game ----- */

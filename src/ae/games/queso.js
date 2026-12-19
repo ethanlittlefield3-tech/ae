@@ -234,7 +234,7 @@ export default {
       for (let k = 0; k < NB; k++) { const b = bubs[k]; b.t += dt * b.sp; if (b.t >= 1) { b.t = 0; b.x = -HXQ + Math.random() * HXQ * 2; b.z = -HZQ + 0.2 + Math.random() * (HZQ * 2 - 0.4); b.r = 0.6 + Math.random() * 1.2; } const sw = Math.sin(b.t * PI) * b.r * (b.t > 0.9 ? 1.6 - (b.t - 0.9) * 16 : 1); bo.position.set(b.x, cheese + 0.02, b.z); bo.scale.set(sw, sw * 0.7, sw); bo.updateMatrix(); blub.setMatrixAt(k, bo.matrix); }
       blub.instanceMatrix.needsUpdate = true;
       for (const sp of splashes) if (sp.t < 1) { sp.t += dt * 1.6; sp.m.scale.set(1 + sp.t * 1.5, 0.3 + Math.sin(sp.t * PI) * 2.2, 1 + sp.t * 1.5); sp.m.position.y = cheese + sp.m.scale.y / 2 - 0.2; sp.m.material.opacity = Math.max(0, 0.9 * (1 - sp.t)); if (sp.t >= 1) sp.m.visible = false; }
-      const topDry = Math.max(cheese, ...F.filter(f => !f.in).map(f => f.y)); const aim = Math.max(3.2, Math.min(16.5, Math.max(cheese + 3.6, Math.min(cheese + 5.4, (cheese + topDry + 1.6) / 2)))); camY += (aim - camY) * Math.min(1, dt * 2.5); shake = Math.max(0, shake - dt);
+      const topDry = Math.max(cheese, ...F.filter(f => !f.in).map(f => f.y)); const aim = Math.max(3.2, Math.min(18.6, Math.max(cheese + 3.6, Math.min(cheese + 5.4, (cheese + topDry + 1.6) / 2)))); camY += (aim - camY) * Math.min(1, dt * 2.5); shake = Math.max(0, shake - dt);
       camera.position.set(Math.sin(T * 50) * shake * 0.3, camY + 0.6 + Math.cos(T * 47) * shake * 0.2, 15.8); camera.lookAt(0, camY - 0.6, 0); sun.position.set(4, camY + 8, 12); sun.target.position.set(0, camY - 1, 0);
 
       // the measuring stick
