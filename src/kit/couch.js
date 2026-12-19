@@ -21,6 +21,8 @@
 //   an option, or a link of a stick screen ({ kind: 'stick', links: [{ id, label }] }), with share: true is not sent to the
 //   host: the phone opens its share sheet with the room's join link (or copies it), so anyone in the room can bring a friend in
 // A screen stays until the next one. A phone that joins again is sent its last screen.
+//   couch.hold('The TV is paused…')   // the big screen is not showing: every phone says so over its buttons, also one
+//   that joins meanwhile, until couch.hold('')
 // A phone that stops talking (asleep, out of wifi) reads as sticks at rest and no button held, at once.
 import { CONFIG } from './config.js';
 
@@ -28,7 +30,7 @@ const clamp = v => Math.max(-1, Math.min(1, +v || 0));
 const STALE = 1000; // ms. A phone repeats where its sticks are at least 4 times a second, so a whole second of nothing is no hiccup of the wifi: it is asleep or out of reach
 
 export function createCouch({ net, lookSpeed = 2.6 } = {}) {
-  const pads = new Map(), handlers = {};
+  const pads = new Map(), handlers = {}; let held = '';
   const emit = (ev, ...a) => { for (const f of handlers[ev] || []) f(...a); };
 
   function make(id) {
@@ -55,6 +57,8 @@ export function createCouch({ net, lookSpeed = 2.6 } = {}) {
       const P = pads.get(id); if (!P) return; const j = JSON.stringify(s);
       if (j === P._status) return; P._status = j; P._dirty = s;
     },
+    hold(text) { text = String(text || ''); if (text === held) return; held = text; for (const P of pads.values()) net.sendTo(P.id, { t: 'padfb', hold: held }); },
+    get held() { return held; },
     vibrate(id, ms = 40) { if (pads.has(id)) net.sendTo(id, { t: 'padfb', vib: Math.min(400, ms | 0) }); },
     // a press or release counts once: call this after the first world step of a frame that is run in several steps
     clearEdges() { for (const P of pads.values()) { P._press = 0; P._rel = 0; } },
@@ -76,7 +80,7 @@ export function createCouch({ net, lookSpeed = 2.6 } = {}) {
     if (!net.host || !m || (m.t !== 'pad' && m.t !== 'padev')) return;
     const P = pads.get(from) || (C.isPad(from) ? make(from) : null); if (!P) return;
     if (m.t === 'padev') {
-      if (m.e === 'hello' && P._ui) net.sendTo(from, { t: 'padui', v: P._v, ui: P._ui, title: CONFIG.title }); // the phone's page is ready: send its screen (again)
+      if (m.e === 'hello') { if (P._ui) net.sendTo(from, { t: 'padui', v: P._v, ui: P._ui, title: CONFIG.title }); if (held) net.sendTo(from, { t: 'padfb', hold: held }); } // the phone's page is ready: send its screen (again), and that the big screen is not showing
       else if (m.e === 'pick') emit('pick', from, m.id, m.v);
       else if (m.e === 'form') emit('form', from, m.values || {}, !!m.done);
       return;

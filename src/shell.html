@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+// A phone or a small tablet as the big screen (its picture goes on to the TV): the page is laid out 1280 wide and the
+// browser shrinks it onto the screen, so the menus keep the proportions they have on a TV. Laid out at the phone's own
+// width, the words stop shrinking at a size meant for reading up close and crowd each other off the screen.
+try { if (Math.max(screen.width, screen.height) < 1280 && matchMedia('(pointer: coarse)').matches) document.querySelector('meta[name=viewport]').content = 'width=1280,user-scalable=no,viewport-fit=cover'; } catch (e) { }
+</script>
 <meta name="theme-color" content="#0E1512">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,6 +22,7 @@
 <div id="ae-hud"></div>
 <div id="ae-ui"></div>
 <div id="ae-tags"></div>
+<div id="ae-turn"><div><b>TURN ME SIDEWAYS</b>This page is the big screen. To play from this phone, scan the code on the TV instead.</div></div>
 <script>/*GAME*/</script>
 </body>
 </html>

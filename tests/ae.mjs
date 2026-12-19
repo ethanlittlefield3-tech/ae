@@ -2011,6 +2011,43 @@ try {
     const r2 = await waitFor(tv2, () => !!window.__r2, null, 4000) ? await tv2.evaluate(() => window.__r2) : null;
     ok('Run 2 starts over: back to jogging pace, and its first fence 24 m down the street (the speed used to carry over, and no fence came for a long while)', !!r2 && r2.speed < 6.3 && Math.abs(r2.first - 24) < 0.5 && !r2.dog, JSON.stringify(r2));
     await tv2.context().close(); }
+
+  // ----- the TV page in a window that is not 16:9: a browser window that is not full screen (its picture shared in a
+  // call), a phone on its side sending its picture on to the TV. The menus are sized by the window's width, so in a
+  // wide, short window the key hints fell off the bottom, the wall of games covered the crew and the story card ran
+  // past its own bottom line. -----
+  { const sticks = () => { // in the page: what sticks out of the window, or runs into its neighbour
+      const H = innerHeight, W = innerWidth, tol = H * 0.015, bad = [], st = (document.body.className.match(/st-(\w+)/) || [])[1];
+      const vis = el => { if (!el) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 1 && r.height > 1 && cs.display !== 'none' && cs.visibility !== 'hidden'; };
+      const R = el => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+      const hit = (a, b, t) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > t && Math.min(a.b, b.b) - Math.max(a.t, b.t) > t;
+      const inside = (name, el) => { if (!vis(el)) return; const r = R(el); if (r.b > H + 1 || r.t < -1 || r.r > W + 1 || r.l < -1) bad.push(`${st}: ${name} sticks out of the window (${Math.round(r.l)},${Math.round(r.t)} to ${Math.round(r.r)},${Math.round(r.b)} in ${W}x${H})`); };
+      if (st === 'lobby') {
+        const kids = [...document.querySelectorAll('#ae-lobby .left > *')].filter(vis), who = document.getElementById('ae-who');
+        kids.forEach((k, i) => { const n = k.className || k.id; inside(n, k); if (i && R(k).t < R(kids[i - 1]).b - tol) bad.push(`lobby: ${n} overlaps ${kids[i - 1].className || kids[i - 1].id}`); if (vis(who) && hit(R(k), R(who), 2)) bad.push(`lobby: ${n} runs into the line at the bottom`); });
+        if (kids.length < 5) bad.push('lobby: only ' + kids.length + ' parts of the left column found');
+      } else if (st === 'menu') {
+        const cards = [...document.querySelectorAll('#ae-cards .ae-card')].filter(vis), tops = [...document.querySelectorAll('#ae-tags .ae-chip')].filter(vis).map(c => R(c).t).sort((a, b) => a - b);
+        if (cards.length < 40 || tops.length < 7) bad.push(`menu: ${cards.length} tiles and ${tops.length} name tags found`);
+        else { const wall = Math.max(...cards.map(c => R(c).b)), mid = tops[tops.length >> 1]; if (wall > mid + tol) bad.push(`menu: the wall of games ends at ${Math.round(wall)}, ${Math.round(wall - mid)} px below the crew's name tags`); }
+        inside('the title', document.querySelector('#ae-menu .head'));
+      } else if (st === 'story') {
+        const bar = document.querySelector('#ae-story .bar'), top = vis(bar) ? R(bar).t : H;
+        for (const [n, el] of [['the story', document.querySelector('#ae-story .card > div')], ['HOW IT WORKS', document.querySelector('#ae-story .how')]]) { inside(n, el); if (!vis(el)) bad.push('story: no ' + n); else if (R(el).b > top + tol) bad.push(`story: ${n} runs ${Math.round(R(el).b - top)} px past the bottom line`); }
+      } else bad.push('neither line-up, menu nor story card: ' + st);
+      return bad;
+    };
+    for (const [what, file, opts] of [['a wide, short window', 'wide', { viewport: { width: 1720, height: 720 } }], ['a phone on its side, as the big screen', 'phone', devices['iPhone 13 landscape']]]) {
+      const p = await open('tv-' + file, `http://127.0.0.1:${PORT}/?nosplash=1&nofs=1&net=local&test=1&mute=1`, opts);
+      await waitFor(p, () => window.AE && AE.state === 'lobby'); await p.keyboard.press('KeyK'); for (let i = 0; i < 6; i++) await p.keyboard.press('KeyB'); // the keyboard seat first: it is the captain, so no bot picks a game by itself
+      await waitFor(p, () => AE.seats.list.length === 7 && document.querySelectorAll('#ae-q svg').length === 1); await p.waitForTimeout(1200);
+      const bad = await p.evaluate(sticks); await p.screenshot({ path: `tests/out/tv-${file}-lineup.png` });
+      await p.evaluate(() => AE.menu()); await waitFor(p, () => AE.state === 'menu' && document.querySelectorAll('#ae-tags .ae-chip').length === 7); await p.waitForTimeout(1600);
+      bad.push(...await p.evaluate(sticks)); await p.screenshot({ path: `tests/out/tv-${file}-menu.png` });
+      await p.evaluate(() => AE.story('narc')); await waitFor(p, () => AE.state === 'story'); await p.waitForTimeout(900);
+      bad.push(...await p.evaluate(sticks)); await p.screenshot({ path: `tests/out/tv-${file}-story.png` });
+      ok(`The line-up, the wall of games and the longest story card fit ${what}`, bad.length === 0, bad.join(' | ') || await p.evaluate(() => `laid out ${innerWidth} x ${innerHeight}`));
+      await p.context().close(); } }
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }

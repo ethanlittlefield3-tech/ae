@@ -35,7 +35,7 @@ async function joinNow() {
   $('pjerr').textContent = 'Joining…'; $('pjgo').disabled = true;
   const n = new Net(); net = n; n.on('hostmsg', got); n.on('close', (why, kind) => { if (net === n) lost(why, kind); });
   try {
-    await net.joinRoom(code, me); $('pjerr').textContent = ''; document.body.classList.add('playing'); document.body.classList.remove('lost'); stayOut = false;
+    await net.joinRoom(code, me); $('pjerr').textContent = ''; document.body.classList.add('playing'); document.body.classList.remove('lost'); stayOut = false; hold('');
     S.v = -1; // the host counts this phone's screens from 1 again: whatever it sends first is new, even with a number seen before
     $('pname').textContent = me.name; net.send({ t: 'padev', e: 'hello' });
   } catch (e) { $('pjerr').textContent = String(e); net = null; try { n.leave(); } catch { } }
@@ -88,6 +88,7 @@ setInterval(() => { const live = S.ui && (S.ui.kind === 'stick' || S.ui.kind ===
 function got(m) {
   if (m.t === 'padui') { if (m.v === S.v && S.ui) return; S.v = m.v; const was = S.ui; S.ui = m.ui || { kind: 'wait' }; if (!patch(was, S.ui)) draw(); }
   else if (m.t === 'padfb') {
+    if (m.hold != null) hold(m.hold);
     if (m.msg != null) $('pmsg').textContent = m.msg;
     if (m.name != null) { $('pname').textContent = m.name; }
     if (m.hp != null) { $('php').style.display = 'block'; $('php').firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, m.hp))})`; } else if (m.hp === null) $('php').style.display = 'none';
@@ -95,6 +96,10 @@ function got(m) {
     if (m.vib && navigator.vibrate) navigator.vibrate(m.vib); // Android buzzes; iPhone browsers have no vibration
   }
 }
+
+// the big screen is not showing (its window is hidden or covered) and the game waits: say so over the buttons, so nobody
+// thinks their phone has died. Touches still go through: a thumb already on the stick stays where it is.
+function hold(text) { $('pholdwhy').textContent = text || ''; document.body.classList.toggle('held', !!text); }
 
 // ----- the screens -----
 // same stick screen with new words (GRAB -> LET GO, a new hint): change the words in place, so a thumb on the stick keeps moving

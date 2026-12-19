@@ -16,9 +16,25 @@ const couch = createCouch({ net });
 const stats = statsMeter(renderer, quality);
 setVolume(QS.get('mute') ? 0 : 0.8);
 if (!TEST) for (const [n, f] of [['click', 'click_002'], ['back', 'back_001'], ['ding', 'confirmation_002'], ['buzz', 'error_004']]) libSound(n, `kenney-interface/${f}.ogg`).catch(() => { });
+// A phone or tablet as the big screen (its picture sent on to the TV): with the ring switch on silent, which is how most
+// phones live, Safari plays no web audio at all. Calling this a sound track lets it be heard (iOS 17 and later; no other
+// browser has the setting). Only the big screen: the phones in people's hands make no sound.
+try { if (navigator.audioSession && matchMedia('(pointer: coarse)').matches) navigator.audioSession.type = 'playback'; } catch (e) { }
 let muted = !!QS.get('mute'); addEventListener('keydown', e => { if (e.code === 'KeyM' && e.target.tagName !== 'INPUT') { muted = !muted; setVolume(muted ? 0 : 0.8); } });
 
-const fit = () => { const w = innerWidth, h = innerHeight; quality.fit(); renderer.setSize(w, h, false); game && game.resize(w, h); };
+// The mouse pointer leaves the picture when the mouse rests: it sat in the middle of the game all night, on the TV and in
+// every screen share.
+// (a browser also sends a made-up move when the page changes under a pointer at rest: only a move to a new place counts)
+{ let rest = 0, mx = -1, my = -1; const stir = () => { document.body.classList.remove('nomouse'); clearTimeout(rest); rest = setTimeout(() => document.body.classList.add('nomouse'), 3000); }; addEventListener('mousemove', e => { if (e.screenX === mx && e.screenY === my) return; mx = e.screenX; my = e.screenY; stir(); }, { passive: true }); stir(); }
+
+// The menus are drawn for a 16:9 screen, with sizes that follow the width. A window that is wider than that for its
+// height (a browser window that is not full screen, a phone on its side, an ultrawide monitor) gets them at the size a
+// 16:9 screen of its height would: see body.wide in ae.css. Games draw their own HUDs and are left alone.
+const fit = () => {
+  const w = innerWidth, h = innerHeight, k = Math.min(1, (h * 16 / 9) / w);
+  document.documentElement.style.setProperty('--fit', k.toFixed(4)); document.body.classList.toggle('wide', k < 0.995);
+  quality.fit(); renderer.setSize(w, h, false); game && game.resize(w, h);
+};
 addEventListener('resize', fit);
 
 // Keep the TV awake. Nobody touches its keyboard all night, and a laptop that dims and then sleeps takes every phone
@@ -46,9 +62,9 @@ awake(); document.addEventListener('visibilitychange', awake); for (const ev of 
   window.AE = game; window.KIT = { net, couch, quality, renderer, CONFIG, get awake() { return !!lock; } }; // for the console and the headless tests
   // One frame draws once, but the world may take several steps to catch up after a slow frame (a TV browser hiccup
   // must not turn into slow motion). A step is never longer than 1/30 s, and never more than 5 a frame.
-  const STEP = 1 / 30; let last = performance.now();
+  const STEP = 1 / 30; let last = performance.now(), drawn = 0, drawnAt = last;
   const frame = now => {
-    requestAnimationFrame(frame);
+    requestAnimationFrame(frame); drawn++; drawnAt = performance.now();
     let dt = Math.min(0.17, (now - last) / 1000); last = now; const real = dt;
     quality.tick(real, game.state === 'game'); // before the frame is drawn: a change of picture size clears the canvas
     couch.update(dt);
@@ -57,6 +73,20 @@ awake(); document.addEventListener('visibilitychange', awake); for (const ev of 
     stats(real);
   };
   requestAnimationFrame(frame);
-  // a hidden tab gets no animation frames: keep the night going at 10 steps a second
-  setInterval(() => { if (document.hidden) { couch.update(0.1); for (let i = 0; i < 3; i++) { game.frame(1 / 30, false); couch.clearEdges(); } last = performance.now(); } }, 100);
+  // A hidden tab gets no animation frames, and a window that is covered or minimised may get none either without being
+  // called hidden. The night goes on by the clock then (phones still join, pick and hand out sips), but a game that is
+  // running waits for the picture: see setDark in game.js. "No picture" is a hidden page, or three seconds without a
+  // frame while this clock ticked at least twice in between (a busy TV does not tick either, so a hitch is not mistaken
+  // for it). A browser slows a hidden page's clock down to one tick a second: the steps are made up from the time that
+  // really passed (the menus and the drinks card used to run at a tenth of their speed behind another tab).
+  let seen = 0, idle = 0;
+  const blind = () => document.hidden || (idle >= 2 && performance.now() - drawnAt > 3000);
+  setInterval(() => {
+    idle = drawn === seen ? idle + 1 : 0; seen = drawn;
+    game.setDark(blind());
+    if (!blind() || !idle) return; // (while frames are still drawn, the picture's own loop above steps the night)
+    const now = performance.now(), dt = Math.min(2.5, Math.max(0, (now - last) / 1000)); last = now; couch.update(dt); // (2.5 s: the first slowed tick after the last frame can be two seconds late; a TV that slept an hour does not replay the hour)
+    for (let n = Math.max(1, Math.round(dt / STEP)); n-- > 0;) { game.frame(STEP, false); couch.clearEdges(); }
+  }, 100);
+  document.addEventListener('visibilitychange', () => { idle = 0; game.setDark(blind()); }); // the phones hear at once, not at the slowed clock's next tick
 })();

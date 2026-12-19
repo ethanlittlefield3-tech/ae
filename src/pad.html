@@ -74,6 +74,10 @@ body.playing #pj{display:none} body.playing #pp{display:block}
 }
 #plost{position:absolute;inset:0;display:none;place-items:center;background:rgba(14,21,18,.92);z-index:5;text-align:center;padding:20px}
 body.lost #plost{display:grid}
+#phold{position:absolute;left:0;right:0;top:46px;bottom:0;display:none;place-items:center;padding:14px;background:rgba(14,21,18,.78);z-index:20;pointer-events:none;text-align:center}
+#phold>div{max-width:min(440px,92%);padding:14px 18px;border-radius:16px;border:3px solid var(--c,#ff6a2b);background:#0E1512;color:#EDF3EA;font:600 15px/1.35 var(--font,sans-serif)}
+#phold b{display:block;font:800 26px/1 var(--font,sans-serif);letter-spacing:.14em;color:var(--c,#ff6a2b);margin-bottom:8px}
+body.held.playing:not(.lost) #phold{display:grid}
 </style>
 </head>
 <body>
@@ -81,6 +85,7 @@ body.lost #plost{display:grid}
 <div id="pp">
   <div id="pbar"><i></i><span id="pname"></span><span id="pmsg"></span><span id="php"><b></b></span></div>
   <div id="scr"></div>
+  <div id="phold"><div><b>PAUSED</b><span id="pholdwhy"></span></div></div>
 </div>
 <div id="plost"><div class="nk-panel"><h2>Disconnected</h2><p class="nk-hint" id="plostwhy"></p><div class="nk-row"><button class="nk-main" id="prejoin">Join again</button></div></div></div>
 <script>/*GAME*/</script>

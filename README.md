@@ -11,7 +11,7 @@ Made from the [nunchuck-kit](https://github.com/ethanlittlefield3-tech/nunchuck-
 3. The picker (the thirstiest player, the captain at first) chooses a game on their phone. A story card plays, then the game.
 4. The drinks card: who drinks, and winners hand out their sips from their phones. Then back to the menu.
 
-TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; digits pick, 1 to 7, R and Enter in the builder), **B** add a bot, **N** remove a bot, **Q** twice stops the game that is running (no drinks card), **G** steps the graphics through Auto, Low, Medium, High, **F3** shows frames a second and the picture's size.
+TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; digits pick, 1 to 7, R and Enter in the builder), **B** add a bot, **N** remove a bot, **L** copies the join link, **Q** twice stops the game that is running (no drinks card), **G** steps the graphics through Auto, Low, Medium, High, **F3** shows frames a second and the picture's size.
 
 ## When the connection misbehaves
 
@@ -29,6 +29,19 @@ What the TV and the phones do by themselves (`tests/net.mjs` plays each of these
 | A game will not end | **Q** twice on the TV. |
 
 Any phone in the line-up has **INVITE**: its own share sheet (a text, a group chat) with the join link, or a copied link where the browser has no sheet.
+
+## Sharing the TV's picture
+
+AE runs on any screen with a browser, and the picture can go on from there: AirPlay or a cast to the living room TV, a screen share in a FaceTime or Discord call. What AE does about it:
+
+| What happens | What AE does |
+| --- | --- |
+| Friends watch over a screen share and cannot scan the code (it is on the phone in their hand, or too small in their window) | **L** on the TV copies the join link, to paste in the chat of the call. A click on the code card does the same; on a tablet or phone it opens the share sheet. **INVITE** on any phone that is in passes it on too. |
+| The AE window gets minimised or covered (the call's own window on top of it, another tab) | Browsers stop drawing a window nobody can see, so a screen share shows a frozen picture. A game that is running waits (it used to play on blind), every phone says PAUSED and why, and the TV says so when it is back. Menus and the drinks card carry on: they are worked from the phones. Keep the AE window in front, on its own screen or beside the call. |
+| The window is not 16:9 (a shared window, a tablet, a phone on its side) | The line-up, the menu, the story card and the drinks card fit the window they get: a window wider than 16:9 for its height shows them at the size a 16:9 screen of that height would. A phone or a small tablet lays the page out 1280 wide and shrinks it onto its screen, so it looks as it does on a TV. Games draw their own HUDs for the window as it is. |
+| A phone or tablet is the big screen (AirPlay from an iPhone or iPad) | Add the page to the Home Screen first: it opens without the browser's bars. Held upright it asks to be turned. Sound plays with the ring switch on silent too (iOS 17 and later), and the screen stays awake. |
+
+A share adds its own delay between a thumb and the picture (a tenth of a second and up, more to another house), and most send 30 pictures a second at 720p or 1080p. Nothing in the page can take that out: a wire to the TV, or the TV's own browser, is the quickest picture.
 
 ## Games (batch 1)
 

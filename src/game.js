@@ -109,10 +109,10 @@ export function createGame({ renderer, net, couch, quality }) {
   <section id="ae-lobby"><div class="left">
       <div class="ae-name"><span class="ae-logo">AE</span><span class="pk">THE PARTY<b>PACK</b></span></div>
       <div class="ae-tag">One TV · <b>up to 7 phones</b> · bad decisions</div>
-      <div class="ae-qr"><div class="q" id="ae-q"></div><div><h3>SCAN TO PLAY</h3><div class="code" id="ae-code">·····</div><small id="ae-link"></small></div></div>
+      <div class="ae-qr" id="ae-join" title="Copy the join link"><div class="q" id="ae-q"></div><div><h3>SCAN TO PLAY</h3><div class="code" id="ae-code">·····</div><small id="ae-link"></small></div></div>
       <div class="err" id="ae-err"></div><div class="ae-quiet" id="ae-quiet">Press any key on this screen to turn the sound on</div>
       <div class="ae-steps"><span><b>1</b>Scan the code</span><span><b>2</b>Build your body</span><span><b>3</b>Hit READY</span><span><b>4</b>Mess around</span></div>
-      <div class="ae-keys">On this screen: <b>F</b> full screen · <b>M</b> mute · <b>K</b> play from this keyboard · <b>B</b> add a bot · <b>Q Q</b> stop a game · <b>G</b> graphics: <span id="ae-gfx"></span></div>
+      <div class="ae-keys">On this screen: <b>F</b> full screen · <b>M</b> mute · <b>K</b> play from this keyboard · <b>B</b> add a bot · <b>L</b> copy the join link · <b>Q Q</b> stop a game · <b>G</b> graphics: <span id="ae-gfx"></span></div>
     </div><div class="ae-sticker">NO APP<br>NO SIGN-UP<br>NO SHAME</div><div class="who" id="ae-who"></div></section>
   <section id="ae-menu"><div class="head"><h1 class="ae-h1">Pick your <em>poison</em></h1><div class="ae-sub" id="ae-picker"></div></div>
     <div class="ae-cards" id="ae-cards"></div>
@@ -388,8 +388,19 @@ export function createGame({ renderer, net, couch, quality }) {
     else if (state === 'lobby' && e.code === 'KeyB') seats.addBot();
     else if (state === 'lobby' && e.code === 'KeyN') { const b = [...seats.list].reverse().find(s => s.bot); if (b) seats.remove(b); }
     else if (e.code === 'KeyG') { const order = ['auto', 'low', 'med', 'high'], pick = order[(order.indexOf(quality.pick) + 1) % order.length]; quality.set(pick); gfx(); toast(`Graphics: <b>${GFX[pick]}</b>`); }
+    else if (e.code === 'KeyL') passLink(false);
     else if (state === 'game' && e.code === 'KeyQ') { const now = performance.now(); if (now - quitAt < 3000) { quitAt = 0; stopGame(); } else { quitAt = now; toast('Press <b>Q</b> again to stop this game'); } }
   });
+  // The join link, for friends who cannot scan the code off this screen: they watch it over a screen share, or the code
+  // is too small in their window. L copies it for the chat of the call; a tap on the card opens the share sheet on a
+  // tablet or a phone (a Mac or a PC copies it too).
+  async function passLink(tap) {
+    if (!net.code || !net.online || !shownCode) { toast('The room is not open yet'); return; }
+    const url = net.padLink(), show = () => toast(`Join link: <b>${esc(url.replace(/^https?:\/\//, ''))}</b>`);
+    if (tap && navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'AE', text: `Join us on AE: room ${net.code}`, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } // (AbortError: the sheet was closed)
+    try { await navigator.clipboard.writeText(url); toast('Join link <b>copied</b> · paste it in the chat'); } catch (e) { show(); } // no clipboard here (an old browser, a page that is not secure): show it, to type or select
+  }
+  $('ae-join').addEventListener('click', () => passLink(true));
   net.on('broker', () => { if (state !== 'boot') roomNews(); });
 
   // ----- the night outlives a reload of the TV's page: who is in, their bodies and their sips are kept for this tab,
@@ -410,9 +421,21 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   loadNight();
 
+  // The picture can stop while the phones go on: this window is minimised or covered (the call or the chat on top of
+  // it), its tab is in the background, the lid is half shut. Nobody can see the game then, also not over a screen share,
+  // so a game that is running waits, and every phone says why. (It used to play on blind.) Menus and the drinks card
+  // are worked from the phones and carry on. main.js says when: setDark().
+  let dark = false, darkAt = 0;
+  const HELD = 'The big screen is not showing, so the game waits. Bring the AE window back to the front.';
+  function setDark(on) { // called over and over while it lasts: the night can move on in the dark (a game picked from a phone starts, and waits)
+    on = !!on;
+    if (on !== dark) { dark = on; if (on) darkAt = performance.now(); else if (state === 'game' && performance.now() - darkAt > 1500) toast('Paused while this window was hidden'); }
+    couch.hold(dark && state === 'game' && game ? HELD : '');
+  }
   function frame(dt, draw = true) {
     t += dt; seats.update(dt); saveNight(performance.now());
     if (state === 'game' && game) {
+      if (dark) return;
       game.update(dt);
       if (draw) { declutter(dt); renderer.render(game.scene, game.camera); }
       if (game.done) endGame();
@@ -443,9 +466,10 @@ export function createGame({ renderer, net, couch, quality }) {
     setTimeout(next, 6000);
   }
   const G = {
-    start, frame, resize, onQuality, running: true, seats, GAMES,
+    start, frame, resize, onQuality, setDark, get dark() { return dark; }, passLink, running: true, seats, GAMES,
     get state() { return state; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; }, get gaunt() { return gaunt; }, get build() { return build; }, gauntlet: ids => startGauntlet(ids || shuffle(GAMES.map(g => g.id))),
     go(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; startGame(d); }); }, menu: goMenu, lobby: goLobby,
+    story(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; goStory(d); }); }, // (for the tests: a game's story card)
   };
   return G;
 }

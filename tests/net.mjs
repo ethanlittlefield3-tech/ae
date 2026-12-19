@@ -85,8 +85,19 @@ try {
   await tvL.context().close();
 
   // ================= a night: one TV, seven phones =================
-  const fakeLock = () => { window.__locks = 0; const wl = { request: async () => { window.__locks++; return { addEventListener() { }, release: async () => { } }; } }; Object.defineProperty(Navigator.prototype, 'wakeLock', { get: () => wl, configurable: true }); };
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&hold=9000`, {}, null, fakeLock);
+  // A window nobody can see, played out by the browser's own rules (a headless page is never hidden): no animation frames,
+  // the page's clocks slowed to one tick a second, and the page told it is hidden. __sight(frames, clock, hidden) sets each.
+  const tvInit = () => {
+    window.__locks = 0; const wl = { request: async () => { window.__locks++; return { addEventListener() { }, release: async () => { } }; } }; Object.defineProperty(Navigator.prototype, 'wakeLock', { get: () => wl, configurable: true });
+    const raf = window.requestAnimationFrame.bind(window), si = window.setInterval.bind(window); let parked = [], noraf = false, slow = false;
+    window.requestAnimationFrame = cb => { if (noraf) { parked.push(cb); return 0; } return raf(cb); };
+    window.setInterval = (fn, ms, ...a) => { let at = 0; return si((...b) => { if (slow && ms < 1000) { const now = performance.now(); if (now - at < 1000) return; at = now; } fn(...b); }, ms, ...a); };
+    window.__sight = (frames, clock, hidden) => {
+      noraf = !frames; slow = !clock; if (frames) { const p = parked; parked = []; p.forEach(cb => raf(cb)); }
+      Object.defineProperty(document, 'hidden', { get: () => !!hidden, configurable: true }); Object.defineProperty(document, 'visibilityState', { get: () => hidden ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange'));
+    };
+  };
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&hold=9000`, {}, null, tvInit);
   ok('The TV opens a room', await waitFor(tv, () => window.AE && AE.state === 'lobby' && KIT.net.brokerUp && !!document.querySelector('#ae-q svg path')));
   const CODE = await tv$(() => KIT.net.code);
   ok('The TV asks the browser to keep its screen awake', await waitFor(tv, () => window.__locks >= 1 && KIT.awake === true, null, 5000));
@@ -202,13 +213,42 @@ try {
   await tv.keyboard.press('KeyG');
   ok('G on the TV steps through the graphics settings', await waitFor(tv, () => /Graphics: <b>(AUTO|LOW|MEDIUM|HIGH)<\/b>/.test(document.getElementById('ae-toast').innerHTML), null, 3000), await tv$(() => KIT.quality.pick));
 
-  // ----- the drinks card and a phone that is asleep -----
+  // ----- the join link, for friends who cannot scan the code off the screen (they watch it over a screen share) -----
+  await tv.context().grantPermissions(['clipboard-read', 'clipboard-write']); await tv.keyboard.press('KeyL');
+  ok('L on the TV copies the join link, to paste in the chat', await waitFor(tv, () => /Join link <b>copied<\/b>/.test(document.getElementById('ae-toast').innerHTML), null, 4000) && await tv$(async () => (await navigator.clipboard.readText()) === KIT.net.padLink()), await tv$(() => document.getElementById('ae-toast').innerHTML));
+
+  // ----- the TV's window is hidden or covered in the middle of a game (the call on top of it, another tab): the game waits -----
+  const sight = (frames, clock, hidden) => tv$(([f, c, h]) => window.__sight(f, c, h), [frames, clock, hidden]);
   await tv$(() => AE.go('bluelights'));
+  await waitFor(tv, () => AE.state === 'game' && AE.game && AE.game.def.id === 'bluelights' && AE.game.phase === 'run', null, 20000);
+  { const six = phones.slice(0, 6), held = on => Promise.all(six.map(p => waitFor(p, on => document.body.classList.contains('held') === on && (getComputedStyle(document.getElementById('phold')).display !== 'none') === on, on, 8000))).then(a => a.every(Boolean));
+    await sight(false, false, true);
+    ok('The TV\'s window hidden in the middle of a game: every phone says PAUSED over its buttons, and why', await held(true) && await waitFor(phones[0], () => /big screen is not showing/.test(document.getElementById('pholdwhy').textContent), null, 2000));
+    await phones[0].screenshot({ path: 'tests/out/phone-paused.png' }); await phones[3].screenshot({ path: 'tests/out/phone-paused-upright.png' });
+    const x1 = await tv$(() => AE.game.camX); await sleep(2500); const x2 = await tv$(() => AE.game.camX);
+    ok('...and the game waits for the picture (it used to play on blind)', x2 === x1 && await tv$(() => AE.state === 'game' && AE.game.phase === 'run'), `${x1} -> ${x2}`);
+    await phones[1].reload();
+    ok('...a phone that joins again meanwhile is told too', await playing(phones[1]) && await waitFor(phones[1], () => document.body.classList.contains('held'), null, 6000));
+    await sight(true, true, false);
+    ok('The window is back: the game goes on, and the TV says it was paused', await waitFor(tv, x => AE.game && AE.game.camX > x + 0.5, x2, 6000) && /Paused while this window was hidden/.test(await tv$(() => document.getElementById('ae-toast').innerHTML)), await tv$(() => document.getElementById('ae-toast').innerHTML));
+    ok('...and the phones get their buttons back', await held(false));
+    // covered or minimised without the page being called hidden: no frames, the clock ticking as ever
+    await sight(false, true, false); const x3 = await tv$(() => AE.game.camX);
+    ok('A window that stops drawing without being called hidden: three seconds with no picture pause the game too', await held(true) && await tv$(() => AE.dark));
+    await sleep(1200); const x4 = await tv$(() => AE.game.camX), x5 = (await sleep(1200), await tv$(() => AE.game.camX));
+    ok('...the game waits there', x5 === x4, `${x3} -> ${x4} -> ${x5}`);
+    await sight(true, true, false);
+    ok('...and goes on when the picture is back', await waitFor(tv, x => AE.game && AE.game.camX > x + 0.5 && !AE.dark, x5, 6000) && await held(false)); }
+
+  // ----- the drinks card and a phone that is asleep -----
   await waitFor(tv, () => AE.state === 'game' && AE.game && AE.game.def.id === 'bluelights', null, 20000);
   { const c4 = phones[4].context(); await phones[4].close(); await c4.close(); // EDIE's phone is gone, and she is owed two sips to hand out
     await waitFor(tv, () => AE.seats.list[4].on === false, null, 9000);
     await tv$(() => { const G = AE.game, L = AE.seats.list; G.results = [{ id: L[4].uid, take: 0, give: 2, win: true, note: 'asleep' }, { id: L[0].uid, take: 1, give: 1, note: 'awake' }]; G.headline = 'A test card'; G.done = true; });
     ok('A drinks card opens with sips to hand out', await waitFor(tv, () => AE.state === 'drinks' && AE.card && AE.card.phase === 'give', null, 8000) && await waitFor(phones[0], () => /Hand out 1 sip/.test(document.getElementById('scr').textContent), null, 6000));
+    // (behind a hidden window the card's clock ran at a tenth of its speed: the page's clock ticks once a second there)
+    await tv$(() => { AE.card.t = 9; }); await sight(false, false, true); const took = await timed(tv, () => AE.card.t <= 6, null, 15000); await sight(true, true, false);
+    ok('The drinks card keeps time while the TV\'s window is hidden: 3 seconds off its clock take about 3 seconds, not 30', took >= 2000 && took < 6500, took + ' ms'); await tv$(() => { AE.card.t = 9; });
     await phones[0].locator('.opts button[data-id^="to:"]').first().click();
     const moved = await timed(tv, () => AE.card && AE.card.phase === 'tally', null, 5000);
     ok('The card does not sit out its clock for a phone that is asleep: once everyone awake has handed out, it moves on', moved >= 0 && moved < 3000 * SLOW, moved + ' ms');
