@@ -1981,15 +1981,20 @@ try {
   { const b = phones[2].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 140, pointerType: 'touch', bubbles: true });
     ok('Holding PUTT winds up the shot (the arrow grows)', await waitFor(tv, () => AE.game.Cs[2].charge >= 0 && AE.game.Cs[2].pow > 0.08, null, 6000));
     await tv.screenshot({ path: 'tests/out/tv-minigolf.png' });
-    // (the arrow swings up and down while PUTT is held. Let go at the very bottom of a swing and the game drops the putt,
-    // as it drops a bare tap: one release in forty lands there. Then the test winds up again and lets go on the way up.)
-    let putted = false;
+    // (the arrow swings up and down while PUTT is held, once every 2.4 s. Let go at the very bottom of a swing and the
+    // game drops the putt, as it drops a bare tap. On GitHub's machines a frame is slow enough to count as 0.17 s each
+    // time, which puts the end of a hold's 14th frame at the bottom (2.38 s), and the screenshot above takes about that
+    // long there: letting go straight after it was dropped in two runs of six. The test lets go on the way up, and winds
+    // up again if the putt was dropped all the same.)
+    const rising = () => waitFor(tv, () => { const c = AE.game.Cs[2], u = c.charge >= 0 ? (c.charge / 1.2) % 2 : -1; return u > 0.25 && u < 0.7; }, null, 8000);
+    let putted = false, tries = 0;
     for (let k = 0; k < 3 && !putted; k++) {
-      if (k) { await b.dispatchEvent('pointerdown', { pointerId: 140, pointerType: 'touch', bubbles: true }); await waitFor(tv, () => AE.game.Cs[2].charge >= 0 && AE.game.Cs[2].pow > 0.3, null, 6000); }
+      if (k) await b.dispatchEvent('pointerdown', { pointerId: 140, pointerType: 'touch', bubbles: true });
+      tries++; await rising();
       await phones[2].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 140, pointerType: 'touch', bubbles: true })));
       putted = await waitFor(tv, () => AE.game.S.balls[2].strokes >= 1, null, k < 2 ? 2500 : 6000);
     }
-    ok('...and letting go hits it', putted, await tv$(() => AE.game.S.balls[2].strokes)); }
+    ok('...and letting go hits it', putted, (await tv$(() => AE.game.S.balls[2].strokes)) + ' stroke, try ' + tries); }
   await tv$(() => { const G = AE.game; G.place(3, -2.2, 1.25); G.place(4, -2.2, 0.25); G.shoot(4, Math.PI / 2, 0.5); });
   ok('Knock a friend into the pond: it costs them a stroke and you get the blame', await waitFor(tv, () => AE.game.Cs[4].knocks >= 1 && AE.game.Cs[3].dunks >= 1, null, 6000), await tv$(() => [AE.game.Cs[4].knocks, AE.game.Cs[3].dunks]));
   await tv$(() => { const G = AE.game, c = G.S.H.cup; G.place(5, c.x - 1.5, c.z); G.shoot(5, 0, 0.32); });
