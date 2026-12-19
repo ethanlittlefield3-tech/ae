@@ -64,13 +64,14 @@ export function createCouch({ net, lookSpeed = 2.6 } = {}) {
     // a press or release counts once: call this after the first world step of a frame that is run in several steps
     clearEdges() { for (const P of pads.values()) { P._press = 0; P._rel = 0; } },
     update(dt) {
-      const now = performance.now(), heard = Math.min(EAR, now - (at || now)); at = now;
+      const now = performance.now(), was = at || now; at = now;
       for (const P of pads.values()) {
         // A phone that went quiet lets go of everything: its last stick kept steering for 15 s, until the host gave up on it.
-        // Quiet is counted only while this page was listening. When the page itself is held up for a second (a game being
-        // built, a slow frame, a hidden window's slow clock) the phones' words are queued up behind it, not missing:
-        // counted as silence, a button a thumb was holding let go and pressed again by itself.
-        if (P.seen && (P.quiet += heard) > STALE && (P._b || P.move.x || P.move.y || P.aim.x || P.aim.y)) { P.move.x = P.move.y = P.aim.x = P.aim.y = 0; P._b = 0; }
+        // Quiet is counted only while this page was listening: the time since the last look or the phone's last word,
+        // and never more than EAR for one look. When the page itself is held up for a second (a game being built, a slow
+        // frame, a hidden window's slow clock) the phones' words are queued up behind it, not missing: counted as
+        // silence, a button a thumb was holding let go and pressed again by itself.
+        if (P.seen && (P.quiet += Math.min(EAR, now - Math.max(was, P.seen))) > STALE && (P._b || P.move.x || P.move.y || P.aim.x || P.aim.y)) { P.move.x = P.move.y = P.aim.x = P.aim.y = 0; P._b = 0; }
         P._press = ((P._b | P._taps) & ~P._prev) | P._taps; P._rel = P._prev & ~P._b; P._prev = P._b; P._taps = 0;
         P.look.x = P.aim.x * lookSpeed * dt; P.look.y = -P.aim.y * lookSpeed * 0.7 * dt;
         if (P._dirty && now - P._sentAt > 200) { net.sendTo(P.id, { t: 'padfb', ...P._dirty }); P._dirty = null; P._sentAt = now; }
