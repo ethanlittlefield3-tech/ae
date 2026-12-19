@@ -28,14 +28,15 @@ import { CONFIG } from './config.js';
 
 const clamp = v => Math.max(-1, Math.min(1, +v || 0));
 const STALE = 1000; // ms. A phone repeats where its sticks are at least 4 times a second, so a whole second of nothing is no hiccup of the wifi: it is asleep or out of reach
+const EAR = 250;    // ms. The most one look at the pads counts towards that second: see update()
 
 export function createCouch({ net, lookSpeed = 2.6 } = {}) {
-  const pads = new Map(), handlers = {}; let held = '';
+  const pads = new Map(), handlers = {}; let held = '', at = 0;
   const emit = (ev, ...a) => { for (const f of handlers[ev] || []) f(...a); };
 
   function make(id) {
     const P = {
-      id, move: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, look: { x: 0, y: 0 }, seen: 0,
+      id, move: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, look: { x: 0, y: 0 }, seen: 0, quiet: 0,
       _b: 0, _prev: 0, _taps: 0, _press: 0, _rel: 0, _cnt: [], _status: '', _sentAt: 0, _ui: null, _v: 0,
       down: i => !!(P._b & (1 << i)), pressed: i => !!(P._press & (1 << i)), released: i => !!(P._rel & (1 << i)),
     };
@@ -63,10 +64,13 @@ export function createCouch({ net, lookSpeed = 2.6 } = {}) {
     // a press or release counts once: call this after the first world step of a frame that is run in several steps
     clearEdges() { for (const P of pads.values()) { P._press = 0; P._rel = 0; } },
     update(dt) {
-      const now = performance.now();
+      const now = performance.now(), heard = Math.min(EAR, now - (at || now)); at = now;
       for (const P of pads.values()) {
-        // a phone that went quiet lets go of everything: its last stick kept steering for 15 s, until the host gave up on it
-        if (P.seen && now - P.seen > STALE && (P._b || P.move.x || P.move.y || P.aim.x || P.aim.y)) { P.move.x = P.move.y = P.aim.x = P.aim.y = 0; P._b = 0; }
+        // A phone that went quiet lets go of everything: its last stick kept steering for 15 s, until the host gave up on it.
+        // Quiet is counted only while this page was listening. When the page itself is held up for a second (a game being
+        // built, a slow frame, a hidden window's slow clock) the phones' words are queued up behind it, not missing:
+        // counted as silence, a button a thumb was holding let go and pressed again by itself.
+        if (P.seen && (P.quiet += heard) > STALE && (P._b || P.move.x || P.move.y || P.aim.x || P.aim.y)) { P.move.x = P.move.y = P.aim.x = P.aim.y = 0; P._b = 0; }
         P._press = ((P._b | P._taps) & ~P._prev) | P._taps; P._rel = P._prev & ~P._b; P._prev = P._b; P._taps = 0;
         P.look.x = P.aim.x * lookSpeed * dt; P.look.y = -P.aim.y * lookSpeed * 0.7 * dt;
         if (P._dirty && now - P._sentAt > 200) { net.sendTo(P.id, { t: 'padfb', ...P._dirty }); P._dirty = null; P._sentAt = now; }
@@ -85,7 +89,7 @@ export function createCouch({ net, lookSpeed = 2.6 } = {}) {
       else if (m.e === 'form') emit('form', from, m.values || {}, !!m.done);
       return;
     }
-    P.move.x = clamp(m.x); P.move.y = clamp(m.y); P.aim.x = clamp(m.lx); P.aim.y = clamp(m.ly); P._b = m.b | 0; P.seen = performance.now();
+    P.move.x = clamp(m.x); P.move.y = clamp(m.y); P.aim.x = clamp(m.lx); P.aim.y = clamp(m.ly); P._b = m.b | 0; P.seen = performance.now(); P.quiet = 0;
     // each button also sends how many times it was pressed, so a tap shorter than one packet still counts
     if (Array.isArray(m.c)) m.c.forEach((n, i) => { const was = P._cnt[i]; if (was != null && n !== was) P._taps |= 1 << i; P._cnt[i] = n; });
   });

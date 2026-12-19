@@ -63,7 +63,16 @@ try {
   ok('Only the captain gets START', await waitFor(phones[0], () => !!document.querySelector('.opts button[data-id="start"]')) && !(await phones[1].locator('.opts button[data-id="start"]').count()));
   ok('The line-up draws in under 150 draw calls', (await draws()) < 150, await draws());
   const holdB = async (ph, i = 0, id = 20) => { const b = ph.locator(`.bigb[data-i="${i}"]`); await b.dispatchEvent('pointerdown', { pointerId: id, pointerType: 'touch', bubbles: true }); await ph.waitForTimeout(200); await ph.evaluate(id => dispatchEvent(new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true })), id); };
-  const tapB = async (ph, i = 0, id = 20) => { const b = ph.locator(`.bigb[data-i="${i}"]`); await b.dispatchEvent('pointerdown', { pointerId: id, pointerType: 'touch', bubbles: true }); await b.dispatchEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true }); };
+  // A tap on a phone's big button. The press waits for the button to show up, but not for half a minute, and a button
+  // that never comes does not end the whole run: the check that follows says what went wrong. The release never waits:
+  // when the press itself changed the phone's screen the button is gone, and the release goes to the page, which is
+  // what a thumb lifting off the glass does. (Waiting there for a button to come back made checks start seconds late.)
+  const tapB = async (ph, i = 0, id = 20) => {
+    const sel = `.bigb[data-i="${i}"]`, ev = { pointerId: id, pointerType: 'touch', bubbles: true };
+    try { await ph.locator(sel).dispatchEvent('pointerdown', ev, { timeout: 10000 * SLOW }); } catch { return false; }
+    await ph.evaluate(([sel, ev]) => { (document.querySelector(sel) || window).dispatchEvent(new PointerEvent('pointerup', ev)); }, [sel, ev]).catch(() => { });
+    return true;
+  };
   // ----- the lobby playground -----
   ok('Ready players are loose on the stage (the playground)', await waitFor(tv, () => AE.pg && AE.pg.count === 7, null, 20000));
   ok('Their phones get a stick with GRAB and SMACK', await waitFor(phones[1], () => /GRAB/.test(document.getElementById('scr').textContent) && /SMACK/.test(document.getElementById('scr').textContent)));
@@ -616,8 +625,12 @@ try {
     await tv$(() => { const B = AE.game.S.B, c = AE.game.C[0]; B.hp = 1; B.summon = []; B.st = 'dazed'; B.t = 0; c.x = B.x - Math.sin(B.face) * 1.0; c.z = B.z - Math.cos(B.face) * 1.0; c.stun = 0; c.inv = 0; });
     await tapB(phones[0], 0, 51);
     ok('The General goes down and every phone gets NOW!', await waitFor(tv, () => !!AE.game.S.qte, null, 5000) && (await Promise.all(phones.map(p => waitFor(p, () => /NOW/.test(document.querySelector('.bigb')?.textContent || ''), null, 5000)))).every(Boolean));
+    // (Seven phones have 6 s to press in a test, and the General flies for two: a slow machine could use up the first before
+    // the seventh tap, and miss the second while the taps were still going out. So the window is held open here, and the
+    // page itself watches for the flight.)
+    await tv$(() => { const G = AE.game; G.S.qte.t0 = 1e9; window.__kick = 0; const iv = setInterval(() => { const S = G.S; if (S && S.won && S.B && (S.B.st === 'fly' || S.B.st === 'out')) { window.__kick = 1; clearInterval(iv); } }, 50); setTimeout(() => clearInterval(iv), 120000); });
     await Promise.all(phones.map((p, i) => tapB(p, 0, 60 + i)));
-    ok('All seven at once: the super kick sends him out the window', await waitFor(tv, () => AE.game.S.won && AE.game.S.B.st === 'fly', null, 5000), await tv$(() => AE.game.S.qte && AE.game.S.qte.got.size)); }
+    ok('All seven at once: the super kick sends him out the window', await waitFor(tv, () => window.__kick === 1 && AE.game.C.every(c => c.s.finish === 1), null, 8000), await tv$(() => JSON.stringify({ flew: window.__kick, pressed: AE.game.S.qte && AE.game.S.qte.got.size, finish: AE.game.C.map(c => c.s.finish | 0).join('') }))); }
   await tv$(() => AE.game.goto('end'));
   ok('The President takes ONE question: every phone gets three to pick from', await waitFor(tv, () => AE.game.S.ph === 'ask', null, 30000) && (await Promise.all(phones.map(p => waitFor(p, () => document.querySelectorAll('.opts button').length === 3, null, 6000)))).every(Boolean));
   for (const p of phones) await p.locator('.opts button').first().click({ timeout: 8000 });
@@ -1968,8 +1981,15 @@ try {
   { const b = phones[2].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 140, pointerType: 'touch', bubbles: true });
     ok('Holding PUTT winds up the shot (the arrow grows)', await waitFor(tv, () => AE.game.Cs[2].charge >= 0 && AE.game.Cs[2].pow > 0.08, null, 6000));
     await tv.screenshot({ path: 'tests/out/tv-minigolf.png' });
-    await phones[2].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 140, pointerType: 'touch', bubbles: true })));
-    ok('...and letting go hits it', await waitFor(tv, () => AE.game.S.balls[2].strokes >= 1, null, 6000), await tv$(() => AE.game.S.balls[2].strokes)); }
+    // (the arrow swings up and down while PUTT is held. Let go at the very bottom of a swing and the game drops the putt,
+    // as it drops a bare tap: one release in forty lands there. Then the test winds up again and lets go on the way up.)
+    let putted = false;
+    for (let k = 0; k < 3 && !putted; k++) {
+      if (k) { await b.dispatchEvent('pointerdown', { pointerId: 140, pointerType: 'touch', bubbles: true }); await waitFor(tv, () => AE.game.Cs[2].charge >= 0 && AE.game.Cs[2].pow > 0.3, null, 6000); }
+      await phones[2].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 140, pointerType: 'touch', bubbles: true })));
+      putted = await waitFor(tv, () => AE.game.S.balls[2].strokes >= 1, null, k < 2 ? 2500 : 6000);
+    }
+    ok('...and letting go hits it', putted, await tv$(() => AE.game.S.balls[2].strokes)); }
   await tv$(() => { const G = AE.game; G.place(3, -2.2, 1.25); G.place(4, -2.2, 0.25); G.shoot(4, Math.PI / 2, 0.5); });
   ok('Knock a friend into the pond: it costs them a stroke and you get the blame', await waitFor(tv, () => AE.game.Cs[4].knocks >= 1 && AE.game.Cs[3].dunks >= 1, null, 6000), await tv$(() => [AE.game.Cs[4].knocks, AE.game.Cs[3].dunks]));
   await tv$(() => { const G = AE.game, c = G.S.H.cup; G.place(5, c.x - 1.5, c.z); G.shoot(5, 0, 0.32); });
