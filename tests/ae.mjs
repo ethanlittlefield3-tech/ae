@@ -915,8 +915,10 @@ try {
   await waitFor(phones[0], () => /SKIP/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000); await skipScene(90);
   await waitFor(tv, () => AE.game.phase === 'play' && AE.game.stage === 3, null, 15000);
   // (the rest of the squad comes into the pit too: nobody may walk more than a screen ahead of the last soldier, and with
-  // the other four left 29 m behind, under fire, the third planter was held back to within 0.4 m of missing its charge)
-  await tv$(() => { const G = AE.game; G.clear(); G.F.forEach((f, i) => { if (i > 2) G.place(i, (i - 4.5) * 1.3, -95); }); G.CH.forEach((c, i) => { c.p = 0.97; G.place(i, c.x, c.z); }); });
+  // the other four left 29 m behind, under fire, the third planter was held back to within 0.4 m of missing its charge.
+  // The three planters are stood up and shielded like a soldier just dragged back up: a planter shot down on the way
+  // in plants nothing, and the push has been firing at them since the scene ended)
+  await tv$(() => { const G = AE.game; G.clear(); G.F.forEach((f, i) => { if (i > 2) G.place(i, (i - 4.5) * 1.3, -95); else { f.down = false; f.out = false; f.hp = 100; f.inv = 4; f.rev = 0; f.bleed = 0; f.help.visible = false; } }); G.CH.forEach((c, i) => { c.p = 0.97; G.place(i, c.x, c.z); }); });
   ok('Three charges on the gun: GET CLEAR!', await waitFor(tv, () => AE.game.fuse > 0, null, 8000), JSON.stringify(await tv$(() => AE.game.CH.map(c => [+c.p.toFixed(2), !!c.done]))));
   await tv$(() => { const G = AE.game; G.clear(); G.F.forEach((f, i) => G.place(i, (i - 3) * 1.2, -84)); });
   ok('It blows: the ending scene, then the drinks card', await waitFor(tv, () => AE.game && AE.game.cineName === 'end', null, 12000) && await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
