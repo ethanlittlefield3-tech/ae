@@ -337,7 +337,7 @@ export default {
       for (const v of views) { const f = v.f, set = (k, val) => { if (v.txt[k] !== val) { v.txt[k] = val; v[k].textContent = val; } };
         set('nm', f.falls ? `fell ${f.falls}×` : ''); set('ms', f.msgT > 0 ? f.msg : (phase === 'intro' ? 'GET READY' : ''));
         v.d.classList.toggle('out', f.out); v.d.classList.toggle('fell', f.fall > 0); v.d.classList.toggle('truth', flashT > 0 && !f.out); }
-      const left = Math.max(0, LIMIT - tT), s = Math.ceil(left); if (s !== lastSec) { lastSec = s; el.clock.textContent = `0:${String(s).padStart(2, '0')}`; el.clock.classList.toggle('low', s <= 10 && phase === 'play'); }
+      const left = Math.max(0, LIMIT - tT), s = Math.ceil(left); if (s !== lastSec) { lastSec = s; el.clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; el.clock.classList.toggle('low', s <= 10 && phase === 'play'); }
       drawMap();
     }
 
