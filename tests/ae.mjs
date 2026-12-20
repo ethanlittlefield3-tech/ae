@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 30, broke: 6, random: 37, late: 5, twice: 11, fit: 15 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 30, shapeup: 30, broke: 6, random: 37, late: 5, twice: 11, fit: 15 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -49,7 +49,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60&lpj=1&lpt=120&lpbirds=0`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -2171,6 +2171,35 @@ try {
   ok('At 1,000 feet the wearer pulls and lands', await waitFor(tv, () => AE.game.phase === 'land' && AE.game.F[4].landed === 1, null, 8000), await tv$(() => AE.game && [AE.game.phase, AE.game.who, AE.game.alt]));
   ok('The jump ends, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The lander hands out 2 and drinks nothing; everyone else drinks 1', r[4][0] === 0 && r[4][1] === 2 && r[4][2] && r.every((x, i) => i === 4 || (x[0] === 1 && !x[2])), JSON.stringify(r)); }
+  }
+  // ================= SHAPE UP =================
+  if (section('shapeup')) {
+  await tally();
+  await play('shapeup');
+  ok('SHAPE UP starts: seven contestants on the stage, a lane each, all dry', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'shapeup' && AE.game.C.length === 7 && AE.game.C.every(c => c.st === 'dry') && AE.game.round === 1, null, 20000));
+  ok('Every phone gets the four poses', (await Promise.all(phones.map(p => waitFor(p, () => ['reach', 'star', 'squat', 'plane'].every(id => !!document.querySelector(`.opts button[data-id="${id}"]`)), null, 8000)))).every(Boolean));
+  await tapOpt(phones[1], 'star');
+  ok('Tapping STAR on the phone strikes the star', await waitFor(tv, () => AE.game.C[1].pose === 1, null, 6000));
+  await phones[1].screenshot({ path: 'tests/out/phone-shapeup.png' });
+  await tapOpt(phones[2], 'squat');
+  ok('...and SQUAT gets low', await waitFor(tv, () => AE.game.C[2].pose === 2, null, 6000));
+  await tv.waitForTimeout(300);
+  await tv$(() => AE.game.wall([1, 1, 1, 1, 1, 1, 1], -4, 6)); // a STAR hole in every lane, close
+  ok('SHAPE UP draws in under 150 draw calls', (await draws()) < 150, await draws());
+  ok('A wall with a STAR hole: the star goes through, the wrong shapes (and no shape) are swept into the pool', await waitFor(tv, () => { const C = AE.game.C; return C[1].cleared === 1 && C[2].falls === 1 && C[2].st === 'pool' && C[0].st === 'pool'; }, null, 10000), JSON.stringify(await tv$(() => AE.game.C.map(c => [c.st, c.pose, c.cleared]))));
+  await tv.screenshot({ path: 'tests/out/tv-shapeup.png' });
+  ok('One left dry: the round goes to the star', await waitFor(tv, () => AE.game.rounds.length === 1 && AE.game.C[1].wins === 1, null, 8000));
+  ok('Round 2: everyone climbs out of the pool and the phones get the poses back', await waitFor(tv, () => AE.game.round === 2 && AE.game.C.every(c => c.st === 'dry' && c.pose === -1), null, 10000) && await waitFor(phones[2], () => !!document.querySelector('.opts button[data-id="plane"]'), null, 8000));
+  await tapOpt(phones[3], 'plane'); await tv$(() => [0, 1, 2, 5, 6].forEach(i => AE.game.setPose(i, 0))); await tv.waitForTimeout(300);
+  await tv$(() => AE.game.wall([0, 0, 0, 3, 0, 0, 0], -4, 6)); // phone 4 strikes nothing
+  ok('Your own lane\'s hole: the PLANE goes through the PLANE hole, and no pose is swept', await waitFor(tv, () => AE.game.C[3].cleared === 1 && AE.game.C[3].st === 'dry' && AE.game.C[4].st === 'pool' && AE.game.C.filter(c => c.st === 'dry').length === 6, null, 10000), JSON.stringify(await tv$(() => AE.game.C.map(c => [c.st, c.pose, c.cleared]))));
+  ok('...and the phone in the pool gets SPLASH', await waitFor(phones[4], () => !!document.querySelector('.opts button[data-id="splash"]'), null, 8000));
+  await tapOpt(phones[4], 'splash');
+  ok('SPLASH soaks somebody still dry', await waitFor(tv, () => AE.game.C.some(c => c.st === 'dry' && c.wet > 0), null, 6000));
+  await tv$(() => AE.game.skip());
+  ok('After the last round: the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
+    ok('First in the pool drinks each round; the most rounds dry hands out 2', r.length === 7 && r[4][0] >= 2 && r[0][0] >= 1 && r[1][2] && r[1][1] === 2 && !r[3][2], JSON.stringify(r)); }
   }
   // ----- a game that breaks (an error in its own code) must not freeze the night. It used to: the TV stood still on the
   // broken game until somebody found Q on its keyboard, and a game that broke while it started could not be left at all. -----

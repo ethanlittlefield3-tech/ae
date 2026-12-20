@@ -2632,3 +2632,18 @@ body:has(.hud-elevator) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-parachute .lp-honk.on { opacity: 1; animation: blink .3s steps(1) infinite; }
 .hud-parachute .lp-white { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .hud-parachute .ae-banner { color: #fff; text-shadow: 4px 4px 0 #0B2A44; }
+/* ---------- SHAPE UP: neon game show ---------- */
+.hud-shapeup { --su: #FF4FD8; --su2: #3FD8FF; font-family: var(--font); }
+.hud-shapeup::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 58%, #0b042099 100%); }
+.hud-shapeup .su-round, .hud-shapeup .su-wall { position: absolute; top: 2.6vh; font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); letter-spacing: .16em; color: #E9DCFF; text-shadow: 0 0 10px #ff4fd8, 2px 2px 0 #000; }
+.hud-shapeup .su-round { left: 2.2vw; } .hud-shapeup .su-wall { right: 2.2vw; text-align: right; color: #FFE14A; text-shadow: 0 0 10px #ffe14a88, 2px 2px 0 #000; }
+.hud-shapeup .su-speed { margin-top: .6em; margin-left: auto; width: min(16vw, 220px); height: 6px; border-radius: 3px; background: #ffffff22; overflow: hidden; }
+.hud-shapeup .su-speed i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--su2), var(--su), #FF5A4A); transition: width .6s; }
+.hud-shapeup .su-keys { position: absolute; left: 50%; bottom: 3vh; translate: -50% 0; display: flex; gap: 1.4vw; white-space: nowrap; }
+.hud-shapeup .su-keys span { padding: .35em .8em; border: 3px solid var(--pc); border-radius: .5em; background: #12051fcc; box-shadow: 0 0 10px var(--pc); font: 800 clamp(11px, 1.15vw, 18px)/1 var(--font); letter-spacing: .14em; color: var(--pc); text-shadow: 2px 2px 0 #000; }
+.hud-shapeup .su-roster { position: absolute; left: 2.2vw; top: calc(3.6vh + clamp(13px, 1.5vw, 24px)); display: flex; flex-direction: column; gap: .6vh; }
+.hud-shapeup .su-roster span { display: flex; gap: .7em; align-items: baseline; font: 800 clamp(11px, 1.15vw, 18px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 2px 2px 0 #000; transition: opacity .3s; }
+.hud-shapeup .su-roster span b { color: #FFE14A; } .hud-shapeup .su-roster span.out { opacity: .55; }
+.hud-shapeup .su-say { --tilt: -3deg; position: absolute; left: 12vw; right: 12vw; top: 21vh; text-align: center; font: 800 clamp(18px, 2.6vw, 42px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .1em; color: #FFE14A; text-shadow: 0 0 16px #ff4fd8, 3px 3px 0 #000; opacity: 0; }
+.hud-shapeup .su-say.pop { opacity: 1; animation: pin .3s ease-out both; }
+.hud-shapeup .ae-banner { color: var(--su); text-shadow: 0 0 18px #ff4fd8aa, 4px 4px 0 #000; }
