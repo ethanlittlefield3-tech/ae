@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 30, shapeup: 30, badtrip: 30, standoff: 30, broke: 6, random: 37, late: 5, twice: 11, fit: 15 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 30, shapeup: 30, badtrip: 30, standoff: 30, kaiju: 30, broke: 6, random: 37, late: 5, twice: 11, fit: 15 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -49,7 +49,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2&bttrips=2&bttime=150&sotalk=30&sodraw=30`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2&bttrips=2&bttime=150&sotalk=30&sodraw=30&kjr=1&kjt=150`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -2280,6 +2280,53 @@ try {
   ok('Last two standing: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
     ok('The last two hand out 3 or more; the one who fell asleep drinks and does not win; the first one down drinks 3', r[0][2] && r[1][2] && r[0][1] >= 3 && r[1][1] >= 3 && !r[6][2] && r[6][0] >= 2 && r[2][0] >= 3 && r.filter(x => x[2]).length === 2, JSON.stringify(r)); }
+  }
+  // ================= KAIJU NIGHT =================
+  if (section('kaiju')) {
+  await tally();
+  await play('kaiju');
+  ok('KAIJU NIGHT starts: one friend is the giant, six tiny friends in the city, and every one of the seven has their own eyes on the TV', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'kaiju' && AE.game.F.length === 7 && AE.game.giantIdx >= 0 && AE.game.phase === 'play' && AE.game.views.length === 7 && document.querySelectorAll('.kj-p').length === 7 && AE.game.views[0].big, null, 20000));
+  { const M = await tv$(() => AE.game.giantIdx), H = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== M);
+    ok('The giant\'s phone gets a stick, STOMP and ROAR', await waitFor(phones[M], () => /STOMP/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /ROAR/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 8000));
+    ok('Every tiny friend gets a stick and DIVE', (await Promise.all(H.map(i => waitFor(phones[i], () => /DIVE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
+    // everyone tiny waits in an alley while the checks below use one or two of them
+    const park = () => tv$(H => { const G = AE.game; H.forEach((i, k) => { const h = G.HIDES[(k * 5) % G.HIDES.length]; G.place(i, h.x, h.z); G.F[i].safe = 0; G.F[i].shake = 0; }); }, H);
+    await park();
+    { const h = H[0], za = await phones[h].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await tv$(i => { const G = AE.game, s = G.openSpot(); G.place(i, s.x, s.z); }, h);
+      const q0 = await tv$(i => [AE.game.F[i].x, AE.game.F[i].z], h);
+      await phones[h].mouse.move(ax, ay); await phones[h].mouse.down(); await phones[h].mouse.move(ax, ay - 60, { steps: 4 });
+      ok('A tiny friend\'s stick UP runs them down the street', await waitFor(tv, ([i, q]) => Math.hypot(AE.game.F[i].x - q[0], AE.game.F[i].z - q[1]) > 1, [h, q0], 8000)); await phones[h].mouse.up(); }
+    { const g0 = await tv$(() => [AE.game.gi.x, AE.game.gi.z]), za = await phones[M].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await phones[M].mouse.move(ax, ay); await phones[M].mouse.down(); await tv$(() => { const G = AE.game; G.giantTo(0, 0); G.gi.h = 0; }); const h0 = 0;
+      await phones[M].mouse.move(ax, ay); await phones[M].mouse.down(); await phones[M].mouse.move(ax - 60, ay, { steps: 4 });
+      ok('The giant\'s stick LEFT turns the giant to its left', await waitFor(tv, h => AE.game.gi.h > h + 0.4, h0, 8000), await tv$(() => AE.game.gi.h));
+      await phones[M].mouse.move(ax, ay - 60, { steps: 4 }); const g1 = await tv$(() => [AE.game.gi.x, AE.game.gi.z]);
+      ok('...and UP walks it', await waitFor(tv, g => Math.hypot(AE.game.gi.x - g[0], AE.game.gi.z - g[1]) > 2, g1, 8000)); await phones[M].mouse.up(); void g0; }
+    // STOMP in the open street: the foot comes down on the tiny friend standing there
+    await park(); const h1 = H[1];
+    for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].stomped > 0, h1)); k++) {
+      await tv$(i => { const G = AE.game, s = G.openSpot(); G.place(i, s.x, s.z); G.F[i].safe = 0; G.ringOn(s.x, s.z); G.gi.cd = 0; }, h1); await tv.waitForTimeout(150);
+      await tapB(phones[M], 0, 110 + k); await waitFor(tv, i => AE.game.F[i].stomped > 0, h1, 3000); }
+    ok('STOMP leaps a stride ahead and comes down on the tiny friend standing in the ring (red: the open street)', await tv$(i => AE.game.F[i].stomped === 1, h1), JSON.stringify(await tv$(i => [AE.game.F[i].stomped, AE.game.lands, AE.game.gi.cd], h1)));
+    ok('...the giant scores it, and the phone says STOMPED', await waitFor(tv, m => AE.game.F[m].stomps >= 1, M, 3000) && await waitFor(phones[h1], () => /STOMPED/.test(document.getElementById('pmsg').textContent), null, 6000));
+    // in an alley the foot does not fit: it lands on a roof, and the tiny friend lives
+    { const h = H[2], r0 = await tv$(() => AE.game.roofs);
+      await tv$(i => { const G = AE.game, s = G.HIDES.find(p => G.coverAt(p.x, p.z) && !G.F.some((f, j) => j !== i && Math.hypot(f.x - p.x, f.z - p.z) < 3)) || G.HIDES[0]; G.place(i, s.x, s.z); G.F[i].safe = 0; G.ringOn(s.x, s.z); G.stompNow(); }, h);
+      ok('In an alley the foot lands on a roof (grey ring), and the tiny friend lives', await waitFor(tv, r => AE.game.roofs > r, r0, 4000) && await tv$(i => AE.game.F[i].stomped === 0, h), JSON.stringify(await tv$(i => [AE.game.roofs, AE.game.F[i].stomped], h))); }
+    { const h = H[3]; await tv$(i => { AE.game.F[i].dcd = 0; AE.game.F[i].shake = 0; }, h);
+      for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].dcd > 0, h)); k++) { await tapB(phones[h], 0, 120 + k); await waitFor(tv, i => AE.game.F[i].dcd > 0, h, 2000); }
+      ok('DIVE rolls', await tv$(i => AE.game.F[i].dcd > 0, h)); }
+    { const h = H[4];
+      for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].shake > 0, h)); k++) {
+        await tv$(i => { const G = AE.game, f = G.F[i]; G.giantTo(f.x + 6, f.z); G.gi.rcd = 0; f.flat = 0; f.safe = 0; }, h); await tv.waitForTimeout(100);
+        await tapB(phones[M], 1, 125 + k); await waitFor(tv, i => AE.game.F[i].shake > 0, h, 2000); }
+      ok('ROAR shakes a tiny friend close by', await tv$(i => AE.game.gi.rcd > 0 && AE.game.gi.roarT < 3, h)); }
+    await tv.screenshot({ path: 'tests/out/tv-kaiju.png' }); await phones[M].screenshot({ path: 'tests/out/phone-kaiju.png' });
+    ok('KAIJU NIGHT draws its seven views in under 200 draw calls', (await draws()) < 200, await draws());
+    await tv$(() => AE.game.skip());
+    ok('The reel ends, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
+    { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The stomped friend drinks, and somebody wins', r[h1][0] >= 1 && r.some(x => x[2]), JSON.stringify(r)); } }
   }
   // ----- a game that breaks (an error in its own code) must not freeze the night. It used to: the TV stood still on the
   // broken game until somebody found Q on its keyboard, and a game that broke while it started could not be left at all. -----

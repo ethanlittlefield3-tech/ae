@@ -53,4 +53,5 @@ export const CATALOG = [
   { id: 'shapeup', title: 'SHAPE UP', color: '#FF4FD8', tagline: 'A wall with a hole in it is coming. Be the shape of the hole.', tags: ['Game show', 'Last one dry', '3 rounds'], load: () => import('./games/shapeup.js') },
   { id: 'badtrip', title: 'BAD TRIP', color: '#C77DFF', tagline: 'The TV is lying to you. One friend is sober. Listen to them.', tags: ['First person', 'One sober sitter', 'A new universe each trip'], load: () => import('./games/badtrip.js') },
   { id: 'standoff', title: 'STANDOFF', color: '#FF8A3D', tagline: 'Everybody has a finger gun. Nobody has a plan.', tags: ['Talk it out', 'Last two standing', 'Shoot in secret'], load: () => import('./games/standoff.js') },
+  { id: 'kaiju', title: 'KAIJU NIGHT', color: '#FF5E3A', tagline: 'One of you is two hundred feet tall. The rest of you are looking up.', tags: ['First person', 'One giant vs everyone', '3 reels'], load: () => import('./games/kaiju.js') },
 ];
