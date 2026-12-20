@@ -102,7 +102,7 @@ npm run test:net   # build, then only the connection test: about three minutes
 
 ## Test switches (add to the address)
 
-`?nosplash=1` · `?net=local` · `?test=1` light mode · `?mute=1` · `?bots=N` · `?kb` keyboard seat · `?game=bluelights|will|redone|alley|bear|fishing|blackfriday|queso|sobriety&autostart=N` straight into a game · `?drinks=off` · `?seed=N` · `?code=XXXXX` room code · `?hold=MS` how long a kept seat waits for its phone after a TV reload · `?grace=MS` how long a seat waits before a closed phone counts as dropped (4000) · `?stats=1` the frame meter · BLUE LIGHTS `?runs=N` · THE WILL `?round=S` · CUT THE RED ONE `?bombs=N&fuse=S` · CRACK HEAD ALLEY `?wins=N&sprints=N&len=N&time=S` · BEAR CAMP `?rounds=N&round=S` · DYNAMITE FISHING `?casts=N` · BLACK FRIDAY `?close=S&horde=X&cap=N` · QUESO `?climbs=N&rise=X` · FIELD SOBRIETY `?wobble=X&sobstops=N&sobtests=N`
+`?nosplash=1` · `?net=local` · `?test=1` light mode · `?mute=1` · `?bots=N` · `?kb` keyboard seat · `?game=bluelights|will|redone|alley|bear|fishing|blackfriday|queso|sobriety&autostart=N` straight into a game · `?drinks=off` · `?seed=N` · `?code=XXXXX` room code · `?hold=MS` how long a kept seat waits for its phone after a TV reload · `?grace=MS` how long a seat waits before a closed phone counts as dropped (4000) · `?stats=1` the frame meter · BLUE LIGHTS `?runs=N` · THE WILL `?round=S` · CUT THE RED ONE `?bombs=N&fuse=S` · CRACK HEAD ALLEY `?wins=N&sprints=N&len=N&time=S` · BEAR CAMP `?rounds=N&round=S` · DYNAMITE FISHING `?casts=N` · BLACK FRIDAY `?close=S&horde=X&cap=N` · QUESO `?climbs=N&rise=X` · FIELD SOBRIETY `?wobble=X&sobstops=N&sobtests=N` · BAD TRIP `?bttrips=N&bttime=S&btshift=S` (trips, seconds a trip, seconds between the walls moving)
 
 ## Rules
 

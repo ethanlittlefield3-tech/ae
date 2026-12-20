@@ -51,4 +51,5 @@ export const CATALOG = [
   { id: 'minigolf', title: 'MINI GOLF CHAOS', color: '#5BE37D', tagline: 'Three holes. Seven balls. Nobody waits their turn.', tags: ['Mini golf', 'Everyone at once', '3 holes'], load: () => import('./games/minigolf.js') },
   { id: 'parachute', title: 'LAST PARACHUTE', color: '#4FC3FF', tagline: 'Seven friends. One plane. One parachute.', tags: ['Skydive', 'Everyone for themselves', '3 jumps'], load: () => import('./games/parachute.js') },
   { id: 'shapeup', title: 'SHAPE UP', color: '#FF4FD8', tagline: 'A wall with a hole in it is coming. Be the shape of the hole.', tags: ['Game show', 'Last one dry', '3 rounds'], load: () => import('./games/shapeup.js') },
+  { id: 'badtrip', title: 'BAD TRIP', color: '#C77DFF', tagline: 'The TV is lying to you. One friend is sober. Listen to them.', tags: ['First person', 'One sober sitter', 'A new universe each trip'], load: () => import('./games/badtrip.js') },
 ];

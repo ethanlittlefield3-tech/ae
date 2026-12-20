@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 30, shapeup: 30, broke: 6, random: 37, late: 5, twice: 11, fit: 15 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 30, shapeup: 30, badtrip: 30, broke: 6, random: 37, late: 5, twice: 11, fit: 15 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -49,7 +49,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2&bttrips=2&bttime=150`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -2200,6 +2200,50 @@ try {
   ok('After the last round: the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
     ok('First in the pool drinks each round; the most rounds dry hands out 2', r.length === 7 && r[4][0] >= 2 && r[0][0] >= 1 && r[1][2] && r[1][1] === 2 && !r[3][2], JSON.stringify(r)); }
+  }
+  // ================= BAD TRIP =================
+  if (section('badtrip')) {
+  await tally();
+  await play('badtrip');
+  ok('BAD TRIP starts: one sober sitter, six friends each in their own view of the hallway', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'badtrip' && AE.game.phase === 'play' && AE.game.sitter >= 0 && AE.game.crew.length === 6 && AE.game.views === 6 && document.querySelectorAll('.hud-badtrip .bt-v').length === 6, null, 20000));
+  { const S = await tv$(() => AE.game.sitter), C = await tv$(() => AE.game.crew);
+    ok('The sitter\'s phone shows the truth as a map, with FLASH and HOLD IT', await waitFor(phones[S], () => /🏁/.test(document.getElementById('scr').textContent) && !!document.querySelector('.opts button[data-id="flash"]:not([disabled])') && !!document.querySelector('.opts button[data-id="hold"]:not([disabled])'), null, 8000));
+    ok('Everyone else gets a stick and TIPTOE', (await Promise.all(C.map(i => waitFor(phones[i], () => !!document.getElementById('zl') && /TIPTOE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
+    const stickUp = async (ph, fn, arg, ms = 8000) => { const za = await ph.locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await ph.mouse.move(ax, ay); await ph.mouse.down(); await ph.mouse.move(ax, ay - 60, { steps: 4 }); const r = await waitFor(tv, fn, arg, ms); await ph.mouse.up(); return r; };
+    { const a = C[0]; await tv$(i => AE.game.place(i, 0, 3, 0.3), a); const z0 = await tv$(i => AE.game.Fs[i].z, a);
+      ok('Up on the stick walks forward down the hallway', await stickUp(phones[a], ([i, z0]) => AE.game.Fs[i].z < z0 - 1.2 || AE.game.Fs[i].falls > 0, [a, z0])); }
+    { const b = C[1], h = await tv$(() => AE.game.holes()[0]);
+      await tv$(([i, h]) => AE.game.place(i, h[0], h[1]), [b, h]);
+      ok('Standing on a real hole (whatever the TV draws there) falls through the floor', await waitFor(tv, i => AE.game.Fs[i].falls === 1, b, 5000), await tv$(i => [AE.game.Fs[i].falls, AE.game.phase], b));
+      ok('...and wakes up back where that stretch of hallway starts', await waitFor(tv, i => { const f = AE.game.Fs[i]; return f.fall <= 0 && Math.abs(f.z - f.cp.z) < 0.6 && Math.abs(f.x - f.cp.x) < 0.6; }, b, 6000)); }
+    { const t = C[2], h = await tv$(() => AE.game.holes().find(([r, c]) => r > 2 && AE.game.T[r - 1][c] === 0 && !AE.game.holes().some(([r2, c2]) => r2 === r - 1 && c2 === c)));
+      if (h) {
+        await tv$(([i, h]) => AE.game.place(i, h[0] - 1, h[1]), [t, h]);
+        await phones[t].locator('.bigb[data-i="0"]').dispatchEvent('pointerdown', { pointerId: 31, pointerType: 'touch', bubbles: true });
+        await stickUp(phones[t], ([i, h]) => AE.game.Fs[i].z < AE.game.zOf(h[0]) + 1.35 || AE.game.Fs[i].falls > 0, [t, h], 6000);
+        await tv.waitForTimeout(700);
+        ok('Holding TIPTOE stops at the edge of a hole instead of falling in', await tv$(i => AE.game.Fs[i].falls === 0, t), await tv$(([i, h]) => [AE.game.Fs[i].falls, AE.game.Fs[i].z, AE.game.zOf(h[0])], [t, h]));
+        await phones[t].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 31, pointerType: 'touch', bubbles: true })));
+      } else ok('Holding TIPTOE stops at the edge of a hole instead of falling in (no hole with floor before it on this seed)', true); }
+    await tapOpt(phones[S], 'flash');
+    ok('FLASH shows the truth on the TV for a moment, once fewer left', await waitFor(tv, () => AE.game.flashT > 0 && AE.game.flashes === 1, null, 5000) && await waitFor(phones[S], () => /FLASH \(1\)/.test(document.getElementById('scr').textContent), null, 5000));
+    await tapOpt(phones[S], 'hold');
+    ok('HOLD IT freezes everybody, and the TV yells it', await waitFor(tv, () => AE.game.holdT > 0 && AE.game.holds === 1 && document.querySelector('.hud-badtrip .bt-stop.on'), null, 5000));
+    await tv.waitForTimeout(1700);
+    { const e = C[3], ec = await tv$(() => AE.game.exitCol());
+      await tv$(([i, c]) => AE.game.place(i, AE.game.NZ - 2, c), [e, ec]);
+      ok('Through the real exit door: OUT', await stickUp(phones[e], i => AE.game.Fs[i].out, e, 8000), await tv$(i => [AE.game.Fs[i].z, AE.game.Fs[i].x, AE.game.holdT], e));
+      ok('...their phone says so, and their view on the TV now shows what is real', await waitFor(phones[e], () => /YOU GOT OUT/.test(document.getElementById('scr').textContent), null, 6000) && await waitFor(tv, () => document.querySelectorAll('.hud-badtrip .bt-v.out').length === 1, null, 4000));
+      await tv.screenshot({ path: 'tests/out/tv-badtrip.png' }); await phones[S].screenshot({ path: 'tests/out/phone-badtrip-sitter.png' });
+      ok('BAD TRIP draws in under 150 draw calls with six views', (await draws()) < 150, await draws());
+      await tv$(() => AE.game.skip());
+      ok('The trip ends, and the next trip is another universe with another sitter', await waitFor(tv, s => AE.game.trip === 1 && AE.game.phase === 'play' && AE.game.sitter !== s, S, 20000), await tv$(() => [AE.game.trip, AE.game.phase, AE.game.sitter]));
+      ok('...the new sitter\'s phone gets the map', await waitFor(phones[await tv$(() => AE.game.sitter)], () => /🏁/.test(document.getElementById('scr').textContent), null, 8000));
+      await tv$(() => AE.game.skip());
+      ok('After the last trip: the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+      { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
+        ok('The one who got out wins and hands out 2; the friends who never got out drink', r.length === 7 && r[e][2] && r[e][1] >= 2 && r.filter((x, i) => i !== e && i !== S).every(x => x[0] >= 1) && r.every(x => x[0] <= 5), JSON.stringify(r)); } } }
   }
   // ----- a game that breaks (an error in its own code) must not freeze the night. It used to: the TV stood still on the
   // broken game until somebody found Q on its keyboard, and a game that broke while it started could not be left at all. -----
