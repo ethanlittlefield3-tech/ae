@@ -2611,3 +2611,24 @@ body:has(.hud-elevator) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-minigolf .say { --tilt: -2deg; position: absolute; left: 14vw; right: 14vw; bottom: 3vh; text-align: center; font: 800 clamp(16px, 2.1vw, 34px)/1.1 var(--font); letter-spacing: .08em; color: #fff; -webkit-text-stroke: 1.5px #14181c; paint-order: stroke fill; text-shadow: 0 4px 0 #14181c; opacity: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-minigolf .say.pop { opacity: 1; animation: pin .3s ease-out both; }
 .hud-minigolf .ae-banner { color: #5BE37D; }
+/* ----- LAST PARACHUTE: a skydiver's wrist altimeter, sky blue and white ----- */
+.hud-parachute { --lp: #4FC3FF; font-family: var(--font); }
+.hud-parachute .lp-top { position: absolute; left: 0; right: 0; top: 2.4vh; display: flex; justify-content: center; gap: 3vw; font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); letter-spacing: .16em; color: #fff; text-shadow: 2px 2px 0 #0B2A44; }
+.hud-parachute .lp-top b { letter-spacing: .1em; } .hud-parachute .lp-top small { font-size: .62em; color: #DFF3FF; letter-spacing: .14em; }
+.hud-parachute .lp-alt { position: absolute; right: 2.4vw; top: 2.4vh; width: clamp(110px, 11vw, 190px); height: clamp(110px, 11vw, 190px); border-radius: 50%; background: #1d2a33; box-shadow: 0 6px 0 #0B2A44, 0 0 0 4px #0B2A44, inset 0 0 0 3px #7a8a94; }
+.hud-parachute .lp-dial { position: absolute; inset: 7%; border-radius: 50%; background: repeating-conic-gradient(from -1deg, #111 0 2deg, transparent 2deg 30deg), conic-gradient(#ff3b30 0 60deg, #f4f7f9 60deg 360deg); box-shadow: inset 0 0 0 2px #111; }
+.hud-parachute .lp-dial .lp-red { position: absolute; inset: 22%; border-radius: 50%; background: #f4f7f9; }
+.hud-parachute .lp-needle { position: absolute; left: calc(50% - 3px); bottom: 50%; width: 6px; height: 44%; border-radius: 3px 3px 0 0; background: #111; transform-origin: 50% 100%; transition: transform .25s linear; }
+.hud-parachute .lp-needle::after { content: ''; position: absolute; left: -5px; bottom: -8px; width: 16px; height: 16px; border-radius: 50%; background: #ff6a2b; }
+.hud-parachute .lp-ft { position: absolute; left: 0; right: 0; top: 66%; text-align: center; font: 800 clamp(10px, 1vw, 17px)/1 var(--font); letter-spacing: .06em; color: #111; }
+.hud-parachute .lp-alt.low { animation: lpshake .18s linear infinite; } .hud-parachute .lp-alt.low .lp-ft { color: #d0201a; }
+@keyframes lpshake { 50% { transform: translate(1px, -1px) rotate(1deg); } }
+.hud-parachute .lp-roster { position: absolute; left: 2.4vw; bottom: 3.6vh; display: flex; flex-direction: column; gap: .55vh; }
+.hud-parachute .lp-roster span { display: flex; gap: .7em; align-items: baseline; font: 800 clamp(11px, 1.2vw, 19px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 2px 2px 0 #0B2A44; }
+.hud-parachute .lp-roster span b { color: #fff; letter-spacing: 0; } .hud-parachute .lp-roster span.has em::after { content: ' ⛱'; color: #ff6a2b; }
+.hud-parachute .lp-say { --tilt: -2deg; position: absolute; left: 12vw; right: 12vw; top: 9vh; text-align: center; font: 800 clamp(15px, 1.9vw, 30px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .1em; color: #fff; text-shadow: 3px 3px 0 #0B2A44; opacity: 0; }
+.hud-parachute .lp-say.pop { opacity: 1; animation: pin .3s ease-out both; }
+.hud-parachute .lp-honk { position: absolute; transform: translate(-50%, -50%); padding: .35em .7em; border-radius: .4em; background: #ffd23a; color: #111; font: 800 clamp(13px, 1.4vw, 22px)/1 var(--font); letter-spacing: .14em; box-shadow: 3px 3px 0 #0B2A44; opacity: 0; }
+.hud-parachute .lp-honk.on { opacity: 1; animation: blink .3s steps(1) infinite; }
+.hud-parachute .lp-white { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.hud-parachute .ae-banner { color: #fff; text-shadow: 4px 4px 0 #0B2A44; }
