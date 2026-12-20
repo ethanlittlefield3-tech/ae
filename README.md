@@ -26,6 +26,7 @@ What the TV and the phones do by themselves (`tests/net.mjs` plays each of these
 | The same phone opens the link again (a reload, a second tab) | The new page takes the seat at once, full house or not. The old page says so and offers "Play on this page". |
 | The TV's page is reloaded, or the browser restores it | Same room code, and every seat is kept for this tab (names, bodies, sips, wins, no-drinks mode). The phones find the room again by themselves; a seat whose phone never comes back leaves the line-up after a minute and a half. A game that was running is lost. |
 | The TV dims or sleeps | The TV's page asks the browser to keep the screen awake while it is in front. |
+| A phone's page zooms in (a button tapped twice is a double tap to its browser, two thumbs moving apart are a pinch) | It does not: the page refuses those gestures itself, because an iPhone ignores what a page says about zooming (`src/kit/nozoom.js`). Every tap still counts once. If a page is zoomed anyway, a bar across the top says so: a pinch zooms back out, and a tap on the bar opens the page afresh, which always resets the zoom and puts the phone back in its seat. |
 | A game will not end | **Q** twice on the TV. |
 
 Any phone in the line-up has **INVITE**: its own share sheet (a text, a group chat) with the join link, or a copied link where the browser has no sheet.
@@ -70,6 +71,7 @@ A share adds its own delay between a thumb and the picture (a tenth of a second 
 | `src/ae/catalog.js` | The menu: one line per game (id, title, colour, tagline, tags, `load`). Game files and the lobby physics are split out by the build and load only when needed; the logic tests check each line against its game file |
 | `src/ae/ae.css` | Menus and each game's own HUD (Oxanium, ember on dark green) |
 | `src/pad.html`, `src/pad.js` | The phone page: body builder, stick, buttons, picks, text pages |
+| `src/ae/sight.js` | Is the TV's picture showing? Counts the time the page's clock ran without a frame, so a busy TV is not taken for a covered window |
 | `src/kit/` | The shared kit (fixes go back to nunchuck-kit). `net.js` is the room (broker, relays, reconnecting, dead links), `couch.js` the phones as controllers, `quality.js` and `autoq.js` the picture's size and the auto quality rules |
 
 ### A game module

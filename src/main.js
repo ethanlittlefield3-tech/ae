@@ -5,6 +5,8 @@ import { createRenderer, createQuality, statsMeter } from './kit/quality.js';
 import { createCouch } from './kit/couch.js';
 import { splash } from './kit/splash.js';
 import { setVolume, sfx, libSound } from './kit/audio.js';
+import { noZoom } from './kit/nozoom.js';
+import { createSight } from './ae/sight.js';
 import { createGame } from './game.js';
 
 const canvas = document.getElementById('cv');
@@ -26,6 +28,10 @@ let muted = !!QS.get('mute'); addEventListener('keydown', e => { if (e.code === 
 // every screen share.
 // (a browser also sends a made-up move when the page changes under a pointer at rest: only a move to a new place counts)
 { let rest = 0, mx = -1, my = -1; const stir = () => { document.body.classList.remove('nomouse'); clearTimeout(rest); rest = setTimeout(() => document.body.classList.add('nomouse'), 3000); }; addEventListener('mousemove', e => { if (e.screenX === mx && e.screenY === my) return; mx = e.screenX; my = e.screenY; stir(); }, { passive: true }); stir(); }
+
+// A touch screen as the big screen (a tablet on the table, a phone sending its picture to the TV): no zoom by accident
+// there either, and a way back if it is zoomed anyway (see kit/nozoom.js).
+noZoom();
 
 // The menus are drawn for a 16:9 screen, with sizes that follow the width. A window that is wider than that for its
 // height (a browser window that is not full screen, a phone on its side, an ultrawide monitor) gets them at the size a
@@ -62,9 +68,9 @@ awake(); document.addEventListener('visibilitychange', awake); for (const ev of 
   window.AE = game; window.KIT = { net, couch, quality, renderer, CONFIG, get awake() { return !!lock; } }; // for the console and the headless tests
   // One frame draws once, but the world may take several steps to catch up after a slow frame (a TV browser hiccup
   // must not turn into slow motion). A step is never longer than 1/30 s, and never more than 5 a frame.
-  const STEP = 1 / 30; let last = performance.now(), drawn = 0, drawnAt = last;
+  const STEP = 1 / 30; let last = performance.now(), drawn = 0;
   const frame = now => {
-    requestAnimationFrame(frame); drawn++; drawnAt = performance.now();
+    requestAnimationFrame(frame); drawn++;
     let dt = Math.min(0.17, (now - last) / 1000); last = now; const real = dt;
     quality.tick(real, game.state === 'game'); // before the frame is drawn: a change of picture size clears the canvas
     couch.update(dt);
@@ -75,18 +81,18 @@ awake(); document.addEventListener('visibilitychange', awake); for (const ev of 
   requestAnimationFrame(frame);
   // A hidden tab gets no animation frames, and a window that is covered or minimised may get none either without being
   // called hidden. The night goes on by the clock then (phones still join, pick and hand out sips), but a game that is
-  // running waits for the picture: see setDark in game.js. "No picture" is a hidden page, or three seconds without a
-  // frame while this clock ticked at least twice in between (a busy TV does not tick either, so a hitch is not mistaken
+  // running waits for the picture: see setDark in game.js. "No picture" is a hidden page, or three seconds of this
+  // clock ticking with no frame in between (ae/sight.js: a busy TV does not tick either, so a hitch is not mistaken
   // for it). A browser slows a hidden page's clock down to one tick a second: the steps are made up from the time that
   // really passed (the menus and the drinks card used to run at a tenth of their speed behind another tab).
-  let seen = 0, idle = 0;
-  const blind = () => document.hidden || (idle >= 2 && performance.now() - drawnAt > 3000);
+  const sight = createSight();
+  const blind = () => document.hidden || sight.dark;
   setInterval(() => {
-    idle = drawn === seen ? idle + 1 : 0; seen = drawn;
+    const idle = sight.tick(drawn, performance.now());
     game.setDark(blind());
     if (!blind() || !idle) return; // (while frames are still drawn, the picture's own loop above steps the night)
     const now = performance.now(), dt = Math.min(2.5, Math.max(0, (now - last) / 1000)); last = now; couch.update(dt); // (2.5 s: the first slowed tick after the last frame can be two seconds late; a TV that slept an hour does not replay the hour)
     for (let n = Math.max(1, Math.round(dt / STEP)); n-- > 0;) { game.frame(STEP, false); couch.clearEdges(); }
   }, 100);
-  document.addEventListener('visibilitychange', () => { idle = 0; game.setDark(blind()); }); // the phones hear at once, not at the slowed clock's next tick
+  document.addEventListener('visibilitychange', () => { sight.reset(); game.setDark(blind()); }); // the phones hear at once, not at the slowed clock's next tick
 })();

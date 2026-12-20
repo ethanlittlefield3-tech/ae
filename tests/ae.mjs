@@ -630,7 +630,7 @@ try {
     // page itself watches for the flight.)
     await tv$(() => { const G = AE.game; G.S.qte.t0 = 1e9; window.__kick = 0; const iv = setInterval(() => { const S = G.S; if (S && S.won && S.B && (S.B.st === 'fly' || S.B.st === 'out')) { window.__kick = 1; clearInterval(iv); } }, 50); setTimeout(() => clearInterval(iv), 120000); });
     await Promise.all(phones.map((p, i) => tapB(p, 0, 60 + i)));
-    ok('All seven at once: the super kick sends him out the window', await waitFor(tv, () => window.__kick === 1 && AE.game.C.every(c => c.s.finish === 1), null, 8000), await tv$(() => JSON.stringify({ flew: window.__kick, pressed: AE.game.S.qte && AE.game.S.qte.got.size, finish: AE.game.C.map(c => c.s.finish | 0).join('') }))); }
+    ok('All seven at once: the super kick sends him out the window', await waitFor(tv, () => window.__kick === 1 && AE.game.C.every(c => c.s.finish === 1), null, 8000), await tv$(() => JSON.stringify({ flew: window.__kick, pressed: AE.game.S.qte && AE.game.S.qte.got.size, finish: AE.game.C.map(c => c.s.finish | 0).join(''), wentDark: AE.darks }))); }
   await tv$(() => AE.game.goto('end'));
   ok('The President takes ONE question: every phone gets three to pick from', await waitFor(tv, () => AE.game.S.ph === 'ask', null, 30000) && (await Promise.all(phones.map(p => waitFor(p, () => document.querySelectorAll('.opts button').length === 3, null, 6000)))).every(Boolean));
   for (const p of phones) await p.locator('.opts button').first().click({ timeout: 8000 });
@@ -1767,9 +1767,12 @@ try {
     for (let k = 0; k < 6; k++) { if (!(await tv$(() => AE.game.F[1].stall))) break; const was = await tv$(() => AE.game.F[1].pulls); await tapB(phones[1], 0, 123 + k); await waitFor(tv, w => AE.game.F[1].pulls !== w || !AE.game.F[1].stall, was, 3000); }
     ok('Four pulls and the engine starts again', await waitFor(tv, () => !AE.game.F[1].stall, null, 8000));
     ok('...and the phone goes back to TURBO', await waitFor(phones[1], () => /TURBO/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000)); }
-  // a gnome right in front of mower 3
-  await tv$(() => { const G = AE.game; G.F[3].safe = 0; G.F[3].stall = false; G.gnomeAt(0, 3, 1.4); });
-  ok('Hitting a gnome kills your engine, and the gnome flies', await waitFor(tv, () => AE.game.F[3].gnomesHit === 1 && AE.game.gnomes[0].fly > 0, null, 6000));
+  // A gnome right in front of mower 3, out in the open. (The yard's own gnomes are in the way too: left alone, mower 3
+  // drives into one about six seconds in. This check used to count on getting there first, and on a count of exactly one.)
+  { const sp = await tv$(() => AE.game.openSpot());
+    const was = await tv$(([x, y, z]) => { const G = AE.game, f = G.F[3]; G.place(3, x, y, z, -y, x, 0.3); f.safe = 0; f.stall = false; G.gnomeAt(0, 3, 1.4); return f.gnomesHit; }, sp);
+    ok('Hitting a gnome kills your engine, and the gnome flies', await waitFor(tv, n => { const G = AE.game, f = G.F[3]; return f.gnomesHit === n + 1 && f.stall && G.gnomes[0].fly > 0; }, was, 6000),
+      JSON.stringify(await tv$(n => { const G = AE.game, f = G.F[3], g = G.gnomes[0]; return { hits: [n, f.gnomesHit], stalled: f.stall, gnome: g.fly > 0 ? 'flying' : g.gone > 0 ? 'gone' : 'standing', apart: +(g.p.distanceTo(f.p) * 7).toFixed(2) }; }, was))); }
   await tv$(() => AE.game.spawnCan(4));
   ok('The gas can gives a BIG DECK', await waitFor(tv, () => AE.game.F[4].big > 0, null, 4000));
   await tv$(() => AE.game.dogOut());
@@ -2062,17 +2065,33 @@ try {
       } else bad.push('neither line-up, menu nor story card: ' + st);
       return bad;
     };
+    // The screen has finished sliding in: nothing that is measured moved over three looks, each two frames and 300 ms
+    // after the last. (A fixed wait measured the menu half way in on GitHub's machines, which draw a few frames a second:
+    // there the crew's name tags take ten seconds to reach their places.)
+    const settled = (p, ms = 45000) => p.evaluate(ms => new Promise(done => {
+      const what = { lobby: '#ae-lobby .left > *, #ae-who', menu: '#ae-cards .ae-card, #ae-tags .ae-chip, #ae-menu .head', story: '#ae-story .bar, #ae-story .card > div, #ae-story .how' }[(document.body.className.match(/st-(\w+)/) || [])[1]] || 'body'; // (only what this screen is measured by: the line-up's crew never stands still)
+      const boxes = () => [...document.querySelectorAll(what)].flatMap(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+      let last = boxes(), same = 0; const t0 = performance.now();
+      const look = () => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+        const now = boxes(); same = now.length === last.length && now.every((v, i) => Math.abs(v - last[i]) <= 1.5) ? same + 1 : 0; last = now;
+        if (same >= 3 || performance.now() - t0 > ms) done(same >= 3); else look();
+      }, 300)));
+      look();
+    }), ms * SLOW);
     for (const [what, file, opts] of [['a wide, short window', 'wide', { viewport: { width: 1720, height: 720 } }], ['a phone on its side, as the big screen', 'phone', devices['iPhone 13 landscape']]]) {
       const p = await open('tv-' + file, `http://127.0.0.1:${PORT}/?nosplash=1&nofs=1&net=local&test=1&mute=1`, opts);
       await waitFor(p, () => window.AE && AE.state === 'lobby'); await p.keyboard.press('KeyK'); for (let i = 0; i < 6; i++) await p.keyboard.press('KeyB'); // the keyboard seat first: it is the captain, so no bot picks a game by itself
-      await waitFor(p, () => AE.seats.list.length === 7 && document.querySelectorAll('#ae-q svg').length === 1); await p.waitForTimeout(1200);
-      const bad = await p.evaluate(sticks); await p.screenshot({ path: `tests/out/tv-${file}-lineup.png` });
-      await p.evaluate(() => AE.menu()); await waitFor(p, () => AE.state === 'menu' && document.querySelectorAll('#ae-tags .ae-chip').length === 7); await p.waitForTimeout(1600);
-      bad.push(...await p.evaluate(sticks)); await p.screenshot({ path: `tests/out/tv-${file}-menu.png` });
-      await p.evaluate(() => AE.story('narc')); await waitFor(p, () => AE.state === 'story'); await p.waitForTimeout(900);
-      bad.push(...await p.evaluate(sticks)); await p.screenshot({ path: `tests/out/tv-${file}-story.png` });
+      await waitFor(p, () => AE.seats.list.length === 7 && document.querySelectorAll('#ae-q svg').length === 1);
+      const bad = [], still = async where => { if (!await settled(p)) bad.push(`${where}: still moving after 45 s`); };
+      await still('line-up'); bad.push(...await p.evaluate(sticks)); await p.screenshot({ path: `tests/out/tv-${file}-lineup.png` });
+      await p.evaluate(() => AE.menu()); await waitFor(p, () => AE.state === 'menu' && document.querySelectorAll('#ae-tags .ae-chip').length === 7);
+      await still('menu'); bad.push(...await p.evaluate(sticks)); await p.screenshot({ path: `tests/out/tv-${file}-menu.png` });
+      await p.evaluate(() => AE.story('narc')); await waitFor(p, () => AE.state === 'story');
+      await still('story card'); bad.push(...await p.evaluate(sticks)); await p.screenshot({ path: `tests/out/tv-${file}-story.png` });
       ok(`The line-up, the wall of games and the longest story card fit ${what}`, bad.length === 0, bad.join(' | ') || await p.evaluate(() => `laid out ${innerWidth} x ${innerHeight}`));
       await p.context().close(); } }
+  // (this TV's window was never covered: a game held for want of a picture would be the TV taking its own slowness for that, and a press made meanwhile is dropped)
+  console.log(`      the TV held a game for want of a picture ${await tv$(() => AE.darks).catch(() => '?')} times this night`);
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }

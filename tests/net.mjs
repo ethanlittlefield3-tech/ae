@@ -45,6 +45,20 @@ const mute = page => page.evaluate(() => { for (const c of [PAD.net.hostConn, PA
 const hold = async ph => { const z = await ph.locator('#zl').boundingBox(), x = z.x + z.width / 2, y = z.y + z.height / 2; await ph.mouse.move(x, y); await ph.mouse.down(); await ph.mouse.move(x + 60, y, { steps: 4 }); };
 const stickOf = i => tv$(i => AE.seats.ctl(AE.seats.list[i]).x, i);
 const tvLines = name => logs.filter(l => l.startsWith(name + ' ') && !/GL Driver|GPU stall/.test(l)).length;
+// ----- zoom on a phone (see src/kit/nozoom.js) -----
+const zoomOf = p => p.evaluate(() => Math.round(document.documentElement.clientWidth / visualViewport.width * 100) / 100);
+// a browser that ignores what the page asks for, as Safari does on an iPhone: no scale limits, no touch-action
+const likeSafari = async p => { await p.evaluate(() => { document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1'; const s = document.createElement('style'); s.textContent = '*{touch-action:auto!important}'; document.head.appendChild(s); }); await drawn(p); };
+const touch = (cdp, type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+// what the fingers did reaches the page's own numbers with its next frame: wait for two of them, however slowly the machine draws
+const drawn = async p => { await p.waitForTimeout(350); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60))))); };
+// two real fingers on a line through x, y, from d0 to d1 px from the middle (apart, or together)
+const pinch = async (p, cdp, x, y, d0, d1) => {
+  const pts = d => [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }];
+  await touch(cdp, 'touchStart', pts(d0)); for (let i = 1; i <= 12; i++) { await touch(cdp, 'touchMove', pts(d0 + (d1 - d0) * i / 12)); await p.waitForTimeout(16); }
+  await touch(cdp, 'touchEnd', []); await drawn(p);
+};
+const quickTaps = async (p, x, y, n) => { for (let i = 0; i < n; i++) { await p.touchscreen.tap(x, y); await p.waitForTimeout(70); } };
 let tv, phones = [];
 
 try {
@@ -108,8 +122,53 @@ try {
   ok('Seven phones sit down', await waitFor(tv, () => AE.seats.list.length === 7 && AE.seats.list.every(s => s.on)));
   ok('A phone is in its seat within three seconds of opening the link', first < 3000 * SLOW, first + ' ms');
   for (let i = 0; i < 7; i++) await phones[i].locator('#fname').fill(NAMES[i]);
+  // ----- a button tapped again and again (to a phone's browser, two quick taps are a double tap) -----
+  {
+    const ph = phones[1], row = ph.locator('.frow').first(), id = await row.getAttribute('data-r'), b = await row.locator('button[data-d="1"]').boundingBox();
+    const at = () => ph.evaluate(id => PAD.S.form[id] | 0, id), n = await ph.evaluate(id => PAD.S.ui.rows.find(r => r.id === id).options.length, id), v0 = await at();
+    await quickTaps(ph, b.x + b.width / 2, b.y + b.height / 2, 3);
+    await waitFor(ph, ([id, v, n]) => ((PAD.S.form[id] | 0) - v + n) % n === 3 % n, [id, v0, n], 3000); await ph.waitForTimeout(300); // (and then no fourth step)
+    const v1 = await at();
+    ok('Three quick taps on an arrow of the body builder step three times: none lost, none doubled', n > 3 && (v1 - v0 + n) % n === 3, `${v0} -> ${v1} of ${n}`);
+  }
   for (const p of phones) await p.locator('[data-go]').click();
   await waitFor(tv, () => AE.seats.list.every(s => s.ready)); await waitFor(tv, () => AE.pg && AE.pg.count === 7, null, 20000);
+
+  // ================= no zoom by accident on a phone =================
+  // Mashing a button is a double tap to the phone's browser and two thumbs moving apart are a pinch. An iPhone's browser
+  // ignores what the page says about that, so the page refuses the gestures itself (src/kit/nozoom.js).
+  {
+    const ph = phones[1], cdp = await ph.context().newCDPSession(ph), mid = async sel => { const b = await ph.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    await waitFor(ph, () => !!document.querySelector('.bigb') && !!document.getElementById('zl'), null, 8000);
+    const [bx, by] = await mid('.bigb'), [sx, sy] = await mid('#zl'), c0 = await ph.evaluate(() => PAD.S.c[0]);
+    await quickTaps(ph, bx, by, 4);
+    ok('Four quick taps on a big button are four presses', await waitFor(ph, c => ((PAD.S.c[0] - c) & 255) === 4, c0, 3000), ((await ph.evaluate(() => PAD.S.c[0])) - c0) + ' presses');
+    await likeSafari(ph);
+    const [tx, ty] = await mid('#pbar'); await pinch(ph, cdp, tx, ty, 20, 120);
+    ok('Two fingers moving apart do not zoom the phone page, even in a browser that ignores the page\'s settings as an iPhone does', (await zoomOf(ph)) === 1, 'zoom ' + await zoomOf(ph));
+    await touch(cdp, 'touchStart', [{ x: sx, y: sy, id: 1 }]); await touch(cdp, 'touchStart', [{ x: sx, y: sy, id: 1 }, { x: bx, y: by, id: 2 }]);
+    for (let i = 1; i <= 10; i++) { await touch(cdp, 'touchMove', [{ x: sx - i * 5, y: sy + i * 3, id: 1 }, { x: bx, y: by, id: 2 }]); await ph.waitForTimeout(16); }
+    const both = await waitFor(ph, () => PAD.S.mx < -0.5 && PAD.held.size === 1, null, 3000), was = await ph.evaluate(() => PAD.S.mx + ' ' + PAD.held.size);
+    await touch(cdp, 'touchEnd', []); await drawn(ph);
+    ok('...nor a thumb on the stick and a thumb on a button moving apart, and both keep working', both && (await zoomOf(ph)) === 1, `zoom ${await zoomOf(ph)}, stick and buttons held: ${was}`);
+    // zoomed anyway: a pinch the page never sees as touches
+    await cdp.send('Input.synthesizePinchGesture', { x: 190, y: 400, scaleFactor: 2, relativeSpeed: 800 });
+    const bar = await waitFor(ph, () => PAD.zoomed && !!document.getElementById('nk-unzoom'), null, 5000);
+    const geo = await ph.evaluate(() => { const b = document.getElementById('nk-unzoom'), r = b && b.getBoundingClientRect(), v = visualViewport; return r && { bar: [r.left, r.top, r.right, r.bottom].map(Math.round), shows: [v.offsetLeft, v.offsetTop, v.offsetLeft + v.width, v.offsetTop + v.height].map(Math.round), text: b.textContent }; });
+    ok('A phone page that is zoomed anyway says so, in a bar across the top of what shows', bar && !!geo && [0, 1, 2].every(i => Math.abs(geo.bar[i] - geo.shows[i]) <= 1) && geo.bar[3] < geo.shows[3] && /Zoomed in/.test(geo.text), JSON.stringify(geo));
+    await ph.screenshot({ path: 'tests/out/phone-zoomed.png' });
+    await ph.evaluate(() => { window.__fits = 0; addEventListener('resize', () => window.__fits++); });
+    for (let i = 0; i < 3 && (await zoomOf(ph)) > 1; i++) await pinch(ph, cdp, 195, 400, 90, 15);
+    ok('...and steps aside, so two fingers moving together zoom it back out (the buttons used to block that)', (await zoomOf(ph)) === 1 && await waitFor(ph, () => !PAD.zoomed && !document.getElementById('nk-unzoom'), null, 5000), 'zoom ' + await zoomOf(ph));
+    ok('...and then tells the page to fit itself again', await waitFor(ph, () => window.__fits > 0, null, 3000));
+    await cdp.send('Input.synthesizePinchGesture', { x: 190, y: 400, scaleFactor: 1.7, relativeSpeed: 800 }); await waitFor(ph, () => !!document.getElementById('nk-unzoom'), null, 5000);
+    const before = ph.url(), at = await ph.evaluate(() => { const b = document.getElementById('nk-unzoom').getBoundingClientRect(), v = visualViewport; return [(b.left + b.width / 2 - v.offsetLeft) * v.scale, (b.top + b.height / 2 - v.offsetTop) * v.scale]; });
+    await ph.touchscreen.tap(at[0], at[1]);
+    const fresh = await waitFor(ph, u => location.href !== u && document.body.classList.contains('playing') && !document.body.classList.contains('lost') && !!document.querySelector('.bigb'), before, 20000);
+    ok('A tap on the bar opens the phone page afresh, the one thing that always resets the zoom', fresh && (await zoomOf(ph)) === 1, 'zoom ' + await zoomOf(ph));
+    ok('...and the phone is back in its own seat', await waitFor(tv, () => AE.seats.list.length === 7 && AE.seats.list.every(s => s.on && s.ready) && AE.seats.list[1].name === 'BO' && KIT.net.players.size === 8 && KIT.couch.pads.size === 7, null, 8000), JSON.stringify(await tv$(() => [AE.seats.list.map(s => s.name + (s.on ? '' : ':off')).join(), KIT.net.players.size, KIT.couch.pads.size])));
+  }
+
   await tv$(() => { window.__gone = []; window.__back = []; AE.seats.on('gone', s => __gone.push(s.name)); AE.seats.on('back', (s, wasOn) => __back.push(s.name + (wasOn ? ':swap' : ':back'))); });
 
   // ----- INVITE: anyone in the line-up can pass the room on -----

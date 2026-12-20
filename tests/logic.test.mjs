@@ -550,3 +550,91 @@ test('phones: a TV whose window is hidden looks once a second, and still lets a 
   while (n < 20) { R.t += 1000; n++; if (!R.look()) break; }
   assert.equal(n, 5, 'one look counts a quarter of a second at most, so the fifth look lets go');
 }));
+
+// ----- no zoom by accident on a phone (src/kit/nozoom.js): what happens to each finger -----
+const { startMode, endAct, secondTap, zoomOf, ZOOMED } = await import('../src/kit/nozoom.js');
+const finger = o => startMode({ fingers: 1, surface: false, editable: false, zoomed: false, cancelable: true, ...o });
+const lift = o => endAct({ mode: 'native', tap: true, second: false, editable: false, zoomed: false, cancelable: true, ...o });
+
+test('zoom: a touch on a stick or a big button is refused outright, and a lone tap anywhere else is left to the browser', () => {
+  assert.equal(finger({ surface: true }), 'game');
+  assert.equal(finger({ surface: true, fingers: 2 }), 'game');
+  assert.equal(finger({}), 'native');
+  assert.equal(lift({}), '', 'a lone tap is the browser\'s own click');
+  assert.equal(lift({ mode: 'game' }), '', 'a stick or big button works by pointer events: there is no click to pass on');
+});
+
+test('zoom: a second finger is a pinch to the browser, so it is refused, and its tap still clicks', () => {
+  assert.equal(finger({ fingers: 2 }), 'mine');
+  assert.equal(lift({ mode: 'mine' }), 'click');
+  assert.equal(lift({ mode: 'mine', tap: false }), '', 'a finger that slid away was not a tap');
+});
+
+test('zoom: the second of two quick taps is taken from the browser and clicked by hand, so no tap is lost and none doubles', () => {
+  assert.equal(lift({ second: true }), 'click');
+  assert.equal(lift({ second: true, tap: false }), '', 'a drag is not a tap');
+  assert.equal(lift({ second: true, cancelable: false }), '', 'what the browser will not let go of stays the browser\'s, or the tap would count twice');
+  assert.equal(lift({ second: true, editable: true }), '', 'a text field keeps its double tap (it picks a word)');
+});
+
+test('zoom: a text field always gets its touches', () => {
+  assert.equal(finger({ editable: true }), 'native');
+  assert.equal(finger({ editable: true, fingers: 2 }), 'native');
+});
+
+test('zoom: a page that is zoomed in steps aside, so a pinch or a double tap can zoom it back out', () => {
+  assert.equal(finger({ zoomed: true, surface: true }), 'native');
+  assert.equal(finger({ zoomed: true, fingers: 2 }), 'native');
+  assert.equal(lift({ zoomed: true, second: true }), '');
+});
+
+test('zoom: two taps are a double tap when they are close in time and place, a little wider than the browsers count', () => {
+  const first = { x: 100, y: 100, t: 1000 };
+  assert.ok(secondTap(first, 100, 100, 1100));
+  assert.ok(secondTap(first, 140, 120, 1349), 'the browsers allow about 45 px and 350 ms');
+  assert.ok(secondTap(first, 100, 100, 1499));
+  assert.ok(!secondTap(first, 100, 100, 1500), 'half a second later it is a new tap');
+  assert.ok(!secondTap(first, 100, 161, 1100), 'somewhere else it is another button');
+  assert.ok(!secondTap(null, 100, 100, 1100), 'the first tap is never a second');
+});
+
+test('zoom: how far a page is zoomed in is its width over the width that shows', () => {
+  assert.equal(zoomOf(390, 390), 1);
+  assert.equal(zoomOf(390, 195), 2);
+  assert.ok(zoomOf(1280, 1280) < ZOOMED, 'a big screen page laid out 1280 wide on a phone is not zoomed in');
+  assert.ok(zoomOf(390, 371) > ZOOMED, 'five percent counts');
+  assert.ok(zoomOf(390, 384) > ZOOMED, 'and so do the last two percent of a pinch that stopped short: the page must still step aside, or they can never be undone');
+  assert.ok(zoomOf(390, 389) < ZOOMED && zoomOf(320, 319.4) < ZOOMED, 'a pixel of rounding does not');
+  assert.equal(zoomOf(390, 0), 1, 'a browser that gives no width is not called zoomed');
+});
+
+// ----- is the TV's picture showing? (src/ae/sight.js) -----
+const { createSight, DARK_MS } = await import('../src/ae/sight.js');
+// plays a page: every entry is [ms the clock moves on, how many frames were drawn meanwhile], and one tick follows each
+const watch = steps => { const S = createSight(); let now = 1000, frames = 0, dark = false; S.tick(frames, now); for (const [ms, drew] of steps) { now += ms; frames += drew; S.tick(frames, now); dark = dark || S.dark; } return { dark, S }; };
+const ticks = (n, drew = 0, ms = 100) => Array.from({ length: n }, () => [ms, drew]);
+
+test('picture: a TV that draws is never taken for a covered window, however slowly it draws', () => {
+  assert.equal(watch(ticks(600, 1)).dark, false, 'a frame every tick');
+  assert.equal(watch(Array.from({ length: 200 }, (_, i) => [100, i % 20 === 19 ? 1 : 0])).dark, false, 'a frame every two seconds');
+});
+
+test('picture: a window that gets no frames while its clock runs is dark after three seconds, not sooner', () => {
+  assert.equal(watch(ticks(29)).dark, false, '2.9 s');
+  assert.equal(watch(ticks(30)).dark, true, '3.0 s');
+  assert.equal(DARK_MS, 3000);
+});
+
+test('picture: a TV that was busy for seconds and then draws late is not taken for a covered window (it was, and a tap was lost)', () => {
+  // a game is being built: two seconds with no tick and no frame, then the clock runs again and the next frame is 1.3 s late
+  const { dark, S } = watch([...ticks(10, 1), [2000, 0], ...ticks(13), [100, 1]]);
+  assert.equal(dark, false); assert.equal(S.gone, 0, 'and the frame clears the count');
+  assert.equal(watch([...ticks(10, 1), [20000, 0], ...ticks(27)]).dark, false, 'twenty seconds held up count as a quarter of a second');
+  assert.equal(watch([...ticks(10, 1), [20000, 0], ...ticks(28)]).dark, true, 'and from there the three seconds run as ever');
+});
+
+test('picture: a clock slowed to one tick a second still gets there, and a frame or a look from the page starts the count again', () => {
+  assert.equal(watch(ticks(11, 0, 1000)).dark, false); assert.equal(watch(ticks(12, 0, 1000)).dark, true, 'a tick counts a quarter of a second at most');
+  const { S } = watch(ticks(40)); assert.equal(S.dark, true); S.reset(); assert.equal(S.dark, false, 'the page was shown again');
+  const again = watch([...ticks(40), [100, 1]]); assert.equal(again.S.dark, false, 'a frame came');
+});

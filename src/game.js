@@ -425,11 +425,11 @@ export function createGame({ renderer, net, couch, quality }) {
   // it), its tab is in the background, the lid is half shut. Nobody can see the game then, also not over a screen share,
   // so a game that is running waits, and every phone says why. (It used to play on blind.) Menus and the drinks card
   // are worked from the phones and carry on. main.js says when: setDark().
-  let dark = false, darkAt = 0;
+  let dark = false, darkAt = 0, darks = 0; // (darks: how often it went dark, for the tests: a night whose window is never covered must show none)
   const HELD = 'The big screen is not showing, so the game waits. Bring the AE window back to the front.';
   function setDark(on) { // called over and over while it lasts: the night can move on in the dark (a game picked from a phone starts, and waits)
     on = !!on;
-    if (on !== dark) { dark = on; if (on) darkAt = performance.now(); else if (state === 'game' && performance.now() - darkAt > 1500) toast('Paused while this window was hidden'); }
+    if (on !== dark) { dark = on; if (on) { darkAt = performance.now(); darks++; } else if (state === 'game' && performance.now() - darkAt > 1500) toast('Paused while this window was hidden'); }
     couch.hold(dark && state === 'game' && game ? HELD : '');
   }
   function frame(dt, draw = true) {
@@ -466,7 +466,7 @@ export function createGame({ renderer, net, couch, quality }) {
     setTimeout(next, 6000);
   }
   const G = {
-    start, frame, resize, onQuality, setDark, get dark() { return dark; }, passLink, running: true, seats, GAMES,
+    start, frame, resize, onQuality, setDark, get dark() { return dark; }, get darks() { return darks; }, passLink, running: true, seats, GAMES,
     get state() { return state; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; }, get gaunt() { return gaunt; }, get build() { return build; }, gauntlet: ids => startGauntlet(ids || shuffle(GAMES.map(g => g.id))),
     go(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; startGame(d); }); }, menu: goMenu, lobby: goLobby,
     story(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; goStory(d); }); }, // (for the tests: a game's story card)

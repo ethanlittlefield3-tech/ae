@@ -7,6 +7,7 @@ import { CONFIG, QS } from './kit/config.js';
 import { Net } from './kit/net.js';
 import { LOGO_SVG } from './kit/splash.js';
 import { stick } from './kit/input.js';
+import { noZoom } from './kit/nozoom.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -203,7 +204,7 @@ function form(ui, scr) {
     else if (b.dataset.go != null) { done = !done; paint(); push(true); }
   };
 }
-window.PAD = { S, send, held, get net() { return net; }, uid, joinLink }; // for the headless test
+window.PAD = { S, send, held, get net() { return net; }, uid, joinLink, get zoomed() { return !!zoom && zoom.zoomed; } }; // for the headless test
 
 // ----- keep the phone awake and full screen while it is a controller -----
 let lock = null;
@@ -213,5 +214,9 @@ function fullscreen() { if (QS.get('nofs')) return; try { const el = document.do
 // the first touch anywhere keeps the screen on (browsers only allow that after a touch)
 addEventListener('pointerdown', () => { wake(); }, { passive: true });
 addEventListener('contextmenu', e => e.preventDefault());
+// No zoom by accident: to the browser, mashing a button is a double tap and two thumbs moving apart are a pinch (see
+// kit/nozoom.js). If the page is zoomed anyway it says so, and a tap on that bar opens the page afresh, the one thing that
+// always resets the zoom (a plain reload brings the zoom back). The phone comes back as the same player: same browser id.
+const zoom = noZoom({ surface: '.zone, .bigb', reset: () => { const u = new URL(location.href), code = (net && net.code) || $('pjcode').value; if (code) u.searchParams.set('room', code); u.searchParams.set('z', Date.now().toString(36)); location.replace(u.href); } });
 // from the QR code the room is in the address: join straight away
 if (QS.get('room')) join();
