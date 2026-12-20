@@ -638,3 +638,22 @@ test('picture: a clock slowed to one tick a second still gets there, and a frame
   const { S } = watch(ticks(40)); assert.equal(S.dark, true); S.reset(); assert.equal(S.dark, false, 'the page was shown again');
   const again = watch([...ticks(40), [100, 1]]); assert.equal(again.S.dark, false, 'a frame came');
 });
+
+// ----- LAST PARACHUTE: the altimeter, who can rip the chute off whom, and the drinks -----
+import * as LP from '../src/ae/games/parachute-logic.js';
+test('LAST PARACHUTE: the altimeter runs from 12,000 feet to the pull at 1,000 in the jump\'s time, and never below', () => {
+  assert.equal(LP.altAt(0, 45), 12000); assert.equal(LP.altAt(45, 45), 1000); assert.equal(LP.altAt(90, 45), 1000); assert.equal(LP.altAt(22.5, 45), 6500);
+  assert.equal(LP.feet(12000), '12,000 FT'); assert.equal(LP.feet(6549), '6,500 FT'); assert.equal(LP.feet(-3), '0 FT');
+});
+test('LAST PARACHUTE: a grab takes the chute only up close, once the wearer\'s grace is over, and not while stunned', () => {
+  assert.ok(LP.canSteal(1.2, 1.7, 0, 0)); assert.ok(!LP.canSteal(2.0, 1.7, 0, 0), 'too far');
+  assert.ok(!LP.canSteal(1.0, 1.7, 0.4, 0), 'the new wearer\'s grace'); assert.ok(!LP.canSteal(1.0, 1.7, 0, 0.2), 'stunned');
+});
+test('LAST PARACHUTE drinks: the lander drinks nothing that jump, everyone else 1; nobody pulled, everyone drinks', () => {
+  assert.deepEqual(LP.jumpSips(4, 2), [1, 1, 0, 1]); assert.deepEqual(LP.jumpSips(3, -1), [1, 1, 1]);
+  const rows = LP.tally([{ id: 'a', landed: 2, missed: 1, held: 30, steals: 3 }, { id: 'b', landed: 1, missed: 2, held: 50 }, { id: 'c', landed: 0, missed: 3, held: 0, birds: 1 }]);
+  assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[1, 4, true], [2, 2, false], [3, 0, false]]);
+  assert.equal(rows[0].note, 'landed 2× · ripped it off 3×'); assert.equal(rows[2].note, 'hit 1 bird');
+  assert.deepEqual(LP.tally([{ id: 'a', landed: 1, missed: 2, held: 9 }, { id: 'b', landed: 1, missed: 2, held: 20 }]).map(r => r.win), [false, true], 'a tie goes to the longer wear');
+  assert.ok(LP.tally([{ id: 'a', landed: 0, missed: 3, held: 0 }, { id: 'b', landed: 0, missed: 3, held: 0 }]).every(r => !r.win && r.give === 0), 'nobody landed, nobody wins');
+});
