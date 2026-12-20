@@ -2606,3 +2606,19 @@ body:has(.hud-elevator) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-minigolf .say { --tilt: -2deg; position: absolute; left: 14vw; right: 14vw; bottom: 3vh; text-align: center; font: 800 clamp(16px, 2.1vw, 34px)/1.1 var(--font); letter-spacing: .08em; color: #fff; -webkit-text-stroke: 1.5px #14181c; paint-order: stroke fill; text-shadow: 0 4px 0 #14181c; opacity: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-minigolf .say.pop { opacity: 1; animation: pin .3s ease-out both; }
 .hud-minigolf .ae-banner { color: #5BE37D; }
+/* ---------- ZOMBIE PROM: 80s prom neon over a school gym ---------- */
+.hud-zombieprom { --zp: #B6FF3B; --zpk: #FF3FAE; --zpc: #37E6FF; font-family: var(--font); }
+.hud-zombieprom::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 58%, #12061fcc 100%); }
+.hud-zombieprom .zp-board { position: absolute; left: 50%; top: 2.2vh; transform: translateX(-50%); display: flex; align-items: center; gap: 1.6vw; padding: .45em 1.4em; border-radius: 14px; background: #12061fd9; border: 3px solid var(--zpk); box-shadow: 0 0 14px var(--zpk), inset 0 0 12px #ff3fae55; }
+.hud-zombieprom .zp-board span { display: flex; flex-direction: column; align-items: center; font: 800 clamp(9px, .9vw, 15px)/1 var(--font); letter-spacing: .2em; }
+.hud-zombieprom .zp-board span b { font: 900 clamp(20px, 2.6vw, 44px)/1 var(--font); letter-spacing: 0; margin-bottom: .1em; }
+.hud-zombieprom .zp-h { color: var(--zpc); text-shadow: 0 0 10px var(--zpc); } .hud-zombieprom .zp-z { color: var(--zp); text-shadow: 0 0 10px var(--zp); }
+.hud-zombieprom .zp-clock { font: 900 clamp(22px, 3vw, 50px)/1 var(--font); color: #fff1fa; text-shadow: 0 0 12px var(--zpk), 0 0 2px #fff; min-width: 3.2em; text-align: center; }
+.hud-zombieprom .zp-clock.late { color: var(--zpk); animation: blink .5s steps(1) infinite; }
+.hud-zombieprom .zp-round { position: absolute; right: 2.6vw; top: 3vh; font: 900 clamp(11px, 1.2vw, 20px)/1 var(--font); letter-spacing: .2em; color: var(--zpc); text-shadow: 0 0 8px var(--zpc); }
+.hud-zombieprom .zp-title { position: absolute; right: 2.6vw; bottom: 3.2vh; font: italic 900 clamp(14px, 1.8vw, 30px)/1 var(--font); letter-spacing: .08em; color: #fff1fa; text-shadow: 0 0 6px var(--zpk), 0 0 16px var(--zpk); transform: rotate(-4deg); }
+.hud-zombieprom .zp-roster { position: absolute; left: 2.6vw; top: 3vh; display: flex; flex-direction: column; gap: .6vh; }
+.hud-zombieprom .zp-roster span { font: 800 clamp(11px, 1.15vw, 19px)/1 var(--font); letter-spacing: .08em; color: var(--pc); text-shadow: 0 0 6px #000, 0 0 2px #000; }
+.hud-zombieprom .zp-roster span.zed { color: var(--zp); font-style: italic; } .hud-zombieprom .zp-roster span b { color: #FFD23A; }
+.hud-zombieprom .zp-say { --tilt: -2deg; position: absolute; left: 14vw; right: 14vw; top: 22vh; text-align: center; font: 900 clamp(15px, 2vw, 32px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .06em; color: var(--zp); text-shadow: 3px 3px 0 #2a0b3a, 0 0 14px #b6ff3b88; opacity: 0; transition: opacity .3s; }
+.hud-zombieprom .zp-say.pop { opacity: 1; animation: pin .3s ease-out both; }
