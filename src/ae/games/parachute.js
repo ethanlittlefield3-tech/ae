@@ -130,9 +130,9 @@ export default {
     const C = { who: -1, x: 0, z: 0, vx: 0, vz: 0, lock: -1, lockT: 0, spin: 0 };
 
     // ----- the TV: a wrist altimeter, the jump, who wears it -----
-    hud.innerHTML = `<div class="lp-top"><span class="lp-jump"></span><span class="lp-who"></span></div>
+    hud.innerHTML = `<div class="lp-white"></div><div class="lp-top"><span class="lp-jump"></span><span class="lp-who"></span></div>
       <div class="lp-alt"><div class="lp-dial"><i class="lp-red"></i><b class="lp-needle"></b><span class="lp-ft">12,000 FT</span></div></div>
-      <div class="lp-roster"></div><div class="lp-say"></div><div class="lp-honk">HONK</div><div class="lp-white"></div>`;
+      <div class="lp-roster"></div><div class="lp-say"></div><div class="lp-honk">HONK</div>`;
     const $ = s => hud.querySelector(s), el = { jump: $('.lp-jump'), who: $('.lp-who'), needle: $('.lp-needle'), ft: $('.lp-ft'), roster: $('.lp-roster'), say: $('.lp-say'), honk: $('.lp-honk'), white: $('.lp-white'), alt: $('.lp-alt') };
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 2.4; };
     let dirty = true;
@@ -294,7 +294,7 @@ export default {
         if (!any || flock.t > 9) flock = null;
       }
       // the HONK warning: the first bird still off screen shows an arrow at the edge it will come in from
-      { let show = false; if (flock && flock.t < WARN + 1.4) { const b = flock.birds[0]; _p.set(b.x ?? flock.x, 0, b.z ?? flock.z).project(camera); if (Math.abs(_p.x) > 0.92 || Math.abs(_p.y) > 0.88) { const k = 1 / Math.max(Math.abs(_p.x) / 0.9, Math.abs(_p.y) / 0.84); show = true; el.honk.style.left = `${(_p.x * k + 1) / 2 * 100}%`; el.honk.style.top = `${(1 - _p.y * k) / 2 * 100}%`; } } el.honk.classList.toggle('on', show); }
+      { let show = false; if (flock && play && flock.t < WARN + 1.4) { const b = flock.birds[0]; _p.set(b.x ?? flock.x, 0, b.z ?? flock.z).project(camera); if (Math.abs(_p.x) > 0.92 || Math.abs(_p.y) > 0.88) { const k = 1 / Math.max(Math.abs(_p.x) / 0.9, Math.abs(_p.y) / 0.84); show = true; el.honk.style.left = `${(_p.x * k + 1) / 2 * 100}%`; el.honk.style.top = `${(1 - _p.y * k) / 2 * 100}%`; } } el.honk.classList.toggle('on', show); }
       // clouds drift through
       for (const b of banks) { b.x += b.vx * dt; b.z += b.vz * dt; if (b.x > RX + 9) { b.x = -RX - 9; b.z = (rnd() - 0.5) * RZ * 1.4; } if (b.x < -RX - 9) { b.x = RX + 9; b.z = (rnd() - 0.5) * RZ * 1.4; } if (Math.abs(b.z) > RZ) b.vz = -b.vz; }
 
@@ -305,7 +305,7 @@ export default {
       scene.fog.near = D * 0.5; scene.fog.far = D * (1.6 + (1 - alt / TOP) * 6);
       // cloud decks: the crowd falls through one at three altitudes
       if (deckNext < DECKS.length && alt <= DECKS[deckNext] && play) { deckNext++; deckY = -170; }
-      if (deckY > -9000) { deckY += dt * 85; if (deckY > fitH + 30) deckY = -9999; }
+      if (deckY > -9000) { deckY += dt * 85; if (deckY > fitH + 30 || phase === 'land') deckY = -9999; }
       deckP.forEach((p, k) => { if (deckY < -9000) { deckI.setMatrixAt(k, _m.makeScale(0, 0, 0)); return; } _m.compose(_p.set(p.x, deckY + p.y0, p.z), _q.identity(), _s.set(p.s, p.s * 0.35, p.s * 0.8)); deckI.setMatrixAt(k, _m); });
       deckI.instanceMatrix.needsUpdate = true;
       const wo = deckY > fitH - 14 && deckY < fitH + 16 ? 1 - Math.abs(deckY - fitH - 1) / 15 : 0; el.white.style.opacity = Math.max(0, wo * 0.85).toFixed(2);
