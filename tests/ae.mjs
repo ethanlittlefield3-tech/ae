@@ -2034,12 +2034,12 @@ try {
     await tapB(phones[HI], 0, 152);
     if (!await waitFor(tv, () => AE.game.freeze > 0 || !AE.game.carry, null, 2500)) await tapB(phones[HI], 0, 153);
     ok('SCREAM while held: the sitter freezes and drops the baby', await waitFor(tv, i => !AE.game.carry && AE.game.Cs[i].screams === 2 && AE.game.Cs[i].yells === 1, HI, 5000), JSON.stringify(await tv$(i => [AE.game.Cs[i].screams, AE.game.Cs[i].yells, !!AE.game.carry, AE.game.freeze], HI)));
-    await tv$(i => { const G = AE.game; G.unfreeze(); G.place(i, 2.6, 2.2); G.placeSitter(2.6, 2.75); G.grab(); }, HI);
+    await tv$(i => { const G = AE.game; G.unfreeze(); G.place(i, 0.5, 2.6); G.placeSitter(0.5, 2.0); G.grab(); }, HI); // (the pen's front edge is at z 1.55: a sitter this close drops the baby in)
     ok('Carried to the playpen, the baby goes in and the sitter scores', await waitFor(tv, i => AE.game.Cs[i].pen && AE.game.sitter.penned === 1, HI, 6000), JSON.stringify(await tv$(i => [AE.game.Cs[i].pen, AE.game.Cs[i].held, AE.game.sitter.penned, AE.game.sit.x, AE.game.sit.z], HI)));
     ok('...and the baby\'s phone gets CLIMB', await waitFor(phones[HI], () => /CLIMB/.test(document.getElementById('scr').textContent), null, 6000));
     await tv$(() => AE.game.placeSitter(-7, -4.5));
-    for (let k = 0; k < 40 && await tv$(i => AE.game.Cs[i].pen, HI); k++) { const c0 = await tv$(i => AE.game.Cs[i].climb, HI); await tapB(phones[HI], 0, 160 + k); await waitFor(tv, ([i, c]) => !AE.game.Cs[i].pen || AE.game.Cs[i].climb > c, [HI, c0], 1500); }
-    ok('Mashing CLIMB gets a baby out of the playpen', await tv$(i => !AE.game.Cs[i].pen, HI), await tv$(i => AE.game.Cs[i].climb, HI));
+    for (let k = 0; k < 60 && await tv$(i => AE.game.Cs[i].pen, HI); k++) { const c0 = await tv$(i => AE.game.Cs[i].climb, HI); await tapB(phones[HI], 0, 160 + k); await waitFor(tv, ([i, c]) => !AE.game.Cs[i].pen || AE.game.Cs[i].climb > c, [HI, c0], 1500); }
+    ok('Mashing CLIMB gets a baby out of the playpen', await tv$(i => !AE.game.Cs[i].pen && AE.game.Cs[i].jailbreaks === 1, HI), await tv$(i => [AE.game.Cs[i].pen, AE.game.Cs[i].climb, AE.game.Cs[i].jailbreaks], HI));
     await tv$(i => { const G = AE.game, t = G.things[0]; G.placeSitter(6, 3); G.place(i, t.x, t.z + 0.4); }, HJ);
     ok('A baby sitting at THE OUTLET fills its bar', await waitFor(tv, () => AE.game.things[0].p > 0.06, null, 6000), await tv$(() => AE.game.things[0].p));
     { const p0 = await tv$(() => { const G = AE.game, t = G.things[0]; G.unfreeze(); G.placeSitter(t.x + 1, t.z + 0.6); return t.p; });

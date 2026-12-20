@@ -127,7 +127,7 @@ export default {
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.7 }); ch.root.add(tag); const ring = ringMk(ctx.color(seat)); ch.root.add(ring);
       const wave = new THREE.Mesh(waveG, waveM); wave.rotation.x = -PI / 2; wave.visible = false; scene.add(wave);
       scene.add(ch.root);
-      return { seat, i, ch, tag, ring, diaper, pin, apron, wave, waveT: 0, x: 0, z: 0, h: 0, vx: 0, vz: 0, sitter: false, held: false, pen: false, climb: 0, wig: 0, screams: SCREAMS, cool: 0, score: 0, take: 0, touch: 0, got: 0, yells: 0, penned: 0, jailed: 0, held_: 0, ui: '', botT: 0, botGoal: null, awake: 0 };
+      return { seat, i, ch, tag, ring, diaper, pin, apron, wave, waveT: 0, x: 0, z: 0, h: 0, vx: 0, vz: 0, sitter: false, held: false, pen: false, climb: 0, wig: 0, screams: SCREAMS, cool: 0, score: 0, take: 0, touch: 0, got: 0, yells: 0, penned: 0, jailed: 0, jailbreaks: 0, ui: '', botT: 0, botGoal: null, awake: 0 };
     });
     const order = shuffle(Cs, rnd);
 
@@ -246,7 +246,7 @@ export default {
       if (ox > 0 && oz > 0) { if (ox < oz) o.x += Math.sign(dx || 1) * ox; else o.z += Math.sign(dz || 1) * oz; }
     }
     function climbOut(c) {
-      c.pen = false; c.climb = 0; const dx = c.x - PEN.x, dz = c.z - PEN.z;
+      c.pen = false; c.climb = 0; c.jailbreaks++; const dx = c.x - PEN.x, dz = c.z - PEN.z;
       if (Math.abs(dx) / PEN.hw > Math.abs(dz) / PEN.hd) c.x = PEN.x + Math.sign(dx || 1) * (PEN.hw + 0.45); else c.z = PEN.z + Math.sign(dz || 1) * (PEN.hd + 0.45);
       c.ch.st.squash = 0.8; say(pickOf(SAY.out(c.seat.name))); ctx.status(c.seat, { msg: 'BABY' }); babyScreen(c); roster(); ctx.tone({ type: 'triangle', f0: 400, f1: 900, dur: 0.2, vol: 0.07 });
     }
