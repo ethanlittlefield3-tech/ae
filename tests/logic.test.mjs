@@ -638,3 +638,50 @@ test('picture: a clock slowed to one tick a second still gets there, and a frame
   const { S } = watch(ticks(40)); assert.equal(S.dark, true); S.reset(); assert.equal(S.dark, false, 'the page was shown again');
   const again = watch([...ticks(40), [100, 1]]); assert.equal(again.S.dark, false, 'a frame came');
 });
+
+// ----- DR. NOBODY: the holes, the junk, the twitch and the drinks -----
+import { HOLES as NB_HOLES, JUNK as NB_JUNK, TOOLS as NB_TOOLS, BELLY as NB_BELLY, lengthOf as nbLen, nearest as nbNear, pointAt as nbAt, halfWidth as nbW, check as nbCheck, sweep as nbSweep, fits as nbFits, deal as nbDeal, canLift as nbLift, handsFor as nbHands, toolFor as nbTool, BODY as NB_BODY, stepBody as nbBody, tally as nbTally } from '../src/ae/games/nobody-logic.js';
+test('DR. NOBODY has five holes inside the belly, none running into another, each with room for the biggest thing that goes in it', () => {
+  assert.equal(NB_HOLES.length, 5); assert.equal(NB_HOLES.filter(h => h.big).length, 1);
+  const maxR = h => Math.max(...Object.values(NB_JUNK).filter(j => !!j.big === !!h.big).map(j => j.r));
+  for (const h of NB_HOLES) { assert.ok(nbFits(h, maxR(h)), h.id + ' sticks out of the belly'); assert.ok(nbLen(h.pts) > 1.8, h.id + ' is too short to be a game'); assert.ok(h.clear >= 0.1, h.id + ' is too tight for a phone stick'); }
+  for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) {
+    const a = NB_HOLES[i], b = NB_HOLES[j]; let gap = 9;
+    for (let s = 0; s <= nbLen(a.pts); s += 0.02) { const p = nbAt(a.pts, s); gap = Math.min(gap, nbNear(b.pts, p.x, p.z).d); }
+    assert.ok(gap - nbW(a, maxR(a)) - nbW(b, maxR(b)) > 0.1, `${a.id} and ${b.id} run into each other`);
+  }
+});
+test('DR. NOBODY: along the middle of a hole is safe, the side is a BZZT, the far end is out, and a quick flick cannot hop a wall', () => {
+  for (const h of NB_HOLES) {
+    const r = h.big ? 0.27 : 0.13, L = nbLen(h.pts);
+    for (let s = 0; s < L - 0.1; s += 0.05) { const p = nbAt(h.pts, s); assert.equal(nbCheck(h, r, p.x, p.z).k, 'ok', `${h.id} at ${s.toFixed(2)}`); }
+    const e = nbAt(h.pts, L); assert.equal(nbCheck(h, r, e.x, e.z).k, 'out');
+    const [[ax, az], [bx, bz]] = h.pts, sl = Math.hypot(bx - ax, bz - az), p = { x: (ax + bx) / 2, z: (az + bz) / 2 }, nx = -(bz - az) / sl, nz = (bx - ax) / sl; // the middle of the first leg, and straight out to its side
+    assert.equal(nbCheck(h, r, p.x + nx * (h.clear + 0.02), p.z + nz * (h.clear + 0.02)).k, 'touch', h.id + ' side');
+    const st = nbAt(h.pts, 0), far = nbAt(h.pts, L * 0.8); // straight across the belly from the bottom of the hole to near its end: it has to cross a wall
+    assert.equal(nbSweep(h, r, st.x, st.z, far.x, far.z).k, 'touch', h.id + ' straight across');
+  }
+});
+test('DR. NOBODY deals one thing a hole, a big one in the gut, and every tool gets work; a sleeping phone does not lock its things away', () => {
+  for (let s = 1; s < 300; s++) {
+    const d = nbDeal(rng(s)); assert.equal(d.length, 5);
+    for (const [i, x] of d.entries()) { assert.equal(x.hole, NB_HOLES[i].id); assert.equal(!!NB_JUNK[x.k].big, !!NB_HOLES[i].big); }
+    for (const t of NB_TOOLS) assert.ok(d.some(x => NB_JUNK[x.k].tool === t), `seed ${s}: nothing for the ${t}`);
+    assert.equal(new Set(d.map(x => x.k)).size, 5);
+  }
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(nbTool), ['tweezers', 'magnet', 'plunger', 'tweezers', 'magnet', 'plunger']);
+  assert.ok(nbLift('keys', 'magnet', ['magnet']) && !nbLift('keys', 'tweezers', ['tweezers', 'magnet']) && nbLift('keys', 'tweezers', ['tweezers']));
+  assert.equal(nbHands(1), 1); assert.equal(nbHands(5), 2);
+});
+test('DR. NOBODY: a twitch throws the body further than any hole has room for, and it settles again within two seconds', () => {
+  const b = { x: 0, z: 0, vx: NB_BODY.kick, vz: 0 }; let peak = 0;
+  for (let t = 0; t < 2; t += 1 / 60) { nbBody(b, 1 / 60); peak = Math.max(peak, Math.abs(b.x)); }
+  assert.ok(peak > Math.max(...NB_HOLES.map(h => h.clear)) + 0.02, 'peak ' + peak); assert.ok(Math.abs(b.x) < 0.01 && Math.abs(b.vx) < 0.05, 'still moving ' + b.x);
+});
+test('DR. NOBODY drinks: all five out, the patient drinks 2 and the MVP hands out 2; a flatline, the surgeons drink and the last buzz drinks 2; a seat that did nothing wins nothing', () => {
+  const S = [{ id: 'a', out: 3, zaps: 1, active: true }, { id: 'b', out: 2, zaps: 0, active: true }, { id: 'c', out: 0, zaps: 0, active: false }], P = { id: 'p', active: true, twitches: 2 };
+  let r = nbTally('all', S, P); const by = id => r.find(x => x.id === id);
+  assert.equal(by('p').take, 2); assert.equal(by('a').give, 2); assert.ok(by('a').win && by('b').win && !by('c').win && !by('p').win);
+  r = nbTally('flat', S, P, 'b'); assert.deepEqual(['a', 'b', 'c'].map(id => by(id).take), [1, 2, 1]); assert.ok(by('p').win && by('p').give === 2);
+  r = nbTally('time', S, { ...P, active: false }); assert.ok(!by('p').win && by('p').give === 0); assert.ok(S.every(s => by(s.id).take === 1));
+});

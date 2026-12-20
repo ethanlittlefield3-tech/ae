@@ -15,7 +15,7 @@ import { openCard, give, finish, nextPicker } from './ae/drinks.js';
 export const GAMES = CATALOG; // menu entries; each game's code loads when it is picked
 const defs = new Map();
 const loadGame = g => defs.has(g.id) ? Promise.resolve(defs.get(g.id)) : g.load().then(m => { defs.set(g.id, m.default); return m.default; });
-const SOON = ['ZOMBIE PROM', 'DR. NOBODY', 'SHAPE UP', 'KAIJU NIGHT', 'BABYSITTER', 'LAST PARACHUTE', 'BAD TRIP', 'STANDOFF'];
+const SOON = ['ZOMBIE PROM', 'SHAPE UP', 'KAIJU NIGHT', 'BABYSITTER', 'LAST PARACHUTE', 'BAD TRIP', 'STANDOFF'];
 const MUSIC = n => libUrl(`audio/music/${n}.ogg`);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = id => document.getElementById(id);

@@ -49,4 +49,5 @@ export const CATALOG = [
   { id: 'orbit', title: 'ORBIT', color: '#FFD95A', tagline: 'One of you is the moon. The moon is throwing rocks.', tags: ['Tiny planet', 'One vs the rest', '3 rounds'], load: () => import('./games/orbit.js') },
   { id: 'elevator', title: 'ELEVATOR', color: '#FFC24A', tagline: 'The open bar is on the roof. The elevators have opinions.', tags: ['Side view', 'Everyone for themselves', '3 races'], load: () => import('./games/elevator.js') },
   { id: 'minigolf', title: 'MINI GOLF CHAOS', color: '#5BE37D', tagline: 'Three holes. Seven balls. Nobody waits their turn.', tags: ['Mini golf', 'Everyone at once', '3 holes'], load: () => import('./games/minigolf.js') },
+  { id: 'nobody', title: 'DR. NOBODY', color: '#3FE6D0', tagline: 'One of you swallowed five things. The rest of you are the doctor now.', tags: ['Steady hands', 'Surgeons vs the patient', '4 minutes'], load: () => import('./games/nobody.js') },
 ];
