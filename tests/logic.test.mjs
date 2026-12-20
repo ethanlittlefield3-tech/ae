@@ -638,3 +638,51 @@ test('picture: a clock slowed to one tick a second still gets there, and a frame
   const { S } = watch(ticks(40)); assert.equal(S.dark, true); S.reset(); assert.equal(S.dark, false, 'the page was shown again');
   const again = watch([...ticks(40), [100, 1]]); assert.equal(again.S.dark, false, 'a frame came');
 });
+
+// ----- BAD TRIP: the hallway, the lie the TV tells, the sitter's map and the score of a trip -----
+import * as BT from '../src/ae/games/badtrip-logic.js';
+import { rng as btRng } from '../src/ae/rng.js';
+test('BAD TRIP: every hallway has one real door in each door row, the last one the exit, and a way through every room', () => {
+  for (let seed = 1; seed <= 60; seed++) for (const trip of [0, 2, 4]) {
+    const T = BT.makeHall(btRng(seed), trip);
+    assert.equal(T.length, BT.NZ);
+    for (let r = 0; r < BT.NZ; r++) {
+      if (!BT.doorRow(r)) { assert.ok(T[r].every(t => t === BT.F || t === BT.H || t === BT.W), `row ${r}`); continue; }
+      const open = T[r].filter(t => t === BT.D || t === BT.X).length, painted = T[r].filter(t => t === BT.P).length;
+      assert.equal(open, 1, `seed ${seed} row ${r}: one real door`); assert.equal(painted, 2, 'two painted doors');
+      assert.equal(T[r][BT.realDoor(T, r)], r === BT.NZ - 1 ? BT.X : BT.D);
+    }
+    // walk it: from the start rows, on floor and real doors only, to the exit
+    const seen = new Set(), q = []; for (let c = 0; c < BT.COLS; c++) { q.push([0, c]); seen.add(c); }
+    let out = false;
+    while (q.length) { const [r, c] = q.shift(); if (T[r][c] === BT.X) { out = true; break; }
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const rr = r + dr, cc = c + dc; if (rr < 0 || rr >= BT.NZ || cc < 0 || cc >= BT.COLS || seen.has(rr * 9 + cc)) continue; const t = T[rr][cc]; if (t === BT.F || t === BT.D || t === BT.X) { seen.add(rr * 9 + cc); q.push([rr, cc]); } } }
+    assert.ok(out, `seed ${seed} trip ${trip}: there is a way out`);
+  }
+});
+test('BAD TRIP: the TV lies (never the truth), a painted door always looks open, and the sitter gets the truth as a map', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const T = BT.makeHall(btRng(seed), 1), L = BT.makeLie(T, btRng(seed + 99), 1), V = BT.truthView(T);
+    let diff = 0; for (let r = 0; r < BT.NZ; r++) for (let c = 0; c < BT.COLS; c++) { if (L[r][c] !== V[r][c]) diff++; if (T[r][c] === BT.P) assert.ok(L[r][c] === BT.D || L[r][c] === BT.X, 'a painted door looks like a door'); assert.notEqual(L[r][c], BT.P); assert.notEqual(V[r][c], BT.P); }
+    assert.ok(diff >= 4, `seed ${seed}: ${diff} lies`);
+    const m = BT.phoneMap(T).split('\n');
+    assert.equal(m.length, BT.NZ - BT.START); assert.ok(m[0].includes('🏁'), 'the exit is the top line');
+    assert.ok(m.every(l => [...l].length === BT.COLS || [...l].filter(ch => ch !== '\uFE0F').length === BT.COLS), 'one emoji a tile');
+  }
+});
+test('BAD TRIP: the worst friend of a trip drinks, so does whoever never got out, and doing nothing never wins', () => {
+  const crew = [{ id: 'a', out: true, outT: 12, best: 13, falls: 0 }, { id: 'b', out: true, outT: 9, best: 13, falls: 2 }, { id: 'c', out: false, outT: 0, best: 7, falls: 1 }, { id: 'zz', out: false, outT: 0, best: 0, falls: 0 }];
+  const { rank, res } = BT.scoreTrip(crew, { id: 's', onFrac: 1 });
+  assert.deepEqual(rank, ['b', 'a', 'c', 'zz']);
+  assert.equal(res.get('b').pts, 5); assert.equal(res.get('a').pts, 4); assert.equal(res.get('c').pts, 0); assert.equal(res.get('zz').pts, 0);
+  assert.equal(res.get('zz').take, 2, 'a phone that never moved: never out and the worst'); assert.equal(res.get('c').take, 1); assert.equal(res.get('a').take, 0);
+  assert.equal(res.get('s').pts, 2); assert.equal(res.get('s').give, 0); assert.equal(res.get('s').take, 0);
+  // the whole crew out: the sitter hands out 1, and the last one out is still the worst
+  const all = BT.scoreTrip([{ id: 'a', out: true, outT: 5, best: 13, falls: 0 }, { id: 'b', out: true, outT: 8, best: 13, falls: 0 }], { id: 's', onFrac: 0.9 });
+  assert.equal(all.res.get('s').give, 1); assert.equal(all.res.get('b').take, 1); assert.equal(all.res.get('a').take, 0);
+  // a sitter whose phone was gone most of the trip gets nothing for the crew's work; nobody out costs the sitter a sip
+  const gone = BT.scoreTrip([{ id: 'a', out: true, outT: 5, best: 13, falls: 0 }], { id: 's', onFrac: 0.2 });
+  assert.equal(gone.res.get('s').pts, 0); assert.equal(gone.res.get('s').give, 0);
+  const none = BT.scoreTrip([{ id: 'a', out: false, outT: 0, best: 3, falls: 0 }], { id: 's', onFrac: 1 });
+  assert.equal(none.res.get('s').take, 1); assert.equal(none.res.get('s').pts, 0);
+});
