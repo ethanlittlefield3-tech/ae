@@ -95,6 +95,11 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 /* the GAUNTLET tile, and the games picked while somebody builds one */
 .ae-card.gaunt { background: linear-gradient(135deg, #FF6A2B55, #121C17 62%); outline-width: 4px; }
 .ae-card.gaunt h2 { color: #FFD23A; } .ae-card.gaunt .no { opacity: .5; color: #FFD23A; }
+/* the RANDOM tile (game after game until everyone votes to stop), and the count of votes on the story card and the drinks card */
+.ae-card.gaunt.rand { background: linear-gradient(135deg, #3FC6FF4d, #121C17 62%); }
+.ae-card.gaunt.rand h2 { color: #9EE6FF; } .ae-card.gaunt.rand .no { color: #9EE6FF; }
+#ae-story .go i, #ae-drinks .foot i { font-style: normal; color: #9EE6FF; }
+#ae-story .go small, #ae-drinks .foot small { font-size: .8em; letter-spacing: .06em; color: var(--dim); }
 .ae-cards.building .ae-card:not(.pick) { opacity: .45; filter: saturate(.5); }
 .ae-cards .ae-card.pick { opacity: 1; outline-width: 4px; background: color-mix(in srgb, var(--kc) 22%, #121C17); }
 .ae-cards .ae-card.pick::after { content: "✓ " attr(data-n); position: absolute; right: .35em; top: .15em; font: 800 clamp(14px, 1.6vw, 28px)/1 var(--font); color: var(--kc); }
