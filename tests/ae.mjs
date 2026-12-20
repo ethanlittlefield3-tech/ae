@@ -2019,7 +2019,7 @@ try {
   // ================= KAIJU NIGHT =================
   await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
   await play('kaiju');
-  ok('KAIJU NIGHT starts: one friend is the giant, six tiny friends in the city', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'kaiju' && AE.game.F.length === 7 && AE.game.giantIdx >= 0 && AE.game.phase === 'play', null, 20000));
+  ok('KAIJU NIGHT starts: one friend is the giant, six tiny friends in the city, and every one of the seven has their own eyes on the TV', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'kaiju' && AE.game.F.length === 7 && AE.game.giantIdx >= 0 && AE.game.phase === 'play' && AE.game.views.length === 7 && document.querySelectorAll('.kj-p').length === 7 && AE.game.views[0].big, null, 20000));
   { const M = await tv$(() => AE.game.giantIdx), H = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== M);
     ok('The giant\'s phone gets a stick, STOMP and ROAR', await waitFor(phones[M], () => /STOMP/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /ROAR/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 8000));
     ok('Every tiny friend gets a stick and DIVE', (await Promise.all(H.map(i => waitFor(phones[i], () => /DIVE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
@@ -2029,32 +2029,35 @@ try {
     { const h = H[0], za = await phones[h].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await tv$(i => { const G = AE.game, s = G.openSpot(); G.place(i, s.x, s.z); }, h);
       const q0 = await tv$(i => [AE.game.F[i].x, AE.game.F[i].z], h);
-      await phones[h].mouse.move(ax, ay); await phones[h].mouse.down(); await phones[h].mouse.move(ax + 60, ay - 20, { steps: 4 });
-      ok('A tiny friend\'s stick runs them through the streets', await waitFor(tv, ([i, q]) => Math.hypot(AE.game.F[i].x - q[0], AE.game.F[i].z - q[1]) > 1, [h, q0], 8000)); await phones[h].mouse.up(); }
+      await phones[h].mouse.move(ax, ay); await phones[h].mouse.down(); await phones[h].mouse.move(ax, ay - 60, { steps: 4 });
+      ok('A tiny friend\'s stick UP runs them down the street', await waitFor(tv, ([i, q]) => Math.hypot(AE.game.F[i].x - q[0], AE.game.F[i].z - q[1]) > 1, [h, q0], 8000)); await phones[h].mouse.up(); }
     { const g0 = await tv$(() => [AE.game.gi.x, AE.game.gi.z]), za = await phones[M].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await phones[M].mouse.move(ax, ay); await phones[M].mouse.down(); await tv$(() => { const G = AE.game; G.giantTo(0, 0); G.gi.h = 0; }); const h0 = 0;
       await phones[M].mouse.move(ax, ay); await phones[M].mouse.down(); await phones[M].mouse.move(ax - 60, ay, { steps: 4 });
-      ok('The giant\'s stick walks the giant', await waitFor(tv, g => Math.hypot(AE.game.gi.x - g[0], AE.game.gi.z - g[1]) > 1, g0, 8000)); await phones[M].mouse.up(); }
+      ok('The giant\'s stick LEFT turns the giant to its left', await waitFor(tv, h => AE.game.gi.h > h + 0.4, h0, 8000), await tv$(() => AE.game.gi.h));
+      await phones[M].mouse.move(ax, ay - 60, { steps: 4 }); const g1 = await tv$(() => [AE.game.gi.x, AE.game.gi.z]);
+      ok('...and UP walks it', await waitFor(tv, g => Math.hypot(AE.game.gi.x - g[0], AE.game.gi.z - g[1]) > 2, g1, 8000)); await phones[M].mouse.up(); void g0; }
     // STOMP in the open street: the foot comes down on the tiny friend standing there
     await park(); const h1 = H[1];
     for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].stomped > 0, h1)); k++) {
-      await tv$(i => { const G = AE.game, s = G.openSpot(); G.place(i, s.x, s.z); G.F[i].safe = 0; G.giantTo(s.x, s.z); G.gi.cd = 0; G.gi.air = 0; }, h1); await tv.waitForTimeout(150);
+      await tv$(i => { const G = AE.game, s = G.openSpot(); G.place(i, s.x, s.z); G.F[i].safe = 0; G.ringOn(s.x, s.z); G.gi.cd = 0; }, h1); await tv.waitForTimeout(150);
       await tapB(phones[M], 0, 110 + k); await waitFor(tv, i => AE.game.F[i].stomped > 0, h1, 3000); }
-    ok('STOMP in the street comes down on the tiny friend standing there (red ring)', await tv$(i => AE.game.F[i].stomped === 1, h1), JSON.stringify(await tv$(i => [AE.game.F[i].stomped, AE.game.lands, AE.game.gi.cd], h1)));
+    ok('STOMP leaps a stride ahead and comes down on the tiny friend standing in the ring (red: the open street)', await tv$(i => AE.game.F[i].stomped === 1, h1), JSON.stringify(await tv$(i => [AE.game.F[i].stomped, AE.game.lands, AE.game.gi.cd], h1)));
     ok('...the giant scores it, and the phone says STOMPED', await waitFor(tv, m => AE.game.F[m].stomps >= 1, M, 3000) && await waitFor(phones[h1], () => /STOMPED/.test(document.getElementById('pmsg').textContent), null, 6000));
     // in an alley the foot does not fit: it lands on a roof, and the tiny friend lives
     { const h = H[2], r0 = await tv$(() => AE.game.roofs);
-      await tv$(i => { const G = AE.game, s = G.HIDES.find(p => G.coverAt(p.x, p.z) && !G.F.some((f, j) => j !== i && Math.hypot(f.x - p.x, f.z - p.z) < 3)) || G.HIDES[0]; G.place(i, s.x, s.z); G.F[i].safe = 0; G.giantTo(s.x, s.z); G.stompNow(); }, h);
+      await tv$(i => { const G = AE.game, s = G.HIDES.find(p => G.coverAt(p.x, p.z) && !G.F.some((f, j) => j !== i && Math.hypot(f.x - p.x, f.z - p.z) < 3)) || G.HIDES[0]; G.place(i, s.x, s.z); G.F[i].safe = 0; G.ringOn(s.x, s.z); G.stompNow(); }, h);
       ok('In an alley the foot lands on a roof (grey ring), and the tiny friend lives', await waitFor(tv, r => AE.game.roofs > r, r0, 4000) && await tv$(i => AE.game.F[i].stomped === 0, h), JSON.stringify(await tv$(i => [AE.game.roofs, AE.game.F[i].stomped], h))); }
     { const h = H[3]; await tv$(i => { AE.game.F[i].dcd = 0; AE.game.F[i].shake = 0; }, h);
       for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].dcd > 0, h)); k++) { await tapB(phones[h], 0, 120 + k); await waitFor(tv, i => AE.game.F[i].dcd > 0, h, 2000); }
       ok('DIVE rolls', await tv$(i => AE.game.F[i].dcd > 0, h)); }
     { const h = H[4];
       for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].shake > 0, h)); k++) {
-        await tv$(i => { const G = AE.game, f = G.F[i]; G.giantTo(f.x + 3, f.z); G.gi.rcd = 0; G.gi.air = 0; f.flat = 0; f.safe = 0; }, h); await tv.waitForTimeout(100);
+        await tv$(i => { const G = AE.game, f = G.F[i]; G.giantTo(f.x + 6, f.z); G.gi.rcd = 0; f.flat = 0; f.safe = 0; }, h); await tv.waitForTimeout(100);
         await tapB(phones[M], 1, 125 + k); await waitFor(tv, i => AE.game.F[i].shake > 0, h, 2000); }
       ok('ROAR shakes a tiny friend close by', await tv$(i => AE.game.gi.rcd > 0 && AE.game.gi.roarT < 3, h)); }
     await tv.screenshot({ path: 'tests/out/tv-kaiju.png' }); await phones[M].screenshot({ path: 'tests/out/phone-kaiju.png' });
-    ok('KAIJU NIGHT draws in under 150 draw calls', (await draws()) < 150, await draws());
+    ok('KAIJU NIGHT draws its seven views in under 200 draw calls', (await draws()) < 200, await draws());
     await tv$(() => AE.game.skip());
     ok('The reel ends, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The stomped friend drinks, and somebody wins', r[h1][0] >= 1 && r.some(x => x[2]), JSON.stringify(r)); } }
