@@ -638,3 +638,56 @@ test('picture: a clock slowed to one tick a second still gets there, and a frame
   const { S } = watch(ticks(40)); assert.equal(S.dark, true); S.reset(); assert.equal(S.dark, false, 'the page was shown again');
   const again = watch([...ticks(40), [100, 1]]); assert.equal(again.S.dark, false, 'a frame came');
 });
+
+// ----- STANDOFF: shots, ducks, high noon, the end and the drinks -----
+import { DUCKS as SO_DUCKS, need as soNeed, target as soTarget, resolve as soResolve, settle as soSettle, tick as soTick, botPick as soBot, tally as soTally, NOON as SO_NOON, START_HOUR as SO_START } from '../src/ae/games/standoff-logic.js';
+test('STANDOFF: two shots drop you, one only grazes, and a duck makes every shot at you miss', () => {
+  const picks = { 0: 2, 1: 2, 2: 0, 3: 'duck', 4: 3 };
+  const r = soResolve([0, 1, 2, 3, 4], i => picks[i], 2);
+  assert.deepEqual(r.down, [2]); assert.equal(r.hits[0], 1); assert.equal(r.hits[3], 0);
+  assert.deepEqual(r.by[2], [0, 1]); assert.deepEqual(r.ducked, [3]);
+  assert.equal(r.shots.find(s => s.from === 4).hit, false);
+});
+test('STANDOFF: no pick in time is a freeze (no shot, no duck); a pick at yourself or at someone down does nothing', () => {
+  const picks = { 0: null, 1: 1, 2: 9, 3: 0 };
+  const r = soResolve([0, 1, 2, 3], i => picks[i], 2);
+  assert.deepEqual(r.froze, [0, 1, 2]); assert.equal(r.shots.length, 1); assert.equal(r.hits[0], 1); assert.deepEqual(r.down, []);
+});
+test('STANDOFF: one shot is enough at high noon and in a duel', () => {
+  assert.equal(soNeed(false, 5), 2); assert.equal(soNeed(true, 5), 1); assert.equal(soNeed(false, 2), 1);
+  assert.equal(soTarget(7), 2); assert.equal(soTarget(3), 2); assert.equal(soTarget(2), 1); assert.equal(soTarget(1), 1);
+  assert.equal(SO_DUCKS, 2);
+});
+test('STANDOFF: a quiet round moves the clock an hour toward noon, and it stays at noon', () => {
+  let h = SO_START; h = soTick(h, false); assert.equal(h, SO_START); h = soTick(h, true); h = soTick(h, true); assert.equal(h, SO_NOON); assert.equal(soTick(h, true), SO_NOON);
+});
+test('STANDOFF: with two shots needed, a round can never leave fewer than two standing', () => {
+  for (let n = 3; n <= 7; n++) for (let k = 0; k < 400; k++) {
+    const alive = [...Array(n).keys()], picks = {}; let s = k * 7919 + n;
+    for (const i of alive) { s = (s * 1103515245 + 12345) % 2147483648; const r = s % (n + 1); picks[i] = r === n ? 'duck' : r === i ? (i + 1) % n : r; }
+    const r = soResolve(alive, i => picks[i], 2); assert.ok(n - r.down.length >= 2, JSON.stringify(picks));
+  }
+});
+test('STANDOFF: it ends at two standing; a round that leaves fewer is a draw shared with the ones who dropped in it; the sheriff ends a long one', () => {
+  assert.deepEqual(soSettle({ standing: [1, 4], fell: [2], n: 6, round: 3, maxRounds: 12, taken: {} }), { over: true, winners: [1, 4], draw: false, why: 'last' });
+  const d = soSettle({ standing: [1], fell: [2, 3], n: 6, round: 5, maxRounds: 12, taken: {} }); assert.ok(d.over && d.draw); assert.deepEqual(d.winners, [1, 2, 3]);
+  assert.equal(soSettle({ standing: [0, 1, 2], fell: [], n: 6, round: 4, maxRounds: 12, taken: {} }).over, false);
+  const sh = soSettle({ standing: [0, 1, 2], fell: [], n: 6, round: 12, maxRounds: 12, taken: { 0: 2, 1: 0, 2: 1 } }); assert.ok(sh.over); assert.equal(sh.why, 'sheriff'); assert.deepEqual(sh.winners, [1]);
+  assert.deepEqual(soSettle({ standing: [0], fell: [1], n: 2, round: 2, maxRounds: 12, taken: {} }).winners, [0]);
+});
+test('STANDOFF: bots never shoot themselves or the fallen, and only duck when they have one', () => {
+  let s = 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 500; k++) {
+    const p = soBot({ me: 2, alive: [0, 2, 3, 5], ducks: k % 3, grudge: [1, 3], aimedAt: k % 4, lead: k % 2 ? 5 : 1, rnd });
+    assert.ok(p === 'duck' ? k % 3 > 0 : [0, 3, 5].includes(p), String(p));
+  }
+});
+test('STANDOFF: drinks: dropped 2 (first 3) plus a sip a graze; winners hand out 3, the best shot 2, a sip a right guess', () => {
+  const t = soTally([
+    { down: 1, first: true, grazes: 1, drops: 0, calls: 1, win: false },
+    { down: 0, first: false, grazes: 2, drops: 2, calls: 0, win: true },
+    { down: 0, first: false, grazes: 0, drops: 1, calls: 0, win: true },
+    { down: 2, first: false, grazes: 0, drops: 0, calls: 0, win: false },
+  ], 4);
+  assert.deepEqual(t.map(x => [x.take, x.give]), [[4, 1], [2, 5], [0, 3], [2, 0]]);
+});

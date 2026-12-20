@@ -2606,3 +2606,47 @@ body:has(.hud-elevator) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-minigolf .say { --tilt: -2deg; position: absolute; left: 14vw; right: 14vw; bottom: 3vh; text-align: center; font: 800 clamp(16px, 2.1vw, 34px)/1.1 var(--font); letter-spacing: .08em; color: #fff; -webkit-text-stroke: 1.5px #14181c; paint-order: stroke fill; text-shadow: 0 4px 0 #14181c; opacity: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-minigolf .say.pop { opacity: 1; animation: pin .3s ease-out both; }
 .hud-minigolf .ae-banner { color: #5BE37D; }
+/* ---------- STANDOFF: wanted posters, a town clock, the undertaker's word, letterbox bars for the squint ---------- */
+.hud-standoff { --so-sun: #FF8A3D; --so-cream: #F4E3C1; --so-ink: #2A140A; --so-red: #C8321E; font-family: var(--font); }
+.hud-standoff .ae-banner { color: var(--so-sun); }
+.hud-standoff .so-bars i { position: absolute; left: 0; right: 0; height: 0; background: #0b0503; transition: height .35s ease-out; pointer-events: none; z-index: 1; }
+.hud-standoff .so-bars i:first-child { top: 0; } .hud-standoff .so-bars i:last-child { bottom: 0; }
+.hud-standoff.stare .so-bars i { height: 14vh; }
+.hud-standoff.stare .so-posters, .hud-standoff.stare .so-top, .hud-standoff.stare .so-mort { opacity: 0; }
+.hud-standoff .so-top { position: absolute; left: 1.6vw; right: 1.6vw; top: 1.4vh; display: flex; align-items: flex-start; justify-content: space-between; gap: 1.2vw; pointer-events: none; transition: opacity .3s; }
+.hud-standoff .so-clock, .hud-standoff .so-rule { display: flex; align-items: center; gap: .7vw; padding: .5vw .9vw; background: var(--so-cream); color: var(--so-ink); border: 3px solid var(--so-ink); border-radius: 8px; box-shadow: 4px 4px 0 #000a; transform: rotate(-1.5deg); }
+.hud-standoff .so-rule { transform: rotate(1.5deg); flex-direction: column; align-items: flex-end; gap: .1em; transition: background .3s, color .3s; }
+.hud-standoff .so-rule.hot { background: var(--so-red); color: var(--so-cream); animation: so-throb 1s ease-in-out infinite; }
+.hud-standoff small { display: block; font: 800 clamp(8px, .85vw, 14px)/1.1 var(--font); letter-spacing: .24em; opacity: .75; }
+.hud-standoff .so-clock b, .hud-standoff .so-rule b { font: 900 clamp(15px, 1.9vw, 32px)/1 var(--font); letter-spacing: .05em; white-space: nowrap; }
+.hud-standoff .so-clock .dial { position: relative; width: clamp(30px, 3.2vw, 54px); aspect-ratio: 1; border-radius: 50%; background: #fff8e6; border: 3px solid var(--so-ink); }
+.hud-standoff .so-clock .dial i { position: absolute; left: calc(50% - 2px); bottom: 50%; width: 4px; background: var(--so-ink); transform-origin: 50% 100%; border-radius: 2px; }
+.hud-standoff .so-clock .dial .h { height: 28%; } .hud-standoff .so-clock .dial .m { height: 42%; width: 3px; left: calc(50% - 1.5px); }
+.hud-standoff.noon .so-clock { background: var(--so-red); color: var(--so-cream); }
+.hud-standoff .so-phase { flex: 0 1 auto; min-width: 26vw; max-width: 50vw; text-align: center; padding: .45vw 2.2vw .6vw; background: #2A140Aee; color: var(--so-cream); border: 3px solid var(--so-sun); clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%); box-shadow: 0 6px 0 #000a; }
+.hud-standoff .so-phase .what { display: block; font: 900 clamp(18px, 2.6vw, 46px)/1.05 var(--font); letter-spacing: .06em; color: var(--so-sun); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-standoff .so-phase .sub { display: block; min-height: 1.1em; font: 800 clamp(9px, 1vw, 17px)/1.15 var(--font); letter-spacing: .22em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-standoff .so-phase .tm { height: 4px; margin-top: .35vw; background: #0006; } .hud-standoff .so-phase .tm b { display: block; height: 100%; background: var(--so-sun); transform-origin: 0 50%; }
+.hud-standoff .so-mort { position: absolute; right: 2vw; top: 13vh; max-width: 26vw; padding: .6vw .9vw; background: #1b0d07ee; border: 3px solid var(--so-cream); border-radius: 14px 2px 14px 14px; color: var(--so-cream); font: 700 clamp(11px, 1.1vw, 19px)/1.25 var(--font); letter-spacing: .05em; opacity: .25; transition: opacity .4s; pointer-events: none; }
+.hud-standoff .so-mort b { display: block; font-size: .7em; letter-spacing: .26em; color: var(--so-sun); margin-bottom: .2em; }
+.hud-standoff .so-mort.pop { opacity: 1; animation: pin .3s ease-out both; --tilt: 1.5deg; }
+.hud-standoff .so-posters { position: absolute; left: 50%; bottom: 2.4vh; transform: translateX(-50%); display: flex; gap: .7vw; transition: opacity .3s; pointer-events: none; }
+.hud-standoff .so-posters .p { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 8.4vw; max-width: 11vw; padding: .35vw .6vw .45vw; background: linear-gradient(#f4e3c1, #e3c995); color: var(--so-ink); border: 2px solid #8a6a3a; border-top: 6px solid var(--pc); box-shadow: 4px 4px 0 #000a; transition: transform .25s, opacity .3s, background .2s; }
+.hud-standoff .so-posters .p small { font-size: clamp(7px, .65vw, 11px); letter-spacing: .3em; }
+.hud-standoff .so-posters .p .nm { font: 900 clamp(11px, 1.2vw, 20px)/1.05 var(--font); letter-spacing: .05em; max-width: 10vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-standoff .so-posters .p .dk { display: flex; gap: .25em; min-height: .8em; margin: .2em 0 .1em; }
+.hud-standoff .so-posters .p .dk i { width: clamp(6px, .6vw, 10px); aspect-ratio: 1; border-radius: 50%; background: var(--so-ink); } .hud-standoff .so-posters .p .dk i.used { background: transparent; box-shadow: inset 0 0 0 2px #8a6a3a; }
+.hud-standoff .so-posters .p .st { min-height: 1.1em; font: 800 clamp(8px, .85vw, 14px)/1.1 var(--font); letter-spacing: .12em; color: #7a5a3a; white-space: nowrap; max-width: 10vw; overflow: hidden; text-overflow: ellipsis; }
+.hud-standoff .so-posters .p.in { transform: translateY(-.5vw); } .hud-standoff .so-posters .p.in .st { color: #1d7a3c; }
+.hud-standoff .so-posters .p.hit { background: var(--so-red); color: var(--so-cream); transform: rotate(-4deg) scale(1.05); } .hud-standoff .so-posters .p.hit .st { color: var(--so-cream); }
+.hud-standoff .so-posters .p.out { opacity: .5; background: #b9a37e; } .hud-standoff .so-posters .p.out .nm { text-decoration: line-through; }
+.hud-standoff .so-posters .p.win { background: #ffd23a; transform: translateY(-1vw) scale(1.1); }
+.hud-standoff .so-pop { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font: 900 clamp(60px, 12vw, 220px)/1 var(--font); letter-spacing: .02em; opacity: 0; pointer-events: none; z-index: 2; }
+.hud-standoff .so-pop.bang { color: var(--so-sun); -webkit-text-stroke: 6px var(--so-ink); paint-order: stroke fill; text-shadow: 10px 10px 0 #000; }
+.hud-standoff .so-pop.draw { color: var(--so-cream); -webkit-text-stroke: 5px var(--so-red); paint-order: stroke fill; text-shadow: 8px 8px 0 #000; }
+.hud-standoff .so-pop.quiet { color: var(--so-cream); font-size: clamp(34px, 6vw, 110px); text-shadow: 5px 5px 0 #000; }
+.hud-standoff .so-pop.on { animation: so-pop 1.5s ease-out both; }
+@keyframes so-pop { 0% { transform: scale(2.6) rotate(-12deg); opacity: 0; } 12% { transform: scale(1) rotate(-4deg); opacity: 1; } 70% { opacity: 1; } 100% { transform: scale(1.05) rotate(-4deg); opacity: 0; } }
+.hud-standoff .so-flash { position: absolute; inset: 0; background: #fff4d8; opacity: 0; pointer-events: none; } .hud-standoff .so-flash.on { animation: so-flash .45s ease-out; }
+@keyframes so-flash { 0% { opacity: .8; } 100% { opacity: 0; } }
+@keyframes so-throb { 0%, 100% { box-shadow: 4px 4px 0 #000a; } 50% { box-shadow: 4px 4px 0 #000a, 0 0 18px #ff5a3a; } }
