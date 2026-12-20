@@ -159,12 +159,15 @@ try {
   { const ph = phones[6]; await waitFor(ph, () => !!document.getElementById('zl') && !!document.querySelector('.bigb[data-i="0"]'), null, 8000);
     await hold(ph); await ph.locator('.bigb[data-i="0"]').dispatchEvent('pointerdown', { pointerId: 77, pointerType: 'touch', bubbles: true });
     const heldOn = await waitFor(tv, () => { const P = KIT.couch.pad(AE.seats.list[6].id); return !!P && P.down(0) && P.move.x > 0.5; }, null, 6000);
-    await tv$(() => { const C = KIT.couch, up = C.update, P = C.pad(AE.seats.list[6].id); window.__flips = []; let last = '';
-      C.update = dt => { up.call(C, dt); const k = (P.down(0) ? 'held' : 'let go') + (P.pressed(0) ? ', pressed' : '') + (P.move.x > 0.5 ? '' : ', stick at rest'); if (k !== last) { last = k; window.__flips.push(k); } }; window.__unspy = () => { C.update = up; }; });
-    await tv.waitForTimeout(400);
+    await tv$(() => { const C = KIT.couch, up = C.update, P = C.pad(AE.seats.list[6].id); window.__flips = []; window.__calm = 0; let last = '';
+      C.update = dt => { up.call(C, dt); const k = (P.down(0) ? 'held' : 'let go') + (P.pressed(0) ? ', pressed' : '') + (P.move.x > 0.5 ? '' : ', stick at rest'); window.__calm = k === 'held' ? window.__calm + 1 : 0; if (k !== last) { last = k; window.__flips.push(k); } };
+      window.__watch = () => { window.__flips = []; last = ''; }; window.__unspy = () => { C.update = up; }; });
+    // (the thumb's own press is still new on the frame that follows it: on a slow machine that frame comes after the spy
+    // is in. The watch starts once three frames in a row have seen the button simply held.)
+    const calm = await waitFor(tv, () => window.__calm >= 3, null, 6000); await tv$(() => window.__watch());
     for (const ms of [1500, 3000]) await tv$(ms => new Promise(res => setTimeout(() => { const t = performance.now(); while (performance.now() - t < ms) { } setTimeout(res, 900); }, 0)), ms);
     const flips = await tv$(() => { window.__unspy(); return window.__flips; });
-    ok('A TV that freezes for a second or three keeps a held button and a held stick held (they let go and pressed again by themselves)', heldOn && flips.join() === 'held', flips.join(' > '));
+    ok('A TV that freezes for a second or three keeps a held button and a held stick held (they let go and pressed again by themselves)', heldOn && calm && flips.join() === 'held', flips.join(' > '));
     await ph.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 77, pointerType: 'touch', bubbles: true }))); await ph.mouse.up(); }
 
   // ----- a phone that fell asleep and cannot notice anything -----
