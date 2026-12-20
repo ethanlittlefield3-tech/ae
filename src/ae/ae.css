@@ -2606,3 +2606,31 @@ body:has(.hud-elevator) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-minigolf .say { --tilt: -2deg; position: absolute; left: 14vw; right: 14vw; bottom: 3vh; text-align: center; font: 800 clamp(16px, 2.1vw, 34px)/1.1 var(--font); letter-spacing: .08em; color: #fff; -webkit-text-stroke: 1.5px #14181c; paint-order: stroke fill; text-shadow: 0 4px 0 #14181c; opacity: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-minigolf .say.pop { opacity: 1; animation: pin .3s ease-out both; }
 .hud-minigolf .ae-banner { color: #5BE37D; }
+/* ---------- BABYSITTER: a baby monitor made of felt, pastel with stitched edges ---------- */
+.hud-babysitter { --bsf: 'Trebuchet MS', 'Arial Rounded MT Bold', var(--font); }
+.hud-babysitter::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 62%, #2a1d2a88 100%); transition: background .2s; }
+.hud-babysitter.frozen::before { background: radial-gradient(ellipse at 50% 55%, #fff27a14 40%, #fff27a55 100%); }
+.hud-babysitter .mon { position: absolute; left: 2vw; top: 2.4vh; display: flex; align-items: center; gap: .45em; padding: .45em .8em; background: #FFF3F8; color: #7A3A62; border: 3px dashed #FF9AC8; border-radius: 14px; outline: 4px solid #FFF3F8; font: 800 clamp(11px, 1.1vw, 18px)/1 var(--bsf); letter-spacing: .14em; box-shadow: 0 5px 0 #7A3A6255; }
+.hud-babysitter .mon i { width: .7em; height: .7em; border-radius: 50%; background: #57D26B; box-shadow: 0 0 8px #57D26B; animation: blink 1.4s steps(1) infinite; }
+.hud-babysitter .sit { position: absolute; left: 2vw; top: calc(2.4vh + 3.4em); font: 900 clamp(13px, 1.5vw, 24px)/1 var(--bsf); letter-spacing: .06em; text-shadow: 0 2px 0 #2a1d2a, 0 0 8px #2a1d2a; }
+.hud-babysitter .rnd { position: absolute; right: 2vw; top: calc(2.4vh + 4.2em); font: 800 clamp(11px, 1.1vw, 18px)/1 var(--bsf); color: #FFF3F8; letter-spacing: .14em; text-shadow: 0 2px 0 #2a1d2a; }
+.hud-babysitter .clk { position: absolute; right: 2vw; top: 2.4vh; min-width: 4.2em; text-align: center; padding: .3em .6em; background: #9FD8E8; color: #1F4A5A; border: 3px dashed #FFF3F8; border-radius: 50px; outline: 4px solid #9FD8E8; font: 900 clamp(16px, 2.1vw, 34px)/1 var(--bsf); box-shadow: 0 5px 0 #1F4A5A55; }
+.hud-babysitter .clk.hot { background: #FF8A8A; outline-color: #FF8A8A; color: #fff; animation: bs-tick .5s ease-in-out infinite alternate; }
+@keyframes bs-tick { to { transform: scale(1.12); } }
+.hud-babysitter .things { position: absolute; left: 50%; translate: -50% 0; top: 2.2vh; display: flex; gap: .6vw; }
+.hud-babysitter .things span { position: relative; display: flex; flex-direction: column; align-items: center; gap: .25em; width: 6.6vw; min-width: 62px; padding: .4em .3em .45em; background: #FFF3F8; border: 3px dashed #C9A8FF; border-radius: 12px; box-shadow: 0 4px 0 #2a1d2a55; }
+.hud-babysitter .things em { font-style: normal; font-size: clamp(16px, 1.9vw, 30px); line-height: 1; }
+.hud-babysitter .things b { font: 800 clamp(8px, .72vw, 12px)/1 var(--bsf); letter-spacing: .04em; color: #7A3A62; white-space: nowrap; }
+.hud-babysitter .things u { display: block; width: 86%; height: .5em; background: #E9D6E2; border-radius: 9px; overflow: hidden; text-decoration: none; }
+.hud-babysitter .things u i { display: block; height: 100%; width: 0; background: #FF6AA8; border-radius: 9px; }
+.hud-babysitter .things span.guard { border-color: #9A8AA0; } .hud-babysitter .things span.guard u i { background: #9A8AA0; }
+.hud-babysitter .things span.done { background: #FFE58A; border-color: #FF9A3A; rotate: -3deg; } .hud-babysitter .things span.done u i { background: #FF9A3A; }
+.hud-babysitter .things span.done::after { content: 'GOT IT'; position: absolute; right: -.6em; top: -.7em; padding: .2em .4em; background: #FF4A6A; color: #fff; border-radius: 6px; font: 900 clamp(8px, .7vw, 12px)/1 var(--bsf); rotate: 8deg; }
+.hud-babysitter .need { position: absolute; left: 50%; translate: -50% 0; top: calc(2.2vh + 6.4em); font: 900 clamp(12px, 1.3vw, 21px)/1 var(--bsf); color: #FFE58A; letter-spacing: .1em; text-shadow: 0 2px 0 #2a1d2a, 0 0 8px #2a1d2a; }
+.hud-babysitter .roster { position: absolute; left: 2vw; top: calc(2.4vh + 6.2em); display: flex; flex-direction: column; align-items: flex-start; gap: .5vh; }
+.hud-babysitter .roster span { display: flex; align-items: center; gap: .35em; padding: .25em .55em; background: #FFF3F8ee; border: 3px dashed var(--pc); border-radius: 20px; font: 800 clamp(9px, .9vw, 15px)/1 var(--bsf); }
+.hud-babysitter .roster em { font-style: normal; color: #2a1d2a; letter-spacing: .04em; } .hud-babysitter .roster b { color: #7A3A62; font-size: .9em; }
+.hud-babysitter .roster span.is-sit { background: #FF9AC8; } .hud-babysitter .roster span.pen { opacity: .6; }
+.hud-babysitter .say { --tilt: 2deg; position: absolute; left: 12vw; right: 12vw; bottom: 8vh; text-align: center; font: 900 clamp(15px, 2vw, 32px)/1.1 var(--bsf); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .06em; color: #FFF3F8; text-shadow: 3px 3px 0 #C94A8A, 0 0 10px #2a1d2a; opacity: 0; transition: opacity .3s; }
+.hud-babysitter .say.pop { opacity: 1; animation: pin .3s ease-out both; }
+.hud-babysitter .ae-banner { color: #FF9AC8; }
