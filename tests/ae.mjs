@@ -10,7 +10,7 @@ let playwright; try { playwright = require('playwright'); } catch { playwright =
 const { chromium, devices } = playwright;
 
 const PORT = 8097, PEER = 9002, CODE = 'AETST', NET = `nosplash=1&nofs=1&peerhost=127.0.0.1&peerport=${PEER}&turn=off`;
-const SLOW = Math.max(1, +process.env.TEST_SLOW || 1), NAMES = ['ANNA', 'BO', 'CAZ', 'DEX', 'EDIE', 'FINN', 'GUS'];
+const SLOW = Math.max(1, +process.env.TEST_SLOW || 1), FPS = +process.env.AE_FPS || 0, NAMES = ['ANNA', 'BO', 'CAZ', 'DEX', 'EDIE', 'FINN', 'GUS'];
 mkdirSync('tests/out', { recursive: true });
 // ----- which sections of the night this run plays -----
 // All of them, unless told otherwise. AE_SHARD=2/6 plays the second sixth: GitHub plays the six sixths side by side,
@@ -40,6 +40,7 @@ async function open(name, url, ctxOpts = {}, ctx = null) {
   ctx = ctx || await browser.newContext({ viewport: { width: 1280, height: 720 }, ...ctxOpts });
   await ctx.addInitScript(() => { if (!localStorage.getItem('nk-quality-nk-ae')) localStorage.setItem('nk-quality-nk-ae', 'low'); });
   const page = await ctx.newPage(); page.on('pageerror', e => errors.push(`${name}: ${e.message} @ ${((e.stack || '').split('\n')[1] || '').trim().slice(0, 120)}`));
+  if (name === 'tv' && FPS > 0) await page.addInitScript(ms => { const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => setTimeout(() => raf(cb), ms); }, 1000 / FPS); // AE_FPS=4: a TV that draws as seldom as one on GitHub's slowest machines, to play their timing here
   await page.goto(url, { timeout: 60000 * SLOW }); return page;
 }
 const waitFor = async (page, fn, arg, ms = 30000) => { try { await page.waitForFunction(fn, arg, { timeout: ms * SLOW, polling: 100 }); return true; } catch { return false; } };
@@ -2260,12 +2261,13 @@ try {
   await tv.screenshot({ path: 'tests/out/tv-standoff-draw.png' });
   ok('STANDOFF draws in under 150 draw calls', (await draws()) < 150, await draws());
   await tv$(() => AE.game.skip());
-  ok('Two shots drop you: CAZ is down', await waitFor(tv, () => AE.game.phase === 'after' && AE.game.Cs[2].out && AE.game.last.round === 1, null, 10000), JSON.stringify(await tv$(() => [AE.game.phase, AE.game.last && AE.game.last.hits])));
+  ok('Two shots drop you: CAZ is down', await waitFor(tv, () => { const G = AE.game; if (!(G.phase === 'after' && G.Cs[2].out && G.last.round === 1)) return false; G.hold(30); return true; }, null, 10000), JSON.stringify(await tv$(() => [AE.game.phase, AE.game.last && AE.game.last.hits]))); // (held up while the checks look: it lasts 1.6 s in a test, less than one screenshot takes on GitHub)
   { const r = await tv$(() => { const G = AE.game, L = G.last; return { graze: G.Cs[0].grazes, ducks: G.Cs[3].ducks, miss: L.shots.find(s => s.from === 4).hit, froze: G.Cs[6].miss, drops: [G.Cs[0].drops, G.Cs[1].drops], hour: G.hour, out: G.Cs.filter(c => c.out).length }; });
     ok('One shot only grazes, a duck makes the shot at you miss, no pick is a freeze, and the clock stays put', r.graze === 1 && r.ducks === 1 && r.miss === false && r.froze === 1 && r.drops[0] === 1 && r.drops[1] === 1 && r.hour === 10 && r.out === 1, JSON.stringify(r)); }
   ok('The TV shows who shot whom on the posters', await waitFor(tv, () => /➜ CAZ/.test(document.querySelectorAll('.so-posters .p')[0].textContent) && /DUCKED/.test(document.querySelectorAll('.so-posters .p')[3].textContent), null, 4000));
   await tv.screenshot({ path: 'tests/out/tv-standoff-bang.png' });
   ok("The grazed one's phone says so", await waitFor(phones[0], () => /Grazed/i.test(document.getElementById('scr').textContent), null, 6000));
+  await tv$(() => AE.game.skip());
   ok('Round 2: the one who is down guesses who drops next', await waitFor(tv, () => AE.game.round === 2 && AE.game.phase === 'talk', null, 15000) && await waitFor(phones[2], () => /Undertaker/i.test(document.getElementById('scr').textContent) && !!document.querySelector('.opts button[data-id="unone"]'), null, 8000));
   await tapOpt(phones[2], 'unone');
   await tv$(() => { const G = AE.game; [[0, 1], [1, 3], [3, 4], [4, 5], [5, 0]].forEach(([a, b]) => G.pick(a, b)); G.skip(); });
@@ -2458,8 +2460,8 @@ try {
       for (let i = 0; i < 40 && it.state === 'in'; i++) await step(); G.steer(f, null); return { st: it.state, zaps: G.F[f].zaps, out: G.F[f].out }; }, k);
     ok('Carried along its hole without touching the sides, it comes out', out.st !== 'in' && out.out === 1, JSON.stringify(out)); }
   // touching the side: BZZT, it drops to the bottom of its hole and the heart takes a hit
-  { const r = await tv.evaluate(async () => { const G = AE.game, f = 4, k = G.items.findIndex(it => !it.big && it.tool === 'magnet' && it.state === 'in'), it = G.items[k], hp = G.hp; const w = G.where(k); G.place(f, w.x, w.z); G.steer(f, 0, 0, true);
-      const step = () => new Promise(r => setTimeout(r, 40)); for (let i = 0; i < 4; i++) await step();
+  { const r = await tv.evaluate(async () => { const G = AE.game, f = 4, k = G.items.findIndex(it => !it.big && it.tool === 'magnet' && it.state === 'in'), it = G.items[k], hp = G.hp; let w = G.where(k); G.place(f, w.x, w.z); G.steer(f, 0, 0, true);
+      const step = () => new Promise(r => setTimeout(r, 40)); for (let i = 0; i < 150 && G.F[f].held !== it; i++) { w = G.where(k); G.place(f, w.x, w.z); await step(); } // (the game picks it up on its next frame: on a slow TV that is a while)
       const held = G.F[f].held === it; G.place(f, w.x, w.z + 0.8); // most of a unit sideways in one go: through the wall
       for (let i = 0; i < 75 && !G.F[f].zaps; i++) await step(); G.steer(f, null);
       return { held, zaps: G.F[f].zaps, hp, now: G.hp, back: Math.hypot(it.lx - it.hole.pts[0][0], it.lz - it.hole.pts[0][1]) < 0.01 }; });
@@ -2474,12 +2476,12 @@ try {
     ok('GROAN puts words over the patient\'s head', await waitFor(tv, () => document.querySelector('.hud-nobody .bubble.on')?.textContent.length > 3, null, 6000)); }
   // the big one takes two hands: one alone cannot shift it, two together can
   await tv.waitForTimeout(2000); // (the twitch settles first)
-  { const r = await tv.evaluate(async () => { const G = AE.game, k = G.items.findIndex(it => it.big), it = G.items[k], w = G.where(k), step = () => new Promise(r => setTimeout(r, 40));
-      G.place(2, w.x, w.z); G.steer(2, 0, 0, true); for (let i = 0; i < 4; i++) await step();
-      const p = G.ptAt(k, 0.3); G.place(2, p.x + 0.35 + G.body.x, p.z + G.body.z); for (let i = 0; i < 8; i++) await step();
+  { const r = await tv.evaluate(async () => { const G = AE.game, k = G.items.findIndex(it => it.big), it = G.items[k], step = () => new Promise(r => setTimeout(r, 40)), frames = async n => { const f0 = KIT.renderer.info.render.frame; for (let i = 0; i < 200 && KIT.renderer.info.render.frame < f0 + n; i++) await step(); };
+      let w = G.where(k); G.place(2, w.x, w.z); G.steer(2, 0, 0, true); for (let i = 0; i < 150 && !it.by.includes(G.F[2]); i++) { w = G.where(k); G.place(2, w.x, w.z); await step(); } // (waits for the game's own frames, not the clock: a slow TV is slow)
+      const p = G.ptAt(k, 0.3); G.place(2, p.x + 0.35 + G.body.x, p.z + G.body.z); await frames(8);
       const alone = Math.hypot(it.lx - it.hole.pts[0][0], it.lz - it.hole.pts[0][1]), one = it.by.length;
-      G.place(2, w.x, w.z); G.place(5, w.x, w.z); G.steer(5, 0, 0, true); for (let i = 0; i < 4; i++) await step();
-      for (let i = 0; i < 25; i++) { G.place(2, p.x + 0.35 + G.body.x, p.z + G.body.z); G.place(5, p.x + 0.35 + G.body.x, p.z + G.body.z); await step(); }
+      w = G.where(k); G.place(2, w.x, w.z); G.place(5, w.x, w.z); G.steer(5, 0, 0, true); for (let i = 0; i < 150 && it.by.length < 2; i++) { w = G.where(k); G.place(2, w.x, w.z); G.place(5, w.x, w.z); await step(); }
+      for (let i = 0; i < 150 && Math.hypot(it.lx - it.hole.pts[0][0], it.lz - it.hole.pts[0][1]) < 0.25; i++) { G.place(2, p.x + 0.35 + G.body.x, p.z + G.body.z); G.place(5, p.x + 0.35 + G.body.x, p.z + G.body.z); await step(); }
       const both = Math.hypot(it.lx - it.hole.pts[0][0], it.lz - it.hole.pts[0][1]); G.steer(2, null); G.steer(5, null);
       return { one, alone: +alone.toFixed(3), two: it.by.length, both: +both.toFixed(3), zaps: G.F[2].zaps + G.F[5].zaps }; });
     ok('The big thing in the gut does not move for one surgeon, and moves for two', r.one === 1 && r.alone < 0.02 && r.both > 0.15, JSON.stringify(r)); }
