@@ -329,7 +329,7 @@ export default {
 
     let T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, rage = false, lastSec = -1, dirty = true, prog = 0;
     const G = {
-      scene, camera, declutter: false, done: false, results: [], headline: '', F, B, gi, HIDES, lands: 0, roofs: 0, AIM_D,
+      scene, camera, world, declutter: false, done: false, results: [], headline: '', F, B, gi, HIDES, lands: 0, roofs: 0, AIM_D,
       get phase() { return phase; }, get round() { return round; }, get giantIdx() { return gi.f ? F.indexOf(gi.f) : -1; }, get rage() { return rage; }, get tR() { return tR; }, get survivors() { return survivors(); }, get views() { return views; },
     };
     const giantScreen = () => { if (gi.f) { ctx.screen(gi.f.seat, { kind: 'stick', hint: 'UP walks · LEFT and RIGHT turn', buttons: [{ label: 'STOMP', sub: 'a stride ahead, on the ring' }, { label: 'ROAR', sub: 'blow them out of hiding' }] }); ctx.status(gi.f.seat, { msg: 'YOU ARE THE GIANT' }); } };

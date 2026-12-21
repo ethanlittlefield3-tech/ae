@@ -373,7 +373,7 @@ export default {
     const sets = {}, setOf = { sky: () => sky };
     // the next scene's sets are built as this one starts, hidden, and their shaders made on the side while it plays: built at
     // the cut itself, a set's new shaders held the picture up there
-    function prep(i) { const m = SCENES[i + 1], N = m && sc[m.id]; if (!N || !N.sets) return; for (const k of N.sets) if (BUILD[k] && !sets[k]) { const g = sets[k] = BUILD[k](); g.visible = false; scene.add(g); ctx.renderer.compileAsync(g, camera, scene).catch(() => { }); } }
+    function prep(i) { const m = SCENES[i + 1], N = m && sc[m.id]; if (!N || !N.sets) return; for (const k of N.sets) if (BUILD[k] && !sets[k]) { const g = sets[k] = BUILD[k](); g.visible = false; scene.add(g); ctx.ready(g, scene, camera); } }
     function setsOn(list) {
       for (const k of ['plane1', 'jet', 'hold', 'cabin', 'suite', 'ground']) if (sets[k]) sets[k].visible = list.includes(k);
       for (const k of list) if (BUILD[k] && !sets[k]) { sets[k] = BUILD[k](); scene.add(sets[k]); }
@@ -1603,7 +1603,7 @@ export default {
     G.goto = id => { const i = sceneIndex(id); if (i >= 0) go(i); };
     G.earn = earn; G.blast = blast;
     G.onPick = (seat, id) => { const c = C.find(c => c.seat === seat); if (c && S && S.onPick) S.onPick(c, id); };
-    makeGeese(); makeChutes(); geese.visible = chutes.visible = false; // (made now, hidden, so their shaders are made with the rest as the game comes up: made at the jump, they froze the fall)
+    makeGeese(); makeChutes(); geese.visible = chutes.visible = false; goonsOn(true); goonsOn(false); // (made now, hidden, so their shaders are made with the rest as the game comes up: made at the jump, they froze the fall; the goons at the first fight)
     go(Math.max(0, sceneIndex(QSscene(ctx)) ));
     return G;
   },

@@ -566,7 +566,7 @@ export default {
     function cutTo(i, col = '#000') { if (trans || i < 0) return; trans = { t: 0, i, col, swapped: false }; el.fade.style.background = col; el.fade.classList.add('on'); }
     function enter(i) {
       dropSet(S); ev = null; alertOff(); for (const f of F) { f.btnWas = false; f.lastTap = null; }
-      si = i; st = 0; const def = SCENES[i]; S = BUILD[def.id]();
+      si = i; st = 0; const def = SCENES[i]; S = BUILD[def.id](); if (S && S.g) ctx.ready(S.g, scene, camera); // (its shaders made now, under the fade, not on its first picture)
       const inside = S.fly; room.visible = !inside; F.forEach((f, k) => { big[k].root.visible = !inside && big[k].root.visible; f.mini.root.visible = inside || f.shrunk; });
       if (inside) {
         pilotI = PIL[sceneIndex(def.id) - 1] ?? 0; pill.root.visible = true; pill.root.scale.setScalar(1); pill.root.rotation.set(0, 0, 0);

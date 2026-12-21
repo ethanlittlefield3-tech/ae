@@ -287,6 +287,11 @@ export function createGame({ renderer, net, couch, quality }) {
     ctl: s => seats.ctl(s), screen: (s, u) => seats.screen(s, { ...u, theme: { acc: g.color, bg: g.phoneBg || '#0E1512', ...(u.theme || {}) } }), status: (s, st) => seats.status(s, st), vibrate: (s, ms) => seats.vibrate(s, ms),
     opt: (k, d) => QS.get(k) != null && isFinite(+QS.get(k)) ? +QS.get(k) : d,
     banner(text, small = '', secs = 1.8) { hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); const b = document.createElement('div'); b.className = 'ae-banner'; b.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); hud.appendChild(b); const w = hud.clientWidth * 0.94, sw = b.scrollWidth; if (w > 0 && sw > w) b.style.fontSize = Math.max(18, parseFloat(getComputedStyle(b).fontSize) * w / sw) + 'px'; setTimeout(() => b.remove(), secs * 1000); }, // long names shrink to fit the screen instead of running off it
+    // Something a game builds ahead to show later (the next scene's set in a movie game): its shaders, shadows too, made now,
+    // on the side where the browser can. And a scene the game also draws another way (into a texture: a scope, a security
+    // camera; or under other fog: a helmet cam) has that way made as the game comes up.
+    ready: (obj, sc, cam) => { try { prime(obj); warmShadows(obj, sc, cam); return renderer.compileAsync(obj, cam, sc).catch(() => { }); } catch (e) { return Promise.resolve(); } },
+    warmView: (sc, cam, target = null, fog = sc.fog) => { const was = sc.fog, rt = renderer.getRenderTarget(); try { prime(sc); sc.fog = fog; renderer.setRenderTarget(target); renderer.compile(sc, cam); } catch (e) { } finally { sc.fog = was; renderer.setRenderTarget(rt); } },
     color: s => seats.color(s), sfx, tone, noise, lib: (path, o) => lib(path, o).then(readied), hasSound, sound: (name, path) => TEST ? Promise.resolve() : libSound(name, path).catch(() => { }), nameTag: (name, color, o) => { const t = nameTag(name, color, o); if (players.some(p => p.name === name)) t.userData.aeTag = 1; return t; }, makeChar,
   });
   // ----- players' name tags that overlap on screen stack upwards instead of piling on one another (a crowd of seven was one unreadable smear).
@@ -327,17 +332,53 @@ export function createGame({ renderer, net, couch, quality }) {
   // A game that draws a second scene of its own (game.world: split screens, a map and a helmet cam) gets that one made too.
   // An instanced mesh given its first colour mid-game (sparks, flying bits) needed another shader at that moment, so each
   // gets its colours now, all white: what three gives it on the first colour, and white changes nothing on the screen.
+  const prime = root => root.traverse(o => { if (o.isInstancedMesh && !o.instanceColor) o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.instanceMatrix.count * 3).fill(1), 3); });
   function warm() {
     try {
-      for (const sc of [game.scene, game.world]) if (sc && sc.isScene) {
-        sc.traverse(o => { if (o.isInstancedMesh && !o.instanceColor) o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.instanceMatrix.count * 3).fill(1), 3); });
-        renderer.compile(sc, game.camera);
-      }
+      for (const sc of [game.scene, game.world]) if (sc && sc.isScene) { prime(sc); renderer.compile(sc, game.camera); warmShadows(sc, sc, game.camera); }
     } catch (e) { }
+  }
+  // Shadows: everything that casts one is drawn into the light's shadow map with three's own depth material, set the way the
+  // thing's material is (its side, its texture, its alpha test), with no fog. compile() leaves those out, so the first shadow
+  // of a kind (a movie game's first scene with things that cast one) made its shader mid-play. They are made here on stand-ins
+  // that share the things' shapes. The stand-ins' materials are kept until the game is put away: freed sooner, their shaders
+  // would go with them before the shadow pass took them up.
+  const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+  const shadowKeep = []; let shadowRT = null;
+  function warmShadows(root, sc, cam) {
+    const sm = renderer.shadowMap; if (!sm.enabled || !root || !sc || !sc.isScene || !cam) return;
+    let depth = false, dist = false; // which of three's two depth materials the lights that are on will use
+    sc.traverseVisible(o => { if (o.isLight && o.castShadow && o.shadow && o.layers.test(cam.layers)) { if (o.isPointLight) dist = true; else depth = true; } });
+    if (!depth && !dist) return;
+    const vsm = sm.type === THREE.VSMShadowMap, stand = new THREE.Scene(), seen = new Set();
+    const add = (o, m, point) => {
+      const g = o.geometry, own = point ? o.customDistanceMaterial : o.customDepthMaterial;
+      const key = [point, (own || m).uuid, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTexture, !!o.isSkinnedMesh, !!g.attributes.normal, Object.keys(g.morphAttributes).map(k => k + g.morphAttributes[k].length).join('/')].join();
+      if (seen.has(key)) return; seen.add(key);
+      let d = own;
+      if (!d) { // as three's shadow map sets its own (getDepthMaterial in WebGLShadowMap.js)
+        d = point ? new THREE.MeshDistanceMaterial() : new THREE.MeshDepthMaterial(); shadowKeep.push(d);
+        d.side = m.shadowSide !== null ? m.shadowSide : vsm ? m.side : SHADOW_SIDE[m.side];
+        for (const k of ['map', 'alphaMap', 'clipShadows', 'clippingPlanes', 'clipIntersection', 'displacementMap', 'displacementScale', 'displacementBias', 'wireframe']) d[k] = m[k];
+        d.alphaTest = m.alphaToCoverage ? 0.5 : m.alphaTest;
+      }
+      const p = o.isInstancedMesh ? new THREE.InstancedMesh(g, d, 1) : o.isSkinnedMesh ? new THREE.SkinnedMesh(g, d) : new THREE.Mesh(g, d);
+      if (o.isInstancedMesh) { p.instanceColor = o.instanceColor; p.morphTexture = o.morphTexture; }
+      stand.add(p);
+    };
+    root.traverse(o => {
+      if (!o.isMesh || o.isBatchedMesh || !(o.castShadow || (vsm && o.receiveShadow))) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && m.visible) { if (depth) add(o, m, false); if (dist) add(o, m, true); }
+    });
+    if (!stand.children.length) return;
+    // the shadow pass draws into a target of its own (no tone mapping, linear colour) and with no fog: the same here
+    const fog = sc.fog, rt = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+    try { shadowRT = shadowRT || new THREE.WebGLRenderTarget(1, 1); sc.fog = null; renderer.setRenderTarget(shadowRT); renderer.compile(stand, cam, sc); }
+    finally { sc.fog = fog; renderer.setRenderTarget(rt, face, mip); }
   }
   function closeGame() {
     const sc = game.scene; try { game.dispose(); } catch (e) { console.warn(e); }
-    freeDrawn(sc); game = null; tagList = []; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); // (tagList: the old game's name tags held its whole scene until the next game began)
+    freeDrawn(sc); for (const m of shadowKeep.splice(0)) m.dispose(); game = null; tagList = []; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); // (tagList: the old game's name tags held its whole scene until the next game began)
     for (const s of seats.list) if (s.st && s.st.msg) seats.status(s, { name: s.name, color: seats.color(s), msg: '' }); // the top of each phone said what the game said last, all through the drinks card, the menu and the next story card
   }
   function endGame() {

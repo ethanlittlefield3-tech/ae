@@ -437,7 +437,7 @@ export default {
     // one point light is always lit (this one, at nothing, while neither the car's lamp nor the hill's fire is in the scene): a cut
     // that took the only one away or brought one back had every shader in view made again
     const spare = new THREE.PointLight(0x000000, 0, 1); scene.add(spare);
-    function prep(i) { const m = SCENES[i + 1], N = m && sc[m.id]; if (!N || !N.sets) return; for (const k of N.sets) if (BUILD[k] && !sets[k]) { const g = sets[k] = BUILD[k](); g.visible = false; scene.add(g); ctx.renderer.compileAsync(g, camera, scene).catch(() => { }); } }
+    function prep(i) { const m = SCENES[i + 1], N = m && sc[m.id]; if (!N || !N.sets) return; for (const k of N.sets) if (BUILD[k] && !sets[k]) { const g = sets[k] = BUILD[k](); g.visible = false; scene.add(g); ctx.ready(g, scene, camera); } }
     function setsOn(list) {
       for (const k of Object.keys(sets)) sets[k].visible = list.includes(k);
       for (const k of list) if (BUILD[k] && !sets[k]) { sets[k] = BUILD[k](); scene.add(sets[k]); }
@@ -462,6 +462,7 @@ export default {
       const hinge = new THREE.Group(); hinge.position.set(SAFE.x - 0.9, 1.25, SAFE.z + 0.62); const door = new THREE.Mesh(keep(A.safeDoorGeo()), SKIN); door.castShadow = true; hinge.add(door); g.add(hinge); CAR.hinge = hinge; CAR.door = door;
       CAR.gold = new THREE.InstancedMesh(keep(A.goldGeo()), SKIN, 28); CAR.bag = new THREE.InstancedMesh(keep(A.bagGeo()), SKIN, 5);
       for (const m of [CAR.gold, CAR.bag]) { m.castShadow = true; m.count = 0; m.frustumCulled = false; g.add(m); }
+      CAR.dyn = new THREE.InstancedMesh(keep(A.dynamiteGeo()), SKIN, 20); CAR.dyn.frustumCulled = false; CAR.dyn.count = 0; g.add(CAR.dyn);
       return g;
     };
     BUILD.haz = () => {
@@ -798,7 +799,6 @@ export default {
       sets: ['car'],
       enter() {
         ringsOn = true; GOLD.length = 0; S.ph = 'pack'; S.pack = 0; S.fuseAt = 9; S.boomAt = 14; S.slots = Math.max(1, n - 1); S.tiny = null; S.door = null;
-        if (!CAR.dyn) { CAR.dyn = new THREE.InstancedMesh(keep(A.dynamiteGeo()), SKIN, 20); CAR.dyn.frustumCulled = false; CAR.dyn.count = 0; sets.car.add(CAR.dyn); }
         CAR.hinge.rotation.set(0, 0, 0); CAR.door.position.set(0, 0, 0); CAR.door.rotation.set(0, 0, 0); CAR.dyn.count = 0; SPOTS.forEach(s => { s.by = null; });
         C.forEach((c, k) => { c.st = 'drop'; c.x = -4.6 + (k % 4) * 1.4 + (k >> 2) * 0.7; c.z = 1.2 + (k % 2) * 0.7; c.y = 4.2 + k * 0.45; c.vy = 0; c.face = PI; c.k.held = 0; });
         lightAt(0, 0, 0, 9, 40); key.intensity = 1.3; hemi.intensity = 0.95; aim(V(0, 3.4, 10.6), V(0, 1.25, -0.4)); scene.fog = new THREE.Fog(0x000000, 1e4, 2e4); // (fog too far to see, not none: a cut out of fog and back had every shader in view made again)

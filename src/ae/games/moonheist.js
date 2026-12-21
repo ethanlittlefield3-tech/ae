@@ -408,7 +408,7 @@ export default {
     const sets = {}, BUILD = {};
     // the next scene's sets are built as this one starts, hidden, and their shaders made on the side while it plays: built at
     // the cut itself, a set's new shaders held the picture up there
-    function prep(i) { const m = SCENES[i + 1], N = m && sc[m.id]; if (!N || !N.sets) return; for (const k of N.sets) if (BUILD[k] && !sets[k]) { const g = sets[k] = BUILD[k](); g.visible = false; scene.add(g); ctx.renderer.compileAsync(g, camera, scene).catch(() => { }); } }
+    function prep(i) { const m = SCENES[i + 1], N = m && sc[m.id]; if (!N || !N.sets) return; for (const k of N.sets) if (BUILD[k] && !sets[k]) { const g = sets[k] = BUILD[k](); g.visible = false; scene.add(g); ctx.ready(g, scene, camera); } }
     function setsOn(list) {
       for (const k in sets) sets[k].visible = list.includes(k);
       for (const k of list) if (BUILD[k] && !sets[k]) { sets[k] = BUILD[k](); scene.add(sets[k]); }

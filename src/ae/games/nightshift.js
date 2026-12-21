@@ -794,7 +794,7 @@ export default {
     };
     // the security camera's picture needs shaders of its own (no tone mapping, plain colour): made now, while the game comes
     // up, not the first time somebody looks at the monitor (that froze the store for over a second)
-    try { ctx.renderer.setRenderTarget(RT); ctx.renderer.compile(scene, ccCam); ctx.renderer.render(scene, ccCam); } catch (e) { } finally { ctx.renderer.setRenderTarget(null); } // (and one picture drawn: some browsers finish a shader only when it first draws)
+    ctx.warmView(scene, ccCam, RT); try { ctx.renderer.setRenderTarget(RT); ctx.renderer.render(scene, ccCam); } catch (e) { } finally { ctx.renderer.setRenderTarget(null); } // (and one picture drawn: some browsers finish a shader only when it first draws)
     card(); setTimeout(fitCam, 50);
     return G;
   },

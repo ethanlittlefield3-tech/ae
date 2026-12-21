@@ -631,7 +631,7 @@ export default {
     };
     // the scope draws the wall into a picture of its own, which needs its own shaders (no tone mapping, plain colour): made
     // now, while the game comes up. Made when the hunter first opened the scope, they froze the picture for half a second.
-    try { const rs = rtSize(); rt.setSize(rs, rs); renderer.initRenderTarget(rt); renderer.setRenderTarget(rt); renderer.compile(scene, zcam); } catch (e) { } finally { renderer.setRenderTarget(null); }
+    try { const rs = rtSize(); rt.setSize(rs, rs); ctx.warmView(scene, zcam, rt); } catch (e) { }
     screens();
     return G;
   },

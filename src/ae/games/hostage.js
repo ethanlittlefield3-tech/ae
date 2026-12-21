@@ -569,7 +569,7 @@ export default {
     place(); stepCams(1);
     // the helmet cam draws the same rooms in its fog, with shaders of their own: made now (the shell makes the map's), not
     // the first time the radio's holder is on the screen
-    try { world.fog = darkFog; ctx.renderer.compile(world, pipCam); } catch (e) { } finally { world.fog = null; }
+    ctx.warmView(world, pipCam, null, darkFog);
     return G;
   },
 };
