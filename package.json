@@ -10,7 +10,8 @@
     "peer": "node tools/peerserver.cjs",
     "test": "node --test tests/logic.test.mjs && node tools/build.mjs && node tests/net.mjs && node tests/ae.mjs",
     "test:net": "node tools/build.mjs && node tests/net.mjs",
-    "test:logic": "node --test tests/logic.test.mjs"
+    "test:logic": "node --test tests/logic.test.mjs",
+    "soak": "node tools/build.mjs && node tests/soak.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
