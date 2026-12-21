@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SKIN } from '../chars.js';
+import { glowTex, pools } from '../dress.js';
 import { rng } from '../rng.js';
 import { ROLES, roleOf, rolesFor, coverFor, SCENES, sceneIndex, NAMES, namesFor, topPick, voted, makeCode, target, money, headline, tally } from './heist-logic.js';
 
@@ -85,6 +86,9 @@ function makeVan(keep) {
   s.add(box(2.2, 0.35, 5), 0x9aa0a8, [0, 0.55, 0]).add(box(2.2, 1.55, 3.6), W, [0, 1.5, 0.7]).add(box(2.2, 1.2, 1.5), W, [0, 1.3, -1.8]).add(box(2.16, 0.55, 0.1), GL, [0, 1.65, -2.56], [-0.3, 0, 0]);
   s.add(box(2.24, 0.12, 3.6), EM, [0, 1.05, 0.7]).add(box(2.26, 0.3, 0.12), K, [0, 0.6, -2.52]).add(box(2.26, 0.3, 0.12), K, [0, 0.6, 2.52]);
   for (const x of [-0.75, 0.75]) s.add(box(0.36, 0.2, 0.06), 0xfff6c0, [x, 0.95, -2.55]).add(box(0.3, 0.18, 0.06), 0xd8282e, [x, 0.95, 2.54]);
+  // the back, which the chase camera looks at all ride: two doors with windows and handles, the stripe, a plate
+  s.add(box(0.8, 0.42, 0.04), GL, [-0.52, 1.88, 2.51]).add(box(0.8, 0.42, 0.04), GL, [0.52, 1.88, 2.51]).add(box(0.04, 1.42, 0.05), K, [0, 1.5, 2.515]);
+  s.add(box(0.16, 0.05, 0.05), K, [-0.14, 1.42, 2.52]).add(box(0.16, 0.05, 0.05), K, [0.14, 1.42, 2.52]).add(box(2.2, 0.12, 0.04), EM, [0, 1.05, 2.505]).add(box(0.5, 0.22, 0.04), 0xf2d24a, [0, 0.72, 2.59]);
   for (const sd of [-1, 1]) { s.add(box(0.06, 0.5, 0.9), GL, [sd * 1.11, 1.6, -1.8]); for (const z of [-1.7, 1.7]) s.add(cyl(0.42, 0.42, 0.3, 16), K, [sd * 1.0, 0.42, z], [0, 0, PI / 2]).add(cyl(0.22, 0.22, 0.32, 10), 0xb0b4ba, [sd * 1.0, 0.42, z], [0, 0, PI / 2]); }
   g.add(s.mesh(SKIN, true));
   // the inside: a floor and two benches the crew sit on when the roof is off
@@ -95,7 +99,11 @@ function makeVan(keep) {
     x.fillStyle = '#203c74'; x.font = '900 64px Oxanium, Impact, sans-serif'; x.textAlign = 'center'; x.fillText("DAVE'S PLUMBING", w / 2, 70, w - 16); x.font = '700 34px Oxanium, sans-serif'; x.fillStyle = '#ff6a2b'; x.fillText('WE FIX LEAKS · NO QUESTIONS', w / 2, 122, w - 16);
   })), transparent: true, depthWrite: false })));
   for (const sd of [-1, 1]) { const m = sign.clone(); m.position.set(sd * 1.115, 1.55, 0.75); m.rotation.y = sd * PI / 2; g.add(m); }
-  return { root: g, roof };
+  // on the road at night: headlights thrown on the asphalt ahead, the lamps and the tail lights glowing (shown only on the road)
+  const soft = glowTex(keep), lights = new THREE.Group(); lights.visible = false; g.add(lights);
+  lights.add(pools(keep, [[0, -7.2, 1.9, 4.6, 0xfff0c8, 0.42, 0.04], [0, 3.3, 1.5, 1, 0xff3020, 0.3, 0.04]], { tex: soft }));
+  for (const [x, z, c, r] of [[-0.75, -2.62, 0xfff4cc, 0.7], [0.75, -2.62, 0xfff4cc, 0.7], [-0.75, 2.62, 0xff3a2a, 0.45], [0.75, 2.62, 0xff3a2a, 0.45]]) { const sp = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: soft, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))); sp.position.set(x, 0.95, z); sp.scale.setScalar(r); lights.add(sp); }
+  return { root: g, roof, lights };
 }
 // a car for the road: a sedan, or a cop car with a light bar. Front toward -z, one geometry each (instanced)
 function carGeo(cop) {
@@ -301,7 +309,7 @@ export default {
     function setsOn(list) {
       for (const k in sets) sets[k].visible = list.includes(k);
       for (const k of list) if (BUILD[k] && !sets[k]) { sets[k] = BUILD[k](); scene.add(sets[k]); }
-      VAN.root.visible = list.includes('van');
+      VAN.root.visible = list.includes('van'); VAN.lights.visible = list.includes('road');
     }
     const checker = (a, b, rep) => keep(canvasTex(128, 128, (x, w) => { x.fillStyle = a; x.fillRect(0, 0, w, w); x.fillStyle = b; x.fillRect(0, 0, w / 2, w / 2); x.fillRect(w / 2, w / 2, w / 2, w / 2); x.strokeStyle = '#00000022'; x.strokeRect(0, 0, w, w); }, rep));
     const plane = (w, h, mat, p, r = [-PI / 2, 0, 0]) => { const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, h)), mat); m.position.set(...p); m.rotation.set(...r); m.receiveShadow = true; return m; };

@@ -7,6 +7,7 @@
 // No physics engine: everyone is a circle, tables are circles.
 import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
+import { glowTex, halos, pools } from '../dress.js';
 import { rng } from '../rng.js';
 
 const PI = Math.PI, RAD = 0.35, SP = 4.6, SP_CARRY = 3.8, POUR = 1.4; // the bartender takes his time
@@ -52,7 +53,7 @@ export default {
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0)), GOAL = Math.max(3, n * 2), NW = Math.max(1, Math.min(2, ctx.opt('wcwatch', 2)));
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x14090e);
     const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 140);
-    scene.add(new THREE.HemisphereLight(0xffe6d0, 0x3a2430, 1.9));
+    scene.add(new THREE.HemisphereLight(0xffe6d0, 0x3a2430, 1.7));
     const sun = new THREE.DirectionalLight(0xfff0e0, 1.3); sun.position.set(-8, 30, 10); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
     Object.assign(sun.shadow.camera, { left: -23, right: 23, top: 16, bottom: -16, near: 1, far: 70 }); sun.shadow.bias = -0.0008; scene.add(sun);
     const own = [], keep = o => { own.push(o); return o; };
@@ -102,9 +103,14 @@ export default {
         hall.add(P(new THREE.CylinderGeometry(0.24, 0.27, 0.62, 7), col, [gx, 0.72, gz]), P(new THREE.SphereGeometry(0.2, 8, 6), [0xf0c8a8, 0xc88a64, 0x8a5a3a][(ti + k) % 3], [gx, 1.2, gz]), P(new THREE.BoxGeometry(0.4, 0.45, 0.4), 0xc9a04a, [gx + Math.cos(a) * 0.12, 0.23, gz + Math.sin(a) * 0.12]));
       }
     });
-    // string lights over the dance floor
-    for (const s of [-1, 1]) for (let i = 0; i < 30; i++) { const t = i / 29, x = -9 + t * 18; hall.add(P(new THREE.SphereGeometry(0.09, 6, 4), [0xffe9a0, 0xffc0d8, 0xbfe8ff][i % 3], [x, 3.8 - Math.sin(t * PI) * 0.7, 0.5 + s * 2.4 + Math.sin(t * PI * 3) * 0.3])); }
     bake(hall, [], { shadows: true }); scene.add(hall); hall.children.forEach(m => { m.receiveShadow = true; });
+    // the lights of the room, each one a glow: string lights over the dance floor (they twinkle), a candle on every table,
+    // the gold sconces washing the back wall, and the dance floor's colour spilling onto the carpet
+    const soft = glowTex(keep), at = [0, 21.5, 14];
+    const bulbs = []; for (const s of [-1, 1]) for (let i = 0; i < 30; i++) { const t = i / 29, x = -9 + t * 18, y = 3.8 - Math.sin(t * PI) * 0.7, z = 0.5 + s * 2.4 + Math.sin(t * PI * 3) * 0.3, c = [0xffe9a0, 0xffc0d8, 0xbfe8ff][i % 3]; bulbs.push([x, y, z, 0.42, c, 0.75], [x, y, z, 0.11, 0xffffff, 1.4]); }
+    const strings = halos(keep, bulbs, { at, tex: soft }); scene.add(strings);
+    scene.add(halos(keep, [...TABLES.map(([tx, tz]) => [tx, 1.3, tz, 0.75, 0xffb45a, 0.42]), ...Array.from({ length: 11 }, (_, i) => [-18 + i * 3.6, 2.9, -11.75, 1.25, 0xffc47a, 0.42])], { at, tex: soft }));
+    const spill = pools(keep, [[(DF.x0 + DF.x1) / 2, (DF.z0 + DF.z1) / 2, 7.2, 6.6, 0xff5fb0, 0.22], [(BAR.x0 + BAR.x1) / 2, -9.6, 6.5, 2.6, 0xffb040, 0.16]], { tex: soft }); scene.add(spill);
     // the dance floor: tiles that change colour with the beat
     const dfc = document.createElement('canvas'); dfc.width = 128; dfc.height = 128; const dfx = dfc.getContext('2d'), dft = keep(new THREE.CanvasTexture(dfc)); dft.colorSpace = THREE.SRGBColorSpace; dft.magFilter = THREE.NearestFilter;
     const DFC = ['#ff4fa0', '#ffd23a', '#3fd0ff', '#9f7aff', '#5aff9a', '#ff7a3a'];
@@ -253,7 +259,8 @@ export default {
 
     G.update = dt => {
       T += phase === 'sneak' ? dt : 0; pt -= dt;
-      beatT -= dt; if (beatT <= 0) { beatT = 0.42; beat++; paintFloor(beat); }
+      beatT -= dt; if (beatT <= 0) { beatT = 0.42; beat++; paintFloor(beat); spill.material.opacity = beat % 2 ? 0.8 : 1; }
+      strings.userData.twinkle(T, 0.45, 2.6);
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
       if (phase === 'intro' && pt <= 0) { phase = 'sneak'; ctx.banner('GO', '', 0.7); }
       else if (phase === 'over' && pt <= 0 && !G.done) G.done = true;
