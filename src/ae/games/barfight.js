@@ -235,6 +235,9 @@ export default {
       Object.assign(it, { st: 'fly', by: c, x: c.x + Math.sin(h) * 0.5, z: c.z + Math.cos(h) * 0.5, y: 1.5, vx: Math.sin(h) * sp, vz: Math.cos(h) * sp, vy: Math.min(3, (1.0 - 1.5 + 8 * tFly * tFly) / tFly), spin: it.k === 'chair' ? 9 : 16, h });
       ctx.tone({ type: 'sine', f0: 500, f1: 900, dur: 0.12, vol: 0.05 });
     }
+    // the crowd at the door hits as hard as two hecklers at most, however many are out: a big crowd used to finish the last two
+    // standing in a few seconds (with six bots a round lasted about 20 s)
+    function heckleDmg() { const n = F.filter(c => c.out).length; return DMG.heckle * Math.min(1, 2 / Math.max(1, n)); }
     function heckle(c) { // a bottle from the crowd at the door, landing on the crosshair in 0.9 s
       const it = freeBottle(); if (!it) return; c.acool = ctx.test ? 1 : 3.5; c.heckles++;
       const x0 = c.ax * 0.6, z0 = 9, y0 = 4.2, t = 0.9;
@@ -354,7 +357,7 @@ export default {
           if (Math.hypot(v.x - it.x, v.z - it.z) < hr) {
             const sp = Math.hypot(it.vx, it.vz) || 1, kind = it.fall ? 'fall' : it.heck ? 'heckle' : it.k;
             const by = it.by && !it.fall ? it.by : null;
-            hurt(v, DMG[kind], by, kind, it.vx / sp, it.vz / sp, it.k === 'chair' ? 9 : 5, it.k === 'chair' ? 1.3 : 0.9);
+            hurt(v, kind === 'heckle' ? heckleDmg() : DMG[kind], by, kind, it.vx / sp, it.vz / sp, it.k === 'chair' ? 9 : 5, it.k === 'chair' ? 1.3 : 0.9);
             it.fall = false; it.heck = false; breakItem(it); break;
           }
         }
@@ -414,7 +417,7 @@ export default {
     G.place = (i, x, z, h = 0) => { const c = F[i]; c.x = x; c.z = z; c.h = h; c.vx = c.vz = 0; c.stun = 0; c.cool = 0; c.inv = 0; };
     G.give = (i, k) => { const c = F[i]; if (c.hold) drop(c); const it = k === 'chair' ? chairs.find(ch => ch.st === 'gone') || chairs.find(ch => ch.st === 'rest') : freeBottle(); if (!it) return false; it.st = 'held'; it.by = c; it.slot = -1; c.hold = it; screen(c); return true; };
     G.hit = (i, dmg, by = -1) => { const v = F[i]; v.inv = 0; return hurt(v, dmg, by >= 0 ? F[by] : null, 'punch', 0, 1, 2, 0.2); };
-    G.slots = SLOTS; G.bar = BAR;
+    G.slots = SLOTS; G.bar = BAR; G.heckleDmg = heckleDmg;
     startRound();
     return G;
   },

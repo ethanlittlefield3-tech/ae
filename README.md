@@ -99,6 +99,7 @@ npm run build   # dist/index.html (TV), dist/pad.html (phone), dist/assets/
 npm test        # logic tests, build, the connection test (tests/net.mjs), then a whole night: TV + 7 phones on a local broker
 AE_ONLY=mower,orbit node tests/ae.mjs   # only those sections of the night (after a build): for the game being worked on
 AE_SHARD=2/6 node tests/ae.mjs          # the second sixth of the night: GitHub plays the six sixths side by side
+npm run soak    # a whole night with six bots: RANDOM through every game at real length, in fast-forward (about 45 min); fails on any error, a stall, or leftovers growing between games
 npm run test:net   # build, then only the connection test: about three minutes
 ```
 
