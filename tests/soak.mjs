@@ -3,7 +3,8 @@
 // game time, enough to load what each game puts on the graphics card). After each game, on its drinks card, the test
 // notes what the TV page is holding once the games are put away: the JavaScript heap after a garbage collection, the
 // page's elements, the renderer's geometries, textures and shader programs. It fails on any error, on a night that
-// stops moving, and on what is left over between games growing as the night goes on.
+// stops moving (a game that will not end is shown as it was: the TV's picture flag and the game's own plain numbers),
+// and on what is left over between games growing as the night goes on.
 // A night of every game once only shows what loading each game for the first time costs (its code stays): the leak
 // check is the second lap, twelve more games that were all loaded before, which must leave nothing behind.
 // Usage: npm run build && node tests/soak.mjs [games]   (default: every game once and twelve again, about an hour here)
@@ -52,6 +53,8 @@ const measure = async () => {
   const heap = (await within(cdp.send('Runtime.getHeapUsage'), 'the heap size')).usedSize;
   return { heap: +(heap / 1048576).toFixed(1), ...await get(() => { const m = KIT.renderer.info.memory; return { els: document.getElementsByTagName('*').length, geo: m.geometries, tex: m.textures, prog: (KIT.renderer.info.programs || []).length, threw: AE.threw.length }; }) };
 };
+// what a game that will not end was doing: whether the TV thought it had no picture, and the game's own plain numbers
+const snap = () => get(() => { const g = AE.game, o = { dark: AE.dark, darks: AE.darks }; if (g) for (const k of Object.keys(g)) { try { const x = g[k]; if (x == null || ['number', 'string', 'boolean'].includes(typeof x)) o[k] = typeof x === 'number' ? +x.toFixed(2) : x; } catch (e) { } } return JSON.stringify(o).slice(0, 800); }).catch(e => 'no answer: ' + e.message);
 const t0 = Date.now(); let cur = null, since = 0, state = '', stateSince = 0, v = 0;
 try { while (rows.length < WANT) {
   await run(2000); v += 2000;
@@ -65,7 +68,7 @@ try { while (rows.length < WANT) {
     console.log(`${String(rows.length).padStart(2)}  ${cur.padEnd(12)} ${String(mins).padStart(5)} min  heap ${String(m.heap).padStart(6)} MB  elements ${String(m.els).padStart(5)}  geometries ${String(m.geo).padStart(4)}  textures ${String(m.tex).padStart(3)}  programs ${String(m.prog).padStart(3)}  errors ${m.threw + errs.length}  (${Math.round((Date.now() - t0) / 1000)} s)`);
   }
   if (errs.length) await fail('the TV page threw: ' + errs.slice(0, 3).join(' | '));
-  if (s.st === 'game' && v - since > CAP) await fail(`${cur} was still going after ${CAP / 60000} virtual minutes`);
+  if (s.st === 'game' && v - since > CAP) await fail(`${cur} was still going after ${CAP / 60000} virtual minutes: ${await snap()}`);
   if (s.st !== 'game' && v - stateSince > 3 * 60000) await fail(`the night stopped on "${s.st}" for 3 virtual minutes`);
 } } catch (e) { await fail('the TV page stopped answering: ' + e.message); }
 const threw = await get(() => AE.threw.map(e => `${e.game}: ${e.msg}`).slice(0, 5));
