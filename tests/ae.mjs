@@ -235,8 +235,9 @@ try {
   await tapOpt(P, '_hide'); await waitFor(P, () => !!document.querySelector('.opts button[data-id="hd:will"]'));
   await tv$(() => { for (const g of AE.GAMES) AE.hideTap(g.id); });
   ok('Three games always stay: their buttons cannot hide them', await tv$(() => AE.GAMES.length - AE.hidden.length) === 3 && await waitFor(P, () => document.querySelectorAll('.opts button[data-id^="hd:"]:disabled').length === 3, null, 6000), await tv$(() => AE.GAMES.length - AE.hidden.length));
-  await tapOpt(P, '_hnone'); await tapOpt(P, '_hdone');
-  ok('SHOW ALL brings every game back', await waitFor(tv, () => AE.state === 'menu' && !AE.hidden.length && AE.shown.length === AE.GAMES.length && JSON.parse(localStorage.getItem('ae-hidden') || '[]').length === 0) && await waitFor(P, n => document.querySelectorAll('.opts button[data-id]:not([data-id^="_"])').length === n, all, 6000));
+  await tapOpt(P, '_hnone'); await waitFor(P, () => !!document.querySelector('.opts button[data-id="_hnone"]:disabled'), null, 6000); // (a tap on the old screen is dropped: wait for the new one)
+  await tapOpt(P, '_hdone');
+  ok('SHOW ALL brings every game back, and DONE goes back to the games', await waitFor(tv, () => AE.state === 'menu' && !AE.hidden.length && AE.shown.length === AE.GAMES.length && JSON.parse(localStorage.getItem('ae-hidden') || '[]').length === 0) && await waitFor(P, n => !!document.querySelector('.opts button[data-id="_hide"]') && !document.querySelector('.opts button[data-id^="hd:"]') && document.querySelectorAll('.opts button[data-id]:not([data-id^="_"])').length === n, all, 6000));
   await tv$(() => { localStorage.removeItem('ae-hidden'); localStorage.removeItem('ae-len'); localStorage.removeItem('ae-quick'); });
   }
 
@@ -1937,12 +1938,14 @@ try {
     for (let k = 0; k < 6; k++) { if (!(await tv$(() => AE.game.F[1].stall))) break; const was = await tv$(() => AE.game.F[1].pulls); await tapB(phones[1], 0, 123 + k); await waitFor(tv, w => AE.game.F[1].pulls !== w || !AE.game.F[1].stall, was, 3000); }
     ok('Four pulls and the engine starts again', await waitFor(tv, () => !AE.game.F[1].stall, null, 8000));
     ok('...and the phone goes back to TURBO', await waitFor(phones[1], () => /TURBO/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000)); }
-  // A gnome right in front of mower 3, out in the open. (The yard's own gnomes are in the way too: left alone, mower 3
-  // drives into one about six seconds in. This check used to count on getting there first, and on a count of exactly one.)
+  // A gnome right under mower 3's deck, out in the open: hit on the very next frame. (The yard's own gnomes are in the
+  // way too: left alone, mower 3 drives into one about six seconds in. With the gnome 1.4 ahead, GitHub's slow TV twice saw
+  // it knocked flying without mower 3's count going up: some other mower, or a frame we don't see, got there first.)
+  ok('An open spot for a test keeps away from the mowers too', await tv$(() => { const G = AE.game; for (let k = 0; k < 30; k++) { const [x, y, z] = G.openSpot(); if (G.F.some(f => Math.hypot(f.p.x - x, f.p.y - y, f.p.z - z) * 7 < 2.5)) return false; } return true; }));
   { const sp = await tv$(() => AE.game.openSpot());
-    const was = await tv$(([x, y, z]) => { const G = AE.game, f = G.F[3]; G.place(3, x, y, z, -y, x, 0.3); f.safe = 0; f.stall = false; G.gnomeAt(0, 3, 1.4); return f.gnomesHit; }, sp);
-    ok('Hitting a gnome kills your engine, and the gnome flies', await waitFor(tv, n => { const G = AE.game, f = G.F[3]; return f.gnomesHit === n + 1 && f.stall && G.gnomes[0].fly > 0; }, was, 6000),
-      JSON.stringify(await tv$(n => { const G = AE.game, f = G.F[3], g = G.gnomes[0]; return { hits: [n, f.gnomesHit], stalled: f.stall, gnome: g.fly > 0 ? 'flying' : g.gone > 0 ? 'gone' : 'standing', apart: +(g.p.distanceTo(f.p) * 7).toFixed(2) }; }, was))); }
+    const was = await tv$(([x, y, z]) => { const G = AE.game, f = G.F[3]; G.place(3, x, y, z, -y, x, 0.3); f.safe = 0; f.stall = false; G.gnomeAt(0, 3, 0.5); return f.gnomesHit; }, sp);
+    ok('Hitting a gnome kills your engine, and the gnome flies', await waitFor(tv, n => { const G = AE.game, f = G.F[3], g = G.gnomes[0]; return f.gnomesHit === n + 1 && f.stall && (g.fly > 0 || g.gone > 0); }, was, 6000),
+      JSON.stringify(await tv$(n => { const G = AE.game, f = G.F[3], g = G.gnomes[0]; return { hits: [n, f.gnomesHit], stalled: f.stall, safe: f.safe, gnome: g.fly > 0 ? 'flying' : g.gone > 0 ? 'gone' : 'standing', apart: +(g.p.distanceTo(f.p) * 7).toFixed(2), others: G.F.map(o => +(g.p.distanceTo(o.p) * 7).toFixed(1)), phase: G.phase }; }, was))); }
   await tv$(() => AE.game.spawnCan(4));
   ok('The gas can gives a BIG DECK', await waitFor(tv, () => AE.game.F[4].big > 0, null, 4000));
   await tv$(() => AE.game.dogOut());
@@ -2048,10 +2051,25 @@ try {
     await park(); const C = O[2];
     await tv$(i => { const G = AE.game, g = G.goons[0]; Object.assign(g, { ko: 0 }); [g.x, g.z] = G.cell(13, 10); g.h = -Math.PI / 2; G.place(i, ...G.cell(10, 10)); }, C);
     ok('Standing in a goon\'s flashlight gets you zip-tied', await waitFor(tv, i => AE.game.F[i].down && AE.game.F[i].caught === 1, C, 8000));
-    ok('...and their phone gets HELP!', await waitFor(phones[C], () => /HELP/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
+    ok('...and their phone gets WRIGGLE and HELP!', await waitFor(phones[C], () => /WRIGGLE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /HELP/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
     await tv$(() => { AE.game.goons[0].ko = 999; });
     const Fr = O[3]; await tv$(([i, j]) => { const G = AE.game, f = G.F[j]; G.place(i, f.x - 0.7, f.z); }, [Fr, C]);
     ok('A friend standing next to them cuts them loose', await waitFor(tv, ([i, j]) => !AE.game.F[j].down && AE.game.F[i].frees === 1, [Fr, C], 8000));
+    // alone, a zip-tied friend wriggles loose: WRIGGLE, fast, while no goon stands over them
+    await park(); const Wg = O[5];
+    await tv$(i => { const G = AE.game; G.place(i, ...G.cell(3, 10)); G.tie(i); }, Wg); // (away from the others: a friend next to them would cut them loose)
+    await waitFor(phones[Wg], () => /WRIGGLE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000);
+    await tv$(i => { const G = AE.game, f = G.F[i]; G.goon(2, { ko: 0, st: 'patrol', x: f.x + 1, z: f.z }); }, Wg); // a goon stands over them
+    for (let k = 0; k < 6; k++) await tapB(phones[Wg], 0, 150 + k);
+    ok('While a goon stands over a zip-tied friend, WRIGGLE does nothing', await tv$(i => AE.game.F[i].down && AE.game.F[i].wrig === 0, Wg), await tv$(i => AE.game.F[i].wrig, Wg));
+    await tv$(() => AE.game.goon(2, { ko: 999 }));
+    for (let k = 0; k < 60 && await tv$(i => AE.game.F[i].down, Wg); k++) await tapB(phones[Wg], 0, 160 + k);
+    ok('...once he is gone, about twenty taps of WRIGGLE and they are loose by themselves', await waitFor(tv, i => !AE.game.F[i].down && AE.game.F[i].wriggles === 1, Wg, 4000), JSON.stringify(await tv$(i => [AE.game.F[i].down, AE.game.F[i].wrig], Wg)));
+    // the goons catching everyone is not the end any more: they can all still wriggle out, and only the clock ends it
+    await tv$(() => { const G = AE.game; G.F.forEach((f, i) => G.tie(i)); });
+    { const t0 = await tv$(() => AE.game.tR); await waitFor(tv, t0 => AE.game.tR > t0 + 1.5, t0, 10000);
+      ok('With the whole crew zip-tied the game goes on (everyone can still wriggle out)', await tv$(() => AE.game.phase !== 'over' && AE.game.F.every(f => f.down)), await tv$(() => AE.game.phase)); }
+    await tv$(() => { const G = AE.game; G.F.forEach((f, i) => G.untie(i)); });
     // BONK from behind
     await park(); const B = O[4];
     await tv$(i => { const G = AE.game, g = G.goons[1]; Object.assign(g, { ko: 0, st: 'patrol' }); [g.x, g.z] = G.cell(20, 10); g.h = Math.PI / 2; G.place(i, g.x - 1.0, g.z, Math.PI / 2); }, B);

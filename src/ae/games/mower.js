@@ -220,8 +220,9 @@ export default {
       stall: i => stallOut(F[i], null, 'test'), skip() { tR = LIMIT; }, dogOut: () => letDogOut(), spawnCan(i) { spawnCan(F[i].p.clone()); },
       gnomeAt(k, i, ahead = 1.2) { const f = F[i], g = gnomes[k]; g.p.copy(f.p).addScaledVector(f.h, ahead / R).normalize(); g.h = anyTan(g.p); g.fly = 0; g.gone = 0; g.m.visible = true; onSphere(g.m, g.p, g.h); },
       get back() { return back; },
-      // a direction with nothing (house, tree, gnome) within 4 units: for tests that need room
-      openSpot() { for (let k = 0; k < 400; k++) { const d = randDir(); if (solids.every(s => s.p.distanceTo(d) * R > s.r + 4) && gnomes.every(g => g.p.distanceTo(d) * R > 4)) return [d.x, d.y, d.z]; } return [1, 0, 0]; },
+      // a direction with nothing (house, tree, gnome) within 4 units and no mower within 3: for tests that need room
+      // (a spot next to the mowers an earlier check left there let one of them reach the test's gnome first)
+      openSpot() { for (const far of [3, 0]) for (let k = 0; k < 400; k++) { const d = randDir(); if (solids.every(s => s.p.distanceTo(d) * R > s.r + 4) && gnomes.every(g => g.p.distanceTo(d) * R > 4) && F.every(f => f.p.distanceTo(d) * R > far)) return [d.x, d.y, d.z]; } return [1, 0, 0]; },
     };
 
     // ----- the rules -----

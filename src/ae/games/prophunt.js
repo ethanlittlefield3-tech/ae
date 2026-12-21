@@ -353,7 +353,7 @@ export default {
     let phase = 'intro', phaseT = 2.2, round = 0, hunter = null, hiders = [], ammo = 0, fireCd = 0, scope = { x: 0, y: 9 }, t = 0, endDelay = 0, lastHaunt = null, roundShots = 0;
     const bot = { t: 0, tx: 0, ty: 9, fire: false };
     // feel: the scope glides, kicks on a shot, the room shakes; the fire throws embers; the clock ticks near the end
-    const sv = { x: 0, y: 0 }, cam0 = { x: 0, y: 9 }; let kick = 0, shake = 0, emberT = 0, tickAt = -1;
+    const sv = { x: 0, y: 0 }, cam0 = { x: 0, y: 9 }; let tockAt = -1, kick = 0, shake = 0, emberT = 0, tickAt = -1;
 
     // ----- the HUD: blaze-orange tape and carved wood -----
     // the wall sits between a band at the top (round, what is going on, the clock, the hunter) and one at the bottom (the board),
@@ -572,6 +572,9 @@ export default {
       kick = Math.max(0, kick - dt * 5); shake = Math.max(0, shake - dt);
       const sh = shake * shake * 0.5; camera.position.x = cam0.x + (Math.random() - 0.5) * sh; camera.position.y = cam0.y + (Math.random() - 0.5) * sh;
       const tick = (phase === 'hunt' || phase === 'hide') && phaseT <= 10 && phaseT > 0 ? Math.ceil(phaseT) : phase === 'turn' ? Math.ceil(phaseT) : -1;
+      // the cabin clock: a quiet tick-tock every second of the hide and the hunt, until the last ten count down out loud
+      const tock = (phase === 'hunt' || phase === 'hide') && phaseT > 10 ? Math.ceil(phaseT) : -1;
+      if (tock !== tockAt) { tockAt = tock; if (tock > 0) ctx.noise({ dur: 0.02, vol: 0.022, f: tock % 2 ? 3300 : 2300 }); }
       if (tick !== tickAt) { tickAt = tick; if (tick > 0) ctx.tone(phase === 'turn' ? { type: 'square', f0: 660, dur: 0.12, vol: 0.09 } : { type: 'sine', f0: tick <= 3 ? 1200 : 900, dur: 0.05, vol: tick <= 3 ? 0.09 : 0.05 }); }
       if (phase === 'hunt') { const p = aimPoint(); for (const e of hiders) { if (e.shot || !e.seat) continue; const K = KINDS[e.k], on = Math.abs(p.x - e.x) < K.w / 2 + 0.7 && Math.abs(p.y - e.y) < K.h / 2 + 0.7; if (on !== e.onMe) { e.onMe = on; if (on && t - e.aimed > 1.5) { e.aimed = t; ctx.vibrate(e.seat, 90); } ctx.status(e.seat, { msg: on ? 'THE SCOPE IS ON YOU. FREEZE.' : 'YOU ARE: ' + KINDS[e.k].name + ` · ${e.pts} PTS` }); } } }
       drawThings(dt);
