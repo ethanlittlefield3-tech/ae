@@ -1448,6 +1448,10 @@ try {
   await tv$(() => AE.game.hit(6, 999, 0));
   ok('Knocked out: the phone turns into a HECKLE button for the crowd at the door', await waitFor(tv, () => AE.game.F[6].out) && await waitFor(phones[6], () => /HECKLE/.test(document.getElementById('scr').textContent), null, 6000));
   ok('HECKLE lobs a bottle in from the crowd', await bfTry(() => { }, phones[6], 0, 83, () => AE.game.F[6].heckles > 0));
+  { const one = await tv$(() => typeof AE.game.heckleDmg === 'function' ? AE.game.heckleDmg() : null);
+    await tv$(() => { for (const i of [1, 2, 3, 4]) AE.game.hit(i, 999, 0); });
+    const five = await tv$(() => AE.game.F.filter(c => c.out).length === 5 && typeof AE.game.heckleDmg === 'function' ? AE.game.heckleDmg() : null);
+    ok('A bigger crowd at the door throws softer bottles: one heckler hits for 12, five for no more than two would together', one === 12 && five > 0 && five * 5 <= 24.01, JSON.stringify([one, five])); }
   await tv$(() => { for (const i of [1, 2, 3, 4, 5]) AE.game.hit(i, 999, 0); });
   ok('One left standing: the round ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The first one knocked out drinks 1, the last one standing hands out 2', r.filter(x => x[0] === 1).length === 1 && r.filter(x => x[2]).length === 1 && r.every(x => x[2] ? x[1] === 2 : x[1] === 0), JSON.stringify(r)); }
