@@ -49,4 +49,12 @@ export const CATALOG = [
   { id: 'orbit', title: 'ORBIT', color: '#FFD95A', tagline: 'One of you is the moon. The moon is throwing rocks.', tags: ['Tiny planet', 'One vs the rest', '3 rounds'], load: () => import('./games/orbit.js') },
   { id: 'elevator', title: 'ELEVATOR', color: '#FFC24A', tagline: 'The open bar is on the roof. The elevators have opinions.', tags: ['Side view', 'Everyone for themselves', '3 races'], load: () => import('./games/elevator.js') },
   { id: 'minigolf', title: 'MINI GOLF CHAOS', color: '#5BE37D', tagline: 'Three holes. Seven balls. Nobody waits their turn.', tags: ['Mini golf', 'Everyone at once', '3 holes'], load: () => import('./games/minigolf.js') },
+  { id: 'parachute', title: 'LAST PARACHUTE', color: '#4FC3FF', tagline: 'Seven friends. One plane. One parachute.', tags: ['Skydive', 'Everyone for themselves', '3 jumps'], load: () => import('./games/parachute.js') },
+  { id: 'shapeup', title: 'SHAPE UP', color: '#FF4FD8', tagline: 'A wall with a hole in it is coming. Be the shape of the hole.', tags: ['Game show', 'Last one dry', '3 rounds'], load: () => import('./games/shapeup.js') },
+  { id: 'badtrip', title: 'BAD TRIP', color: '#C77DFF', tagline: 'The TV is lying to you. One friend is sober. Listen to them.', tags: ['First person', 'One sober sitter', 'A new universe each trip'], load: () => import('./games/badtrip.js') },
+  { id: 'standoff', title: 'STANDOFF', color: '#FF8A3D', tagline: 'Everybody has a finger gun. Nobody has a plan.', tags: ['Talk it out', 'Last two standing', 'Shoot in secret'], load: () => import('./games/standoff.js') },
+  { id: 'kaiju', title: 'KAIJU NIGHT', color: '#FF5E3A', tagline: 'One of you is two hundred feet tall. The rest of you are looking up.', tags: ['First person', 'One giant vs everyone', '3 reels'], load: () => import('./games/kaiju.js') },
+  { id: 'zombieprom', title: 'ZOMBIE PROM', color: '#B6FF3B', tagline: 'One friend came to prom dead. It is catching.', tags: ['Top-down', 'Zombie tag', '3 rounds'], load: () => import('./games/zombieprom.js') },
+  { id: 'babysitter', title: 'BABYSITTER', color: '#FF9AC8', tagline: 'One sitter. Six babies. Five things they really should not touch.', tags: ['Top-down', 'One sitter vs the babies', 'A sitter each round'], load: () => import('./games/babysitter.js') },
+  { id: 'nobody', title: 'DR. NOBODY', color: '#3FE6D0', tagline: 'One of you swallowed five things. The rest of you are the doctor now.', tags: ['Steady hands', 'Surgeons vs the patient', '4 minutes'], load: () => import('./games/nobody.js') },
 ];
