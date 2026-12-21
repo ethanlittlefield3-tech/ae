@@ -9,14 +9,15 @@
 // check is the second lap, twelve more games that were all loaded before, which must leave nothing behind.
 // Usage: npm run build && node tests/soak.mjs [games]   (default: every game once and twelve again, about an hour here)
 // Env: SOAK_DIST (dist), SOAK_BOTS (6), SOAK_CAP (virtual minutes one game may take, 25), SOAK_ONLY=id,id (only those games:
-// the rest are hidden on this TV, so a lap is those games; for a quick look at one game's leftovers).
+// the rest are hidden on this TV, so a lap is those games; one game is played back to back, see the end), SOAK_Q (the
+// picture level: high unless told, or med, low, auto).
 import { createRequire } from 'node:module';
 import { serve } from '../tools/serve.mjs';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = await import('playwright'); }
 const { chromium } = playwright;
 
-const PORT = +process.env.SOAK_PORT || 8098, BOTS = +process.env.SOAK_BOTS || 6, CAP = (+process.env.SOAK_CAP || 25) * 60000;
+const PORT = +process.env.SOAK_PORT || 8098, BOTS = +process.env.SOAK_BOTS || 6, CAP = (+process.env.SOAK_CAP || 25) * 60000, PIC = process.env.SOAK_Q || 'high';
 const http = serve(process.env.SOAK_DIST || 'dist', PORT);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 640, height: 360 } });
@@ -40,8 +41,12 @@ if (process.env.SOAK_ONLY) { const keep = process.env.SOAK_ONLY.split(','); awai
 // person, so the story card and the drinks card run their clocks (a bot picker presses START and NEXT within a second or
 // two, quicker than the test looks), and every game must also end with a player who does nothing
 await get(() => AE.seats.addKeyboard());
+// the picture stays at one level all night. On Auto the TV picks it by how fast frames come, and here frames come slowly
+// whenever this machine is busy (between two moves of the clock the page runs on real time); Low turns shadows off, and
+// every material a game keeps for good then compiles its shaders again, which the count of programs cannot tell from a leak
+await get(q => KIT.quality.set(q), PIC);
 const GAMES = await get(() => AE.pool.length), LAP2 = 12, WANT = +process.argv[2] || GAMES + LAP2;
-console.log(`soak: ${WANT} games (${GAMES} in the pack), ${BOTS} bots and an idle keyboard seat, RANDOM, real lengths in fast-forward`);
+console.log(`soak: ${WANT} games (${GAMES} in the pack), ${BOTS} bots and an idle keyboard seat, RANDOM, real lengths in fast-forward, picture ${PIC}`);
 // the picture once a second of game time; the rest of the frames update everything but draw nothing
 await get(() => { const R = KIT.renderer, real = R.render.bind(R); let last = -1e9; R.render = (sc, cam) => { const t = performance.now(); if (t - last >= 1000) { last = t; real(sc, cam); } else { if (sc && sc.updateMatrixWorld) sc.updateMatrixWorld(); if (cam && cam.parent === null) cam.updateMatrixWorld(); } }; });
 await get(() => { AE.menu(); }); await run(2000);
@@ -52,7 +57,7 @@ const rows = []; let curN = 0, measured = 0;
 const measure = async () => {
   await within(cdp.send('HeapProfiler.collectGarbage'), 'a garbage collection'); await within(cdp.send('HeapProfiler.collectGarbage'), 'a garbage collection');
   const heap = (await within(cdp.send('Runtime.getHeapUsage'), 'the heap size')).usedSize;
-  return { heap: +(heap / 1048576).toFixed(1), ...await get(() => { const m = KIT.renderer.info.memory; return { els: document.getElementsByTagName('*').length, geo: m.geometries, tex: m.textures, prog: (KIT.renderer.info.programs || []).length, threw: AE.threw.length }; }) };
+  return { heap: +(heap / 1048576).toFixed(1), ...await get(() => { const m = KIT.renderer.info.memory; return { els: document.getElementsByTagName('*').length, geo: m.geometries, tex: m.textures, prog: (KIT.renderer.info.programs || []).length, threw: AE.threw.length, q: KIT.quality.level + (KIT.quality.shrink ? ' smaller ' + KIT.quality.shrink : '') }; }) };
 };
 // what a game that will not end was doing: whether the TV thought it had no picture, and the game's own plain numbers
 const snap = () => get(() => { const g = AE.game, o = { dark: AE.dark, darks: AE.darks }; if (g) for (const k of Object.keys(g)) { try { const x = g[k]; if (x == null || ['number', 'string', 'boolean'].includes(typeof x)) o[k] = typeof x === 'number' ? +x.toFixed(2) : x; } catch (e) { } } return JSON.stringify(o).slice(0, 800); }).catch(e => 'no answer: ' + e.message);
@@ -66,7 +71,7 @@ try { while (rows.length < WANT) {
   if (s.st === 'drinks' && curN > measured) {
     measured = curN; const m = await measure(), mins = +((v - since) / 60000).toFixed(1);
     rows.push({ n: rows.length + 1, id: cur, mins, ...m });
-    console.log(`${String(rows.length).padStart(2)}  ${cur.padEnd(12)} ${String(mins).padStart(5)} min  heap ${String(m.heap).padStart(6)} MB  elements ${String(m.els).padStart(5)}  geometries ${String(m.geo).padStart(4)}  textures ${String(m.tex).padStart(3)}  programs ${String(m.prog).padStart(3)}  errors ${m.threw + errs.length}  (${Math.round((Date.now() - t0) / 1000)} s)`);
+    console.log(`${String(rows.length).padStart(2)}  ${cur.padEnd(12)} ${String(mins).padStart(5)} min  heap ${String(m.heap).padStart(6)} MB  elements ${String(m.els).padStart(5)}  geometries ${String(m.geo).padStart(4)}  textures ${String(m.tex).padStart(3)}  programs ${String(m.prog).padStart(3)}  ${m.q}  errors ${m.threw + errs.length}  (${Math.round((Date.now() - t0) / 1000)} s)`);
   }
   if (errs.length) await fail('the TV page threw: ' + errs.slice(0, 3).join(' | '));
   if (s.st === 'game' && v - since > CAP) await fail(`${cur} was still going after ${CAP / 60000} virtual minutes: ${await snap()}`);
@@ -77,12 +82,24 @@ if (threw.length) await fail('games threw (the safety net caught them): ' + thre
 // what is left over between games must not keep growing. With a second lap: its last games against the end of the first
 // (by then every game's code is loaded and everything a game keeps for good is made, so a second time adds nothing: the
 // renderer's counts are exact, the heap and the page's elements move a little either way); a shorter night: its last third
-// against its first (the first game warms up).
+// against its first (the first game warms up). A second lap grows well under a megabyte.
 const lap = rows.length > GAMES + 4, avg = (a, k) => a.reduce((s, r) => s + r[k], 0) / a.length, third = Math.max(1, Math.floor(rows.length / 3));
 const A = lap ? [rows[GAMES - 1]] : rows.slice(1, 1 + third), B = lap ? rows.slice(-4) : rows.slice(-third), grow = k => +(avg(B, k) - avg(A, k)).toFixed(1);
-const LIMIT = lap ? { heap: 8, els: 60, geo: 8, tex: 4, prog: 6 } : { heap: 40, els: 150, geo: 60, tex: 25, prog: 40 };
+const LIMIT = lap ? { heap: 4, els: 60, geo: 8, tex: 4, prog: 6 } : { heap: 40, els: 150, geo: 60, tex: 25, prog: 40 };
 const over = Object.keys(LIMIT).filter(k => rows.length >= 6 && grow(k) > LIMIT[k]);
 console.log(`growth, ${lap ? 'end of the second lap against the end of the first' : 'last third against the first'}: heap ${grow('heap')} MB, elements ${grow('els')}, geometries ${grow('geo')}, textures ${grow('tex')}, programs ${grow('prog')}`);
+const pics = [...new Set(rows.map(r => r.q))];
+if (pics.length > 1) console.log(`the picture changed during the night (${pics.join(', ')}): programs then count kept materials compiled again`);
 if (over.length) await fail('left over between games keeps growing: ' + over.map(k => `${k} +${grow(k)} (limit ${LIMIT[k]})`).join(', '));
+// From a game's second play the browser may keep that play's own variables for a while after it ends (the getters of
+// its test hooks hold them, and with them everything that play built and still has in a list): in a night it stayed for up
+// to eight games, and BODYCAM's 15,000 pieces of mall were 5 MB of it. When it lets go is the browser's business, but
+// right after the second play it is there every time, so one game played back to back (SOAK_ONLY=id, 2 games will do)
+// is judged on that: the second play against the first
+if (GAMES === 1 && rows.length >= 2) {
+  const kept = +(rows[1].heap - rows[0].heap).toFixed(1);
+  console.log(`the second play against the first: heap ${kept} MB`);
+  if (kept > 1.5) await fail(`${rows[1].id} keeps ${kept} MB after its second play (limit 1.5): what it built and still holds in its own lists once it has ended`);
+}
 console.log(`PASS  a night of ${rows.length} games, nothing thrown, nothing growing (${Math.round((Date.now() - t0) / 60000)} min)`);
 done(0);
