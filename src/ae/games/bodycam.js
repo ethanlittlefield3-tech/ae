@@ -57,6 +57,7 @@ const SAY = {
   got: (a, b) => [`${a} SNAPPED ${b}`, `${a} GOT ${b}'S BAD SIDE`, `CLICK. ${b} IS ON ${a}'S CAMERA ROLL`, `${b} WAS FOUND BY ${a}`, `${a} TOOK ${b}'S PICTURE. RUDE`],
   wrong: (a, b) => [`${a} FLASHED THE WRONG PERSON (${b})`, `${a} BLINDED ${b} FOR NOTHING`, `${b} SEES SPOTS. THANKS ${a}`],
   miss: a => [`${a} SNAPPED A WALL`, `${a} TOOK A NICE PHOTO OF NOTHING`],
+  pa: ['ATTENTION SHOPPERS: THE MALL IS CLOSED', 'WILL THE OWNER OF A BEIGE MINIVAN PLEASE... NEVER MIND', 'CLEAN-UP IN THE FOOD COURT', 'THE FOUNTAIN IS NOT A POOL', 'SECURITY TO THE CHANGING ROOMS. AGAIN', 'LOST CHILD AT GUEST SERVICES. HE IS 34', 'PRETZELS HALF PRICE. NOBODY IS HERE TO SELL THEM'],
 };
 
 export default {
@@ -356,7 +357,7 @@ export default {
     }
 
     // ================= what happens =================
-    let phase = 'intro', pt = ctx.test ? 1.2 : 4, T = 0, tP = 0, bigT = 0, cdLast = 0, scrT = 0, endT = 0, uiT = 0;
+    let phase = 'intro', pt = ctx.test ? 1.2 : 4, T = 0, tP = 0, bigT = 0, cdLast = 0, scrT = 0, endT = 0, uiT = 0, paT = 22;
     function inView(p, q) { // is q in p's viewfinder, and how far off the middle
       const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > SNAP_R || d < 0.01) return null;
       const off = Math.abs(wrap(Math.atan2(-dx, -dz) - p.h)); if (off > CONE + Math.atan(0.35 / d)) return null;
@@ -485,7 +486,8 @@ export default {
         set(v, 'msg', phase === 'intro' ? 'CAM BOOTING…' : p.grace > 0 && phase === 'play' ? 'RECONNECTED' : '');
         // a friend in your viewfinder: the frame lights up (your target or not, you can't tell from the TV, only from your phone)
         let lined = false; if (phase === 'play' && p.lost <= 0) for (const q of P) if (q !== p && q.lost <= 0 && inView(p, q)) { lined = true; break; }
-        v.d.classList.toggle('lined', lined); v.d.classList.toggle('cd', p.cd > 0.2);
+        if (lined && !p.lined && p.cd <= 0 && T - (p.chirpT || -9) > 1.2) { p.chirpT = T; ctx.tone({ type: 'square', f0: 1760, f1: 1760, dur: 0.035, vol: 0.03 }); ctx.tone({ type: 'square', f0: 1760, f1: 1760, dur: 0.035, vol: 0.03, at: 0.08 }); } // autofocus: somebody has a friend lined up
+        p.lined = lined; v.d.classList.toggle('lined', lined); v.d.classList.toggle('cd', p.cd > 0.2);
       });
       const left = Math.max(0, LIMIT - tP), ls = Math.ceil(left); el.clock.textContent = `${Math.floor(ls / 60)}:${String(ls % 60).padStart(2, '0')}`; el.top.classList.toggle('hot', left < 15 && phase === 'play');
       el.ev.textContent = phase === 'intro' ? 'CAMS ON' : phase === 'over' ? 'TIME' : !lights ? 'LIGHTS OUT' : scrambled ? 'SCRAMBLED' : '';
@@ -500,6 +502,8 @@ export default {
         if (pt <= 0) { phase = 'play'; tP = 0; big('FIND THEM', 'your target is on your phone', 1.6); ctx.tone({ type: 'square', f0: 660, f1: 990, dur: 0.25, vol: 0.1 }); } }
       else if (phase === 'play') {
         tP += dt;
+        // the mall's PA: a ding-dong and a line now and then (the closed mall's only other voice)
+        if ((paT -= dt) <= 0) { paT = 30 + Math.random() * 18; ctx.tone({ type: 'sine', f0: 660, f1: 660, dur: 0.42, vol: 0.07 }); ctx.tone({ type: 'sine', f0: 523, f1: 523, dur: 0.6, vol: 0.07, at: 0.45 }); if (!ctx.test) say(pickOf(SAY.pa)); }
         if (LIGHTS_AT >= 0 && lights && lightsT === 0 && tP >= LIGHTS_AT && tP < LIMIT - SCRAMBLE - 2) { lightsT = LIGHTS_LEN; setLights(false); }
         if (lightsT > 0 && (lightsT -= dt) <= 0) { lightsT = -1; setLights(true); }
         if (SCRAMBLE > 0 && !scrambled && n > 1 && tP >= LIMIT - SCRAMBLE) { if (!lights) { lightsT = -1; setLights(true); } scramble(); }

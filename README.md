@@ -67,11 +67,13 @@ A share adds its own delay between a thumb and the picture (a tenth of a second 
 | --- | --- |
 | `src/game.js` | The AE shell: line-up, menu, story card, game, drinks card, who picks next |
 | `src/ae/seats.js` | Seats for phones, bots and the keyboard seat; each seat's body, phone screen and controls |
-| `src/ae/chars.js` | The body builder: 12 heads, 8 arms, 8 legs, baked into a few meshes each; `makeChar` with its moves |
+| `src/ae/chars.js` | The body builder: 13 heads (the last is the player's own drawing on a paper plate), 14 arms, 14 legs, baked into a few meshes each; `makeChar` with its moves |
+| `src/ae/face.js` | A face drawn on the phone (DRAW YOUR FACE): strokes as a short string, `cleanFace` checks it, `drawFace` paints it; the phone keeps it with the rest of its body (`nk-me`) and puts that body back the next time it joins |
 | `src/ae/drinks.js` | The drinks card: who takes, who gives, handing out, leftovers, next picker |
 | `src/ae/playground.js` | The lobby playground: ready players walk the stage, GRAB/THROW props and SMACK each other. Rapier physics (`src/kit/physics.js`), TV only |
 | `src/ae/games/*.js` | One file per game (logic that can be tested without a browser goes in its own `*-logic.js`) |
 | `src/ae/catalog.js` | The menu: one line per game (id, title, colour, tagline, tags, `load`). Game files and the lobby physics are split out by the build and load only when needed; the logic tests check each line against its game file |
+| `src/ae/kinds.js` | The menu's order and settings: each game's kind (the phone lists them under a heading per kind, the wall marks where each starts) and about how many minutes it runs; QUICK ONES offers only games of 2.5 minutes or less; LENGTH (NORMAL, SHORT, LONG) sets switches the game already reads (`LEN`, through `ctx.opt`; a switch in the TV's address still wins). HIDE GAMES takes games out of the menu, RANDOM and gauntlets. The TV keeps all three in its own browser (`ae-quick`, `ae-len`, `ae-hidden`); `?length=short` sets the length for one visit. |
 | `src/ae/ae.css` | Menus and each game's own HUD (Oxanium, ember on dark green) |
 | `src/pad.html`, `src/pad.js` | The phone page: body builder, stick, buttons, picks, text pages |
 | `src/ae/sight.js` | Is the TV's picture showing? Counts the time the page's clock ran without a frame, so a busy TV is not taken for a covered window |

@@ -60,6 +60,8 @@ body.playing #pj{display:none} body.playing #pp{display:block}
 .opts button small{display:block;font-weight:500;font-size:.62em;opacity:.75;margin-top:4px;letter-spacing:.02em}
 .opts button.sel{background:var(--oc,var(--acc));color:#0E1512;text-shadow:none}
 .opts button:disabled{opacity:.3}
+.opts .ohead{grid-column:1/-1;margin:14px 2px 0;padding:0 2px 6px;border-bottom:2px solid color-mix(in srgb,var(--oc,var(--acc)) 55%,transparent);font:800 clamp(13px,3.6vmin,16px)/1.15 var(--font);letter-spacing:.14em;color:var(--oc,var(--acc))} /* a heading in a long list: the menu's kinds */
+.opts .ohead small{display:block;margin-top:3px;font-weight:500;font-size:.78em;letter-spacing:.03em;color:#EDF3EA;opacity:.7}
 .page{background:#f1e9d2;color:#22201a;border-radius:6px;padding:14px 16px;font:600 clamp(17px,4.8vmin,24px)/1.35 Georgia,"Times New Roman",serif;box-shadow:0 0 0 3px #0003 inset,0 6px 14px rgba(0,0,0,.4);transform:rotate(-.6deg);white-space:pre-line}
 .page + .page{transform:rotate(.5deg)}
 .page b{display:block;font:800 12px var(--font);letter-spacing:.2em;color:#8a2f1c;margin-bottom:6px}
@@ -85,6 +87,20 @@ body.playing #pj{display:none} body.playing #pp{display:block}
 #scr.form .frow button{min-height:44px}#scr.form .frow b{padding:10px 6px}#scr.form .sheet input{min-height:42px}
 #scr.form .fcols button{width:36px;height:36px}#scr.form .go{min-height:52px}
 }
+/* draw your own face: the plate on one side, the inks and buttons on the other (below it on a phone held upright) */
+.dpad{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:16px;padding:10px 14px}
+.dwrap{flex:none;width:min(calc(100vh - 70px),calc(100vw - 280px),520px)}
+.dcan{display:block;width:100%;height:auto;border-radius:50%;touch-action:none;box-shadow:0 0 0 7px #efe9dc,0 0 0 10px #0008}
+.dside{display:flex;flex-direction:column;gap:10px;width:230px}
+.dside h2{margin:0;font:800 clamp(18px,5vmin,26px)/1.1 var(--font);letter-spacing:.06em;color:var(--acc);text-transform:uppercase}
+.dside .sub{font:500 13px/1.3 var(--font);color:#A0B0A6}
+.dinks{display:flex;gap:10px}.dinks button{width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:var(--oc);border:4px solid #0E1512;box-shadow:0 0 0 2px #fff4;touch-action:manipulation}
+.dinks button.sel{border-color:#EDF3EA}
+.drow{display:flex;gap:8px}.drow button,.dside [data-back]{flex:1;min-height:48px;touch-action:manipulation}
+.dside .go{min-height:56px}
+@media (orientation:portrait){.dpad{flex-direction:column;justify-content:flex-start;padding-top:14px}.dwrap{width:min(calc(100vw - 40px),calc(100vh - 330px),520px)}.dside{width:min(100%,380px)}}
+#scr.form [data-draw]{border:3px dashed var(--acc);background:#0A100D;color:#EDF3EA;font:800 18px var(--font);letter-spacing:.08em;min-height:52px;touch-action:manipulation}
+@media (orientation:landscape) and (max-height:520px){#scr.form [data-draw]{grid-column:1;min-height:42px;font-size:15px}}
 #plost{position:absolute;inset:0;display:none;place-items:center;background:rgba(14,21,18,.92);z-index:5;text-align:center;padding:20px}
 body.lost #plost{display:grid}
 #phold{position:absolute;left:0;right:0;top:46px;bottom:0;display:none;place-items:center;padding:14px;background:rgba(14,21,18,.78);z-index:20;pointer-events:none;text-align:center}

@@ -104,7 +104,7 @@ export default {
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 3; };
     const roster = () => el.roster.forEach((e, i) => { const c = Cs[i]; e.classList.toggle('out', c.out); e.querySelector('b').textContent = (c.out ? ' 🦝' : '') + (c.wins ? ' ' + '★'.repeat(c.wins) : ''); });
 
-    let T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, firstOut = null, shake = 0, beatT = 0;
+    let T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, firstOut = null, shake = 0, beatT = 0, stepT = 0, growlT = 0;
     const cam = { x: 0, z: 1.25, h: 26.2 }, RED = new THREE.Color(0xff2a2a), EYE = new THREE.Color(0xfff27a), RAGE = new THREE.Color(0xff3020);
     const G = { scene, camera, done: false, results: [], headline: '', Cs, bear, get phase() { return phase; }, get round() { return round; } };
 
@@ -159,7 +159,7 @@ export default {
       // the bear picks the closest camper (it is lazy, it sticks with a choice for a bit)
       if (hunting) {
         const live = Cs.filter(c => !c.out);
-        if (!bear.tgt || bear.tgt.out || Math.random() < dt * 0.8) { const prev = bear.tgt; bear.tgt = live.sort((a, b) => Math.hypot(a.x - bear.x, a.z - bear.z) - (b === prev ? 1.2 : 0) - Math.hypot(b.x - bear.x, b.z - bear.z) + (a === prev ? 1.2 : 0))[0] || null; if (bear.tgt && bear.tgt !== prev) ctx.vibrate(bear.tgt.seat, 60); }
+        if (!bear.tgt || bear.tgt.out || Math.random() < dt * 0.8) { const prev = bear.tgt; bear.tgt = live.sort((a, b) => Math.hypot(a.x - bear.x, a.z - bear.z) - (b === prev ? 1.2 : 0) - Math.hypot(b.x - bear.x, b.z - bear.z) + (a === prev ? 1.2 : 0))[0] || null; if (bear.tgt && bear.tgt !== prev) { ctx.vibrate(bear.tgt.seat, 60); if (prev && growlT <= 0) { growlT = 1.2; ctx.tone({ type: 'sawtooth', f0: 98, f1: 66, dur: 0.38, vol: 0.07 }); } } } // (a low growl when it picks somebody new)
         for (const c of Cs) c.warn.visible = c === bear.tgt && !c.out;
         const top = Math.min(6.4, 2.5 + tR * 0.05 + bear.eats * 0.25); // starts slower than a camper (4.3), catches up after about half a minute
         if (bear.roar > 0) { bear.roar -= dt; bear.v = 0; }
@@ -201,6 +201,10 @@ export default {
       bear.eyeM.color.copy(EYE).lerp(RAGE, Math.min(1, Math.max(0, (bear.v - 3.4) / 2.6))); bear.shine.material.color.copy(bear.eyeM.color);
       // a heartbeat when it is right behind someone: faster the closer it gets
       if (hunting && bear.tgt && bear.roar <= 0) { const d = Math.hypot(bear.tgt.x - bear.x, bear.tgt.z - bear.z); if (d < 4) { beatT -= dt; if (beatT <= 0) { beatT = 0.28 + d * 0.12; ctx.tone({ type: 'sine', f0: 70, f1: 42, dur: 0.12, vol: 0.16 }); if (!bear.tgt.seat.bot) ctx.vibrate(bear.tgt.seat, 35); } } }
+      // the bear's footsteps: a thud a stride, faster and louder as it speeds up (you hear it gaining); the fire crackles
+      growlT -= dt;
+      if (hunting && bear.roar <= 0 && bear.v > 0.5) { stepT -= dt * bear.v / 1.6; if (stepT <= 0) { stepT += 1; const k = Math.min(1, Math.max(0, (bear.v - 2.5) / 3.9)); ctx.tone({ type: 'sine', f0: 58, f1: 34, dur: 0.1, vol: 0.05 + k * 0.07 }); ctx.noise({ dur: 0.05, vol: 0.02 + k * 0.03, f: 320 }); } }
+      if (phase !== 'over' && Math.random() < dt * 2.5) ctx.noise({ dur: 0.025, vol: 0.012 + Math.random() * 0.016, f: 2400 + Math.random() * 2600 });
       // the camcorder zooms in on the action: everyone still standing, and the bear once it is in the clearing
       let x0 = 99, x1 = -99, z0 = 99, z1 = -99, k = 0;
       const pts = Cs.filter(c => !c.out).map(c => [c.x, c.z]); if (bear.g.visible && Math.hypot(bear.x, bear.z) < R_ARENA + 1) pts.push([bear.x, bear.z]); if (!pts.length) pts.push([0, 0]);
