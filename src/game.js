@@ -15,7 +15,7 @@ import { openCard, give, finish, nextPicker } from './ae/drinks.js';
 export const GAMES = CATALOG; // menu entries; each game's code loads when it is picked
 const defs = new Map();
 const loadGame = g => defs.has(g.id) ? Promise.resolve(defs.get(g.id)) : g.load().then(m => { defs.set(g.id, m.default); return m.default; });
-const SOON = ['ZOMBIE PROM', 'DR. NOBODY', 'SHAPE UP', 'KAIJU NIGHT', 'BABYSITTER', 'LAST PARACHUTE', 'BAD TRIP', 'STANDOFF'];
+const SOON = [];
 const MUSIC = n => libUrl(`audio/music/${n}.ogg`);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = id => document.getElementById(id);
@@ -134,7 +134,7 @@ export function createGame({ renderer, net, couch, quality }) {
     <div class="sfoot"><div class="go" id="ae-go"></div><div class="ae-rdy" id="ae-rdy"></div></div><div class="bar"><i id="ae-bar"></i></div></section>
   <section id="ae-drinks"><div class="ae-gboard hide" id="ae-gboard"></div><div class="head"><h1 class="ae-h1" id="ae-dh">Bottoms <em>up</em></h1><div class="line" id="ae-dline"></div></div><div class="foot" id="ae-dfoot"></div></section>`;
   // the menu: three big cards, rows of three for a few more, a dense wall of tiles once the pack is big (the full list is on the picker's phone)
-  const NG = GAMES.length, lots = NG > 9, cols = NG > 30 ? 7 : NG > 25 ? 6 : NG > 16 ? 5 : 4; // past 30 games: 7 across, so every row clears the crowd on the stage
+  const NG = GAMES.length, lots = NG > 9, cols = NG > 47 ? 8 : NG > 30 ? 7 : NG > 25 ? 6 : NG > 16 ? 5 : 4; // past 30 games: 7 across, so every row clears the crowd on the stage; past 47 (49 tiles with RANDOM and GAUNTLET): 8 across, or an eighth row would come
   $('ae-cards').classList.toggle('many', NG > 3); $('ae-cards').classList.toggle('lots', lots); $('ae-cards').style.setProperty('--cols', cols);
   $('ae-menu').classList.toggle('lots', lots);
   $('ae-cards').innerHTML = (NG > 3 ? `<div class="ae-card gaunt rand" data-g="_random" style="--kc:${RND}"><div class="no">?</div><h2>RANDOM</h2><p>Game after game, picked for you. It stops when everyone votes to stop.</p><div class="tags"><span>No menu</span><span>Running score</span></div></div><div class="ae-card gaunt" data-g="_gauntlet" style="--kc:#FF6A2B"><div class="no">★</div><h2>GAUNTLET</h2><p>All ${NG} back to back, or build your own set. Most wins takes the crown.</p><div class="tags"><span>Every game</span><span>Running score</span></div></div>` : '') + GAMES.map((g, i) => `<div class="ae-card" data-g="${g.id}" style="--kc:${g.color};--tilt:${lots ? (((i * 7) % 5) - 2) * 0.45 : ''}deg;animation-delay:${lots ? (i * 0.022).toFixed(3) : ''}s"><div class="no">${i + 1}</div><h2${g.title.length > 16 ? ' class="long"' : ''}>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`).join('').replace(/--tilt:deg;animation-delay:s/g, '');
