@@ -205,6 +205,8 @@ export default {
     // merge each chunk into one mesh
     const meshes = [];
     for (const [, geos] of chunks) { const g = mergeGeometries(geos, false); geos.forEach(x => x.dispose()); g.computeBoundingSphere(); const m = new THREE.Mesh(g, townM); world.add(m); meshes.push(m); own.push(g); }
+    chunks.clear(); // (the pieces are let go of once joined: the browser may keep this function's variables after the game, and they
+                    // stayed on the TV for the rest of the night after a second play)
 
     // ----- what is solid where -----
     const near = z => BK.get(bucket(z)) || [];
@@ -631,6 +633,7 @@ export default {
       if (R) R.ch.dispose(); if (batMesh) batMesh.geometry.dispose();
       for (const m of meshes) world.remove(m);
       for (const o of own) o.dispose && o.dispose();
+      meshes.length = own.length = 0; // (the joined town too: the same reason as the pieces)
       renderer.setScissorTest(false);
     };
     // ----- test hooks -----

@@ -257,10 +257,6 @@ export default {
       const kx = (b.x0 + b.x1) / 2 - 2, kz = (b.z0 + b.z1) / 2 + 1; cyl(kx, 0, 0.2, kz, 1.2, '#c8a040', { seg: 16, solid: true }); for (let k = 0; k < 12; k++) { const a = k * TAU / 12; cyl(kx + Math.cos(a) * 1.1, 0.2, 3, kz + Math.sin(a) * 1.1, 0.03, '#c8a040', { seg: 4 }); } cyl(kx, 3, 3.6, kz, 0.05, '#c8a040', { r2: 1.2, seg: 16 }); ball(kx, 1.6, kz, 0.3, '#3dd86a', { sy: 1.4 }); ball(kx, 2.05, kz + 0.15, 0.18, '#ff3b4e');
       for (let i = 0; i < 6; i++) { const x = b.x0 + 3 + r() * (b.x1 - b.x0 - 8), z = b.z0 + 4 + r() * (b.z1 - b.z0 - 6); if (Math.hypot(x - kx, z - kz) < 2.6 || nearDoor(x, z, 0.8)) continue; cyl(x, 0, 0.6, z, 0.4, '#8a5a3a', { seg: 8, solid: true }); ball(x, 1.2, z, 0.75, pickOf(['#3f8a3a', '#2f7a4a', '#5a9a3a'], r), { det: 0, sy: 1.2 }); } }
 
-    // merge each place into one mesh
-    const meshes = [];
-    for (const [, geos] of parts) { const g = mergeGeometries(geos, false); geos.forEach(x => x.dispose()); g.computeBoundingSphere(); g.computeBoundingBox(); const m = new THREE.Mesh(g, mallM); world.add(m); meshes.push(m); own.push(g); }
-
     // ----- store signs: one atlas of names, one mesh. Over every door, telling you what is on the other side -----
     const signNames = [...new Set(ROOMS.map(k => ZONES[k].name))];
     const atlas = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 96 * signNames.length; const x = c.getContext('2d');
@@ -281,7 +277,14 @@ export default {
     }
     for (const k of ['F', 'C', 'A', 'D', 'K', 'G']) { const b = B[k], top = b.z0 < 0, z = top ? b.z0 + 0.03 : b.z1 - 0.03; if (k === 'C') continue; sign(ZONES[k].name, (b.x0 + b.x1) / 2 + (k === 'F' ? 4 : 0), 4.1, z, top ? 0 : PI, 7); }
     sign(ZONES.C.name, (B.C.x0 + B.C.x1) / 2, 4.68, B.C.z0 + 0.25, 0, 2.6);
-    const signMesh = new THREE.Mesh(keep(mergeGeometries(signGeos, false)), signM); signGeos.forEach(g => g.dispose()); world.add(signMesh);
+    const signMesh = new THREE.Mesh(keep(mergeGeometries(signGeos, false)), signM); signGeos.forEach(g => g.dispose()); signGeos.length = 0; world.add(signMesh);
+
+    // merge each place into one mesh (after the signs: the header over each door is a piece of the concourse too). The pieces
+    // are let go of once joined: the browser may keep this function's variables after the game, so 15,000 pieces of mall
+    // left in a list stayed on the TV for the rest of the night after a second play
+    const meshes = [];
+    for (const [, geos] of parts) { const g = mergeGeometries(geos, false); geos.forEach(x => x.dispose()); g.computeBoundingSphere(); g.computeBoundingBox(); const m = new THREE.Mesh(g, mallM); world.add(m); meshes.push(m); own.push(g); }
+    parts.clear();
 
     // ================= the people =================
     const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(), _p = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -523,9 +526,10 @@ export default {
     G.onQuality = () => { };
     G.dispose = () => {
       scene.onAfterRender = () => { };
-      for (const p of P) { world.remove(p.ch.root); p.ch.dispose(); }
+      for (const p of P) { world.remove(p.ch.root); p.ch.dispose(); if (p.proxy) { world.remove(p.proxy); p.proxy = null; } } // (each stand-in is a whole body: 2.4 MB for seven)
       for (const m of meshes) world.remove(m);
       for (const o of own) o.dispose && o.dispose();
+      meshes.length = own.length = 0; // (the joined mall too: the same reason as the pieces)
       ctx.renderer.setScissorTest(false);
     };
     // ----- test hooks -----
