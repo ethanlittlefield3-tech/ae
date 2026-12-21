@@ -14,6 +14,7 @@ import { rng, shuffle } from '../rng.js';
 
 const PI = Math.PI, GW = 36, GH = 22, OUT0 = -6; // the grid: GW x GH cells inside; a parking strip outside the west door (cols OUT0..-1, rows 8..12)
 const RAD = 0.34, RUN = 4.3, SNEAK = 1.9, LAMP = 3.0, FREE_R = 1.25, FREE_T = 1.3, BONK_R = 1.35, KO_T = 9, INV_T = 1.8;
+const WRIG_N = 20, WRIG_LOSE = 0.05, WATCH_R = 2.6; // zip-tied: about twenty taps of WRIGGLE get you loose alone (it slips back slowly), but not while an awake goon stands within WATCH_R
 const G_RANGE = 6.2, G_HALF = 0.56, G_V = 1.7, G_RATE = 1.15, LOOK_T = 1.1, GRAB_T = 1.3;
 const CAM_RANGE = 10, CAM_HALF = 0.62, SPOT_T = 6, SPOT_CD = 2.5, PASS_R = 6;
 const H_V = 3.1, UNTIE_T = 2.4, WALL_H = 2.2, MAP_WALL = 0.42, CH_S = 1.15;
@@ -83,8 +84,8 @@ export default {
   tagline: 'Big Ronnie has Gary the pizza guy. Whoever has the radio is the helmet cam.',
   tags: ['Top-down + helmet cam', 'Co-op rescue', '3 minutes'],
   story: 'Gary went to deliver a large pepperoni to the closed-down MEGA FUN BARN at two in the morning, and Big Ronnie and his goons kept him. Ronnie\'s demands keep getting worse. Nobody else is coming, so it\'s you lot: sneak in, find Gary, untie him and get him to the van. One of you has the radio and a camera taped to your helmet. That camera is the only thing that can see down the dark halls.',
-  how: ['The map only shows what your crew can see. The RADIO holder is the HELMET CAM, the window on the right: it sees much further.', 'Radio holder: SPOT puts every goon the cam sees on the map for a few seconds. PASS throws the radio to the nearest friend.', 'Goons\' flashlights catch you if you stand in them too long. Push the stick only halfway to SNEAK. BONK a goon from behind to knock him out.', 'Ronnie lets slip where Gary is. Only the radio holder\'s phone shows the room. Untie Gary, and he follows the nearest friend out to the van.'],
-  phone: 'Stick moves (halfway = sneak). BONK knocks out a goon. Radio holder: SPOT and PASS. Read out what Ronnie says.',
+  how: ['The map only shows what your crew can see. The RADIO holder is the HELMET CAM, the window on the right: it sees much further.', 'Radio holder: SPOT puts every goon the cam sees on the map for a few seconds. PASS throws the radio to the nearest friend.', 'Goons\' flashlights catch you if you stand in them too long. Push the stick only halfway to SNEAK. BONK a goon from behind to knock him out.', 'Zip-tied? A friend cuts you loose in a second, or tap WRIGGLE fast to get out by yourself (not while a goon stands over you).', 'Ronnie lets slip where Gary is. Only the radio holder\'s phone shows the room. Untie Gary, and he follows the nearest friend out to the van.'],
+  phone: 'Stick moves (halfway = sneak). BONK knocks out a goon. Zip-tied: WRIGGLE. Radio holder: SPOT and PASS. Read out what Ronnie says.',
   drinks: 'Every time you get zip-tied is a sip (3 at most). If Gary doesn\'t make it out, everyone drinks 2.',
   wins: 'Most points: 3 for walking Gary to the van, 2 for untying him, 1 for every friend freed, goon bonked and goon spotted.',
 
@@ -240,7 +241,7 @@ export default {
       const help = keep(ctx.nameTag('HELP!', '#FF4A3D', { scale: 1.2 })); help.position.y = ch.height + 1.0; help.visible = false; ch.root.add(help);
       const ring = new THREE.Color(ctx.color(seat));
       const sx = wx(OUT0 + 1 + (i % 4)) + 0.3, sz = wz(9 + Math.floor(i / 4) * 2);
-      return { i, seat, ch, tag, help, ring, x: sx, z: sz, h: PI / 2, vx: 0, vz: 0, down: false, rev: 0, inv: 0, sneak: false, helpT: 0, warn: 0, caught: 0, frees: 0, bonks: 0, spots: 0, unties: 0, pts: 0, lastMsg: '', screenKey: '', botRooms: shuffle(ROOMS.map((_, k) => k), rnd), botT: rnd(), botSpot: 0 };
+      return { i, seat, ch, tag, help, ring, x: sx, z: sz, h: PI / 2, vx: 0, vz: 0, down: false, rev: 0, wrig: 0, wriggles: 0, inv: 0, sneak: false, helpT: 0, warn: 0, caught: 0, frees: 0, bonks: 0, spots: 0, unties: 0, pts: 0, lastMsg: '', screenKey: '', botRooms: shuffle(ROOMS.map((_, k) => k), rnd), botT: rnd(), botSpot: 0 };
     });
     const standing = () => F.filter(f => !f.down);
     let T0 = 0, phase = 'intro', pt = INTRO, tR = 0, won = false, W = innerWidth, Hh = innerHeight, layout = null, shake = 0;
@@ -275,7 +276,7 @@ export default {
     // ----- phones -----
     const phoneFor = f => {
       let key, ui;
-      if (f.down) { key = 'down'; ui = { kind: 'stick', hint: 'ZIP-TIED: a friend can cut you loose', buttons: [{ label: 'HELP!', sub: 'shout' }] }; }
+      if (f.down) { key = 'down'; ui = { kind: 'stick', hint: 'ZIP-TIED: tap WRIGGLE fast, or a friend cuts you loose', buttons: [{ label: 'WRIGGLE', sub: 'not while a goon watches' }, { label: 'HELP!', sub: 'shout' }] }; }
       else if (R.holder === f) { const clue = R.clueT > 0; key = 'radio' + clue; ui = { kind: 'stick', hint: clue ? `RONNIE SAID GARY IS IN THE ${ROOM.name}. SAY IT OUT LOUD!` : 'You have the RADIO: you are the helmet cam', theme: { acc: '#7CFF6B' }, buttons: [{ label: 'SPOT', sub: 'mark what you see' }, { label: 'PASS', sub: 'radio to a friend' }] }; }
       else { key = 'run'; ui = { kind: 'stick', hint: 'Halfway on the stick = sneak', buttons: [{ label: 'BONK', sub: 'from behind' }] }; }
       if (key !== f.screenKey) { f.screenKey = key; ctx.screen(f.seat, ui); }
@@ -284,7 +285,7 @@ export default {
     const statusAll = () => {
       for (const f of F) {
         if (R.holder === f && R.clueT > 0) status(f, `RONNIE: GARY IS IN THE ${ROOM.name}. SAY IT OUT LOUD!`);
-        else status(f, f.down ? 'ZIP-TIED · wait for a friend' : R.holder === f ? 'RADIO · you are the helmet cam' : H.st === 'free' && H.lead === f ? 'GARY IS FOLLOWING YOU · get to the van' : `${goalKey || 'FIND GARY'} · ${Math.max(0, Math.ceil(LIMIT - tR))}s`);
+        else status(f, f.down ? 'ZIP-TIED · WRIGGLE, or wait for a friend' : R.holder === f ? 'RADIO · you are the helmet cam' : H.st === 'free' && H.lead === f ? 'GARY IS FOLLOWING YOU · get to the van' : `${goalKey || 'FIND GARY'} · ${Math.max(0, Math.ceil(LIMIT - tR))}s`);
       }
     };
 
@@ -320,9 +321,10 @@ export default {
       f.down = true; f.rev = 0; f.caught++; f.pts = Math.max(0, f.pts - 1); f.vx = f.vz = 0; f.ch.st.move = 'sit';
       if (g) { g.st = 'grab'; g.t = GRAB_T; g.seenT = Math.max(g.seenT, 3); }
       if (R.holder === f) dropRadio(f);
-      shake = 0.3; ctx.vibrate(f.seat, 500); snd('hg-zip', 'thud', 0.9); card('ZIP-TIED', pickOf(SAY.caught(f.seat.name)), ctx.color(f.seat)); f.screenKey = ''; phoneFor(f); paintRoster();
-      if (!standing().length) end(false, 'the goons got everyone');
+      shake = 0.3; ctx.vibrate(f.seat, 500); snd('hg-zip', 'thud', 0.9); card('ZIP-TIED', pickOf(SAY.caught(f.seat.name)), ctx.color(f.seat)); f.screenKey = ''; f.wrig = 0; phoneFor(f); paintRoster();
+      // (the goons getting everyone used to end it on the spot; now everyone can still wriggle out, and only the clock ends a rescue)
     }
+    function looseF(f) { f.down = false; f.rev = 0; f.wrig = 0; f.inv = INV_T; f.ch.st.move = 'stand'; ctx.vibrate(f.seat, 200); ctx.tone({ type: 'sine', f0: 400, f1: 1200, dur: 0.3, vol: 0.08 }); phoneFor(f); paintRoster(); }
     function catchGary(g) {
       H.st = 'tied'; H.untie = 0; H.lead = null; H.grabs++; chair.position.set(H.x, 0, H.z); chair.visible = true; g.st = 'grab'; g.t = GRAB_T; g.seenT = Math.max(g.seenT, 3);
       card('GARY GOT GRABBED', 'tie him loose again', '#FF4A3D'); snd('hg-zip', 'thud', 0.9);
@@ -415,15 +417,21 @@ export default {
     function moveCrew(dt, hunting) {
       for (const f of F) {
         const k = f.seat.bot && G.botsOff ? IDLE : ctx.ctl(f.seat), bot = f.seat.bot && hunting && !G.botsOff ? botMove(f) : null;
-        let sx = bot ? bot.x : k.x, sy = bot ? bot.y : k.y; const press = bot ? bot.press : k.pressed(0), press2 = bot ? false : k.pressed(1);
+        let sx = bot ? bot.x : k.x, sy = bot ? bot.y : k.y; const press = bot ? (f.down ? Math.random() < dt * 4 : bot.press) : k.pressed(0), press2 = bot ? false : k.pressed(1); // (a zip-tied bot wriggles about four times a second)
         if (bot && bot.norm) { const m = Math.hypot(sx, sy) || 1; sx /= m; sy /= m; if (bot.sneak) { sx *= 0.5; sy *= 0.5; } }
         f.inv = Math.max(0, f.inv - dt); f.helpT -= dt;
         if (!hunting) { f.vx = f.vz = 0; continue; }
         if (f.down) {
-          if (press && f.helpT <= 0) { f.helpT = 1.5; ctx.tone({ type: 'triangle', f0: 700, f1: 900, dur: 0.15, vol: 0.06 }); }
+          if (press2 && f.helpT <= 0) { f.helpT = 1.5; ctx.tone({ type: 'triangle', f0: 700, f1: 900, dur: 0.15, vol: 0.06 }); }
+          f.wrig = Math.max(0, f.wrig - dt * WRIG_LOSE); // (slips back before this frame's tap, or a full bar would never reach 1)
+          if (press) { // WRIGGLE: a tap works the zip-ties loose, unless a goon is standing right there
+            if (goons.some(g => g.ko <= 0 && Math.hypot(g.x - f.x, g.z - f.z) < WATCH_R)) { if (f.helpT <= 0.9) { ctx.tone({ type: 'square', f0: 160, f1: 120, dur: 0.07, vol: 0.04 }); f.helpT = Math.max(f.helpT, 0.9); } }
+            else { f.wrig = Math.min(1, f.wrig + 1 / WRIG_N); f.ch.st.squash = 0.3; ctx.tone({ type: 'triangle', f0: 240 + f.wrig * 500, f1: 300 + f.wrig * 500, dur: 0.05, vol: 0.035 }); }
+          }
+          if (f.wrig >= 1) { looseF(f); f.wriggles++; card('LOOSE', `${f.seat.name} wriggled out of the zip-ties`, ctx.color(f.seat)); continue; }
           const helper = standing().find(o => Math.hypot(o.x - f.x, o.z - f.z) < FREE_R);
           if (helper) f.rev += dt; else f.rev = Math.max(0, f.rev - dt * 0.5);
-          if (f.rev >= FREE_T) { f.down = false; f.rev = 0; f.inv = INV_T; f.ch.st.move = 'stand'; helper.frees++; helper.pts++; card('FREE', pickOf(SAY.free(helper.seat.name, f.seat.name)), ctx.color(f.seat)); ctx.vibrate(f.seat, 200); ctx.tone({ type: 'sine', f0: 400, f1: 1200, dur: 0.3, vol: 0.08 }); phoneFor(f); paintRoster(); }
+          if (f.rev >= FREE_T) { looseF(f); helper.frees++; helper.pts++; card('FREE', pickOf(SAY.free(helper.seat.name, f.seat.name)), ctx.color(f.seat)); }
           continue;
         }
         const m = Math.min(1, Math.hypot(sx, sy)); f.sneak = m > 0.1 && m < 0.62;
@@ -497,7 +505,7 @@ export default {
       scene, camera, world, done: false, results: [], headline: '', F, goons, H, R, ROOM, ROOMS, grid, hold: false, botsOff: false,
       get phase() { return phase; }, get tR() { return tR; }, get won() { return won; }, get layout() { return layout; }, get mapSeen() { return mapSeen; },
       place(i, x, z, h) { const f = F[i]; f.x = x; f.z = z; f.vx = f.vz = 0; if (h != null) f.h = h; },
-      goon(i, o) { Object.assign(goons[i], o); }, cell: (c, r) => [wx(c), wz(r)], cellOf, los, wall, blocked, spot, pass, giveRadio: i => giveRadio(i == null ? null : F[i]),
+      goon(i, o) { Object.assign(goons[i], o); }, tie: i => { if (!F[i].down) catchCrew(F[i], null); }, untie: i => { if (F[i].down) looseF(F[i]); }, cell: (c, r) => [wx(c), wz(r)], cellOf, los, wall, blocked, spot, pass, giveRadio: i => giveRadio(i == null ? null : F[i]),
       skip() { tR = LIMIT; }, win() { if (phase === 'sneak') { H.st = 'free'; H.x = wx(OUT0 + 2); H.z = wz(10); } },
       // every patrol beat walks in a straight line over open floor
       routesOk() { return ROUTES.every(rt => rt.every(([c, r], k) => { const [c2, r2] = rt[(k + 1) % rt.length]; if (blocked(c, r)) return false; const n2 = Math.ceil(Math.hypot(c2 - c, r2 - r) / 0.1); for (let i = 0; i <= n2; i++) { const t = i / n2, x = wx(c) + (wx(c2) - wx(c)) * t, z = wz(r) + (wz(r2) - wz(r)) * t; for (const [ox, oz] of [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) if (blocked(...cellOf(x + ox, z + oz))) return false; } return true; })); },
@@ -532,7 +540,7 @@ export default {
         if (v > 0.35 && f.warn <= 0.35 && hunting) ctx.vibrate(f.seat, 80); f.warn = v;
         f.ch.root.position.set(f.x, 0, f.z); f.ch.root.rotation.y = f.h; f.ch.update(T0, dt); f.ch.root.visible = !(f.inv > 0 && Math.floor(T0 * 12) % 2);
         f.help.visible = f.down && f.helpT > 0;
-        const rs = f.down ? 1.5 - f.rev / FREE_T * 0.8 + Math.sin(T0 * 7) * 0.08 : 1 + clamp(v, 0, 1) * 0.4;
+        const rs = f.down ? 1.5 - Math.max(f.rev / FREE_T, f.wrig) * 0.8 + Math.sin(T0 * 7) * 0.08 : 1 + clamp(v, 0, 1) * 0.4;
         rings.setMatrixAt(f.i, M.compose(v3.set(f.x, 0.05, f.z), q.identity(), s3.set(rs, 1, rs))); rings.setColorAt(f.i, f.down ? RED : _c.copy(f.ring).lerp(RED, clamp(v, 0, 1)));
         lamps.setMatrixAt(li++, f.down ? Z0m : M.compose(v3.set(f.x, 0.02, f.z), q.identity(), s3.set(1, 1, 1)));
       }

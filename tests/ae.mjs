@@ -2048,10 +2048,25 @@ try {
     await park(); const C = O[2];
     await tv$(i => { const G = AE.game, g = G.goons[0]; Object.assign(g, { ko: 0 }); [g.x, g.z] = G.cell(13, 10); g.h = -Math.PI / 2; G.place(i, ...G.cell(10, 10)); }, C);
     ok('Standing in a goon\'s flashlight gets you zip-tied', await waitFor(tv, i => AE.game.F[i].down && AE.game.F[i].caught === 1, C, 8000));
-    ok('...and their phone gets HELP!', await waitFor(phones[C], () => /HELP/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
+    ok('...and their phone gets WRIGGLE and HELP!', await waitFor(phones[C], () => /WRIGGLE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /HELP/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
     await tv$(() => { AE.game.goons[0].ko = 999; });
     const Fr = O[3]; await tv$(([i, j]) => { const G = AE.game, f = G.F[j]; G.place(i, f.x - 0.7, f.z); }, [Fr, C]);
     ok('A friend standing next to them cuts them loose', await waitFor(tv, ([i, j]) => !AE.game.F[j].down && AE.game.F[i].frees === 1, [Fr, C], 8000));
+    // alone, a zip-tied friend wriggles loose: WRIGGLE, fast, while no goon stands over them
+    await park(); const Wg = O[5];
+    await tv$(i => { const G = AE.game; G.place(i, ...G.cell(3, 10)); G.tie(i); }, Wg); // (away from the others: a friend next to them would cut them loose)
+    await waitFor(phones[Wg], () => /WRIGGLE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000);
+    await tv$(i => { const G = AE.game, f = G.F[i]; G.goon(2, { ko: 0, st: 'patrol', x: f.x + 1, z: f.z }); }, Wg); // a goon stands over them
+    for (let k = 0; k < 6; k++) await tapB(phones[Wg], 0, 150 + k);
+    ok('While a goon stands over a zip-tied friend, WRIGGLE does nothing', await tv$(i => AE.game.F[i].down && AE.game.F[i].wrig === 0, Wg), await tv$(i => AE.game.F[i].wrig, Wg));
+    await tv$(() => AE.game.goon(2, { ko: 999 }));
+    for (let k = 0; k < 60 && await tv$(i => AE.game.F[i].down, Wg); k++) await tapB(phones[Wg], 0, 160 + k);
+    ok('...once he is gone, about twenty taps of WRIGGLE and they are loose by themselves', await waitFor(tv, i => !AE.game.F[i].down && AE.game.F[i].wriggles === 1, Wg, 4000), JSON.stringify(await tv$(i => [AE.game.F[i].down, AE.game.F[i].wrig], Wg)));
+    // the goons catching everyone is not the end any more: they can all still wriggle out, and only the clock ends it
+    await tv$(() => { const G = AE.game; G.F.forEach((f, i) => G.tie(i)); });
+    { const t0 = await tv$(() => AE.game.tR); await waitFor(tv, t0 => AE.game.tR > t0 + 1.5, t0, 10000);
+      ok('With the whole crew zip-tied the game goes on (everyone can still wriggle out)', await tv$(() => AE.game.phase !== 'over' && AE.game.F.every(f => f.down)), await tv$(() => AE.game.phase)); }
+    await tv$(() => { const G = AE.game; G.F.forEach((f, i) => G.untie(i)); });
     // BONK from behind
     await park(); const B = O[4];
     await tv$(i => { const G = AE.game, g = G.goons[1]; Object.assign(g, { ko: 0, st: 'patrol' }); [g.x, g.z] = G.cell(20, 10); g.h = Math.PI / 2; G.place(i, g.x - 1.0, g.z, Math.PI / 2); }, B);
