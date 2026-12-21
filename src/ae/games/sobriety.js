@@ -47,8 +47,8 @@ export default {
     scene.add(new THREE.HemisphereLight(0x6a7aa0, 0x0a0a0a, 1.45)); // enough moonlight that the suspects at the ends of the line still read
     const torch = new THREE.SpotLight(0xfff4dc, 60, 26, 0.42, 0.6, 1.2); torch.position.set(0.4, 1.7, 4.2); torch.target.position.set(0, 0.6, -4); torch.castShadow = L.sh; torch.shadow.mapSize.set(L.map, L.map); scene.add(torch, torch.target);
     const red = new THREE.PointLight(0xff2a2a, 0, 16, 1.4), blue = new THREE.PointLight(0x2a5aff, 0, 16, 1.4); red.position.set(5.6, 1.9, 1.2); blue.position.set(6.3, 1.9, 1.4); scene.add(red, blue);
-    // the squad car's headlights wash the road and the line-up from the right; the nearest street lamp warms them from the left
-    const heads = new THREE.SpotLight(0xe8eeff, 34, 30, 0.55, 0.75, 1.3); heads.position.set(5.3, 0.8, -0.7); heads.target.position.set(0.6, 0.3, -9); scene.add(heads, heads.target);
+    // the nearest street lamp warms the line-up from the left. (The squad car's headlights are painted on the road as light pools,
+    // not lit: a sixth light cost a tenth of the frames on a software-drawn TV and showed little on the suspects)
     const lamp = new THREE.PointLight(0xffa24a, 16, 15, 1.5); lamp.position.set(-6.7, 5, -6); scene.add(lamp);
     const own = [], keep = o => { own.push(o); return o; };
     let dead = false;

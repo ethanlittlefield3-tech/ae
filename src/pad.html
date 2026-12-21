@@ -50,10 +50,8 @@ body.playing #pj{display:none} body.playing #pp{display:block}
 .sheet.center{justify-content:center;align-items:center;text-align:center}
 .sheet h2::after{content:"";display:block;width:2.2em;height:4px;margin-top:.3em;border-radius:99px;background:currentColor;opacity:.9;transform:rotate(-1.5deg);transform-origin:left}
 .sheet.center h2{font-size:clamp(26px,8vmin,44px)} .sheet.center h2::after{margin-left:auto;margin-right:auto;transform-origin:center}
-.sheet.center::before{content:"";position:absolute;left:50%;top:50%;width:min(80vmin,380px);height:min(80vmin,380px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--acc) 22%,transparent),transparent 68%);pointer-events:none;animation:pglow 2.8s ease-in-out infinite}
+.sheet.center::before{content:"";position:absolute;left:50%;top:50%;width:min(80vmin,380px);height:min(80vmin,380px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--acc) 22%,transparent),transparent 68%);pointer-events:none} /* (still: an endless animation on seven phones kept every phone drawing all night, which costs a phone battery and cost the TV a tenth of its frames in the test room) */
 .sheet.center>*{position:relative}
-@keyframes pglow{50%{transform:translate(-50%,-50%) scale(1.15);opacity:.55}}
-@media (prefers-reduced-motion:reduce){.sheet.center::before{animation:none}}
 .opts{display:grid;grid-template-columns:repeat(var(--cols,2),1fr);gap:10px}
 .opts button{min-height:64px;border-radius:16px;border:3px solid var(--oc,var(--acc));background:linear-gradient(180deg,color-mix(in srgb,var(--oc,var(--acc)) 27%,#0E1512),color-mix(in srgb,var(--oc,var(--acc)) 12%,#0E1512));box-shadow:0 5px 0 color-mix(in srgb,var(--oc,var(--acc)) 38%,#000),inset 0 2px 0 rgba(255,255,255,.12);margin-bottom:5px;font:800 clamp(16px,4.6vmin,22px)/1.1 var(--font);letter-spacing:.04em;padding:10px 8px;color:#EDF3EA;text-shadow:0 2px 0 rgba(0,0,0,.3);touch-action:manipulation;transition:transform .05s,box-shadow .05s}
 .opts button:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 color-mix(in srgb,var(--oc,var(--acc)) 38%,#000)}
