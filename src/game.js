@@ -7,7 +7,7 @@ import { CONFIG, QS, TEST } from './kit/config.js';
 import { qrSvg } from './kit/qr.js';
 import { sfx, music, tone, noise, libSound, hasSound } from './kit/audio.js';
 import { lib, libUrl } from './kit/assets.js';
-import { makeChar, COLORS, HEADS, ARMS, LEGS, nameTag } from './ae/chars.js';
+import { makeChar, COLORS, HEADS, ARMS, LEGS, FACE_HEAD, nameTag } from './ae/chars.js';
 import { createSeats } from './ae/seats.js';
 import { CATALOG } from './ae/catalog.js';
 import { openCard, give, finish, nextPicker } from './ae/drinks.js';
@@ -163,7 +163,7 @@ export function createGame({ renderer, net, couch, quality }) {
   function lobbyScreen(s, fresh) {
     seats.status(s, { name: s.name, color: seats.color(s), msg: '' });
     if (pg && state === 'lobby') { if (s.ready) pg.join(s); else pg.leave(s); }
-    if (!s.ready) { if (fresh || !s.ui || s.ui.kind !== 'form') seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: 'Looks only. Nobody is faster for having chicken legs.' }); return; }
+    if (!s.ready) { if (fresh || !s.ui || s.ui.kind !== 'form') seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, draw: 'DRAW YOUR FACE', drawHead: FACE_HEAD, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: 'Looks only. Nobody is faster for having chicken legs.' }); return; }
     const cap = seats.captain, mine = cap === s, links = [...(mine ? [{ id: 'start', label: 'START THE NIGHT' }] : []), { id: '_edit', label: 'CHANGE MY BODY' }, ...(s.kb || s.bot ? [] : [{ id: '_invite', label: 'INVITE', share: true }])]; // INVITE: the phone's own share sheet with the join link (see kit/couch.js)
     if (!pg) { seats.screen(s, { kind: 'pick', title: `You're in, ${s.name}`, body: mine ? 'You are the captain. Start when the line-up looks right.' : `${cap ? cap.name : 'The captain'} starts the night.`, options: links, keep: true }); return; }
     const held = pg.holding(s); // on the stage: walk around, pick stuff up, smack people
@@ -406,7 +406,7 @@ export function createGame({ renderer, net, couch, quality }) {
   const dressing = s => s.late && !s.ready;
   function lateScreen(s) {
     const now = state === 'game' && def ? `${def.title} is on right now.` : 'A game is about to start.';
-    if (!s.ready) seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: `${now} Build your body, you play from the next game.` });
+    if (!s.ready) seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, draw: 'DRAW YOUR FACE', drawHead: FACE_HEAD, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: `${now} Build your body, you play from the next game.` });
     else seats.screen(s, { kind: 'pick', title: `You're in, ${s.name}`, body: `${now} You play from the next game.`, options: [{ id: '_edit', label: 'CHANGE MY BODY' }], keep: true });
   }
   const toastEl = document.createElement('div'); toastEl.id = 'ae-toast'; document.body.appendChild(toastEl); let toastT = 0;
@@ -546,6 +546,7 @@ export function createGame({ renderer, net, couch, quality }) {
   const G = {
     start, frame, resize, onQuality, setDark, get dark() { return dark; }, get darks() { return darks; }, passLink, running: true, seats, GAMES,
     get state() { return state; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; }, get gaunt() { return gaunt; }, get build() { return build; }, gauntlet: ids => startGauntlet(ids || shuffle(GAMES.map(g => g.id))),
+    parts: { heads: HEADS.length, arms: ARMS.length, legs: LEGS.length, face: FACE_HEAD }, // (for the tests)
     random: ids => startRandom(ids), get votes() { return votes(); }, get broke() { return broke; }, get threw() { return threw; }, set stay(v) { stay = !!v; }, load: id => loadGame(GAMES.find(g => g.id === id)), // (threw: every error a game threw, broke: the games that were stopped for it; load, stay: for the tests)
     go(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; startGame(d); }); }, menu: goMenu, lobby: goLobby,
     story(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; goStory(d); }); }, // (for the tests: a game's story card)

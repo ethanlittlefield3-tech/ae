@@ -4,6 +4,7 @@
 //   const ch = makeChar({ head: 3, arms: 1, legs: 2, color: 0 });  scene.add(ch.root);  ch.st.move = 'run';  ch.update(t, dt)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cleanFace, drawFace, STOCK } from './face.js';
 
 const PI = Math.PI;
 export const COLORS = ['#FF6A2B', '#FFD23A', '#57D26B', '#3AA8FF', '#B07CFF', '#FF6FB5', '#EDF3EA'];
@@ -67,7 +68,8 @@ function eyes(g, y, z, gap = 0.11, r = 0.075, white = 0xffffff, { k = 1, dx = 0,
 }
 const smile = (g, y, z, w = 0.07, dx = 0) => g.add(P(G.tor(w, 0.013, PI), 0x1a1a1a, [dx, y, z], { r: [0, 0, PI] }));
 
-/* ---------- parts: 12 heads, 8 arms, 8 legs. make() answers { g, pupils, movers, tick } ---------- */
+/* ---------- parts: 13 heads, 14 arms, 14 legs. make() answers { g, pupils, movers, tick }. New parts go at the end of
+   their list: a body is kept as numbers (on the phone, in the night's save), so a part never changes its place. ---------- */
 export const HEADS = [
   { name: 'Plain ball', make(c) { const g = Gp(P(G.sph(0.3, 20, 14), c.skin, [0, 0.28, 0])); const p = eyes(g, 0.34, 0.25); smile(g, 0.2, 0.27); return { g, p }; } },
   { name: 'Fishbowl', make() {
@@ -138,6 +140,15 @@ export const HEADS = [
     for (let i = 0; i < 11; i++) g.add(P(G.sph(0.028, 6, 5), 0xffd21f, [-0.25 + i * 0.05, 0.405, i % 2 ? 0.035 : -0.035]));
     const p = eyes(g, 0.32, 0.09, 0.1, 0.05); return { g, p };
   } },
+  // the face its player drew on the phone (face.js), on a paper plate tied round a plain head: one picture, one more draw call
+  { name: 'Your drawing', drawn: true, make(c) {
+    const g = Gp(P(G.sph(0.29, 20, 14), c.skin, [0, 0.3, 0]), P(G.tor(0.3, 0.024), 0xefe9dc, [0, 0.3, 0.3]), P(G.tor(0.296, 0.009), 0xcfc6b4, [0, 0.36, 0], { r: [PI / 2 - 0.25, 0, 0] }));
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
+    x.fillStyle = '#fbf7ee'; x.fillRect(0, 0, 256, 256); drawFace(x, c.face || STOCK, 256);
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+    g.add(P(new THREE.CircleGeometry(0.3, 30), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9 }), [0, 0.3, 0.31]));
+    return { g, p: null };
+  } },
 ];
 
 export const ARMS = [
@@ -163,6 +174,36 @@ export const ARMS = [
     const w = Gp(P(G.sph(0.2, 12, 9), 0xf5f1e6, [0, -0.3, 0], { s: [0.35, 1.6, 1] }));
     for (const z of [-0.1, 0, 0.1]) w.add(P(G.sph(0.09, 8, 6), 0xe9e2cf, [0, -0.58, z], { s: [0.3, 1.5, 1] }));
     return { g: Gp(w), len: 0.5, movers: [w], tick(t) { w.rotation.z = s * (0.1 + Math.abs(Math.sin(t * 6)) * 0.25); } };
+  } },
+  { name: 'Boxing gloves', make(c, s) {
+    return { g: Gp(P(G.cyl(0.042, 0.042, 0.36, 10), c.skin, [0, -0.18, 0]), P(G.cyl(0.08, 0.075, 0.08), 0xf4f4f4, [0, -0.39, 0]),
+      P(G.sph(0.15, 14, 10), 0xd62828, [0, -0.54, 0.01], { s: [1, 1.05, 1.15] }), P(G.sph(0.06, 8, 6), 0xd62828, [-s * 0.12, -0.47, 0.06])), len: 0.6 };
+  } },
+  { name: 'Lobster claws', make(c, s) {
+    const red = 0xe2452c, top = Gp(P(G.cone(0.055, 0.24, 8), red, [0, -0.12, 0], { r: [PI, 0, 0], s: [1, 1, 0.6] })); top.position.set(0.04, -0.48, 0);
+    const g = Gp(P(G.cap(0.055, 0.2), red, [0, -0.15, 0]), P(G.sph(0.1, 10, 8), red, [0, -0.42, 0], { s: [1.15, 1.3, 0.8] }), P(G.cone(0.05, 0.2, 8), red, [-0.045, -0.6, 0], { r: [PI, 0, 0], s: [1, 1, 0.6] }), top);
+    return { g, len: 0.66, movers: [top], tick(t) { top.rotation.z = -0.12 - Math.max(0, Math.sin(t * 5 + s)) * 0.45; } };
+  } },
+  { name: 'Baguettes', make() {
+    const g = Gp(P(G.cap(0.07, 0.5), 0xd9a05b, [0, -0.33, 0]));
+    for (const y of [-0.18, -0.32, -0.46]) g.add(P(G.box(0.1, 0.018, 0.03), 0xa9702f, [0, y, 0.06], { r: [0, 0, 0.5] }));
+    return { g, len: 0.66 };
+  } },
+  { name: 'Tube man', make(c, s) { // the waving balloon man outside a car lot: three pieces that flail on their own
+    const segs = [], root = new THREE.Group(); let parent = root;
+    for (let i = 0; i < 3; i++) { const sg = new THREE.Group(); sg.position.y = i ? -0.23 : -0.02; sg.add(P(G.cyl(0.055, 0.055, 0.24, 10), c.col, [0, -0.11, 0])); parent.add(sg); parent = sg; segs.push(sg); }
+    parent.add(P(G.sph(0.065, 8, 6), c.col, [0, -0.24, 0]));
+    return { g: root, len: 0.76, movers: segs, tick(t) { segs.forEach((sg, i) => { sg.rotation.z = Math.sin(t * 5.5 - i * 1.1 + s) * 0.55; sg.rotation.x = Math.sin(t * 3.7 - i * 0.8) * 0.3; }); } };
+  } },
+  { name: 'Hook hands', make(c, s) {
+    return { g: Gp(P(G.cyl(0.042, 0.042, 0.4, 10), c.skin, [0, -0.2, 0]), P(G.cyl(0.07, 0.06, 0.1, 12), 0x2b2b2b, [0, -0.44, 0]), P(G.cyl(0.013, 0.013, 0.1, 6), 0xc9d1d6, [0, -0.53, 0]),
+      P(G.tor(0.06, 0.014, PI * 1.25), 0xc9d1d6, [s * 0.06, -0.6, 0], { r: [0, s < 0 ? PI : 0, PI * 0.9] })), len: 0.62 };
+  } },
+  { name: 'Bananas', make(c, s) {
+    const g = Gp(P(G.cyl(0.04, 0.04, 0.12, 8), c.skin, [0, -0.06, 0]));
+    for (const [x, y, z, a] of [[0, -0.2, 0.02, 0.1], [0.02, -0.36, 0.05, 0.25], [0.06, -0.5, 0.1, 0.45]]) g.add(P(G.cap(0.06, 0.12), 0xf2d23c, [-s * x, y, z], { r: [a, 0, 0] }));
+    g.add(P(G.cone(0.02, 0.05, 6), 0x5a3d1a, [-s * 0.08, -0.6, 0.14], { r: [PI - 0.5, 0, 0] }));
+    return { g, len: 0.62 };
   } },
 ];
 
@@ -192,9 +233,47 @@ export const LEGS = [
     return { g: Gp(P(G.cap(0.08, 0.16), 0x3b5fa8, [0, -0.14, 0]), P(G.cyl(0.09, 0.075, 0.2), b, [0, -0.34, 0]), P(G.sph(0.09, 10, 8), b, [0, -0.47, 0.07], { s: [1, 0.7, 1.9] }), P(G.box(0.1, 0.07, 0.07), 0x4a2c14, [0, -0.485, -0.05]),
       P(G.cone(0.05, 0.12, 8), b, [0, -0.475, 0.25], { r: [PI / 2, 0, 0] }), P(G.tor(0.035, 0.01), 0xffd23a, [0, -0.44, -0.11], { r: [0, PI / 2, 0] })) };
   } },
+  { name: 'Roller skates', len: 0.5, make(c) {
+    const g = Gp(P(G.cap(0.08, 0.14), c.dark, [0, -0.13, 0]), P(G.cyl(0.085, 0.09, 0.16, 12), 0xf4f4f4, [0, -0.33, 0]), P(G.box(0.14, 0.05, 0.28), 0xf4f4f4, [0, -0.41, 0.05]), P(G.box(0.1, 0.03, 0.26), 0x9aa3a8, [0, -0.445, 0.05]),
+      P(G.cyl(0.03, 0.03, 0.04, 8), 0xff4fa0, [0, -0.43, 0.2], { r: [PI / 2, 0, 0] }));
+    for (const z of [-0.05, 0.15]) g.add(P(G.cyl(0.035, 0.035, 0.12, 10), 0xff4fa0, [0, -0.465, z], { r: [0, 0, PI / 2] }));
+    return { g };
+  } },
+  { name: 'Peg leg', len: 0.5, make(c, s) { // one boot, one stick of wood
+    if (s > 0) return { g: Gp(P(G.cap(0.085, 0.12), c.dark, [0, -0.12, 0]), P(G.cyl(0.07, 0.035, 0.3, 10), 0x8a5a2b, [0, -0.33, 0]), P(G.cyl(0.035, 0.035, 0.03, 8), 0x3a2a1a, [0, -0.485, 0])) };
+    return { g: Gp(P(G.cap(0.085, 0.16), c.dark, [0, -0.14, 0]), P(G.cyl(0.08, 0.08, 0.14, 12), 0x2b2017, [0, -0.38, 0]), P(G.box(0.12, 0.06, 0.22), 0x2b2017, [0, -0.47, 0.04])) };
+  } },
+  { name: 'Bunny slippers', len: 0.36, make(c) {
+    const w = 0xf6eef2;
+    return { g: Gp(P(G.cap(0.075, 0.1), c.dark, [0, -0.11, 0]), P(G.sph(0.13, 12, 9), w, [0, -0.28, 0.06], { s: [0.95, 0.6, 1.5] }),
+      P(G.cap(0.03, 0.12), w, [-0.04, -0.17, 0.16], { r: [-0.5, 0, -0.2] }), P(G.cap(0.03, 0.12), w, [0.04, -0.17, 0.16], { r: [-0.5, 0, 0.2] }),
+      P(G.sph(0.022, 6, 5), 0x111111, [-0.05, -0.25, 0.25]), P(G.sph(0.022, 6, 5), 0x111111, [0.05, -0.25, 0.25]), P(G.sph(0.025, 6, 5), 0xffa8c8, [0, -0.28, 0.27])) };
+  } },
+  { name: 'Clown shoes', len: 0.4, make(c) {
+    return { g: Gp(P(G.cap(0.08, 0.14), c.dark, [0, -0.13, 0]), P(G.cyl(0.085, 0.085, 0.06, 12), 0xf4f4f4, [0, -0.28, 0]),
+      P(G.sph(0.15, 14, 10), 0xd62828, [0, -0.33, 0.16], { s: [1.05, 0.48, 2.1] }), P(G.sph(0.045, 8, 6), 0xffd23a, [0, -0.27, 0.2])) };
+  } },
+  { name: 'Rocket boots', len: 0.52, make(c) {
+    const flame = Gp(P(G.cone(0.05, 0.2, 8), 0xffb21f, [0, 0, -0.1], { r: [-PI / 2, 0, 0] }), P(G.cone(0.025, 0.12, 6), 0xfff1a8, [0, 0, -0.07], { r: [-PI / 2, 0, 0] })); flame.position.set(0, -0.36, -0.13);
+    const g = Gp(P(G.cap(0.08, 0.14), c.dark, [0, -0.13, 0]), P(G.cyl(0.09, 0.085, 0.24, 12), 0xb8c2c8, [0, -0.38, 0]), P(G.box(0.13, 0.04, 0.22), 0x39424a, [0, -0.5, 0.03]),
+      P(G.cyl(0.045, 0.035, 0.08, 10), 0x555d63, [0, -0.36, -0.1], { r: [PI / 2, 0, 0] }), flame);
+    return { g, movers: [flame], tick(t) { flame.scale.z = 0.75 + Math.abs(Math.sin(t * 23)) * 0.5; } };
+  } },
+  { name: 'Tank treads', len: 0.42, roll: true, make(c) {
+    const g = Gp(P(G.cap(0.075, 0.12), c.dark, [0, -0.12, 0]), P(G.box(0.15, 0.17, 0.42), 0x3c4146, [0, -0.335, 0.02]));
+    for (const z of [-0.13, 0.02, 0.17]) g.add(P(G.cyl(0.06, 0.06, 0.16, 12), 0x6b7378, [0, -0.335, z], { r: [0, 0, PI / 2] }));
+    return { g };
+  } },
 ];
-export const randomSpec = (color = 0) => ({ head: Math.floor(Math.random() * HEADS.length), arms: Math.floor(Math.random() * ARMS.length), legs: Math.floor(Math.random() * LEGS.length), color });
-export const cleanSpec = s => ({ head: ((s.head | 0) % HEADS.length + HEADS.length) % HEADS.length, arms: ((s.arms | 0) % ARMS.length + ARMS.length) % ARMS.length, legs: ((s.legs | 0) % LEGS.length + LEGS.length) % LEGS.length, color: ((s.color | 0) % COLORS.length + COLORS.length) % COLORS.length });
+// the head that shows its player's own drawing (a random body never gets it: a bot has nothing to draw with)
+export const FACE_HEAD = HEADS.findIndex(h => h.drawn);
+const PLAIN = HEADS.map((h, i) => i).filter(i => !HEADS[i].drawn);
+export const randomSpec = (color = 0) => ({ head: PLAIN[Math.floor(Math.random() * PLAIN.length)], arms: Math.floor(Math.random() * ARMS.length), legs: Math.floor(Math.random() * LEGS.length), color });
+// a body as numbers, from anywhere (a phone, the night's save): every number in range, and a drawn face only if it is one
+export const cleanSpec = s => {
+  const o = { head: ((s.head | 0) % HEADS.length + HEADS.length) % HEADS.length, arms: ((s.arms | 0) % ARMS.length + ARMS.length) % ARMS.length, legs: ((s.legs | 0) % LEGS.length + LEGS.length) % LEGS.length, color: ((s.color | 0) % COLORS.length + COLORS.length) % COLORS.length };
+  const f = cleanFace(s.face); if (f) o.face = f; return o;
+};
 
 /* ---------- one character on one skeleton ----------
    Faces +Z. st.move picks the pose: stand run carry stomp dance cheer sulk drink tug sit swing air duck panic tumble oneleg.
@@ -205,7 +284,7 @@ export function makeChar(spec, { shadows = true } = {}) {
   const limbs = shadows === true; shadows = !!shadows;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const col = new THREE.Color(COLORS[spec.color]);
-  const c = { col, skin: col.clone().lerp(new THREE.Color(0xffffff), 0.4), dark: col.clone().multiplyScalar(0.4) };
+  const c = { col, skin: col.clone().lerp(new THREE.Color(0xffffff), 0.4), dark: col.clone().multiplyScalar(0.4), face: spec.face };
   const L = LEGS[spec.legs], A = ARMS[spec.arms], hip = L.len;
   const torso = Gp(P(G.cap(0.25, 0.26), col, [0, 0.36, 0], { s: [1.08, 1, 0.86] }), P(new THREE.SphereGeometry(0.262, 16, 8, 0, PI * 2, PI / 2, PI / 2), c.dark, [0, 0.235, 0], { s: [1.1, 1, 0.88] }));
   body.add(bake(torso, [], { shadows }));
@@ -266,7 +345,7 @@ export function makeChar(spec, { shadows = true } = {}) {
     jump(v = 4.7) { if (st.y === 0) st.vy = v; },
     // put something in the right hand (null empties it)
     hold(obj) { while (hand.children.length) hand.remove(hand.children[0]); if (obj) hand.add(obj); },
-    dispose() { root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material !== SKIN) o.material.dispose(); } }); },
+    dispose() { root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material !== SKIN) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } } }); },
   };
   return ch;
 }

@@ -71,7 +71,26 @@ try {
   const before = await tv$(() => ({ ...AE.seats.list[0].spec }));
   await phones[0].locator('.frow[data-r="head"] button[data-d="1"]').click(); await phones[0].locator('.fcols button[data-c="4"]').click();
   ok('A name typed on the phone shows on the TV', await waitFor(tv, n => AE.seats.list.map(s => s.name).join() === n.join() && [...document.querySelectorAll('.ae-chip .nm')].some(e => e.textContent === 'ANNA'), NAMES));
-  ok('Changing head and colour on the phone rebuilds the body on the TV', await waitFor(tv, b => { const s = AE.seats.list[0]; return s.spec.head === (b.head + 1) % 12 && s.spec.color === 4 && s.ch && s.ch.spec.head === s.spec.head; }, before));
+  ok('Changing head and colour on the phone rebuilds the body on the TV', await waitFor(tv, b => { const s = AE.seats.list[0]; return s.spec.head === (b.head + 1) % AE.parts.heads && s.spec.color === 4 && s.ch && s.ch.spec.head === s.spec.head; }, before));
+  // phone 4 draws its own face with a finger (real touches, as a phone sends them): a smile, then two eyes, each a tap
+  await phones[3].locator('[data-draw]').click();
+  ok('DRAW YOUR FACE opens a plate to draw on', await waitFor(phones[3], () => !!document.querySelector('.dcan')));
+  { const b = await phones[3].locator('.dcan').boundingBox(), cdp = await phones[3].context().newCDPSession(phones[3]), at = (u, v) => ({ x: b.x + u * b.width, y: b.y + v * b.height });
+    const smile = [[0.28, 0.6], [0.38, 0.69], [0.5, 0.72], [0.62, 0.69], [0.72, 0.6]].map(([u, v]) => at(u, v));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [smile[0]] });
+    for (const p of smile.slice(1)) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    for (const [u, v] of [[0.36, 0.36], [0.64, 0.36]]) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(u, v)] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+    await cdp.detach(); }
+  await phones[3].screenshot({ path: 'tests/out/phone-face-pad.png' });
+  await phones[3].locator('[data-use]').click();
+  ok('USE THIS FACE puts the drawing on the TV: the Your drawing head, three strokes', await waitFor(tv, () => { const s = AE.seats.list[3]; return s.spec.head === AE.parts.face && !!s.spec.face && s.spec.face.split('.').length === 3 && s.ch && s.ch.spec.face === s.spec.face; }), await tv$(() => JSON.stringify(AE.seats.list[3].spec).slice(0, 160)));
+  ok('...on a paper plate with the picture on it (one picture a body)', await tv$(() => { let n = 0; AE.seats.list[3].ch.root.traverse(o => { if (o.isMesh && o.material.map && o.material.map.isCanvasTexture) n++; }); return n === 1; }));
+  ok('The phone keeps its body and its face for next time', await phones[3].evaluate(() => { const m = JSON.parse(localStorage.getItem('nk-me') || '{}'); return !!m.body && m.body.head === 12 && typeof m.body.face === 'string' && m.body.face.split('.').length === 3; }));
+  ok('Back on the form, the head row says Your drawing', await waitFor(phones[3], () => /Your drawing/.test((document.querySelector('.frow[data-r="head"] b') || {}).textContent || '')));
+  { const was = await tv$(() => JSON.stringify(AE.seats.list[2].spec)); await phones[2].locator('[data-draw]').click(); // a phone held sideways: the plate beside the buttons
+    ok('The plate fits a phone held sideways, and BACK leaves the body as it was', await waitFor(phones[2], () => { const c = document.querySelector('.dcan'), u = document.querySelector('[data-use]'); if (!c || !u) return false; const a = c.getBoundingClientRect(), b = u.getBoundingClientRect(); return a.width > 200 && a.bottom <= innerHeight + 1 && b.bottom <= innerHeight + 1 && b.left >= a.right; })
+      && (await phones[2].screenshot({ path: 'tests/out/phone-face-pad-landscape.png' }), await phones[2].locator('[data-back]').click(), await waitFor(phones[2], () => !!document.querySelector('[data-go]'))) && await tv$(w => JSON.stringify(AE.seats.list[2].spec) === w, was)); }
   await phones[2].locator('[data-rand]').click();
   await phones[0].screenshot({ path: 'tests/out/phone-maker-landscape.png' }); await phones[1].screenshot({ path: 'tests/out/phone-maker-portrait.png' });
   for (const p of phones) await p.locator('[data-go]').click();

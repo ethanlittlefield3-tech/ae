@@ -850,3 +850,49 @@ test('DR. NOBODY drinks: all five out, the patient drinks 2 and the MVP hands ou
   r = nbTally('flat', S, P, 'b'); assert.deepEqual(['a', 'b', 'c'].map(id => by(id).take), [1, 2, 1]); assert.ok(by('p').win && by('p').give === 2);
   r = nbTally('time', S, { ...P, active: false }); assert.ok(!by('p').win && by('p').give === 0); assert.ok(S.every(s => by(s.id).take === 1));
 });
+
+// ---------- bodies: a face drawn on the phone, more arms and legs ----------
+import * as THREE_ from 'three';
+import { cleanFace, encodeFace, decodeFace, STOCK as FC_STOCK, STROKES_MAX as FC_MAXS, FACE_MAX as FC_MAX } from '../src/ae/face.js';
+import { HEADS as CH_HEADS, ARMS as CH_ARMS, LEGS as CH_LEGS, FACE_HEAD, cleanSpec as chClean, randomSpec as chRandom, makeChar as chMake } from '../src/ae/chars.js';
+test('face: a drawing goes over as a short string and comes back the same', () => {
+  const st = [{ ink: 'k', pts: [[0, 0], [63, 63], [10, 40]] }, { ink: 'r', pts: [[32, 50]] }];
+  const s = encodeFace(st); assert.equal(cleanFace(s), s); assert.deepEqual(decodeFace(s), st); assert.ok(s.length < 20, s);
+});
+test('face: points off the grid are pulled onto it; empty strokes and unknown inks are dropped', () => {
+  const s = encodeFace([{ ink: 'k', pts: [[-5, 70], [12.6, 3.2]] }, { ink: 'k', pts: [] }, { ink: 'z', pts: [[1, 1]] }]);
+  assert.deepEqual(decodeFace(s), [{ ink: 'k', pts: [[0, 63], [13, 3]] }]);
+});
+test('face: the TV takes nothing but a drawing (a phone in the room can send it anything)', () => {
+  for (const bad of [null, 42, {}, [], '', 'x', 'kAA.', '.kAA', 'zAA', 'kA', 'kA!', 'kA A', '<img src=x>', 'k' + 'AA'.repeat(FC_MAX), Array(FC_MAXS + 1).fill('kAA').join('.')]) assert.equal(cleanFace(bad), '', JSON.stringify(bad).slice(0, 30));
+  assert.equal(cleanFace('kAA.rBB.bCC.wDD'), 'kAA.rBB.bCC.wDD');
+});
+test('face: before anyone draws, the plate has a face of its own', () => { assert.equal(cleanFace(FC_STOCK), FC_STOCK); assert.ok(decodeFace(FC_STOCK).length >= 3); });
+test('bodies: 13 heads (the last is your own drawing), 14 arms and 14 legs, and the old parts keep their numbers', () => {
+  assert.equal(CH_HEADS.length, 13); assert.equal(FACE_HEAD, 12); assert.ok(CH_HEADS[12].drawn && CH_HEADS.filter(h => h.drawn).length === 1);
+  assert.deepEqual(CH_HEADS.slice(0, 12).map(h => h.name), ['Plain ball', 'Fishbowl', 'Traffic cone', 'Toaster', 'Potato', 'Old TV', 'Eyeball', 'Cactus', 'Disco ball', 'Bucket', 'Cat', 'Hot dog']);
+  assert.deepEqual(CH_ARMS.slice(0, 8).map(a => a.name), ['Noodle', 'Buff', 'T-rex', 'Robot claws', 'Oven mitts', 'Tentacles', 'Foam fingers', 'Chicken wings']);
+  assert.deepEqual(CH_LEGS.slice(0, 8).map(l => l.name), ['Stubby', 'Stilts', 'Chicken legs', 'Springs', 'Robot', 'One wheel', 'Flippers', 'Cowboy boots']);
+  assert.equal(CH_ARMS.length, 14); assert.equal(CH_LEGS.length, 14);
+  for (const P of [CH_HEADS, CH_ARMS, CH_LEGS]) assert.equal(new Set(P.map(p => p.name)).size, P.length);
+});
+test('bodies: a body keeps a drawn face only when it really is a drawing', () => {
+  const f = encodeFace([{ ink: 'k', pts: [[1, 2], [3, 4]] }]);
+  assert.equal(chClean({ head: 12, arms: 0, legs: 0, color: 0, face: f }).face, f);
+  assert.equal(chClean({ head: 3, arms: 0, legs: 0, color: 0, face: f }).face, f); // kept while another head is tried on
+  assert.equal(chClean({ head: 12, arms: 0, legs: 0, color: 0, face: 'kA!' }).face, undefined);
+  assert.equal(chClean({ head: 3, arms: 1, legs: 2, color: 4 }).face, undefined);
+});
+test('bodies: a body made at random (bots, a phone that just sat down) never gets the drawing head', () => { for (let i = 0; i < 500; i++) assert.notEqual(chRandom(0).head, FACE_HEAD); });
+test('bodies: every new arm and leg builds on both sides, and a whole body with each of them stays about 8 pieces', () => {
+  for (let a = 8; a < CH_ARMS.length; a++) {
+    const ch = chMake({ head: 0, arms: a, legs: 0, color: a % 7 }); let n = 0; ch.root.traverse(o => { if (o.isMesh) n++; });
+    assert.ok(ch.armLen > 0.15 && ch.armLen < 0.9, CH_ARMS[a].name + ' arm length ' + ch.armLen); assert.ok(n <= 12, CH_ARMS[a].name + ' meshes ' + n); ch.update(1, 0.016); ch.dispose();
+  }
+  for (let l = 8; l < CH_LEGS.length; l++) {
+    const ch = chMake({ head: 0, arms: 0, legs: l, color: l % 7 }); let n = 0; ch.root.traverse(o => { if (o.isMesh) n++; });
+    assert.ok(ch.hip >= 0.3 && ch.hip <= 1.1, CH_LEGS[l].name + ' hip ' + ch.hip); assert.ok(n <= 12, CH_LEGS[l].name + ' meshes ' + n);
+    for (const m of ['stand', 'run', 'sit', 'duck', 'dance']) { ch.st.move = m; ch.update(1.3, 0.016); } ch.dispose();
+  }
+  assert.ok(THREE_.REVISION);
+});

@@ -67,7 +67,8 @@ A share adds its own delay between a thumb and the picture (a tenth of a second 
 | --- | --- |
 | `src/game.js` | The AE shell: line-up, menu, story card, game, drinks card, who picks next |
 | `src/ae/seats.js` | Seats for phones, bots and the keyboard seat; each seat's body, phone screen and controls |
-| `src/ae/chars.js` | The body builder: 12 heads, 8 arms, 8 legs, baked into a few meshes each; `makeChar` with its moves |
+| `src/ae/chars.js` | The body builder: 13 heads (the last is the player's own drawing on a paper plate), 14 arms, 14 legs, baked into a few meshes each; `makeChar` with its moves |
+| `src/ae/face.js` | A face drawn on the phone (DRAW YOUR FACE): strokes as a short string, `cleanFace` checks it, `drawFace` paints it; the phone keeps it with the rest of its body (`nk-me`) and puts that body back the next time it joins |
 | `src/ae/drinks.js` | The drinks card: who takes, who gives, handing out, leftovers, next picker |
 | `src/ae/playground.js` | The lobby playground: ready players walk the stage, GRAB/THROW props and SMACK each other. Rapier physics (`src/kit/physics.js`), TV only |
 | `src/ae/games/*.js` | One file per game (logic that can be tested without a browser goes in its own `*-logic.js`) |
