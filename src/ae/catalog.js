@@ -55,4 +55,5 @@ export const CATALOG = [
   { id: 'standoff', title: 'STANDOFF', color: '#FF8A3D', tagline: 'Everybody has a finger gun. Nobody has a plan.', tags: ['Talk it out', 'Last two standing', 'Shoot in secret'], load: () => import('./games/standoff.js') },
   { id: 'kaiju', title: 'KAIJU NIGHT', color: '#FF5E3A', tagline: 'One of you is two hundred feet tall. The rest of you are looking up.', tags: ['First person', 'One giant vs everyone', '3 reels'], load: () => import('./games/kaiju.js') },
   { id: 'zombieprom', title: 'ZOMBIE PROM', color: '#B6FF3B', tagline: 'One friend came to prom dead. It is catching.', tags: ['Top-down', 'Zombie tag', '3 rounds'], load: () => import('./games/zombieprom.js') },
+  { id: 'babysitter', title: 'BABYSITTER', color: '#FF9AC8', tagline: 'One sitter. Six babies. Five things they really should not touch.', tags: ['Top-down', 'One sitter vs the babies', 'A sitter each round'], load: () => import('./games/babysitter.js') },
 ];
