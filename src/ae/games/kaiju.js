@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake } from '../chars.js';
+import { pools } from '../dress.js';
 import { rng, shuffle } from '../rng.js';
 
 const PI = Math.PI;
@@ -112,18 +113,18 @@ export default {
     // ----- buildings: one instanced box for all of them; the windows are drawn by the shader from the box's own size -----
     const uNight = { value: 0 };
     const winMat = keep(new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05 }));
-    winMat.customProgramCacheKey = () => 'kj-windows-2';
+    winMat.customProgramCacheKey = () => 'kj-windows-4';
     winMat.onBeforeCompile = sh => {
       sh.uniforms.uNight = uNight;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSeed; attribute float aDmg; varying vec3 vKp; varying vec3 vKn; varying float vKs; varying float vKd;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSeed; attribute float aDmg; varying vec3 vKp; varying vec3 vKn; varying float vKs; varying float vKd; varying vec3 vKz;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec3 ksc = vec3(1.0);
           #ifdef USE_INSTANCING
           ksc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
           #endif
-          vKp = position * ksc; vKn = normal; vKs = aSeed; vKd = aDmg;`);
+          vKp = position * ksc; vKn = normal; vKs = aSeed; vKd = aDmg; vKz = ksc;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-          uniform float uNight; varying vec3 vKp; varying vec3 vKn; varying float vKs; varying float vKd;
+          uniform float uNight; varying vec3 vKp; varying vec3 vKn; varying float vKs; varying float vKd; varying vec3 vKz;
           float kjH(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           { float roof = step(0.5, vKn.y);
@@ -138,10 +139,34 @@ export default {
             float du = fract(u / 3.4 + sd * 0.37);
             float door = base * step(0.3, du) * step(du, 0.7) * step(0.15, vKp.y) * (1.0 - step(2.1, vKp.y));
             float ledge = (1.0 - roof) * step(2.6, vKp.y) * (1.0 - step(2.9, vKp.y));
+            // brick, only where a wall is close enough to see it (a tiny friend with its nose to a wall saw one flat colour);
+            // it fades out by the size of a pixel on the wall, so far walls do not shimmer
+            float near = (1.0 - roof) * (1.0 - smoothstep(0.025, 0.09, fwidth(vKp.y) + fwidth(u)));
+            vec2 bp = vec2(u / 0.55, vKp.y / 0.26); bp.x += 0.5 * mod(floor(bp.y), 2.0); vec2 bf = fract(bp);
+            float mortar = near * max(1.0 - step(0.07, bf.y), 1.0 - step(0.035, bf.x));
+            diffuseColor.rgb *= (1.0 - 0.3 * mortar) * (1.0 + near * (kjH(floor(bp) + sd) - 0.5) * 0.16);
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.55, base);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.08, 0.13), max(win, door));
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.72, 0.66), ledge * 0.6);
             diffuseColor.rgb *= (1.0 - 0.35 * roof) * (1.0 - 0.7 * crack);
+            // the roofs, which is most of what the giant sees: a pale parapet round the edge, tar seams, AC boxes with
+            // their fans, skylights that glow as the night comes on, and a red light on each corner of a tall one
+            vec2 hs = vKz.xz * 0.5, rp = vKp.xz; float edge = min(hs.x - abs(rp.x), hs.y - abs(rp.y));
+            float rim = roof * (1.0 - step(0.5, edge));
+            vec2 rg = rp / 3.3 + 0.5; vec2 rc = floor(rg), rf = fract(rg); float rh = kjH(rc + vec2(sd * 1.7, sd * 0.3));
+            float inner = roof * step(1.6, min(hs.x - abs(rc.x * 3.3), hs.y - abs(rc.y * 3.3))) * (1.0 - step(0.95, vKd)); // only whole cells, clear of the parapet
+            float box = inner * step(0.72, rh) * step(0.16, rf.x) * step(rf.x, 0.84) * step(0.22, rf.y) * step(rf.y, 0.78);
+            float fan = box * step(0.36, rf.x) * step(rf.x, 0.64) * step(0.36, rf.y) * step(rf.y, 0.64);
+            float sky = inner * step(0.5, rh) * (1.0 - step(0.72, rh)) * step(0.28, rf.x) * step(rf.x, 0.72) * step(0.3, rf.y) * step(rf.y, 0.7);
+            float seam = roof * (1.0 - rim) * step(0.95, fract(rg.x * 1.5));
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.6 + vec3(0.05), rim);
+            diffuseColor.rgb *= 1.0 - 0.22 * seam;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.58, 0.6), box);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.16, 0.18), fan);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.18, 0.27, 0.35), sky);
+            totalEmissiveRadiance += sky * vec3(1.0, 0.78, 0.45) * (0.12 + uNight * 0.75);
+            float corner = roof * step(14.0, vKz.y) * step(hs.x - 0.7, abs(rp.x)) * step(hs.y - 0.7, abs(rp.y));
+            totalEmissiveRadiance += corner * vec3(1.0, 0.12, 0.08) * (0.4 + uNight * 1.6);
             vec3 glowC = mix(vec3(1.0, 0.72, 0.38), vec3(0.7, 0.86, 1.0), step(0.6, kjH(vec2(sd, 1.0))));
             totalEmissiveRadiance += (win * lit * glowC + door * step(0.4, kjH(vec2(floor(u / 3.4 + sd * 0.37), sd))) * vec3(1.0, 0.8, 0.5) * (1.0 - vKd)) * (0.35 + uNight * 0.9); }`);
     };
@@ -180,6 +205,7 @@ export default {
     B.forEach(bSet); FAR.forEach((f, i) => { bMesh.setMatrixAt(NB + i, _m.compose(_p.set(f.x, 0, f.z), _q.identity(), _s.set(f.w, f.h, f.d))); bMesh.setColorAt(NB + i, _c.setHex(0x4a4058)); });
     const bFlush = () => { bMesh.instanceMatrix.needsUpdate = true; bMesh.instanceColor.needsUpdate = true; bDmg.needsUpdate = true; }; bFlush();
     // the park's trees and fountain, and the lamp posts: one baked group; the lamps' bulbs glow as one more mesh
+    let lampGlow = null;
     {
       const deco = new THREE.Group(), bulbs = [];
       const tree = (x, z, s) => Gp(P(new THREE.CylinderGeometry(0.15 * s, 0.2 * s, 1.2 * s, 6), 0x5a3e28, [x, 0.6 * s, z]), P(new THREE.IcosahedronGeometry(0.95 * s, 0), 0x2f6a36, [x, 1.7 * s, z]));
@@ -191,6 +217,8 @@ export default {
       bake(deco, [], { shadows: false }); world.add(deco);
       const lampI = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.3, 6, 5)), keep(new THREE.MeshBasicMaterial({ color: 0xffd890, fog: false })), bulbs.length); lampI.frustumCulled = false;
       bulbs.forEach(([x, z], i) => lampI.setMatrixAt(i, _m.makeTranslation(x, 4.3, z))); world.add(lampI);
+      // each lamp lights its corner of the street: from up where the giant stands, the street grid shows at night
+      lampGlow = pools(keep, bulbs.map(([x, z]) => [x, z, 5.4, 5.4, 0xffa850, 0.9]), { y: 0.05 }); world.add(lampGlow);
     }
 
     // ----- cars parked along the streets: they flip when a foot lands near them -----
@@ -464,6 +492,7 @@ export default {
       const rk = rage ? Math.min(1, (tR - (LIMIT - RAGE)) / 3) : 0;
       paintSky(prog, rk); uNight.value = prog;
       hemi.intensity = 1.5 - prog * 0.35; hemi.color.setHex(0xffc6a0).lerp(_c.setHex(0x9ab0ff), prog); sun.intensity = 2.2 - prog * 1.1; sun.color.setHex(0xff9a62).lerp(_c.setHex(0x9ab8ff), prog);
+      if (lampGlow) lampGlow.material.opacity = 0.2 + prog * 0.8;
       sunDisc.position.y = 22 - prog * 70; moonDisc.position.y = 30 + prog * 80; moonDisc.material.opacity = Math.min(1, prog * 2); sunDisc.visible = prog < 0.55; moonDisc.visible = prog > 0.02;
 
       // ----- the giant -----
@@ -611,8 +640,10 @@ export default {
       const ac = r.autoClear, ar = r.info.autoReset, cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(), sa = r.shadowMap.autoUpdate;
       r.autoClear = false; r.info.autoReset = false; r.setScissorTest(true); r.setClearColor(world.fog.color, 1);
       r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true; // the shadows are the same in every view: draw them once a frame
-      for (const v of views) {
+      // the giant's own eyes go last: the shadow map is drawn with the first view, and the giant must stand in it
+      for (const v of [...views.filter(v => !v.big), ...views.filter(v => v.big)]) {
         const [x, y, w, h] = v.rect, gap = 2; r.setViewport(x + gap, H - y - h + gap, w - gap * 2, h - gap * 2); r.setScissor(x + gap, H - y - h + gap, w - gap * 2, h - gap * 2);
+        if (gi.ch) gi.ch.root.visible = !v.big; // its own arms and legs filled its view as one big shape: it sees the streets, and its shadow on them
         // who is drawn whole, and who is a little figure, in these eyes
         // (a whole friend is eight draws, so only the two nearest are whole)
         let n1 = 99, n2 = 99;
@@ -628,6 +659,7 @@ export default {
         figM.instanceMatrix.needsUpdate = true; gi.tag.visible = !v.big && phase !== 'intro';
         const c0 = r.info.render.calls; r.clear(); r.render(world, v.cam); v.calls = r.info.render.calls - c0;
       }
+      if (gi.ch) gi.ch.root.visible = true;
       r.setScissorTest(false); r.setViewport(0, 0, W, H); r.autoClear = ac; r.info.autoReset = ar; r.setClearColor(cc, ca); r.shadowMap.autoUpdate = sa;
     }
     scene.onAfterRender = r => { try { drawViews(r); } catch (e) { console.warn('[kaiju] draw', e); } };

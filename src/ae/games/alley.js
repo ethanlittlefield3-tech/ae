@@ -27,7 +27,7 @@ const aJunk = k => (/^[AEIOU]/.test(JUNK[k].name) ? 'AN ' : 'A ') + JUNK[k].name
 const DIST = [
   { id: 'alleys', name: 'THE BACK ALLEYS', tip: 'steam vents launch you. dumpsters do not move', bg: 0x2b2a28, fog: [34, 72], hemi: [0xfff1dc, 0x4a4036, 1.35], sun: [0xffe2b0, 2.1], walk: 0x8f8c86, ground: 0x34302c },
   { id: 'yard', name: 'THE TRAIN YARD', tip: 'trains cross the road. pull back to brake', bg: 0x3e3a34, fog: [34, 72], hemi: [0xffe6c4, 0x4a3a2c, 1.3], sun: [0xffc58a, 2.0], walk: 0x6f665b, ground: 0x4a4238 },
-  { id: 'under', name: 'UNDER THE BRIDGE', tip: 'pillars in the road. potholes everywhere', bg: 0x10141d, fog: [26, 62], hemi: [0x8a9cd8, 0x2a2018, 1.05], sun: [0xb8c8ff, 0.85], walk: 0x5d6066, ground: 0x1c1f26, night: true },
+  { id: 'under', name: 'UNDER THE BRIDGE', tip: 'pillars in the road. potholes everywhere', bg: 0x10141d, fog: [26, 62], hemi: [0x8a9cd8, 0x2a2018, 1.3], sun: [0xb8c8ff, 1.15], walk: 0x6a6e76, ground: 0x242933, night: true },
   { id: 'site', name: 'THE BUILDING SITE', tip: 'ditches across the road. take a ramp or hop', bg: 0x4c4840, fog: [34, 74], hemi: [0xfff4e0, 0x5a4a38, 1.4], sun: [0xfff0d0, 2.2], walk: 0x9a8a70, ground: 0x6b5a44 },
 ];
 const TICKER = [
@@ -85,7 +85,9 @@ export default {
     const roadM = keep(new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.95 }));
     const walkM = keep(new THREE.MeshStandardMaterial({ color: 0x8f8c86, roughness: 0.9 })), groundM = keep(new THREE.MeshStandardMaterial({ color: 0x34302c, roughness: 1 }));
     const glowM = keep(new THREE.MeshBasicMaterial({ vertexColors: true }));
-    const poolM = keep(new THREE.MeshBasicMaterial({ map: radial, color: 0xffb35a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+    // a lamp's pool has an edge: flat in the middle, a short soft rim (the plain radial glow read as a smudge from the chopper)
+    const footprint = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.5, 'rgba(255,255,255,.7)'); g.addColorStop(0.78, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return keep(new THREE.CanvasTexture(c)); })();
+    const poolM = keep(new THREE.MeshBasicMaterial({ map: footprint, color: 0xffa64a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     const steamM = keep(new THREE.MeshBasicMaterial({ color: 0xe8eef2, transparent: true, opacity: 0, depthWrite: false }));
     const sigM = keep(new THREE.MeshBasicMaterial({ color: 0x3a0806 })), copR = keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a })), copB = keep(new THREE.MeshBasicMaterial({ color: 0x2a5cff }));
     const flameM = keep(new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.9 }));
@@ -226,7 +228,7 @@ export default {
       // the look of this part of town
       scene.background.setHex(D.bg); scene.fog.color.setHex(D.bg); scene.fog.near = D.fog[0]; scene.fog.far = D.fog[1];
       hemi.color.setHex(D.hemi[0]); hemi.groundColor.setHex(D.hemi[1]); hemi.intensity = D.hemi[2]; sun.color.setHex(D.sun[0]); sun.intensity = D.sun[1];
-      walkM.color.setHex(D.walk); groundM.color.setHex(D.ground); roadM.color.setHex(D.night ? 0x9aa0b0 : 0xffffff);
+      walkM.color.setHex(D.walk); groundM.color.setHex(D.ground); roadM.color.setHex(D.night ? 0xb4bac8 : 0xffffff);
       // a wandering line that always heads roughly +x, so it never crosses itself
       const pts = [new THREE.Vector3(-8, 0, 0), new THREE.Vector3(0, 0, 0)]; let x = 0, z = 0, h = 0, dir = rnd() < 0.5 ? 1 : -1, len = 8;
       while (len < LEN + 40) { const st = 18 + rnd() * 14; x += Math.cos(h) * st; z += Math.sin(h) * st; len += st; pts.push(new THREE.Vector3(x, 0, z)); h = Math.max(-1, Math.min(1, h + dir * (0.2 + rnd() * 0.35))); if (rnd() < 0.7) dir = -dir; }

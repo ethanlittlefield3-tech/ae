@@ -154,16 +154,60 @@ export default {
     function ball(x, y, z, rad, color, o = {}) { const g = paint(new THREE.IcosahedronGeometry(rad, o.det ?? 1), color, o.glow || 0); if (o.sy) g.scale(1, o.sy, 1); g.translate(x, y, z); add(zoneOfPt(x, z), g); }
 
     // ----- floors, ceilings, walls: each walkable cell builds its own, in its place's colours -----
+    // every wall face is dressed in its place's trim (a darker dado, a rail, a pilaster every 4 m, a lit cove under the
+    // ceiling), so a wall reads as a wall of THAT place even in a small cam; the concourse has lit ads, the arcade neon,
+    // the toy store a frieze, the cinema sconces that wash the wall. All of it goes into the place's one mesh
+    const TRIM = { // dado, rail, pilaster; the rail glows in the arcade
+      F: ['#b45a2a', '#6a3418', '#d4863e'], C: ['#260c14', '#c8a060', '#3a1420'], A: ['#140e2a', '#3dd8ff', '#221a46'], W: ['#9a9488', '#6a645a', '#b4ada0'],
+      '.': ['#9e968a', '#5e584e', '#c2bbae'], D: ['#d2cec6', '#a29e96', '#e4e2dc'], K: ['#3a70d8', '#ffffff', '#e8b82a'], G: ['#1c4630', '#c8a040', '#285a3e'],
+    };
+    const AD = ['#ff6a2b', '#3fc6ff', '#ffd23a', '#57d26b', '#b07cff', '#ff4fa0'], TOYS = ['#ff3b4e', '#3aa8ff', '#7bd389', '#b07cff', '#ff6fb5'];
+    const hash3 = (a, b, c) => { let h = Math.imul(a + 7, 73856093) ^ Math.imul(b + 3, 19349663) ^ Math.imul(c + 11, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+    const shade = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
     for (let rw = 0; rw < ROWS; rw++) for (let c = 0; c < COLS; c++) {
       const k = at(c, rw); if (k === '#') continue;
       const Z = ZONES[k], x = cx(c), z = cz(rw), zk = k;
       { const g = new THREE.PlaneGeometry(CELL, CELL).rotateX(-PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + (uv.getX(i) - 0.5) * CELL) / 2, (z - (uv.getY(i) - 0.5) * CELL) / 2); const pg = paint(g, Z.floor, 0, true); pg.translate(x, 0, z); add(zk, pg); }
       if (k !== 'W') { const lit = (c + rw) % 2 === 0; const g = paint(new THREE.PlaneGeometry(CELL, CELL).rotateX(PI / 2), Z.ceil); g.translate(x, WALL_H, z); add(zk, g);
         if (lit) { const lg = paint(new THREE.PlaneGeometry(2.4, 0.5).rotateX(PI / 2), '#fff6e0', 1.6); lg.translate(x, WALL_H - 0.02, z); add(zk, lg); } }
+      let fi = 0;
       for (const [dc, dr, ry] of [[1, 0, -PI / 2], [-1, 0, PI / 2], [0, 1, PI], [0, -1, 0]]) {
-        if (at(c + dc, rw + dr) !== '#') continue;
-        const g = paint(new THREE.PlaneGeometry(CELL, WALL_H).rotateY(ry), Z.wall); g.translate(x + dc * CELL / 2, WALL_H / 2, z + dr * CELL / 2); add(zk, g);
-        const sk = paint(new THREE.PlaneGeometry(CELL, 0.25).rotateY(ry), '#2a2630'); sk.translate(x + dc * (CELL / 2 - 0.01), 0.125, z + dr * (CELL / 2 - 0.01)); add(zk, sk);
+        fi++; if (at(c + dc, rw + dr) !== '#') continue;
+        const g = paint(new THREE.PlaneGeometry(CELL, WALL_H).rotateY(ry), Z.wall); g.translate(x + dc * CELL / 2, WALL_H / 2, z + dr * CELL / 2);
+        { const p = g.attributes.position, cl = g.attributes.color; for (let i = 0; i < p.count; i++) { const f = 0.84 + 0.16 * p.getY(i) / WALL_H; cl.setXYZ(i, cl.getX(i) * f, cl.getY(i) * f, cl.getZ(i) * f); } } // darker low, lighter up by the cove
+        add(zk, g);
+        // a flat card on this face: u along the wall, y its middle, off how far out from the wall (the order of the layers)
+        const put = (w, h, u, y, color, glow = 0, off = 0.006) => { const q = paint(new THREE.PlaneGeometry(w, h).rotateY(ry), color, glow); q.translate(x + dc * (CELL / 2 - off) + Math.cos(ry) * u, y, z + dr * (CELL / 2 - off) - Math.sin(ry) * u); add(zk, q); };
+        const [dado, rail, pil] = TRIM[k];
+        put(CELL, 1.1, 0, 0.55, dado); put(CELL, 0.07, 0, 1.12, rail, k === 'A' ? 1.8 : 0, 0.012); put(0.36, WALL_H, -CELL / 2 + 0.18, WALL_H / 2, pil, 0, 0.016);
+        put(CELL, 0.08, 0, 4.85, Z.sign, 0.9, 0.03); // the cove, above every store's name sign
+        put(CELL, 0.25, 0, 0.125, '#2a2630', 0, 0.026); // skirting
+        if (k === 'F') for (let rr = 0; rr < 2; rr++) for (let j = 0; j < 8; j++) put(0.44, 0.39, -1.75 + j * 0.5, 0.47 + rr * 0.42, (j + rr) % 2 ? '#f2e6cc' : '#c8462a', 0, 0.01); // diner tiles, under the rail
+        const h = k === '.' && !doors.some(d => d[0] === c && d[1] === rw) ? hash3(c, rw, fi) : 1, tint = AD[Math.floor(hash3(rw, fi, c) * AD.length)], flip = hash3(fi, c, rw) < 0.5 ? 1 : -1; // every concourse wall but a doorway's own sides (isDoor also says yes beside the kiosks)
+        if (h < 0.5) { // a shop on the concourse, shut for the night: its shutter down, its name still lit over the top
+          put(3.5, 3.4, 0, 1.7, '#2a2830', 0, 0.03); put(3.2, 2.95, 0, 1.6, '#9ca0a6', 0, 0.036);
+          for (let j = 0; j < 16; j++) put(3.2, 0.035, 0, 0.2 + j * 0.18, '#5c6066', 0, 0.042);
+          put(0.34, 0.18, 0, 0.32, '#3a3c40', 0, 0.046);
+          put(3.5, 0.62, 0, 3.75, '#141218', 0, 0.03); put(3.3, 0.48, 0, 3.75, tint, 1.25, 0.04); put(1.8, 0.16, 0.2 * flip, 3.75, '#ffffff', 1.5, 0.05);
+        } else if (h < 1) { // a lit ad: frame, panel, a headline, a line, a picture
+          put(2.5, 1.7, 0, 2.35, '#17151c', 0, 0.03); put(2.3, 1.5, 0, 2.35, tint, 1.05, 0.04);
+          put(1.3, 0.2, -0.35 * flip, 2.72, '#ffffff', 1.4, 0.05); put(0.9, 0.09, -0.55 * flip, 2.42, '#ffffff', 1, 0.05); put(0.8, 0.9, 0.62 * flip, 2.25, shade(tint, 0.35), 0.5, 0.05);
+        }
+        if (k === 'A') { put(CELL, 0.05, 0, 1.62, '#ff3b7f', 2.2, 0.022); put(CELL, 0.05, 0, 3.3, '#b07cff', 2.2, 0.022); } // neon
+        if (k === 'D' && (c + rw + fi) % 2 === 0) { // a backlit fashion poster: a figure on a bright panel
+          put(1.5, 2.5, 0, 2.55, '#1a1a1e', 0, 0.022); put(1.34, 2.34, 0, 2.55, tint, 0.55, 0.03);
+          put(0.42, 1.5, 0.1 * flip, 2.25, shade(tint, 0.25), 0.2, 0.036); put(0.3, 0.3, 0.1 * flip, 3.22, shade(tint, 0.25), 0.2, 0.036); put(0.9, 0.12, 0, 1.55, '#ffffff', 1.2, 0.036);
+        }
+        if (k === 'K') for (let j = 0; j < 8; j++) put(0.38, 0.38, -1.75 + j * 0.5, 3.1, TOYS[(c + rw + j) % TOYS.length], 0.15, 0.022); // a frieze of toy-box squares
+        if (k === 'C' && (c + rw + fi) % 2 === 0) { // a sconce and the warm light it throws up the wall
+          put(0.34, 0.2, 0, 3.4, '#ffcf8a', 1.8, 0.05);
+          const v = [0, 3.4, -1, 4.9, -0.3, 3.4, 0, 3.4, 1, 4.9, -1, 4.9, 0, 3.4, 0.3, 3.4, 1, 4.9], n = v.length / 2; // a fan, facing out
+          const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = v[i * 2]; pos[i * 3 + 1] = v[i * 2 + 1]; nrm[i * 3 + 2] = 1; }
+          let wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); wg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+          wg = paint(wg.rotateY(ry), Z.wall); const cl = wg.attributes.color, gl = wg.attributes.glow, warm = new THREE.Color('#ff9a5a');
+          for (let i = 0; i < n; i++) if (v[i * 2] === 0 && v[i * 2 + 1] === 3.4) { cl.setXYZ(i, warm.r, warm.g, warm.b); gl.setX(i, 0.9); }
+          wg.translate(x + dc * (CELL / 2 - 0.02), 0, z + dr * (CELL / 2 - 0.02)); add(zk, wg);
+        }
       }
     }
     // the atrium has no ceiling, so its walls go higher, up to a glass roof (a dark frame against the night)

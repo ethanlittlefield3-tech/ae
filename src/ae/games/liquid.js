@@ -79,6 +79,7 @@ export default {
         col.setHex(SCOL[sf === S.WATER ? 7 : sf]);
         if (ax > WALL + 1) { col.setHex(y > h(0, s) + 26 ? 0xf2f5fa : 0x6f6a64); }
         if (sf === S.HOT) col2.setHex(0xff7a2e), col.lerp(col2, 0.35 * n2(x * 3, s * 3));
+        if (sf === S.SNOW) col2.setHex(0xb8d2ee), col.lerp(col2, Math.max(0, n2(x * 0.4, s * 0.35) - 0.35) * 0.85); // drifts: blue where the wind piled the snow, so the field has shape
         if (sf === S.ICE && CO.kickers.some(k => s > k - 6 && s < k + 0.4 && Math.abs(x - SKIX) < 5.5)) col.setHex(0xff8a3c);
         col.multiplyScalar(0.88 + j * 0.2); pos.push(x, y, -s); cols.push(col.r, col.g, col.b);
       }

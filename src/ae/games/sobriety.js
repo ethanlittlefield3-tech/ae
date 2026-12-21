@@ -13,8 +13,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake } from '../chars.js';
+import { skyDome, starField, halos, pools, glowTex, moonCard } from '../dress.js';
 
-const PI = Math.PI, LEN = 5.5, OFF = 0.3, FALL = 0.78, ROW_Z = -3, Z0 = -1.6;
+const PI = Math.PI, LEN = 5.5, OFF = 0.3, FALL = 0.78, ROW_Z = -3, Z0 = -1.6, LAMPS = [-6, -19, -32, -45];
 const G_ = { box: (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl: (a, b, h, s = 12) => new THREE.CylinderGeometry(a, b, h, s), cone: (r, h, s = 10) => new THREE.ConeGeometry(r, h, s) };
 const TESTS = {
   line: { name: 'WALK THE LINE', sub: 'heel to toe to the cone', say: 'Heel to toe, all the way to the cone. Eyes on your feet.', hint: 'Lean against the lean', dur: 13 },
@@ -40,23 +41,46 @@ export default {
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), HARD = ctx.opt('wobble', 1), TEST = ctx.test;
     const STOPS = Math.max(1, Math.min(n, ctx.opt('sobstops', n === 1 ? 2 : Math.min(3, n)))), PER = Math.max(1, Math.min(3, ctx.opt('sobtests', 2)));
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05070b); scene.fog = new THREE.Fog(0x05070b, 9, 30);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0c1220); scene.fog = new THREE.Fog(0x111a2b, 10, 36); // the fog is the horizon's colour: far things fade into the sky, not into black
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 60); camera.position.set(0, 1.85, 3.4);
     const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
-    scene.add(new THREE.HemisphereLight(0x5a6a90, 0x0a0a0a, 1.25)); // enough moonlight that the suspects at the ends of the line still read
+    scene.add(new THREE.HemisphereLight(0x6a7aa0, 0x0a0a0a, 1.45)); // enough moonlight that the suspects at the ends of the line still read
     const torch = new THREE.SpotLight(0xfff4dc, 60, 26, 0.42, 0.6, 1.2); torch.position.set(0.4, 1.7, 4.2); torch.target.position.set(0, 0.6, -4); torch.castShadow = L.sh; torch.shadow.mapSize.set(L.map, L.map); scene.add(torch, torch.target);
     const red = new THREE.PointLight(0xff2a2a, 0, 16, 1.4), blue = new THREE.PointLight(0x2a5aff, 0, 16, 1.4); red.position.set(5.6, 1.9, 1.2); blue.position.set(6.3, 1.9, 1.4); scene.add(red, blue);
+    // the nearest street lamp warms the line-up from the left. (The squad car's headlights are painted on the road as light pools,
+    // not lit: a sixth light cost a tenth of the frames on a software-drawn TV and showed little on the suspects)
+    const lamp = new THREE.PointLight(0xffa24a, 16, 15, 1.5); lamp.position.set(-6.7, 5, -6); scene.add(lamp);
     const own = [], keep = o => { own.push(o); return o; };
     let dead = false;
 
-    // ----- the roadside -----
+    // ----- the roadside: a wet road under sodium lamps, reflector posts, a guard rail, pines against a town's glow -----
     {
       const g = new THREE.Group();
-      g.add(P(G_.box(14, 0.05, 40), 0x24262b, [0, -0.025, -8]), P(G_.box(0.15, 0.02, 40), 0xd8c23a, [-6.4, 0.01, -8]), P(G_.box(0.15, 0.02, 40), 0xd8c23a, [6.4, 0.01, -8]));
-      for (let z = 6; z > -30; z -= 3.2) g.add(P(G_.box(0.12, 0.02, 1.6), 0xe6e6e6, [-6.9, 0.012, z]));
-      g.add(P(G_.box(14, 0.04, 40), 0x1c2a18, [-14, -0.02, -8]), P(G_.box(14, 0.04, 40), 0x1c2a18, [14, -0.02, -8]));
-      for (let i = 0; i < 26; i++) { const x = (i % 2 ? 1 : -1) * (9 + (i * 7.3) % 6), z = -4 - (i * 3.7) % 24, h = 3 + (i * 1.7) % 3; g.add(P(G_.cone(1.2, h, 8), 0x0c160e, [x, h / 2, z])); }
+      g.add(P(G_.box(0.15, 0.02, 80), 0xd8c23a, [-6.4, 0.01, -28]), P(G_.box(0.15, 0.02, 80), 0xd8c23a, [6.4, 0.01, -28]));
+      for (let z = 6; z > -64; z -= 3.2) g.add(P(G_.box(0.12, 0.02, 1.6), 0xe6e6e6, [-6.9, 0.012, z]));
+      g.add(P(G_.box(14, 0.04, 80), 0x1c2a18, [-14, -0.02, -28]), P(G_.box(14, 0.04, 80), 0x1c2a18, [14, -0.02, -28]), P(G_.box(1.1, 0.03, 80), 0x34322c, [7.5, -0.01, -28]), P(G_.box(1.1, 0.03, 80), 0x34322c, [-7.5, -0.01, -28]));
+      for (let i = 0; i < 26; i++) { const x = (i % 2 ? 1 : -1) * (9 + (i * 7.3) % 6), z = -4 - (i * 3.7) % 24, h = 3 + (i * 1.7) % 3; g.add(P(G_.cone(1.2, h, 8), 0x0c160e, [x, h / 2, z]), P(G_.cone(0.85, h * 0.55, 8), 0x10201a, [x, h * 0.95, z])); }
+      // a second, taller tree line behind: it stands out against the town's glow
+      for (let i = 0; i < 34; i++) { const x = (i % 2 ? 1 : -1) * (15 + (i * 5.9) % 9), z = -8 - (i * 4.3) % 44, h = 5 + (i * 2.3) % 4; g.add(P(G_.cone(1.6, h, 7), 0x0a130d, [x, h / 2, z])); }
+      // the guard rail on the right shoulder, and white posts with reflectors on both sides
+      g.add(P(G_.box(0.06, 0.3, 66), 0x8a9098, [8.3, 0.62, -25]));
+      for (let z = 4; z > -58; z -= 4) g.add(P(G_.box(0.12, 0.55, 0.12), 0x5a5e64, [8.4, 0.27, z]));
+      for (let z = 2; z > -60; z -= 8) for (const x of [-8.1, 7.7]) g.add(P(G_.box(0.12, 1.0, 0.12), 0xdedede, [x, 0.5, z]), P(G_.box(0.13, 0.14, 0.02), 0x202020, [x, 0.86, z + 0.065]));
+      // street lamps down the left shoulder: pole, arm, head
+      for (const z of LAMPS) g.add(P(G_.cyl(0.08, 0.12, 5.4, 8), 0x3a3d44, [-8.6, 2.7, z]), P(G_.box(1.9, 0.08, 0.08), 0x3a3d44, [-7.7, 5.35, z]), P(G_.box(0.7, 0.12, 0.3), 0x2c2e33, [-6.9, 5.27, z]));
       scene.add(bake(g, [], { shadows: false })); g.children.forEach(m => { m.receiveShadow = true; });
+      // the road itself is wet: its own glossy material, so the lights streak on it
+      const road = new THREE.Mesh(keep(G_.box(14, 0.05, 80)), keep(new THREE.MeshStandardMaterial({ color: 0x353840, roughness: 0.34, metalness: 0.1 }))); road.position.set(0, -0.025, -28); road.receiveShadow = true; scene.add(road);
+      // the sky: deep blue overhead, a dull orange where the town is, stars, the moon
+      scene.add(skyDome(keep, [[-1, 0x05070b], [-0.03, 0x111a2b], [0.02, 0x16203a], [0.12, 0x0e1628], [0.4, 0x080c18], [1, 0x04060b]], { r: 52, glow: { dir: [0.55, -1], color: 0x4a3024, amount: 0.75, spread: 4, height: 9 } }));
+      scene.add(starField(keep, 320, { r: 50, minY: 0.07, size: 2 }), moonCard(keep, [-21, 11.8, -38], 2.1, { at: [0, 1.85, 3.4] }));
+      // the lamps' glow, the pools they leave on the road, the reflectors catching the headlights, the town far away
+      const tex = glowTex(keep), fade = z => Math.max(0.18, 1 - (-z - 4) / 46);
+      scene.add(halos(keep, [...LAMPS.map(z => [-6.9, 5.12, z, 1.5, 0xffa450, 0.9 * fade(z)]), ...LAMPS.map(z => [-6.9, 5.18, z, 0.32, 0xfff0d0, 1.4])], { at: [0, 1.85, 3.4], tex }));
+      const refl = []; for (let z = 2; z > -60; z -= 8) for (const x of [-8.1, 7.7]) refl.push([x, 0.86, z + 0.08, 0.09, x > 0 ? 0xffb040 : 0xffffff, 0.9 * fade(z)]);
+      scene.add(halos(keep, refl, { at: [0, 1.85, 3.4], tex }));
+      // the lamps' pools, and the squad car's headlights stretching up the road from the bottom right corner (it is parked just off the frame)
+      scene.add(pools(keep, [...LAMPS.map(z => [-5.2, z, 4.2, 3.6, 0xff9038, 0.42 * fade(z)]), [3.5, -4.6, 1.5, 4.8, 0xd8e2ff, 0.3, 0.02, 0.25], [4.9, -4.9, 1.5, 4.8, 0xd8e2ff, 0.3, 0.02, 0.25], [4.3, -1.6, 2.4, 2.2, 0xd8e2ff, 0.22, 0.02, 0.25]], { tex }));
     }
     // the painted lines and cones are their own group: they only show for WALK THE LINE
     const lineG = new THREE.Group(); scene.add(lineG);
@@ -98,9 +122,9 @@ export default {
     const order = F.slice().sort(() => Math.random() - 0.5);
 
     // ----- the HUD: a bodycam -----
-    hud.insertAdjacentHTML('beforeend', `<div class="grain"></div><div class="glare"></div><div class="rec"><i></i>REC</div><div class="cam"><span class="who"></span><br><span class="ts"></span></div>
+    hud.insertAdjacentHTML('beforeend', `<div class="flash"></div><div class="grain"></div><div class="glare"></div><div class="rec"><i></i>REC</div><div class="cam"><span class="who"></span><br><span class="ts"></span></div>
       <div class="test"></div><div class="cards"></div><div class="say"></div><div class="hey">HEY!</div>${F.map(() => '<div class="stamp"></div><div class="exc"></div><div class="mt"><b class="band"></b><b class="mk"></b><b class="dot"></b><span class="tx"></span></div>').join('')}`);
-    const el = { ts: hud.querySelector('.ts'), who: hud.querySelector('.who'), test: hud.querySelector('.test'), cards: hud.querySelector('.cards'), say: hud.querySelector('.say'), hey: hud.querySelector('.hey'), stamps: [...hud.querySelectorAll('.stamp')], exc: [...hud.querySelectorAll('.exc')], mt: [...hud.querySelectorAll('.mt')] };
+    const el = { flash: hud.querySelector('.flash'), ts: hud.querySelector('.ts'), who: hud.querySelector('.who'), test: hud.querySelector('.test'), cards: hud.querySelector('.cards'), say: hud.querySelector('.say'), hey: hud.querySelector('.hey'), stamps: [...hud.querySelectorAll('.stamp')], exc: [...hud.querySelectorAll('.exc')], mt: [...hud.querySelectorAll('.mt')] };
     for (const f of F) { const m = el.mt[f.i]; f.m = { box: m, band: m.querySelector('.band'), mk: m.querySelector('.mk'), dot: m.querySelector('.dot'), tx: m.querySelector('.tx') }; }
     ctx.canvas.style.filter = 'contrast(1.2) saturate(.75) brightness(1.08)';
     const say = (t, who) => { el.say.dataset.who = who || 'OFFICER'; el.say.textContent = t; el.say.classList.remove('on'); void el.say.offsetWidth; el.say.classList.add('on'); };
@@ -322,6 +346,7 @@ export default {
       // the bodycam: breathing, a slow drift, the lights on the car
       rig.rotation.z = Math.sin(T * 0.7) * 0.006; rig.position.set(Math.sin(T * 0.5) * 0.04, Math.sin(T * 1.6) * 0.02, 0); camera.lookAt(0, 0.85, key === 'line' ? -4.2 : -3.2); // aimed a little higher, so tall heads and their stamps clear the title
       const fl = Math.floor(T * 6) % 4; red.intensity = fl < 2 ? 22 : 0; blue.intensity = fl < 2 ? 0 : 22; barR.visible = fl < 2; barB.visible = fl >= 2;
+      const fc = fl < 2 ? 'r' : 'b'; if (el.flash.dataset.c !== fc) el.flash.dataset.c = fc; // the light bar just off the frame, flaring into the lens
       if (phase !== 'choose') el.cards.classList.toggle('on', phase === 'count' && pt > (TEST ? 0.5 : 1.2)); // the pick shows for a moment, then clears the way for the meters
       const d = new Date(Date.UTC(2026, 11, 14, 2, 13, 0) + T * 1000); el.ts.textContent = d.toISOString().replace('T', ' ').slice(0, 19) + 'Z';
     };

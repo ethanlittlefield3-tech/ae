@@ -319,7 +319,8 @@ export default {
       const fit = Math.max(1, 1.78 / camera.aspect);
       camX += (will.x * 0.08 - camX) * Math.min(1, dt * 2); camZ += (will.z * 0.06 - camZ) * Math.min(1, dt * 2);
       shake = Math.max(0, shake - dt * 2.2); const sh = shake * shake * 0.55, jx = (Math.random() - 0.5) * sh, jy = (Math.random() - 0.5) * sh;
-      camera.position.set(camX + jx, (16.6 + jy - (late ? 0.6 : 0)) * fit, 1.9 + (10.6 - (late ? 0.4 : 0)) * fit + camZ); camera.lookAt(camX * 0.9 + jx * 0.4, 0, 1.9 + camZ);
+      // (a little closer than it was, and aimed further in, so the house fills the frame down to the ledger instead of leaving a third of it empty)
+      camera.position.set(camX + jx, (15.4 + jy - (late ? 0.6 : 0)) * fit, 1.3 + (9.8 - (late ? 0.4 : 0)) * fit + camZ); camera.lookAt(camX * 0.9 + jx * 0.4, 0, 1.3 + camZ);
       for (const P_ of pops) if (P_.t > 0) { P_.t -= dt; const k = 1 - P_.t / 0.75, e = k < 0.18 ? k / 0.18 * 1.15 : 1.15 - Math.min(0.15, (k - 0.18) * 0.6); P_.sp.scale.set(1.9 * e * P_.big, 1.19 * e * P_.big, 1); P_.sp.material.opacity = Math.min(1, P_.t * 4); P_.sp.position.y += dt * 0.5; if (P_.t <= 0) P_.sp.visible = false; }
       if (phase === 'intro') { if ((pt -= dt) <= 0) { phase = 'play'; const t = hide(); title(t, 2.4); ctx.banner('FIND IT!', '', 0.9); ctx.sfx('ding'); } }
       else if (phase === 'between') { if ((pt -= dt) <= 0) { phase = 'play'; const t = hide(); title(t, 2.4); ctx.sfx('ding'); } }

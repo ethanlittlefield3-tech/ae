@@ -101,12 +101,24 @@ export function createGame({ renderer, net, couch, quality }) {
     const show = state === 'lobby' || state === 'drinks' || state === 'menu';
     // on the drinks card: each player's notes fit between their neighbours, and a tall body never pushes its chip into the headline
     let roof = 0; if (state === 'drinks') { const g = Math.min(1.3, 7.6 / Math.max(1, n)); v3.set(0, 1.6, 0).project(cam); const a = v3.x; v3.set(g, 1.6, 0).project(cam); tags.style.setProperty('--gapw', Math.max(70, (v3.x - a) * 0.5 * W - 8).toFixed(0) + 'px'); const d = $('ae-dline'); roof = d && d.textContent ? d.getBoundingClientRect().bottom + 6 : 0; }
+    const lay = state === 'lobby' ? [] : null; // in the playground a crowd's chips would pile on one another: they stack upwards instead
     for (const s of seats.list) {
       const el = chip(s); if (!show || !s.ch) { el.style.opacity = 0; continue; }
       v3.set(s.ch.root.position.x, s.ch.height + 0.22, s.ch.root.position.z).project(cam);
-      const html = chipHtml(s); if (el._h !== html) { el._h = html; el.innerHTML = html; el.className = 'ae-chip' + (state === 'drinks' ? ' dr' : ''); el.style.setProperty('--mine', seats.color(s)); el._hh = 0; }
+      const html = chipHtml(s); if (el._h !== html) { el._h = html; el.innerHTML = html; el.className = 'ae-chip' + (state === 'drinks' ? ' dr' : ''); el.style.setProperty('--mine', seats.color(s)); el._hh = 0; el._w = 0; }
       let y = (0.5 - v3.y * 0.5) * H; if (roof) { if (!el._hh) el._hh = el.offsetHeight; y = Math.max(y, roof + el._hh); }
-      el.style.opacity = 1; el.style.left = ((v3.x * 0.5 + 0.5) * W).toFixed(1) + 'px'; el.style.top = y.toFixed(1) + 'px';
+      const x = (v3.x * 0.5 + 0.5) * W;
+      if (lay) { if (!el._w) { el._w = el.offsetWidth; el._hh = el.offsetHeight; } lay.push({ el, x, y }); }
+      el.style.opacity = 1; el.style.left = x.toFixed(1) + 'px'; if (!lay) el.style.top = y.toFixed(1) + 'px';
+    }
+    if (lay) {
+      lay.sort((a, b) => b.y - a.y); const done = [], k = Math.min(1, dt * 10);
+      for (const r of lay) {
+        const w = r.el._w, h = r.el._hh; let cy = r.y;
+        for (let i = 0; i < 6 && done.some(p => Math.abs(p.x - r.x) < (p.w + w) / 2 + 4 && Math.abs(p.y - cy) < (p.h + h) / 2 + 2); i++) cy -= h + 4;
+        done.push({ x: r.x, y: cy, w, h }); r.el._oy = (r.el._oy || 0) + (cy - r.y - (r.el._oy || 0)) * k;
+        r.el.style.top = (r.y + r.el._oy).toFixed(1) + 'px';
+      }
     }
   }
   function chipHtml(s) {

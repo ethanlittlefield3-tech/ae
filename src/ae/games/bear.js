@@ -4,6 +4,7 @@
 // Three rounds. The last camper standing wins a round. No physics engine: everyone is a circle.
 import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
+import { glowTex, halos, pools, motes } from '../dress.js';
 import { rng } from '../rng.js';
 
 const R_ARENA = 10.6, RAD = 0.4, PI = Math.PI;
@@ -28,10 +29,10 @@ export default {
   create(ctx) {
     const { players, hud } = ctx, n = players.length, ROUNDS = Math.max(1, ctx.opt('rounds', 3)), LIMIT = Math.max(10, ctx.opt('round', 90)), L = ctx.quality.L();
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020403); scene.fog = new THREE.Fog(0x020403, 27, 48);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x03060a); scene.fog = new THREE.Fog(0x050a12, 27, 48);
     const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 80); camera.position.set(0, 26.2, 14.4); camera.lookAt(0, 0, 1.25);
     scene.add(new THREE.HemisphereLight(0x8a9fd4, 0x141c12, 1.65));
-    const moon = new THREE.DirectionalLight(0x9db4ec, 0.9); moon.position.set(-8, 20, -6); moon.castShadow = L.sh; moon.shadow.mapSize.set(L.map, L.map);
+    const moon = new THREE.DirectionalLight(0x9db4ec, 1.5); // enough moon that the woods and the bear read outside the fire's light moon.position.set(-8, 20, -6); moon.castShadow = L.sh; moon.shadow.mapSize.set(L.map, L.map);
     Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); moon.shadow.bias = -0.0008; scene.add(moon);
     // the campfire lights the camp but casts no shadow: a point light's shadow draws everything six times
     const fire = new THREE.PointLight(0xff8a3a, 85, 22, 1.5); fire.position.set(0, 1.4, 0); scene.add(fire);
@@ -63,6 +64,10 @@ export default {
     scene.add(flames);
     const glowM = keep(new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
     const glow = new THREE.Mesh(keep(new THREE.CircleGeometry(5.5, 32)), glowM); glow.rotation.x = -PI / 2; glow.position.y = 0.03; scene.add(glow);
+    // embers off the fire, fireflies at the edge of the woods, a lantern glowing in each tent
+    const soft = glowTex(keep), embers = motes(keep, 26, { box: [-0.45, 0.5, -0.45, 0.45, 4.6, 0.45], color: 0xffa040, size: 0.2, rise: 1.7, wander: 0.55, seed: 11, tex: soft });
+    const flies = motes(keep, 40, { box: [-17, 0.5, -13, 17, 2.4, 11], color: 0xd4ff7a, size: 0.8, wander: 0.7, seed: 5, tex: soft });
+    scene.add(embers, flies, halos(keep, [[-8.2, 0.8, -5.6, 1.9, 0xffb050, 0.32], [8.4, 0.7, -4.8, 1.7, 0xffb050, 0.32]], { at: [0, 26, 14], tex: soft }), pools(keep, [[-7.4, -4.6, 2.2, 1.8, 0xffa040, 0.22], [7.6, -3.9, 2, 1.7, 0xffa040, 0.22]], { tex: soft }));
 
     // ----- the bear -----
     const bear = { x: 0, z: -R_ARENA - 2, h: 0, v: 0, tgt: null, eats: 0, on: false, roar: 0, g: new THREE.Group() };
@@ -72,10 +77,12 @@ export default {
       for (const s of [-1, 1]) b.add(P(new THREE.SphereGeometry(0.18, 8, 6), D, [s * 0.42, 1.92, 1.05]), P(new THREE.CylinderGeometry(0.22, 0.2, 0.75, 8), D, [s * 0.5, 0.38, 0.6]), P(new THREE.CylinderGeometry(0.22, 0.2, 0.75, 8), D, [s * 0.5, 0.38, -0.65]));
       bake(b, [], { shadows: true }); bear.g.add(b); bear.body = b;
       const eyeM = keep(new THREE.MeshBasicMaterial({ color: 0xfff27a })); bear.eyeM = eyeM; for (const s of [-1, 1]) { const e = new THREE.Mesh(keep(new THREE.SphereGeometry(0.11, 8, 6)), eyeM); e.position.set(s * 0.22, 1.58, 1.62); bear.g.add(e); }
+      // eyeshine: a trail cam catches a bear's eyes before anything else
+      bear.shine = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: glowTex(keep), color: 0xfff27a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.85 }))); bear.shine.scale.set(1.5, 0.9, 1); bear.shine.position.set(0, 1.62, 1.75); bear.g.add(bear.shine);
       bear.g.scale.setScalar(1.35); scene.add(bear.g);
     }
     // ----- the campers: a flashlight beam each (a lit patch on the ground, no real lights) -----
-    const beamM = keep(new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const beamM = keep(new THREE.MeshBasicMaterial({ color: 0xfff3c4, map: glowTex(keep, { falloff: 1.1 }), transparent: true, opacity: 0.62, depthWrite: false, blending: THREE.AdditiveBlending })); // bright at the hand, fading out
     const beamG = keep(new THREE.CircleGeometry(2.2, 18, -0.42, 0.84));
     const coonG = () => bake(Gp(P(new THREE.SphereGeometry(0.3, 10, 8), 0x8a8a8a, [0, 0.3, 0], { s: [1, 0.8, 1.4] }), P(new THREE.SphereGeometry(0.2, 10, 8), 0x9a9a9a, [0, 0.42, 0.4]), P(new THREE.BoxGeometry(0.36, 0.08, 0.1), 0x111111, [0, 0.46, 0.52]), P(new THREE.SphereGeometry(0.05, 6, 5), 0x111111, [0, 0.4, 0.6]), ...[-1, 1].map(s => P(new THREE.ConeGeometry(0.07, 0.14, 5), 0x6a6a6a, [s * 0.12, 0.62, 0.36])), ...[0, 1, 2, 3].map(i => P(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), i % 2 ? 0x222222 : 0x9a9a9a, [0, 0.4, -0.45 - i * 0.13], { r: [PI / 2 - 0.5, 0, 0] }))), [], { shadows: true });
     const ringG = keep(new THREE.RingGeometry(0.42, 0.56, 24));
@@ -143,7 +150,7 @@ export default {
 
     G.update = dt => {
       T += dt; pt -= dt;
-      flames.children.forEach((f, i) => { f.scale.set(1, 0.8 + Math.sin(T * (11 + i * 3)) * 0.2 + Math.random() * 0.1, 1); }); fire.intensity = 55 + Math.sin(T * 13) * 8 + Math.random() * 6; glowM.opacity = 0.13 + Math.sin(T * 9) * 0.02;
+      flames.children.forEach((f, i) => { f.scale.set(1, 0.8 + Math.sin(T * (11 + i * 3)) * 0.2 + Math.random() * 0.1, 1); }); fire.intensity = 55 + Math.sin(T * 13) * 8 + Math.random() * 6; glowM.opacity = 0.13 + Math.sin(T * 9) * 0.02; embers.userData.step(dt); flies.userData.step(dt);
       const secs = Math.floor(T); el.stamp.textContent = `DEC 14 · 11:${String(47 + Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')} PM`; el.batt.style.width = Math.max(8, 100 - T * 0.4) + '%';
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
       if (phase === 'intro') { if (pt <= 0) { phase = 'hunt'; bear.on = true; ctx.banner('RUN', '', 0.8); say(pickOf(SAY.start)); bear.roar = 1; ctx.tone({ type: 'sawtooth', f0: 130, f1: 60, dur: 0.9, vol: 0.18 }); } }
@@ -191,7 +198,7 @@ export default {
         const hot = c === bear.tgt && hunting; c.ring.material.color.copy(hot ? RED : c.ring.userData.c); c.ring.scale.setScalar(hot ? 1.15 + Math.abs(Math.sin(T * 7)) * 0.45 : 1);
       }
       // the bear gets angrier (its eyes go red) as it speeds up
-      bear.eyeM.color.copy(EYE).lerp(RAGE, Math.min(1, Math.max(0, (bear.v - 3.4) / 2.6)));
+      bear.eyeM.color.copy(EYE).lerp(RAGE, Math.min(1, Math.max(0, (bear.v - 3.4) / 2.6))); bear.shine.material.color.copy(bear.eyeM.color);
       // a heartbeat when it is right behind someone: faster the closer it gets
       if (hunting && bear.tgt && bear.roar <= 0) { const d = Math.hypot(bear.tgt.x - bear.x, bear.tgt.z - bear.z); if (d < 4) { beatT -= dt; if (beatT <= 0) { beatT = 0.28 + d * 0.12; ctx.tone({ type: 'sine', f0: 70, f1: 42, dur: 0.12, vol: 0.16 }); if (!bear.tgt.seat.bot) ctx.vibrate(bear.tgt.seat, 35); } } }
       // the bear's footsteps: a thud a stride, faster and louder as it speeds up (you hear it gaining); the fire crackles
