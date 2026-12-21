@@ -235,8 +235,9 @@ try {
   await tapOpt(P, '_hide'); await waitFor(P, () => !!document.querySelector('.opts button[data-id="hd:will"]'));
   await tv$(() => { for (const g of AE.GAMES) AE.hideTap(g.id); });
   ok('Three games always stay: their buttons cannot hide them', await tv$(() => AE.GAMES.length - AE.hidden.length) === 3 && await waitFor(P, () => document.querySelectorAll('.opts button[data-id^="hd:"]:disabled').length === 3, null, 6000), await tv$(() => AE.GAMES.length - AE.hidden.length));
-  await tapOpt(P, '_hnone'); await tapOpt(P, '_hdone');
-  ok('SHOW ALL brings every game back', await waitFor(tv, () => AE.state === 'menu' && !AE.hidden.length && AE.shown.length === AE.GAMES.length && JSON.parse(localStorage.getItem('ae-hidden') || '[]').length === 0) && await waitFor(P, n => document.querySelectorAll('.opts button[data-id]:not([data-id^="_"])').length === n, all, 6000));
+  await tapOpt(P, '_hnone'); await waitFor(P, () => !!document.querySelector('.opts button[data-id="_hnone"]:disabled'), null, 6000); // (a tap on the old screen is dropped: wait for the new one)
+  await tapOpt(P, '_hdone');
+  ok('SHOW ALL brings every game back, and DONE goes back to the games', await waitFor(tv, () => AE.state === 'menu' && !AE.hidden.length && AE.shown.length === AE.GAMES.length && JSON.parse(localStorage.getItem('ae-hidden') || '[]').length === 0) && await waitFor(P, n => !!document.querySelector('.opts button[data-id="_hide"]') && !document.querySelector('.opts button[data-id^="hd:"]') && document.querySelectorAll('.opts button[data-id]:not([data-id^="_"])').length === n, all, 6000));
   await tv$(() => { localStorage.removeItem('ae-hidden'); localStorage.removeItem('ae-len'); localStorage.removeItem('ae-quick'); });
   }
 
