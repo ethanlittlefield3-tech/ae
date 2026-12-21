@@ -7,9 +7,10 @@ import { CONFIG, QS, TEST } from './kit/config.js';
 import { qrSvg } from './kit/qr.js';
 import { sfx, music, tone, noise, libSound, hasSound } from './kit/audio.js';
 import { lib, libUrl } from './kit/assets.js';
-import { makeChar, COLORS, HEADS, ARMS, LEGS, nameTag } from './ae/chars.js';
+import { makeChar, COLORS, HEADS, ARMS, LEGS, FACE_HEAD, nameTag } from './ae/chars.js';
 import { createSeats } from './ae/seats.js';
 import { CATALOG } from './ae/catalog.js';
+import { KINDS, KIND, LENGTHS, LENGTH_NAME, QUICK, lenOpt, minsOf, isQuick, byKind, hasLength } from './ae/kinds.js';
 import { openCard, give, finish, nextPicker } from './ae/drinks.js';
 
 export const GAMES = CATALOG; // menu entries; each game's code loads when it is picked
@@ -34,6 +35,14 @@ export function createGame({ renderer, net, couch, quality }) {
   // A game that breaks: an error in a game's own code is caught here, so the night goes on. fails: bad frames in a row,
   // failsAll: in this game, threw: every error caught (the tests fail on any they did not make themselves), broke: the
   // games that were stopped (also kept in this browser, for whoever looks into it later).
+  // What the menu offers: games hidden on this TV, QUICK ONES, and LENGTH (SHORT and LONG set switches the game reads, src/ae/kinds.js). The TV keeps all three.
+  const keep = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
+  const hidden = new Set([].concat(keep.get('ae-hidden', [])).filter(id => GAMES.some(g => g.id === id))); let quick = keep.get('ae-quick', false) === true, hiding = false;
+  let length = LENGTHS.includes(QS.get('length')) ? QS.get('length') : LENGTHS.includes(keep.get('ae-len', 'normal')) ? keep.get('ae-len', 'normal') : 'normal';
+  const shown = () => { const all = byKind(GAMES).filter(g => !hidden.has(g.id)), q = all.filter(g => isQuick(g.id, length)); return quick && q.length ? q : all; }; // (never none: QUICK ONES with no quick game left shows them all)
+  const pool = () => shown().map(g => g.id); // what RANDOM and GAUNTLET: ALL draw from
+  const canHide = () => GAMES.length - hidden.size > 3; // three games always stay
+  const minsTxt = id => String(minsOf(id, length));
   let fails = 0, failsAll = 0, stay = false; const threw = [], broke = [], BROKE = 'ae-broke', RND = '#3FC6FF'; // (stay: the story card and the drinks card do not count down, for the tests)
 
   // ================= the stage: a curtain, a floor, and everyone in a row =================
@@ -123,20 +132,28 @@ export function createGame({ renderer, net, couch, quality }) {
   <section id="ae-menu"><div class="head"><h1 class="ae-h1">Pick your <em>poison</em></h1><div class="ae-sub" id="ae-picker"></div></div>
     <div class="ae-cards" id="ae-cards"></div>
     ${GAMES.length > 9 ? '' : `<div class="ae-soon"><b>STILL BREWING</b>${SOON.map(n => `<span>${n}</span>`).join('')}</div>`}
-    <div class="ae-flag hide" id="ae-dry">NO-DRINKS MODE: PLAYING FOR WINS</div><div class="ae-room">JOIN ANY TIME · ROOM <b id="ae-code2"></b></div></section>
+    <div class="ae-flag hide" id="ae-dry">NO-DRINKS MODE: PLAYING FOR WINS</div><div class="ae-flag len hide" id="ae-len"></div><div class="ae-room">JOIN ANY TIME · ROOM <b id="ae-code2"></b></div></section>
   <section id="ae-story"><div class="card"><div><div class="kick" id="ae-kick"></div><h1 id="ae-title"></h1><div class="tale" id="ae-tale"></div></div>
       <div class="how"><h3>HOW IT WORKS</h3><ul id="ae-how"></ul><div class="dr" id="ae-dr"></div></div></div>
     <div class="go" id="ae-go"></div><div class="bar"><i id="ae-bar"></i></div></section>
   <section id="ae-drinks"><div class="ae-gboard hide" id="ae-gboard"></div><div class="head"><h1 class="ae-h1" id="ae-dh">Bottoms <em>up</em></h1><div class="line" id="ae-dline"></div></div><div class="foot" id="ae-dfoot"></div></section>`;
-  // the menu: three big cards, rows of three for a few more, a dense wall of tiles once the pack is big (the full list is on the picker's phone)
-  const NG = GAMES.length, lots = NG > 9, cols = NG > 47 ? 8 : NG > 30 ? 7 : NG > 25 ? 6 : NG > 16 ? 5 : 4; // past 30 games: 7 across, so every row clears the crowd on the stage; past 47 (49 tiles with RANDOM and GAUNTLET): 8 across, or an eighth row would come
-  $('ae-cards').classList.toggle('many', NG > 3); $('ae-cards').classList.toggle('lots', lots); $('ae-cards').style.setProperty('--cols', cols);
-  $('ae-menu').classList.toggle('lots', lots);
-  $('ae-cards').innerHTML = (NG > 3 ? `<div class="ae-card gaunt rand" data-g="_random" style="--kc:${RND}"><div class="no">?</div><h2>RANDOM</h2><p>Game after game, picked for you. It stops when everyone votes to stop.</p><div class="tags"><span>No menu</span><span>Running score</span></div></div><div class="ae-card gaunt" data-g="_gauntlet" style="--kc:#FF6A2B"><div class="no">★</div><h2>GAUNTLET</h2><p>All ${NG} back to back, or build your own set. Most wins takes the crown.</p><div class="tags"><span>Every game</span><span>Running score</span></div></div>` : '') + GAMES.map((g, i) => `<div class="ae-card" data-g="${g.id}" style="--kc:${g.color};--tilt:${lots ? (((i * 7) % 5) - 2) * 0.45 : ''}deg;animation-delay:${lots ? (i * 0.022).toFixed(3) : ''}s"><div class="no">${i + 1}</div><h2${g.title.length > 16 ? ' class="long"' : ''}>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`).join('').replace(/--tilt:deg;animation-delay:s/g, '');
-  const cardEls = [...$('ae-cards').children]; let spotT = 1.2, spotOn = null;
+  // the menu: three big cards, rows of three for a few more, a dense wall of tiles once the pack is big (the full list is on the picker's phone).
+  // The wall goes by kind (a tab on the first game of each kind) and shows only what is offered; while the picker hides games it shows them all, the hidden ones dimmed.
+  const NG = GAMES.length; let lots = NG > 9, cardEls = [], wallKey = '', spotT = 1.2, spotOn = null;
+  function paintWall() {
+    const f = [length !== 'normal' && `${LENGTH_NAME[length]} GAMES`, quick && 'QUICK ONES ONLY', hidden.size && `${hidden.size} HIDDEN`].filter(Boolean); $('ae-len').textContent = f.join(' · '); $('ae-len').classList.toggle('hide', !f.length); // (what is set, under the wall)
+    const list = hiding ? byKind(GAMES) : shown(), key = [hiding, ...list.map(g => g.id), ...hidden].join(' '); if (key === wallKey) return; wallKey = key;
+    const n = list.length; lots = n > 9; const cols = n > 47 ? 8 : n > 30 ? 7 : n > 25 ? 6 : n > 16 ? 5 : 4; // past 30 games: 7 across, so every row clears the crowd on the stage; past 47 (49 tiles with RANDOM and GAUNTLET): 8 across, or an eighth row would come
+    $('ae-cards').classList.toggle('many', n > 3); $('ae-cards').classList.toggle('lots', lots); $('ae-cards').style.setProperty('--cols', cols);
+    $('ae-menu').classList.toggle('lots', lots);
+    let kind = null;
+    $('ae-cards').innerHTML = (n > 3 ? `<div class="ae-card gaunt rand" data-g="_random" style="--kc:${RND}"><div class="noclip"><div class="no">?</div></div><h2>RANDOM</h2><p>Game after game, picked for you. It stops when everyone votes to stop.</p><div class="tags"><span>No menu</span><span>Running score</span></div></div><div class="ae-card gaunt" data-g="_gauntlet" style="--kc:#FF6A2B"><div class="noclip"><div class="no">★</div></div><h2>GAUNTLET</h2><p>All ${pool().length} back to back, or build your own set. Most wins takes the crown.</p><div class="tags"><span>Every game</span><span>Running score</span></div></div>` : '') + list.map((g, i) => { const k = KINDS.find(k => k.id === KIND[g.id]), flag = k && KIND[g.id] !== kind ? `<i class="kflag" style="--fc:${k.color}">${esc(k.short)}</i>` : ''; kind = KIND[g.id]; return `<div class="ae-card${hidden.has(g.id) ? ' off' : ''}" data-g="${g.id}" style="--kc:${g.color};--tilt:${lots ? (((i * 7) % 5) - 2) * 0.45 : ''}deg;animation-delay:${lots ? (i * 0.022).toFixed(3) : ''}s">${flag}<div class="noclip"><div class="no">${i + 1}</div></div><h2${g.title.length > 16 ? ' class="long"' : ''}>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`; }).join('').replace(/--tilt:deg;animation-delay:s/g, '');
+    cardEls = [...$('ae-cards').querySelectorAll('.ae-card')]; spotOn = null;
+  }
+  paintWall();
   function spotlight(dt) { // while somebody picks, the wall keeps nudging a random game forward
     if (build && spotOn) { spotOn.classList.remove('spot'); spotOn = null; } if (!lots || build || (spotT -= dt) > 0) return; spotT = 1.6 + Math.random() * 0.8;
-    if (spotOn) spotOn.classList.remove('spot'); let c; do c = cardEls[Math.floor(Math.random() * cardEls.length)]; while (c === spotOn && cardEls.length > 1); spotOn = c; c.classList.add('spot');
+    if (spotOn) spotOn.classList.remove('spot'); if (!cardEls.length || hiding) return; let c; do c = cardEls[Math.floor(Math.random() * cardEls.length)]; while (c === spotOn && cardEls.length > 1); spotOn = c; c.classList.add('spot');
   }
   // The code goes up once the room is really open (a phone that scans it before then finds nothing). Once up it stays:
   // the room keeps its code while the TV gets the join service back.
@@ -163,7 +180,7 @@ export function createGame({ renderer, net, couch, quality }) {
   function lobbyScreen(s, fresh) {
     seats.status(s, { name: s.name, color: seats.color(s), msg: '' });
     if (pg && state === 'lobby') { if (s.ready) pg.join(s); else pg.leave(s); }
-    if (!s.ready) { if (fresh || !s.ui || s.ui.kind !== 'form') seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: 'Looks only. Nobody is faster for having chicken legs.' }); return; }
+    if (!s.ready) { if (fresh || !s.ui || s.ui.kind !== 'form') seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, draw: 'DRAW YOUR FACE', drawHead: FACE_HEAD, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: 'Looks only. Nobody is faster for having chicken legs.' }); return; }
     const cap = seats.captain, mine = cap === s, links = [...(mine ? [{ id: 'start', label: 'START THE NIGHT' }] : []), { id: '_edit', label: 'CHANGE MY BODY' }, ...(s.kb || s.bot ? [] : [{ id: '_invite', label: 'INVITE', share: true }])]; // INVITE: the phone's own share sheet with the join link (see kit/couch.js)
     if (!pg) { seats.screen(s, { kind: 'pick', title: `You're in, ${s.name}`, body: mine ? 'You are the captain. Start when the line-up looks right.' : `${cap ? cap.name : 'The captain'} starts the night.`, options: links, keep: true }); return; }
     const held = pg.holding(s); // on the stage: walk around, pick stuff up, smack people
@@ -180,13 +197,15 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function goMenu() {
     for (const s of seats.list) if (!dressing(s)) { s.late = false; s.ready = true; } // a late joiner still building a body keeps building
-    set('menu'); want.x = 0; want.y = NG > 30 ? 0.4 : lots ? 0.36 : 0.31; want.z = NG > 30 ? 15.5 : 12.5; want.ty = 1.0; for (const c of cardEls) c.classList.remove('hot'); gaunt = null; build = null; music(MUSIC('menu'), 0.45); card = null;
+    set('menu'); want.x = 0; want.y = NG > 30 ? 0.4 : lots ? 0.36 : 0.31; want.z = NG > 30 ? 15.5 : 12.5; want.ty = 1.0; for (const c of cardEls) c.classList.remove('hot'); gaunt = null; build = null; hiding = false; paintWall(); music(MUSIC('menu'), 0.45); card = null;
     picker = whoPicks();
     menuScreens();
   }
   function menuScreens() {
     const nb = build ? build.length : 0;
-    $('ae-picker').innerHTML = !picker ? '' : build ? `<b>${esc(picker.name)}</b> is building a gauntlet: ${nb} game${nb === 1 ? '' : 's'}.<br>Tap games on the phone, then START.` : `<b>${esc(picker.name)}</b> picks${picker.sips > 0 ? ' (thirstiest so far)' : ''}.<br>The menu is on their phone.`;
+    $('ae-picker').innerHTML = !picker ? '' : build ? `<b>${esc(picker.name)}</b> is building a gauntlet: ${nb} game${nb === 1 ? '' : 's'}.<br>Tap games on the phone, then START.` : hiding ? `<b>${esc(picker.name)}</b> is hiding games: ${hidden.size} hidden.<br>Tap games on the phone, then DONE.` : `<b>${esc(picker.name)}</b> picks${picker.sips > 0 ? ' (thirstiest so far)' : ''}.<br>The menu is on their phone.`;
+    const grouped = (list, opt) => { const out = []; let cur = null; for (const g of list) { if (KIND[g.id] !== cur) { cur = KIND[g.id]; const k = KINDS.find(k => k.id === cur); if (k) out.push({ id: '_k:' + k.id, head: true, off: true, label: k.name, sub: k.sub || '', color: k.color }); } out.push(opt(g)); } return out; }; // a heading before each kind (a phone shows it as a heading, not a button)
+    const offer = shown();
     $('ae-dry').classList.toggle('hide', drinksOn);
     for (const c of cardEls) { const k = build ? build.indexOf(c.dataset.g) : -1; c.classList.toggle('pick', k >= 0); c.dataset.n = k >= 0 ? k + 1 : ''; }
     $('ae-cards').classList.toggle('building', !!build);
@@ -194,10 +213,17 @@ export function createGame({ renderer, net, couch, quality }) {
       if (s.late) continue;
       if (s === picker) seats.screen(s, build
         ? { kind: 'pick', title: `Gauntlet: ${nb} picked`, body: 'Tap games to add them (they play in that order). Tap again to take one out.', cols: 2, keep: true, stay: true, sels: build.map(id => 'gb:' + id),
-          options: [{ id: '_ggo', label: nb >= 2 ? `START · ${nb} GAMES` : 'PICK 2 OR MORE', off: nb < 2, color: '#FF6A2B' }, { id: '_grand', label: 'ADD 5 RANDOM', sub: 'feeling lucky' }, ...GAMES.map(g => ({ id: 'gb:' + g.id, label: g.title, color: g.color })), { id: '_gback', label: 'BACK', sub: 'to the menu' }] }
-        : { kind: 'pick', title: 'Pick the game', cols: GAMES.length > 8 ? 2 : 1, keep: true, options: [...(GAMES.length > 3 ? [{ id: '_random', label: 'RANDOM', sub: 'game after game, until everyone votes to stop', color: RND }, { id: '_gall', label: `GAUNTLET: ALL ${GAMES.length}`, sub: 'every game back to back, shuffled', color: '#FF6A2B' }, { id: '_gbuild', label: 'BUILD A GAUNTLET', sub: 'pick the games you want', color: '#FF6A2B' }] : []), ...GAMES.map(g => ({ id: g.id, label: g.title, sub: g.tagline, color: g.color })), { id: '_drinks', label: drinksOn ? 'DRINKS: ON' : 'DRINKS: OFF', sub: 'tap to switch' }, { id: '_lobby', label: 'BACK TO THE LINE-UP', sub: 'change bodies, add a friend' }] });
-      else seats.screen(s, { kind: 'wait', title: `${picker ? picker.name : 'Somebody'} is ${build ? 'building a gauntlet' : 'picking'}`, body: 'Heckle them.' });
+          options: [{ id: '_ggo', label: nb >= 2 ? `START · ${nb} GAMES` : 'PICK 2 OR MORE', off: nb < 2, color: '#FF6A2B' }, { id: '_grand', label: 'ADD 5 RANDOM', sub: 'feeling lucky' }, ...grouped(offer, g => ({ id: 'gb:' + g.id, label: g.title, sub: minsTxt(g.id) + ' min', color: g.color })), { id: '_gback', label: 'BACK', sub: 'to the menu' }] }
+        : hiding ? { kind: 'pick', title: `Hide games: ${hidden.size} hidden`, body: 'Tap a game to take it out of the menu, RANDOM and gauntlets. Tap it again to bring it back. This TV remembers.', cols: 2, keep: true, stay: true, sels: [...hidden].map(id => 'hd:' + id),
+          options: [{ id: '_hdone', label: 'DONE', color: '#FF6A2B' }, { id: '_hnone', label: 'SHOW ALL', sub: 'bring every game back', off: !hidden.size }, ...grouped(byKind(GAMES), g => ({ id: 'hd:' + g.id, label: g.title, sub: hidden.has(g.id) ? 'hidden' : '', color: g.color, off: !hidden.has(g.id) && !canHide() }))] }
+        : { kind: 'pick', title: 'Pick the game', cols: GAMES.length > 8 ? 2 : 1, keep: true, options: [...(GAMES.length > 3 ? [{ id: '_random', label: 'RANDOM', sub: 'game after game, until everyone votes to stop', color: RND }, { id: '_gall', label: `GAUNTLET: ALL ${offer.length}`, sub: 'every game back to back, shuffled', color: '#FF6A2B' }, { id: '_gbuild', label: 'BUILD A GAUNTLET', sub: 'pick the games you want', color: '#FF6A2B' },
+          { id: '_quick', label: `QUICK ONES: ${quick ? 'ON' : 'OFF'}`, sub: `only games of ${QUICK} minutes or less` }, { id: '_len', label: `LENGTH: ${LENGTH_NAME[length]}`, sub: 'more or fewer rounds · tap to change' }, { id: '_hide', label: 'HIDE GAMES', sub: hidden.size ? `${hidden.size} hidden on this TV` : 'take games out of the menu' }] : []), ...grouped(offer, g => ({ id: g.id, label: g.title, sub: `${minsTxt(g.id)} min · ${g.tagline}`, color: g.color })), { id: '_drinks', label: drinksOn ? 'DRINKS: ON' : 'DRINKS: OFF', sub: 'tap to switch' }, { id: '_lobby', label: 'BACK TO THE LINE-UP', sub: 'change bodies, add a friend' }] });
+      else seats.screen(s, { kind: 'wait', title: `${picker ? picker.name : 'Somebody'} is ${build ? 'building a gauntlet' : hiding ? 'hiding games' : 'picking'}`, body: 'Heckle them.' });
     }
+  }
+  function hideTap(id) {
+    if (hidden.has(id)) hidden.delete(id); else if (GAMES.some(g => g.id === id) && canHide()) hidden.add(id); else return;
+    keep.set('ae-hidden', [...hidden]); sfx('click', 0.5); paintWall(); if (state === 'menu') menuScreens();
   }
   function startGauntlet(ids) {
     gaunt = { ids: ids.slice(), i: 0, base: new Map() }; build = null; for (const s of seats.list) gaunt.base.set(s.uid, { w: s.wins, s: s.sips });
@@ -209,7 +235,7 @@ export function createGame({ renderer, net, couch, quality }) {
     sfx('ding', 0.8); gauntNext();
   }
   function drawGame() { // a game this lap has not had yet. When all have been played they are all in again, but never the same game twice running
-    const all = GAMES.map(g => g.id), last = gaunt.ids[gaunt.ids.length - 1];
+    const all = pool(), last = gaunt.ids[gaunt.ids.length - 1];
     let left = all.filter(id => !gaunt.seen.has(id)); if (!left.length) { gaunt.seen.clear(); left = all.filter(id => id !== last); if (!left.length) left = all; }
     const id = left[Math.floor(Math.random() * left.length)]; gaunt.seen.add(id); return id;
   }
@@ -265,7 +291,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function goStory(g) {
     def = g; set('story'); storyT = TEST ? 8 : 16; music(MUSIC('menu'), 0.25);
-    ui.style.setProperty('--kc', g.color); $('ae-kick').textContent = (!gaunt ? '' : gaunt.random ? `RANDOM · GAME ${gaunt.played + 1} · ` : `GAUNTLET · GAME ${gaunt.i + 1} OF ${gaunt.ids.length} · `) + g.tags.join(' · ').toUpperCase(); $('ae-title').textContent = g.title; $('ae-tale').textContent = g.story;
+    ui.style.setProperty('--kc', g.color); $('ae-kick').textContent = (!gaunt ? '' : gaunt.random ? `RANDOM · GAME ${gaunt.played + 1} · ` : `GAUNTLET · GAME ${gaunt.i + 1} OF ${gaunt.ids.length} · `) + g.tags.join(' · ').toUpperCase() + (length !== 'normal' && hasLength(g.id, length) ? ` · ${LENGTH_NAME[length]} VERSION` : ''); $('ae-title').textContent = g.title; $('ae-tale').textContent = g.story;
     $('ae-how').innerHTML = g.how.map(h => `<li>${esc(h)}</li>`).join(''); $('ae-dr').textContent = (drinksOn ? 'DRINKS: ' : 'WINS: ') + (drinksOn ? g.drinks : g.wins || g.drinks);
     storyScreens(); sfx('ding', 0.6);
   }
@@ -285,7 +311,7 @@ export function createGame({ renderer, net, couch, quality }) {
   const ctxFor = (g, players) => ({
     THREE, renderer, canvas, hud, players, seats, test: TEST, quality, drinksOn,
     ctl: s => seats.ctl(s), screen: (s, u) => seats.screen(s, { ...u, theme: { acc: g.color, bg: g.phoneBg || '#0E1512', ...(u.theme || {}) } }), status: (s, st) => seats.status(s, st), vibrate: (s, ms) => seats.vibrate(s, ms),
-    opt: (k, d) => QS.get(k) != null && isFinite(+QS.get(k)) ? +QS.get(k) : d,
+    opt: (k, d) => { if (QS.get(k) != null && isFinite(+QS.get(k))) return +QS.get(k); const v = lenOpt(g.id, length, k, players.length); return v !== undefined ? v : d; }, // the TV's address wins, then SHORT or LONG (src/ae/kinds.js), then the game's own
     banner(text, small = '', secs = 1.8) { hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); const b = document.createElement('div'); b.className = 'ae-banner'; b.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); hud.appendChild(b); const w = hud.clientWidth * 0.94, sw = b.scrollWidth; if (w > 0 && sw > w) b.style.fontSize = Math.max(18, parseFloat(getComputedStyle(b).fontSize) * w / sw) + 'px'; setTimeout(() => b.remove(), secs * 1000); }, // long names shrink to fit the screen instead of running off it
     // Something a game builds ahead to show later (the next scene's set in a movie game): its shaders, shadows too, made now,
     // on the side where the browser can. And a scene the game also draws another way (into a texture: a scope, a security
@@ -464,7 +490,7 @@ export function createGame({ renderer, net, couch, quality }) {
   const dressing = s => s.late && !s.ready;
   function lateScreen(s) {
     const now = state === 'game' && def ? `${def.title} is on right now.` : 'A game is about to start.';
-    if (!s.ready) seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: `${now} Build your body, you play from the next game.` });
+    if (!s.ready) seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, draw: 'DRAW YOUR FACE', drawHead: FACE_HEAD, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: `${now} Build your body, you play from the next game.` });
     else seats.screen(s, { kind: 'pick', title: `You're in, ${s.name}`, body: `${now} You play from the next game.`, options: [{ id: '_edit', label: 'CHANGE MY BODY' }], keep: true });
   }
   const toastEl = document.createElement('div'); toastEl.id = 'ae-toast'; document.body.appendChild(toastEl); let toastT = 0;
@@ -497,13 +523,20 @@ export function createGame({ renderer, net, couch, quality }) {
     else if (state === 'menu' && s === picker) {
       if (id === '_drinks') { drinksOn = !drinksOn; menuScreens(); } else if (id === '_lobby') goLobby();
       else if (id === '_random') startRandom();
-      else if (id === '_gall') startGauntlet(shuffle(GAMES.map(g => g.id)));
-      else if (id === '_gbuild') { build = []; sfx('click', 0.6); menuScreens(); }
+      else if (id === '_gall') startGauntlet(shuffle(pool()));
+      else if (id === '_gbuild') { build = []; if (hiding) { hiding = false; paintWall(); } sfx('click', 0.6); menuScreens(); }
       else if (id === '_gback') { build = null; menuScreens(); }
-      else if (id === '_grand' && build) { build.push(...shuffle(GAMES.map(g => g.id).filter(x => !build.includes(x))).slice(0, 5)); sfx('click', 0.6); menuScreens(); }
+      else if (id === '_grand' && build) { build.push(...shuffle(pool().filter(x => !build.includes(x))).slice(0, 5)); sfx('click', 0.6); menuScreens(); }
+      else if (id === '_quick' && !build && !hiding) { quick = !quick; keep.set('ae-quick', quick); sfx('click', 0.6); paintWall(); menuScreens(); }
+      else if (id === '_len' && !build && !hiding) { length = LENGTHS[(LENGTHS.indexOf(length) + 1) % LENGTHS.length]; keep.set('ae-len', length); sfx('click', 0.6); paintWall(); menuScreens(); }
+      else if (id === '_hide' && !build) { hiding = true; sfx('click', 0.6); paintWall(); menuScreens(); }
+      else if (id === '_hdone' && hiding) { hiding = false; sfx('click', 0.6); paintWall(); menuScreens(); }
+      else if (id === '_hnone' && hiding) { hidden.clear(); keep.set('ae-hidden', []); paintWall(); menuScreens(); }
+      else if (id.startsWith('hd:') && hiding) hideTap(id.slice(3));
+      else if (hiding) { } // (a game tapped on a list from before the hide page)
       else if (id === '_ggo' && build && build.length >= 2) startGauntlet(build);
       else if (id.startsWith('gb:') && build) { const g = id.slice(3), k = build.indexOf(g); if (k >= 0) build.splice(k, 1); else if (GAMES.some(x => x.id === g)) build.push(g); sfx('click', 0.5); menuScreens(); }
-      else if (id.startsWith('_') || id.startsWith('gb:')) { }
+      else if (id.startsWith('_') || id.startsWith('gb:') || id.startsWith('hd:')) { }
       else { const g = GAMES.find(g => g.id === id); if (g) { const c = cardEls.find(c => c.dataset.g === id); if (c) c.classList.add('hot'); sfx('click', 0.7); loadGame(g).then(d => { if (state === 'menu') goStory(d); }).catch(e => { console.warn('game', id, e); if (c) c.classList.remove('hot'); if (state === 'menu') toast(`<b>${esc(g.title)}</b> would not load. Is this screen still online? Pick it again, or another.`); }); } }
     } else if (state === 'story' && s === picker) { if (id === 'go') startGame(def); else if (id === '_back' && !(gaunt && gaunt.random && gaunt.played)) goMenu(); else if (id === '_skip' && gaunt) { gaunt.i++; gauntNext(); } else if (id === '_gend' && gaunt) gauntEnd(); }
     else if (state === 'game' && game && game.onPick) { try { game.onPick(s, id); } catch (e) { failed(e, 'pick'); } }
@@ -604,6 +637,9 @@ export function createGame({ renderer, net, couch, quality }) {
   const G = {
     start, frame, resize, onQuality, setDark, get dark() { return dark; }, get darks() { return darks; }, passLink, running: true, seats, GAMES,
     get state() { return state; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; }, get gaunt() { return gaunt; }, get build() { return build; }, gauntlet: ids => startGauntlet(ids || shuffle(GAMES.map(g => g.id))),
+    parts: { heads: HEADS.length, arms: ARMS.length, legs: LEGS.length, face: FACE_HEAD }, // (for the tests)
+    kinds: KINDS, kindOf: KIND, get shown() { return shown().map(g => g.id); }, get pool() { return pool(); }, get quick() { return quick; }, get length() { return length; }, get hidden() { return [...hidden]; },
+    mins: id => minsOf(id, length), optOf: (id, k, d) => ctxFor(GAMES.find(g => g.id === id), seats.list.slice()).opt(k, d), hideTap: id => hideTap(id), // (the menu's settings, for the tests)
     random: ids => startRandom(ids), get votes() { return votes(); }, get broke() { return broke; }, get threw() { return threw; }, set stay(v) { stay = !!v; }, load: id => loadGame(GAMES.find(g => g.id === id)), // (threw: every error a game threw, broke: the games that were stopped for it; load, stay: for the tests)
     go(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; startGame(d); }); }, menu: goMenu, lobby: goLobby,
     story(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; goStory(d); }); }, // (for the tests: a game's story card)
