@@ -11,7 +11,9 @@ Made from the [nunchuck-kit](https://github.com/ethanlittlefield3-tech/nunchuck-
 3. The picker (the thirstiest player, the captain at first) chooses a game on their phone. A story card plays, then the game.
 4. The drinks card: who drinks, and winners hand out their sips from their phones. Then back to the menu.
 
-TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; digits pick, 1 to 7, R and Enter in the builder), **B** add a bot, **N** remove a bot, **L** copies the join link, **Q** twice stops the game that is running (no drinks card), **G** steps the graphics through Auto, Low, Medium, High, **F3** shows frames a second and the picture's size.
+The menu also has **GAUNTLET** (every game back to back, or a set the picker builds; most wins takes the crown) and **RANDOM**: game after game, drawn for the crew, with no menu in between and no end. Each story card starts by itself, each drinks card moves on by itself, and no game comes twice before all have been played. Every phone has **VOTE TO STOP** on the story card and the drinks card. A vote stays until it is taken back, and the run stops when every phone that is awake has voted: at once on a story card, after the card on a drinks card, and with a crown for whoever won most. Bots have no vote and a sleeping phone is not waited for. Before the first game the picker can still go **BACK**.
+
+TV keys: **F** fullscreen, **M** mute, **K** a keyboard seat (WASD, Space, E; digits pick, 1 to 7, R and Enter in the builder), **B** add a bot, **N** remove a bot, **L** copies the join link, **Q** twice stops the game that is running (no drinks card) or, between games, a RANDOM run (for a room of bots, or a phone left awake on the table that will never vote), **G** steps the graphics through Auto, Low, Medium, High, **F3** shows frames a second and the picture's size.
 
 ## When the connection misbehaves
 
@@ -28,6 +30,7 @@ What the TV and the phones do by themselves (`tests/net.mjs` plays each of these
 | The TV dims or sleeps | The TV's page asks the browser to keep the screen awake while it is in front. |
 | A phone's page zooms in (a button tapped twice is a double tap to its browser, two thumbs moving apart are a pinch) | It does not: the page refuses those gestures itself, because an iPhone ignores what a page says about zooming (`src/kit/nozoom.js`). Every tap still counts once. If a page is zoomed anyway, a bar across the top says so: a pinch zooms back out, and a tap on the bar opens the page afresh, which always resets the zoom and puts the phone back in its seat. |
 | A game will not end | **Q** twice on the TV. |
+| A game breaks (an error in its own code) | The TV survives one bad frame. Three in a row, twenty in one game, or an error while the game starts or ends, and the TV stops that game by itself, says which one it was, and goes back to the menu, or on to the next game of a gauntlet or a random run. Nobody drinks for it. What broke is kept in the TV's browser (`ae-broke` in localStorage, the last ten) for whoever looks into it. |
 
 Any phone in the line-up has **INVITE**: its own share sheet (a text, a group chat) with the join link, or a copied link where the browser has no sheet.
 
@@ -92,6 +95,8 @@ npm install
 npm run dev     # http://localhost:8080, rebuilds on save; add ?net=local to play across tabs with no internet
 npm run build   # dist/index.html (TV), dist/pad.html (phone), dist/assets/
 npm test        # logic tests, build, the connection test (tests/net.mjs), then a whole night: TV + 7 phones on a local broker
+AE_ONLY=mower,orbit node tests/ae.mjs   # only those sections of the night (after a build): for the game being worked on
+AE_SHARD=2/6 node tests/ae.mjs          # the second sixth of the night: GitHub plays the six sixths side by side
 npm run test:net   # build, then only the connection test: about three minutes
 ```
 

@@ -27,8 +27,14 @@ export function createGame({ renderer, net, couch, quality }) {
   const ui = $('ae-ui'), hud = $('ae-hud'), tags = $('ae-tags'), canvas = renderer.domElement;
   let state = 'boot', t = 0, game = null, def = null, picker = null, card = null, storyT = 0, drinksOn = QS.get('drinks') !== 'off', W = innerWidth, H = innerHeight, netErr = '', shownCode = '', downT = 0, quitAt = 0;
   const auto = { game: QS.get('game'), need: +(QS.get('autostart') || 0), done: false };
-  // GAUNTLET: games back to back with no menu in between (all of them shuffled, or a set the picker builds); most wins takes the crown
+  // GAUNTLET: games back to back with no menu in between (all of them shuffled, or a set the picker builds); most wins takes the crown.
+  // RANDOM is a gauntlet with no list and no end: each game is drawn when its turn comes, and it stops when every phone
+  // that is awake has voted to stop (gaunt.random; votes: the uids that want out; seen: drawn this lap; played: games finished).
   let gaunt = null, build = null; // gaunt = { ids, i, base: uid -> { w, s } at the start }; build = the ids picked so far
+  // A game that breaks: an error in a game's own code is caught here, so the night goes on. fails: bad frames in a row,
+  // failsAll: in this game, threw: every error caught (the tests fail on any they did not make themselves), broke: the
+  // games that were stopped (also kept in this browser, for whoever looks into it later).
+  let fails = 0, failsAll = 0, stay = false; const threw = [], broke = [], BROKE = 'ae-broke', RND = '#3FC6FF'; // (stay: the story card and the drinks card do not count down, for the tests)
 
   // ================= the stage: a curtain, a floor, and everyone in a row =================
   const stage = new THREE.Scene(); stage.background = new THREE.Color(0x0b110e); stage.fog = new THREE.Fog(0x0b110e, 14, 30);
@@ -126,7 +132,7 @@ export function createGame({ renderer, net, couch, quality }) {
   const NG = GAMES.length, lots = NG > 9, cols = NG > 30 ? 7 : NG > 25 ? 6 : NG > 16 ? 5 : 4; // past 30 games: 7 across, so every row clears the crowd on the stage
   $('ae-cards').classList.toggle('many', NG > 3); $('ae-cards').classList.toggle('lots', lots); $('ae-cards').style.setProperty('--cols', cols);
   $('ae-menu').classList.toggle('lots', lots);
-  $('ae-cards').innerHTML = (NG > 3 ? `<div class="ae-card gaunt" data-g="_gauntlet" style="--kc:#FF6A2B"><div class="no">★</div><h2>GAUNTLET</h2><p>All ${NG} back to back, or build your own set. Most wins takes the crown.</p><div class="tags"><span>Every game</span><span>Running score</span></div></div>` : '') + GAMES.map((g, i) => `<div class="ae-card" data-g="${g.id}" style="--kc:${g.color};--tilt:${lots ? (((i * 7) % 5) - 2) * 0.45 : ''}deg;animation-delay:${lots ? (i * 0.022).toFixed(3) : ''}s"><div class="no">${i + 1}</div><h2${g.title.length > 16 ? ' class="long"' : ''}>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`).join('').replace(/--tilt:deg;animation-delay:s/g, '');
+  $('ae-cards').innerHTML = (NG > 3 ? `<div class="ae-card gaunt rand" data-g="_random" style="--kc:${RND}"><div class="no">?</div><h2>RANDOM</h2><p>Game after game, picked for you. It stops when everyone votes to stop.</p><div class="tags"><span>No menu</span><span>Running score</span></div></div><div class="ae-card gaunt" data-g="_gauntlet" style="--kc:#FF6A2B"><div class="no">★</div><h2>GAUNTLET</h2><p>All ${NG} back to back, or build your own set. Most wins takes the crown.</p><div class="tags"><span>Every game</span><span>Running score</span></div></div>` : '') + GAMES.map((g, i) => `<div class="ae-card" data-g="${g.id}" style="--kc:${g.color};--tilt:${lots ? (((i * 7) % 5) - 2) * 0.45 : ''}deg;animation-delay:${lots ? (i * 0.022).toFixed(3) : ''}s"><div class="no">${i + 1}</div><h2${g.title.length > 16 ? ' class="long"' : ''}>${esc(g.title)}</h2><p>${esc(g.tagline)}</p><div class="tags">${g.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`).join('').replace(/--tilt:deg;animation-delay:s/g, '');
   const cardEls = [...$('ae-cards').children]; let spotT = 1.2, spotOn = null;
   function spotlight(dt) { // while somebody picks, the wall keeps nudging a random game forward
     if (build && spotOn) { spotOn.classList.remove('spot'); spotOn = null; } if (!lots || build || (spotT -= dt) > 0) return; spotT = 1.6 + Math.random() * 0.8;
@@ -189,7 +195,7 @@ export function createGame({ renderer, net, couch, quality }) {
       if (s === picker) seats.screen(s, build
         ? { kind: 'pick', title: `Gauntlet: ${nb} picked`, body: 'Tap games to add them (they play in that order). Tap again to take one out.', cols: 2, keep: true, stay: true, sels: build.map(id => 'gb:' + id),
           options: [{ id: '_ggo', label: nb >= 2 ? `START · ${nb} GAMES` : 'PICK 2 OR MORE', off: nb < 2, color: '#FF6A2B' }, { id: '_grand', label: 'ADD 5 RANDOM', sub: 'feeling lucky' }, ...GAMES.map(g => ({ id: 'gb:' + g.id, label: g.title, color: g.color })), { id: '_gback', label: 'BACK', sub: 'to the menu' }] }
-        : { kind: 'pick', title: 'Pick the game', cols: GAMES.length > 8 ? 2 : 1, keep: true, options: [...(GAMES.length > 3 ? [{ id: '_gall', label: `GAUNTLET: ALL ${GAMES.length}`, sub: 'every game back to back, shuffled', color: '#FF6A2B' }, { id: '_gbuild', label: 'BUILD A GAUNTLET', sub: 'pick the games you want', color: '#FF6A2B' }] : []), ...GAMES.map(g => ({ id: g.id, label: g.title, sub: g.tagline, color: g.color })), { id: '_drinks', label: drinksOn ? 'DRINKS: ON' : 'DRINKS: OFF', sub: 'tap to switch' }, { id: '_lobby', label: 'BACK TO THE LINE-UP', sub: 'change bodies, add a friend' }] });
+        : { kind: 'pick', title: 'Pick the game', cols: GAMES.length > 8 ? 2 : 1, keep: true, options: [...(GAMES.length > 3 ? [{ id: '_random', label: 'RANDOM', sub: 'game after game, until everyone votes to stop', color: RND }, { id: '_gall', label: `GAUNTLET: ALL ${GAMES.length}`, sub: 'every game back to back, shuffled', color: '#FF6A2B' }, { id: '_gbuild', label: 'BUILD A GAUNTLET', sub: 'pick the games you want', color: '#FF6A2B' }] : []), ...GAMES.map(g => ({ id: g.id, label: g.title, sub: g.tagline, color: g.color })), { id: '_drinks', label: drinksOn ? 'DRINKS: ON' : 'DRINKS: OFF', sub: 'tap to switch' }, { id: '_lobby', label: 'BACK TO THE LINE-UP', sub: 'change bodies, add a friend' }] });
       else seats.screen(s, { kind: 'wait', title: `${picker ? picker.name : 'Somebody'} is ${build ? 'building a gauntlet' : 'picking'}`, body: 'Heckle them.' });
     }
   }
@@ -197,37 +203,81 @@ export function createGame({ renderer, net, couch, quality }) {
     gaunt = { ids: ids.slice(), i: 0, base: new Map() }; build = null; for (const s of seats.list) gaunt.base.set(s.uid, { w: s.wins, s: s.sips });
     sfx('ding', 0.8); gauntNext();
   }
+  function startRandom(ids = []) { // (ids: the first games of the run, for the tests; after them the draw decides)
+    ids = ids.filter(id => GAMES.some(g => g.id === id));
+    gaunt = { ids, i: 0, base: new Map(), random: true, votes: new Set(), seen: new Set(ids), played: 0, lost: 0 }; build = null; for (const s of seats.list) gaunt.base.set(s.uid, { w: s.wins, s: s.sips });
+    sfx('ding', 0.8); gauntNext();
+  }
+  function drawGame() { // a game this lap has not had yet. When all have been played they are all in again, but never the same game twice running
+    const all = GAMES.map(g => g.id), last = gaunt.ids[gaunt.ids.length - 1];
+    let left = all.filter(id => !gaunt.seen.has(id)); if (!left.length) { gaunt.seen.clear(); left = all.filter(id => id !== last); if (!left.length) left = all; }
+    const id = left[Math.floor(Math.random() * left.length)]; gaunt.seen.add(id); return id;
+  }
   function gauntNext() { // the next game of the gauntlet, straight to its story card
     if (!gaunt) { goMenu(); return; }
+    if (gaunt.random && gaunt.i >= gaunt.ids.length) gaunt.ids.push(drawGame());
     if (gaunt.i >= gaunt.ids.length) { gauntEnd(); return; }
     const g = GAMES.find(g => g.id === gaunt.ids[gaunt.i]); if (!g) { gaunt.i++; gauntNext(); return; }
-    loadGame(g).then(d => { if (gaunt && state !== 'game' && state !== 'lobby') goStory(d); }).catch(e => { console.warn('game', g.id, e); if (gaunt) { gaunt.i++; gauntNext(); } });
+    const run = gaunt;
+    loadGame(g).then(d => { if (gaunt !== run) return; run.lost = 0; if (state !== 'game' && state !== 'lobby') goStory(d); }).catch(e => {
+      console.warn('game', g.id, e); if (gaunt !== run) return;
+      if (run.random && ++run.lost >= 3) { gaunt = null; goMenu(); toast('The next game would not load, so <b>RANDOM</b> stopped. Is this screen still online?'); return; } // (a run with no end must not spin on a dead line)
+      run.i++; gauntNext();
+    });
   }
+  // RANDOM's vote: everyone whose phone is awake has to want out. Bots have no say, and a phone that is asleep is not waited for.
+  const voters = () => seats.list.filter(s => s.on && !s.late && !s.bot);
+  function votes() { const v = gaunt && gaunt.random ? voters() : []; return { n: v.filter(s => gaunt.votes.has(s.uid)).length, of: v.length }; }
+  const allOut = () => { const v = votes(); return v.of > 0 && v.n >= v.of; };
+  const voteLine = () => { const v = votes(); return `<i>${v.n} of ${v.of}</i> voted to stop RANDOM <small>(it takes everyone)</small>`; };
+  const voteOpt = s => { const v = votes(), mine = gaunt.votes.has(s.uid); return { id: '_stop', label: mine ? 'I VOTED TO STOP' : 'VOTE TO STOP', sub: mine ? `tap to take it back · ${v.n} of ${v.of}` : `${v.n} of ${v.of} want out · it takes everyone`, color: RND }; };
+  const voting = () => !!gaunt && !!gaunt.random && (state === 'story' || (state === 'drinks' && !!card && card.phase === 'tally' && !card.crown));
+  function counted() { // a vote came in or was taken back, or a phone came or went: stop when everyone wants out, else show the new count
+    if (!voting()) return; const v = votes();
+    if (state === 'story') { if (v.of > 0 && v.n >= v.of) endRandom(); else storyScreens(); }
+    else tallyScreens(); // a drinks card is never cut short: it says the crown is next, and there is still time to take a vote back
+  }
+  function endRandom() { if (!gaunt) return; if (gaunt.played < 1) { gaunt = null; goMenu(); toast('<b>RANDOM</b> stopped'); } else gauntEnd(); }
   function standing() { // gauntlet wins and sips since it started, best first
     return seats.list.map(s => { if (!gaunt.base.has(s.uid)) gaunt.base.set(s.uid, { w: s.wins, s: s.sips }); const b = gaunt.base.get(s.uid); return { s, w: s.wins - b.w, sips: s.sips - b.s }; }).sort((a, b) => b.w - a.w || a.sips - b.sips);
   }
   function gauntEnd() { // the crown: most wins hands out 3, fewest wins drinks 2
-    const g = gaunt; if (!g) { goMenu(); return; } const st = standing(), played = Math.min(g.i, g.ids.length); gaunt = null;
+    const g = gaunt; if (!g) { goMenu(); return; } const st = standing(), played = g.random ? g.played : Math.min(g.i, g.ids.length); gaunt = null;
     const top = Math.max(...st.map(x => x.w)), low = Math.min(...st.map(x => x.w)), champs = st.filter(x => x.w === top && top > 0), last = st.length > 1 && low < top ? st.filter(x => x.w === low) : [];
     const results = st.map(x => ({ id: x.s.uid, give: champs.includes(x) ? 3 : 0, take: last.includes(x) ? 2 : 0, win: champs.includes(x), note: `${x.w} win${x.w === 1 ? '' : 's'}${drinksOn ? ` · ${x.sips} sips` : ''}` }));
-    goDrinks(results, champs.length ? `${champs.map(x => x.s.name).join(' & ')} won the gauntlet: ${top} of ${played}` : 'Nobody won a single game. Impressive.', true);
+    const games = `${played} game${played === 1 ? '' : 's'}`;
+    if (g.random) goDrinks(results, champs.length ? `${champs.map(x => x.s.name).join(' & ')} won the random run: ${top} of ${games}` : `${games}, and nobody won a single one. Impressive.`, 'random');
+    else goDrinks(results, champs.length ? `${champs.map(x => x.s.name).join(' & ')} won the gauntlet: ${top} of ${played}` : 'Nobody won a single game. Impressive.', true);
   }
   function gboard() {
     const el = $('ae-gboard'); if (!gaunt) { el.classList.add('hide'); return; }
     const nx = GAMES.find(g => g.id === gaunt.ids[gaunt.i + 1]);
-    el.innerHTML = `<h3>GAUNTLET <b>${Math.min(gaunt.i + 1, gaunt.ids.length)}</b> / ${gaunt.ids.length}</h3>` + standing().map((x, i) => `<div class="${i === 0 && x.w > 0 ? 'lead' : ''}" style="--pc:${seats.color(x.s)}"><i>${i + 1}</i><span>${esc(x.s.name)}</span><em>${x.w}</em></div>`).join('') + `<small>${nx ? `NEXT: ${esc(nx.title)}` : 'NEXT: THE CROWN'}</small>`;
+    el.innerHTML = (gaunt.random ? `<h3>RANDOM · GAME <b>${Math.max(1, gaunt.played)}</b></h3>` : `<h3>GAUNTLET <b>${Math.min(gaunt.i + 1, gaunt.ids.length)}</b> / ${gaunt.ids.length}</h3>`) + standing().map((x, i) => `<div class="${i === 0 && x.w > 0 ? 'lead' : ''}" style="--pc:${seats.color(x.s)}"><i>${i + 1}</i><span>${esc(x.s.name)}</span><em>${x.w}</em></div>`).join('') + `<small>${gaunt.random ? 'NEXT: A SURPRISE' : nx ? `NEXT: ${esc(nx.title)}` : 'NEXT: THE CROWN'}</small>`;
     el.classList.remove('hide');
   }
-  function advance() { if (gaunt) { gaunt.i++; gauntNext(); } else goMenu(); } // after the drinks card
+  function advance() { // after the drinks card
+    // Once for each card. The card stays up while the next game's file arrives, and its clock, already at nought, asked
+    // again on every frame: a gauntlet skipped a game for each frame of the wait, a random run drew one. NEXT tapped twice did the same.
+    if (card) { if (card.left) return; card.left = true; }
+    if (!gaunt) { goMenu(); return; }
+    if (gaunt.random && allOut()) { endRandom(); return; } // everyone voted on this card, or the last one who had not fell asleep during the game
+    gaunt.i++; gauntNext();
+  }
   function goStory(g) {
     def = g; set('story'); storyT = TEST ? 8 : 16; music(MUSIC('menu'), 0.25);
-    ui.style.setProperty('--kc', g.color); $('ae-kick').textContent = (gaunt ? `GAUNTLET · GAME ${gaunt.i + 1} OF ${gaunt.ids.length} · ` : '') + g.tags.join(' · ').toUpperCase(); $('ae-title').textContent = g.title; $('ae-tale').textContent = g.story;
+    ui.style.setProperty('--kc', g.color); $('ae-kick').textContent = (!gaunt ? '' : gaunt.random ? `RANDOM · GAME ${gaunt.played + 1} · ` : `GAUNTLET · GAME ${gaunt.i + 1} OF ${gaunt.ids.length} · `) + g.tags.join(' · ').toUpperCase(); $('ae-title').textContent = g.title; $('ae-tale').textContent = g.story;
     $('ae-how').innerHTML = g.how.map(h => `<li>${esc(h)}</li>`).join(''); $('ae-dr').textContent = (drinksOn ? 'DRINKS: ' : 'WINS: ') + (drinksOn ? g.drinks : g.wins || g.drinks);
     storyScreens(); sfx('ding', 0.6);
   }
   function storyScreens() {
-    const g = def; $('ae-go').innerHTML = picker ? `<b>${esc(picker.name)}</b>: press START on your phone` : '';
-    for (const s of seats.list) if (!s.late) seats.screen(s, { kind: s === picker ? 'pick' : 'text', title: g.title, body: g.phone, sub: s === picker ? '' : 'Starting in a moment…', options: gaunt ? [{ id: 'go', label: 'START' }, { id: '_skip', label: 'SKIP THIS ONE' }, { id: '_gend', label: 'END THE GAUNTLET', sub: 'crown whoever leads' }] : [{ id: 'go', label: 'START' }, { id: '_back', label: 'BACK' }], keep: true });
+    const g = def, rnd = !!gaunt && !!gaunt.random;
+    $('ae-go').innerHTML = rnd ? `It starts by itself · ${voteLine()}` : picker ? `<b>${esc(picker.name)}</b>: press START on your phone` : '';
+    for (const s of seats.list) {
+      if (s.late) continue; const mine = s === picker;
+      const options = rnd ? [...(mine ? [{ id: 'go', label: 'START' }, { id: '_skip', label: 'SKIP THIS ONE' }] : []), voteOpt(s), ...(mine && !gaunt.played ? [{ id: '_back', label: 'BACK', sub: 'to the menu' }] : [])] // in a random run every phone has the vote; before its first game the picker can still back out (a slip of the thumb)
+        : gaunt ? [{ id: 'go', label: 'START' }, { id: '_skip', label: 'SKIP THIS ONE' }, { id: '_gend', label: 'END THE GAUNTLET', sub: 'crown whoever leads' }] : [{ id: 'go', label: 'START' }, { id: '_back', label: 'BACK' }];
+      seats.screen(s, { kind: mine || rnd ? 'pick' : 'text', title: g.title, body: g.phone, sub: mine ? '' : 'Starting in a moment…', options, keep: true });
+    }
   }
   const ctxFor = (g, players) => ({
     THREE, renderer, canvas, hud, players, seats, test: TEST, quality, drinksOn,
@@ -263,14 +313,35 @@ export function createGame({ renderer, net, couch, quality }) {
   function startGame(g) {
     def = g; set('game'); hud.className = 'hud-' + g.id; hud.innerHTML = ''; canvas.style.filter = '';
     for (const s of seats.list) { s.late = false; s.ready = true; seats.status(s, { name: s.name, color: seats.color(s), msg: g.title }); if (s.tag) s.tag.style.opacity = 0; }
-    tagList = []; tagT = 0; game = g.create(ctxFor(g, seats.list.slice())); game.def = g; music(TEST ? null : MUSIC(g.music), g.musicVol ?? 0.4);
+    tagList = []; tagT = 0; fails = failsAll = 0;
+    try { game = g.create(ctxFor(g, seats.list.slice())); game.def = g; } catch (e) { game = null; failed(e, 'start'); return; }
+    music(TEST ? null : MUSIC(g.music), g.musicVol ?? 0.4);
     resize(W, H);
   }
   function closeGame() {
     const sc = game.scene; try { game.dispose(); } catch (e) { console.warn(e); }
     freeDrawn(sc); game = null; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1);
+    for (const s of seats.list) if (s.st && s.st.msg) seats.status(s, { name: s.name, color: seats.color(s), msg: '' }); // the top of each phone said what the game said last, all through the drinks card, the menu and the next story card
   }
-  function endGame() { const res = game.results || [], line = game.headline || ''; closeGame(); goDrinks(res, line); }
+  function endGame() {
+    let res, line; try { res = game.results || []; line = game.headline || ''; } catch (e) { failed(e, 'end'); return; }
+    closeGame(); if (gaunt) gaunt.played = (gaunt.played || 0) + 1; goDrinks(res, line);
+  }
+  // A game threw an error. One bad frame is survived (the next one may well be fine). Three in a row, twenty in one game,
+  // or an error while it starts or ends, and the game is stopped: no drinks card, the TV says which game it was, and the
+  // night goes on with the menu, or with the next game of a gauntlet or a random run. It used to freeze the TV on the
+  // broken game until somebody found Q on its keyboard, and a game that broke while it started could not be left at all.
+  function failed(e, where) {
+    const g = def, rec = { t: Date.now(), game: g ? g.id : '', where, msg: String((e && e.message) || e).slice(0, 200), at: String((e && e.stack) || '').split('\n').slice(1, 3).map(l => l.trim()).join(' | ').slice(0, 300) };
+    fails++; if (++failsAll === 1) console.error(`[ae] ${rec.game || 'a game'} threw (${where})`, e); if (threw.length < 50) threw.push(rec);
+    if (fails < 3 && failsAll < 20 && where !== 'start' && where !== 'end') return;
+    broke.push(rec); console.error(`[ae] ${rec.game} broke (${where}) and was stopped`, e);
+    try { localStorage.setItem(BROKE, JSON.stringify([...JSON.parse(localStorage.getItem(BROKE) || '[]'), rec].slice(-10))); } catch (x) { }
+    if (game) closeGame(); else { hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); }
+    sfx('buzz', 0.6);
+    if (gaunt) { gaunt.i++; set('menu'); gauntNext(); } else goMenu();
+    toast(`<b>${esc(g ? g.title : 'That game')}</b> broke, so it was stopped. Nobody drinks for that one.`);
+  }
   // Q twice on the TV: a game that will not end (or that nobody likes) stops here. No drinks card; a gauntlet moves on to its next game.
   function stopGame() {
     if (state !== 'game' || !game) return; closeGame(); sfx('back', 0.6);
@@ -293,7 +364,7 @@ export function createGame({ renderer, net, couch, quality }) {
     set('drinks'); want.x = 0; want.y = 0.19; want.z = 10.4; want.ty = 1.25; music(MUSIC('drinks'), 0.45); // y: low enough that the tallest heads keep their sips under the headline
     card = { rows: openCard(results, seats.list.map(s => s.uid)), phase: 'give', t: TEST ? 9 : 18, line, applied: false, crown };
     for (const r of results) { const row = card.rows.find(x => x.id === r.id); if (row && r.win) row.win = true; }
-    $('ae-dh').innerHTML = crown ? 'Gauntlet <em>champion</em>' : drinksOn ? 'Bottoms <em>up</em>' : 'The <em>damage</em>'; $('ae-dline').textContent = line; gboard();
+    $('ae-dh').innerHTML = crown === 'random' ? 'Random <em>champion</em>' : crown ? 'Gauntlet <em>champion</em>' : drinksOn ? 'Bottoms <em>up</em>' : 'The <em>damage</em>'; $('ae-dline').textContent = line; gboard();
     if (!drinksOn || seats.list.length < 2 || !givers()) tally(); else { giveScreens(); sfx('ding', 0.7); }
   }
   // who the card still waits for: somebody with sips left to hand out whose phone is there to do it. A phone that is asleep
@@ -308,7 +379,7 @@ export function createGame({ renderer, net, couch, quality }) {
     $('ae-dfoot').innerHTML = `Handing out sips… <b>${Math.ceil(card.t)}</b>`;
   }
   function tally() {
-    finish(card.rows); card.phase = 'tally'; card.t = 45;
+    finish(card.rows); card.phase = 'tally'; card.t = gaunt && gaunt.random ? (TEST ? 5 : 14) : 45; // a random run does not wait for NEXT: time to drink, to vote, and on
     if (!card.applied) { card.applied = true; for (const r of card.rows) { const s = seats.byUid(r.id); if (!s) continue; if (drinksOn) { s.sips += r.take + r.got; s.given += r.give; } if (r.win && !card.crown) s.wins++; } }
     picker = whoPicks(); gboard(); tallyScreens(true); sfx('ding');
   }
@@ -316,11 +387,12 @@ export function createGame({ renderer, net, couch, quality }) {
     for (const s of seats.list) {
       if (s.late) continue; const r = card.rows.find(r => r.id === s.uid) || { take: 0, got: 0, give: 0 }, n = r.take + r.got;
       const title = !drinksOn ? (r.win ? 'You won that one' : 'Not your game') : n > 0 ? `Drink ${n}` : 'Dry. Lucky you';
-      const nx = gaunt && GAMES.find(g => g.id === gaunt.ids[gaunt.i + 1]), next = !gaunt ? 'NEXT GAME' : nx ? `NEXT: ${nx.title}` : 'THE CROWN';
-      seats.screen(s, s === picker ? { kind: 'pick', title, body: r.note || '', options: [{ id: 'next', label: next }, ...(gaunt ? [{ id: '_gend', label: 'END THE GAUNTLET', sub: 'crown whoever leads' }] : [])], keep: true } : { kind: 'wait', title, body: r.note || '', sub: picker ? `${picker.name} picks the next game.` : '' });
+      const rnd = !!gaunt && !!gaunt.random, nx = gaunt && GAMES.find(g => g.id === gaunt.ids[gaunt.i + 1]), next = !gaunt ? 'NEXT GAME' : rnd ? 'NEXT GAME NOW' : nx ? `NEXT: ${nx.title}` : 'THE CROWN';
+      if (rnd) seats.screen(s, { kind: 'pick', title, body: r.note || '', options: [...(s === picker ? [{ id: 'next', label: next }] : []), voteOpt(s)], sub: 'The next game comes by itself.', keep: true }); // in a random run every phone has the vote
+      else seats.screen(s, s === picker ? { kind: 'pick', title, body: r.note || '', options: [{ id: 'next', label: next }, ...(gaunt ? [{ id: '_gend', label: 'END THE GAUNTLET', sub: 'crown whoever leads' }] : [])], keep: true } : { kind: 'wait', title, body: r.note || '', sub: picker ? `${picker.name} picks the next game.` : '' });
       if (buzz && n > 0 && drinksOn) seats.vibrate(s, 200);
     }
-    $('ae-dfoot').innerHTML = picker ? `<b>${esc(picker.name)}</b>: ${picker.kb ? 'press 1 (NEXT)' : 'press NEXT on your phone'}` : '';
+    $('ae-dfoot').innerHTML = gaunt && gaunt.random ? (allOut() ? `${voteLine().replace(/ <small>.*/, '')} · the crown in <b>${Math.max(0, Math.ceil(card.t))}</b>` : `Next game in <b>${Math.max(0, Math.ceil(card.t))}</b> · ${voteLine()}`) : picker ? `<b>${esc(picker.name)}</b>: ${picker.kb ? 'press 1 (NEXT)' : 'press NEXT on your phone'}` : '';
   }
 
   // ----- what the phones say -----
@@ -341,6 +413,7 @@ export function createGame({ renderer, net, couch, quality }) {
   function toast(html) { toastEl.innerHTML = html; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 4500); }
   seats.on('back', (s, wasOn) => { // wasOn: the same phone came in on a new page before the old one was missed
     if (state === 'boot') return; if (state !== 'lobby' && !wasOn) toast(`<b>${esc(s.name)}</b> is back`); if (state === 'lobby') { lobbyScreen(s, true); who(); } else if (s.late) lateScreen(s); else if (state === 'menu') menuScreens();
+    else if (voting()) counted(); // one more to ask
   });
   // the picker's phone slept or died: hand the pick to someone still here, so the night never stalls
   seats.on('gone', s => {
@@ -350,6 +423,7 @@ export function createGame({ renderer, net, couch, quality }) {
       picker = whoPicks();
       if (state === 'menu') menuScreens(); else if (state === 'story') storyScreens(); else tallyScreens();
     } else if (state === 'drinks' && card && card.phase === 'give' && !givers()) tally(); // the card was waiting for this phone alone
+    if (voting()) counted(); // a random run does not wait for the vote of a phone that is asleep
   });
   seats.on('removed', s => { if (pg) pg.leave(s); unseat(s); if (state === 'lobby') { for (const o of seats.list) if (o.ready) lobbyScreen(o); who(); } });
   seats.on('form', (s, v, done) => {
@@ -360,9 +434,11 @@ export function createGame({ renderer, net, couch, quality }) {
   });
   seats.on('pick', (s, id) => {
     if (s.late && state !== 'lobby') { if (id === '_edit') { s.ready = false; lateScreen(s); } return; }
+    if (id === '_stop') { if (voting() && s.on && !s.bot) { if (!gaunt.votes.delete(s.uid)) gaunt.votes.add(s.uid); sfx('click', 0.6); counted(); } return; }
     if (state === 'lobby') { if (id === '_edit') { s.ready = false; lobbyScreen(s, true); who(); } else if (id === 'start' && s === seats.captain && s.ready) goMenu(); }
     else if (state === 'menu' && s === picker) {
       if (id === '_drinks') { drinksOn = !drinksOn; menuScreens(); } else if (id === '_lobby') goLobby();
+      else if (id === '_random') startRandom();
       else if (id === '_gall') startGauntlet(shuffle(GAMES.map(g => g.id)));
       else if (id === '_gbuild') { build = []; sfx('click', 0.6); menuScreens(); }
       else if (id === '_gback') { build = null; menuScreens(); }
@@ -370,9 +446,9 @@ export function createGame({ renderer, net, couch, quality }) {
       else if (id === '_ggo' && build && build.length >= 2) startGauntlet(build);
       else if (id.startsWith('gb:') && build) { const g = id.slice(3), k = build.indexOf(g); if (k >= 0) build.splice(k, 1); else if (GAMES.some(x => x.id === g)) build.push(g); sfx('click', 0.5); menuScreens(); }
       else if (id.startsWith('_') || id.startsWith('gb:')) { }
-      else { const g = GAMES.find(g => g.id === id); if (g) { const c = cardEls.find(c => c.dataset.g === id); if (c) c.classList.add('hot'); sfx('click', 0.7); loadGame(g).then(d => { if (state === 'menu') goStory(d); }).catch(e => console.warn('game', id, e)); } }
-    } else if (state === 'story' && s === picker) { if (id === 'go') startGame(def); else if (id === '_back') goMenu(); else if (id === '_skip' && gaunt) { gaunt.i++; gauntNext(); } else if (id === '_gend' && gaunt) gauntEnd(); }
-    else if (state === 'game' && game && game.onPick) game.onPick(s, id);
+      else { const g = GAMES.find(g => g.id === id); if (g) { const c = cardEls.find(c => c.dataset.g === id); if (c) c.classList.add('hot'); sfx('click', 0.7); loadGame(g).then(d => { if (state === 'menu') goStory(d); }).catch(e => { console.warn('game', id, e); if (c) c.classList.remove('hot'); if (state === 'menu') toast(`<b>${esc(g.title)}</b> would not load. Is this screen still online? Pick it again, or another.`); }); } }
+    } else if (state === 'story' && s === picker) { if (id === 'go') startGame(def); else if (id === '_back' && !(gaunt && gaunt.random && gaunt.played)) goMenu(); else if (id === '_skip' && gaunt) { gaunt.i++; gauntNext(); } else if (id === '_gend' && gaunt) gauntEnd(); }
+    else if (state === 'game' && game && game.onPick) { try { game.onPick(s, id); } catch (e) { failed(e, 'pick'); } }
     else if (state === 'drinks' && card) {
       if (card.phase === 'give' && id.startsWith('to:')) { if (give(card.rows, s.uid, id.slice(3))) { sfx('click', 0.8); giveScreens(); if (!givers()) tally(); } }
       else if (card.phase === 'tally' && id === 'next' && s === picker) advance();
@@ -390,6 +466,7 @@ export function createGame({ renderer, net, couch, quality }) {
     else if (e.code === 'KeyG') { const order = ['auto', 'low', 'med', 'high'], pick = order[(order.indexOf(quality.pick) + 1) % order.length]; quality.set(pick); gfx(); toast(`Graphics: <b>${GFX[pick]}</b>`); }
     else if (e.code === 'KeyL') passLink(false);
     else if (state === 'game' && e.code === 'KeyQ') { const now = performance.now(); if (now - quitAt < 3000) { quitAt = 0; stopGame(); } else { quitAt = now; toast('Press <b>Q</b> again to stop this game'); } }
+    else if (gaunt && gaunt.random && (state === 'story' || state === 'drinks') && e.code === 'KeyQ') { const now = performance.now(); if (now - quitAt < 3000) { quitAt = 0; gaunt = null; goMenu(); toast('<b>RANDOM</b> stopped'); } else { quitAt = now; toast('Press <b>Q</b> again to stop RANDOM'); } }
   });
   // The join link, for friends who cannot scan the code off this screen: they watch it over a screen share, or the code
   // is too small in their window. L copies it for the chat of the call; a tap on the card opens the share sheet on a
@@ -436,9 +513,9 @@ export function createGame({ renderer, net, couch, quality }) {
     t += dt; seats.update(dt); saveNight(performance.now());
     if (state === 'game' && game) {
       if (dark) return;
-      game.update(dt);
-      if (draw) { declutter(dt); renderer.render(game.scene, game.camera); }
-      if (game.done) endGame();
+      let done = false;
+      try { game.update(dt); if (draw) { declutter(dt); renderer.render(game.scene, game.camera); } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
+      if (done) endGame();
       return;
     }
     if (state === 'lobby') {
@@ -447,16 +524,17 @@ export function createGame({ renderer, net, couch, quality }) {
       if (auto.need && !auto.done && seats.list.filter(s => s.ready).length >= auto.need) { auto.done = true; const g = GAMES.find(g => g.id === auto.game); for (const s of seats.list) s.ready = true; picker = seats.captain; if (g) loadGame(g).then(d => { if (state === 'lobby') startGame(d); }); else goMenu(); return; }
     } else if (state === 'menu') spotlight(dt);
     else if (state === 'story') {
-      storyT -= dt; $('ae-bar').style.transform = `scaleX(${Math.max(0, storyT / 16)})`; if (storyT <= 0) { startGame(def); return; }
+      if (!stay) storyT -= dt; $('ae-bar').style.transform = `scaleX(${Math.max(0, storyT / 16)})`; if (storyT <= 0) { startGame(def); return; }
     } else if (state === 'drinks' && card) {
-      card.t -= dt;
-      if (card.phase === 'give') { const el = $('ae-dfoot').querySelector('b'); if (el) el.textContent = Math.max(0, Math.ceil(card.t)); if (card.t <= 0) tally(); }
+      if (!stay) card.t -= dt;
+      if (card.phase === 'give' || (gaunt && gaunt.random)) { const el = $('ae-dfoot').querySelector('b'); if (el) el.textContent = Math.max(0, Math.ceil(card.t)); }
+      if (card.phase === 'give') { if (card.t <= 0) tally(); }
       else if (card.t <= 0) advance();
     }
     if (draw) stageFrame(dt);
   }
-  function resize(w, h) { W = w; H = h; cam.aspect = w / h; cam.updateProjectionMatrix(); if (game) { if (game.camera.isPerspectiveCamera) { game.camera.aspect = w / h; game.camera.updateProjectionMatrix(); } game.resize && game.resize(w, h); } }
-  function onQuality(level, L) { key.castShadow = L.sh; key.shadow.mapSize.set(L.map, L.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } if (game && game.onQuality) game.onQuality(level, L); }
+  function resize(w, h) { W = w; H = h; cam.aspect = w / h; cam.updateProjectionMatrix(); if (game) try { if (game.camera.isPerspectiveCamera) { game.camera.aspect = w / h; game.camera.updateProjectionMatrix(); } game.resize && game.resize(w, h); } catch (e) { failed(e, 'resize'); } }
+  function onQuality(level, L) { key.castShadow = L.sh; key.shadow.mapSize.set(L.map, L.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } if (game && game.onQuality) try { game.onQuality(level, L); } catch (e) { failed(e, 'quality'); } }
   function start() {
     roomNews(); goLobby();
     for (let i = 0; i < +(QS.get('bots') || 0); i++) seats.addBot();
@@ -468,6 +546,7 @@ export function createGame({ renderer, net, couch, quality }) {
   const G = {
     start, frame, resize, onQuality, setDark, get dark() { return dark; }, get darks() { return darks; }, passLink, running: true, seats, GAMES,
     get state() { return state; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; }, get gaunt() { return gaunt; }, get build() { return build; }, gauntlet: ids => startGauntlet(ids || shuffle(GAMES.map(g => g.id))),
+    random: ids => startRandom(ids), get votes() { return votes(); }, get broke() { return broke; }, get threw() { return threw; }, set stay(v) { stay = !!v; }, load: id => loadGame(GAMES.find(g => g.id === id)), // (threw: every error a game threw, broke: the games that were stopped for it; load, stay: for the tests)
     go(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; startGame(d); }); }, menu: goMenu, lobby: goLobby,
     story(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; goStory(d); }); }, // (for the tests: a game's story card)
   };

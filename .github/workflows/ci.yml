@@ -1,5 +1,8 @@
 # Tests every push and pull request; publishes to GitHub Pages only when a push to main passes.
-# The test is npm test: a headless room of 7 players (keyboard, controller, phone) on a local broker.
+# The test is npm test, cut into seven parts that run side by side, each on its own machine: the logic tests with the
+# connection going wrong (tests/net.mjs), and six sixths of the night (tests/ae.mjs with AE_SHARD=k/6: a headless TV
+# and 7 phones on a local broker). One long night took 35 to 60 minutes here; a sixth takes a fraction of that, and a
+# part that fails is tried once more by itself instead of the whole night being played again.
 # One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
 name: Test and deploy
 on:
@@ -10,8 +13,12 @@ permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   test:
+    name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { part: [connection, 1, 2, 3, 4, 5, 6] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,12 +27,18 @@ jobs:
       # Playwright is not a dependency (local machines use their own); CI installs a pinned copy.
       - run: npm install --no-save playwright@1.63.0
       - run: npx playwright install --with-deps chromium
-      - name: npm test (one retry, since 7 software-drawn players on a 4-core runner is tight)
-        run: npm test || npm test
+      - run: npm run build
+      - name: the logic tests, then the connection going wrong (one retry)
+        if: matrix.part == 'connection'
+        run: node --test tests/logic.test.mjs && (node tests/net.mjs || node tests/net.mjs)
         env: { TEST_SLOW: 3 }
+      - name: a sixth of the night (one retry, since 7 software-drawn players on a 4-core runner is tight)
+        if: matrix.part != 'connection'
+        run: node tests/ae.mjs || node tests/ae.mjs
+        env: { TEST_SLOW: 3, AE_SHARD: "${{ matrix.part }}/6" }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: test-screenshots, path: tests/out, if-no-files-found: ignore, retention-days: 7 }
+        with: { name: "test-screenshots-${{ matrix.part }}", path: tests/out, if-no-files-found: ignore, retention-days: 7 }
   build:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
