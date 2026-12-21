@@ -450,7 +450,8 @@ export default {
       if (id === 'bang' || id === 'click') bet(c, id);
     };
     G.onQuality = (lv, Lq) => { spot.castShadow = Lq.sh; spot.shadow.mapSize.set(Lq.map, Lq.map); if (spot.shadow.map) { spot.shadow.map.dispose(); spot.shadow.map = null; } };
-    G.dispose = () => { ctx.canvas.style.filter = ''; for (const c of Cs) c.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); conf.dispose(); spot.shadow.map && spot.shadow.map.dispose(); };
+    G.dispose = () => { ctx.canvas.style.filter = ''; for (const c of Cs) c.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); lamp.shade.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); // (the shade's own piece is not baked: it stayed on the graphics card every game)
+      for (const o of own) o.dispose && o.dispose(); conf.dispose(); spot.shadow.map && spot.shadow.map.dispose(); };
     // test hooks: load the next chamber, play a turn, empty the table
     G.rig = fire => { rig = !!fire; };
     G.choose = (kind, tgtI) => { if (phase === 'pass') { phase = 'choose'; pt = CHOOSE; gun.mode = 'hand'; } choose(kind, tgtI != null ? Cs[tgtI] : undefined); };

@@ -893,8 +893,10 @@ try {
     ok('Aimed, and it clicked: the gun turns round and the shooter pulls again', await waitFor(tv, b => AE.game.turn && AE.game.turn.s.i === b && AE.game.turn.forced, RB2, 15000));
     await tv.waitForTimeout(400); await tv.screenshot({ path: 'tests/out/tv-russian.png' });
     ok('RUSSIAN draws in under 150 draw calls', (await draws()) < 150, await draws());
+    await tv$(() => { const r = window.__ruGeo = []; const seen = new Set(); AE.game.scene.traverse(o => { const g = o.isMesh && o.geometry; if (!g || seen.has(g)) return; seen.add(g); const x = { name: g.type + '<' + (o.parent ? o.parent.type : '') + (o.userData.baked ? '*' : ''), freed: false }; r.push(x); g.addEventListener('dispose', () => { x.freed = true; }); }); });
     await tv$(i => AE.game.knockAllBut(i), RS);
     ok('Last one sitting: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
+    ok('...and everything the room was built from is freed with the game (the lamp shade stayed on the graphics card)', await tv$(() => window.__ruGeo.length > 20 && window.__ruGeo.every(x => x.freed)), await tv$(() => JSON.stringify({ n: window.__ruGeo.length, left: window.__ruGeo.filter(x => !x.freed).map(x => x.name).slice(0, 8) })));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
       ok('The last one sitting hands out 3; first out drinks 3 plus a sip for the spin; the rest drink 2', r[RS][2] && r[RS][1] >= 3 && r[RS][0] === 0 && r[RB][0] === 4 && r.filter(x => x[2]).length === 1 && r.every((x, i) => i === RS || i === RB || x[0] === 2), JSON.stringify(r)); } }
   }
