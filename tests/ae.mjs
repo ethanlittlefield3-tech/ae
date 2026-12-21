@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 6, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -2626,6 +2626,14 @@ try {
   await waitFor(tv, () => AE.state === 'game' && !!AE.game && AE.game.def.id === 'bear', null, 30000); await tv$(() => { AE.game.update = () => { throw new Error('test: broke in a gauntlet'); }; });
   ok('In a gauntlet a game that breaks is left out: the next game\'s story card comes up', await waitFor(tv, () => AE.state === 'story' && /GAME 2 OF 2/.test(document.getElementById('ae-kick').textContent) && document.getElementById('ae-title').textContent === 'THE FLOOR IS QUESO', null, 10000), await tv$(() => AE.state + ' · ' + document.getElementById('ae-kick').textContent));
   await tv$(() => AE.menu()); await waitFor(tv, () => AE.state === 'menu' && !AE.gaunt);
+  // a game that never ends: once it has run far past its time it is stopped the same way (AE.cap: a time in seconds, for the test)
+  await toMenu(); await tv$(() => AE.go('bear')); await waitFor(tv, () => AE.state === 'game' && !!AE.game && AE.game.def.id === 'bear', null, 30000);
+  ok('A game is given four times its minutes before the TV calls it stuck, and never less than fifteen (BEAR CAMP: fifteen)', await tv$(() => AE.limit === 15 * 60), await tv$(() => AE.limit));
+  await tv$(() => { AE.cap = 4; AE.game.update = () => { }; }); // it never ends, and its time is four seconds
+  ok('A game that runs far past its time is stopped, and the menu is back', await waitFor(tv, () => AE.state === 'menu' && !AE.game, null, 15000), await tv$(() => AE.state + (AE.game ? ', the game still there' : '')));
+  ok('The TV says which game ran too long, and nobody drinks for it', await waitFor(tv, () => /BEAR CAMP/.test(document.getElementById('ae-toast').textContent) && /too long/i.test(document.getElementById('ae-toast').textContent), null, 3000) && await tv$(() => !AE.card), await tv$(() => document.getElementById('ae-toast').textContent));
+  ok('...and keeps a note of it, as it does for a game that broke', await tv$(() => { const b = (AE.broke || []).slice(-1)[0]; return !!b && b.game === 'bear' && b.where === 'time'; }), await tv$(() => JSON.stringify((AE.broke || []).slice(-1))));
+  await tv$(() => { AE.cap = 0; });
   }
 
   // ----- RANDOM: game after game, picked for the crew, with no menu in between. It only stops when every phone that

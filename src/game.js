@@ -10,7 +10,7 @@ import { lib, libUrl } from './kit/assets.js';
 import { makeChar, COLORS, HEADS, ARMS, LEGS, FACE_HEAD, nameTag } from './ae/chars.js';
 import { createSeats } from './ae/seats.js';
 import { CATALOG } from './ae/catalog.js';
-import { KINDS, KIND, LENGTHS, LENGTH_NAME, QUICK, lenOpt, minsOf, isQuick, byKind, hasLength } from './ae/kinds.js';
+import { KINDS, KIND, LENGTHS, LENGTH_NAME, QUICK, lenOpt, minsOf, isQuick, byKind, hasLength, capOf } from './ae/kinds.js';
 import { openCard, give, finish, nextPicker } from './ae/drinks.js';
 
 export const GAMES = CATALOG; // menu entries; each game's code loads when it is picked
@@ -43,7 +43,7 @@ export function createGame({ renderer, net, couch, quality }) {
   const pool = () => shown().map(g => g.id); // what RANDOM and GAUNTLET: ALL draw from
   const canHide = () => GAMES.length - hidden.size > 3; // three games always stay
   const minsTxt = id => String(minsOf(id, length));
-  let fails = 0, failsAll = 0, stay = false; const threw = [], broke = [], BROKE = 'ae-broke', RND = '#3FC6FF'; // (stay: the story card and the drinks card do not count down, for the tests)
+  let fails = 0, failsAll = 0, ran = 0, limit = 0, stay = false; const threw = [], broke = [], BROKE = 'ae-broke', RND = '#3FC6FF'; // (stay: the story card and the drinks card do not count down, for the tests)
   // READY on the story card, DONE on the drinks card: every phone has a button for it, and once everyone but the picker
   // has pressed it the night moves on, instead of waiting for the picker's START or NEXT or for the clock (rdy: their
   // uids; rdyAll: everyone is, the card is on its way out). played: how often each game was finished tonight; a game
@@ -397,7 +397,7 @@ export function createGame({ renderer, net, couch, quality }) {
   function startGame(g) {
     def = g; set('game'); hud.className = 'hud-' + g.id; hud.innerHTML = ''; canvas.style.filter = '';
     for (const s of seats.list) { s.late = false; s.ready = true; seats.status(s, { name: s.name, color: seats.color(s), msg: g.title }); if (s.tag) s.tag.style.opacity = 0; }
-    tagList = []; tagT = 0; fails = failsAll = 0;
+    tagList = []; tagT = 0; fails = failsAll = 0; ran = 0; limit = 60 * capOf(g.id, length); // (ran: the seconds this game has been handed, limit: when it has run far past its time)
     try { game = g.create(ctxFor(g, seats.list.slice())); game.def = g; } catch (e) { game = null; failed(e, 'start'); return; }
     music(TEST ? null : MUSIC(g.music), g.musicVol ?? 0.4);
     resize(W, H); warm();
@@ -469,12 +469,24 @@ export function createGame({ renderer, net, couch, quality }) {
     const g = def, rec = { t: Date.now(), game: g ? g.id : '', where, msg: String((e && e.message) || e).slice(0, 200), at: String((e && e.stack) || '').split('\n').slice(1, 3).map(l => l.trim()).join(' | ').slice(0, 300) };
     fails++; if (++failsAll === 1) console.error(`[ae] ${rec.game || 'a game'} threw (${where})`, e); if (threw.length < 50) threw.push(rec);
     if (fails < 3 && failsAll < 20 && where !== 'start' && where !== 'end') return;
-    broke.push(rec); console.error(`[ae] ${rec.game} broke (${where}) and was stopped`, e);
+    console.error(`[ae] ${rec.game} broke (${where}) and was stopped`, e);
+    halt(rec, `<b>${esc(g ? g.title : 'That game')}</b> broke, so it was stopped. Nobody drinks for that one.`);
+  }
+  // A game still going far past its time (capOf in kinds.js: four times its minutes, fifteen at least) is stopped the same
+  // way: one that never ends would hold the night on the TV until somebody found Q (the soak test once caught GETAWAY VAN
+  // still going after 25 minutes). Only the time the game was handed counts, so the picture being away adds nothing.
+  function overtime() {
+    const g = def, rec = { t: Date.now(), game: g ? g.id : '', where: 'time', msg: `still going after ${(ran / 60).toFixed(1)} minutes`, at: '' };
+    console.error(`[ae] ${rec.game} ran far past its time and was stopped`);
+    halt(rec, `<b>${esc(g ? g.title : 'That game')}</b> ran far too long, so it was stopped. Nobody drinks for that one.`);
+  }
+  function halt(rec, line) { // (a game stopped for good: noted, put away, and the night goes on)
+    broke.push(rec);
     try { localStorage.setItem(BROKE, JSON.stringify([...JSON.parse(localStorage.getItem(BROKE) || '[]'), rec].slice(-10))); } catch (x) { }
     if (game) closeGame(); else { hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); }
     sfx('buzz', 0.6);
     if (gaunt) { gaunt.i++; set('menu'); gauntNext(); } else goMenu();
-    toast(`<b>${esc(g ? g.title : 'That game')}</b> broke, so it was stopped. Nobody drinks for that one.`);
+    toast(line);
   }
   // Q twice on the TV: a game that will not end (or that nobody likes) stops here. No drinks card; a gauntlet moves on to its next game.
   function stopGame() {
@@ -669,6 +681,7 @@ export function createGame({ renderer, net, couch, quality }) {
       let done = false;
       try { game.update(dt); if (draw) { declutter(dt); renderer.render(game.scene, game.camera); } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
       if (done) endGame();
+      else if ((ran += dt) > (G.cap > 0 ? G.cap : limit)) overtime();
       return;
     }
     if (state === 'lobby') {
@@ -702,7 +715,7 @@ export function createGame({ renderer, net, couch, quality }) {
     parts: { heads: HEADS.length, arms: ARMS.length, legs: LEGS.length, face: FACE_HEAD }, // (for the tests)
     kinds: KINDS, kindOf: KIND, get shown() { return shown().map(g => g.id); }, get pool() { return pool(); }, get quick() { return quick; }, get length() { return length; }, get hidden() { return [...hidden]; },
     mins: id => minsOf(id, length), optOf: (id, k, d) => ctxFor(GAMES.find(g => g.id === id), seats.list.slice()).opt(k, d), hideTap: id => hideTap(id), // (the menu's settings, for the tests)
-    random: ids => startRandom(ids), get votes() { return votes(); }, get broke() { return broke; }, get threw() { return threw; }, set stay(v) { stay = !!v; }, load: id => loadGame(GAMES.find(g => g.id === id)), played: id => played.get(id) || 0, // (threw: every error a game threw, broke: the games that were stopped for it; load, stay, played: for the tests)
+    random: ids => startRandom(ids), get votes() { return votes(); }, get broke() { return broke; }, get threw() { return threw; }, set stay(v) { stay = !!v; }, cap: 0, get limit() { return game ? (G.cap > 0 ? G.cap : limit) : 0; }, load: id => loadGame(GAMES.find(g => g.id === id)), played: id => played.get(id) || 0, // (cap: a game's time in seconds and limit the running game's, for the tests; threw: every error a game threw, broke: the games that were stopped for it; load, stay, played: for the tests)
     go(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; startGame(d); }); }, menu: goMenu, lobby: goLobby,
     story(id) { const g = GAMES.find(g => g.id === id); if (g) loadGame(g).then(d => { for (const s of seats.list) s.ready = true; picker = picker || seats.captain; goStory(d); }); }, // (for the tests: a game's story card)
   };

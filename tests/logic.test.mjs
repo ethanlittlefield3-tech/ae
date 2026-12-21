@@ -899,7 +899,7 @@ test('bodies: every new arm and leg builds on both sides, and a whole body with 
 
 // ----- the menu's kinds, minutes and SHORT / LONG (src/ae/kinds.js) -----
 import { readFileSync as kdRead } from 'node:fs';
-import { KINDS, KIND, MINS, LEN, LENGTHS, lenOpt, minsOf, isQuick, byKind, hasLength } from '../src/ae/kinds.js';
+import { KINDS, KIND, MINS, LEN, LENGTHS, lenOpt, minsOf, isQuick, byKind, hasLength, capOf } from '../src/ae/kinds.js';
 test('menu: every game has a kind and its minutes, and nothing that is not a game is listed', () => {
   const ids = CATALOG.map(g => g.id), kinds = KINDS.map(k => k.id);
   for (const id of ids) { assert.ok(kinds.includes(KIND[id]), id + ' has no kind'); assert.ok(MINS[id] > 0 && MINS[id] <= 10, id + ' minutes ' + MINS[id]); }
@@ -931,6 +931,11 @@ test('menu: minutes follow the length (a game with no SHORT keeps its own), and 
   assert.equal(minsOf('russian', 'short'), MINS.russian); assert.equal(hasLength('russian', 'short'), false); assert.equal(hasLength('russian', 'normal'), true);
   assert.equal(isQuick('mower'), true); assert.equal(isQuick('moonheist'), false); assert.equal(isQuick('moonheist', 'short'), false);
   for (const id of CATALOG.map(g => g.id)) assert.ok(minsOf(id, 'short') <= minsOf(id) && minsOf(id, 'long') >= minsOf(id), id);
+});
+test('menu: a game has run far past its time at four times its minutes, and never sooner than fifteen (the TV stops it then)', () => {
+  assert.equal(capOf('mower'), 15); assert.equal(capOf('van'), 15); // 1.5 and 3.5 minutes: the fifteen at least
+  assert.equal(capOf('moonheist'), 28); assert.equal(capOf('moonheist', 'long'), 4 * minsOf('moonheist', 'long'));
+  for (const id of CATALOG.map(g => g.id)) assert.ok(capOf(id) >= 15 && capOf(id, 'short') <= capOf(id) && capOf(id, 'long') >= capOf(id), id);
 });
 test('menu: games go in kind order, and in catalog order inside a kind', () => {
   const s = byKind(CATALOG), at = id => KINDS.findIndex(k => k.id === KIND[id]);

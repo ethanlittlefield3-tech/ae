@@ -100,6 +100,9 @@ export function lenOpt(id, length, k, n) {
 export const hasLength = (id, length) => length === 'normal' || !!(LEN[id] && LEN[id][length]);
 export const minsOf = (id, length = 'normal') => { const m = MINS[id] || 3; return hasLength(id, length) ? Math.max(1, Math.round(m * K[length] * 2) / 2) : m; };
 export const isQuick = (id, length = 'normal') => minsOf(id, length) <= QUICK;
+// a game still going at four times its minutes, and never sooner than fifteen, has run far past its time: the TV stops it
+// (src/game.js). The longest a game took in the soak test, with a player who never pressed anything, was under three times.
+export const capOf = (id, length = 'normal') => Math.max(15, 4 * minsOf(id, length));
 
 // the games in menu order: by kind, then in catalog order within a kind
 export function byKind(games) {

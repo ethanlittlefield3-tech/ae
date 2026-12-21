@@ -45,6 +45,7 @@ console.log(`soak: ${WANT} games (${GAMES} in the pack), ${BOTS} bots and an idl
 // the picture once a second of game time; the rest of the frames update everything but draw nothing
 await get(() => { const R = KIT.renderer, real = R.render.bind(R); let last = -1e9; R.render = (sc, cam) => { const t = performance.now(); if (t - last >= 1000) { last = t; real(sc, cam); } else { if (sc && sc.updateMatrixWorld) sc.updateMatrixWorld(); if (cam && cam.parent === null) cam.updateMatrixWorld(); } }; });
 await get(() => { AE.menu(); }); await run(2000);
+await get(s => { AE.cap = s; }, CAP / 1000 + 600); // (the TV would stop a game that runs far past its time: here the soak's own limit comes first, with what the game was doing)
 await get(() => AE.random());
 
 const rows = []; let curN = 0, measured = 0;
