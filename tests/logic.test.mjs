@@ -638,3 +638,215 @@ test('picture: a clock slowed to one tick a second still gets there, and a frame
   const { S } = watch(ticks(40)); assert.equal(S.dark, true); S.reset(); assert.equal(S.dark, false, 'the page was shown again');
   const again = watch([...ticks(40), [100, 1]]); assert.equal(again.S.dark, false, 'a frame came');
 });
+
+// ----- LAST PARACHUTE: the altimeter, who can rip the chute off whom, and the drinks -----
+import * as LP from '../src/ae/games/parachute-logic.js';
+test('LAST PARACHUTE: the altimeter runs from 12,000 feet to the pull at 1,000 in the jump\'s time, and never below', () => {
+  assert.equal(LP.altAt(0, 45), 12000); assert.equal(LP.altAt(45, 45), 1000); assert.equal(LP.altAt(90, 45), 1000); assert.equal(LP.altAt(22.5, 45), 6500);
+  assert.equal(LP.feet(12000), '12,000 FT'); assert.equal(LP.feet(6549), '6,500 FT'); assert.equal(LP.feet(-3), '0 FT');
+});
+test('LAST PARACHUTE: a grab takes the chute only up close, once the wearer\'s grace is over, and not while stunned', () => {
+  assert.ok(LP.canSteal(1.2, 1.7, 0, 0)); assert.ok(!LP.canSteal(2.0, 1.7, 0, 0), 'too far');
+  assert.ok(!LP.canSteal(1.0, 1.7, 0.4, 0), 'the new wearer\'s grace'); assert.ok(!LP.canSteal(1.0, 1.7, 0, 0.2), 'stunned');
+});
+test('LAST PARACHUTE drinks: the lander drinks nothing that jump, everyone else 1; nobody pulled, everyone drinks', () => {
+  assert.deepEqual(LP.jumpSips(4, 2), [1, 1, 0, 1]); assert.deepEqual(LP.jumpSips(3, -1), [1, 1, 1]);
+  const rows = LP.tally([{ id: 'a', landed: 2, missed: 1, held: 30, steals: 3 }, { id: 'b', landed: 1, missed: 2, held: 50 }, { id: 'c', landed: 0, missed: 3, held: 0, birds: 1 }]);
+  assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[1, 4, true], [2, 2, false], [3, 0, false]]);
+  assert.equal(rows[0].note, 'landed 2× · ripped it off 3×'); assert.equal(rows[2].note, 'hit 1 bird');
+  assert.deepEqual(LP.tally([{ id: 'a', landed: 1, missed: 2, held: 9 }, { id: 'b', landed: 1, missed: 2, held: 20 }]).map(r => r.win), [false, true], 'a tie goes to the longer wear');
+  assert.ok(LP.tally([{ id: 'a', landed: 0, missed: 3, held: 0 }, { id: 'b', landed: 0, missed: 3, held: 0 }]).every(r => !r.win && r.give === 0), 'nobody landed, nobody wins');
+});
+
+// ----- SHAPE UP: walls, poses, rounds and drinks -----
+import { POSES as SU_POSES, POSE_T as SU_T, MAXW as SU_MAXW, speedOf as suSpeed, gapOf as suGap, planRound as suPlan, fits as suFits, roundOver as suOver, botRoll as suRoll, botPose as suBot, tally as suTally, holeOf as suHole } from '../src/ae/games/shapeup-logic.js';
+test('SHAPE UP: four poses; the walls speed up; the first two walls of round 1 are one pose for everyone, later lanes differ and pairs come', () => {
+  assert.equal(SU_POSES.length, 4);
+  for (let k = 1; k < SU_MAXW; k++) assert.ok(suSpeed(1, k) > suSpeed(1, k - 1) || suSpeed(1, k) === 10.5);
+  assert.ok(suSpeed(2, 0) > suSpeed(1, 0), 'round 2 starts faster');
+  for (let v = 2; v < 12; v++) assert.ok(suGap(v) / v >= 0.7 || suGap(v) >= 2.4, 'at least 0.7 s between the two walls of a pair');
+  let mixed = 0, pairs = 0;
+  for (let s = 1; s <= 80; s++) {
+    const p = suPlan(1, 7, s), q = suPlan(1, 7, s); assert.deepEqual(p, q, 'the same seed plans the same walls');
+    for (const k of [0, 1]) { assert.equal(new Set(p[k].a).size, 1, 'walls 1 and 2 are one pose for all'); assert.equal(p[k].b, null); }
+    for (let k = 5; k < SU_MAXW; k++) assert.ok(p[k].b, 'from wall 6 every wall is a pair');
+    for (const w of p) { if (new Set(w.a).size > 1) mixed++; if (w.b) { pairs++; w.a.forEach((x, i) => assert.notEqual(x, w.b[i], 'the second wall of a pair always needs a new pose')); } }
+  }
+  assert.ok(mixed > 400 && pairs > 400, `${mixed} mixed walls, ${pairs} pairs`);
+});
+test('SHAPE UP: only the right pose, held long enough, goes through; no pose never does', () => {
+  assert.ok(suFits(1, 1, 0.5)); assert.ok(!suFits(2, 1, 0.5)); assert.ok(!suFits(-1, 0, 9)); assert.ok(!suFits(1, 1, SU_T / 2), 'struck at the last moment: still moving');
+});
+test('SHAPE UP: the round ends when one is left dry; if the last ones go in together they share it; a solo player plays until they fall', () => {
+  assert.deepEqual(suOver({ dry: ['a'], fell: ['b'], n: 3, k: 2 }), { over: true, won: ['a'] });
+  assert.deepEqual(suOver({ dry: [], fell: ['b', 'c'], n: 3, k: 2 }), { over: true, won: ['b', 'c'] });
+  assert.equal(suOver({ dry: ['a', 'b'], fell: [], n: 3, k: 2 }).over, false);
+  assert.deepEqual(suOver({ dry: ['a', 'b'], fell: [], n: 3, k: SU_MAXW - 1 }), { over: true, won: ['a', 'b'] });
+  assert.equal(suOver({ dry: ['a'], fell: [], n: 1, k: 3 }).over, false); assert.deepEqual(suOver({ dry: [], fell: ['a'], n: 1, k: 3 }), { over: true, won: [] });
+});
+test('SHAPE UP bots: react before the wall arrives, fumble more as the walls speed up', () => {
+  const r = { react: 0.6, miss: false }; assert.equal(suBot(2, 1.2, r), -1); assert.equal(suBot(2, 0.5, r), 2); assert.notEqual(suBot(2, 0.5, { react: 0.6, miss: true }), 2);
+  let early = 0, late = 0; const rnd = (() => { let a = 1; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
+  for (let i = 0; i < 4000; i++) { const e = suRoll(0, false, rnd), l = suRoll(10, true, rnd); early += e.miss; late += l.miss; assert.ok(e.react > 0.15 && l.react > 0.15, 'a bot always leaves itself time to settle'); }
+  assert.ok(late > early * 3, `${early} early misses, ${late} late`);
+});
+test('SHAPE UP drinks: the first in the pool each round drinks 1, most rounds dry hands out 2', () => {
+  const t = suTally(['a', 'b', 'c'], [{ first: ['c'], won: ['a'] }, { first: ['b', 'c'], won: ['a'] }, { first: ['a'], won: ['b'] }]);
+  assert.deepEqual(['a', 'b', 'c'].map(id => [t[id].take, t[id].give, t[id].win]), [[1, 2, true], [1, 0, false], [2, 0, false]]);
+  const none = suTally(['a'], [{ first: ['a'], won: [] }]); assert.equal(none.a.give, 0);
+});
+test('SHAPE UP holes stay inside their lane, start at the floor, and the REACH hole is the tallest', () => {
+  for (const hip of [0.34, 0.5, 1.05]) for (const arm of [0.2, 0.5, 0.64]) {
+    const H = [0, 1, 2, 3].map(p => suHole(p, { hip, arm, s: 0.85, half: 1 }));
+    for (const h of H) { assert.ok(h.every(([x, y]) => Math.abs(x) <= 0.9 + 1e-9 && y >= 0)); assert.ok(h.some(([, y]) => y === 0)); }
+    const top = h => Math.max(...h.map(([, y]) => y)); assert.ok(top(H[0]) >= Math.max(top(H[1]), top(H[3])) && top(H[2]) < top(H[3]), 'squat is the lowest');
+  }
+});
+
+// ----- BAD TRIP: the hallway, the lie the TV tells, the sitter's map and the score of a trip -----
+import * as BT from '../src/ae/games/badtrip-logic.js';
+import { rng as btRng } from '../src/ae/rng.js';
+test('BAD TRIP: every hallway has one real door in each door row, the last one the exit, and a way through every room', () => {
+  for (let seed = 1; seed <= 60; seed++) for (const trip of [0, 2, 4]) {
+    const T = BT.makeHall(btRng(seed), trip);
+    assert.equal(T.length, BT.NZ);
+    for (let r = 0; r < BT.NZ; r++) {
+      if (!BT.doorRow(r)) { assert.ok(T[r].every(t => t === BT.F || t === BT.H || t === BT.W), `row ${r}`); continue; }
+      const open = T[r].filter(t => t === BT.D || t === BT.X).length, painted = T[r].filter(t => t === BT.P).length;
+      assert.equal(open, 1, `seed ${seed} row ${r}: one real door`); assert.equal(painted, 2, 'two painted doors');
+      assert.equal(T[r][BT.realDoor(T, r)], r === BT.NZ - 1 ? BT.X : BT.D);
+    }
+    // walk it: from the start rows, on floor and real doors only, to the exit
+    const seen = new Set(), q = []; for (let c = 0; c < BT.COLS; c++) { q.push([0, c]); seen.add(c); }
+    let out = false;
+    while (q.length) { const [r, c] = q.shift(); if (T[r][c] === BT.X) { out = true; break; }
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const rr = r + dr, cc = c + dc; if (rr < 0 || rr >= BT.NZ || cc < 0 || cc >= BT.COLS || seen.has(rr * 9 + cc)) continue; const t = T[rr][cc]; if (t === BT.F || t === BT.D || t === BT.X) { seen.add(rr * 9 + cc); q.push([rr, cc]); } } }
+    assert.ok(out, `seed ${seed} trip ${trip}: there is a way out`);
+  }
+});
+test('BAD TRIP: the TV lies (never the truth), a painted door always looks open, and the sitter gets the truth as a map', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const T = BT.makeHall(btRng(seed), 1), L = BT.makeLie(T, btRng(seed + 99), 1), V = BT.truthView(T);
+    let diff = 0; for (let r = 0; r < BT.NZ; r++) for (let c = 0; c < BT.COLS; c++) { if (L[r][c] !== V[r][c]) diff++; if (T[r][c] === BT.P) assert.ok(L[r][c] === BT.D || L[r][c] === BT.X, 'a painted door looks like a door'); assert.notEqual(L[r][c], BT.P); assert.notEqual(V[r][c], BT.P); }
+    assert.ok(diff >= 4, `seed ${seed}: ${diff} lies`);
+    const m = BT.phoneMap(T).split('\n');
+    assert.equal(m.length, BT.NZ - BT.START); assert.ok(m[0].includes('🏁'), 'the exit is the top line');
+    assert.ok(m.every(l => [...l].length === BT.COLS || [...l].filter(ch => ch !== '\uFE0F').length === BT.COLS), 'one emoji a tile');
+  }
+});
+test('BAD TRIP: the worst friend of a trip drinks, so does whoever never got out, and doing nothing never wins', () => {
+  const crew = [{ id: 'a', out: true, outT: 12, best: 13, falls: 0 }, { id: 'b', out: true, outT: 9, best: 13, falls: 2 }, { id: 'c', out: false, outT: 0, best: 7, falls: 1 }, { id: 'zz', out: false, outT: 0, best: 0, falls: 0 }];
+  const { rank, res } = BT.scoreTrip(crew, { id: 's', onFrac: 1 });
+  assert.deepEqual(rank, ['b', 'a', 'c', 'zz']);
+  assert.equal(res.get('b').pts, 5); assert.equal(res.get('a').pts, 4); assert.equal(res.get('c').pts, 0); assert.equal(res.get('zz').pts, 0);
+  assert.equal(res.get('zz').take, 2, 'a phone that never moved: never out and the worst'); assert.equal(res.get('c').take, 1); assert.equal(res.get('a').take, 0);
+  assert.equal(res.get('s').pts, 2); assert.equal(res.get('s').give, 0); assert.equal(res.get('s').take, 0);
+  // the whole crew out: the sitter hands out 1, and the last one out is still the worst
+  const all = BT.scoreTrip([{ id: 'a', out: true, outT: 5, best: 13, falls: 0 }, { id: 'b', out: true, outT: 8, best: 13, falls: 0 }], { id: 's', onFrac: 0.9 });
+  assert.equal(all.res.get('s').give, 1); assert.equal(all.res.get('b').take, 1); assert.equal(all.res.get('a').take, 0);
+  // a sitter whose phone was gone most of the trip gets nothing for the crew's work; nobody out costs the sitter a sip
+  const gone = BT.scoreTrip([{ id: 'a', out: true, outT: 5, best: 13, falls: 0 }], { id: 's', onFrac: 0.2 });
+  assert.equal(gone.res.get('s').pts, 0); assert.equal(gone.res.get('s').give, 0);
+  const none = BT.scoreTrip([{ id: 'a', out: false, outT: 0, best: 3, falls: 0 }], { id: 's', onFrac: 1 });
+  assert.equal(none.res.get('s').take, 1); assert.equal(none.res.get('s').pts, 0);
+});
+
+// ----- STANDOFF: shots, ducks, high noon, the end and the drinks -----
+import { DUCKS as SO_DUCKS, need as soNeed, target as soTarget, resolve as soResolve, settle as soSettle, tick as soTick, botPick as soBot, tally as soTally, NOON as SO_NOON, START_HOUR as SO_START } from '../src/ae/games/standoff-logic.js';
+test('STANDOFF: two shots drop you, one only grazes, and a duck makes every shot at you miss', () => {
+  const picks = { 0: 2, 1: 2, 2: 0, 3: 'duck', 4: 3 };
+  const r = soResolve([0, 1, 2, 3, 4], i => picks[i], 2);
+  assert.deepEqual(r.down, [2]); assert.equal(r.hits[0], 1); assert.equal(r.hits[3], 0);
+  assert.deepEqual(r.by[2], [0, 1]); assert.deepEqual(r.ducked, [3]);
+  assert.equal(r.shots.find(s => s.from === 4).hit, false);
+});
+test('STANDOFF: no pick in time is a freeze (no shot, no duck); a pick at yourself or at someone down does nothing', () => {
+  const picks = { 0: null, 1: 1, 2: 9, 3: 0 };
+  const r = soResolve([0, 1, 2, 3], i => picks[i], 2);
+  assert.deepEqual(r.froze, [0, 1, 2]); assert.equal(r.shots.length, 1); assert.equal(r.hits[0], 1); assert.deepEqual(r.down, []);
+});
+test('STANDOFF: one shot is enough at high noon and in a duel', () => {
+  assert.equal(soNeed(false, 5), 2); assert.equal(soNeed(true, 5), 1); assert.equal(soNeed(false, 2), 1);
+  assert.equal(soTarget(7), 2); assert.equal(soTarget(3), 2); assert.equal(soTarget(2), 1); assert.equal(soTarget(1), 1);
+  assert.equal(SO_DUCKS, 2);
+});
+test('STANDOFF: a quiet round moves the clock an hour toward noon, and it stays at noon', () => {
+  let h = SO_START; h = soTick(h, false); assert.equal(h, SO_START); h = soTick(h, true); h = soTick(h, true); assert.equal(h, SO_NOON); assert.equal(soTick(h, true), SO_NOON);
+});
+test('STANDOFF: with two shots needed, a round can never leave fewer than two standing', () => {
+  for (let n = 3; n <= 7; n++) for (let k = 0; k < 400; k++) {
+    const alive = [...Array(n).keys()], picks = {}; let s = k * 7919 + n;
+    for (const i of alive) { s = (s * 1103515245 + 12345) % 2147483648; const r = s % (n + 1); picks[i] = r === n ? 'duck' : r === i ? (i + 1) % n : r; }
+    const r = soResolve(alive, i => picks[i], 2); assert.ok(n - r.down.length >= 2, JSON.stringify(picks));
+  }
+});
+test('STANDOFF: it ends at two standing; a round that leaves fewer is a draw shared with the ones who dropped in it; the sheriff ends a long one', () => {
+  assert.deepEqual(soSettle({ standing: [1, 4], fell: [2], n: 6, round: 3, maxRounds: 12, taken: {} }), { over: true, winners: [1, 4], draw: false, why: 'last' });
+  const d = soSettle({ standing: [1], fell: [2, 3], n: 6, round: 5, maxRounds: 12, taken: {} }); assert.ok(d.over && d.draw); assert.deepEqual(d.winners, [1, 2, 3]);
+  assert.equal(soSettle({ standing: [0, 1, 2], fell: [], n: 6, round: 4, maxRounds: 12, taken: {} }).over, false);
+  const sh = soSettle({ standing: [0, 1, 2], fell: [], n: 6, round: 12, maxRounds: 12, taken: { 0: 2, 1: 0, 2: 1 } }); assert.ok(sh.over); assert.equal(sh.why, 'sheriff'); assert.deepEqual(sh.winners, [1]);
+  assert.deepEqual(soSettle({ standing: [0], fell: [1], n: 2, round: 2, maxRounds: 12, taken: {} }).winners, [0]);
+});
+test('STANDOFF: bots never shoot themselves or the fallen, and only duck when they have one', () => {
+  let s = 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 500; k++) {
+    const p = soBot({ me: 2, alive: [0, 2, 3, 5], ducks: k % 3, grudge: [1, 3], aimedAt: k % 4, lead: k % 2 ? 5 : 1, rnd });
+    assert.ok(p === 'duck' ? k % 3 > 0 : [0, 3, 5].includes(p), String(p));
+  }
+});
+test('STANDOFF: drinks: dropped 2 (first 3) plus a sip a graze; winners hand out 3, the best shot 2, a sip a right guess', () => {
+  const t = soTally([
+    { down: 1, first: true, grazes: 1, drops: 0, calls: 1, win: false },
+    { down: 0, first: false, grazes: 2, drops: 2, calls: 0, win: true },
+    { down: 0, first: false, grazes: 0, drops: 1, calls: 0, win: true },
+    { down: 2, first: false, grazes: 0, drops: 0, calls: 0, win: false },
+  ], 4);
+  assert.deepEqual(t.map(x => [x.take, x.give]), [[4, 1], [2, 5], [0, 3], [2, 0]]);
+});
+
+// ----- DR. NOBODY: the holes, the junk, the twitch and the drinks -----
+import { HOLES as NB_HOLES, JUNK as NB_JUNK, TOOLS as NB_TOOLS, BELLY as NB_BELLY, lengthOf as nbLen, nearest as nbNear, pointAt as nbAt, halfWidth as nbW, check as nbCheck, sweep as nbSweep, fits as nbFits, deal as nbDeal, canLift as nbLift, handsFor as nbHands, toolFor as nbTool, BODY as NB_BODY, stepBody as nbBody, tally as nbTally } from '../src/ae/games/nobody-logic.js';
+test('DR. NOBODY has five holes inside the belly, none running into another, each with room for the biggest thing that goes in it', () => {
+  assert.equal(NB_HOLES.length, 5); assert.equal(NB_HOLES.filter(h => h.big).length, 1);
+  const maxR = h => Math.max(...Object.values(NB_JUNK).filter(j => !!j.big === !!h.big).map(j => j.r));
+  for (const h of NB_HOLES) { assert.ok(nbFits(h, maxR(h)), h.id + ' sticks out of the belly'); assert.ok(nbLen(h.pts) > 1.8, h.id + ' is too short to be a game'); assert.ok(h.clear >= 0.1, h.id + ' is too tight for a phone stick'); }
+  for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) {
+    const a = NB_HOLES[i], b = NB_HOLES[j]; let gap = 9;
+    for (let s = 0; s <= nbLen(a.pts); s += 0.02) { const p = nbAt(a.pts, s); gap = Math.min(gap, nbNear(b.pts, p.x, p.z).d); }
+    assert.ok(gap - nbW(a, maxR(a)) - nbW(b, maxR(b)) > 0.1, `${a.id} and ${b.id} run into each other`);
+  }
+});
+test('DR. NOBODY: along the middle of a hole is safe, the side is a BZZT, the far end is out, and a quick flick cannot hop a wall', () => {
+  for (const h of NB_HOLES) {
+    const r = h.big ? 0.27 : 0.13, L = nbLen(h.pts);
+    for (let s = 0; s < L - 0.1; s += 0.05) { const p = nbAt(h.pts, s); assert.equal(nbCheck(h, r, p.x, p.z).k, 'ok', `${h.id} at ${s.toFixed(2)}`); }
+    const e = nbAt(h.pts, L); assert.equal(nbCheck(h, r, e.x, e.z).k, 'out');
+    const [[ax, az], [bx, bz]] = h.pts, sl = Math.hypot(bx - ax, bz - az), p = { x: (ax + bx) / 2, z: (az + bz) / 2 }, nx = -(bz - az) / sl, nz = (bx - ax) / sl; // the middle of the first leg, and straight out to its side
+    assert.equal(nbCheck(h, r, p.x + nx * (h.clear + 0.02), p.z + nz * (h.clear + 0.02)).k, 'touch', h.id + ' side');
+    const st = nbAt(h.pts, 0), far = nbAt(h.pts, L * 0.8); // straight across the belly from the bottom of the hole to near its end: it has to cross a wall
+    assert.equal(nbSweep(h, r, st.x, st.z, far.x, far.z).k, 'touch', h.id + ' straight across');
+  }
+});
+test('DR. NOBODY deals one thing a hole, a big one in the gut, and every tool gets work; a sleeping phone does not lock its things away', () => {
+  for (let s = 1; s < 300; s++) {
+    const d = nbDeal(rng(s)); assert.equal(d.length, 5);
+    for (const [i, x] of d.entries()) { assert.equal(x.hole, NB_HOLES[i].id); assert.equal(!!NB_JUNK[x.k].big, !!NB_HOLES[i].big); }
+    for (const t of NB_TOOLS) assert.ok(d.some(x => NB_JUNK[x.k].tool === t), `seed ${s}: nothing for the ${t}`);
+    assert.equal(new Set(d.map(x => x.k)).size, 5);
+  }
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(nbTool), ['tweezers', 'magnet', 'plunger', 'tweezers', 'magnet', 'plunger']);
+  assert.ok(nbLift('keys', 'magnet', ['magnet']) && !nbLift('keys', 'tweezers', ['tweezers', 'magnet']) && nbLift('keys', 'tweezers', ['tweezers']));
+  assert.equal(nbHands(1), 1); assert.equal(nbHands(5), 2);
+});
+test('DR. NOBODY: a twitch throws the body further than any hole has room for, and it settles again within two seconds', () => {
+  const b = { x: 0, z: 0, vx: NB_BODY.kick, vz: 0 }; let peak = 0;
+  for (let t = 0; t < 2; t += 1 / 60) { nbBody(b, 1 / 60); peak = Math.max(peak, Math.abs(b.x)); }
+  assert.ok(peak > Math.max(...NB_HOLES.map(h => h.clear)) + 0.02, 'peak ' + peak); assert.ok(Math.abs(b.x) < 0.01 && Math.abs(b.vx) < 0.05, 'still moving ' + b.x);
+});
+test('DR. NOBODY drinks: all five out, the patient drinks 2 and the MVP hands out 2; a flatline, the surgeons drink and the last buzz drinks 2; a seat that did nothing wins nothing', () => {
+  const S = [{ id: 'a', out: 3, zaps: 1, active: true }, { id: 'b', out: 2, zaps: 0, active: true }, { id: 'c', out: 0, zaps: 0, active: false }], P = { id: 'p', active: true, twitches: 2 };
+  let r = nbTally('all', S, P); const by = id => r.find(x => x.id === id);
+  assert.equal(by('p').take, 2); assert.equal(by('a').give, 2); assert.ok(by('a').win && by('b').win && !by('c').win && !by('p').win);
+  r = nbTally('flat', S, P, 'b'); assert.deepEqual(['a', 'b', 'c'].map(id => by(id).take), [1, 2, 1]); assert.ok(by('p').win && by('p').give === 2);
+  r = nbTally('time', S, { ...P, active: false }); assert.ok(!by('p').win && by('p').give === 0); assert.ok(S.every(s => by(s.id).take === 1));
+});
