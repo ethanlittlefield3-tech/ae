@@ -413,7 +413,7 @@ try {
   }
   // ================= BLACK FRIDAY =================
   if (section('blackfriday')) {
-  await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
+  await tally();
   await play('blackfriday');
   ok('BLACK FRIDAY starts: seven employees, and the doors open', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'blackfriday' && AE.game.F.length === 7 && AE.game.phase === 'play' && AE.game.live > 0, null, 20000));
   ok('Every phone gets two sticks (walk and aim)', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && !!document.getElementById('sr'))))).every(Boolean));
