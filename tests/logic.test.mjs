@@ -896,3 +896,44 @@ test('bodies: every new arm and leg builds on both sides, and a whole body with 
   }
   assert.ok(THREE_.REVISION);
 });
+
+// ----- the menu's kinds, minutes and SHORT / LONG (src/ae/kinds.js) -----
+import { readFileSync as kdRead } from 'node:fs';
+import { KINDS, KIND, MINS, LEN, LENGTHS, lenOpt, minsOf, isQuick, byKind, hasLength } from '../src/ae/kinds.js';
+test('menu: every game has a kind and its minutes, and nothing that is not a game is listed', () => {
+  const ids = CATALOG.map(g => g.id), kinds = KINDS.map(k => k.id);
+  for (const id of ids) { assert.ok(kinds.includes(KIND[id]), id + ' has no kind'); assert.ok(MINS[id] > 0 && MINS[id] <= 10, id + ' minutes ' + MINS[id]); }
+  for (const t of [KIND, MINS, LEN]) for (const id of Object.keys(t)) assert.ok(ids.includes(id), id + ' is not in the catalog');
+  for (const k of kinds) assert.ok(ids.some(id => KIND[id] === k), 'no game is ' + k);
+  assert.deepEqual(LENGTHS, ['normal', 'short', 'long']);
+});
+test('menu: SHORT and LONG only set switches the game itself reads, and SHORT is less and LONG more than its own number', () => {
+  for (const [id, t] of Object.entries(LEN)) {
+    const src = kdRead(new URL(`../src/ae/games/${id}.js`, import.meta.url), 'utf8');
+    for (const len of Object.keys(t)) {
+      assert.ok(['short', 'long'].includes(len), id + ' ' + len);
+      for (const k of Object.keys(t[len])) {
+        assert.ok(src.includes(`ctx.opt('${k}'`), `${id} does not read ${k}`);
+        const defs = [...src.matchAll(new RegExp(`ctx\\.opt\\('${k}', (-?[0-9.]+)\\)`, 'g'))].map(m => +m[1]), def = defs.length ? Math.max(...defs) : null, v = lenOpt(id, len, k, 7); // (the biggest: a game may have a smaller one for one player)
+        assert.ok(typeof v === 'number' && v > 0, `${id} ${len} ${k} = ${v}`);
+        if (def != null) assert.ok(len === 'short' ? v < def : v > def, `${id} ${len} ${k}: ${v} against its own ${def}`);
+      }
+    }
+  }
+});
+test('menu: a switch the length leaves alone is undefined (the game keeps its own); a switch that counts players gets them', () => {
+  assert.equal(lenOpt('babysitter', 'short', 'bsr', 7), 2); assert.equal(lenOpt('babysitter', 'normal', 'bsr', 7), undefined); assert.equal(lenOpt('babysitter', 'short', 'bst', 7), undefined);
+  assert.equal(lenOpt('russian', 'short', 'rutime', 7), undefined); assert.equal(lenOpt('nope', 'short', 'x', 7), undefined);
+  assert.equal(lenOpt('gorilla', 'short', 'apet', 3), 40); assert.equal(lenOpt('gorilla', 'short', 'apet', 7), 28); assert.ok(lenOpt('gorilla', 'long', 'apet', 7) > 40);
+});
+test('menu: minutes follow the length (a game with no SHORT keeps its own), and a quick one is 2.5 minutes or less', () => {
+  assert.equal(minsOf('nightshift'), 5); assert.ok(minsOf('nightshift', 'short') < 5 && minsOf('nightshift', 'long') > 5);
+  assert.equal(minsOf('russian', 'short'), MINS.russian); assert.equal(hasLength('russian', 'short'), false); assert.equal(hasLength('russian', 'normal'), true);
+  assert.equal(isQuick('mower'), true); assert.equal(isQuick('moonheist'), false); assert.equal(isQuick('moonheist', 'short'), false);
+  for (const id of CATALOG.map(g => g.id)) assert.ok(minsOf(id, 'short') <= minsOf(id) && minsOf(id, 'long') >= minsOf(id), id);
+});
+test('menu: games go in kind order, and in catalog order inside a kind', () => {
+  const s = byKind(CATALOG), at = id => KINDS.findIndex(k => k.id === KIND[id]);
+  assert.equal(s.length, CATALOG.length); assert.equal(new Set(s.map(g => g.id)).size, CATALOG.length);
+  for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i]; assert.ok(at(a.id) < at(b.id) || (at(a.id) === at(b.id) && CATALOG.indexOf(a) < CATALOG.indexOf(b)), a.id + ' before ' + b.id); }
+});

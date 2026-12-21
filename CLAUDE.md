@@ -2,7 +2,7 @@
 
 A Nunchuck Studios party pack made from the nunchuck-kit template: TV hosts and shows the game, up to 7 phones are the controllers. Read README.md first.
 
-- `src/kit/` is the shared kit; fixes to it also go back to the nunchuck-kit repo. The shell is `src/game.js`, AE code is in `src/ae/`, each mini game is `src/ae/games/<id>.js`. A new game also gets one line in `src/ae/catalog.js` (games load only when picked; keep them out of static imports).
+- `src/kit/` is the shared kit; fixes to it also go back to the nunchuck-kit repo. The shell is `src/game.js`, AE code is in `src/ae/`, each mini game is `src/ae/games/<id>.js`. A new game also gets one line in `src/ae/catalog.js` (games load only when picked; keep them out of static imports), and its kind and minutes in `src/ae/kinds.js`, with SHORT and LONG settings in `LEN` if it has rounds or a clock (only switches it reads through `ctx.opt`; the logic tests check both).
 - Use `three/addons/...` imports (three r187 is ES modules only). Build with `npm run build`; never commit `dist/`.
 - Host-authoritative: the TV runs every game; phones only send sticks, buttons and picks, and show the screen the TV sends them.
 - Every game must also work with bots and the keyboard seat (`?bots=N`, `K` on the TV), so it can be tested without phones.

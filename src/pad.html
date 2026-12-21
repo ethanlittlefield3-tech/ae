@@ -50,6 +50,8 @@ body.playing #pj{display:none} body.playing #pp{display:block}
 .opts button small{display:block;font-weight:500;font-size:.62em;opacity:.75;margin-top:4px;letter-spacing:.02em}
 .opts button.sel{background:var(--oc,var(--acc));color:#0E1512}
 .opts button:disabled{opacity:.3}
+.opts .ohead{grid-column:1/-1;margin:14px 2px 0;padding:0 2px 6px;border-bottom:2px solid color-mix(in srgb,var(--oc,var(--acc)) 55%,transparent);font:800 clamp(13px,3.6vmin,16px)/1.15 var(--font);letter-spacing:.14em;color:var(--oc,var(--acc))} /* a heading in a long list: the menu's kinds */
+.opts .ohead small{display:block;margin-top:3px;font-weight:500;font-size:.78em;letter-spacing:.03em;color:#EDF3EA;opacity:.7}
 .page{background:#f1e9d2;color:#22201a;border-radius:6px;padding:14px 16px;font:600 clamp(17px,4.8vmin,24px)/1.35 Georgia,"Times New Roman",serif;box-shadow:0 0 0 3px #0003 inset;transform:rotate(-.6deg);white-space:pre-line}
 .page + .page{transform:rotate(.5deg)}
 .page b{display:block;font:800 12px var(--font);letter-spacing:.2em;color:#8a2f1c;margin-bottom:6px}
