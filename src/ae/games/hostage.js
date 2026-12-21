@@ -567,6 +567,9 @@ export default {
     ctx.banner('BIG RONNIE HAS GARY', 'sneak in · find him · walk him to the van', TEST ? 0.8 : 4);
     radioSay('This is Big Ronnie. I have Gary. Gary is the pizza guy. Nobody come in here.', false);
     place(); stepCams(1);
+    // the helmet cam draws the same rooms in its fog, with shaders of their own: made now (the shell makes the map's), not
+    // the first time the radio's holder is on the screen
+    try { world.fog = darkFog; ctx.renderer.compile(world, pipCam); } catch (e) { } finally { world.fog = null; }
     return G;
   },
 };

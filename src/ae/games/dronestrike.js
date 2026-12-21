@@ -133,6 +133,7 @@ export default {
     { const ring = new THREE.Mesh(keep(new THREE.RingGeometry(SPLASH - 0.08, SPLASH, 40)), retM); ret.add(ring); for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.08, 0.5)), retM); const a = i / 4 * PI * 2; t.position.set(Math.cos(a) * (SPLASH + 0.15), Math.sin(a) * (SPLASH + 0.15), 0); t.rotation.z = a + PI / 2; ret.add(t); } }
     ret.rotation.x = -PI / 2; ret.position.y = 0.06; ret.renderOrder = 5; ret.children.forEach(m => { m.renderOrder = 5; }); scene.add(ret);
     const balloonM = [0xff4a6a, 0x4fe3ff, 0xffd23a, 0x9dff5a].map(c => keep(new THREE.MeshStandardMaterial({ color: c, roughness: 0.3 }))), balloonG = keep(new THREE.SphereGeometry(0.3, 12, 9));
+    { const d = new THREE.Mesh(balloonG, balloonM[0]); d.visible = false; scene.add(d); } // (a hidden balloon from the start, so the balloons' shader is made as the game comes up, not at the first drop)
     const fallM = keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
     const balls = []; // { x, z, t, m, sh }
     const splashM = keep(new THREE.MeshBasicMaterial({ color: 0xbfefff, transparent: true, opacity: 0.8, depthWrite: false })), ringG = keep(new THREE.RingGeometry(0.8, 1, 32));

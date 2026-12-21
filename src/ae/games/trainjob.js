@@ -432,9 +432,16 @@ export default {
     // ================= the sets: each built the first time a scene needs it =================
     const sets = {};
     const BUILD = {};
+    // the next scene's sets are built as this one starts, hidden, and their shaders made on the side while it plays: built at
+    // the cut itself, a set's new shaders held the picture up there
+    // one point light is always lit (this one, at nothing, while neither the car's lamp nor the hill's fire is in the scene): a cut
+    // that took the only one away or brought one back had every shader in view made again
+    const spare = new THREE.PointLight(0x000000, 0, 1); scene.add(spare);
+    function prep(i) { const m = SCENES[i + 1], N = m && sc[m.id]; if (!N || !N.sets) return; for (const k of N.sets) if (BUILD[k] && !sets[k]) { const g = sets[k] = BUILD[k](); g.visible = false; scene.add(g); ctx.renderer.compileAsync(g, camera, scene).catch(() => { }); } }
     function setsOn(list) {
       for (const k of Object.keys(sets)) sets[k].visible = list.includes(k);
       for (const k of list) if (BUILD[k] && !sets[k]) { sets[k] = BUILD[k](); scene.add(sets[k]); }
+      spare.visible = !['car', 'hill'].some(k => sets[k] && sets[k].visible);
       decorOn = list.includes('desert'); ground.visible = list.includes('desert') || list.includes('ground'); track.visible = list.includes('desert') || list.includes('rails'); mesas.visible = !list.includes('car');
       TR.visible = list.includes('train'); REAR.visible = true; LT.visible = list.includes('law'); sky.visible = !list.includes('car');
       weedsOn = list.includes('desert') || list.includes('weeds'); polesOn = true; COURSE.length = 0;
@@ -527,7 +534,7 @@ export default {
         c.lab = ''; c.labT = 0; c.tool = null; c.aim = false; c.saddle = false; c.hatOn = true; c.st = ''; c.vx = c.vz = c.vy = 0; bar(c, null);
         if (c.charred && i >= (c.sootTo || 0)) sooty(c, false);
       }
-      setsOn(S.sets); S.enter(); snap(); if (!S.noPush) { const back = _p.copy(CAM.p).sub(CAM.t); CAM.p.addScaledVector(back, 0.2); CAM.p.y += 0.5; }
+      setsOn(S.sets); S.enter(); prep(i); snap(); if (!S.noPush) { const back = _p.copy(CAM.p).sub(CAM.t); CAM.p.addScaledVector(back, 0.2); CAM.p.y += 0.5; }
       card(m); flash(0.5); whoosh(0.18, 1400, 0.35); if (i > 0) snd('tj-sting', 'ding', 0.45); cutT = T + 0.5;
       for (const c of C) { pad(c); status(c, `${String(m.no).padStart(2, '0')} · ${m.name}`); }
       hud.className = 'hud-trainjob cut sc-' + m.id;
@@ -794,7 +801,7 @@ export default {
         if (!CAR.dyn) { CAR.dyn = new THREE.InstancedMesh(keep(A.dynamiteGeo()), SKIN, 20); CAR.dyn.frustumCulled = false; CAR.dyn.count = 0; sets.car.add(CAR.dyn); }
         CAR.hinge.rotation.set(0, 0, 0); CAR.door.position.set(0, 0, 0); CAR.door.rotation.set(0, 0, 0); CAR.dyn.count = 0; SPOTS.forEach(s => { s.by = null; });
         C.forEach((c, k) => { c.st = 'drop'; c.x = -4.6 + (k % 4) * 1.4 + (k >> 2) * 0.7; c.z = 1.2 + (k % 2) * 0.7; c.y = 4.2 + k * 0.45; c.vy = 0; c.face = PI; c.k.held = 0; });
-        lightAt(0, 0, 0, 9, 40); key.intensity = 1.3; hemi.intensity = 0.95; aim(V(0, 3.4, 10.6), V(0, 1.25, -0.4)); scene.fog = null;
+        lightAt(0, 0, 0, 9, 40); key.intensity = 1.3; hemi.intensity = 0.95; aim(V(0, 3.4, 10.6), V(0, 1.25, -0.4)); scene.fog = new THREE.Fog(0x000000, 1e4, 2e4); // (fog too far to see, not none: a cut out of fog and back had every shader in view made again)
         say('', 'The express car. One safe. Two crates of dynamite.', 2.4);
       },
       pad(c) {

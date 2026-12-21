@@ -184,7 +184,9 @@ export default {
     const hemi = new THREE.HemisphereLight(0xbcd2ff, 0x1a1a2a, 1.0), key = new THREE.DirectionalLight(0xffffff, 1.9);
     key.castShadow = L0.sh; key.shadow.mapSize.set(L0.map, L0.map); key.shadow.bias = -0.0006; scene.add(hemi, key, key.target);
     const lightAt = (x, y, z, r = 14, col = 0xffffff, I = 1.9, from = [-7, 16, 10]) => { key.color.set(col); key.intensity = I; key.target.position.set(x, y, z); key.position.set(x + from[0], y + from[1], z + from[2]); Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 }); key.shadow.camera.updateProjectionMatrix(); };
-    const mood = (bg, hTop, hBot, hI, fog) => { scene.background = new THREE.Color(bg); hemi.color.set(hTop); hemi.groundColor.set(hBot); hemi.intensity = hI; scene.fog = fog ? new THREE.Fog(bg, fog[0], fog[1]) : null; };
+    // a scene with no fog gets fog too far away to see: a cut that brought fog in or took it away had every shader in view made again
+    const NOFOG = [1e4, 2e4];
+    const mood = (bg, hTop, hBot, hI, fog) => { scene.background = new THREE.Color(bg); hemi.color.set(hTop); hemi.groundColor.set(hBot); hemi.intensity = hI; scene.fog = new THREE.Fog(bg, ...(fog || NOFOG)); };
 
     // ================= space: the stars, the Earth and the moon in the sky, shared by every scene that looks up =================
     const STARS = (() => {
@@ -404,6 +406,9 @@ export default {
 
     // ================= the sets: each built the first time a scene needs it =================
     const sets = {}, BUILD = {};
+    // the next scene's sets are built as this one starts, hidden, and their shaders made on the side while it plays: built at
+    // the cut itself, a set's new shaders held the picture up there
+    function prep(i) { const m = SCENES[i + 1], N = m && sc[m.id]; if (!N || !N.sets) return; for (const k of N.sets) if (BUILD[k] && !sets[k]) { const g = sets[k] = BUILD[k](); g.visible = false; scene.add(g); ctx.renderer.compileAsync(g, camera, scene).catch(() => { }); } }
     function setsOn(list) {
       for (const k in sets) sets[k].visible = list.includes(k);
       for (const k of list) if (BUILD[k] && !sets[k]) { sets[k] = BUILD[k](); scene.add(sets[k]); }
@@ -634,12 +639,12 @@ export default {
       if (S && S.exit) S.exit();
       if (i >= SCENES.length) { finish(); return; }
       for (const m of [botsM, dronesM, roversM, guestsM, flashM, coneM, podM, podGlass, chuteM, glowM, RK.fl]) m.count = 0;
-      CAM.shake = 0; CAM.roll = 0; scene.fog = null; clearFx(); STARS.visible = false; EARTH.visible = false; MOON.visible = false; helmets(false);
+      CAM.shake = 0; CAM.roll = 0; scene.fog = new THREE.Fog(0x000000, ...NOFOG); clearFx(); STARS.visible = false; EARTH.visible = false; MOON.visible = false; helmets(false);
       si = i; bigT = 0; el.big.classList.remove('on'); const m = SCENES[i]; S = sc[m.id]; S.m = m; S.len = m.len * LEN; st = 0; ending = -1; tagsOn = true; CAM.wfov = 50; CAM.rate = 3; xtra(''); meter(null); xhairs(false);
       for (const c of C) { c.stun = 0; c.k = {}; c.st = ''; c.y = 0; c.vx = c.vy = c.vz = 0; c.tagAt = null; c.hideTag = false; c.noHelm = false; c.ch.st.squash = 0; c.ch.st.spin = 0; c.ch.st.y = 0; c.ch.st.vy = 0; c.ch.st.move = 'stand'; c.ch.root.scale.setScalar(1); c.ch.root.rotation.set(0, 0, 0); c.ch.root.visible = true; c.ch.body.rotation.z = 0; c.lab = ''; c.labT = 0; hold(c, true); }
       RK.root.position.set(0, 0, 0); RK.root.rotation.set(0, 0, 0); RK.booster.visible = true; RK.booster.position.set(0, 0, 0); RK.booster.rotation.set(0, 0, 0); RK.legs.visible = false;
       BG.root.position.set(0, 0, 0); BG.root.rotation.set(0, 0, 0);
-      setsOn(S.sets); S.enter(); snap(); _dolly.subVectors(CAM.p, CAM.t).multiplyScalar(0.28); CAM.p.add(_dolly); CAM.p.y += 0.9; CAM.fov += 6; card(m); flash(0.45, '#000'); if (i > 0) snd('mh-sting', 'ding', 0.45);
+      setsOn(S.sets); S.enter(); prep(i); snap(); _dolly.subVectors(CAM.p, CAM.t).multiplyScalar(0.28); CAM.p.add(_dolly); CAM.p.y += 0.9; CAM.fov += 6; card(m); flash(0.45, '#000'); if (i > 0) snd('mh-sting', 'ding', 0.45);
       for (const c of C) { pad(c); status(c, `${roleOf(c.role).short} · ${String(m.no).padStart(2, '0')} ${m.name}`); }
       hud.className = 'hud-moonheist sc-' + m.id;
     }

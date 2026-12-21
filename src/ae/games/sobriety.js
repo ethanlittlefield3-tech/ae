@@ -72,7 +72,9 @@ export default {
       m.traverse(o => { if (o.isMesh) { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); geos.push(g); mat = mat || o.material; } });
       const g = mergeGeometries(geos, false); geos.forEach(x => x.dispose()); g.computeBoundingBox(); const b = g.boundingBox, alongX = b.max.x - b.min.x > b.max.z - b.min.z, l = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
       g.translate(-(b.max.x + b.min.x) / 2, -b.min.y, -(b.max.z + b.min.z) / 2); if (alongX) g.rotateY(-PI / 2); g.scale(len / l, len / l, len / l); keep(g);
-      const mesh = new THREE.Mesh(g, mat); mesh.castShadow = L.sh; mesh.receiveShadow = true; return mesh;
+      const mesh = new THREE.Mesh(g, mat); mesh.castShadow = L.sh; mesh.receiveShadow = true;
+      await ctx.renderer.compileAsync(mesh, camera, scene).catch(() => { }); // (its shaders are made before it is shown: made on its first frame, they held the picture up for half a second)
+      return mesh;
     }
     const squad = new THREE.Group(); squad.position.set(5.9, 0, 1.4); squad.rotation.y = 0.25; scene.add(squad);
     const barR = new THREE.Mesh(keep(new THREE.BoxGeometry(0.5, 0.12, 0.25)), keep(new THREE.MeshBasicMaterial({ color: 0xff2020 }))), barB = new THREE.Mesh(keep(new THREE.BoxGeometry(0.5, 0.12, 0.25)), keep(new THREE.MeshBasicMaterial({ color: 0x2050ff })));

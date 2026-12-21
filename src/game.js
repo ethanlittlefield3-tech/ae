@@ -279,12 +279,15 @@ export function createGame({ renderer, net, couch, quality }) {
       seats.screen(s, { kind: mine || rnd ? 'pick' : 'text', title: g.title, body: g.phone, sub: mine ? '' : 'Starting in a moment…', options, keep: true });
     }
   }
+  // A model a game loads while it plays (a car pulling in, the buildings, the furniture) is handed over once its shaders are
+  // made, on the side where the browser can: made on the frame it first showed, they held the picture up.
+  const readied = m => { const g = game; if (!g || !g.scene || !g.camera) return m; try { return renderer.compileAsync(m, g.camera, g.scene).then(() => m, () => m); } catch (e) { return m; } };
   const ctxFor = (g, players) => ({
     THREE, renderer, canvas, hud, players, seats, test: TEST, quality, drinksOn,
     ctl: s => seats.ctl(s), screen: (s, u) => seats.screen(s, { ...u, theme: { acc: g.color, bg: g.phoneBg || '#0E1512', ...(u.theme || {}) } }), status: (s, st) => seats.status(s, st), vibrate: (s, ms) => seats.vibrate(s, ms),
     opt: (k, d) => QS.get(k) != null && isFinite(+QS.get(k)) ? +QS.get(k) : d,
     banner(text, small = '', secs = 1.8) { hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); const b = document.createElement('div'); b.className = 'ae-banner'; b.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); hud.appendChild(b); const w = hud.clientWidth * 0.94, sw = b.scrollWidth; if (w > 0 && sw > w) b.style.fontSize = Math.max(18, parseFloat(getComputedStyle(b).fontSize) * w / sw) + 'px'; setTimeout(() => b.remove(), secs * 1000); }, // long names shrink to fit the screen instead of running off it
-    color: s => seats.color(s), sfx, tone, noise, lib, hasSound, sound: (name, path) => TEST ? Promise.resolve() : libSound(name, path).catch(() => { }), nameTag: (name, color, o) => { const t = nameTag(name, color, o); if (players.some(p => p.name === name)) t.userData.aeTag = 1; return t; }, makeChar,
+    color: s => seats.color(s), sfx, tone, noise, lib: (path, o) => lib(path, o).then(readied), hasSound, sound: (name, path) => TEST ? Promise.resolve() : libSound(name, path).catch(() => { }), nameTag: (name, color, o) => { const t = nameTag(name, color, o); if (players.some(p => p.name === name)) t.userData.aeTag = 1; return t; }, makeChar,
   });
   // ----- players' name tags that overlap on screen stack upwards instead of piling on one another (a crowd of seven was one unreadable smear).
   // Only tags that carry a player's name; a game with more than one view of its scene turns it off with game.declutter = false.
@@ -316,11 +319,25 @@ export function createGame({ renderer, net, couch, quality }) {
     tagList = []; tagT = 0; fails = failsAll = 0;
     try { game = g.create(ctxFor(g, seats.list.slice())); game.def = g; } catch (e) { game = null; failed(e, 'start'); return; }
     music(TEST ? null : MUSIC(g.music), g.musicVol ?? 0.4);
-    resize(W, H);
+    resize(W, H); warm();
+  }
+  // The shaders for everything the game has built, hidden things too, are made now, while the game comes up. One made in
+  // the middle of play (the first explosion, a scope that opens, a new kind of prop) froze the picture: a tenth of a second
+  // to a whole second on a slow machine. Where the browser can, they are made in the background while the first frames draw.
+  // A game that draws a second scene of its own (game.world: split screens, a map and a helmet cam) gets that one made too.
+  // An instanced mesh given its first colour mid-game (sparks, flying bits) needed another shader at that moment, so each
+  // gets its colours now, all white: what three gives it on the first colour, and white changes nothing on the screen.
+  function warm() {
+    try {
+      for (const sc of [game.scene, game.world]) if (sc && sc.isScene) {
+        sc.traverse(o => { if (o.isInstancedMesh && !o.instanceColor) o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.instanceMatrix.count * 3).fill(1), 3); });
+        renderer.compile(sc, game.camera);
+      }
+    } catch (e) { }
   }
   function closeGame() {
     const sc = game.scene; try { game.dispose(); } catch (e) { console.warn(e); }
-    freeDrawn(sc); game = null; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1);
+    freeDrawn(sc); game = null; tagList = []; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); // (tagList: the old game's name tags held its whole scene until the next game began)
     for (const s of seats.list) if (s.st && s.st.msg) seats.status(s, { name: s.name, color: seats.color(s), msg: '' }); // the top of each phone said what the game said last, all through the drinks card, the menu and the next story card
   }
   function endGame() {

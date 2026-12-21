@@ -234,6 +234,7 @@ export default {
 
     // ----- rocks (stone below the snow line, ice above), their shadows on the ground, and the snow -----
     const rockG = keep(new THREE.DodecahedronGeometry(1, 0)), rockM = keep(new THREE.MeshStandardMaterial({ color: 0x5e5b55, roughness: 0.95, flatShading: true })), iceM = keep(new THREE.MeshStandardMaterial({ color: 0xe9edf2, roughness: 0.6, flatShading: true }));
+    { const d = new THREE.Mesh(rockG, rockM); d.visible = false; d.castShadow = L.sh; scene.add(d); } // (a hidden rock from the start, so the falling rocks' shader is made as the game comes up, not at the first fall)
     const blobs = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(1, 14)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false })), 16); blobs.count = 0; blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
     const SNOW = 450, snowPos = new Float32Array(SNOW * 3); for (let i = 0; i < SNOW; i++) { snowPos[i * 3] = (Math.random() - 0.5) * 26; snowPos[i * 3 + 1] = Math.random() * 12; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 26; }
     const snowG = keep(new THREE.BufferGeometry()); snowG.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));

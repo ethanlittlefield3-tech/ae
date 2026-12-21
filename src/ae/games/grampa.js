@@ -55,6 +55,10 @@ export default {
     const pill = A.makePill(); scene.add(pill.root);
     const pillLight = new THREE.PointLight(0xffc8b8, 0, 14, 1.6); pillLight.position.set(0, 0.3, -1.8); pill.root.add(pillLight);
     const spot = new THREE.SpotLight(0xffe0d0, 0, 34, 0.62, 0.55, 1.1); spot.position.set(0, 0.2, -1.2); const spotT = new THREE.Object3D(); spotT.position.set(0, -0.5, -12); pill.root.add(spot, spotT); spot.target = spotT;
+    // stand-ins for the pill's two lights while the pill is out of sight (swallowed, popped): lights that came and went with it
+    // changed the light count, and every shader in view was made again at the gulp. In step before every picture.
+    const spareP = new THREE.PointLight(0x000000, 0, 1), spareS = new THREE.SpotLight(0x000000, 0, 1); spareP.visible = spareS.visible = false; scene.add(spareP, spareS);
+    scene.onBeforeRender = () => { spareP.visible = spareS.visible = !pill.root.visible; };
     for (const f of F) { const ch = ctx.makeChar(f.seat.spec, { shadows: false }); ch.root.scale.setScalar(0.19); ch.root.position.copy(pill.seats[f.i % 7]); ch.root.rotation.y = PI; ch.st.move = 'drive'; pill.root.add(ch.root); f.mini = ch; }
     const PS = { d: 0, x: 0, y: 0, vx: 0, vy: 0, spd: 0, boost: 0, cd: 0, hull: 100, knock: 0, grow: 1, slow: 0, sticky: 0, roll: 0, fly: false, lock: false };
 

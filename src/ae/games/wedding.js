@@ -150,6 +150,7 @@ export default {
     // ----- the crashers -----
     const glassG = keep(new THREE.CylinderGeometry(0.08, 0.06, 0.2, 8)), glassM = keep(new THREE.MeshStandardMaterial({ color: 0xffd23a, emissive: 0x6a4a00, roughness: 0.3 }));
     const ringG = keep(new THREE.RingGeometry(0.36, 0.48, 22));
+    { const g = new THREE.Mesh(glassG, glassM); g.visible = false; scene.add(g); } // (a hidden glass in the room from the start, so its shader is made as the game comes up, not at the first drink)
     const Cs = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(0.95);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.6 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);

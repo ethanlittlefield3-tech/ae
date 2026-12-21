@@ -34,16 +34,20 @@ export function sfx(name, gain = 1, rate = 1) {
 }
 
 // ---------- music: one looping track at a time, with a short fade between tracks ----------
-//   music('assets/library/audio/music/menu.ogg', 0.5) · music(null) stops it. A track loads once and is kept.
-const MUS = { url: null, node: null, gain: null, cache: new Map(), want: null };
+//   music('assets/library/audio/music/menu.ogg', 0.5) · music(null) stops it. A track's file is fetched once and kept.
+// Its sound, unpacked, is ten times the size of the file, so only the last few tracks keep theirs (KEEP): a night that
+// played every game held a quarter of a gigabyte of music. One that comes round again is unpacked again, off the page's thread.
+const MUS = { url: null, node: null, gain: null, raw: new Map(), dec: new Map(), want: null, KEEP: 4 };
 export async function music(url, vol = 0.5) {
   MUS.want = url; if (url === MUS.url) { if (MUS.gain) MUS.gain.gain.value = vol; return; }
   const stop = () => { const c = A.ctx; if (MUS.node && c) { const g = MUS.gain, n = MUS.node; g.gain.setTargetAtTime(0, c.currentTime, 0.15); setTimeout(() => { try { n.stop(); } catch (e) { } }, 700); } MUS.node = MUS.gain = null; MUS.url = null; };
   if (!url) { stop(); return; }
   try {
-    if (!MUS.cache.has(url)) MUS.cache.set(url, fetch(url).then(r => r.arrayBuffer()));
-    const raw = await MUS.cache.get(url); await unlocked; const c = ctx(); if (!c) return;
-    let buf = MUS.cache.get(url + '#buf'); if (!buf) { buf = await c.decodeAudioData(raw.slice(0)); MUS.cache.set(url + '#buf', buf); }
+    if (!MUS.raw.has(url)) MUS.raw.set(url, fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }));
+    let raw; try { raw = await MUS.raw.get(url); } catch (e) { MUS.raw.delete(url); throw e; } // (a file that did not come is asked for again next time, not silent for the rest of the night)
+    await unlocked; const c = ctx(); if (!c) return;
+    let buf = MUS.dec.get(url); if (buf) MUS.dec.delete(url); else buf = await c.decodeAudioData(raw.slice(0));
+    MUS.dec.set(url, buf); for (const k of MUS.dec.keys()) if (MUS.dec.size > MUS.KEEP && k !== url && k !== MUS.url) MUS.dec.delete(k); // newest last; the oldest go first
     if (MUS.want !== url) return; stop();
     const n = c.createBufferSource(), g = c.createGain(); n.buffer = buf; n.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(vol, c.currentTime, 0.3); n.connect(g).connect(A.master); n.start();
     MUS.node = n; MUS.gain = g; MUS.url = url;
