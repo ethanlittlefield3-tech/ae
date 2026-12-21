@@ -127,18 +127,33 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 
 /* ----- the story card before a game ----- */
 #ae-story { background: radial-gradient(ellipse at 50% 20%, color-mix(in srgb, var(--kc, #FF6A2B) 22%, transparent), transparent 62%), #0B110Eee; }
-#ae-story .card { position: absolute; left: 7vw; right: 7vw; top: 7vh; bottom: 7vh; display: grid; grid-template-columns: 1.25fr 1fr; gap: 3vw; align-items: center; animation: slidein .4s ease-out both; }
-#ae-story .kick { font: 800 clamp(12px, 1.3vw, 21px)/1 var(--font); letter-spacing: .34em; color: var(--dim); }
-#ae-story h1 { margin: .12em 0 .2em; font: 800 clamp(44px, 7.4vw, 124px)/.9 var(--font); letter-spacing: .03em; color: var(--kc, var(--ember)); -webkit-text-stroke: 3px #0E1512; paint-order: stroke fill; text-shadow: 7px 7px 0 #050806; transform: rotate(-2deg); transform-origin: left; }
-#ae-story .tale { font: 600 clamp(16px, 1.95vw, 31px)/1.35 var(--font); color: var(--ink); max-width: 30em; }
+#ae-story .card { position: absolute; left: 7vw; right: 7vw; top: 7vh; bottom: calc(5.6vh + clamp(11px, 1.05vw, 17px) * 1.64 + 4px + 1.6vh); display: grid; grid-template-columns: 1.25fr 1fr; gap: 3vw; align-items: center; animation: slidein .4s ease-out both; }
+#ae-story .kick { font: 800 calc(clamp(12px, 1.3vw, 21px) * var(--sl, 1))/1 var(--font); letter-spacing: .34em; color: var(--dim); }
+#ae-story h1 { margin: .12em 0 .2em; font: 800 calc(clamp(44px, 7.4vw, 124px) * var(--sl, 1))/.9 var(--font); letter-spacing: .03em; color: var(--kc, var(--ember)); -webkit-text-stroke: 3px #0E1512; paint-order: stroke fill; text-shadow: 7px 7px 0 #050806; transform: rotate(-2deg); transform-origin: left; }
+#ae-story .tale { font: 600 calc(clamp(16px, 1.95vw, 31px) * var(--sl, 1))/1.35 var(--font); color: var(--ink); max-width: 30em; }
 #ae-story .how { background: #121C17; border: 4px solid #0E1512; outline: 3px solid var(--kc, var(--ember)); border-radius: 24px; padding: 2.4vh 1.8vw; box-shadow: var(--pop); transform: rotate(1.4deg); }
-#ae-story .how h3 { margin: 0 0 .5em; font: 800 clamp(14px, 1.5vw, 24px)/1 var(--font); letter-spacing: .24em; color: var(--kc, var(--ember)); }
-#ae-story .how li { font: 600 clamp(14px, 1.5vw, 24px)/1.3 var(--font); margin: 0 0 .55em; } #ae-story .how ul { margin: 0; padding-left: 1.1em; }
-#ae-story .how .dr { margin-top: .8em; padding-top: .7em; border-top: 2px dashed var(--line); font: 700 clamp(13px, 1.35vw, 22px)/1.3 var(--font); color: #FFD23A; }
+#ae-story .how h3 { margin: 0 0 .5em; font: 800 calc(clamp(14px, 1.5vw, 24px) * var(--sh, 1))/1 var(--font); letter-spacing: .24em; color: var(--kc, var(--ember)); }
+#ae-story .how li { font: 600 calc(clamp(14px, 1.5vw, 24px) * var(--sh, 1))/1.3 var(--font); margin: 0 0 .55em; } #ae-story .how ul { margin: 0; padding-left: 1.1em; }
+#ae-story .how .dr { margin-top: .8em; padding-top: .7em; border-top: 2px dashed var(--line); font: 700 calc(clamp(13px, 1.35vw, 22px) * var(--sh, 1))/1.3 var(--font); color: #FFD23A; }
 #ae-story .bar { position: absolute; left: 7vw; right: 7vw; bottom: 3.4vh; height: 10px; background: #1A2620; border-radius: 99px; overflow: hidden; }
 #ae-story .bar i { display: block; height: 100%; background: var(--kc, var(--ember)); transform-origin: left; }
 #ae-story .go { position: absolute; left: 7vw; bottom: 5.6vh; font: 700 clamp(12px, 1.2vw, 19px) var(--font); letter-spacing: .14em; color: var(--dim); }
 #ae-story .go b { color: var(--ink); }
+/* READY on the story card and DONE on the drinks card: a pill for everyone but the picker, lit once their phone said so */
+/* (one row between the card and the time bar: START on the left, the lights on the right; long names give way first) */
+#ae-story .sfoot { position: absolute; left: 7vw; right: 7vw; bottom: 5.6vh; display: flex; align-items: center; justify-content: space-between; gap: 2vw; }
+#ae-story .sfoot .go { position: static; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ae-story .ae-rdy { flex: 0 1 auto; display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: .45em; }
+#ae-story .ae-rdy span { flex: 0 1 auto; min-width: 3.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #ae-story .ae-rdy i, #ae-story .ae-rdy em { flex: none; white-space: nowrap; }
+.ae-rdy { font: 800 clamp(11px, 1.05vw, 17px)/1 var(--font); letter-spacing: .1em; }
+.ae-rdy i { font-style: normal; color: var(--dim); letter-spacing: .22em; margin-right: .15em; }
+.ae-rdy span { padding: .32em .7em; border-radius: 99px; border: 2px solid color-mix(in srgb, var(--pc) 45%, transparent); color: color-mix(in srgb, var(--pc) 55%, #6C7C72); background: #0E1512cc; transition: background .2s, color .2s; }
+.ae-rdy span.on { background: var(--pc); border-color: var(--pc); color: #0E1512; animation: pin .25s ease-out both; --tilt: 0deg; }
+.ae-rdy span.on::before { content: "✓ "; }
+.ae-rdy em { font-style: normal; color: #0E1512; background: #9DFF5A; border: 3px solid #0E1512; padding: .4em .9em; border-radius: 99px; letter-spacing: .18em; box-shadow: var(--pop); --tilt: -3deg; animation: pin .3s ease-out both; }
+/* a game the crew has played tonight already: its card is short, and says so */
+#ae-story .kick .again { display: inline-block; margin-left: .9em; padding: .3em .7em; border-radius: 99px; background: var(--kc, var(--ember)); color: #0E1512; letter-spacing: .18em; }
+#ae-story .kick .again.hide { display: none; }
 
 /* ----- bottoms up ----- */
 #ae-drinks .head { position: absolute; left: 0; right: 0; top: 4.5vh; text-align: center; }
@@ -147,6 +162,8 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 #ae-drinks .line { margin-top: 1.2vh; font: 700 clamp(16px, 2vw, 32px)/1.2 var(--font); color: #FFD23A; letter-spacing: .04em; }
 #ae-drinks .foot { position: absolute; left: 0; right: 0; bottom: 4vh; text-align: center; font: 700 clamp(14px, 1.6vw, 26px)/1.2 var(--font); letter-spacing: .08em; color: var(--ink); }
 #ae-drinks .foot b { color: var(--ember); }
+#ae-drinks .foot .ae-rdy { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .45em; margin: 1.1vh auto 0; max-width: 80vw; }
+#ae-drinks .foot .ae-rdy:empty { display: none; } #ae-drinks .foot .ae-rdy i { color: var(--dim); }
 
 /* a banner any game can throw up: ctx.banner('RUN!') */
 .ae-banner { position: absolute; left: 0; right: 0; top: calc(42% - .6em); transform: rotate(-3deg); /* centred by left/right, so the pin animation's transform can't push it off centre */ font: 800 clamp(40px, 8vw, 140px)/1 var(--font); letter-spacing: .04em; color: var(--ember); -webkit-text-stroke: 4px #0E1512; paint-order: stroke fill; text-shadow: 8px 8px 0 #050806; white-space: nowrap; text-align: center; animation: pin .3s ease-out both; --tilt: -3deg; }
