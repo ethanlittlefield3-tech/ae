@@ -2236,7 +2236,7 @@ try {
   ok('...and everyone else is told to go and get it', await waitFor(phones[3], () => /GET THE CHUTE/.test(document.getElementById('pmsg').textContent), null, 6000));
   // GRAB next to the wearer rips it off them
   for (let k = 0; k < 3 && (await tv$(() => AE.game.who)) !== 1; k++) {
-    await tv$(() => { const G = AE.game; G.F[0].grace = 0; G.F[1].stun = 0; G.F[1].gcd = 0; G.place(0, 0, 0); G.place(1, 1.0, 0); }); await tv.waitForTimeout(100);
+    await tv$(() => { const G = AE.game; G.F[0].grace = 0; G.F[1].stun = 0; G.F[1].gcd = 0; G.place(0, 0, 0); G.place(1, 1.0, 0); G.F[1].h = Math.PI / 2; }); await tv.waitForTimeout(100); // (facing the wearer: GRAB with the stick at rest lunges the way you face)
     await tapB(phones[1], 0, 130 + k); await waitFor(tv, () => AE.game.who === 1, null, 2500); }
   ok('GRAB up close rips the chute off the wearer', await tv$(() => AE.game.who === 1 && AE.game.F[1].steals === 1), JSON.stringify(await tv$(() => [AE.game.who, AE.game.F[1].steals, AE.game.F[0].x, AE.game.F[1].x])));
   ok('...and the new wearer\'s phone says KICK', await waitFor(phones[1], () => /KICK/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000));
@@ -2542,10 +2542,13 @@ try {
     ok('The stick moves the surgeon\'s tool', await waitFor(tv, x0 => AE.game.F[3].x > x0 + 0.3, x0, 6000)); await phones[3].mouse.up(); }
   // carried along the middle of its hole it comes out and flies to the dish (the test is the hand: steer holds the button, place moves the tip)
   { const k = await tv$(() => AE.game.items.findIndex(it => !it.big && it.tool === 'tweezers'));
-    const out = await tv.evaluate(async k => { const G = AE.game, it = G.items[k], f = 0; const w0 = G.where(k); G.place(f, w0.x, w0.z); G.steer(f, 0, 0, true);
-      const step = () => new Promise(r => setTimeout(r, 40)); await step(); await step();
-      for (let s = 0; s <= G.lenOf(k) + 0.1 && it.state === 'in'; s += 0.03) { const p = G.ptAt(k, s); G.place(f, p.x + 0.35 + G.body.x, p.z + G.body.z); await step(); }
-      for (let i = 0; i < 40 && it.state === 'in'; i++) await step(); G.steer(f, null); return { st: it.state, zaps: G.F[f].zaps, out: G.F[f].out }; }, k);
+    // (each move waits for a TV frame, and the carry starts once the tweezers hold it: GitHub's TV draws a few frames a second)
+    const out = await tv.evaluate(async k => { const G = AE.game, it = G.items[k], f = 0, step = () => new Promise(r => setTimeout(r, 40));
+      const frames = async n => { const f0 = KIT.renderer.info.render.frame; for (let i = 0; i < 200 && KIT.renderer.info.render.frame < f0 + n; i++) await step(); };
+      G.steer(f, 0, 0, true);
+      for (let i = 0; i < 60 && G.F[f].held !== it; i++) { const w = G.where(k); G.place(f, w.x, w.z); await frames(1); }
+      for (let s = 0; s <= G.lenOf(k) + 0.1 && it.state === 'in'; s += 0.03) { const p = G.ptAt(k, s); G.place(f, p.x + 0.35 + G.body.x, p.z + G.body.z); await frames(1); }
+      for (let i = 0; i < 40 && it.state === 'in'; i++) await frames(1); G.steer(f, null); return { st: it.state, zaps: G.F[f].zaps, out: G.F[f].out, held: G.F[f].held === it }; }, k);
     ok('Carried along its hole without touching the sides, it comes out', out.st !== 'in' && out.out === 1, JSON.stringify(out)); }
   // touching the side: BZZT, it drops to the bottom of its hole and the heart takes a hit
   { const r = await tv.evaluate(async () => { const G = AE.game, f = 4, k = G.items.findIndex(it => !it.big && it.tool === 'magnet' && it.state === 'in'), it = G.items[k], hp = G.hp; let w = G.where(k); G.place(f, w.x, w.z); G.steer(f, 0, 0, true);
