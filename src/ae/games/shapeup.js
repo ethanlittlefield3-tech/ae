@@ -117,6 +117,10 @@ export default {
     const capM = keep(new THREE.MeshStandardMaterial({ vertexColors: true, map: tile, roughness: 0.5, emissive: 0x241a33 }));
     const rimM = keep(new THREE.MeshBasicMaterial({ vertexColors: true }));
     const POSE_C = POSES.map(p => new THREE.Color(p.color));
+    { // a hidden stand-in with the walls' materials and kind of shape, so their shaders are made as the game comes up, not as the first wall rolls in
+      const g = keep(new THREE.BufferGeometry()); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * n), n));
+      g.addGroup(0, 3, 0); g.addGroup(0, 3, 1); const d = new THREE.Mesh(g, [capM, rimM]); d.visible = false; d.castShadow = L.sh; scene.add(d);
+    }
     let walls = [], wallN = 0;
     function makeWall(poses, z, v, second = false) {
       // a panel a lane, each with its hole, all in one mesh: every lid first (the tile material), then every side (the glowing rims)

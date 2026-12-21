@@ -124,6 +124,11 @@ export default {
     // ================= light and sky: a long sunset above the clouds =================
     const hemi = new THREE.HemisphereLight(0xffe0c4, 0x3b2a5c, 1.25), key = new THREE.DirectionalLight(0xffc89a, 2.3), rim = new THREE.DirectionalLight(0xff7a3a, 1.4);
     key.castShadow = L0.sh; key.shadow.mapSize.set(L0.map, L0.map); key.shadow.bias = -0.0006; scene.add(hemi, key, key.target, rim, rim.target);
+    // one point light is always lit (this one, at nothing, while no set has its own): a cut that took the only one away or
+    // brought one back had every shader in view made again, a freeze of half a second or more on a slow machine
+    const spare = new THREE.PointLight(0x000000, 0, 1); scene.add(spare);
+    // and the same for fog: a scene with none gets fog too far away to see, or every cut into or out of fog did it again
+    const noFog = () => new THREE.Fog(0x000000, 1e4, 2e4);
     const lightAt = (x, y, z, r = 14, far = 80) => { key.target.position.set(x, y, z); key.position.set(x - 9, y + 18, z + 12); rim.target.position.set(x, y, z); rim.position.set(x + 6, y + 5, z - 20); Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far }); key.shadow.camera.updateProjectionMatrix(); };
     const sky = new THREE.Group(); scene.add(sky);
     { const g = keep(new THREE.SphereGeometry(900, 32, 18)), p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
@@ -366,9 +371,13 @@ export default {
 
     // ================= the sets: each built the first time a scene needs it =================
     const sets = {}, setOf = { sky: () => sky };
+    // the next scene's sets are built as this one starts, hidden, and their shaders made on the side while it plays: built at
+    // the cut itself, a set's new shaders held the picture up there
+    function prep(i) { const m = SCENES[i + 1], N = m && sc[m.id]; if (!N || !N.sets) return; for (const k of N.sets) if (BUILD[k] && !sets[k]) { const g = sets[k] = BUILD[k](); g.visible = false; scene.add(g); ctx.ready(g, scene, camera); } }
     function setsOn(list) {
       for (const k of ['plane1', 'jet', 'hold', 'cabin', 'suite', 'ground']) if (sets[k]) sets[k].visible = list.includes(k);
       for (const k of list) if (BUILD[k] && !sets[k]) { sets[k] = BUILD[k](); scene.add(sets[k]); }
+      spare.visible = !['plane1', 'hold'].some(k => sets[k] && sets[k].visible);
       sky.visible = list.includes('sky'); sea.visible = list.includes('sea');
       if (!list.includes('clouds')) { puffs.visible = false; cloudBox = null; }
       streaks.visible = false; skBox = null;
@@ -437,10 +446,10 @@ export default {
     function go(i) {
       if (S && S.exit) S.exit();
       if (i >= SCENES.length) { finish(); return; }
-      goonsOn(false); nadesOn(false); if (general) general.root.visible = false; if (prez) prez.root.visible = false; CAM.shake = 0; scene.fog = null; hemi.intensity = 1.2; key.intensity = 2.3;
+      goonsOn(false); nadesOn(false); if (general) general.root.visible = false; if (prez) prez.root.visible = false; CAM.shake = 0; scene.fog = noFog(); hemi.intensity = 1.2; key.intensity = 2.3;
       si = i; const m = SCENES[i]; S = sc[m.id]; S.m = m; S.len = m.len * LEN; S.over = 0; st = 0; ending = -1; tagsOn = true; ringsOn = false; fxWind.set(0, 0, 0); CAM.wroll = 0; CAM.wfov = 50; CAM.rate = 3; el.xhs.innerHTML = ''; meter(null);
       for (const c of C) { c.stun = 0; c.inv = 0; c.k = {}; c.ch.st.squash = 0; c.ch.root.scale.setScalar(1); c.ch.root.rotation.set(0, 0, 0); c.ch.root.visible = true; c.ch.body.rotation.z = 0; c.ch.st.spin = 0; c.lab = ''; c.labT = 0; c.ch.hold(null); }
-      setsOn(S.sets); S.enter(); snap(); if (!S.noPush) { const back = _p.copy(CAM.p).sub(CAM.t); CAM.p.addScaledVector(back, 0.22); CAM.p.y += 0.6; }
+      setsOn(S.sets); S.enter(); prep(i); snap(); if (!S.noPush) { const back = _p.copy(CAM.p).sub(CAM.t); CAM.p.addScaledVector(back, 0.22); CAM.p.y += 0.6; }
       card(m); flash(0.5); whoosh(0.18, 1400, 0.35); if (i > 0) snd('hj-sting', 'ding', 0.5); cutT = T + 0.5;
       for (const c of C) { pad(c); status(c, `${String(m.no).padStart(2, '0')} · ${m.name}`); }
       hud.className = 'hud-highjack cut sc-' + m.id;
@@ -512,6 +521,8 @@ export default {
     const FALL = { a0: 150, v: 9.2, chute: 2.7, zone: [11, 34], auto: 5 };
     const ft = a => Math.max(0, Math.round(a * 80 / 50) * 50);
     let geese = null; const GS = [];
+    function makeGeese() { if (geese) return; const s = shapes(); s.add(ball(0.32, 10, 8), 0xe8e4dc, [0, 0, 0], [0, 0, 0], [1, 0.7, 1.7]).add(cyl(0.07, 0.09, 0.6, 8), 0x1a1a1a, [0, 0.18, 0.55], [0.9, 0, 0]).add(ball(0.12, 8, 6), 0x1a1a1a, [0, 0.38, 0.8]).add(cone(0.05, 0.18, 6), 0xff9a1a, [0, 0.36, 0.95], [PI / 2, 0, 0]).add(box(2.0, 0.05, 0.45), 0x9a968c, [0, 0.05, 0]);
+          geese = new THREE.InstancedMesh(s.geo(), SKIN, 21); own.push(geese.geometry); geese.frustumCulled = false; geese.castShadow = true; scene.add(geese); }
     function jetLocal(x, z) { const dx = x - S.jx, dz = z - S.jz, c = Math.cos(S.jyaw), s = Math.sin(S.jyaw); return { lx: -(dz * c - dx * s), lz: dx * c + dz * s }; }
     function onJet(lx, lz) { if (Math.abs(lz) < 2.1 && lx > -18 && lx < 18.5) return 'roof'; const sw = lx - (2.5 - Math.abs(lz) / 16 * 6.5); if (Math.abs(lz) < 16.4 && sw > -6 && sw < 1.4) return 'wing'; if (lx < -14 && lx > -20.5 && Math.abs(lz) < 7) return 'wing'; return ''; }
     sc.fall = {
@@ -521,9 +532,7 @@ export default {
         C.forEach((c, k) => { const a = k / n * PI * 2 + 0.4; c.x = Math.cos(a) * 3.6; c.z = 7 + Math.sin(a) * 2.6; c.a = FALL.a0 + Math.random() * 2; c.vx = c.vz = 0; c.chute = false; c.land = ''; c.st = 'fall'; c.stun = c.s.booted ? 1.2 : 0; c.spin = 0; c.ch.root.scale.setScalar(1); });
         clouds([-90, 90, -70, 150, -90, 90], V(0, 0, 6), 70, [4, 9]); sea.position.y = -420; lightAt(0, 0, 0, 22, 120);
         scene.fog = new THREE.Fog(0x8f6f9a, 120, 900); hemi.intensity = 1.25;
-        if (!geese) { const s = shapes(); s.add(ball(0.32, 10, 8), 0xe8e4dc, [0, 0, 0], [0, 0, 0], [1, 0.7, 1.7]).add(cyl(0.07, 0.09, 0.6, 8), 0x1a1a1a, [0, 0.18, 0.55], [0.9, 0, 0]).add(ball(0.12, 8, 6), 0x1a1a1a, [0, 0.38, 0.8]).add(cone(0.05, 0.18, 6), 0xff9a1a, [0, 0.36, 0.95], [PI / 2, 0, 0]).add(box(2.0, 0.05, 0.45), 0x9a968c, [0, 0.05, 0]);
-          geese = new THREE.InstancedMesh(s.geo(), SKIN, 21); own.push(geese.geometry); geese.frustumCulled = false; geese.castShadow = true; scene.add(geese); }
-        geese.visible = true; geese.count = 0; GS.length = 0;
+        makeGeese(); geese.visible = true; geese.count = 0; GS.length = 0;
         // three flocks, each timed to cross the crowd as it falls past their height
         for (const [h, sd] of [[112, 1], [74, -1], [42, 1]]) { const tCross = (FALL.a0 - h) / FALL.v, sp = 7.5; for (let q = 0; q < 7; q++) { const row = Math.ceil(q / 2), lat = (q % 2 ? 1 : -1) * row; GS.push({ h, x0: -sd * sp * 3.4 + -sd * row * 1.1, z0: 4 + lat * 1.2 + (Math.random() - 0.5) * 3, vx: sd * sp, t0: tCross - 3.4, hit: 0, flap: Math.random() * 6 }); } }
         winds([-14, 14, FALL.a0 - 28, FALL.a0 + 6, -6, 20], V(0, 62, 0), 46); scene.fog.near = 150; scene.fog.far = 1100;
@@ -600,9 +609,10 @@ export default {
     };
     // the canopies: one instanced mesh, each in its owner's colour
     let chutes = null;
-    function canopies() {
-      if (!chutes) { const s = shapes(); s.add(new THREE.SphereGeometry(1.6, 16, 6, 0, PI * 2, 0, PI * 0.42), 0xffffff, [0, 0, 0], [0, 0, 0], [1.3, 0.75, 0.9]); for (const [x, z] of [[-1.5, -0.8], [1.5, -0.8], [-1.5, 0.8], [1.5, 0.8]]) s.add(cyl(0.012, 0.012, 2.6, 4), 0x222222, [x * 0.5, -1.05, z * 0.5], [z * 0.25, 0, -x * 0.22]);
+    function makeChutes() { if (chutes) return; const s = shapes(); s.add(new THREE.SphereGeometry(1.6, 16, 6, 0, PI * 2, 0, PI * 0.42), 0xffffff, [0, 0, 0], [0, 0, 0], [1.3, 0.75, 0.9]); for (const [x, z] of [[-1.5, -0.8], [1.5, -0.8], [-1.5, 0.8], [1.5, 0.8]]) s.add(cyl(0.012, 0.012, 2.6, 4), 0x222222, [x * 0.5, -1.05, z * 0.5], [z * 0.25, 0, -x * 0.22]);
         chutes = new THREE.InstancedMesh(s.geo(), keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })), 7); own.push(chutes.geometry); chutes.frustumCulled = false; chutes.castShadow = true; scene.add(chutes); C.forEach((c, i) => chutes.setColorAt(i, _c.set(c.col))); chutes.instanceColor.needsUpdate = true; }
+    function canopies() {
+      makeChutes();
       chutes.visible = true; let k = 0;
       for (const c of C) { if (!c.chute || (c.land && c.land !== 'miss')) continue; const r = c.ch.root; _o.position.set(r.position.x, r.position.y + c.ch.height + 2.3, r.position.z); _o.rotation.set(c.vz * 0.04, 0, -c.vx * 0.04); _o.scale.setScalar(Math.min(1, (c.pullA - c.a) / 2 + 0.2)); _o.updateMatrix(); chutes.setMatrixAt(k, _o.matrix); chutes.setColorAt(k, _c.set(c.col)); k++; }
       chutes.count = k; chutes.instanceMatrix.needsUpdate = true; if (chutes.instanceColor) chutes.instanceColor.needsUpdate = true;
@@ -853,7 +863,7 @@ export default {
       for (const g of GN) if (standing(g) && Math.hypot(g.x - nd.x, g.z - nd.z) < nd.r) { const d = Math.hypot(g.x - nd.x, g.z - nd.z) || 1; ko(g, (g.x - nd.x) / d, (g.z - nd.z) / d, null, 0.8); }
     };
     const HOLD_B = [-10.3, 10.3, -3.9, 3.9];
-    function holdCam() { aim(V(0, 14.5, 11.5), V(0, 0, -0.6), 3); CAM.wfov = 48; lightAt(0, 0, 0, 13, 60); scene.fog = null; hemi.intensity = 1.35; }
+    function holdCam() { aim(V(0, 14.5, 11.5), V(0, 0, -0.6), 3); CAM.wfov = 48; lightAt(0, 0, 0, 13, 60); scene.fog = noFog(); hemi.intensity = 1.35; }
 
     // ---------- 4. CARGO HOLD: goons pour in through the door. Punch them out, dodge the grenades ----------
     sc.hold = {
@@ -1088,7 +1098,7 @@ export default {
         S.go = test ? 0.5 : 2.4; S.lead = 1; S.popT = S.go + 0.8; S.pops = 0; S.cart = null; S.cartAt = S.len * 0.45; S.cartDone = false;
         C.forEach((c, k) => { c.st = 'conga'; c.k.cd = 0; c.hx = innerWidth * (0.42 + 0.08 * (k % 4)); c.hy = innerHeight * (0.36 + 0.12 * (k >> 2)); });
         el.xhs.innerHTML = C.map(c => `<div class="xh" style="--pc:${esc(c.col)}"><b>${esc(c.seat.name)}</b></div>`).join(''); C.forEach((c, k) => c.xh = el.xhs.children[k]);
-        scene.fog = null; hemi.intensity = 1.35; key.intensity = 2.1;
+        scene.fog = noFog(); hemi.intensity = 1.35; key.intensity = 2.1;
         const out = C.filter(c => c.s.sucked); if (out.length) { say(out[0].seat.name, "Don't ask how I got back in.", 2.6); } else say('SARGE', 'Conga line. Nobody breaks formation.', 2.4);
         this.cam(true);
       },
@@ -1238,7 +1248,7 @@ export default {
         S.B = { x: 3.2, z: -1.2, vx: 0, vz: 0, face: -PI / 2, hp, max: hp, st: 'intro', t: 0, n: 0, spin: 0, dz: 0, summon: [0.66, 0.33] }; S.qte = null; S.won = false; S.heckle = 9; S.hk = (rnd() * HECKLE.length) | 0;
         if (!chargeLane) { const t = stripeT().clone(); t.needsUpdate = true; chargeLane = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0.5, 0, 0)), keep(new THREE.MeshBasicMaterial({ map: keep(t), transparent: true, opacity: 0.7, depthWrite: false }))); chargeLane.renderOrder = 1; scene.add(chargeLane); } chargeLane.visible = false;
         C.forEach((c, k) => { c.x = -7.4 + (k % 4) * 0.9; c.z = 0.2 + (k > 3 ? 1.4 : 0); c.vx = c.vz = 0; c.face = PI / 2; c.st = 'fight'; });
-        aim(V(0, 13, 10.5), V(0, 0, -0.5), 3); CAM.wfov = 50; lightAt(0, 0, 0, 12, 50); scene.fog = null; hemi.intensity = 1.0;
+        aim(V(0, 13, 10.5), V(0, 0, -0.5), 3); CAM.wfov = 50; lightAt(0, 0, 0, 12, 50); scene.fog = noFog(); hemi.intensity = 1.0;
         say('THE GENERAL', 'You are too late. Also, you are trespassing.', 2.8);
         S.bossD = c => { const B = S.B; return B.st === 'out' || B.st === 'beat' ? 1e9 : Math.hypot(B.x - c.x, B.z - c.z) - 0.75; };
         S.bossPos = () => (S.B.st === 'out' || S.B.st === 'beat' || S.B.st === 'fly' ? null : S.B);
@@ -1593,6 +1603,7 @@ export default {
     G.goto = id => { const i = sceneIndex(id); if (i >= 0) go(i); };
     G.earn = earn; G.blast = blast;
     G.onPick = (seat, id) => { const c = C.find(c => c.seat === seat); if (c && S && S.onPick) S.onPick(c, id); };
+    makeGeese(); makeChutes(); geese.visible = chutes.visible = false; goonsOn(true); goonsOn(false); // (made now, hidden, so their shaders are made with the rest as the game comes up: made at the jump, they froze the fall; the goons at the first fight)
     go(Math.max(0, sceneIndex(QSscene(ctx)) ));
     return G;
   },

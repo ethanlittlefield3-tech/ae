@@ -102,6 +102,9 @@ export default {
     const blob = keep(new THREE.CircleGeometry(1, 18).rotateX(-PI / 2));
     // unit shapes for the scenery: scaled per piece, then baked
     const B1 = keep(new THREE.BoxGeometry(1, 1, 1)), C1 = keep(new THREE.CylinderGeometry(1, 1, 1, 10)), K1 = keep(new THREE.ConeGeometry(1, 1, 10)), S1 = keep(new THREE.SphereGeometry(1, 8, 6)), Q1 = keep(new THREE.PlaneGeometry(1, 1)), T1 = keep(new THREE.TorusGeometry(0.3, 0.12, 6, 12));
+    // every shared material on a hidden stand-in from the start, so all their shaders are made as the game comes up: a part of
+    // town using one the first part didn't (the glowing signs) made its shader as that sprint began
+    for (const m of [roadM, walkM, groundM, glowM, poolM, steamM, sigM, copR, copB, flameM, padM, oilM, sheenM, windM, numbM, lampM, spotM, shadeM]) { const d = new THREE.Mesh(B1, m); d.visible = false; scene.add(d); }
 
     // ----- the road: one long curve, sampled every half unit -----
     let S = [], track = null, feats = [], fireMesh = null, steamMesh = null, crosses = [], D = DIST[0], END = 0, fin = false;

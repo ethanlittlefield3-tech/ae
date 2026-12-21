@@ -329,8 +329,10 @@ export default {
     for (let i = 0; i < 40; i++) holes.setMatrixAt(i, Z); for (let i = 0; i < 160; i++) chipsM.setMatrixAt(i, Z);
     let nHole = 0, decorDirty = true; const chips = [];
     // the scope: a zoomed render of the same wall on a disc, a ring and crosshair over it, the rest of the room dimmed
-    const rtSize = () => (L.pr >= 2 ? 1024 : 640);
-    const rt = keep(new THREE.WebGLRenderTarget(rtSize(), rtSize(), { type: THREE.HalfFloatType, samples: 4 }));
+    // its picture is as sharp as the disc on the screen and a quarter more: it was 1024 across at High whatever the screen,
+    // ten times the pixels the disc shows (each drawn four times for smooth edges), and every frame of the hunt cost five
+    const dbs = new THREE.Vector2(), rtSize = () => { const px = 2 * RS / Math.max(1, camera.top - camera.bottom) * ctx.renderer.getDrawingBufferSize(dbs).y; return Math.min(1024, Math.max(256, Math.ceil(px * 1.25 / 64) * 64)); };
+    const rt = keep(new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 4 }));
     const discM = keep(new THREE.MeshBasicMaterial({ map: rt.texture, depthWrite: false, transparent: true })), discG = keep(new THREE.CircleGeometry(RS, 56));
     const disc = new THREE.Mesh(discG, discM); disc.renderOrder = 8; disc.position.z = 6.1; scene.add(disc);
     const ringM = keep(new THREE.MeshBasicMaterial({ map: tex(A.ring), transparent: true, depthWrite: false })), ringG = keep(new THREE.PlaneGeometry(RS * 2, RS * 2));
@@ -583,6 +585,7 @@ export default {
         const p = aimPoint(); disc.position.x = ring.position.x = p.x; disc.position.y = ring.position.y = p.y;
         const r = RS / ZOOM; Object.assign(zcam, { left: p.x - r, right: p.x + r, top: p.y + r, bottom: p.y - r }); zcam.updateProjectionMatrix();
         scopeOn(false); const shown = E.filter(e => e.tag.visible); for (const e of shown) e.tag.visible = false;
+        const rs = rtSize(); if (rs !== rt.width) rt.setSize(rs, rs); // (the window, the quality level or the picture's pixel budget may have changed)
         renderer.setRenderTarget(rt); renderer.render(scene, zcam); renderer.setRenderTarget(null);
         scopeOn(true); for (const e of shown) e.tag.visible = true;
       }
@@ -624,12 +627,14 @@ export default {
       camera.updateProjectionMatrix();
     };
     G.resize(innerWidth, innerHeight);
-    G.onQuality = (lv, Lq) => { const s = Lq.pr >= 2 ? 1024 : 640; rt.setSize(s, s); };
     G.dispose = () => {
       for (const e of E) { e.ch.dispose(); e.tag.material.map.dispose(); e.tag.material.dispose(); }
       for (const m of [decorM, propM, silM, holes, chipsM]) m.dispose();
       for (const o of own) o.dispose && o.dispose();
     };
+    // the scope draws the wall into a picture of its own, which needs its own shaders (no tone mapping, plain colour): made
+    // now, while the game comes up. Made when the hunter first opened the scope, they froze the picture for half a second.
+    try { const rs = rtSize(); rt.setSize(rs, rs); ctx.warmView(scene, zcam, rt); } catch (e) { }
     screens();
     return G;
   },

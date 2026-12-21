@@ -161,6 +161,7 @@ export default {
     const ringG = (() => { const part = (g, c, a) => { const nv = g.attributes.position.count, cl = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) cl.set([c, c, c, a], i * 4); g.setAttribute('color', new THREE.BufferAttribute(cl, 4)); return g.toNonIndexed(); };
       const parts = [part(new THREE.CircleGeometry(0.36, 24), 1, 0.34), part(new THREE.RingGeometry(0.36, 0.58, 28), 1, 1), part(new THREE.RingGeometry(0.58, 0.68, 28), 0, 0.6)];
       const g = mergeGeometries(parts); parts.forEach(x => x.dispose()); return keep(g); })();
+    { const g = new THREE.Mesh(glassG, glassM); g.visible = false; scene.add(g); } // (a hidden glass in the room from the start, so its shader is made as the game comes up, not at the first drink)
     const Cs = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(0.95);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.6 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
