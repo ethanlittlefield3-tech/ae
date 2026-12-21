@@ -1729,14 +1729,16 @@ try {
   // the bloodstream: BOOST, and a flatline on the way
   await tv$(() => AE.game.goto('blood'));
   { const PL = await tv$(() => AE.game.pilot);
-    await waitFor(tv, () => AE.game.sc === 'blood' && AE.game.PS.cd <= 0, null, 6000); await tapB(phones[PL], 0, 120);
-    ok('BOOST on the pilot\'s phone boosts the pill', await waitFor(tv, () => AE.game.PS.boost > 0 || AE.game.PS.cd > 0, null, 6000));
+    let boosted = false; // (a tap that lands while a slow TV has no picture is not seen, as the phones say PAUSED: tap again)
+    for (let k = 0; k < 3 && !boosted; k++) { await waitFor(tv, () => !AE.dark && AE.game.sc === 'blood' && AE.game.PS.cd <= 0, null, 6000); await tapB(phones[PL], 0, 120 + k); boosted = await waitFor(tv, () => AE.game.PS.boost > 0 || AE.game.PS.cd > 0, null, 4000); }
+    ok('BOOST on the pilot\'s phone boosts the pill', boosted);
     await tv.screenshot({ path: 'tests/out/tv-grampa-blood.png' });
     ok('INSIDE GRAMPA (the blood) draws in under 150 draw calls', (await draws()) < 150, await draws()); }
   await tv$(() => { AE.game.PS.lock = true; AE.game.flat(); });
-  await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'zap', null, 6000); await tv$(() => { if (AE.game.ev) AE.game.ev.t = 6; });
+  await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'zap', null, 6000); await tv$(() => { if (AE.game.ev) AE.game.ev.t = 60; }); // (time for a slow TV to count the taps: the event is ended below, once they are in)
   ok('His heart stops: FLATLINE, and every phone says ZAP', await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'zap' && AE.game.deaths === 1, null, 6000) && (await Promise.all(phones.map(p => waitFor(p, () => /ZAP/.test(document.getElementById('scr').textContent), null, 6000)))).every(Boolean));
-  for (let k = 0; k < 9 && (await tv$(() => !!AE.game.ev)); k++) for (let i = 0; i < 7; i++) { await tapB(phones[i], 0, 130 + k * 7 + i); await tv.waitForTimeout(40); } // (until he is back: a slow TV merges or drops taps)
+  for (let k = 0; k < 9 && (await tv$(() => !!AE.game.ev && AE.game.ev.presses < 14)); k++) for (let i = 0; i < 7; i++) { await tapB(phones[i], 0, 130 + k * 7 + i); await tv.waitForTimeout(40); } // (two each: a slow TV merges or drops taps)
+  await tv$(() => { if (AE.game.ev) AE.game.ev.t = Math.min(AE.game.ev.t, 0.3); }); // (its six seconds were game time: GitHub's slowest TV took over 35 s to play them, with the check waiting)
   ok('Mashing ZAP brings him back', await waitFor(tv, () => !AE.game.ev && AE.game.heart > 16 && AE.game.deaths === 1, null, 12000), JSON.stringify(await tv$(() => [AE.game.heart, AE.game.deaths, AE.game.ev && AE.game.ev.presses])));
   // the clog: crack it, then the pilot RAMs it
   await tv$(() => { AE.game.goto('clog'); AE.game.skip(); });
