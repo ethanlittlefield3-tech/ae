@@ -389,7 +389,8 @@ export default {
       c.path = [...(c.z > FRONT ? route(c.x, c.z, DI.x, DI.z) : []), [DO.x, DO.z], c.car ? [c.car.tx - 1.6, -7.2] : [c.x * 0.2 + (rnd() - 0.5) * 10, -24]]; c.speed = mood === 'storm' ? 4.2 : 2.8;
       setTimeout(() => c.el && c.el.classList.add('gone'), 1800);
     }
-    function drop(c) { c.gone = true; scene.remove(c.root); if (c.ch) c.ch.dispose(); else c.root.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); if (c.el) c.el.remove(); c.el = null; }
+    function drop(c) { c.gone = true; scene.remove(c.root); if (c.tag) { c.tag.material.map.dispose(); c.tag.material.dispose(); c.tag = null; } if (c.ch) c.ch.dispose(); // (a copy's name tag is freed here: out of the scene, nothing else found it)
+      else c.root.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); if (c.el) c.el.remove(); c.el = null; }
 
     // ----- HUD -----
     hud.innerHTML = `<div class="ns-dark"></div><div class="ns-bubs"></div>
@@ -787,7 +788,7 @@ export default {
     G.resize = () => { requestAnimationFrame(fitCam); };
     G.dispose = () => {
       scene.onAfterRender = () => { };
-      for (const f of F) { f.ch.hold(null); f.ch.dispose(); }
+      for (const f of F) { dropHeld(f); f.ch.dispose(); } // (what is still in hand is freed too: let go of first, it was out of reach of the character's own clean-up)
       for (const c of C) if (!c.gone) { if (c.car) { c.car.g.traverse(o => o.isMesh && o.geometry.dispose()); } drop(c); }
       scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });
       for (const o of own) o.dispose && o.dispose();

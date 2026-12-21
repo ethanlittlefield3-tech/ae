@@ -1547,11 +1547,16 @@ try {
     await tv$(() => { const G = AE.game; G.spawn({ doppel: G.F[2].seat, at: 'door' }); });
     ok('Something wearing a crew member\'s face walks in and goes behind the counter', await waitFor(tv, () => AE.game.C.some(c => c.doppel && c.st === 'wait' && c.z > 3.4), null, 20000),
       JSON.stringify(await tv$(() => [AE.game.phase, +AE.game.T.toFixed(1), AE.game.C.filter(c => c.doppel).map(c => [c.st, c.next, +c.x.toFixed(2), +c.z.toFixed(2), c.path.length, c.gone, +c.t.toFixed(1)])])));
+    await tv$(() => { const d = AE.game.C.find(c => c.doppel), r = window.__dopTag = { map: false, mat: false }; d.tag.material.map.addEventListener('dispose', () => { r.map = true; }); d.tag.material.addEventListener('dispose', () => { r.mat = true; }); });
     await tv$(() => { const G = AE.game, d = G.C.find(c => c.doppel); G.place(2, d.x + 1.1, d.z); }); await holdOn(phones[2], 1, 107);
     ok('KICK OUT on the copy: it was not them', await waitFor(tv, () => AE.game.caught === 2 && AE.game.F[2].caught === 1, null, 6000));
-    await letGo(phones[2], 107); }
+    await letGo(phones[2], 107);
+    ok('A coffee poured just before 6 AM...', await nsTry(() => { const G = AE.game; G.place(1, G.ST.coffee.x, G.ST.coffee.z); }, phones[1], 0, 110, () => AE.game.F[1].hold === 'coffee'));
+    await tv$(() => { const r = window.__held = { n: 0, freed: 0 }; AE.game.F[1].held.traverse(o => { if (o.isMesh) { r.n++; o.geometry.addEventListener('dispose', () => { r.freed++; }); } }); }); }
   await tv$(() => AE.game.end());
   ok('6 AM: the shift ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+  ok('...and the cup still in hand is freed with the game (it stayed on the graphics card)', await tv$(() => window.__held.n > 0 && window.__held.freed === window.__held.n), await tv$(() => JSON.stringify(window.__held)));
+  ok('The copy\'s name tag is freed once it is gone (it stayed on the graphics card, one a copy)', await tv$(() => window.__dopTag.map && window.__dopTag.mat), await tv$(() => JSON.stringify(window.__dopTag)));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The wrong throw-out drinks 1, the taken drinks 2, the best spotters hand out 2', r.length === 7 && r[4][0] >= 1 && r[5][0] >= 2 && r[2][2] && r[3][2] && r.every(x => x[2] ? x[1] === 2 : x[1] === 0), JSON.stringify(r)); }
   await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
   }
