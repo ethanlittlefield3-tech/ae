@@ -933,8 +933,10 @@ try {
       ok('Enough rockets in quick succession and the gorilla is DAZED', await waitFor(tv, () => AE.game.ape.daze > 0, null, 8000), JSON.stringify(await tv$(r => [r.map(i => [AE.game.Cs[i].rocket, AE.game.Cs[i].landed]), AE.game.ape.hits.length, AE.game.rockets.length], R))); }
     await tv.screenshot({ path: 'tests/out/tv-gorilla.png' });
     ok('GORILLA WARFARE draws in under 200 draw calls', (await draws()) < 200, await draws());
+    await tv$(() => { const t = AE.game.ape.tag, r = window.__apeTag = { map: false, mat: false }; t.material.map.addEventListener('dispose', () => { r.map = true; }); t.material.addEventListener('dispose', () => { r.mat = true; }); });
     await tv$(() => AE.game.skip());
     ok('Round two: somebody else is the gorilla', await waitFor(tv, a => AE.game.round === 2 && AE.game.phase === 'play' && AE.game.apeIndex !== a, AP, 20000));
+    ok('The last gorilla\'s name tag is freed when the next one\'s goes up (one was left on the graphics card every round)', await tv$(() => window.__apeTag.map && window.__apeTag.mat), await tv$(() => JSON.stringify(window.__apeTag)));
     await tv$(() => AE.game.skip());
     ok('After the last gorilla the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The biggest damage bill hands out 3; flattened little guys drink', r[AP][1] >= 3 && r[AP][2] && r[LI[0]][0] >= 1 && r[LI[1]][0] >= 1, JSON.stringify(r)); } }

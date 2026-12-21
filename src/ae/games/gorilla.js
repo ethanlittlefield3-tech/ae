@@ -332,7 +332,8 @@ export default {
       for (const c of Cs) c.ape = false;
       apeC = Cs[order[round - 1]]; apeC.ape = true; apeC.ch.root.visible = false; apeC.apeFlatsR = 0; apeC.apeFallsR = 0;
       rebuild(); buildApe(ctx.color(apeC.seat));
-      if (ape.tag) scene.remove(ape.tag); ape.tag = ctx.nameTag(apeC.seat.name, ctx.color(apeC.seat), { scale: 3.2 }); scene.add(ape.tag);
+      if (ape.tag) { scene.remove(ape.tag); ape.tag.material.map.dispose(); ape.tag.material.dispose(); } // (the last gorilla's tag is freed: taken down only, it stayed on the graphics card, one a round)
+      ape.tag = ctx.nameTag(apeC.seat.name, ctx.color(apeC.seat), { scale: 3.2 }); scene.add(ape.tag);
       Object.assign(ape, { c: apeC, x: 0, z: 0, h: PI, vx: 0, vz: 0, act: null, at: 0, cool: 0, held: null, holdT: 0, daze: 0, flinch: 0, hits: [], safe: 0, drop: 26 });
       need = littles().length >= 4 ? 3 : 2;
       const outer = []; for (const sx of SX) for (const sz of [SZ[0], SZ[3]]) outer.push({ x: sx, z: sz }); for (const sz of [SZ[1], SZ[2]]) for (const sx of [SX[0], SX[5]]) outer.push({ x: sx, z: sz });
