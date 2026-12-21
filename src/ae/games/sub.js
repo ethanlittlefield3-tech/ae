@@ -418,6 +418,9 @@ export default {
 
     // ================= the sets: each built the first time a scene needs it =================
     const sets = {};
+    // the next scene's sets are built as this one starts, hidden, and their shaders made on the side while it plays: built at
+    // the cut itself, a set's new shaders held the picture up there
+    function prep(i) { const m = SCENES[i + 1], N = m && sc[m.id]; if (!N || !N.sets) return; for (const k of N.sets) if (BUILD[k] && !sets[k]) { const g = sets[k] = BUILD[k](); g.visible = false; scene.add(g); ctx.ready(g, scene, camera); } }
     function setsOn(list) {
       for (const k of ['ocean', 'boat', 'cut', 'deep', 'lair']) if (sets[k]) sets[k].visible = list.includes(k);
       for (const k of list) if (BUILD[k] && !sets[k]) { sets[k] = BUILD[k](); scene.add(sets[k]); }
@@ -669,7 +672,7 @@ export default {
       tagsOn = true; ringsOn = false; crosshairs(false); tubes(false); meter(null); gauge(null); hpBar(null); sonar(null); el.ink.style.opacity = 0; skip.root.visible = false; scene.add(skip.root); TL.length = 0;
       si = i; const m = SCENES[i]; S = sc[m.id]; S.m = m; S.len = m.len * LEN; S.over = 0; st = 0; ending = -1;
       for (const c of C) { home(c); c.stun = 0; c.inv = 0; c.k = {}; c.y = 0; c.vx = c.vy = c.vz = 0; c.st = ''; c.ch.st.squash = 0; c.ch.root.scale.setScalar(1); c.ch.root.rotation.set(0, 0, 0); c.ch.root.visible = true; c.ch.body.rotation.set(0, 0, 0); c.ch.st.spin = 0; c.lab = ''; c.labT = 0; c.ch.hold(null); c._ui = null; }
-      setsOn(S.sets); S.enter(); snap(); if (!S.noPush) { const back = _p.copy(CAM.p).sub(CAM.t); CAM.p.addScaledVector(back, 0.2); CAM.p.y += 0.5; }
+      setsOn(S.sets); S.enter(); prep(i); snap(); if (!S.noPush) { const back = _p.copy(CAM.p).sub(CAM.t); CAM.p.addScaledVector(back, 0.2); CAM.p.y += 0.5; }
       card(m); flash(0.45, '#bff'); whoosh(0.18, 700, 0.4); if (i > 0) snd('sb-sting', 'ding', 0.5); cutT = T + 0.5; blub(0.12);
       for (const c of C) { pad(c); status(c, `${String(m.no).padStart(2, '0')} · ${m.name}`); }
       hud.className = 'hud-sub cut sc-' + m.id;
