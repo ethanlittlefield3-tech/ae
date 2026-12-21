@@ -101,6 +101,10 @@ body.playing #pj{display:none} body.playing #pp{display:block}
 @media (orientation:portrait){.dpad{flex-direction:column;justify-content:flex-start;padding-top:14px}.dwrap{width:min(calc(100vw - 40px),calc(100vh - 330px),520px)}.dside{width:min(100%,380px)}}
 #scr.form [data-draw]{border:3px dashed var(--acc);background:#0A100D;color:#EDF3EA;font:800 18px var(--font);letter-spacing:.08em;min-height:52px;touch-action:manipulation}
 @media (orientation:landscape) and (max-height:520px){#scr.form [data-draw]{grid-column:1;min-height:42px;font-size:15px}}
+/* a phone on its side is short: the form keeps to main's heights (no underline, no gap under the row buttons), the colours sit beside the heading (one row where they fit at a size a thumb can hit) and DRAW YOUR FACE moves to the right-hand column, so the whole form fits with nothing under the fold; the plate's buttons close up a little so its heading clears the bar and BACK clears the bottom of an upright phone */
+@media (orientation:landscape) and (max-height:520px){#scr.form .sheet{padding-bottom:10px}#scr.form .sheet h2::after{display:none}#scr.form .frow button,#scr.form .go{margin-bottom:0}#scr.form [data-draw]{grid-column:2}
+#scr.form .sheet:has(.fcols) h2{grid-column:1}#scr.form .sheet:has(.fcols) .fcols{grid-row:1;align-self:center;display:grid;grid-template-columns:repeat(auto-fill,minmax(33px,1fr));gap:6px}#scr.form .fcols button{width:100%;max-width:36px;height:auto;aspect-ratio:1}}
+.dside{gap:8px}.dside .go{margin-bottom:0}
 #plost{position:absolute;inset:0;display:none;place-items:center;background:rgba(14,21,18,.92);z-index:5;text-align:center;padding:20px}
 body.lost #plost{display:grid}
 #phold{position:absolute;left:0;right:0;top:46px;bottom:0;display:none;place-items:center;padding:14px;background:rgba(14,21,18,.78);z-index:20;pointer-events:none;text-align:center}
