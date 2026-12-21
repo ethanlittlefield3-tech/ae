@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 30, shapeup: 30, badtrip: 30, standoff: 30, kaiju: 30, zombieprom: 30, babysitter: 30, broke: 6, random: 37, late: 5, twice: 11, fit: 15 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 30, shapeup: 30, badtrip: 30, standoff: 30, kaiju: 30, zombieprom: 30, babysitter: 30, nobody: 30, broke: 6, random: 37, late: 5, twice: 11, fit: 15 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -49,7 +49,7 @@ const draws = () => tv$(() => KIT.renderer.info.render.calls);
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2&bttrips=2&bttime=150&sotalk=30&sodraw=30&kjr=1&kjt=150&zpr=2&zpt=600&zpcrown=999&bsr=1&bst=90`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=400&orr=1&elfloors=6&elraces=2&ellast=8&eltime=25&elstuck=0&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2&bttrips=2&bttime=150&sotalk=30&sodraw=30&kjr=1&kjt=150&zpr=2&zpt=600&zpcrown=999&bsr=1&bst=90&nbpat=6&nbt=200`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -2430,6 +2430,64 @@ try {
     ok('Into three of the five: the babies win the round (bsr=1) and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
       ok('The sitter drinks 3, the top score hands out 2', r[SI][0] >= 3 && r.some(x => x[2] && x[1] === 2) && r[HJ][2], JSON.stringify(r)); } }
+  }
+  // ================= DR. NOBODY =================
+  if (section('nobody')) {
+  await tally();
+  await play('nobody');
+  ok('DR. NOBODY starts: GUS is the patient, six surgeons with tweezers, magnets and plungers, five things in five holes', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'nobody' && AE.game.phase === 'op' && AE.game.patient.seat.name === 'GUS' && AE.game.F.length === 6 && AE.game.F.map(f => f.tool).join() === 'tweezers,magnet,plunger,tweezers,magnet,plunger' && AE.game.items.length === 5 && AE.game.items.every(it => it.state === 'in'), null, 20000));
+  ok('Surgeons\' phones say GRAB; the patient\'s says TWITCH and GROAN', (await Promise.all(phones.slice(0, 6).map(p => waitFor(p, () => /GRAB/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000)))).every(Boolean) && await waitFor(phones[6], () => /TWITCH/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /GROAN/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 8000));
+  ok('DR. NOBODY draws in under 150 draw calls', (await draws()) < 150, await draws());
+  await tv.screenshot({ path: 'tests/out/tv-nobody.png' });
+  // a real thumb: hold GRAB over a thing the tweezers lift, and the phone's button turns into LET GO; let go and it is put down
+  { const k = await tv$(() => { const G = AE.game, k = G.items.findIndex(it => !it.big && it.tool === 'tweezers'); const w = G.where(k); G.place(0, w.x, w.z); return k; });
+    const b = phones[0].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 150, pointerType: 'touch', bubbles: true });
+    ok('Holding GRAB on it picks it up', await waitFor(tv, k => AE.game.F[0].held === AE.game.items[k], k, 6000));
+    ok('...and the phone\'s button says LET GO', await waitFor(phones[0], () => /LET GO/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000));
+    await phones[0].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 150, pointerType: 'touch', bubbles: true })));
+    ok('Letting go puts it down where it is', await waitFor(tv, k => !AE.game.F[0].held && AE.game.items[k].state === 'in' && !AE.game.items[k].by.length, k, 6000)); }
+  // the stick moves the tool
+  { const x0 = await tv$(() => AE.game.F[3].x), za = await phones[3].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await phones[3].mouse.move(ax, ay); await phones[3].mouse.down(); await phones[3].mouse.move(ax + 60, ay, { steps: 4 });
+    ok('The stick moves the surgeon\'s tool', await waitFor(tv, x0 => AE.game.F[3].x > x0 + 0.3, x0, 6000)); await phones[3].mouse.up(); }
+  // carried along the middle of its hole it comes out and flies to the dish (the test is the hand: steer holds the button, place moves the tip)
+  { const k = await tv$(() => AE.game.items.findIndex(it => !it.big && it.tool === 'tweezers'));
+    const out = await tv.evaluate(async k => { const G = AE.game, it = G.items[k], f = 0; const w0 = G.where(k); G.place(f, w0.x, w0.z); G.steer(f, 0, 0, true);
+      const step = () => new Promise(r => setTimeout(r, 40)); await step(); await step();
+      for (let s = 0; s <= G.lenOf(k) + 0.1 && it.state === 'in'; s += 0.03) { const p = G.ptAt(k, s); G.place(f, p.x + 0.35 + G.body.x, p.z + G.body.z); await step(); }
+      for (let i = 0; i < 40 && it.state === 'in'; i++) await step(); G.steer(f, null); return { st: it.state, zaps: G.F[f].zaps, out: G.F[f].out }; }, k);
+    ok('Carried along its hole without touching the sides, it comes out', out.st !== 'in' && out.out === 1, JSON.stringify(out)); }
+  // touching the side: BZZT, it drops to the bottom of its hole and the heart takes a hit
+  { const r = await tv.evaluate(async () => { const G = AE.game, f = 4, k = G.items.findIndex(it => !it.big && it.tool === 'magnet' && it.state === 'in'), it = G.items[k], hp = G.hp; const w = G.where(k); G.place(f, w.x, w.z); G.steer(f, 0, 0, true);
+      const step = () => new Promise(r => setTimeout(r, 40)); for (let i = 0; i < 4; i++) await step();
+      const held = G.F[f].held === it; G.place(f, w.x, w.z + 0.8); // most of a unit sideways in one go: through the wall
+      for (let i = 0; i < 75 && !G.F[f].zaps; i++) await step(); G.steer(f, null);
+      return { held, zaps: G.F[f].zaps, hp, now: G.hp, back: Math.hypot(it.lx - it.hole.pts[0][0], it.lz - it.hole.pts[0][1]) < 0.01 }; });
+    ok('Touching the side is a BZZT: it drops back to the bottom and the heart takes 15', r.held && r.zaps === 1 && r.now === r.hp - 15 && r.back, JSON.stringify(r)); }
+  // the patient's buttons
+  { await phones[6].locator('.bigb[data-i="0"]').dispatchEvent('pointerdown', { pointerId: 151, pointerType: 'touch', bubbles: true });
+    await phones[6].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 151, pointerType: 'touch', bubbles: true })));
+    ok('The patient taps TWITCH: a warning, then the whole body jumps', await waitFor(tv, () => AE.game.twitches === 2 && AE.game.tell > 0, null, 6000) && await waitFor(tv, () => Math.hypot(AE.game.body.x, AE.game.body.z) > 0.08, null, 6000));
+    ok('...and the patient\'s phone counts it down', await waitFor(phones[6], () => /2 left/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000));
+    await phones[6].locator('.bigb[data-i="1"]').dispatchEvent('pointerdown', { pointerId: 152, pointerType: 'touch', bubbles: true });
+    await phones[6].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 152, pointerType: 'touch', bubbles: true })));
+    ok('GROAN puts words over the patient\'s head', await waitFor(tv, () => document.querySelector('.hud-nobody .bubble.on')?.textContent.length > 3, null, 6000)); }
+  // the big one takes two hands: one alone cannot shift it, two together can
+  await tv.waitForTimeout(2000); // (the twitch settles first)
+  { const r = await tv.evaluate(async () => { const G = AE.game, k = G.items.findIndex(it => it.big), it = G.items[k], w = G.where(k), step = () => new Promise(r => setTimeout(r, 40));
+      G.place(2, w.x, w.z); G.steer(2, 0, 0, true); for (let i = 0; i < 4; i++) await step();
+      const p = G.ptAt(k, 0.3); G.place(2, p.x + 0.35 + G.body.x, p.z + G.body.z); for (let i = 0; i < 8; i++) await step();
+      const alone = Math.hypot(it.lx - it.hole.pts[0][0], it.lz - it.hole.pts[0][1]), one = it.by.length;
+      G.place(2, w.x, w.z); G.place(5, w.x, w.z); G.steer(5, 0, 0, true); for (let i = 0; i < 4; i++) await step();
+      for (let i = 0; i < 25; i++) { G.place(2, p.x + 0.35 + G.body.x, p.z + G.body.z); G.place(5, p.x + 0.35 + G.body.x, p.z + G.body.z); await step(); }
+      const both = Math.hypot(it.lx - it.hole.pts[0][0], it.lz - it.hole.pts[0][1]); G.steer(2, null); G.steer(5, null);
+      return { one, alone: +alone.toFixed(3), two: it.by.length, both: +both.toFixed(3), zaps: G.F[2].zaps + G.F[5].zaps }; });
+    ok('The big thing in the gut does not move for one surgeon, and moves for two', r.one === 1 && r.alone < 0.02 && r.both > 0.15, JSON.stringify(r)); }
+  await tv.screenshot({ path: 'tests/out/tv-nobody-2.png' });
+  await tv$(() => { const G = AE.game; G.items.forEach((it, k) => { if (it.state === 'in') G.pull(k); }); });
+  ok('All five out: CURED, and the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
+    ok('The patient drinks 2, the surgeon who pulled the most hands out 2, the surgeons win', r[6][0] === 2 && !r[6][2] && r[0][1] === 2 && r[0][2], JSON.stringify(r)); }
   }
   // ----- a game that breaks (an error in its own code) must not freeze the night. It used to: the TV stood still on the
   // broken game until somebody found Q on its keyboard, and a game that broke while it started could not be left at all. -----
