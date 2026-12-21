@@ -130,7 +130,7 @@ export default {
     jawA.add(P(new THREE.BoxGeometry(0.03, 0.02, 0.2), 0xc9d1d8, [0, 0, -0.1]), P(new THREE.CylinderGeometry(0.022, 0.022, 0.26, 8), 0xe8342a, [0, 0, 0.13], { r: [PI / 2, 0, 0] }));
     jawB.add(P(new THREE.BoxGeometry(0.03, 0.02, 0.2), 0xaab4bb, [0, 0, -0.1]), P(new THREE.CylinderGeometry(0.022, 0.022, 0.26, 8), 0xe8342a, [0, 0, 0.13], { r: [PI / 2, 0, 0] }));
     bake(jawA, [], { shadows: true }); bake(jawB, [], { shadows: true }); tool.add(jawA, jawB, glove); tool.position.set(0, 0.36, 0.12); tool.rotation.x = -0.25; rig.add(tool);
-    function setGlove(seat) { glove.clear(); const col = new THREE.Color(ctx.color(seat)); const g = Gp(P(new THREE.SphereGeometry(0.1, 12, 9), col, [0, 0, 0.24], { s: [1.1, 0.8, 1.2] }), P(new THREE.CylinderGeometry(0.07, 0.085, 0.5, 10), col.clone().multiplyScalar(0.7), [0, -0.03, 0.55], { r: [PI / 2 - 0.12, 0, 0] }), ...[-0.07, 0, 0.07].map(x => P(new THREE.SphereGeometry(0.04, 8, 6), col, [x, 0.01, 0.15], { s: [1, 1, 1.6] }))); glove.add(bake(g, [], { shadows: true })); }
+    function setGlove(seat) { glove.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); glove.clear(); const col = new THREE.Color(ctx.color(seat)); const g = Gp(P(new THREE.SphereGeometry(0.1, 12, 9), col, [0, 0, 0.24], { s: [1.1, 0.8, 1.2] }), P(new THREE.CylinderGeometry(0.07, 0.085, 0.5, 10), col.clone().multiplyScalar(0.7), [0, -0.03, 0.55], { r: [PI / 2 - 0.12, 0, 0] }), ...[-0.07, 0, 0.07].map(x => P(new THREE.SphereGeometry(0.04, 8, 6), col, [x, 0.01, 0.15], { s: [1, 1, 1.6] }))); glove.add(bake(g, [], { shadows: true })); } // (the last cutter's glove is freed: cleared only, it stayed on the graphics card, two a game)
     // smoke for the bad ending
     const puffG = keep(new THREE.SphereGeometry(0.3, 10, 8)), puffM = keep(new THREE.MeshBasicMaterial({ color: 0x1a1a1a, transparent: true, opacity: 0.85 })), puffs = Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(puffG, puffM); m.visible = false; m.userData.a = i / 7 * PI * 2; scene.add(m); return m; });
     // a fireball for BANG, a spark for each snip
@@ -147,7 +147,7 @@ export default {
     let T = 0, idx = -1, first = Math.floor(rnd() * n), phase = 'brief', pt = 0, bomb = null, plan = null, live = [], stage = null, cuts = 0, left = 0, aim = -1, cutter = null, snip = 0, shake = 0, tick = 0, defused = 0, used = 0, hands = [];
     let shiftT = 0, every = 0, dark = 0, joltT = 0, horn = false, clack = 0, tunnels = 0, jolts = 0;
     const G = { scene, camera, done: false, results: [], headline: '', W, get phase() { return phase; }, get stage() { return stage; }, get bomb() { return bomb; }, get live() { return live; }, get cutter() { return cutter; }, get aim() { return aim; }, get left() { return left; }, get hands() { return hands; }, get bombNo() { return idx + 1; },
-      get dark() { return dark; }, get shiftT() { return shiftT; }, get tunnels() { return tunnels; }, get jolts() { return jolts; }, get colors() { return live.map(i => bomb.wires[i]); } };
+      get dark() { return dark; }, get shiftT() { return shiftT; }, get glove() { return glove; }, get tunnels() { return tunnels; }, get jolts() { return jolts; }, get colors() { return live.map(i => bomb.wires[i]); } };
     const nextJolt = () => 8 + rnd() * 7;
 
     function nextBomb() {

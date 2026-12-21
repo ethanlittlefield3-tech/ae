@@ -347,6 +347,7 @@ try {
   await tapOpt(phones[picker2], 'redone'); await waitFor(tv, () => AE.state === 'story'); await waitFor(phones[picker2], () => !!document.querySelector('.opts button[data-id="go"]')); await tapOpt(phones[picker2], 'go');
   ok('CUT THE RED ONE starts with a bomb and a cutter', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'redone' && AE.game.phase === 'live' && AE.game.stage));
   const b1 = await tv$(() => ({ cutter: AE.seats.list.indexOf(AE.game.cutter.seat), safe: AE.game.stage.safe, live: AE.game.live.slice(), scraps: AE.game.stage.scraps.map(s => s.text), wires: AE.game.bomb.wires.length }));
+  await tv$(() => { window.__glove = []; AE.game.glove.traverse(o => { if (o.isMesh) { const r = { freed: false }; o.geometry.addEventListener('dispose', () => { r.freed = true; }); window.__glove.push(r); } }); }); // (the cutter's glove, to see it go with the bomb)
   ok('The cutter\'s phone has one button per wire and no manual', await waitFor(phones[b1.cutter], n => document.querySelectorAll('.opts button[data-id^="w"]').length === n && !document.querySelector('.page'), b1.wires));
   const pages = (await Promise.all(phones.map((p, i) => i === b1.cutter ? [] : p.evaluate(() => [...document.querySelectorAll('.page')].map(e => e.textContent.replace(/^SCRAP \d+/, ''))))));
   ok('Every reader holds a scrap, and together they hold the whole manual', pages.every((pg, i) => i === b1.cutter || pg.length >= 1) && pages.flat().sort().join('|') === b1.scraps.slice().sort().join('|'), `${pages.flat().length} scraps for 6 readers`);
@@ -360,6 +361,7 @@ try {
   await waitFor(phones[b1.cutter], () => /AGAIN/i.test(document.getElementById('scr').textContent)); await tapOpt(phones[b1.cutter], 'w' + b1.safe);
   ok('The second tap cuts, and the right wire defuses bomb 1', await waitFor(tv, () => AE.game.phase === 'safe' || AE.game.bombNo === 2));
   ok('Bomb 2 has a new cutter and needs two cuts', await waitFor(tv, c => AE.game.bombNo === 2 && AE.game.phase === 'live' && AE.seats.list.indexOf(AE.game.cutter.seat) === (c + 1) % 7 && document.querySelectorAll('.hud-redone .dots i').length === 2, b1.cutter, 20000));
+  ok('The last cutter\'s glove is freed when the next one puts theirs on (two were left on the graphics card every game)', await tv$(() => window.__glove.length > 0 && window.__glove.every(r => r.freed)), await tv$(() => JSON.stringify(window.__glove)));
   { // the train: a tunnel repaints the wires and deals a new manual; a jolt knocks the cutters off their wire
     const t0 = await tv$(() => ({ cols: AE.game.colors.join(), scraps: AE.game.stage.scraps.map(s => s.text).join('|'), cutter: AE.seats.list.indexOf(AE.game.cutter.seat) }));
     await waitFor(phones[t0.cutter], () => document.querySelectorAll('.opts button[data-id^="w"]').length > 0);
