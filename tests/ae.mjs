@@ -914,7 +914,9 @@ try {
     { const V = LI[0]; await tv.waitForTimeout(800); await tv$(([a, v]) => { AE.game.place(a, 4.5, 4.5, 0); AE.game.place(v, 4.5, 7.8); }, [AP, V]); await tv.waitForTimeout(200); await holdB(apeP, 0, 71);
       ok('A little guy under the fists is flattened', await waitFor(tv, v => AE.game.Cs[v].flats === 1, V, 6000), JSON.stringify(await tv$(v => [AE.game.Cs[v].st, AE.game.Cs[v].x, AE.game.Cs[v].z, AE.game.ape.act], V)));
       ok('...and their phone says FLATTENED', await waitFor(phones[V], () => /FLATTENED/.test(document.getElementById('scr').textContent), null, 6000)); }
-    { const V = LI[1]; await tv.waitForTimeout(800); await tv$(([a, v]) => { AE.game.place(a, -4.5, 4.5, 0); AE.game.place(v, -4.5, 7.3); }, [AP, V]); await tv.waitForTimeout(200); await holdB(apeP, 1, 72);
+    { const V = LI[1]; await tv.waitForTimeout(800);
+      for (let k = 0; k < 3 && (await tv$(v => AE.game.Cs[v].st, V)) !== 'held'; k++) { // (again if a press is lost: GitHub's TV pauses for want of a picture)
+        await tv$(([a, v]) => { AE.game.place(a, -4.5, 4.5, 0); AE.game.place(v, -4.5, 7.3); }, [AP, V]); await tv.waitForTimeout(200); await holdB(apeP, 1, 72 + k * 100); await waitFor(tv, v => AE.game.Cs[v].st === 'held', V, 2500); }
       ok('GRAB picks up the little guy in front', await waitFor(tv, v => AE.game.Cs[v].st === 'held', V, 6000), JSON.stringify(await tv$(v => [AE.game.Cs[v].st, AE.game.ape.act, AE.game.ape.cool], V)));
       ok('...their phone says WRIGGLE and the gorilla\'s says THROW', await waitFor(phones[V], () => /WRIGGLE/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000) && await waitFor(apeP, () => /THROW/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
       await tv.waitForTimeout(700); await holdB(apeP, 1, 73);
@@ -1731,7 +1733,7 @@ try {
   await tv$(() => { AE.game.PS.lock = true; AE.game.flat(); });
   await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'zap', null, 6000); await tv$(() => { if (AE.game.ev) AE.game.ev.t = 6; });
   ok('His heart stops: FLATLINE, and every phone says ZAP', await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'zap' && AE.game.deaths === 1, null, 6000) && (await Promise.all(phones.map(p => waitFor(p, () => /ZAP/.test(document.getElementById('scr').textContent), null, 6000)))).every(Boolean));
-  for (let k = 0; k < 3; k++) for (let i = 0; i < 7; i++) { await tapB(phones[i], 0, 130 + k * 7 + i); await tv.waitForTimeout(40); }
+  for (let k = 0; k < 9 && (await tv$(() => !!AE.game.ev)); k++) for (let i = 0; i < 7; i++) { await tapB(phones[i], 0, 130 + k * 7 + i); await tv.waitForTimeout(40); } // (until he is back: a slow TV merges or drops taps)
   ok('Mashing ZAP brings him back', await waitFor(tv, () => !AE.game.ev && AE.game.heart > 16 && AE.game.deaths === 1, null, 12000), JSON.stringify(await tv$(() => [AE.game.heart, AE.game.deaths, AE.game.ev && AE.game.ev.presses])));
   // the clog: crack it, then the pilot RAMs it
   await tv$(() => { AE.game.goto('clog'); AE.game.skip(); });
@@ -2067,8 +2069,9 @@ try {
     for (let k = 0; k < 6; k++) await tapB(phones[Wg], 0, 150 + k);
     ok('While a goon stands over a zip-tied friend, WRIGGLE does nothing', await tv$(i => AE.game.F[i].down && AE.game.F[i].wrig === 0, Wg), await tv$(i => AE.game.F[i].wrig, Wg));
     await tv$(() => AE.game.goon(2, { ko: 999 }));
-    for (let k = 0; k < 60 && await tv$(i => AE.game.F[i].down, Wg); k++) await tapB(phones[Wg], 0, 160 + k);
-    ok('...once he is gone, about twenty taps of WRIGGLE and they are loose by themselves', await waitFor(tv, i => !AE.game.F[i].down && AE.game.F[i].wriggles === 1, Wg, 4000), JSON.stringify(await tv$(i => [AE.game.F[i].down, AE.game.F[i].wrig], Wg)));
+    // (one tap a TV frame: the kit counts every tap between two frames as one press, and GitHub's TV draws a few a second)
+    for (let k = 0; k < 80 && await tv$(i => AE.game.F[i].down, Wg); k++) { const f0 = await tv$(() => KIT.renderer.info.render.frame); await tapB(phones[Wg], 0, 160 + k); await waitFor(tv, f0 => KIT.renderer.info.render.frame > f0 + 1, f0, 3000); }
+    ok('...once he is gone, about twenty taps of WRIGGLE and they are loose by themselves', await waitFor(tv, i => !AE.game.F[i].down && AE.game.F[i].wriggles === 1, Wg, 4000), JSON.stringify(await tv$(i => { const G = AE.game, f = G.F[i]; return [f.down, f.wrig, G.phase, G.goons.map(g => [g.ko > 0 ? 'out' : 'up', +Math.hypot(g.x - f.x, g.z - f.z).toFixed(1)]).filter(g => g[1] < 4)]; }, Wg)));
     // the goons catching everyone is not the end any more: they can all still wriggle out, and only the clock ends it
     await tv$(() => { const G = AE.game; G.F.forEach((f, i) => G.tie(i)); });
     { const t0 = await tv$(() => AE.game.tR); await waitFor(tv, t0 => AE.game.tR > t0 + 1.5, t0, 10000);
