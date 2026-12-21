@@ -2231,8 +2231,10 @@ try {
   ok('Hole 3 is THE GATOR', await waitFor(tv, () => AE.state === 'game' && AE.game.S.H.id === 'gator' && AE.game.phase === 'play', null, 15000));
   await tv.waitForTimeout(400); await tv.screenshot({ path: 'tests/out/tv-minigolf-gator.png' });
   ok('THE GATOR draws in under 150 draw calls', (await draws()) < 150, await draws());
+  await tv$(() => { const r = window.__mgGeo = []; const seen = new Set(); AE.game.scene.traverse(o => { const g = o.isMesh && o.geometry; if (!g || seen.has(g)) return; seen.add(g); const x = { name: g.type + '<' + (o.parent ? o.parent.type : '') + (o.userData.baked ? '*' : ''), freed: false }; r.push(x); g.addEventListener('dispose', () => { x.freed = true; }); }); });
   await tv$(() => AE.game.endHole());
   ok('After the last hole: the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
+  ok('...and everything the last hole was built from is freed with the game (a piece of it stayed on the graphics card)', await tv$(() => window.__mgGeo.length > 20 && window.__mgGeo.every(x => x.freed)), await tv$(() => JSON.stringify({ n: window.__mgGeo.length, left: window.__mgGeo.filter(x => !x.freed).map(x => x.name).slice(0, 8) })));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
     ok('Lowest total wins and hands out 2; the blame for the pond is a sip to hand out', r.length === 7 && r.some(x => x[2] && x[1] >= 2) && r[4][1] >= 1, JSON.stringify(r)); }
   }

@@ -280,7 +280,8 @@ export default {
     const _hot = new THREE.Color(0xff3b30);
     G.resize = () => fit();
     G.onQuality = (lv, L) => { sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } };
-    G.dispose = () => { for (const c of Cs) c.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); };
+    G.dispose = () => { if (course) course.traverse(o => { if (o.isMesh && o.geometry && !own.includes(o.geometry)) o.geometry.dispose(); if (o.isMesh && o.material && o.material.userData.mine) o.material.dispose(); }); // (the last hole as build() frees the one before: a piece of it that was not baked stayed on the graphics card)
+      for (const c of Cs) c.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); };
     // test hooks: put a ball somewhere, end the hole now
     G.place = (i, x, z) => { const b = S.balls[i]; Object.assign(b, { x, z, vx: 0, vz: 0, lx: x, lz: z }); };
     G.shoot = (i, ang, p) => { const c = Cs[i], b = S.balls[i]; c.ang = ang; hit(c, b, p); };
