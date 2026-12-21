@@ -1938,12 +1938,14 @@ try {
     for (let k = 0; k < 6; k++) { if (!(await tv$(() => AE.game.F[1].stall))) break; const was = await tv$(() => AE.game.F[1].pulls); await tapB(phones[1], 0, 123 + k); await waitFor(tv, w => AE.game.F[1].pulls !== w || !AE.game.F[1].stall, was, 3000); }
     ok('Four pulls and the engine starts again', await waitFor(tv, () => !AE.game.F[1].stall, null, 8000));
     ok('...and the phone goes back to TURBO', await waitFor(phones[1], () => /TURBO/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000)); }
-  // A gnome right in front of mower 3, out in the open. (The yard's own gnomes are in the way too: left alone, mower 3
-  // drives into one about six seconds in. This check used to count on getting there first, and on a count of exactly one.)
+  // A gnome right under mower 3's deck, out in the open: hit on the very next frame. (The yard's own gnomes are in the
+  // way too: left alone, mower 3 drives into one about six seconds in. With the gnome 1.4 ahead, GitHub's slow TV twice saw
+  // it knocked flying without mower 3's count going up: some other mower, or a frame we don't see, got there first.)
+  ok('An open spot for a test keeps away from the mowers too', await tv$(() => { const G = AE.game; for (let k = 0; k < 30; k++) { const [x, y, z] = G.openSpot(); if (G.F.some(f => Math.hypot(f.p.x - x, f.p.y - y, f.p.z - z) * 7 < 2.5)) return false; } return true; }));
   { const sp = await tv$(() => AE.game.openSpot());
-    const was = await tv$(([x, y, z]) => { const G = AE.game, f = G.F[3]; G.place(3, x, y, z, -y, x, 0.3); f.safe = 0; f.stall = false; G.gnomeAt(0, 3, 1.4); return f.gnomesHit; }, sp);
-    ok('Hitting a gnome kills your engine, and the gnome flies', await waitFor(tv, n => { const G = AE.game, f = G.F[3]; return f.gnomesHit === n + 1 && f.stall && G.gnomes[0].fly > 0; }, was, 6000),
-      JSON.stringify(await tv$(n => { const G = AE.game, f = G.F[3], g = G.gnomes[0]; return { hits: [n, f.gnomesHit], stalled: f.stall, gnome: g.fly > 0 ? 'flying' : g.gone > 0 ? 'gone' : 'standing', apart: +(g.p.distanceTo(f.p) * 7).toFixed(2) }; }, was))); }
+    const was = await tv$(([x, y, z]) => { const G = AE.game, f = G.F[3]; G.place(3, x, y, z, -y, x, 0.3); f.safe = 0; f.stall = false; G.gnomeAt(0, 3, 0.5); return f.gnomesHit; }, sp);
+    ok('Hitting a gnome kills your engine, and the gnome flies', await waitFor(tv, n => { const G = AE.game, f = G.F[3], g = G.gnomes[0]; return f.gnomesHit === n + 1 && f.stall && (g.fly > 0 || g.gone > 0); }, was, 6000),
+      JSON.stringify(await tv$(n => { const G = AE.game, f = G.F[3], g = G.gnomes[0]; return { hits: [n, f.gnomesHit], stalled: f.stall, safe: f.safe, gnome: g.fly > 0 ? 'flying' : g.gone > 0 ? 'gone' : 'standing', apart: +(g.p.distanceTo(f.p) * 7).toFixed(2), others: G.F.map(o => +(g.p.distanceTo(o.p) * 7).toFixed(1)), phase: G.phase }; }, was))); }
   await tv$(() => AE.game.spawnCan(4));
   ok('The gas can gives a BIG DECK', await waitFor(tv, () => AE.game.F[4].big > 0, null, 4000));
   await tv$(() => AE.game.dogOut());
