@@ -66,7 +66,8 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 #ae-menu .head { position: absolute; left: 4.2vw; top: 4.5vh; right: 4.2vw; display: flex; align-items: flex-end; gap: 2vw; }
 #ae-menu .head .ae-sub { margin-left: auto; text-align: right; }
 .ae-cards { position: absolute; left: 4.2vw; right: 4.2vw; top: 19vh; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2vw; }
-.ae-card { --tilt: -1.5deg; position: relative; background: #121C17; border: 4px solid #0E1512; outline: 3px solid var(--kc, var(--ember)); border-radius: 24px; padding: 2.2vh 1.6vw 2vh; min-height: 30vh; box-shadow: var(--pop); animation: slidein .45s ease-out both; display: flex; flex-direction: column; gap: 1vh; overflow: hidden; }
+.ae-card { --tilt: -1.5deg; position: relative; background: #121C17; border: 4px solid #0E1512; outline: 3px solid var(--kc, var(--ember)); border-radius: 24px; padding: 2.2vh 1.6vw 2vh; min-height: 30vh; box-shadow: var(--pop); animation: slidein .45s ease-out both; display: flex; flex-direction: column; gap: 1vh; }
+.ae-card .noclip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; } /* the big number is clipped to the tile; the kind's tab is not */
 .ae-card:nth-child(2) { --tilt: 1.2deg; animation-delay: .08s; } .ae-card:nth-child(3) { --tilt: -.8deg; animation-delay: .16s; }
 .ae-card .no { position: absolute; right: -.25em; top: -.3em; font: 800 clamp(70px, 10vw, 170px)/1 var(--font); color: var(--kc, var(--ember)); opacity: .16; }
 .ae-card h2 { margin: 0; font: 800 clamp(22px, 2.9vw, 48px)/1 var(--font); letter-spacing: .06em; color: var(--kc, var(--ember)); text-shadow: 3px 3px 0 #050806; }
@@ -102,6 +103,12 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 #ae-story .go small, #ae-drinks .foot small { font-size: .8em; letter-spacing: .06em; color: var(--dim); }
 .ae-cards.building .ae-card:not(.pick) { opacity: .45; filter: saturate(.5); }
 .ae-cards .ae-card.pick { opacity: 1; outline-width: 4px; background: color-mix(in srgb, var(--kc) 22%, #121C17); }
+/* the wall goes by kind: a tab on the first game of each kind; while games are being hidden, the hidden ones are dimmed and struck */
+.ae-card .kflag { position: absolute; left: .7em; top: -1.15em; z-index: 2; font: 800 clamp(8px, .72vw, 12px)/1 var(--font); font-style: normal; letter-spacing: .14em; color: #0E1512; background: var(--fc, var(--ember)); border-radius: 99px; padding: .32em .7em; box-shadow: 2px 2px 0 #050806b3; white-space: nowrap; }
+.ae-cards:not(.lots) .ae-card .kflag { font-size: clamp(10px, .95vw, 15px); top: -1.1em; }
+.ae-cards .ae-card.off { opacity: .28; filter: grayscale(.9); }
+.ae-cards .ae-card.off h2 { text-decoration: line-through; }
+.ae-flag.len { bottom: calc(3.5vh + 3.1em); background: #3FC6FF; }
 .ae-cards .ae-card.pick::after { content: "✓ " attr(data-n); position: absolute; right: .35em; top: .15em; font: 800 clamp(14px, 1.6vw, 28px)/1 var(--font); color: var(--kc); }
 /* the running gauntlet score on the drinks card */
 .ae-gboard { position: absolute; left: 2.6vw; top: 4vh; min-width: 13vw; background: #121C17ee; border: 3px solid #0E1512; outline: 3px solid var(--ember); border-radius: 16px; padding: 1.2vh 1vw; box-shadow: var(--pop); transform: rotate(-1.5deg); animation: slidein .4s ease-out both; --tilt: -1.5deg; z-index: 2; }

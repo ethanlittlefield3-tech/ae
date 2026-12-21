@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 6, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 6, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -71,7 +71,26 @@ try {
   const before = await tv$(() => ({ ...AE.seats.list[0].spec }));
   await phones[0].locator('.frow[data-r="head"] button[data-d="1"]').click(); await phones[0].locator('.fcols button[data-c="4"]').click();
   ok('A name typed on the phone shows on the TV', await waitFor(tv, n => AE.seats.list.map(s => s.name).join() === n.join() && [...document.querySelectorAll('.ae-chip .nm')].some(e => e.textContent === 'ANNA'), NAMES));
-  ok('Changing head and colour on the phone rebuilds the body on the TV', await waitFor(tv, b => { const s = AE.seats.list[0]; return s.spec.head === (b.head + 1) % 12 && s.spec.color === 4 && s.ch && s.ch.spec.head === s.spec.head; }, before));
+  ok('Changing head and colour on the phone rebuilds the body on the TV', await waitFor(tv, b => { const s = AE.seats.list[0]; return s.spec.head === (b.head + 1) % AE.parts.heads && s.spec.color === 4 && s.ch && s.ch.spec.head === s.spec.head; }, before));
+  // phone 4 draws its own face with a finger (real touches, as a phone sends them): a smile, then two eyes, each a tap
+  await phones[3].locator('[data-draw]').click();
+  ok('DRAW YOUR FACE opens a plate to draw on', await waitFor(phones[3], () => !!document.querySelector('.dcan')));
+  { const b = await phones[3].locator('.dcan').boundingBox(), cdp = await phones[3].context().newCDPSession(phones[3]), at = (u, v) => ({ x: b.x + u * b.width, y: b.y + v * b.height });
+    const smile = [[0.28, 0.6], [0.38, 0.69], [0.5, 0.72], [0.62, 0.69], [0.72, 0.6]].map(([u, v]) => at(u, v));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [smile[0]] });
+    for (const p of smile.slice(1)) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    for (const [u, v] of [[0.36, 0.36], [0.64, 0.36]]) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(u, v)] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+    await cdp.detach(); }
+  await phones[3].screenshot({ path: 'tests/out/phone-face-pad.png' });
+  await phones[3].locator('[data-use]').click();
+  ok('USE THIS FACE puts the drawing on the TV: the Your drawing head, three strokes', await waitFor(tv, () => { const s = AE.seats.list[3]; return s.spec.head === AE.parts.face && !!s.spec.face && s.spec.face.split('.').length === 3 && s.ch && s.ch.spec.face === s.spec.face; }), await tv$(() => JSON.stringify(AE.seats.list[3].spec).slice(0, 160)));
+  ok('...on a paper plate with the picture on it (one picture a body)', await tv$(() => { let n = 0; AE.seats.list[3].ch.root.traverse(o => { if (o.isMesh && o.material.map && o.material.map.isCanvasTexture) n++; }); return n === 1; }));
+  ok('The phone keeps its body and its face for next time', await phones[3].evaluate(() => { const m = JSON.parse(localStorage.getItem('nk-me') || '{}'); return !!m.body && m.body.head === 12 && typeof m.body.face === 'string' && m.body.face.split('.').length === 3; }));
+  ok('Back on the form, the head row says Your drawing', await waitFor(phones[3], () => /Your drawing/.test((document.querySelector('.frow[data-r="head"] b') || {}).textContent || '')));
+  { const was = await tv$(() => JSON.stringify(AE.seats.list[2].spec)); await phones[2].locator('[data-draw]').click(); // a phone held sideways: the plate beside the buttons
+    ok('The plate fits a phone held sideways, and BACK leaves the body as it was', await waitFor(phones[2], () => { const c = document.querySelector('.dcan'), u = document.querySelector('[data-use]'); if (!c || !u) return false; const a = c.getBoundingClientRect(), b = u.getBoundingClientRect(); return a.width > 200 && a.bottom <= innerHeight + 1 && b.bottom <= innerHeight + 1 && b.left >= a.right; })
+      && (await phones[2].screenshot({ path: 'tests/out/phone-face-pad-landscape.png' }), await phones[2].locator('[data-back]').click(), await waitFor(phones[2], () => !!document.querySelector('[data-go]'))) && await tv$(w => JSON.stringify(AE.seats.list[2].spec) === w, was)); }
   await phones[2].locator('[data-rand]').click();
   await phones[0].screenshot({ path: 'tests/out/phone-maker-landscape.png' }); await phones[1].screenshot({ path: 'tests/out/phone-maker-portrait.png' });
   for (const p of phones) await p.locator('[data-go]').click();
@@ -172,6 +191,53 @@ try {
   await waitFor(phones[0], () => !!document.querySelector('.opts button[data-id="_gend"]')); await tapOpt(phones[0], '_gend');
   ok('END THE GAUNTLET goes to the champion card', await waitFor(tv, () => AE.state === 'drinks' && /Gauntlet/i.test(document.getElementById('ae-dh').textContent) && !AE.gaunt), await scr(phones[0]));
   await tv$(() => AE.menu()); await waitFor(tv, () => AE.state === 'menu' && AE.picker && AE.picker.name === 'ANNA');
+  }
+
+  // ----- the menu goes by kind; QUICK ONES, LENGTH and HIDE GAMES change what is offered (the TV remembers all three) -----
+  if (section('kinds')) {
+  await tally(); if (await tv$(() => AE.state) !== 'menu') await tv$(() => AE.menu());
+  await waitFor(tv, () => AE.state === 'menu' && !!AE.picker);
+  const pk = await tv$(() => AE.seats.list.indexOf(AE.picker)), P = phones[pk], scr = () => P.evaluate(() => document.getElementById('scr').textContent);
+  const listed = () => P.evaluate(() => [...document.querySelectorAll('.opts button[data-id]')].map(b => b.dataset.id).filter(id => !id.startsWith('_')));
+  const wall = () => tv$(() => [...document.querySelectorAll('#ae-cards .ae-card:not(.gaunt)')].map(c => c.dataset.g));
+  const same = async () => { const [a, b, c] = [await listed(), await tv$(() => AE.shown), await wall()]; return JSON.stringify(a) === JSON.stringify(b) && JSON.stringify(b) === JSON.stringify(c); };
+  const kindOf = await tv$(() => ({ ...AE.kindOf })), all = await tv$(() => AE.GAMES.length);
+  ok('The picker\'s phone has a heading for each kind of game', await waitFor(P, () => document.querySelectorAll('.opts .ohead').length === 6), await P.evaluate(() => [...document.querySelectorAll('.opts .ohead')].map(h => h.textContent).join(' | ')));
+  { const bad = await P.evaluate(k => { let cur = null; const bad = []; for (const e of document.querySelectorAll('.opts > *')) { if (e.dataset.h) cur = e.dataset.h.slice(3); else if (e.dataset.id && !e.dataset.id.startsWith('_') && k[e.dataset.id] !== cur) bad.push(e.dataset.id); } return bad; }, kindOf);
+    ok('...every game sits under its own kind, and the phone, the TV\'s list and the wall agree on the order', !bad.length && (await listed()).length === all && await same(), bad.join(' ')); }
+  ok('Each game on the phone says about how long it runs', await P.evaluate(() => [...document.querySelectorAll('.opts button[data-id]')].filter(b => !b.dataset.id.startsWith('_')).every(b => /^\d+(\.5)? min · /.test(b.querySelector('small')?.textContent || ''))));
+  ok('The wall on the TV marks where each kind starts', await tv$(() => [...document.querySelectorAll('#ae-cards .ae-card .kflag')].map(f => f.closest('.ae-card').dataset.g).join(' ')) === await tv$(() => AE.kinds.map(k => AE.shown.find(id => AE.kindOf[id] === k.id)).join(' ')));
+  await tv.screenshot({ path: 'tests/out/tv-menu-kinds.png' }); await P.screenshot({ path: 'tests/out/phone-menu-kinds.png' });
+  // QUICK ONES
+  await tapOpt(P, '_quick');
+  ok('QUICK ONES leaves only the games of 2.5 minutes or less, on the phone and on the TV', await waitFor(tv, () => AE.quick && AE.shown.length >= 8 && AE.shown.length < AE.GAMES.length && AE.shown.every(id => AE.mins(id) <= 2.5)) && await waitFor(P, n => document.querySelectorAll('.opts button[data-id]:not([data-id^="_"])').length === n, await tv$(() => AE.shown.length), 6000) && await same() && /QUICK ONES: ON/.test(await scr()), await tv$(() => AE.shown.join(' ')));
+  ok('...and RANDOM draws only from them', await tv$(() => JSON.stringify(AE.pool) === JSON.stringify(AE.shown)));
+  await tapOpt(P, '_quick'); ok('QUICK ONES again: every game is back', await waitFor(tv, () => !AE.quick && AE.shown.length === AE.GAMES.length) && await waitFor(P, n => document.querySelectorAll('.opts button[data-id]:not([data-id^="_"])').length === n, all, 6000));
+  // LENGTH
+  await tapOpt(P, '_len');
+  ok('LENGTH: a tap makes the games SHORT, and the TV says so', await waitFor(tv, () => AE.length === 'short' && /SHORT/.test(document.getElementById('ae-len').textContent) && !document.getElementById('ae-len').classList.contains('hide')) && await waitFor(P, () => /LENGTH: SHORT/.test(document.getElementById('scr').textContent), null, 6000));
+  ok('A SHORT game gets its short switches; a game with no short version keeps its own; a switch in the TV\'s address still wins', await tv$(() => AE.optOf('nightshift', 'nslen', 300) === 200 && AE.optOf('russian', 'rutime', 420) === 420 && AE.optOf('babysitter', 'bsr', 3) === 1), await tv$(() => [AE.optOf('nightshift', 'nslen', 300), AE.optOf('russian', 'rutime', 420), AE.optOf('babysitter', 'bsr', 3)].join(' ')));
+  { const m = await tv$(() => AE.mins('nightshift')); ok('...and the phone\'s minutes go down with it', m < 5 && await waitFor(P, m => (document.querySelector('.opts button[data-id="nightshift"] small')?.textContent || '').startsWith(m + ' min · '), m, 6000), m + ' · ' + await P.evaluate(() => document.querySelector('.opts button[data-id="nightshift"] small')?.textContent)); }
+  await tapOpt(P, 'nightshift');
+  ok('The story card says it is the short version', await waitFor(tv, () => AE.state === 'story' && /SHORT VERSION/.test(document.getElementById('ae-kick').textContent)), await tv$(() => document.getElementById('ae-kick').textContent));
+  await waitFor(P, () => !!document.querySelector('.opts button[data-id="_back"]')); await tapOpt(P, '_back'); await waitFor(tv, () => AE.state === 'menu');
+  await waitFor(P, () => !!document.querySelector('.opts button[data-id="_len"]')); await tapOpt(P, '_len');
+  ok('LENGTH again: LONG', await waitFor(tv, () => AE.length === 'long' && AE.optOf('nightshift', 'nslen', 300) === 420 && /LONG/.test(document.getElementById('ae-len').textContent)) && await waitFor(P, () => /LENGTH: LONG/.test(document.getElementById('scr').textContent), null, 6000));
+  await tapOpt(P, '_len'); ok('...and again: NORMAL, and the TV\'s flag goes away', await waitFor(tv, () => AE.length === 'normal' && AE.optOf('nightshift', 'nslen', 300) === 300 && document.getElementById('ae-len').classList.contains('hide')));
+  // HIDE GAMES
+  await waitFor(P, () => !!document.querySelector('.opts button[data-id="_hide"]')); await tapOpt(P, '_hide');
+  ok('HIDE GAMES lists every game to tap', await waitFor(P, n => document.querySelectorAll('.opts button[data-id^="hd:"]').length === n, all, 6000));
+  await tapOpt(P, 'hd:bear');
+  ok('A tapped game is hidden: the TV marks it, the phone says so', await waitFor(tv, () => AE.hidden.includes('bear') && document.querySelector('#ae-cards .ae-card[data-g="bear"]')?.classList.contains('off')) && await waitFor(P, () => document.querySelector('.opts button[data-id="hd:bear"]')?.classList.contains('sel'), null, 6000));
+  await tapOpt(P, '_hdone');
+  ok('...and once DONE it is gone from the phone\'s list, the wall and RANDOM\'s draw', await waitFor(tv, () => AE.state === 'menu' && !AE.shown.includes('bear') && !AE.pool.includes('bear') && !document.querySelector('#ae-cards .ae-card[data-g="bear"]')) && await waitFor(P, () => !!document.querySelector('.opts button[data-id="_hide"]') && !document.querySelector('.opts button[data-id="bear"]'), null, 6000) && await same());
+  ok('The TV remembers the hidden games for next time', await tv$(() => JSON.parse(localStorage.getItem('ae-hidden') || '[]').includes('bear')));
+  await tapOpt(P, '_hide'); await waitFor(P, () => !!document.querySelector('.opts button[data-id="hd:will"]'));
+  await tv$(() => { for (const g of AE.GAMES) AE.hideTap(g.id); });
+  ok('Three games always stay: their buttons cannot hide them', await tv$(() => AE.GAMES.length - AE.hidden.length) === 3 && await waitFor(P, () => document.querySelectorAll('.opts button[data-id^="hd:"]:disabled').length === 3, null, 6000), await tv$(() => AE.GAMES.length - AE.hidden.length));
+  await tapOpt(P, '_hnone'); await tapOpt(P, '_hdone');
+  ok('SHOW ALL brings every game back', await waitFor(tv, () => AE.state === 'menu' && !AE.hidden.length && AE.shown.length === AE.GAMES.length && JSON.parse(localStorage.getItem('ae-hidden') || '[]').length === 0) && await waitFor(P, n => document.querySelectorAll('.opts button[data-id]:not([data-id^="_"])').length === n, all, 6000));
+  await tv$(() => { localStorage.removeItem('ae-hidden'); localStorage.removeItem('ae-len'); localStorage.removeItem('ae-quick'); });
   }
 
   // ================= BLUE LIGHTS =================

@@ -850,3 +850,90 @@ test('DR. NOBODY drinks: all five out, the patient drinks 2 and the MVP hands ou
   r = nbTally('flat', S, P, 'b'); assert.deepEqual(['a', 'b', 'c'].map(id => by(id).take), [1, 2, 1]); assert.ok(by('p').win && by('p').give === 2);
   r = nbTally('time', S, { ...P, active: false }); assert.ok(!by('p').win && by('p').give === 0); assert.ok(S.every(s => by(s.id).take === 1));
 });
+
+// ---------- bodies: a face drawn on the phone, more arms and legs ----------
+import * as THREE_ from 'three';
+import { cleanFace, encodeFace, decodeFace, STOCK as FC_STOCK, STROKES_MAX as FC_MAXS, FACE_MAX as FC_MAX } from '../src/ae/face.js';
+import { HEADS as CH_HEADS, ARMS as CH_ARMS, LEGS as CH_LEGS, FACE_HEAD, cleanSpec as chClean, randomSpec as chRandom, makeChar as chMake } from '../src/ae/chars.js';
+test('face: a drawing goes over as a short string and comes back the same', () => {
+  const st = [{ ink: 'k', pts: [[0, 0], [63, 63], [10, 40]] }, { ink: 'r', pts: [[32, 50]] }];
+  const s = encodeFace(st); assert.equal(cleanFace(s), s); assert.deepEqual(decodeFace(s), st); assert.ok(s.length < 20, s);
+});
+test('face: points off the grid are pulled onto it; empty strokes and unknown inks are dropped', () => {
+  const s = encodeFace([{ ink: 'k', pts: [[-5, 70], [12.6, 3.2]] }, { ink: 'k', pts: [] }, { ink: 'z', pts: [[1, 1]] }]);
+  assert.deepEqual(decodeFace(s), [{ ink: 'k', pts: [[0, 63], [13, 3]] }]);
+});
+test('face: the TV takes nothing but a drawing (a phone in the room can send it anything)', () => {
+  for (const bad of [null, 42, {}, [], '', 'x', 'kAA.', '.kAA', 'zAA', 'kA', 'kA!', 'kA A', '<img src=x>', 'k' + 'AA'.repeat(FC_MAX), Array(FC_MAXS + 1).fill('kAA').join('.')]) assert.equal(cleanFace(bad), '', JSON.stringify(bad).slice(0, 30));
+  assert.equal(cleanFace('kAA.rBB.bCC.wDD'), 'kAA.rBB.bCC.wDD');
+});
+test('face: before anyone draws, the plate has a face of its own', () => { assert.equal(cleanFace(FC_STOCK), FC_STOCK); assert.ok(decodeFace(FC_STOCK).length >= 3); });
+test('bodies: 13 heads (the last is your own drawing), 14 arms and 14 legs, and the old parts keep their numbers', () => {
+  assert.equal(CH_HEADS.length, 13); assert.equal(FACE_HEAD, 12); assert.ok(CH_HEADS[12].drawn && CH_HEADS.filter(h => h.drawn).length === 1);
+  assert.deepEqual(CH_HEADS.slice(0, 12).map(h => h.name), ['Plain ball', 'Fishbowl', 'Traffic cone', 'Toaster', 'Potato', 'Old TV', 'Eyeball', 'Cactus', 'Disco ball', 'Bucket', 'Cat', 'Hot dog']);
+  assert.deepEqual(CH_ARMS.slice(0, 8).map(a => a.name), ['Noodle', 'Buff', 'T-rex', 'Robot claws', 'Oven mitts', 'Tentacles', 'Foam fingers', 'Chicken wings']);
+  assert.deepEqual(CH_LEGS.slice(0, 8).map(l => l.name), ['Stubby', 'Stilts', 'Chicken legs', 'Springs', 'Robot', 'One wheel', 'Flippers', 'Cowboy boots']);
+  assert.equal(CH_ARMS.length, 14); assert.equal(CH_LEGS.length, 14);
+  for (const P of [CH_HEADS, CH_ARMS, CH_LEGS]) assert.equal(new Set(P.map(p => p.name)).size, P.length);
+});
+test('bodies: a body keeps a drawn face only when it really is a drawing', () => {
+  const f = encodeFace([{ ink: 'k', pts: [[1, 2], [3, 4]] }]);
+  assert.equal(chClean({ head: 12, arms: 0, legs: 0, color: 0, face: f }).face, f);
+  assert.equal(chClean({ head: 3, arms: 0, legs: 0, color: 0, face: f }).face, f); // kept while another head is tried on
+  assert.equal(chClean({ head: 12, arms: 0, legs: 0, color: 0, face: 'kA!' }).face, undefined);
+  assert.equal(chClean({ head: 3, arms: 1, legs: 2, color: 4 }).face, undefined);
+});
+test('bodies: a body made at random (bots, a phone that just sat down) never gets the drawing head', () => { for (let i = 0; i < 500; i++) assert.notEqual(chRandom(0).head, FACE_HEAD); });
+test('bodies: every new arm and leg builds on both sides, and a whole body with each of them stays about 8 pieces', () => {
+  for (let a = 8; a < CH_ARMS.length; a++) {
+    const ch = chMake({ head: 0, arms: a, legs: 0, color: a % 7 }); let n = 0; ch.root.traverse(o => { if (o.isMesh) n++; });
+    assert.ok(ch.armLen > 0.15 && ch.armLen < 0.9, CH_ARMS[a].name + ' arm length ' + ch.armLen); assert.ok(n <= 12, CH_ARMS[a].name + ' meshes ' + n); ch.update(1, 0.016); ch.dispose();
+  }
+  for (let l = 8; l < CH_LEGS.length; l++) {
+    const ch = chMake({ head: 0, arms: 0, legs: l, color: l % 7 }); let n = 0; ch.root.traverse(o => { if (o.isMesh) n++; });
+    assert.ok(ch.hip >= 0.3 && ch.hip <= 1.1, CH_LEGS[l].name + ' hip ' + ch.hip); assert.ok(n <= 12, CH_LEGS[l].name + ' meshes ' + n);
+    for (const m of ['stand', 'run', 'sit', 'duck', 'dance']) { ch.st.move = m; ch.update(1.3, 0.016); } ch.dispose();
+  }
+  assert.ok(THREE_.REVISION);
+});
+
+// ----- the menu's kinds, minutes and SHORT / LONG (src/ae/kinds.js) -----
+import { readFileSync as kdRead } from 'node:fs';
+import { KINDS, KIND, MINS, LEN, LENGTHS, lenOpt, minsOf, isQuick, byKind, hasLength } from '../src/ae/kinds.js';
+test('menu: every game has a kind and its minutes, and nothing that is not a game is listed', () => {
+  const ids = CATALOG.map(g => g.id), kinds = KINDS.map(k => k.id);
+  for (const id of ids) { assert.ok(kinds.includes(KIND[id]), id + ' has no kind'); assert.ok(MINS[id] > 0 && MINS[id] <= 10, id + ' minutes ' + MINS[id]); }
+  for (const t of [KIND, MINS, LEN]) for (const id of Object.keys(t)) assert.ok(ids.includes(id), id + ' is not in the catalog');
+  for (const k of kinds) assert.ok(ids.some(id => KIND[id] === k), 'no game is ' + k);
+  assert.deepEqual(LENGTHS, ['normal', 'short', 'long']);
+});
+test('menu: SHORT and LONG only set switches the game itself reads, and SHORT is less and LONG more than its own number', () => {
+  for (const [id, t] of Object.entries(LEN)) {
+    const src = kdRead(new URL(`../src/ae/games/${id}.js`, import.meta.url), 'utf8');
+    for (const len of Object.keys(t)) {
+      assert.ok(['short', 'long'].includes(len), id + ' ' + len);
+      for (const k of Object.keys(t[len])) {
+        assert.ok(src.includes(`ctx.opt('${k}'`), `${id} does not read ${k}`);
+        const defs = [...src.matchAll(new RegExp(`ctx\\.opt\\('${k}', (-?[0-9.]+)\\)`, 'g'))].map(m => +m[1]), def = defs.length ? Math.max(...defs) : null, v = lenOpt(id, len, k, 7); // (the biggest: a game may have a smaller one for one player)
+        assert.ok(typeof v === 'number' && v > 0, `${id} ${len} ${k} = ${v}`);
+        if (def != null) assert.ok(len === 'short' ? v < def : v > def, `${id} ${len} ${k}: ${v} against its own ${def}`);
+      }
+    }
+  }
+});
+test('menu: a switch the length leaves alone is undefined (the game keeps its own); a switch that counts players gets them', () => {
+  assert.equal(lenOpt('babysitter', 'short', 'bsr', 7), 2); assert.equal(lenOpt('babysitter', 'normal', 'bsr', 7), undefined); assert.equal(lenOpt('babysitter', 'short', 'bst', 7), undefined);
+  assert.equal(lenOpt('russian', 'short', 'rutime', 7), undefined); assert.equal(lenOpt('nope', 'short', 'x', 7), undefined);
+  assert.equal(lenOpt('gorilla', 'short', 'apet', 3), 40); assert.equal(lenOpt('gorilla', 'short', 'apet', 7), 28); assert.ok(lenOpt('gorilla', 'long', 'apet', 7) > 40);
+});
+test('menu: minutes follow the length (a game with no SHORT keeps its own), and a quick one is 2.5 minutes or less', () => {
+  assert.equal(minsOf('nightshift'), 5); assert.ok(minsOf('nightshift', 'short') < 5 && minsOf('nightshift', 'long') > 5);
+  assert.equal(minsOf('russian', 'short'), MINS.russian); assert.equal(hasLength('russian', 'short'), false); assert.equal(hasLength('russian', 'normal'), true);
+  assert.equal(isQuick('mower'), true); assert.equal(isQuick('moonheist'), false); assert.equal(isQuick('moonheist', 'short'), false);
+  for (const id of CATALOG.map(g => g.id)) assert.ok(minsOf(id, 'short') <= minsOf(id) && minsOf(id, 'long') >= minsOf(id), id);
+});
+test('menu: games go in kind order, and in catalog order inside a kind', () => {
+  const s = byKind(CATALOG), at = id => KINDS.findIndex(k => k.id === KIND[id]);
+  assert.equal(s.length, CATALOG.length); assert.equal(new Set(s.map(g => g.id)).size, CATALOG.length);
+  for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i]; assert.ok(at(a.id) < at(b.id) || (at(a.id) === at(b.id) && CATALOG.indexOf(a) < CATALOG.indexOf(b)), a.id + ' before ' + b.id); }
+});
