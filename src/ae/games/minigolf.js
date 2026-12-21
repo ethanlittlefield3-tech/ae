@@ -73,6 +73,8 @@ export default {
     const lavaM = keep(new THREE.MeshBasicMaterial({ color: 0xff5a1a, side: THREE.DoubleSide }));
     const beltTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 16; const x = c.getContext('2d'); x.fillStyle = '#2d3138'; x.fillRect(0, 0, 64, 16); x.fillStyle = '#FFD23A'; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(i * 16 + 12, 2); x.lineTo(i * 16 + 4, 8); x.lineTo(i * 16 + 12, 14); x.lineTo(i * 16 + 14, 14); x.lineTo(i * 16 + 6, 8); x.lineTo(i * 16 + 14, 2); x.fill(); } const t = keep(new THREE.CanvasTexture(c)); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
     const bumperM = keep(new THREE.MeshStandardMaterial({ color: 0xff3b5c, emissive: 0xff2a4a, emissiveIntensity: 0.25, roughness: 0.4 }));
+    // the water, the lava and the bumpers on hidden stand-ins from the start: a hole with one the first hole didn't have made its shader as it began
+    { const g = keep(new THREE.RingGeometry(0.1, 0.2, 8)); for (const m of [waterM, lavaM, bumperM]) { const d = new THREE.Mesh(g, m); d.visible = false; scene.add(d); } }
     const merged = (meshes, mat) => { const gs = meshes.map(m => { m.updateMatrix(); const g = m.geometry.clone(); g.applyMatrix4(m.matrix); m.geometry.dispose(); return g.index ? g.toNonIndexed() : g; }); const g = keep(mergeGeometries(gs)); gs.forEach(x => x.dispose()); const me = new THREE.Mesh(g, mat); me.receiveShadow = true; return me; };
     const flatBox = (b, y, h = 0.02) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b.x1 - b.x0, h, b.z1 - b.z0)); m.position.set((b.x0 + b.x1) / 2, y, (b.z0 + b.z1) / 2); return m; };
 
