@@ -2391,7 +2391,8 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-bodycam .bc-board h4 { margin: 0 0 2%; font: 900 clamp(12px, 9cqh, 44px)/1 var(--font); letter-spacing: .2em; color: var(--bc); }
 .hud-bodycam .bc-board div { display: flex; justify-content: space-between; font: 800 clamp(10px, 7cqh, 30px)/1.1 var(--font); letter-spacing: .1em; color: var(--bc-ink); border-left: 5px solid var(--pc); padding-left: .5em; }
 .hud-bodycam .bc-board em { font-style: normal; color: var(--pc); }
-.hud-bodycam .bc-board.mini { right: .6vw; bottom: 1vh; width: 13vw; height: 30vh; opacity: .92; }
+.hud-bodycam .bc-board.mini { right: .6vw; bottom: 1vh; width: 13vw; height: 30vh; padding: 1.4vh .9vw; opacity: .92; } /* a % padding counts the whole screen's width: it squeezed the names into a column */
+.hud-bodycam .bc-rows div span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hud-bodycam .bc-rows div em { flex: none; margin-left: .4em; }
 .hud-bodycam .bc-rows { display: flex; flex-direction: column; gap: .25em; }
 .hud-bodycam .bc-top { display: flex; align-items: baseline; gap: .6em; margin-bottom: 4%; }
 .hud-bodycam .bc-clock { font: 900 clamp(16px, 14cqh, 64px)/1 var(--font); letter-spacing: .08em; color: #fff; }

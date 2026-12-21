@@ -76,8 +76,8 @@ export default {
       x.fillStyle = '#e2b13c';
       for (const sx of [-49.5, -40.5, -31.5, ...SX, 31.5, 40.5, 49.5]) for (let z = -GD / 2; z < GD / 2; z += 1.6) R(sx - 0.06, z, 0.12, 0.8, '#e2b13c');
       for (const sz of [-58.5, -49.5, -40.5, -31.5, -22.5, ...SZ, 22.5, 31.5, 40.5, 49.5, 58.5]) for (let w = -GW / 2; w < GW / 2; w += 1.6) R(w, sz - 0.06, 0.8, 0.12, '#e2b13c');
-      // zebra crossings at the town's own crossings
-      for (const sx of SX) for (const sz of SZ) for (let i = -2; i <= 2; i++) { R(sx + i * 0.5 - 0.15, sz - 2.4, 0.3, 0.9, '#d8d6cf'); R(sx + i * 0.5 - 0.15, sz + 1.5, 0.3, 0.9, '#d8d6cf'); R(sx - 2.4, sz + i * 0.5 - 0.15, 0.9, 0.3, '#d8d6cf'); R(sx + 1.5, sz + i * 0.5 - 0.15, 0.9, 0.3, '#d8d6cf'); }
+      // zebra crossings at the town's own crossings (a step under white, so the little guys' pucks stay the brightest thing on the street)
+      for (const sx of SX) for (const sz of SZ) for (let i = -2; i <= 2; i++) { R(sx + i * 0.5 - 0.15, sz - 2.4, 0.3, 0.9, '#b8b5ad'); R(sx + i * 0.5 - 0.15, sz + 1.5, 0.3, 0.9, '#b8b5ad'); R(sx - 2.4, sz + i * 0.5 - 0.15, 0.9, 0.3, '#b8b5ad'); R(sx + 1.5, sz + i * 0.5 - 0.15, 0.9, 0.3, '#b8b5ad'); }
       const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
       const g = new THREE.Mesh(keep(new THREE.PlaneGeometry(GW, GD)), keep(new THREE.MeshStandardMaterial({ map: tx, roughness: 0.95 }))); g.rotation.x = -PI / 2; g.receiveShadow = true; scene.add(g);
     }
@@ -262,11 +262,15 @@ export default {
     const reach = new THREE.Mesh(keep(new THREE.RingGeometry(SMASH_R - 0.35, SMASH_R, 36)), reachM); reach.rotation.x = -PI / 2; reach.position.y = 0.06; scene.add(reach);
 
     // ----- the little guys (and whoever is the gorilla this round, hidden) -----
-    const ringG = keep(new THREE.RingGeometry(0.5, 0.7, 24));
+    // each little guy stands on a puck in their colour: a tinted middle, a thick ring, a dark rim so it reads on the
+    // zebra stripes as well as on the asphalt (one mesh: the alpha rides in the vertex colours, the colour is the material's)
+    const ringG = (() => { const part = (g, c, a) => { const nv = g.attributes.position.count, cl = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) cl.set([c, c, c, a], i * 4); g.setAttribute('color', new THREE.BufferAttribute(cl, 4)); return g.toNonIndexed(); };
+      const parts = [part(new THREE.CircleGeometry(0.5, 28), 1, 0.32), part(new THREE.RingGeometry(0.5, 0.84, 32), 1, 0.95), part(new THREE.RingGeometry(0.84, 1, 32), 0, 0.55)];
+      const g = mergeGeometries(parts); parts.forEach(x => x.dispose()); return keep(g); })();
     const Cs = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && L.map >= 2048 && 'lite' }); ch.root.scale.setScalar(MAN_S);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 2.3 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
-      const ringM = keep(new THREE.MeshBasicMaterial({ color: ctx.color(seat), transparent: true, opacity: 0.9, depthWrite: false })), ring = new THREE.Mesh(ringG, ringM); ring.rotation.x = -PI / 2; ring.position.y = 0.05; ch.root.add(ring);
+      const ringM = keep(new THREE.MeshBasicMaterial({ color: ctx.color(seat), vertexColors: true, transparent: true, depthWrite: false })), ring = new THREE.Mesh(ringG, ringM); ring.rotation.x = -PI / 2; ring.position.y = 0.05; ch.root.add(ring);
       const rk = new THREE.Mesh(rocketG, rocketM); rk.position.set(0, 0.95, -0.32); rk.rotation.x = -PI / 2.4; rk.visible = false; ch.root.add(rk);
       scene.add(ch.root);
       return { seat, i, ch, tag, rk, ring, ringM, col: new THREE.Color(ctx.color(seat)), x: 0, z: 0, h: 0, vx: 0, vz: 0, ape: false, st: 'run', t: 0, safe: 0, dive: 0, cool: 0, rocket: false, wr: 0, fy: 0, fvy: 0, flats: 0, landed: 0, bill: 0, roundFlats: 0, apeFlats: 0, apeFalls: 0, scr: '', botT: 0, botTx: 0, botTz: 0, stuck: 0, lx: 0, lz: 0, little: 0 };

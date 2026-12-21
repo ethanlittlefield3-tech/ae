@@ -6,6 +6,7 @@
 // moving while the room is frozen is spotted. Halfway through, the bride throws the bouquet.
 // No physics engine: everyone is a circle, tables are circles.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake } from '../chars.js';
 import { glowTex, halos, pools } from '../dress.js';
 import { rng } from '../rng.js';
@@ -155,16 +156,20 @@ export default {
 
     // ----- the crashers -----
     const glassG = keep(new THREE.CylinderGeometry(0.08, 0.06, 0.2, 8)), glassM = keep(new THREE.MeshStandardMaterial({ color: 0xffd23a, emissive: 0x6a4a00, roughness: 0.3 }));
-    const ringG = keep(new THREE.RingGeometry(0.36, 0.48, 22));
+    // each crasher stands on a puck in their colour (a tinted middle, a thick ring, a dark rim): among a hundred seated
+    // guests on a busy carpet it is what says which one is you. The alpha rides in the vertex colours, the colour is the material's
+    const ringG = (() => { const part = (g, c, a) => { const nv = g.attributes.position.count, cl = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) cl.set([c, c, c, a], i * 4); g.setAttribute('color', new THREE.BufferAttribute(cl, 4)); return g.toNonIndexed(); };
+      const parts = [part(new THREE.CircleGeometry(0.36, 24), 1, 0.34), part(new THREE.RingGeometry(0.36, 0.58, 28), 1, 1), part(new THREE.RingGeometry(0.58, 0.68, 28), 0, 0.6)];
+      const g = mergeGeometries(parts); parts.forEach(x => x.dispose()); return keep(g); })();
     const Cs = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(0.95);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.6 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
       const q = ctx.nameTag('?', '#FFD23A', { scale: 1.7 }); q.position.y = ch.height + 1.05; q.visible = false; ch.root.add(q);
       const ex = ctx.nameTag('!', '#FF3050', { scale: 2.2 }); ex.position.y = ch.height + 1.1; ex.visible = false; ch.root.add(ex);
-      const ring = new THREE.Mesh(ringG, keep(new THREE.MeshBasicMaterial({ color: ctx.color(seat), transparent: true, opacity: 0.85, depthWrite: false }))); ring.rotation.x = -PI / 2; ring.position.y = 0.05; ch.root.add(ring);
+      const ring = new THREE.Mesh(ringG, keep(new THREE.MeshBasicMaterial({ color: ctx.color(seat), vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }))); ring.rotation.x = -PI / 2; ring.position.y = 0.05; ch.root.add(ring);
       const glass = new THREE.Mesh(glassG, glassM);
       scene.add(ch.root);
-      return { seat, i, ch, q, ex, ring, glass, x: 0, z: 0, h: PI / 2, vx: 0, vz: 0, sus: 0, carry: false, stun: 0, blend: false, score: 0, drinks: 0, pour: 0, bouquets: 0, caught: 0, spotted: 0, bot: { blendT: 0, lane: (i % 4) - 1.5, wob: rnd() * 6 } };
+      return { seat, i, ch, tag, tag0: tag.scale.clone(), q, ex, ring, glass, x: 0, z: 0, h: PI / 2, vx: 0, vz: 0, sus: 0, carry: false, stun: 0, blend: false, score: 0, drinks: 0, pour: 0, bouquets: 0, caught: 0, spotted: 0, bot: { blendT: 0, lane: (i % 4) - 1.5, wob: rnd() * 6 } };
     });
     function toDoor(c, k = c.i) { c.x = DOOR.x + (k % 3) * 0.6 - 0.4; c.z = DOOR.z - 0.6 + Math.floor(k / 3) * 0.6; c.vx = c.vz = 0; c.h = PI / 2; }
     Cs.forEach(c => toDoor(c));
@@ -334,9 +339,11 @@ export default {
         st.classList.toggle('hot', w.st === 'chase');
       }
       // draw the crashers, and the roster's suspicion bars
+      const zs = Math.max(1, cam.k * 0.85); // the crane pulled back over the whole hall: pucks and names grow so each crasher still reads
       for (const c of Cs) {
         c.ch.root.position.set(c.x, 0, c.z); c.ch.root.rotation.y = c.h; c.ch.update(T, dt);
-        c.ring.material.opacity = chaser(c) ? 0.5 + Math.abs(Math.sin(T * 8)) * 0.5 : 0.85; c.ring.scale.setScalar(c.pour > 0 ? 1 + c.pour / POUR * 0.9 : 1);
+        c.ring.material.opacity = chaser(c) ? 0.5 + Math.abs(Math.sin(T * 8)) * 0.5 : 0.85; c.ring.scale.setScalar((c.pour > 0 ? 1 + c.pour / POUR * 0.9 : 1) * zs);
+        c.tag.scale.set(c.tag0.x * zs, c.tag0.y * zs, 1); c.tag.position.y = c.ch.height + 0.45 + (zs - 1) * 0.35;
       }
       el.roster.forEach((e, i) => { e.querySelector('i').style.width = (Cs[i].sus * 100).toFixed(0) + '%'; });
       if ((T * 4 | 0) !== ((T - dt) * 4 | 0)) roster();
