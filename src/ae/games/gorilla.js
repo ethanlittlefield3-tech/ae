@@ -14,7 +14,7 @@ const PI = Math.PI;
 const XS = [-18, -9, 0, 9, 18], ZS = [-9, 0, 9];                  // block centres (blocks are 6 wide, streets 3)
 const SX = [-22.5, -13.5, -4.5, 4.5, 13.5, 22.5], SZ = [-13.5, -4.5, 4.5, 13.5]; // street centre lines
 const BX = 23.8, BZ = 14.8;                                        // the edge of town
-const APE_S = 3.1, APE_R = 1.5, MAN_R = 0.34, MAN_S = 1.5;
+const APE_S = 3.1, APE_R = 1.5, MAN_R = 0.34, MAN_S = 1.9;
 const APE_V = 4.3, MAN_V = 4.7, SMASH_R = 2.6, SMASH_D = 3.3, GRAB_D = 3.6;
 const FLAT_T = 4, SAFE_T = 1.6, DAZE_T = 3.5, ROCKET_WIN = 8;
 const FLAT_M = 12, THROW_M = 5, CAR_M = 0.5;                       // the damage bill, in millions
@@ -593,7 +593,7 @@ export default {
           c.stun = (c.stun || 0) - dt;
           if (c.st === 'dive') { c.dive -= dt; c.ch.st.spin = (1 - c.dive / 0.38) * PI * 2; if (c.dive <= 0) { c.st = 'run'; c.ch.st.spin = 0; } }
           else {
-            const m = Math.min(1, Math.hypot(sx, sy)); if (c.stun <= 0) { c.vx += (sx * MAN_V - c.vx) * Math.min(1, dt * 10); c.vz += (-sy * MAN_V - c.vz) * Math.min(1, dt * 10); } else { c.vx *= 1 - Math.min(1, dt * 4); c.vz *= 1 - Math.min(1, dt * 4); }
+            const m = Math.min(1, Math.hypot(sx, sy)); if (c.stun <= 0) { c.vx += (sx * MAN_V - c.vx) * Math.min(1, dt * 15); c.vz += (-sy * MAN_V - c.vz) * Math.min(1, dt * 15); } else { c.vx *= 1 - Math.min(1, dt * 4); c.vz *= 1 - Math.min(1, dt * 4); }
             if (m > 0.15) c.h = Math.atan2(sx, -sy);
             c.ch.st.move = c.stun > 0 ? 'sit' : m > 0.15 ? 'run' : Math.hypot(c.x - ape.x, c.z - ape.z) < 7 ? 'panic' : 'stand'; c.ch.st.rate = 13;
             if (p0 && c.cool <= 0 && c.stun <= 0) { c.st = 'dive'; c.dive = 0.38; c.safe = 0.38; c.cool = 1.4; const a = m > 0.15 ? c.h : Math.atan2(c.x - ape.x, c.z - ape.z); c.vx = Math.sin(a) * 10; c.vz = Math.cos(a) * 10; c.h = a; c.ch.st.move = 'tumble'; ctx.tone({ type: 'sine', f0: 500, f1: 900, dur: 0.1, vol: 0.05 }); }

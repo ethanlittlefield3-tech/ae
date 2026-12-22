@@ -167,7 +167,7 @@ export default {
     // ----- the will, and the spotlight that follows it -----
     const will = { x: 0, z: 0, y: 0, holder: null, fly: 0, fx: 0, fz: 0, tx: 0, tz: 0, lock: null, lockT: 0, spot: -1 };
     will.g = bake(Gp(P0(G_.cyl(0.11, 0.11, 0.62, 12), 0xffe9a0, [0, 0, 0], { r: [0, 0, PI / 2] }), P0(G_.cyl(0.125, 0.125, 0.1, 12), 0xc01f2a, [0, 0, 0], { r: [0, 0, PI / 2] }), P0(G_.sph(0.07), 0xc01f2a, [0, -0.1, 0.09], { s: [1, 1, 0.5] })), [], { shadows: true }); scene.add(will.g);
-    const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.25, 1.0, 9, 20, 1, true)), keep(new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))); beam.position.y = 4.5;
+    const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.25, 1.0, 9, 20, 1, true)), keep(new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }))); beam.position.y = 4.5;
     const pool = new THREE.Mesh(keep(new THREE.CircleGeometry(1.0, 24)), keep(new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }))); pool.rotation.x = -PI / 2; pool.position.y = 0.03;
     const spot = new THREE.Group(); spot.add(beam, pool); scene.add(spot);
 

@@ -9,8 +9,9 @@
 import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
 import { rng, shuffle } from '../rng.js';
+import { framer } from '../shot.js';
 
-const PI = Math.PI, X0 = -11, X1 = 11, Z0 = -6.6, Z1 = 7, RAD = 0.4, CS = 1.08;
+const PI = Math.PI, X0 = -11, X1 = 11, Z0 = -6.6, Z1 = 7, RAD = 0.4, CS = 1.38, LOOK = [1.5, 3, 4.5];
 const HUMAN_V = 4.3, ZOMBIE_V = 2.9, ZOMBIE_V2 = 3.25, RAMP = 0.012, TOUCH = 0.8;
 const LUNGE_T = 0.2, LUNGE_V = 8.5, LUNGE_CD = 2, SHOVE_CD = 1.3, SHOVE_R = 1.35, KNOCK = 1.5, SAT = 1.1;
 const HIDE_MAX = 6, HIDE_SAFE = 2, POP_SAFE = 0.9, HIDE_LOCK = 2.5, HIDE_CD = 3, PULL_R = 1.5, TURN_T = 1.7, WAKE_T = 1.6;
@@ -287,7 +288,7 @@ export default {
       let best = -1e9, bx = 0, bz = 0;
       for (let k = 0; k < 16; k++) {
         const a = k / 16 * PI * 2, dx = Math.sin(a), dz = Math.cos(a); let sc = 0;
-        for (const L of [1.5, 3, 4.5]) { const px = c.x + dx * L, pz = c.z + dz * L; if (blocked(px, pz, RAD + 0.1)) { sc -= 8; continue; }
+        for (const L of LOOK) { const px = c.x + dx * L, pz = c.z + dz * L; if (blocked(px, pz, RAD + 0.1)) { sc -= 8; continue; }
           let zd = 99; for (const z of zs) zd = Math.min(zd, Math.hypot(px - z.x, pz - z.z)); sc += Math.min(zd, 9);
           const wall = Math.min(px - X0, X1 - px + 1.2, pz - Z0, Z1 - pz); sc -= Math.max(0, 2.5 - wall) * 2;
           for (const o of ALL) if (o !== c && !o.z_ && !o.hid) { const od = Math.hypot(px - o.x, pz - o.z); if (od < 1.4) sc -= (1.4 - od) * 0.8; } }
@@ -351,6 +352,13 @@ export default {
       if (!c.z_ && crown.on && !crown.who && Math.hypot(crown.x - c.x, crown.z - c.z) < 0.7) { crown.who = c; c.crown = true; say(pickOf(SAY.crown(c.seat.name))); snd('zp-crown', 'ding', 0.7); if (!c.npc) ctx.vibrate(c.seat, 200); roster(); }
     }
 
+    const shot = framer(camera, { pitch: 0.98, side: 0.88, top: 0.74, bottom: 0.84, out: 3.5, into: 1, pan: 2.4, max: 40 });
+    function aim(dt) {
+      shot.clear(); let hid = false; for (const c of ALL) if (c.hid) hid = true;
+      if (hid || phase !== 'play') { shot.add(X0, 0, Z1); shot.add(X1, 0, Z1); shot.add(X0, 0.6, Z0); shot.add(X1, 0.6, Z0); }
+      else { for (const c of ALL) { shot.add(c.x - 1, 0, c.z + 0.5); shot.add(c.x + 1, 2.8, c.z); } if (crown.on) shot.add(crown.x, 0, crown.z); }
+      shot.aim(dt, { near: 16.5, far: 40, cx: 5, cz0: -3, cz1: 3, shake });
+    }
     G.update = dt => {
       T += dt; pt -= dt;
       // the disco ball and its spots
@@ -407,11 +415,8 @@ export default {
       // HUD
       el.h.textContent = humans().filter(c => !c.npc).length; el.z.textContent = zombies().length;
       const s = Math.ceil(clock); el.clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; el.clock.classList.toggle('late', playing && clock < 10);
-      // the camera: fixed over the floor, leaning a little toward the action
-      let ax = 0, az = 0, k = 0; for (const c of ALL) if (!c.hid) { ax += c.x; az += c.z; k++; } if (k) { ax /= k; az /= k; }
-      shake = Math.max(0, shake - dt * 1.6); const jx = (Math.random() - 0.5) * shake * 0.6, jz = (Math.random() - 0.5) * shake * 0.6;
-      const wide = Math.max(1.2, camera.aspect), H = 20.5 * Math.max(1, 1.78 / wide);
-      camera.position.set(ax * 0.12 + 0.6 + jx, H, -0.2 + az * 0.08 + H * 0.66 + jz); camera.lookAt(ax * 0.12 + 0.6 + jx, 0, -0.2 + az * 0.08 + jz);
+      // the camera: as close as it can stand with everyone in the picture; while somebody hides it shows the whole floor, so it gives nobody away
+      shake = Math.max(0, shake - dt * 1.6); aim(dt);
     };
 
     // ----- test hooks -----

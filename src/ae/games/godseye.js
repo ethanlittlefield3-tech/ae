@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, bake } from '../chars.js';
 import { rng, shuffle } from '../rng.js';
+import { framer } from '../shot.js';
 
 const PI = Math.PI, AX = 12.5, AZ = 7, RAD = 0.42, RUN = 4.6, DASH_V = 13, DASH_T = 0.2, DASH_CD = 2.4, REV_T = 1.6, REV_R = 1.3, CUR_V = 12;
 const ROADS = [{ h: true, c: -4.2 }, { h: true, c: 4.2 }, { h: false, c: -7 }, { h: false, c: 7 }], ROAD_W = 1.1;
@@ -47,11 +48,10 @@ export default {
     const ROUNDS = n === 1 ? 1 : clamp(ctx.opt('ger', Math.min(n, 3)), 1, n), LIMIT = Math.max(10, ctx.opt('get', 75)), INTRO = TEST ? 1.2 : 4;
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05080c); scene.fog = new THREE.Fog(0x05080c, 45, 90);
     const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 1, 140);
-    scene.add(new THREE.HemisphereLight(0xb8c8e8, 0x202428, 1.5));
-    const sun = new THREE.DirectionalLight(0xdfe8ff, 1.0); sun.position.set(-6, 20, 8); scene.add(sun);
+    scene.add(new THREE.HemisphereLight(0xc4d6ff, 0x4a4660, 2.5));
+    const sun = new THREE.DirectionalLight(0xe6eeff, 2.0); sun.position.set(-6, 20, 8); scene.add(sun);
     const own = [], keep = o => { own.push(o); return o; }; let fenceM = null;
-    // the security feed look: cold, a little washed out (the HUD sits on top, unfiltered)
-    ctx.canvas.style.filter = 'saturate(.62) contrast(1.14) brightness(1.06) hue-rotate(-8deg)';
+    // (the security feed's cold look is in the lights and the paint: a filter on the whole picture greyed the players out)
     if (!TEST) for (const [nm, f] of [['ge-charge', 'kenney-scifi/forceField_000.ogg'], ['ge-boom', 'kenney-scifi/lowFrequency_explosion_000.ogg'], ['ge-pop', 'kenney-scifi/explosionCrunch_000.ogg'], ['ge-hack', 'kenney-scifi/computerNoise_000.ogg'], ['ge-thud', 'kenney-impact/impactSoft_heavy_004.ogg'], ['ge-win', 'kenney-jingles/jingles_SAX07.ogg']]) ctx.sound(nm, f);
     const snd = (nm, alt, v = 0.7) => ctx.sfx(ctx.hasSound(nm) ? nm : alt, v);
 
@@ -115,7 +115,7 @@ export default {
     const Z0 = new THREE.Matrix4().makeScale(0, 0, 0), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
     const flat = (geo) => { geo.rotateX(-PI / 2); return geo; };
     const addM = (geo, mat, y = 0.05) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.visible = false; scene.add(m); return m; };
-    const basic = (color, op = 1, add = false) => keep(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide }));
+    const basic = (color, op = 1, add = false) => keep(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, forceSinglePass: true, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide }));
     // the targeting eye
     const curM = basic(0x3fe7ff, 0.9), cur = new THREE.Group();
     { const gs = [new THREE.RingGeometry(0.9, 1.0, 40), new THREE.RingGeometry(0.16, 0.24, 16)]; for (let k = 0; k < 4; k++) { const g = new THREE.PlaneGeometry(0.08, 0.5); g.translate(0, 1.25, 0); g.rotateZ(k * PI / 2); gs.push(g); } const g = keep(mergeGeometries(gs)); gs.forEach(x => x.dispose()); g.rotateX(-PI / 2); cur.add(new THREE.Mesh(g, curM)); cur.position.y = 0.07; cur.visible = false; scene.add(cur); }
@@ -141,14 +141,14 @@ export default {
     // ----- the players: a body each (the operator's is hidden while they are the computer) -----
     const RED = new THREE.Color(0xff3d5a);
     const F = players.map((seat, i) => {
-      const ch = ctx.makeChar(seat.spec, { shadows: false }); ch.root.scale.setScalar(1.2); scene.add(ch.root);
+      const ch = ctx.makeChar(seat.spec, { shadows: false }); ch.root.scale.setScalar(1.55); scene.add(ch.root);
       const tag = keep(ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.6 })); tag.position.y = ch.height + 0.45; ch.root.add(tag);
       const help = keep(ctx.nameTag('HELP!', '#FF3D5A', { scale: 1.3 })); help.position.y = ch.height + 1.0; help.visible = false; ch.root.add(help);
-      const ring = new THREE.Mesh(keep(flat(new THREE.RingGeometry(0.46, 0.6, 28))), basic(ctx.color(seat), 0.85)); ring.position.y = 0.05; scene.add(ring); ring.userData.c = new THREE.Color(ctx.color(seat));
+      const ring = new THREE.Mesh(keep(flat(new THREE.RingGeometry(0.56, 0.74, 28))), basic(ctx.color(seat), 0.85)); ring.position.y = 0.05; scene.add(ring); ring.userData.c = new THREE.Color(ctx.color(seat));
       return { i, seat, ch, tag, help, ring, role: 'run', x: 0, z: 0, h: 0, vx: 0, vz: 0, down: false, rev: 0, inv: 0, dashT: 0, dashCd: 0, helpT: 0, hits: 0, revives: 0, kos: 0, wipes: 0, standing: 0, rTake: 0, take: 0, pts: 0, side: 0, botA: rnd() * 6, lastMsg: '' };
     });
     const order = shuffle(players.map((_, i) => i), rnd);
-    let T0 = 0, phase = 'intro', pt = 0, round = 0, tR = 0, op = null, sel = 0, cd = [0, 0, 0, 0], shake = 0, lastBeep = 99, over15 = false, sinceUse = 0, aiTgt = null, aiRe = 0, aiNext = 0, opMsg = '', camX = 0;
+    let T0 = 0, phase = 'intro', pt = 0, round = 0, tR = 0, op = null, sel = 0, cd = [0, 0, 0, 0], shake = 0, lastBeep = 99, over15 = false, sinceUse = 0, aiTgt = null, aiRe = 0, aiNext = 0, opMsg = '';
     const curP = { x: 0, z: 0, vx: 0, vz: 0 };
     const runners = () => F.filter(f => f !== op);
     const up = () => runners().filter(f => !f.down);
@@ -331,13 +331,15 @@ export default {
       return { x: dx / d * sp, y: -dz / d * sp, use: d < 1.3 && cd[sel] <= 0 && sinceUse > (TEST ? 1.2 : 1.5) };
     }
 
+    // the city's camera zooms in on the runners and the eye, and out again when they spread
+    const shot = framer(camera, { pitch: 1.12, side: 0.84, top: 0.7, bottom: 0.68, out: 4, into: 0.9, pan: 2.4, max: 32 });
     function fitCam(dt) {
-      const a = camera.aspect, tf = Math.tan(camera.fov * PI / 360), h = Math.max((AZ + 3.4) / tf, (AX + 1.6) / (tf * a));
-      camX += (curP.x * 0.04 - camX) * Math.min(1, dt * 2);
-      const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0, sz = shake > 0 ? (Math.random() - 0.5) * shake : 0;
-      camera.position.set(camX + sx, h, h * 0.3 + 0.6 + sz); camera.lookAt(camX + sx * 0.5, 0, 0.7 + sz * 0.5);
+      shot.clear();
+      for (const f of F) if (f !== op) { shot.add(f.x - 0.6, 0, f.z + 0.6); shot.add(f.x + 0.6, 2.9, f.z); }
+      if (phase === 'hunt') { shot.add(curP.x - 1.2, 0, curP.z); shot.add(curP.x + 1.2, 0, curP.z); }
+      shot.aim(dt, { near: 21, far: 52, cx: 6, cz0: -3.4, cz1: 3, shake });
     }
-    G.resize = () => fitCam(1);
+    G.resize = () => fitCam(0);
 
     G.update = dt => {
       T0 += dt; pt -= dt; shake = Math.max(0, shake - dt * 1.5); sinceUse += dt;
@@ -380,7 +382,7 @@ export default {
           const m = Math.min(1, Math.hypot(sx, sy));
           if (press && f.dashCd <= 0 && m > 0.1) { f.dashT = DASH_T; f.dashCd = DASH_CD; f.vx = sx / m * DASH_V; f.vz = -sy / m * DASH_V; ctx.tone({ type: 'sine', f0: 600, f1: 200, dur: 0.12, vol: 0.05 }); f.ch.st.squash = 0.5; }
           if (f.dashT > 0) f.dashT -= dt;
-          else { f.vx += (sx * RUN - f.vx) * Math.min(1, dt * 10); f.vz += (-sy * RUN - f.vz) * Math.min(1, dt * 10); }
+          else { f.vx += (sx * RUN - f.vx) * Math.min(1, dt * 15); f.vz += (-sy * RUN - f.vz) * Math.min(1, dt * 15); }
           if (m > 0.15) f.h = Math.atan2(sx, -sy);
           f.ch.st.move = f.dashT > 0 ? 'duck' : m > 0.15 ? 'run' : 'stand'; f.ch.st.rate = 13;
           f.x += f.vx * dt; f.z += f.vz * dt;
@@ -410,8 +412,8 @@ export default {
       if (hunting && Math.floor(T0) !== Math.floor(T0 - dt)) statusAll();
       fitCam(dt);
     };
-    G.dispose = () => { ctx.canvas.style.filter = ''; for (const f of F) { f.ch.dispose(); } scene.traverse(o => { if ((o.isMesh || o.isInstancedMesh) && o.userData.baked) o.geometry.dispose(); }); posts.dispose(); shadows.dispose(); for (const o of own) { if (o.isSprite) { o.material.map && o.material.map.dispose(); o.material.dispose(); } else if (o.dispose) o.dispose(); } };
-    startRound(); fitCam(1);
+    G.dispose = () => { for (const f of F) { f.ch.dispose(); } scene.traverse(o => { if ((o.isMesh || o.isInstancedMesh) && o.userData.baked) o.geometry.dispose(); }); posts.dispose(); shadows.dispose(); for (const o of own) { if (o.isSprite) { o.material.map && o.material.map.dispose(); o.material.dispose(); } else if (o.dispose) o.dispose(); } };
+    startRound(); fitCam(0);
     return G;
   },
 };
