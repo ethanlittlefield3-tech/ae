@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
 import { HEADS, LEGS, ARMS } from '../chars.js';
+import { glowTex, halos, pools } from '../dress.js';
 
 const LANES = 7, LANE_GAP = 0.85, LANE_Z0 = 0.8, COPS = -8.1, FRONT = 7.2;
 const KIND = {
@@ -49,9 +50,10 @@ export default {
     const sky = new THREE.Group(); scene.add(sky); // the stars and the moon ride along with the camera
     // ----- the ground: mown stripes so the speed shows -----
     {
-      const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
-      x.fillStyle = '#143220'; x.fillRect(0, 0, 128, 64); x.fillStyle = '#1b4129'; x.fillRect(0, 0, 64, 64);
-      x.fillStyle = '#1d4a2d'; for (let i = 0; i < 40; i++) x.fillRect(Math.random() * 128, Math.random() * 64, 2, 5);
+      const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+      x.fillStyle = '#23553a'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#2e6a47'; x.fillRect(0, 0, 128, 256);
+      for (let i = 0; i < 900; i++) { const px = Math.random() * 256, lit = px < 128; x.fillStyle = Math.random() < 0.5 ? (lit ? '#3b7d55' : '#2f6a48') : (lit ? '#265b3c' : '#1b4630'); x.fillRect(px, Math.random() * 256, 1.5, 4 + Math.random() * 5); }
+      for (let i = 0; i < 26; i++) { x.fillStyle = Math.random() < 0.6 ? '#e8e4c8' : '#ffd86a'; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
       const tx = keep(new THREE.CanvasTexture(c)); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(3200 / 5, 6); tx.colorSpace = THREE.SRGBColorSpace;
       const g = new THREE.Mesh(keep(new THREE.PlaneGeometry(3200, 30)), keep(new THREE.MeshStandardMaterial({ map: tx, roughness: 1 }))); g.rotation.x = -Math.PI / 2; g.position.set(1500, 0, -6); g.receiveShadow = true; scene.add(g);
       const stars = new Float32Array(160 * 3); for (let i = 0; i < 160; i++) { stars[i * 3] = (Math.random() - 0.5) * 90; stars[i * 3 + 1] = 9 + Math.random() * 22; stars[i * 3 + 2] = -34; }
@@ -60,13 +62,27 @@ export default {
       const mo = new THREE.Mesh(keep(new THREE.CircleGeometry(1.7, 24)), keep(new THREE.MeshBasicMaterial({ color: 0xf4f1d8, fog: false }))); mo.position.set(11, 15.5, -33); sky.add(mo);
     }
     // ----- the street behind the yards: houses, trees and a back fence, in chunks that are reused as they scroll off -----
-    const CH = 13, chunks = [];
+    const CH = 13, chunks = [], glow = glowTex(keep);
+    // nearest the camera: a flower bed along the front lawns, the sidewalk, the kerb and the road, with what stands out there
+    function front(g, i) {
+      g.add(P(new THREE.BoxGeometry(CH, 0.05, 1.3), 0x8d93a6, [0, 0.025, 2.95])); for (let k = 0; k < 7; k++) g.add(P(new THREE.BoxGeometry(0.05, 0.056, 1.3), 0x5f6578, [-CH / 2 + k * (CH / 7), 0.028, 2.95]));
+      g.add(P(new THREE.BoxGeometry(CH, 0.09, 0.18), 0xb9bfd0, [0, 0.045, 3.7]), P(new THREE.BoxGeometry(CH, 0.03, 5), 0x2a2e3d, [0, 0.0, 6.28])); for (let k = 0; k < 3; k++) g.add(P(new THREE.BoxGeometry(1.7, 0.034, 0.14), 0xd8c26a, [-CH / 3 + k * (CH / 3), 0.004, 5.2]));
+      const cols = [0xff6fb5, 0xffd23a, 0xffffff, 0xff8a4a, 0xb58cff];
+      for (let k = 0; k < 9; k++) { const x = -CH / 2 + 0.5 + k * (CH / 9) + Math.random() * 0.5; if ((k + i) % 4 === 3) continue; const s = 0.2 + Math.random() * 0.12; g.add(P(new THREE.SphereGeometry(s, 7, 5), k % 2 ? 0x2f7d49 : 0x3b9157, [x, s * 0.5, 1.95], { s: [1.5, 0.9, 1] })); for (let q = 0; q < 3; q++) g.add(P(new THREE.SphereGeometry(0.055, 5, 4), cols[(k + q + i) % 5], [x - 0.2 + q * 0.2, s * 1.15, 1.98 + (q % 2) * 0.1])); }
+      const mb = -4.6 + (i % 3) * 1.4; g.add(P(new THREE.BoxGeometry(0.09, 0.8, 0.09), 0x7a5a3c, [mb, 0.4, 2.36]), P(new THREE.BoxGeometry(0.3, 0.24, 0.46), [0xc8ccd8, 0x4a78c8, 0xc84a4a][i % 3], [mb, 0.9, 2.36]), P(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 10), [0xc8ccd8, 0x4a78c8, 0xc84a4a][i % 3], [mb, 1.02, 2.36], { r: [Math.PI / 2, 0, 0] }), P(new THREE.BoxGeometry(0.03, 0.2, 0.1), 0xff3b30, [mb + 0.17, 1.1, 2.3]));
+      if (i % 2) g.add(P(new THREE.CylinderGeometry(0.13, 0.16, 0.5, 10), 0xe0382c, [3.6, 0.27, 3.42]), P(new THREE.SphereGeometry(0.14, 9, 6), 0xe0382c, [3.6, 0.53, 3.42]), P(new THREE.CylinderGeometry(0.06, 0.06, 0.42, 8), 0xf0c040, [3.6, 0.36, 3.42], { r: [0, 0, Math.PI / 2] }));
+      else for (const [dx, c] of [[0, 0x2f6b4a], [0.62, 0x3a4a78]]) g.add(P(new THREE.BoxGeometry(0.46, 0.66, 0.44), c, [2.6 + dx, 0.36, 3.3]), P(new THREE.BoxGeometry(0.5, 0.07, 0.5), c === 0x2f6b4a ? 0x245238 : 0x2c3a60, [2.6 + dx, 0.72, 3.3], { r: [0.05, 0, 0] }));
+      g.add(P(new THREE.CylinderGeometry(0.05, 0.08, 4.6, 8), 0x3a4052, [5.6, 2.3, -5.9]), P(new THREE.BoxGeometry(0.08, 0.08, 1.1), 0x3a4052, [5.6, 4.6, -5.4]), P(new THREE.BoxGeometry(0.26, 0.1, 0.5), 0xffe7b0, [5.6, 4.53, -4.95])); // a lamp over the yard
+      if (rich) for (const [dx, w, h] of [[-1.7, 1.1, 0.5], [1.9, 0.8, 0.6]]) g.add(P(new THREE.BoxGeometry(w, h, 0.5), 0x2f7d49, [dx * 1.6, h / 2, -10.2])); // bushes by the door
+    }
+    // the light it all stands in: a lamp's pool on the grass, a porch light, a lit doorstep
+    const porch = i => { const g = new THREE.Group(); g.add(pools(keep, [[5.6, -3.6, 3.6, 2.9, 0xffc878, 0.34], [0, -9.6, 3, 1.5, 0xffb860, 0.5]], { tex: glow, y: 0.03, fog: true }), halos(keep, [[5.6, 4.45, -4.8, 1.1, 0xffd08a, 0.8], [i % 2 ? 0.9 : -0.9, 2.1, -10.4, 1.2, 0xffb45a, 0.75]], { tex: glow, at: [0, 6, 12], fog: true })); return g; };
     for (let i = 0; i < 5; i++) {
       const g = new THREE.Group(), parts = new THREE.Group();
       if (!rich) { const w = 5.5 + Math.random() * 2, h = 3.4 + Math.random() * 1.6; parts.add(P(new THREE.BoxGeometry(w, h, 4), 0x3a4468, [0, h / 2, -14]), P(new THREE.ConeGeometry(w * 0.78, 2, 4), 0x2a3150, [0, h + 1, -14], { r: [0, Math.PI / 4, 0] })); }
       for (let k = 0; k < 2; k++) { const tx = -5 + k * 8.5 + Math.random() * 2, th = 2.7 + Math.random() * 1.4; parts.add(P(new THREE.CylinderGeometry(0.14, 0.2, 1.6, 6), 0x5a4030, [tx, 0.8, -9.4]), P(new THREE.SphereGeometry(1.2, 8, 6), 0x2c7a45, [tx, th, -9.4], { s: [1, 1.25, 1] }), P(new THREE.SphereGeometry(0.8, 7, 5), 0x39935a, [tx + 0.5, th + 0.9, -9.2])); }
       parts.add(P(new THREE.BoxGeometry(CH, 1.2, 0.12), 0x6a5a48, [0, 0.6, -6.2])); for (let k = 0; k < 6; k++) parts.add(P(new THREE.BoxGeometry(0.16, 1.4, 0.16), 0x574838, [-CH / 2 + k * (CH / 6), 0.7, -6.15]));
-      g.add(bake(parts, [], { shadows: false })); g.position.x = i * CH - CH; scene.add(g); chunks.push(g);
+      front(parts, i); g.add(bake(parts, [], { shadows: false }), porch(i)); g.position.x = i * CH - CH; scene.add(g); chunks.push(g);
     }
     // the library's houses replace the plain boxes once they are in (never in the headless test)
     if (rich) {
@@ -146,6 +162,7 @@ export default {
     const el = { msg: hud.querySelector('.msg'), run: hud.querySelector('.run'), mph: hud.querySelector('.mph'), cops: hud.querySelector('.cops'), speed: hud.querySelector('.speed'), perps: [...hud.querySelectorAll('.perps span')] };
     const say = m => { el.msg.textContent = m; };
 
+    const frame = { x: 0.6, w: 14 };
     let shake = 0, dead = false, phase = 'intro', pt = 0, run = 0, camX = 0, v = 0, tRun = 0, nextX = 0, T = 0, chat = 0, lastKind = '', level = 0;
     const G = { scene, camera, done: false, results: [], headline: '', R, obs, dog, items, heli, taser, sprinkler, get level() { return level; }, get phase() { return phase; }, get run() { return run; }, get speed() { return v; }, get camX() { return camX; } };
 
@@ -210,11 +227,20 @@ export default {
       return c;
     }
 
+    function flyHeli(dt) {
+      heli.t += dt; heli.px = 1.5 + Math.sin(heli.t * 0.37) * 4.6; heli.z = Z_MID + Math.sin(heli.t * 0.61 + 1) * 2.4; heli.rotor.rotation.y += dt * 30;
+      heli.g.position.set(camX + heli.px - 0.8, 5.2 + Math.sin(heli.t * 1.3) * 0.2, -5.4); heli.g.rotation.z = Math.sin(heli.t * 0.37) * 0.12;
+      heli.ring.position.set(camX + heli.px, 0.03, heli.z);
+      // the beam runs from the nose to the circle on the grass
+      _a.set(heli.g.position.x + 0.9, heli.g.position.y - 0.5, heli.g.position.z); _b.copy(heli.ring.position); _d.subVectors(_a, _b); const L = _d.length();
+      heli.beam.position.addVectors(_a, _b).multiplyScalar(0.5); heli.beam.quaternion.setFromUnitVectors(_up, _d.normalize()); heli.beam.scale.set(1, L / 7, 1);
+    }
+
     G.update = dt => {
       T += dt; pt -= dt;
       // the blue lights
       const fl = Math.floor(T * 5) % 2; red.intensity = fl ? 0 : 170; blue.intensity = fl ? 170 : 0; bar.material.color.setHex(fl ? 0x2a5bff : 0xff2a2a); el.cops.style.setProperty('--cop', fl ? '#2F6BFF' : '#FF2A2A');
-      if (phase === 'intro') { v = 0; if (pt <= 0) { phase = 'run'; ctx.banner('RUN!', '', 0.9); ctx.sfx('ding'); } }
+      if (phase === 'intro') { v = 0; if (heli.on) flyHeli(dt); if (pt <= 0) { phase = 'run'; ctx.banner('RUN!', '', 0.9); ctx.sfx('ding'); } }
       else if (phase === 'run') {
         tRun += dt; v = Math.min(15, 6 + tRun * 0.17) + Math.max(0, tRun - 75) * 0.5; camX += v * dt;
         while (nextX < camX + 26) { spawn(); if (v > 10.5 && Math.random() < Math.min(0.5, (v - 10.5) * 0.12)) { nextX += v * 0.46; spawn(); } const gap = v * (Math.max(0.62, 2.0 - tRun * 0.026) + Math.random() * 0.45); if (Math.random() < (v > 11 ? 0.3 : 0.55)) spawnItem(nextX + gap / 2); nextX += gap; } // at top speed: tighter gaps, jump-then-duck combos, fewer goodies
@@ -227,14 +253,7 @@ export default {
           if (sprinkler.x < camX - 14) { sprinkler.on = false; sprinkler.g.visible = sprinkler.sheet.visible = false; }
         }
         // the helicopter drifts over the yards; its light slows whoever it lands on
-        if (heli.on) {
-          heli.t += dt; heli.px = 1.5 + Math.sin(heli.t * 0.37) * 4.6; heli.z = Z_MID + Math.sin(heli.t * 0.61 + 1) * 2.4; heli.rotor.rotation.y += dt * 30;
-          heli.g.position.set(camX + heli.px - 0.8, 5.2 + Math.sin(heli.t * 1.3) * 0.2, -5.4); heli.g.rotation.z = Math.sin(heli.t * 0.37) * 0.12;
-          heli.ring.position.set(camX + heli.px, 0.03, heli.z);
-          // the beam runs from the nose to the circle on the grass
-          _a.set(heli.g.position.x + 0.9, heli.g.position.y - 0.5, heli.g.position.z); _b.copy(heli.ring.position); _d.subVectors(_a, _b); const L = _d.length();
-          heli.beam.position.addVectors(_a, _b).multiplyScalar(0.5); heli.beam.quaternion.setFromUnitVectors(_up, _d.normalize()); heli.beam.scale.set(1, L / 7, 1);
-        }
+        if (heli.on) flyHeli(dt);
         // the taser: one lane glows red, then ZAP. Jump it.
         if (level >= 2 && tRun > (ctx.test ? 2 : 4)) {
           if (!taser.on && (taser.cool -= dt) <= 0) {
@@ -310,7 +329,11 @@ export default {
       // faster = wider lens and streaks; hits shake the camera
       const fov = 36 + Math.max(0, v - 8) * 0.9; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 2); camera.updateProjectionMatrix(); }
       shake = Math.max(0, shake - dt * 1.8); const sh = shake * shake * 0.9, jx = (Math.random() - 0.5) * sh, jy = (Math.random() - 0.5) * sh;
-      camera.position.set(camX + 0.6 + jx, 9 + jy, 13); camera.lookAt(camX + 0.6 + jx * 0.5, 0.9 + jy * 0.5, -1.9);
+      // the picture holds everybody still running, with room ahead to see what is coming: it closes in on a tight pack
+      let x0 = 9, x1 = -9; for (const p of R) if (!p.out) { x0 = Math.min(x0, p.px); x1 = Math.max(x1, p.px); } if (x0 > x1) { x0 = -3; x1 = 3; }
+      x0 = Math.max(COPS - 1.2, x0 - 2.6); x1 = Math.min(FRONT + 3, x1 + 3.6 + v * 0.28); const wide = Math.max(11.8, x1 - x0), ck = 1 - Math.exp(-dt * 2.2); frame.w += (wide - frame.w) * ck; frame.x += ((x0 + x1) / 2 - frame.x) * ck;
+      const D = frame.w / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 1.2, lx = camX + frame.x, lz = Z_MID - 0.2;
+      camera.position.set(lx + jx, 1.45 + D * 0.39 + jy, lz + D * 0.92); camera.lookAt(lx + jx * 0.5, 1.45 + jy * 0.5, lz);
       const sp = Math.max(0, Math.min(0.85, (v - 10.5) / 5)); if (Math.abs((el.speed._o || 0) - sp) > 0.02) { el.speed._o = sp; el.speed.style.opacity = sp.toFixed(2); }
       moon.position.set(camX + 7, 13, 9); moon.target.position.set(camX, 0, -2);
       el.mph.firstChild.textContent = Math.round(v * 2.237);
