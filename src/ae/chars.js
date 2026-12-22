@@ -278,6 +278,7 @@ export const cleanSpec = s => {
 /* ---------- one character on one skeleton ----------
    Faces +Z. st.move picks the pose: stand run carry stomp dance cheer sulk drink tug sit swing air duck panic tumble oneleg.
    st.rate is the run speed of the legs; st.swingT (0..1) drives a swing; st.spin tumbles the body. */
+const SNAP = { swing: 1, air: 1, duck: 1, sit: 1, tumble: 1 }, EASE = 0.14; // moves that show at once; how long any other change of move takes (s)
 export function makeChar(spec, { shadows = true } = {}) {
   spec = cleanSpec(spec);
   // shadows: true = every part casts; 'lite' = only the torso and head cast (about half the shadow draws); false = none
@@ -294,6 +295,9 @@ export function makeChar(spec, { shadows = true } = {}) {
   const hand = new THREE.Group(); hand.position.set(0, -arms[1].len - 0.02, 0.04); arms[1].g.add(hand);
   const st = { move: 'stand', rate: 11, y: 0, vy: 0, swingT: 0, spin: 0, squash: 0 }, ph = Math.random() * 10;
   const fl = A.floppy || 1, sw = A.swing ?? 1;
+  // A change of move eases over a moment (from a run to standing, sitting up, a dance), where the limbs used to jump to the
+  // new pose in one frame. A blow, a jump, a duck and a fall still show on the very next frame: those must feel instant.
+  const cur = new Float32Array(15), from = new Float32Array(15), tgt = new Float32Array(15); let last = null, blend = 1;
   function update(t, dt) {
     const T = t + ph, m = st.move;
     let bob = 0, lean = 0, twist = 0, hop = 0, hX = 0, hZ = 0, drop = 0, aX = [0, 0], aZ = [0.12, 0.12], lX = [0, 0], lZ = [0, 0];
@@ -331,6 +335,14 @@ export function makeChar(spec, { shadows = true } = {}) {
       bob = Math.sin(T * 2.2) * 0.012; aZ = [0.12 + Math.sin(T * 2.2) * 0.04, 0.12 + Math.sin(T * 2.2) * 0.04]; aX = [Math.sin(T * 1.1) * 0.08 * fl, -Math.sin(T * 1.1) * 0.08 * fl]; hZ = Math.sin(T * 0.9) * 0.06;
     }
     if (L.bounce && m !== 'sit') hop += Math.abs(Math.sin(T * 7)) * 0.07;
+    tgt[0] = bob; tgt[1] = lean; tgt[2] = twist; tgt[3] = hop; tgt[4] = hX; tgt[5] = hZ; tgt[6] = drop;
+    tgt[7] = aX[0]; tgt[8] = aX[1]; tgt[9] = aZ[0]; tgt[10] = aZ[1]; tgt[11] = lX[0]; tgt[12] = lX[1]; tgt[13] = lZ[0]; tgt[14] = lZ[1];
+    if (last === null || SNAP[m]) blend = 1; else if (m !== last) { from.set(cur); blend = 0; }
+    last = m;
+    if (blend < 1) { blend = Math.min(1, blend + (dt > 0 ? dt : 0.016) / EASE); const w = blend * blend * (3 - 2 * blend); for (let i = 0; i < 15; i++) cur[i] = from[i] + (tgt[i] - from[i]) * w; }
+    else cur.set(tgt);
+    bob = cur[0]; lean = cur[1]; twist = cur[2]; hop = cur[3]; hX = cur[4]; hZ = cur[5]; drop = cur[6];
+    aX = [cur[7], cur[8]]; aZ = [cur[9], cur[10]]; lX = [cur[11], cur[12]]; lZ = [cur[13], cur[14]];
     if (st.y > 0 || st.vy > 0) { st.vy -= 14 * dt; st.y += st.vy * dt; if (st.y < 0) { st.y = 0; st.vy = 0; } }
     st.squash = Math.max(0, st.squash - dt * 5);
     body.position.y = hip - drop + bob + hop + st.y; body.rotation.x = lean + st.spin; body.rotation.y = twist; body.scale.set(1 + st.squash * 0.25, 1 - st.squash * 0.3, 1 + st.squash * 0.25);
