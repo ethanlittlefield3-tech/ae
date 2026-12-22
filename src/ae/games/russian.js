@@ -456,6 +456,7 @@ export default {
     G.rig = fire => { rig = !!fire; };
     G.choose = (kind, tgtI) => { if (phase === 'pass') { phase = 'choose'; pt = CHOOSE; gun.mode = 'hand'; } choose(kind, tgtI != null ? Cs[tgtI] : undefined); };
     G.skip = () => { pt = 0; };
+    G.say = say; // (tests: Boris's bubble is only up while he talks)
     G.knockAllBut = i => { for (const c of Cs) if (c.i !== i && !c.out) knock(c); finishGame('last'); };
 
     for (const c of Cs) { status(c); ctx.screen(c.seat, { kind: 'wait', title: 'Take a seat', body: 'Boris is loading the gun.' }); }

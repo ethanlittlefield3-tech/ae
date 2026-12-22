@@ -933,6 +933,7 @@ try {
     await waitFor(phones[RB2], () => /SQUEEZE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000); await tapB(phones[RB2], 0, 62);
     ok('Aimed, and it clicked: the gun turns round and the shooter pulls again', await waitFor(tv, b => AE.game.turn && AE.game.turn.s.i === b && AE.game.turn.forced, RB2, 15000));
     await tv.waitForTimeout(400); await tv.screenshot({ path: 'tests/out/tv-russian.png' });
+    await tv$(() => AE.game.say('THE GUN IS NOT LOADED. PROBABLY.')); await tv.waitForTimeout(900); // (his bubble is checked while he talks: GitHub once caught it up, a run here never had)
     { const sm = await smallText(); ok("RUSSIAN's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
     ok('RUSSIAN draws in under 150 draw calls', (await draws()) < 150, await draws());
     await tv$(() => { const r = window.__ruGeo = []; const seen = new Set(); AE.game.scene.traverse(o => { const g = o.isMesh && o.geometry; if (!g || seen.has(g)) return; seen.add(g); const x = { name: g.type + '<' + (o.parent ? o.parent.type : '') + (o.userData.baked ? '*' : ''), freed: false }; r.push(x); g.addEventListener('dispose', () => { x.freed = true; }); }); });
