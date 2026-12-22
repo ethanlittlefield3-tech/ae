@@ -1625,7 +1625,7 @@ body:has(.hud-godseye) #ae-kb { left: auto; right: 12px; top: 22vh; bottom: auto
 .hud-mech .mc-log.pop { opacity: 1; transform: none; }
 .hud-mech .mc-crew { position: absolute; left: 0; right: 0; bottom: 2vh; display: flex; justify-content: center; gap: .8vw; flex-wrap: wrap; }
 .hud-mech .mc-crew span { padding: .3em .8em; font: 800 clamp(10px, 1.05vw, 17px)/1 var(--font); letter-spacing: .12em; color: #14070C; background: var(--pc); border: 2px solid #14070C; transform: skewX(-12deg); box-shadow: 3px 3px 0 #000a; }
-.hud-mech .mc-crew span b { margin-left: .5em; font-size: .8em; }
+.hud-mech .mc-crew span b { margin-left: .5em; font-size: max(13px, .8em); }
 .hud-mech .mc-crew span.ko { background: #3a2a30; color: #EDF3EA88; text-decoration: line-through; }
 .hud-mech .mc-crew span.up { outline: 3px solid var(--my); animation: blink .4s steps(1) infinite; }
 /* BAR FIGHT: a saloon sign for the round and the clock, wanted posters along the bottom, the room's chatter up top */

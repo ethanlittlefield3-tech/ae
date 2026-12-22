@@ -1456,6 +1456,7 @@ try {
     await holdB(pp, 0, 82);
     ok('STOMP flattens a crew member close by', await waitFor(tv, c => AE.game.F[c].kos === 1, C1, 6000), JSON.stringify(await tv$(c => [AE.game.F[c].x, AE.game.F[c].z, AE.game.M.stomp, AE.game.M.stompCd], C1)));
     ok('...and their phone says FLATTENED', await waitFor(phones[C1], () => /FLATTENED/.test(document.getElementById('scr').textContent), null, 6000));
+    { const sm = await smallText(); ok("...and the KO under their name on the TV reads from the couch: no words under 13 px", !sm.length, JSON.stringify(sm)); }
     await tv$(() => { AE.game.M.rocketCd = 0; }); await holdB(pp, 1, 83);
     ok('ROCKETS put red rings under the crew', await waitFor(tv, () => AE.game.rockets.length > 0, null, 6000));
     const C2 = CI[2]; await tv$(c => AE.game.place(c, 9, -5), C2); await holdB(phones[C2], 1, 84);
