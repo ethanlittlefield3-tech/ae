@@ -1140,7 +1140,7 @@ body:has(.hud-prophunt) #ae-kb { top: 9vh; bottom: auto; }
 
 /* ---------- TRENCH: a field dispatch over the mud (khaki paper, stamped orders, dog tags) ---------- */
 .hud-trench { --tk: #D8C9A3; --ti: #1B1711; --tr: #A3301F; --to: #4B5235; --te: #FF6A2B; --tw: 'Courier New', Courier, monospace; font-family: Oxanium, sans-serif; }
-.hud-trench .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 52%, #0d0a06d0 100%); }
+.hud-trench .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 62%, #0d0a06a8 100%); }
 .hud-trench .grain { position: absolute; inset: -20%; opacity: .5; mix-blend-mode: overlay; animation: tr-grain .45s steps(3) infinite; }
 @keyframes tr-grain { 0% { transform: translate(0, 0); } 33% { transform: translate(-4%, 3%); } 66% { transform: translate(3%, -2%); } 100% { transform: translate(-1%, 4%); } }
 .hud-trench .lb { position: absolute; left: 0; right: 0; height: 0; background: #070604; z-index: 6; transition: height .5s ease; }
@@ -1150,7 +1150,7 @@ body:has(.hud-prophunt) #ae-kb { top: 9vh; bottom: auto; }
 .hud-trench .ord, .hud-trench .tix, .hud-trench .squad, .hud-trench .feed { transition: opacity .4s; }
 .hud-trench .ord { position: absolute; left: 2vw; top: 2.4vh; width: 25vw; min-width: 240px; padding: 1vh 1.1vw 1.2vh; background: var(--tk); color: var(--ti); transform: rotate(-1.2deg); box-shadow: .4vw .5vw 0 #000a; border: 1px solid #8f7f5c; z-index: 4;
   background-image: repeating-linear-gradient(0deg, transparent 0 2.1vh, #8f7f5c33 2.1vh calc(2.1vh + 1px)); }
-.hud-trench .ord::after { content: 'URGENT'; position: absolute; right: .8vw; top: .6vh; padding: .15em .4em; border: .18vw solid var(--tr); color: var(--tr); font: 800 clamp(12px,1.04vw,17px)/1 Oxanium, sans-serif; letter-spacing: .25em; transform: rotate(8deg); opacity: .85; }
+.hud-trench .ord::after { content: 'URGENT'; position: absolute; right: -.6vw; top: -1.7vh; background: #d9cba0; padding: .15em .4em; border: .18vw solid var(--tr); color: var(--tr); font: 800 clamp(12px,1.04vw,17px)/1 Oxanium, sans-serif; letter-spacing: .25em; transform: rotate(8deg); opacity: .85; }
 .hud-trench .ord i { display: block; font: 700 clamp(12px,1.04vw,17px)/1 var(--tw); letter-spacing: .12em; font-style: normal; color: #5a4c33; }
 .hud-trench .ord b { display: block; margin-top: .5vh; font: 800 clamp(16px, 1.9vw, 32px)/1 Oxanium, sans-serif; letter-spacing: .05em; }
 .hud-trench .ord em { display: block; margin-top: .45vh; font: 700 clamp(12px,1.04vw,18px)/1.1 var(--tw); font-style: normal; color: var(--tr); }

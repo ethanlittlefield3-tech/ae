@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
 import { rng } from '../rng.js';
+import { skyDome } from '../dress.js';
 
 const PI = Math.PI, HX = 12.5, TX = 27, Z0 = 15, Z1 = -126, RES = 0.5;
 const GX = Math.round(TX * 2 / RES) + 1, GZ = Math.round((Z0 - Z1) / RES) + 1;
@@ -95,17 +96,18 @@ export default {
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), rich = !ctx.test;
     const R = rng(ctx.opt('seed', (Math.random() * 1e9) | 0)), HARD = ctx.opt('trenchhard', 1), CINE = ctx.opt('trenchcine', 1) > 0;
-    const scene = new THREE.Scene(), FOG = 0x1d1a14; scene.background = new THREE.Color(FOG); scene.fog = new THREE.Fog(FOG, 30, 62);
+    const scene = new THREE.Scene(), FOG = 0x6a5a4c; scene.background = new THREE.Color(FOG); scene.fog = new THREE.Fog(FOG, 34, 88); // dusk: a low red sun under heavy cloud
     const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.3, 120);
-    const hemi = new THREE.HemisphereLight(0xc8c0b0, 0x2a2218, 1.15); scene.add(hemi);
+    const hemi = new THREE.HemisphereLight(0xb4c2d4, 0x54463a, 1.6); scene.add(hemi);
     const flareL = new THREE.PointLight(0xffe6b0, 0, 34, 1); scene.add(flareL); // star shells light the field (no shadow)
-    const sun = new THREE.DirectionalLight(0xffd9a8, 1.55); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
+    const sun = new THREE.DirectionalLight(0xffd3a4, 2.6); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
     Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 70 }); sun.shadow.bias = -0.0008; scene.add(sun, sun.target);
     const own = [], keep = o => { own.push(o); return o; };
-    ctx.canvas.style.filter = 'sepia(.28) saturate(.78) contrast(1.12)';
+    const sky = skyDome(keep, [[-1, FOG], [-0.05, FOG], [0, 0xc08052], [0.2, 0x6a5e6c], [0.4, 0x444858], [1, 0x262a34]], { r: 100, glow: { dir: [-0.5, -1], color: 0xffa45c, spread: 5, height: 9, amount: 0.9 } }); scene.add(sky);
     const SOL = solids();
 
-    // ================= the ground: one heightmap, one mesh =================
+    // ================= the ground: one heightmap =================
+    const FLORA = [];
     const hgt = new Float32Array(GX * GZ), CRATERS = [];
     {
       const place = (z0, z1, k, rMin, rMax) => { for (let i = 0, tries = 0; i < k && tries < 400; tries++) { const c = { x: (R() * 2 - 1) * (HX + 4), z: lerp(z0, z1, R()), r: lerp(rMin, rMax, R()) }; if (SOL.some(b => Math.abs(c.x - b.x) < b.hx + c.r && Math.abs(c.z - b.z) < b.hz + c.r) || TRENCHES.some(t => segD(t.pts, c.x, c.z) < t.w + c.r + 0.4) || CRATERS.some(o => Math.hypot(o.x - c.x, o.z - c.z) < (o.r + c.r) * 0.85) || Math.hypot(c.x - GUN.x, c.z - GUN.z) < PIT_R + c.r + 1) continue; c.d = c.r * (0.3 + R() * 0.12); c.wet = c.r > 1.7 && R() < 0.55; CRATERS.push(c); i++; } };
@@ -123,17 +125,41 @@ export default {
     function H(x, z) { const fi = clamp((x + TX) / RES, 0, GX - 1.001), fj = clamp((Z0 - z) / RES, 0, GZ - 1.001), i = fi | 0, j = fj | 0, a = fi - i, b = fj - j, k = j * GX + i; return (hgt[k] * (1 - a) + hgt[k + 1] * a) * (1 - b) + (hgt[k + GX] * (1 - a) + hgt[k + GX + 1] * a) * b; }
     const inCover = (x, z) => H(x, z) < -0.32; // a crater or a trench: shots hurt about half as much
     {
-      const geo = keep(new THREE.PlaneGeometry(TX * 2, Z0 - Z1, GX - 1, GZ - 1)); geo.rotateX(-PI / 2); geo.translate(0, 0, (Z0 + Z1) / 2);
-      const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color(), mud = new THREE.Color(0x5a4a36), dark = new THREE.Color(0x2c241b), dry = new THREE.Color(0x7a6a50), plank = new THREE.Color(0x6e5636);
-      for (let v = 0; v < pos.count; v++) {
-        const x = pos.getX(v), z = pos.getZ(v), h = H(x, z); pos.setY(v, h);
-        const nz = Math.sin(x * 2.1 + z * 1.7) * Math.sin(x * 0.7 - z * 2.3);
-        c.copy(mud).lerp(dry, clamp(0.35 + nz * 0.35 + h * 0.6, 0, 1)).lerp(dark, clamp(-h * 0.9, 0, 0.85));
-        if (h < -0.7 && TRENCHES.some(t => segD(t.pts, x, z) < t.w * 0.6)) c.lerp(plank, (Math.floor(z * 2.5 + x * 0.4) % 2 ? 0.3 : 0.18));
-        col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+      // churned mud, painted once and tiled: clods, puddled ruts and boot prints. The vertex colours say where it is wet, dry or grassy
+      const tx = keep((() => {
+        const c = document.createElement('canvas'), W = c.width = c.height = 512, x = c.getContext('2d'), r = rng(41); x.fillStyle = '#c9c2b6'; x.fillRect(0, 0, W, W);
+        const wrap = (px, py, q, f) => { for (const ox of [-W, 0, W]) for (const oy of [-W, 0, W]) if (px + ox > -q && px + ox < W + q && py + oy > -q && py + oy < W + q) { x.save(); x.translate(px + ox, py + oy); f(); x.restore(); } };
+        for (let i = 0; i < 420; i++) { const px = r() * W, py = r() * W, q = 6 + r() * 26, a = r() * 6, l = r() < 0.5, k = 0.05 + r() * 0.12, e = 0.4 + r() * 0.6; wrap(px, py, 40, () => { x.rotate(a); x.fillStyle = l ? `rgba(255,248,232,${k})` : `rgba(40,30,22,${k})`; x.beginPath(); x.ellipse(0, 0, q, q * e, 0, 0, 7); x.fill(); }); }
+        for (let i = 0; i < 900; i++) { const px = r() * W, py = r() * W, q = 1 + r() * 3.2; wrap(px, py, 8, () => { x.fillStyle = 'rgba(30,22,16,.4)'; x.beginPath(); x.arc(1, 1.4, q, 0, 7); x.fill(); x.fillStyle = 'rgba(255,246,226,.5)'; x.beginPath(); x.arc(0, 0, q * 0.8, 0, 7); x.fill(); }); }
+        for (let i = 0; i < 9; i++) { let px = r() * W, py = r() * W; const a = r() * 6.28; for (let k = 0; k < 7; k++) { px += Math.cos(a) * 30; py += Math.sin(a) * 30; const sd = k % 2 ? 7 : -7; wrap((px - Math.sin(a) * sd + W * 4) % W, (py + Math.cos(a) * sd + W * 4) % W, 16, () => { x.rotate(a); x.fillStyle = 'rgba(38,28,20,.34)'; x.beginPath(); x.ellipse(0, 0, 9, 4.4, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(-11, 0, 4, 3.6, 0, 0, 7); x.fill(); }); } }
+        const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+      })());
+      const mat = keep(new THREE.MeshLambertMaterial({ vertexColors: true, map: tx }));
+      const c = new THREE.Color(), mud = new THREE.Color(0x92754f), dark = new THREE.Color(0x3a2c20), dry = new THREE.Color(0xb59a6e), grass = new THREE.Color(0x7d8248), plank = new THREE.Color(0x8a6c44);
+      const n2 = (x, z) => Math.sin(x * 0.31 + 1.3 * Math.sin(z * 0.17)) * Math.sin(z * 0.27 + 1.7 * Math.sin(x * 0.23)); // slow drifts, no grid in them
+      // in strips across the field: only the ones in the picture are drawn (one sheet of 61,000 triangles was drawn whole, always)
+      const STEP = 28; for (let j0 = 0; j0 < GZ - 1; j0 += STEP) {
+        const rows = Math.min(STEP, GZ - 1 - j0) + 1, pos = new Float32Array(rows * GX * 3), nor = new Float32Array(rows * GX * 3), col = new Float32Array(rows * GX * 3), uv = new Float32Array(rows * GX * 2), idx = []; let v = 0;
+        for (let j = 0; j < rows; j++) for (let i = 0; i < GX; i++, v++) {
+          const J = j0 + j, x = -TX + i * RES, z = Z0 - J * RES, h = hgt[J * GX + i], hx = hgt[J * GX + Math.max(0, i - 1)] - hgt[J * GX + Math.min(GX - 1, i + 1)], hz = hgt[Math.min(GZ - 1, J + 1) * GX + i] - hgt[Math.max(0, J - 1) * GX + i], l = Math.sqrt(hx * hx + 4 * RES * RES + hz * hz);
+          pos[v * 3] = x; pos[v * 3 + 1] = h; pos[v * 3 + 2] = z; nor[v * 3] = hx / l; nor[v * 3 + 1] = 2 * RES / l; nor[v * 3 + 2] = hz / l; uv[v * 2] = x / 7; uv[v * 2 + 1] = z / 7;
+          const g = n2(x, z); c.copy(mud).lerp(dry, clamp(0.3 + n2(z * 1.7, x * 1.9) * 0.5, 0, 1)).lerp(grass, clamp(g * 1.6 - 0.25, 0, 0.75) * clamp(1 + h * 3, 0, 1)).lerp(dark, clamp(-h * 1.15 - 0.05, 0, 0.8));
+          if (h < -0.7 && TRENCHES.some(t => segD(t.pts, x, z) < t.w * 0.6)) c.lerp(plank, Math.floor(z * 2.5 + x * 0.4) % 2 ? 0.4 : 0.22);
+          col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+        }
+        for (let j = 0; j < rows - 1; j++) for (let i = 0; i < GX - 1; i++) { const a = j * GX + i, b = a + 1, d = a + GX, e = d + 1; idx.push(a, b, d, b, e, d); }
+        const geo = keep(new THREE.BufferGeometry()); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
+        const g = new THREE.Mesh(geo, mat); g.receiveShadow = true; scene.add(g);
       }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
-      const g = new THREE.Mesh(geo, keep(new THREE.MeshLambertMaterial({ vertexColors: true }))); g.receiveShadow = true; scene.add(g);
+      // what still grows: poppies in drifts, and tufts of dead grass (one draw call each)
+      const tuft = (() => { const p = [], q = []; for (let k = 0; k < 5; k++) { const a = k * 1.26, w = 0.045, h = 0.34 + (k % 3) * 0.1, cs = Math.cos(a), sn = Math.sin(a); p.push(-sn * w, 0, cs * w, sn * w, 0, -cs * w, cs * 0.2, h, sn * 0.2); q.push(0, 1, 0, 0, 1, 0, 0, 1, 0); } const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q, 3)); return g; })();
+      const bloom = keep(new THREE.CircleGeometry(0.13, 6).rotateX(-PI / 2 + 0.35)), o = new THREE.Object3D();
+      const scatter = (geo, color, max, clumps, per, spread, y, sz) => {
+        const m = new THREE.InstancedMesh(geo, keep(new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })), max), r = rng(clumps * 31); let k = 0;
+        for (let i = 0; i < clumps; i++) { const cx = (r() * 2 - 1) * (HX + 5), cz = lerp(8, -116, r()); for (let j = 0; j < per && k < max; j++) { const x = cx + (r() + r() - 1) * spread, z = cz + (r() + r() - 1) * spread, h = H(x, z); if (h < -0.2 || Math.hypot(x - GUN.x, z - GUN.z) < PIT_R + 1 || SOL.some(b => Math.abs(x - b.x) < b.hx + 0.2 && Math.abs(z - b.z) < b.hz + 0.2)) continue; o.position.set(x, h + y, z); o.rotation.set(0, r() * 6.28, 0); o.scale.setScalar(sz * (0.7 + r() * 0.6)); o.updateMatrix(); m.setMatrixAt(k++, o.matrix); } }
+        m.count = k; m.computeBoundingSphere(); scene.add(m); FLORA.push(m);
+      };
+      scatter(tuft, 0x9a9458, 900, 150, 6, 2.2, 0, 1.15); scatter(bloom, 0xe0301e, 560, 44, 13, 1.7, 0.24, 1);
     }
 
     // ================= scenery, baked into a few meshes (one per push, so the far ones get culled) =================
@@ -163,15 +189,16 @@ export default {
     }
     // water in the deep craters (one draw call)
     {
-      const wet = CRATERS.filter(c => c.wet), m = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2)), keep(new THREE.MeshLambertMaterial({ color: 0x2b3330, emissive: 0x0d1210 })), Math.max(1, wet.length));
+      const wet = CRATERS.filter(c => c.wet), m = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2)), keep(new THREE.MeshLambertMaterial({ color: 0x3e4a4a, emissive: 0x121c20 })), Math.max(1, wet.length));
       const d = new THREE.Object3D(); wet.forEach((c, i) => { d.position.set(c.x, -c.d * 0.62, c.z); d.scale.setScalar(c.r * 0.62); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }); m.count = wet.length; scene.add(m);
     }
 
     // ================= barbed wire: helix coils, one instanced mesh; a segment cut is a coil hidden =================
     const WIRE = [], WSEG = 2.5;
-    const coilG = keep((() => { const pts = []; for (let i = 0; i <= 160; i++) { const t = i / 160, a = t * PI * 2 * 9; pts.push(new THREE.Vector3(-WSEG / 2 + t * WSEG, 0.38 + Math.sin(a) * 0.34, Math.cos(a) * 0.34)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.022, 3, false); })());
+    // the coil is a flat ribbon wound round the belt, two triangles a step (as round tubes the wire was a quarter of the whole picture's triangles, twice with its shadow)
+    const coilG = keep((() => { const N = 100, p = [], q = [], ix = []; for (let i = 0; i <= N; i++) { const t = i / N, a = t * PI * 2 * 9, x = -WSEG / 2 + t * WSEG, y = Math.sin(a), z = Math.cos(a); for (const e of [-0.026, 0.026]) { p.push(x + e, 0.4 + y * 0.38, z * 0.38); q.push(0, y, z); } if (i < N) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q, 3)); g.setIndex(ix); return g; })());
     for (const [r, z] of [...WIRE_Z, ...WALL_Z].entries()) for (let x = -HX + WSEG / 2, i = 0; x < HX; x += WSEG, i++) WIRE.push({ x, z, row: r, cut: false, prog: 0, gate: r >= WIRE_Z.length });
-    const wireM = new THREE.InstancedMesh(coilG, keep(new THREE.MeshLambertMaterial({ color: 0x3b3a36 })), WIRE.length); wireM.castShadow = L.sh; scene.add(wireM);
+    const wireM = new THREE.InstancedMesh(coilG, keep(new THREE.MeshLambertMaterial({ color: 0x4a4742, side: THREE.DoubleSide })), WIRE.length); wireM.castShadow = L.sh; scene.add(wireM);
     function paintWire() { const d = new THREE.Object3D(); WIRE.forEach((w, i) => { d.position.set(w.x, H(w.x, w.z), w.z); d.rotation.set(0, (i % 3 - 1) * 0.06, 0); d.scale.setScalar(w.cut ? 0 : 1); d.updateMatrix(); wireM.setMatrixAt(i, d.matrix); }); wireM.instanceMatrix.needsUpdate = true; }
     paintWire();
     const wireAt = (x, z) => { for (const w of WIRE) if (!w.cut && Math.abs(z - w.z) < 0.62 && Math.abs(x - w.x) < WSEG / 2) return w; return null; };
@@ -190,7 +217,7 @@ export default {
     const dum = new THREE.Object3D(), col = new THREE.Color();
     const soft = keep((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.45, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); return t; })());
     const inst = (geo, mat, max, opts = {}) => { const m = new THREE.InstancedMesh(keep(geo), keep(mat), max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.castShadow = !!opts.sh; if (opts.order) m.renderOrder = opts.order; m.setColorAt(0, col.set(0xffffff)); scene.add(m); return m; };
-    const MAXP = 300, puffM = inst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, opacity: 0.85 }), MAXP, { order: 3 });
+    const MAXP = 300, puffM = inst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, opacity: 0.6 }), MAXP, { order: 3 });
     const glowM = inst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 200, { order: 4 });
     const footM = inst(new THREE.RingGeometry(0.46, 0.6, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, fog: false }), 8, { order: 1 });
     const aimM = inst(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-0.2, 0), new THREE.Vector2(0, 0.3), new THREE.Vector2(0.2, 0), new THREE.Vector2(0, 0.1)])).rotateX(-PI / 2).rotateY(PI), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, fog: false, side: THREE.DoubleSide }), 8, { order: 1 });
@@ -270,7 +297,7 @@ export default {
     // ================= the squad =================
     const BACKPACK = () => Gp(P(G_.box(0.42, 0.5, 0.24), 0x4b4a33, [0, 0, 0]), P(G_.cyl(0.015, 0.015, 0.9, 4), 0x111111, [0.14, 0.55, 0]), P(G_.box(0.3, 0.12, 0.05), 0x2a2a22, [0, 0.1, 0.13]));
     const F = players.map((seat, i) => {
-      const r = ROLES[i % ROLES.length], ch = ctx.makeChar(seat.spec, { shadows: L.sh ? 'lite' : false }); scene.add(ch.root);
+      const r = ROLES[i % ROLES.length], ch = ctx.makeChar(seat.spec, { shadows: L.sh ? 'lite' : false }); ch.root.scale.setScalar(1.15); scene.add(ch.root);
       const prop = bake(weaponProp(r.k), [], { shadows: false }); prop.rotation.set(PI / 2, 0, 0); ch.hold(prop);
       let pack = null; if (r.k === 'radio' || r.k === 'medic') { pack = bake(r.k === 'radio' ? BACKPACK() : Gp(P(G_.box(0.36, 0.34, 0.2), 0xe8e2d0, [0, 0, 0]), P(G_.box(0.37, 0.08, 0.21), 0x3a8a4a, [0, 0, 0])), [], { shadows: false }); pack.position.set(0, ch.hip + 0.45, -0.3); ch.root.add(pack); }
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.45 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
@@ -352,8 +379,8 @@ export default {
     const cam = { x: 0, z: 8, h: 24 }, gp = new THREE.Vector3(), gl = new THREE.Vector3();
     function gameCam(pos, look) {
       const up = F.filter(f => !f.out); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const f of (up.length ? up : F)) { x0 = Math.min(x0, f.x); x1 = Math.max(x1, f.x); z0 = Math.min(z0, f.z); z1 = Math.max(z1, f.z); }
-      const tx = clamp((x0 + x1) / 2 * 0.55, -5, 5), tz = clamp((z0 + z1) / 2 - 2.2, LIMIT[stage] + 6, 5), th = clamp(19 + Math.max(z1 - z0, (x1 - x0) * 0.62) * 0.55, 20, 27);
-      return { tx, tz, th, set(p, l) { p.set(tx, th, tz + th * 0.6); l.set(tx, 0, tz - 1.2); } };
+      const tx = clamp((x0 + x1) / 2 * 0.55, -5, 5), tz = clamp((z0 + z1) / 2 - 2.2, LIMIT[stage] + 6, 5), th = clamp(12.6 + Math.max(z1 - z0, (x1 - x0) * 0.62) * 0.72, 15, 25); // close when they stick together, back when they scatter
+      return { tx, tz, th, set(p, l) { p.set(tx, th, tz + th * 0.68); l.set(tx, 0, tz - 1.2); } };
     }
     const shots = []; let shotI = 0, shotT = 0, cineAfter = null, cineName = '', skipVotes = new Set(), cineFrom = null;
     const cp = new THREE.Vector3(), cl = new THREE.Vector3(), tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
@@ -534,7 +561,7 @@ export default {
           const c = ctx.ctl(f.seat), bot = f.seat.bot || f.seat.on === false ? botCtl(f) : null; let sx = bot ? bot.x : c.x, sy = bot ? bot.y : c.y; const sm = Math.hypot(sx, sy); if (sm > 1) { sx /= sm; sy /= sm; }
           const w = wireAt(f.x, f.z), wet = H(f.x, f.z) < -0.45 && CRATERS.some(k => k.wet && Math.hypot(k.x - f.x, k.z - f.z) < k.r * 0.6);
           const sp = f.r.sp * (w ? 0.32 : 1) * (wet ? 0.7 : 1);
-          f.vx += (sx * sp - f.vx) * Math.min(1, dt * 11); f.vz += (-sy * sp - f.vz) * Math.min(1, dt * 11);
+          const gr = Math.min(1, dt * (sm > 0.1 ? 15 : 24)); f.vx += (sx * sp - f.vx) * gr; f.vz += (-sy * sp - f.vz) * gr; // boots grip: away at once, and stopped when the thumb lets go
           if (w) { w.prog += dt / (f.r.k === 'sapper' ? 0.5 : 1.5); if (Math.random() < dt * 2) hurtP(f, 3, 'wire'); if (w.prog >= 1) { cutWire(w, f); dispatch(`${f.seat.name} cut the wire`, f); } }
           // the gun
           const aimed = !bot && Math.hypot(c.ax || 0, c.ay || 0) > 0.35, ax = aimed ? c.ax : 0, az = aimed ? -c.ay : 0, am = Math.hypot(ax, az) || 1;
@@ -803,8 +830,8 @@ export default {
       if (phase !== 'cine') { const g = gameCam(); g.set(tmpA, tmpB); const k = Math.min(1, dtReal * 3); gp.lerp(tmpA, k); gl.lerp(tmpB, k); cp.copy(gp); cl.copy(gl); }
       else { gp.copy(cp); gl.copy(cl); }
       shake = Math.max(0, shake - dtReal * 1.6); const s = shake * shake * 0.5;
-      camera.position.set(cp.x + (Math.random() - 0.5) * s, cp.y + (Math.random() - 0.5) * s, cp.z + (Math.random() - 0.5) * s); camera.lookAt(cl);
-      sun.position.set(cl.x - 10, 26, cl.z + 12); sun.target.position.set(cl.x, 0, cl.z - 2); sun.target.updateMatrixWorld();
+      camera.position.set(cp.x + (Math.random() - 0.5) * s, cp.y + (Math.random() - 0.5) * s, cp.z + (Math.random() - 0.5) * s); camera.lookAt(cl); sky.position.copy(camera.position);
+      sun.position.set(cl.x - 17, 24, cl.z + 7); sun.target.position.set(cl.x, 0, cl.z - 2); sun.target.updateMatrixWorld();
     }
     function hudStep() {
       orders(); paintTix();
@@ -813,11 +840,10 @@ export default {
     }
 
     G.dispose = () => {
-      ctx.canvas.style.filter = '';
       for (const f of F) { f.ch.hold(null); f.ch.dispose(); f.prop.traverse(o => o.isMesh && o.geometry.dispose()); if (f.pack) f.pack.traverse(o => o.isMesh && o.geometry.dispose()); for (const t of [f.tag, f.help]) { t.material.map.dispose(); t.material.dispose(); } }
       sarge.dispose();
       scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });
-      for (const m of [bodyM, headM, helmM, gunM, puffM, glowM, tracerM, nadeM, ringM, discM, scorchM, beamM, tickM, wireM, footM, aimM]) m.dispose();
+      for (const m of [bodyM, headM, helmM, gunM, puffM, glowM, tracerM, nadeM, ringM, discM, scorchM, beamM, tickM, wireM, footM, aimM, ...FLORA]) m.dispose();
       helmG.dispose(); for (const o of own) o.dispose && o.dispose();
     };
     return G;
