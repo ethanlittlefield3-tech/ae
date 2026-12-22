@@ -338,6 +338,13 @@ export default {
       const fx = clamp((x0 + x1) / 2, -5, 5), fz = clamp((z0 + z1) / 2 - 0.3, -2.4, 2.4); shake = Math.max(0, shake - dt * 2.2);
       if (phase !== 'play' || shot.away(fx, fz) > wholeD * 0.86) shot.aim(dt, { near: wholeD, far: wholeD, fx: 0, fz: 0.15, shake }); else shot.aim(dt, { near: 11, fx, fz, shake });
     }
+    function wallsOut(f) { // (every player against every wall and cupboard, twice a frame: the far ones cost four comparisons)
+      for (let i = 0; i < BLOCKS.length; i++) {
+        const b = BLOCKS[i], rx = b.hx + RAD, rz = b.hz + RAD, x = f.x, z = f.z; if (x <= b.x - rx || x >= b.x + rx || z <= b.z - rz || z >= b.z + rz) continue;
+        const ox = x < b.x ? b.x - rx - x : b.x + rx - x, oz = z < b.z ? b.z - rz - z : b.z + rz - z;
+        if ((ox < 0 ? -ox : ox) < (oz < 0 ? -oz : oz)) f.x = x + ox; else f.z = z + oz;
+      }
+    }
     G.update = dt => {
       T += dt; if ((titleT -= dt) <= 0) el.title.classList.remove('on');
       film(dt);
@@ -387,7 +394,7 @@ export default {
       // everyone is a circle: push apart, keep out of walls and furniture, stay in the house
       for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = F[i], b = F[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < RAD * 2 && d > 0.0001) { const k = (RAD * 2 - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
       for (const f of F) {
-        for (let pass = 0; pass < 2; pass++) for (const b of BLOCKS) { const dx = f.x - b.x, dz = f.z - b.z, ox = b.hx + RAD - Math.abs(dx), oz = b.hz + RAD - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) f.x += Math.sign(dx || 1) * ox; else f.z += Math.sign(dz || 1) * oz; } }
+        wallsOut(f); wallsOut(f);
         f.x = Math.max(-HX + WT + RAD, Math.min(HX - WT - RAD, f.x)); f.z = Math.max(-HZ + WT + RAD, Math.min(HZ - WT - RAD, f.z));
         f.ch.root.position.set(f.x, 0, f.z); f.ch.root.rotation.y = f.face; f.ch.root.visible = !(f.inv > 0 && f.stun <= 0 && Math.floor(T * 14) % 2 === 0); f.ch.update(T, dt);
         // pick things up by walking into them

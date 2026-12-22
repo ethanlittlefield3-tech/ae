@@ -938,7 +938,7 @@ body:has(.hud-russian) #ae-kb { bottom: auto; top: 22vh; }
 .hud-gorilla .gw-bill.bump b { animation: gw-bump .3s ease-out; }
 @keyframes gw-bump { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
 .hud-gorilla .gw-rk { position: absolute; right: 2.4vw; top: 15.5vh; display: flex; align-items: center; gap: .5em; padding: .3em .7em; background: #0F1A3Acc; color: var(--gw-ink); font: 800 clamp(13px, .85vw, 15px)/1 var(--font); letter-spacing: .18em; pointer-events: none; }
-.hud-gorilla .gw-rk span { display: flex; gap: .3em; }
+.hud-gorilla .gw-rk small { font-size: inherit; } .hud-gorilla .gw-rk span { display: flex; gap: .3em; }
 .hud-gorilla .gw-rk i { width: clamp(10px, 1vw, 16px); aspect-ratio: 1; border-radius: 50%; border: 2px solid #FFD23A; }
 .hud-gorilla .gw-rk i.on { background: #FFD23A; box-shadow: 0 0 10px #FFD23A; }
 .hud-gorilla .gw-rk.daze { background: #FFD23A; color: var(--gw-navy); }
@@ -953,7 +953,7 @@ body:has(.hud-russian) #ae-kb { bottom: auto; top: 22vh; }
 .hud-gorilla .gw-lower.hide { transform: translateY(160%); opacity: 0; }
 .hud-gorilla .gw-lower i { grid-row: 1 / 3; display: flex; align-items: center; padding: 0 .8em; background: var(--gw-red); color: #fff; font: 900 clamp(13px, 1.4vw, 24px)/1 var(--font); font-style: normal; letter-spacing: .12em; }
 .hud-gorilla .gw-lower b { padding: .25em .7em .15em; background: #fff; color: var(--gw-navy); font: 900 clamp(14px, 1.9vw, 32px)/1.1 var(--font); letter-spacing: .04em; white-space: nowrap; overflow: hidden; }
-.hud-gorilla .gw-lower small { padding: .25em .9em; background: var(--gw-navy); color: var(--gw-ink); font: 700 clamp(13px, 1vw, 17px)/1.1 var(--font); letter-spacing: .1em; }
+.hud-gorilla .gw-lower small { padding: .25em .9em; background: var(--gw-navy); color: var(--gw-ink); font: 700 clamp(13.5px, 1.1vw, 19px)/1.1 var(--font); letter-spacing: .1em; }
 .hud-gorilla .gw-tick { position: absolute; left: 0; right: 0; bottom: 0; height: 5vh; display: flex; align-items: center; overflow: hidden; background: #FFD23A; color: #1a1206; pointer-events: none; }
 .hud-gorilla .gw-tick div { display: flex; white-space: nowrap; animation: gw-roll 70s linear infinite; will-change: transform; }
 .hud-gorilla .gw-tick span { padding: 0 1.6em; font: 800 clamp(13px, 1.15vw, 19px)/1 var(--font); letter-spacing: .1em; }
