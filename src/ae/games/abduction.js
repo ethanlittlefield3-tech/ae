@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, bake } from '../chars.js';
 import { rng, shuffle } from '../rng.js';
 
+const hyp = (x, z) => Math.sqrt(x * x + z * z); // (Math.hypot makes garbage)
 const PI = Math.PI, FX = 15, FZ = 8.6, CR = 0.6, WALK = 1.05, TROT = 2.5, BEAM_R = 1.2, LIFT_T = 1.7, CHARGE_T = 0.6, UFO_H = 15, WRIGGLE = 6;
 const COATS = [{ n: 'BLACK', c: 0x35353a, dark: true }, { n: 'BROWN', c: 0x7a4a2a, dark: true }, { n: 'WHITE', c: 0xefebe2, dark: false }, { n: 'TAN', c: 0xc9a066, dark: false }];
 const MARKS = ['SPOTS', 'BELT', 'PATCH', 'PLAIN'], EXTRAS = ['BELL', 'HORNS', 'NONE'];
@@ -74,7 +75,7 @@ export default {
       const farm = new THREE.Group(), add = (...m) => farm.add(...m);
       // the fence: posts and two rails all round
       for (const [ax, az, bx, bz] of [[-FX, -FZ, FX, -FZ], [FX, -FZ, FX, FZ], [FX, FZ, -FX, FZ], [-FX, FZ, -FX, -FZ]]) {
-        const len = Math.hypot(bx - ax, bz - az), steps = Math.round(len / 2.4), a = Math.atan2(bx - ax, bz - az);
+        const len = hyp(bx - ax, bz - az), steps = Math.round(len / 2.4), a = Math.atan2(bx - ax, bz - az);
         for (let i = 0; i <= steps; i++) add(P(new THREE.BoxGeometry(0.16, 1, 0.16), 0x6a5236, [ax + (bx - ax) * i / steps, 0.5, az + (bz - az) * i / steps]));
         for (const y of [0.45, 0.85]) add(P(new THREE.BoxGeometry(0.07, 0.1, len), 0x7d6342, [(ax + bx) / 2, y, (az + bz) / 2], { r: [0, a, 0] }));
       }
@@ -226,7 +227,7 @@ export default {
     };
     const pilotScreen = () => { if (!pilot) return; ctx.screen(pilot.seat, { kind: 'stick', hint: 'Fly the saucer', buttons: [{ label: 'BEAM', sub: `${beams} left` }] }); ctx.status(pilot.seat, { msg: 'PILOT · FIND THE HUMANS' }); };
     function zoneOf(c) {
-      let best = null, bd = 1e9; for (const l of LANDMARKS) { const d = Math.hypot(l.x - c.x, l.z - c.z); if (d < bd) { bd = d; best = l; } }
+      let best = null, bd = 1e9; for (const l of LANDMARKS) { const d = hyp(l.x - c.x, l.z - c.z); if (d < bd) { bd = d; best = l; } }
       const side = (c.z < -3 ? 'TOP' : c.z > 3 ? 'BOTTOM' : 'MIDDLE') + (c.x < -5 ? ' LEFT' : c.x > 5 ? ' RIGHT' : '');
       return bd < 4.2 ? `NEAR ${best.n}` : `${side === 'MIDDLE' ? 'THE MIDDLE' : side} OF THE FIELD`;
     }
@@ -236,8 +237,8 @@ export default {
       for (let k = 0; k < 200; k++) {
         const x = herd.x + (rnd() - 0.5) * 18, z = herd.z + (rnd() - 0.5) * 11;
         if (Math.abs(x) > FX - 1.2 || Math.abs(z) > FZ - 1.2) continue;
-        if (SOLID.some(s => Math.hypot(s.x - x, s.z - z) < s.r + CR + 0.2)) continue;
-        if (cows.some(c => !c.gone && c.x !== undefined && c.placed && Math.hypot(c.x - x, c.z - z) < 1.35)) continue;
+        if (SOLID.some(s => hyp(s.x - x, s.z - z) < s.r + CR + 0.2)) continue;
+        if (cows.some(c => !c.gone && c.x !== undefined && c.placed && hyp(c.x - x, c.z - z) < 1.35)) continue;
         return [x, z];
       }
       return [(rnd() - 0.5) * 20, (rnd() - 0.5) * 10];
@@ -293,7 +294,7 @@ export default {
       beam = { st: 'charge', t: 0, x: ufo.x, z: ufo.z, cow: null };
       el.lock.classList.add('on'); ctx.sfx(ctx.hasSound('ab-scan') ? 'ab-scan' : 'buzz', 0.5); ctx.tone({ type: 'sine', f0: 220, f1: 880, dur: CHARGE_T, vol: 0.1 });
       // the herd notices: real cows near the light startle (some bolt, some freeze), after a moment's thought
-      for (const c of cows) { if (c.gone || c.F) continue; const d = Math.hypot(c.x - beam.x, c.z - beam.z); if (d < 4.6) { if (rnd() < 0.35) c.freeze = 1.2 + rnd(); else { c.spook = 1.4 + rnd() * 1.2; c.freeze = 0.15 + rnd() * 0.6; c.dx = c.x - beam.x; c.dz = c.z - beam.z; } } }
+      for (const c of cows) { if (c.gone || c.F) continue; const d = hyp(c.x - beam.x, c.z - beam.z); if (d < 4.6) { if (rnd() < 0.35) c.freeze = 1.2 + rnd(); else { c.spook = 1.4 + rnd() * 1.2; c.freeze = 0.15 + rnd() * 0.6; c.dx = c.x - beam.x; c.dz = c.z - beam.z; } } }
       return true;
     }
     function stepBeam(dt) {
@@ -302,7 +303,7 @@ export default {
         const k = Math.min(1, beam.t / CHARGE_T); charge.position.set(beam.x, 0.07, beam.z); charge.scale.setScalar(3.2 - k * (3.2 - BEAM_R)); chargeM.opacity = 0.4 + k * 0.6;
         if (beam.t >= CHARGE_T) {
           chargeM.opacity = 0; el.lock.classList.remove('on');
-          let best = null, bd = BEAM_R + 0.25; for (const c of cows) { if (c.gone || c.y > 0) continue; const d = Math.hypot(c.x - beam.x, c.z - beam.z); if (d < bd) { bd = d; best = c; } }
+          let best = null, bd = BEAM_R + 0.25; for (const c of cows) { if (c.gone || c.y > 0) continue; const d = hyp(c.x - beam.x, c.z - beam.z); if (d < bd) { bd = d; best = c; } }
           ctx.sfx(ctx.hasSound('ab-beam') ? 'ab-beam' : 'buzz', 0.8); shake = 0.25;
           if (!best) { beam.st = 'miss'; beam.t = 0; log(pickOf(SAY.miss)); }
           else { beam.st = 'lift'; beam.t = 0; beam.cow = best; best.lift = 0; best.v = 0; if (best.F) { best.F.mash = 0; ctx.screen(best.F.seat, { kind: 'stick', hint: 'YOU ARE GOING UP', buttons: [{ label: 'WRIGGLE!', sub: `mash it ×${WRIGGLE}` }] }); ctx.vibrate(best.F.seat, 400); } }
@@ -317,7 +318,7 @@ export default {
         } else if (beam.t >= LIFT) reveal(c);
       } else if (beam.st === 'drop') {
         const c = beam.cow; c.vy -= 30 * dt; c.y = Math.max(0, c.y + c.vy * dt); c.spin *= 0.9;
-        if (c.y <= 0) { c.y = 0; c.spin = 0; shake = 0.4; ctx.sfx(ctx.hasSound('ab-thud') ? 'ab-thud' : 'thud', 0.9); for (const o of cows) if (!o.gone && !o.F && o !== c && Math.hypot(o.x - c.x, o.z - c.z) < 4) { o.spook = 1.2 + rnd(); o.dx = o.x - c.x; o.dz = o.z - c.z; } beam = null; cool = 1; }
+        if (c.y <= 0) { c.y = 0; c.spin = 0; shake = 0.4; ctx.sfx(ctx.hasSound('ab-thud') ? 'ab-thud' : 'thud', 0.9); for (const o of cows) if (!o.gone && !o.F && o !== c && hyp(o.x - c.x, o.z - c.z) < 4) { o.spook = 1.2 + rnd(); o.dx = o.x - c.x; o.dz = o.z - c.z; } beam = null; cool = 1; }
       } else if (beam.st === 'reveal') {
         if (beam.t > (TEST ? 0.5 : 1.3)) { beam = null; cool = 1; checkEnd(); }
       }
@@ -357,11 +358,11 @@ export default {
       }
       if (c.mode === 'graze') { c.wantV = 0; c.wantG = 1; }
       else if (c.mode === 'look') { c.wantV = 0; c.wantG = 0; c.look += ((c.lookTo || 0) - c.look) * Math.min(1, dt * 2); }
-      else { const dx = c.dx - c.x, dz = c.dz - c.z, d = Math.hypot(dx, dz); c.wantG = 0; if (d < 0.6) { c.mode = 'graze'; c.aiT = 2 + rnd() * 4; c.wantV = 0; } else { c.wantH = Math.atan2(dx, dz); c.wantV = c.trot > 0 ? TROT : c.spd || 0.8; } }
+      else { const dx = c.dx - c.x, dz = c.dz - c.z, d = hyp(dx, dz); c.wantG = 0; if (d < 0.6) { c.mode = 'graze'; c.aiT = 2 + rnd() * 4; c.wantV = 0; } else { c.wantH = Math.atan2(dx, dz); c.wantV = c.trot > 0 ? TROT : c.spd || 0.8; } }
       if (c.trot > 0) c.trot -= dt;
     }
     function cowInput(f, dt) {
-      const c = f.cow, k = ctx.ctl(f.seat), m = Math.min(1, Math.hypot(k.x, k.y)), graze = k.down(0);
+      const c = f.cow, k = ctx.ctl(f.seat), m = Math.min(1, hyp(k.x, k.y)), graze = k.down(0);
       if (graze) { c.wantV = 0; c.wantG = 1; }
       else if (m > 0.15) { c.wantH = Math.atan2(k.x, -k.y); c.wantV = m > 0.9 ? TROT : WALK * Math.min(1, 0.35 + m * 0.75); c.wantG = 0; }
       else { c.wantV = 0; c.wantG = 0; }
@@ -374,7 +375,7 @@ export default {
       c.v += (want - c.v) * Math.min(1, dt * (want > c.v ? 2.4 : 4)); if (c.v < 0.01) c.v = 0;
       c.g += ((c.wantG && c.v < 0.2 ? 1 : 0) - c.g) * Math.min(1, dt * 3.5); if (c.g > 0.05) c.look *= 1 - Math.min(1, dt * 3);
       c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt; c.walkP += dt * (c.v > 1.6 ? 9 : 5.6) * Math.min(1, c.v * 1.5); c.tailP += dt * (2 + c.v * 2);
-      for (const s of SOLID) { const dx = c.x - s.x, dz = c.z - s.z, d = Math.hypot(dx, dz), mn = s.r + CR; if (d < mn && d > 1e-4) { c.x = s.x + dx / d * mn; c.z = s.z + dz / d * mn; } }
+      for (const s of SOLID) { const dx = c.x - s.x, dz = c.z - s.z, d = hyp(dx, dz), mn = s.r + CR; if (d < mn && d > 1e-4) { c.x = s.x + dx / d * mn; c.z = s.z + dz / d * mn; } }
       c.x = Math.max(-FX + 0.8, Math.min(FX - 0.8, c.x)); c.z = Math.max(-FZ + 0.8, Math.min(FZ - 0.8, c.z));
     }
 
@@ -383,7 +384,7 @@ export default {
       for (const c of cows) { if (c.gone) continue; const odd = (c.v > 1.5 && c.spook <= 0 ? 2.2 : 0) + (c.F ? 0.08 : 0); c.susp = c.susp * Math.pow(0.85, dt) + odd * dt; }
       if ((aiRe -= dt) <= 0 || !aiTgt || aiTgt.gone) { aiRe = 2 + rnd() * 2; let best = null, bs = -1; for (const c of cows) { if (c.gone) continue; const s = c.susp + rnd() * 0.9; if (s > bs) { bs = s; best = c; } } aiTgt = best; }
       if (!aiTgt) return { x: 0, y: 0, press: false };
-      const dx = aiTgt.x - ufo.x, dz = aiTgt.z - ufo.z, d = Math.hypot(dx, dz) || 1, sp = Math.min(1, d / 2);
+      const dx = aiTgt.x - ufo.x, dz = aiTgt.z - ufo.z, d = hyp(dx, dz) || 1, sp = Math.min(1, d / 2);
       return { x: dx / d * sp, y: -dz / d * sp, press: d < 0.5 && sinceBeam > (TEST ? 4 : 6.5) && tR > (TEST ? 1 : 4) };
     }
 
@@ -449,7 +450,7 @@ export default {
       // cows push each other apart: each cow is two circles (front half, back half), since a cow is long
       for (const c of cows) { const fx = Math.sin(c.h) * 0.5, fz = Math.cos(c.h) * 0.5; c.px0 = c.x + fx; c.pz0 = c.z + fz; c.px1 = c.x - fx; c.pz1 = c.z - fz; }
       for (let i = 0; i < cows.length; i++) { const a = cows[i]; if (a.gone || a.y > 0) continue; for (let j = i + 1; j < cows.length; j++) { const b = cows[j]; if (b.gone || b.y > 0 || Math.abs(b.x - a.x) > 2.2 || Math.abs(b.z - a.z) > 2.2) continue;
-        for (let u = 0; u < 2; u++) for (let w = 0; w < 2; w++) { const dx = (w ? b.px1 : b.px0) - (u ? a.px1 : a.px0), dz = (w ? b.pz1 : b.pz0) - (u ? a.pz1 : a.pz0), d = Math.hypot(dx, dz); if (d < 0.86 && d > 1e-4) { const p = Math.min(0.04, (0.86 - d) / 2); a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p; } } } }
+        for (let u = 0; u < 2; u++) for (let w = 0; w < 2; w++) { const dx = (w ? b.px1 : b.px0) - (u ? a.px1 : a.px0), dz = (w ? b.pz1 : b.pz0) - (u ? a.pz1 : a.pz0), d = hyp(dx, dz); if (d < 0.86 && d > 1e-4) { const p = Math.min(0.04, (0.86 - d) / 2); a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p; } } } }
       for (const c of cows) drawCow(c, T0); drawPings(dt);
       for (const k in PARTS) PARTS[k].m.instanceMatrix.needsUpdate = true; shadows.instanceMatrix.needsUpdate = true;
       // phones: where your cow is, once a second (and only when it changes)

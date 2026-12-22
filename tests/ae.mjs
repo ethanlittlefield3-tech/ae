@@ -1122,6 +1122,8 @@ try {
   ok('BUZZKILL starts: one runner, six drones, seven views on the TV', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'buzzkill' && AE.game.D.length === 6 && AE.game.views.length === 7 && AE.game.phase === 'run', null, 20000));
   { const RI = await tv$(() => AE.seats.list.indexOf(AE.game.R.seat)), DI = (RI + 1) % 7, di = await tv$(i => AE.game.D.findIndex(d => d.seat === AE.seats.list[i]), DI);
     ok('The runner gets SPRINT and SWAT, the drones get BOOST and BOOM', await waitFor(phones[RI], () => /SPRINT/.test(document.getElementById('scr').textContent) && /SWAT/.test(document.getElementById('scr').textContent)) && (await Promise.all(phones.map((p, i) => i === RI ? true : waitFor(p, () => /BOOST/.test(document.getElementById('scr').textContent) && /BOOM/.test(document.getElementById('scr').textContent))))).every(Boolean));
+    // (a bot runner stood behind a ring of parked cars in the garage until the bus had gone)
+    ok('There is a way through to the bus from the start of every stretch, and a bot runner knows it', await tv$(() => AE.game.SECS.every(s => [0, -2, 2].some(x => AE.game.wayFrom(x, Math.min(s.z0, 0) - 2) >= 0))), JSON.stringify(await tv$(() => AE.game.SECS.map(s => AE.game.wayFrom(0, Math.min(s.z0, 0) - 2)))));
     await tv$(() => { AE.game.grace(999); AE.game.place(0, -2, 0); });
     { const z0 = await tv$(() => AE.game.R.z), za = await phones[RI].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await phones[RI].mouse.move(ax, ay); await phones[RI].mouse.down(); await phones[RI].mouse.move(ax, ay - 60, { steps: 4 });
@@ -2432,6 +2434,9 @@ try {
       ok('The giant\'s stick LEFT turns the giant to its left', await waitFor(tv, h => AE.game.gi.h > h + 0.4, h0, 8000), await tv$(() => AE.game.gi.h));
       await phones[M].mouse.move(ax, ay - 60, { steps: 4 }); const g1 = await tv$(() => [AE.game.gi.x, AE.game.gi.z]);
       ok('...and UP walks it', await waitFor(tv, g => Math.hypot(AE.game.gi.x - g[0], AE.game.gi.z - g[1]) > 2, g1, 8000)); await phones[M].mouse.up(); void g0; }
+    // at the edge of town, facing out, it saw a dark plain and towers taller than its eyes hanging in from the top, like a city upside down
+    await tv$(() => { const G = AE.game; G.giantTo(50, 0); G.gi.h = Math.PI / 2; });
+    ok('At the edge of town the giant looks down on more town, the right way up', await waitFor(tv, () => { const G = AE.game, c = G.views[0].cam; return G.ahead() >= 12 && c.matrixWorld.elements[5] > 0.3; }, null, 5000), await tv$(() => AE.game.ahead()));
     // STOMP in the open street: the foot comes down on the tiny friend standing there
     await park(); const h1 = H[1];
     for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].stomped > 0, h1)); k++) {

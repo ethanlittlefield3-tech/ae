@@ -227,6 +227,17 @@ export default {
     box(0.7, 0.9, 1.8, 0x4a4a52, 10.65, 0.45, 6.3); box(0.5, 0.5, 0.7, 0x222226, 10.65, 1.15, 6.3);
     // a mop bucket, the "WET FLOOR" sign, a bin by the door
     add(P(new THREE.ConeGeometry(0.3, 0.8, 4), 0xffd23a, [-1.6, 0.4, -2.2]), P(cyl(0.25, 0.22, 0.5, 10), 0x3a4a5a, [1.8, 0.25, -3.4]));
+    // what makes it a gas station: mats and old spills, a slush machine, magazines, water jugs, a freezer, an ATM, posters
+    const flat = (w, d, col, x, z, r = 0) => box(w, 0.012, d, col, x, 0.022, z, [0, r, 0]);
+    flat(2.6, 1.3, 0x3a4640, 0, -3.1); flat(2.3, 1.0, 0x55645c, 0, -3.1); flat(6.2, 0.5, 0xe8c83a, 6.75, 1.95); for (let i = 0; i < 9; i++) flat(0.28, 0.5, 0x2a2a2a, 4 + i * 0.7, 1.95, 0.5);
+    flat(5.6, 1.5, 0x2f3a36, 6.6, 4.9); add(P(cyl(0.55, 0.55, 0.012, 14), 0xa8b4a4, [-2.0, 0.022, 4.6]), P(cyl(0.34, 0.34, 0.012, 12), 0xa8b4a4, [-1.3, 0.022, 5.2]), P(cyl(0.42, 0.42, 0.012, 12), 0x8a5a3a, [-7.0, 0.022, 6.2]));
+    box(1.5, 1.0, 0.6, 0x5a3a2a, -4.6, 0.5, 7.25); for (const [x, col] of [[-4.95, 0xff3a6a], [-4.3, 0x3aa0ff]]) { box(0.55, 0.75, 0.5, col, x, 1.45, 7.25); box(0.6, 0.12, 0.55, 0x222226, x, 1.88, 7.25); box(0.12, 0.12, 0.14, 0x222226, x, 1.12, 6.95); }
+    box(3.0, 0.5, 0.45, 0x6a7670, -6.6, 0.25, -3.62); box(3.0, 0.9, 0.12, 0x6a7670, -6.6, 0.9, -3.74); for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) box(0.27, 0.36, 0.05, JUNK[(i * 5 + j * 3) % 7], -7.88 + i * 0.32, 0.72 + j * 0.42, -3.62 + j * -0.03, [-0.25, 0, 0]);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < (i % 2 ? 2 : 3); j++) add(P(cyl(0.17, 0.17, 0.34, 10), 0x9ad4f0, [5.4 + i * 0.4, 0.2 + j * 0.38, -3.6]), P(cyl(0.07, 0.07, 0.06, 8), 0x2a6ad8, [5.4 + i * 0.4, 0.4 + j * 0.38, -3.6]));
+    box(1.0, 1.7, 0.6, 0x2a4ab8, 9.6, 0.85, -3.5); box(0.6, 0.4, 0.05, 0x9ad4ff, 9.6, 1.25, -3.18); box(0.5, 0.08, 0.2, 0xd8d8d8, 9.6, 0.9, -3.15); box(1.02, 0.22, 0.62, 0xffd23a, 9.6, 1.62, -3.5);
+    box(0.7, 0.85, 2.6, 0xf0f4f4, -10.55, 0.43, 3.6); box(0.66, 0.05, 2.5, 0xa8dcec, -10.55, 0.88, 3.6); for (let i = 0; i < 7; i++) box(0.4, 0.08, 0.24, JUNK[(i * 2) % 7], -10.55, 0.92, 2.6 + i * 0.33);
+    for (const [x, z, w, col, c2] of [[-10.88, 5.9, 1.1, 0xff6fb5, 0xffffff], [10.88, -1.6, 1.2, 0xffd23a, 0xd83a3a], [10.88, 0.2, 1.0, 0x3fa0ff, 0xffffff], [10.88, 3.6, 1.1, 0x57d26b, 0x173a22]]) { const t = x < 0 ? 0.03 : -0.03; box(0.04, 1.4, w, col, x, 2.0, z); box(0.05, 0.5, w * 0.7, c2, x + t, 2.15, z); box(0.05, 0.12, w * 0.8, c2, x + t, 1.6, z); }
+    box(0.5, 0.45, 0.5, 0xe8c83a, -3.0, 0.23, 7.1); add(P(cyl(0.02, 0.02, 1.5, 5), 0xb08a5a, [-2.9, 0.9, 7.2], { r: [0.12, 0, 0.12] }));
     // outside: the ice chest, the breaker box, the pumps, two lamp posts, the price sign, the road
     box(1.4, 0.9, 0.9, 0xf2f6fa, 3.6, 0.45, -4.8); box(1.42, 0.2, 0.92, 0x2a6ad8, 3.6, 0.6, -4.8);
     box(0.9, 1.1, 0.25, 0x6a7276, -9.5, 1.4, -4.3); box(0.2, 0.5, 0.05, 0xffd23a, -9.5, 1.4, -4.45, [0, 0, 0.5]);
@@ -428,7 +439,10 @@ export default {
       const ar = r.info.autoReset; r.info.autoReset = false; const hid = [];
       for (const c of C) if (c.mimic && !c.gone) { const d = c.ch ? c.ch.body : c.body; if (d.visible) { d.visible = false; hid.push(d); } for (const l of c.legs || []) if (l.visible) { l.visible = false; hid.push(l); } c.form.scale.setScalar(1); }
       blobs.visible = false; rings.visible = false;
+      // who works near the register is in the picture; the rest of the crew only cost it (a body is eight draws)
+      const crew = F.filter(f => f.ch.root.visible).sort((a, b) => Math.hypot(a.x - 5.5, a.z - 3) - Math.hypot(b.x - 5.5, b.z - 3)).slice(3); for (const f of crew) f.ch.root.visible = false;
       try { r.setRenderTarget(RT); r.clear(); r.render(scene, ccCam); } finally { r.setRenderTarget(null); }
+      for (const f of crew) f.ch.root.visible = true;
       for (const d of hid) d.visible = true; for (const c of C) if (c.mimic && !c.gone && c.st !== 'reveal' && c.st !== 'flee' && c.st !== 'hunt' && c.st !== 'drag') c.form.scale.setScalar(0.62);
       blobs.visible = true; rings.visible = true; r.info.autoReset = ar; inCC = false;
     };
@@ -673,7 +687,7 @@ export default {
         const sx = b ? b.x : k.x, sy = b ? b.y : k.y, useD = b ? b.use : k.down(0), useP = b ? b.usePress : k.pressed(0), kickD = b ? b.kick : k.down(1);
         if (f.stun > 0) { f.stun -= dt; f.vx = f.vz = 0; }
         else if (!live) { f.vx = f.vz = 0; }
-        else { const m = Math.min(1, Math.hypot(sx, sy)); f.vx += (sx * SP - f.vx) * Math.min(1, dt * 12); f.vz += (-sy * SP - f.vz) * Math.min(1, dt * 12); if (m > 0.15) f.h = Math.atan2(sx, -sy); }
+        else { const m = Math.min(1, Math.hypot(sx, sy)); f.vx += (sx * SP - f.vx) * Math.min(1, dt * 16); f.vz += (-sy * SP - f.vz) * Math.min(1, dt * 16); if (m > 0.15) f.h = Math.atan2(sx, -sy); }
         f.x += f.vx * dt; f.z += f.vz * dt; rectPush(f, RAD);
         const mv = Math.hypot(f.vx, f.vz) > 0.4; f.ch.st.move = !live && phase === 'over' ? f.ch.st.move : f.kickOn ? 'tug' : mv ? 'run' : f.pour > 0 ? 'drink' : 'stand'; f.ch.st.rate = 12;
         if (live) {
@@ -783,8 +797,18 @@ export default {
       // ----- the camera: up over the back wall, a slow drift, a shake in a hunt -----
       const asp = Math.max(0.6, camera.aspect), back = Math.max(1, 1.7 / asp), shake = hunting ? 0.12 : 0;
       camera.position.set(Math.sin(bigT * 0.11) * 0.6 + (Math.random() - 0.5) * shake, 22.5 * back, 15 * back + 4.2 + (Math.random() - 0.5) * shake); camera.lookAt(0, 0, -0.6);
+      // ...and it leans in on whoever there is to look at: the crew and the customers inside. The whole store (and the lot)
+      // comes back when the power is out, something is loose, or a friend is out in the fog
+      let x0 = 99, x1 = -99, z0 = 99, z1 = -99; const seen = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
+      const wide = !live || outage || hunting || F.some(f => f.taken);
+      if (!wide) { for (const f of F) seen(f.x, f.z); for (const c of C) if (!c.gone && c.z > FRONT && c.st !== 'leave') seen(c.x, c.z - 0.5); }
+      const zs = wide || x0 > x1 ? 1 : clampN(Math.max((x1 - x0 + 7.5) / 25 * (1.78 / Math.min(1.78, asp)), (z1 - z0 + 6.5) / 14.5), 0.64, 1), free = 1 - zs;
+      const wx = wide ? 0 : clampN((x0 + x1) / 2 - 0.4, -25 * free * 0.5, 25 * free * 0.5), wz = wide ? -0.6 : clampN((z0 + z1) / 2 - 0.9, -0.6 - 12 * free * 0.5, -0.6 + 12 * free * 0.5);
+      const ck = Math.min(1, dt * (hunting ? 3.5 : 1.3)); view.s += (zs - view.s) * ck; view.x += (wx - view.x) * ck; view.z += (wz - view.z) * ck;
+      camera.position.set(camera.position.x * view.s + view.x, camera.position.y * view.s, (camera.position.z + 0.6) * view.s + view.z); camera.lookAt(view.x, 0, view.z);
     };
-    const _c = new THREE.Color();
+    const _c = new THREE.Color(), view = { s: 1, x: 0, z: -0.6 }, clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+    G.view = view;
     G.resize = () => { requestAnimationFrame(fitCam); };
     G.dispose = () => {
       scene.onAfterRender = () => { };
