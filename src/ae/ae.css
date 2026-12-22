@@ -2644,7 +2644,7 @@ body:has(.hud-elevator) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 /* ----- LAST PARACHUTE: a skydiver's wrist altimeter, sky blue and white ----- */
 .hud-parachute { --lp: #4FC3FF; font-family: var(--font); }
 .hud-parachute .lp-top { position: absolute; left: 0; right: 0; top: 2.4vh; display: flex; justify-content: center; gap: 3vw; font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); letter-spacing: .16em; color: #fff; text-shadow: 2px 2px 0 #0B2A44; }
-.hud-parachute .lp-top b { letter-spacing: .1em; } .hud-parachute .lp-top small { font-size: .62em; color: #DFF3FF; letter-spacing: .14em; }
+.hud-parachute .lp-top b { letter-spacing: .1em; } .hud-parachute .lp-top small { font-size: max(13px, .62em); color: #DFF3FF; letter-spacing: .14em; }
 .hud-parachute .lp-alt { position: absolute; right: 2.4vw; top: 2.4vh; width: clamp(110px, 11vw, 190px); height: clamp(110px, 11vw, 190px); border-radius: 50%; background: #1d2a33; box-shadow: 0 6px 0 #0B2A44, 0 0 0 4px #0B2A44, inset 0 0 0 3px #7a8a94; }
 .hud-parachute .lp-dial { position: absolute; inset: 7%; border-radius: 50%; background: repeating-conic-gradient(from -1deg, #111 0 2deg, transparent 2deg 30deg), conic-gradient(#ff3b30 0 60deg, #f4f7f9 60deg 360deg); box-shadow: inset 0 0 0 2px #111; }
 .hud-parachute .lp-dial .lp-red { position: absolute; inset: 22%; border-radius: 50%; background: #f4f7f9; }
