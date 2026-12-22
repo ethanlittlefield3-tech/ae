@@ -41,6 +41,7 @@ export default {
     const LEN = clamp(ctx.opt('tjlen', 1), 0.1, 3), rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2400);
     const own = [], keep = o => { own.push(o); return o; };
+    const ISKIN = keep(SKIN.clone()); // the instanced things' own copy: one material on both kinds has three.js work its shader out again at every switch
     if (!test) for (const [k, f] of [['tj-boom', 'kenney-scifi/explosionCrunch_000.ogg'], ['tj-boom2', 'kenney-scifi/lowFrequency_explosion_001.ogg'], ['tj-punch', 'kenney-impact/impactPunch_heavy_001.ogg'], ['tj-punch2', 'kenney-impact/impactPunch_medium_002.ogg'], ['tj-punch3', 'kenney-impact/impactPunch_heavy_003.ogg'],
       ['tj-metal', 'kenney-impact/impactMetal_heavy_002.ogg'], ['tj-glass', 'kenney-impact/impactGlass_heavy_001.ogg'], ['tj-wood', 'kenney-impact/impactWood_heavy_001.ogg'], ['tj-plank', 'kenney-impact/impactPlank_medium_002.ogg'], ['tj-bell', 'kenney-impact/impactBell_heavy_001.ogg'],
       ['tj-sting', 'kenney-jingles/jingles_STEEL04.ogg'], ['tj-win', 'kenney-jingles/jingles_STEEL07.ogg'], ['tj-lose', 'kenney-jingles/jingles_STEEL09.ogg'], ['tj-gold', 'kenney-impact/impactMetal_light_002.ogg'], ['tj-step', 'kenney-impact/footstep_wood_001.ogg']]) ctx.sound(k, f);
@@ -90,7 +91,7 @@ export default {
     const mesas = new THREE.Mesh(keep(A.mesasGeo(rng(9))), SKIN); scene.add(mesas);
     const _o = new THREE.Object3D(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _c = new THREE.Color();
     // everything that rushes past: instanced cacti, rocks, sagebrush, telegraph poles and tumbleweeds. Course things (the ride's) can be hit
-    const inst = (geo, max, cast = true) => { const m = new THREE.InstancedMesh(keep(geo), SKIN, max); m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
+    const inst = (geo, max, cast = true) => { const m = new THREE.InstancedMesh(keep(geo), ISKIN, max); m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
     const MESH = { cactus: inst(A.cactusGeo(), 140), rock: inst(A.rockGeo(), 140), bush: inst(A.bushGeo(), 120, false), pole: inst(A.poleGeo(), 40), weed: inst(A.weedGeo(), 12, false) };
     const DEC = [], COURSE = [], SPAN = 560;
     { const r = rng(21);
@@ -453,16 +454,16 @@ export default {
       const g = new THREE.Group();
       const inside = new THREE.Mesh(keep(A.carInsideGeo()), SKIN); inside.receiveShadow = true; inside.castShadow = true; g.add(inside);
       // a cutaway: the open side wears a dark frame, and beyond the walls there is only the dark
-      const fr = A.shapes(); fr.add(A.box(13.8, 0.5, 0.4), 0x1e1a16, [0, 4.45, 2.95]).add(A.box(13.8, 0.6, 0.4), 0x1e1a16, [0, -0.3, 2.95]).add(A.box(0.5, 5.3, 0.4), 0x1e1a16, [-6.8, 2.1, 2.95]).add(A.box(0.5, 5.3, 0.4), 0x1e1a16, [6.8, 2.1, 2.95]);
+      const fr = A.shapes(); fr.add(A.box(13.8, 0.5, 0.4), 0x1e3a28, [0, 4.45, 2.95]).add(A.box(13.8, 0.08, 0.44), 0xd4a72c, [0, 4.26, 2.95]).add(A.box(13.8, 1.7, 0.4), 0x2c5a3c, [0, -0.86, 2.95]).add(A.box(13.8, 0.08, 0.44), 0xd4a72c, [0, -0.1, 2.95]).add(A.box(13.8, 0.06, 0.44), 0xd4a72c, [0, -1.5, 2.95]).add(A.box(0.5, 5.3, 0.4), 0x2c5a3c, [-6.8, 2.1, 2.95]).add(A.box(0.5, 5.3, 0.4), 0x2c5a3c, [6.8, 2.1, 2.95]);
       fr.add(A.box(0.5, 0.06, 0.5), 0x2a2622, [0, 3.62, 0.3]).add(A.box(0.02, 0.5, 0.02), 0x2a2622, [0, 3.88, 0.3]).add(A.cyl(0.13, 0.15, 0.3, 10), 0xffc870, [0, 3.45, 0.3]); // the lantern
       g.add(new THREE.Mesh(keep(fr.geo()), SKIN));
-      const back = new THREE.Mesh(keep(new THREE.PlaneGeometry(90, 50)), keep(new THREE.MeshBasicMaterial({ color: 0x0d0907 }))); back.position.set(0, 2, -3.3); g.add(back);
-      const lamp = new THREE.PointLight(0xffb060, 9, 12, 1.6); lamp.position.set(0, 3.3, 0.6); g.add(lamp); CAR.lamp = lamp;
+      const back = new THREE.Mesh(keep(new THREE.PlaneGeometry(90, 50)), keep(new THREE.MeshBasicMaterial({ color: 0x2a1a12 }))); back.position.set(0, 2, -3.3); g.add(back);
+      const lamp = new THREE.PointLight(0xffc488, 22, 16, 1.3); lamp.position.set(0, 3.3, 0.6); g.add(lamp); CAR.lamp = lamp;
       // the safe's door, on its hinge
       const hinge = new THREE.Group(); hinge.position.set(SAFE.x - 0.9, 1.25, SAFE.z + 0.62); const door = new THREE.Mesh(keep(A.safeDoorGeo()), SKIN); door.castShadow = true; hinge.add(door); g.add(hinge); CAR.hinge = hinge; CAR.door = door;
-      CAR.gold = new THREE.InstancedMesh(keep(A.goldGeo()), SKIN, 28); CAR.bag = new THREE.InstancedMesh(keep(A.bagGeo()), SKIN, 5);
+      CAR.gold = new THREE.InstancedMesh(keep(A.goldGeo()), ISKIN, 28); CAR.bag = new THREE.InstancedMesh(keep(A.bagGeo()), ISKIN, 5);
       for (const m of [CAR.gold, CAR.bag]) { m.castShadow = true; m.count = 0; m.frustumCulled = false; g.add(m); }
-      CAR.dyn = new THREE.InstancedMesh(keep(A.dynamiteGeo()), SKIN, 20); CAR.dyn.frustumCulled = false; CAR.dyn.count = 0; g.add(CAR.dyn);
+      CAR.dyn = new THREE.InstancedMesh(keep(A.dynamiteGeo()), ISKIN, 20); CAR.dyn.frustumCulled = false; CAR.dyn.count = 0; g.add(CAR.dyn);
       return g;
     };
     BUILD.haz = () => {
@@ -498,7 +499,7 @@ export default {
       const post = A.shapes(); post.add(A.box(0.25, 5, 0.25), 0x5a3a22, [-3.5, 2.5, -8.4]).add(A.box(0.25, 5, 0.25), 0x5a3a22, [-3.5, 2.5, -4.0]); g.add(new THREE.Mesh(keep(post.geo()), SKIN));
       TOWN.cover = COVERS.map(cv => { const m = new THREE.Mesh(keep(A.coverGeo(cv.k)), SKIN); m.castShadow = m.receiveShadow = true; m.position.set(cv.x, 0, 0); g.add(m); return m; });
       TOWN.barr = new THREE.Mesh(keep(A.barricadeGeo()), SKIN); TOWN.barr.castShadow = TOWN.barr.receiveShadow = true; TOWN.barr.visible = false; g.add(TOWN.barr);
-      TOWN.bottles = new THREE.InstancedMesh(keep(A.bottleGeo()), SKIN, BOTTLES.length); TOWN.bottles.frustumCulled = false; g.add(TOWN.bottles);
+      TOWN.bottles = new THREE.InstancedMesh(keep(A.bottleGeo()), ISKIN, BOTTLES.length); TOWN.bottles.frustumCulled = false; g.add(TOWN.bottles);
       return g;
     };
     BUILD.hill = () => {
@@ -801,7 +802,7 @@ export default {
         ringsOn = true; GOLD.length = 0; S.ph = 'pack'; S.pack = 0; S.fuseAt = 9; S.boomAt = 14; S.slots = Math.max(1, n - 1); S.tiny = null; S.door = null;
         CAR.hinge.rotation.set(0, 0, 0); CAR.door.position.set(0, 0, 0); CAR.door.rotation.set(0, 0, 0); CAR.dyn.count = 0; SPOTS.forEach(s => { s.by = null; });
         C.forEach((c, k) => { c.st = 'drop'; c.x = -4.6 + (k % 4) * 1.4 + (k >> 2) * 0.7; c.z = 1.2 + (k % 2) * 0.7; c.y = 4.2 + k * 0.45; c.vy = 0; c.face = PI; c.k.held = 0; });
-        lightAt(0, 0, 0, 9, 40); key.intensity = 1.3; hemi.intensity = 0.95; aim(V(0, 3.4, 10.6), V(0, 1.25, -0.4)); scene.fog = new THREE.Fog(0x000000, 1e4, 2e4); // (fog too far to see, not none: a cut out of fog and back had every shader in view made again)
+        lightAt(0, 0, 0, 9, 40); key.intensity = 1.7; hemi.intensity = 1.5; aim(V(0, 3.1, 9.9), V(0, 1.3, -0.4)); scene.fog = new THREE.Fog(0x000000, 1e4, 2e4); // (fog too far to see, not none: a cut out of fog and back had every shader in view made again)
         say('', 'The express car. One safe. Two crates of dynamite.', 2.4);
       },
       pad(c) {
@@ -856,7 +857,7 @@ export default {
           if (t >= S.boomAt) boomSafe();
         } else if (S.ph === 'grab') {
           meter(null);
-          if (S.door) { const d = S.door; d.vy -= 14 * dt; CAR.door.position.x += d.vx * dt; CAR.door.position.y += d.vy * dt; CAR.door.position.z += d.vz * dt; CAR.door.rotation.x += d.w * dt; if (CAR.door.position.y < -1.1) { CAR.door.position.y = -1.1; d.vx = d.vz = d.vy = d.w = 0; CAR.door.rotation.x = -PI / 2; } }
+          if (S.door) { const d = S.door; d.vy -= 14 * dt; CAR.door.position.x += d.vx * dt; CAR.door.position.y += d.vy * dt; CAR.door.position.z += d.vz * dt; CAR.door.rotation.x += d.w * dt; if (CAR.door.position.y < -1.1) { CAR.door.position.y = -1.13; d.vx = d.vz = d.vy = d.w = 0; CAR.door.rotation.x = -PI / 2; } }
           const tn = S.tiny;
           if (tn) {
             const p = tn.p;
@@ -881,7 +882,7 @@ export default {
       }
       const gold = Math.min(26, Math.round((5 + 2 * n) * clamp(p, 0.3, 1.2))), bags = p >= 0.9 ? 1 + (n > 4 ? 1 : 0) : 0;
       if (p < 0.55) { CAR.hinge.rotation.y = -0.5; big('…pfft', 'not enough dynamite', 1.6); say('', 'The door opens. A little.', 2); }
-      else { S.door = { vx: 1.5, vy: 4, vz: 7, w: -6 }; if (p > 1.25) { big('TOO MUCH!', '', 1.4, 'red'); earn(-100, 'THE ROOF'); spray(0, 4, 0, 16, [0x5a3a22, 0x2a2622, 0x8a6a44], { sp: 8, up: 7, s: 0.2 }); } else big('KA-BOOM', 'GRAB THE GOLD!', 1.4, 'gold'); }
+      else { S.door = { vx: 1.2, vy: 7, vz: 1.5, w: -6 }; if (p > 1.25) { big('TOO MUCH!', '', 1.4, 'red'); earn(-100, 'THE ROOF'); spray(0, 4, 0, 16, [0x5a3a22, 0x2a2622, 0x8a6a44], { sp: 8, up: 7, s: 0.2 }); } else big('KA-BOOM', 'GRAB THE GOLD!', 1.4, 'gold'); }
       for (let i = 0; i < gold; i++) addGold('bar', SAFE.x + (rnd() - 0.5) * 1.2, 1.0 + rnd() * 1.2, SAFE.z + 0.9);
       for (let i = 0; i < bags; i++) addGold('bag', SAFE.x + (rnd() - 0.5) * 0.8, 0.8, SAFE.z + 0.9);
       if (p >= 0.55) { const pp = { k: 'guard', x: SAFE.x, y: 0, z: SAFE.z + 0.3, yaw: 0, sc: 0.5, hat: null, hats: 0 }; NPC.push(pp); S.tiny = { p: pp, x: SAFE.x, z: SAFE.z + 0.9, live: true, t: 0.6, tx: 0, tz: 1.5, vx: 0, vy: 0, vz: 0 }; setTimeout(() => { if (S && S.tiny && S.tiny.live) say('A VERY SMALL GUARD', 'You will never take me alive!', 2); }, 900); }

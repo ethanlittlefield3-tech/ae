@@ -86,12 +86,32 @@ export default {
     // the lie of the land off the path (without its small waves): the cliff rises on the left, the drop falls away on the right
     const ground = (s, x) => { const w = hw(s), y = h(s); return x < -w ? y + Math.pow(-x - w, 1.25) * 1.15 + (w < HALF ? (HALF - w) * 1.4 : 0) * Math.min(1, (-x - w) / 0.3) : x > w ? y - (x - w) * 1.7 - (w < HALF ? 2.5 : 0) * Math.min(1, (x - w) / 0.3) : y; };
 
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc9c9c4); scene.fog = new THREE.Fog(0xc9c9c4, 30, 95);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9b9b7); scene.fog = new THREE.Fog(0xb9b9b7, 26, 92);
     const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 140);
-    scene.add(new THREE.HemisphereLight(0xf4f4f0, 0x4a4842, 1.35));
-    const sun = new THREE.DirectionalLight(0xfffaf0, 2.0); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
+    scene.add(new THREE.HemisphereLight(0xf2f2f2, 0x4c4c4c, 1.15));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.7); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 10, bottom: -10, near: 1, far: 40 }); sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
-    ctx.canvas.style.filter = 'grayscale(.88) contrast(1.16) brightness(1.04)';
+    // The film is black and white, the mourners are not: the world's own colours are turned grey (a filter over the whole
+    // picture took the players' colours with it, and nobody could find themselves). The coffin and its red wreath stay too.
+    const grey = v => { const l = clamp((Math.pow(v, 1 / 2.2) - 0.5) * 1.2 + 0.5, 0.015, 1); return Math.pow(l, 2.2); };
+    const ash = root => { root.traverse(o => { const a = o.isMesh && !o.userData.ash && o.geometry.attributes.color; if (!a || a.itemSize < 3) return; o.userData.ash = 1; for (let i = 0; i < a.count; i++) { const l = grey(a.getX(i) * 0.2126 + a.getY(i) * 0.7152 + a.getZ(i) * 0.0722); a.setXYZ(i, l, l, l); } a.needsUpdate = true; }); return root; };
+    // the sky over the climb: a low sun behind torn cloud, and ranges that sink as you gain height
+    const sky = (() => {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), sr = rng(77);
+      const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#4b4b4d'); g.addColorStop(0.45, '#97979a'); g.addColorStop(0.68, '#cfcfcd'); g.addColorStop(1, '#b9b9b7'); x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+      const sun = x.createRadialGradient(640, 205, 4, 640, 205, 250); sun.addColorStop(0, 'rgba(255,255,255,.95)'); sun.addColorStop(0.12, 'rgba(255,255,255,.6)'); sun.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = sun; x.fillRect(0, 0, 1024, 512);
+      for (let b = 0; b < 26; b++) { // a bank of cloud: many soft flat puffs, dark on top and lit below
+        const cx = sr() * 1024, cy = 20 + sr() * 250, w = 70 + sr() * 170, dark = sr() < 0.6;
+        for (let i = 0; i < 16; i++) { const px = cx + (sr() - 0.5) * w * 2, py = cy + (sr() - 0.5) * 22, r = 16 + sr() * 38; x.save(); x.translate(px, py); x.scale(2.4, 0.55); const q = x.createRadialGradient(0, 0, 0, 0, 0, r), v = dark ? 62 + sr() * 30 : 225; q.addColorStop(0, `rgba(${v | 0},${v | 0},${v | 0},.2)`); q.addColorStop(1, `rgba(${v | 0},${v | 0},${v | 0},0)`); x.fillStyle = q; x.fillRect(-r, -r, r * 2, r * 2); x.restore(); }
+      }
+      for (const [y0, amp, v, sd] of [[318, 62, 166, 1.7], [356, 54, 146, 4.1], [402, 46, 122, 8.3]]) { // three ranges, the near one darkest, mist at each foot
+        const top = X => y0 - amp * ((1 - Math.abs(Math.sin(X * 0.0085 + sd))) * 0.62 + (1 - Math.abs(Math.sin(X * 0.021 + sd * 2))) * 0.28 + (1 - Math.abs(Math.sin(X * 0.071 + sd))) * 0.1);
+        const q = x.createLinearGradient(0, y0 - amp, 0, y0 + 110); q.addColorStop(0, `rgb(${v},${v},${v + 1})`); q.addColorStop(1, 'rgb(188,188,186)'); x.fillStyle = q; x.beginPath(); x.moveTo(0, 512); for (let X = 0; X <= 1024; X += 6) x.lineTo(X, top(X)); x.lineTo(1024, 512); x.fill();
+        x.fillStyle = 'rgba(240,240,240,.55)'; const line = y0 - amp * 0.52; x.beginPath(); for (let X = 0; X <= 1024; X += 4) { const t = Math.min(top(X), line); x[X ? 'lineTo' : 'moveTo'](X, t); } for (let X = 1024; X >= 0; X -= 4) { const t = top(X); x.lineTo(X, t >= line ? line : Math.min(line, t + (line - t) * (0.45 + 0.4 * Math.abs(Math.sin(X * 0.19 + sd))))); } x.fill(); // snow on the tops
+      }
+      const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(300, 150)), keep(new THREE.MeshBasicMaterial({ map: tx, fog: false, depthWrite: false, toneMapped: false }))); m.renderOrder = -3; m.frustumCulled = false; scene.add(m); return m;
+    })();
     if (rich) for (const [nm, f] of [['pb-thud', 'kenney-impact/impactSoft_heavy_004.ogg'], ['pb-rock', 'kenney-impact/impactPlank_medium_003.ogg'], ['pb-slip', 'kenney-impact/impactSoft_medium_002.ogg'], ['pb-top', 'kenney-jingles/jingles_PIZZI09.ogg'], ['pb-creak', 'kenney-impact/impactWood_light_002.ogg'], ['pb-bell', 'kenney-impact/impactBell_heavy_000.ogg']]) ctx.sound(nm, f);
     const snd = (nm, alt, v = 0.8, r = 1) => ctx.sfx(ctx.hasSound(nm) ? nm : alt, v, r);
 
@@ -193,7 +213,8 @@ export default {
       const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace;
       const plate = new THREE.Mesh(keep(new THREE.PlaneGeometry(1.1, 0.55)), keep(new THREE.MeshBasicMaterial({ map: tx, transparent: true }))); plate.position.set(0, gy + 0.95, -gs - 1.46); scene.add(plate);
       if (rich) {
-        const put = (file, sc, px, pz, ry = 0) => ctx.lib(`kenney-graveyard/${file}.glb`).then(m => { if (dead) return; m.scale.setScalar(sc); m.position.set(px, h(-pz), pz); m.rotation.y = ry; scene.add(m); }).catch(() => { });
+        const propM = keep(new THREE.MeshStandardMaterial({ color: 0x8f8f8d, roughness: 0.9, flatShading: true }));
+        const put = (file, sc, px, pz, ry = 0) => ctx.lib(`kenney-graveyard/${file}.glb`).then(m => { if (dead) return; m.traverse(o => { if (o.isMesh) o.material = propM; }); m.scale.setScalar(sc); m.position.set(px, h(-pz), pz); m.rotation.y = ry; scene.add(m); }).catch(() => { });
         put('pine-crooked', 1.8, -4.2, -gs + 0.5); put('gravestone-cross', 2.4, -2.2, -gs - 2.5); put('gravestone-round', 2.4, 2.4, -gs - 2.6, 0.3); put('iron-fence', 2.4, -1.2, -gs - 3.6); put('iron-fence', 2.4, 1.2, -gs - 3.6); put('lantern-candle', 2.2, -3.4, -gs - 2.4);
       }
     }
@@ -211,12 +232,14 @@ export default {
       bake(g, [], { shadows: true }); g.position.set(0, my, -mid); scene.add(g); bridge = g;
     }
 
+    ash(scene);
+
     // ----- the coffin (lid apart, so it can fly off), grampa's arm (flops out when he tips), and grampa -----
     const CL = Math.max(2.0, Math.max(1, Math.floor(n / 2)) * 0.8 + 0.5);
     const coffin = new THREE.Group(), box = new THREE.Group(), lid = new THREE.Group(); coffin.add(box, lid); scene.add(coffin);
     box.add(P(new THREE.BoxGeometry(0.72, 0.46, CL), 0x5a3a24, [0, 0, 0]), P(new THREE.BoxGeometry(0.76, 0.06, CL + 0.04), 0x2a1a10, [0, -0.2, 0]));
     for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) box.add(P(new THREE.BoxGeometry(0.05, 0.05, 0.32), 0xd8b24a, [sx * 0.4, 0.02, (i - 1) * CL * 0.32]));
-    lid.add(P(new THREE.BoxGeometry(0.78, 0.12, CL + 0.06), 0x6e4a2e, [0, 0.29, 0]), P(new THREE.BoxGeometry(0.6, 0.05, CL - 0.2), 0x7a5536, [0, 0.36, 0]), P(new THREE.TorusGeometry(0.16, 0.05, 6, 14), 0x2f5d38, [0, 0.42, -CL * 0.22], { r: [PI / 2, 0, 0] }), P(new THREE.BoxGeometry(0.24, 0.3, 0.03), 0xd8b24a, [0, 0.45, CL * 0.18], { r: [-1.2, 0, 0] }), P(new THREE.BoxGeometry(0.18, 0.22, 0.035), 0xd8c8b0, [0, 0.455, CL * 0.18], { r: [-1.2, 0, 0] }));
+    lid.add(P(new THREE.BoxGeometry(0.78, 0.12, CL + 0.06), 0x6e4a2e, [0, 0.29, 0]), P(new THREE.BoxGeometry(0.6, 0.05, CL - 0.2), 0x7a5536, [0, 0.36, 0]), P(new THREE.TorusGeometry(0.17, 0.065, 6, 14), 0xc4202c, [0, 0.42, -CL * 0.22], { r: [PI / 2, 0, 0] }), P(new THREE.BoxGeometry(0.24, 0.3, 0.03), 0xd8b24a, [0, 0.45, CL * 0.18], { r: [-1.2, 0, 0] }), P(new THREE.BoxGeometry(0.18, 0.22, 0.035), 0xd8c8b0, [0, 0.455, CL * 0.18], { r: [-1.2, 0, 0] }));
     bake(box, [], { shadows: true }); bake(lid, [], { shadows: true });
     const arm = new THREE.Group(), armIn = bake(Gp(P(new THREE.BoxGeometry(0.11, 0.48, 0.11), 0x2b2b30, [0, -0.24, 0]), P(new THREE.BoxGeometry(0.12, 0.05, 0.12), 0xf4f4f4, [0, -0.47, 0]), P(new THREE.SphereGeometry(0.075, 8, 6), 0xd8b093, [0, -0.55, 0])), [], { shadows: false });
     arm.add(armIn); arm.position.set(0.4, 0.2, CL * 0.08); arm.visible = false; coffin.add(arm);
@@ -226,14 +249,14 @@ export default {
     // ----- the pastor: walks ahead reading from his book. Rocks and goats flatten him; he always gets back up -----
     const pastor = { g: new THREE.Group(), body: null, down: -3, x: 0, s: 0, hits: 0 };
     pastor.body = bake(Gp(P(new THREE.CylinderGeometry(0.16, 0.36, 1.25, 12), 0x121214, [0, 0.62, 0]), P(new THREE.BoxGeometry(0.14, 0.05, 0.05), 0xf4f4f4, [0, 1.25, 0.12]), P(new THREE.SphereGeometry(0.16, 12, 9), 0xd8b093, [0, 1.42, 0]), P(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 14), 0x0c0c0c, [0, 1.56, 0]), P(new THREE.CylinderGeometry(0.13, 0.15, 0.18, 12), 0x0c0c0c, [0, 1.65, 0]), P(new THREE.BoxGeometry(0.26, 0.05, 0.2), 0x2a1a10, [0, 1.0, 0.26], { r: [0.5, 0, 0] }), P(new THREE.BoxGeometry(0.22, 0.012, 0.17), 0xf2efe6, [0, 1.03, 0.255], { r: [0.5, 0, 0] })), [], { shadows: true });
-    pastor.g.add(pastor.body); scene.add(pastor.g);
+    pastor.g.add(ash(pastor.body)); scene.add(pastor.g);
 
     // ----- goats: they wander across the goat pass and headbutt whoever is in the way -----
     const goatMesh = () => bake(Gp(P(new THREE.BoxGeometry(0.34, 0.3, 0.66), 0xe8e4da, [0, 0.56, 0]), P(new THREE.BoxGeometry(0.2, 0.22, 0.3), 0xe8e4da, [0, 0.78, 0.42]), P(new THREE.ConeGeometry(0.035, 0.12, 5), 0xd8d2c4, [0, 0.62, 0.53]), ...[-1, 1].map(s => P(new THREE.ConeGeometry(0.035, 0.24, 5), 0x6a6458, [s * 0.07, 0.96, 0.36], { r: [-0.6, 0, s * 0.3] })), ...[-1, 1].map(s => P(new THREE.BoxGeometry(0.1, 0.04, 0.06), 0xd8d2c4, [s * 0.15, 0.84, 0.4])), P(new THREE.SphereGeometry(0.03, 6, 5), 0x111111, [-0.08, 0.82, 0.56]), P(new THREE.SphereGeometry(0.03, 6, 5), 0x111111, [0.08, 0.82, 0.56]), ...[[-0.11, 0.24], [0.11, 0.24], [-0.11, -0.24], [0.11, -0.24]].map(([x, z]) => P(new THREE.BoxGeometry(0.07, 0.42, 0.07), 0xcfc9bc, [x, 0.21, z])), P(new THREE.BoxGeometry(0.06, 0.12, 0.05), 0xe8e4da, [0, 0.72, -0.34], { r: [0.6, 0, 0] })), [], { shadows: true });
-    const goats = [0, 1].map(() => { const g = new THREE.Group(); g.add(goatMesh()); const t = ctx.nameTag('MEEEH', '#F2F0EA', { scale: 0.7 }); t.position.y = 1.35; g.add(t); g.visible = false; scene.add(g); return { g, on: false, s: 0, x: 0, dir: 1, v: 1.5, hit: new Set(), bump: 0 }; });
+    const goats = [0, 1].map(() => { const g = new THREE.Group(); g.add(ash(goatMesh())); const t = ctx.nameTag('MEEEH', '#F2F0EA', { scale: 0.7 }); t.position.y = 1.35; g.add(t); g.visible = false; scene.add(g); return { g, on: false, s: 0, x: 0, dir: 1, v: 1.5, hit: new Set(), bump: 0 }; });
 
     // ----- rocks (stone below the snow line, ice above), their shadows on the ground, and the snow -----
-    const rockG = keep(new THREE.DodecahedronGeometry(1, 0)), rockM = keep(new THREE.MeshStandardMaterial({ color: 0x5e5b55, roughness: 0.95, flatShading: true })), iceM = keep(new THREE.MeshStandardMaterial({ color: 0xe9edf2, roughness: 0.6, flatShading: true }));
+    const rockG = keep(new THREE.DodecahedronGeometry(1, 0)), rockM = keep(new THREE.MeshStandardMaterial({ color: 0x595959, roughness: 0.95, flatShading: true })), iceM = keep(new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.6, flatShading: true }));
     { const d = new THREE.Mesh(rockG, rockM); d.visible = false; d.castShadow = L.sh; scene.add(d); } // (a hidden rock from the start, so the falling rocks' shader is made as the game comes up, not at the first fall)
     const blobs = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(1, 14)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false })), 16); blobs.count = 0; blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
     const SNOW = 450, snowPos = new Float32Array(SNOW * 3); for (let i = 0; i < SNOW; i++) { snowPos[i * 3] = (Math.random() - 0.5) * 26; snowPos[i * 3 + 1] = Math.random() * 12; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 26; }
@@ -246,7 +269,7 @@ export default {
     const puffs = new THREE.Points(puffG, keep(new THREE.PointsMaterial({ size: 0.42, map: puffTx, vertexColors: true, transparent: true, depthWrite: false }))); puffs.frustumCulled = false; scene.add(puffs);
     const PC = new THREE.Color();
     function puff(x, y, z, k = 8, col = 0xb8b2a6, up = 1.4, sp = 1.6) {
-      PC.setHex(col);
+      PC.setHex(col); PC.setScalar(PC.r * 0.2126 + PC.g * 0.7152 + PC.b * 0.0722);
       for (let j = 0; j < k; j++) { const i = pNext; pNext = (pNext + 1) % PUFF; pPos[i * 3] = x + (Math.random() - 0.5) * 0.3; pPos[i * 3 + 1] = y + Math.random() * 0.2; pPos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.3; const a = Math.random() * PI * 2, v = sp * (0.4 + Math.random() * 0.6); pVel[i * 3] = Math.cos(a) * v; pVel[i * 3 + 1] = up * (0.5 + Math.random()); pVel[i * 3 + 2] = Math.sin(a) * v; pMax[i] = pLife[i] = 0.5 + Math.random() * 0.5; pCol[i * 4] = PC.r; pCol[i * 4 + 1] = PC.g; pCol[i * 4 + 2] = PC.b; }
     }
     const dirt = s => s >= CP[2] - 3 && s > 0 ? 0xf4f6f8 : 0xb8b2a6;
@@ -273,8 +296,8 @@ export default {
     });
     const F = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh ? 'lite' : false }); scene.add(ch.root);
-      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 0.95 }); tag.position.y = ch.height + 0.3 + (i % 2) * 0.28; ch.root.add(tag);
-      return { seat, ch, tag, ...SLOTS[i], px: 0, py: 0, pz: 0, x: 0, slipT: 0, fallT: 0, plant: 0, cool: 0, hitCd: 0, slips: 0, saves: 0, hits: 0, goats: 0, pushT: 0, label: 0, bot: { t: 0, x: 0, y: 0.9, dig: -1 } };
+      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 0.95 }); tag.position.y = ch.height + 0.26; ch.root.add(tag);
+      return { seat, ch, tag, ...SLOTS[i], lx: 0, fwd: 0, px: 0, py: 0, pz: 0, x: 0, slipT: 0, fallT: 0, plant: 0, cool: 0, hitCd: 0, slips: 0, saves: 0, hits: 0, goats: 0, pushT: 0, label: 0, bot: { t: 0, x: 0, y: 0.9, dig: -1 } };
     });
     const stickScreen = f => ctx.screen(f.seat, { kind: 'stick', hint: `${f.role}: UP climbs, lean steers`, buttons: [{ label: 'DIG IN', sub: 'when your phone buzzes' }] });
     const swap = k => { const step = n > 2 ? 3 : 1; F.forEach((f, i) => Object.assign(f, SLOTS[(i + k * step) % n])); for (const f of F) { stickScreen(f); ctx.status(f.seat, { msg: `Swap shoulders: you carry ${f.role}` }); } };
@@ -317,7 +340,7 @@ export default {
     function killRock(k) { const i = rocks.indexOf(k); if (i >= 0) rocks.splice(i, 1); scene.remove(k.m); if (ph) ph.remove(k.body); }
 
     // ================= the climb =================
-    let sink = 0, T = 0, phase = 'intro', pt = ctx.test ? 1 : 4, S = 0, LAT = 0, tilt = 0, tiltV = 0, drops = 0, nextRock = 5, slides = [], camS = -9, camL = 0, camUp = 3.7, camBack = 8.4, lowT = 0, clock = CLOCK, push = 0, said = {}, dropSign = 1, leg = 0, made = false;
+    let sink = 0, T = 0, phase = 'intro', pt = ctx.test ? 1 : 4, S = 0, LAT = 0, tilt = 0, tiltV = 0, drops = 0, nextRock = 5, slides = [], camS = -9, camL = 0, camUp = 3.45, camBack = 7.3, lowT = 0, clock = CLOCK, push = 0, said = {}, dropSign = 1, leg = 0, made = false;
     const wind = { t: 8 + Math.random() * 3, warn: 0, blow: 0, dir: 1 }, shift = { t: 14 + Math.random() * 6, warn: 0, dir: 1 }, goatT = { t: 3 };
     const G = {
       scene, camera, done: false, results: [], headline: '', F, rocks, goats, pastor, TOP, CP, def: null,
@@ -431,14 +454,14 @@ export default {
         f.cool -= dt; f.plant -= dt; f.hitCd -= dt; if (f.label > 0 && (f.label -= dt) <= 0) label(f, '', '');
         if (press && climbing && f.fallT <= 0) {
           if (f.slipT > 0) { f.slipT = 0; f.saves++; f.plant = 0.4; label(f, 'ok', 'DUG IN', 0.8); ctx.status(f.seat, { msg: 'Dug in. Nice.' }); ctx.tone({ type: 'triangle', f0: 400, f1: 600, dur: 0.1, vol: 0.06 }); tilt *= 0.9; if (Math.random() < 0.3) say(pickOf(SAY.save(f.seat.name))); }
-          else if (f.cool <= 0) { f.plant = 0.5; f.cool = 0.9; f.ch.st.squash = 0.5; }
+          else if (f.cool <= 0) { f.plant = 0.5; f.cool = 0.9; f.ch.st.squash = 0.8; puff(f.px, f.py + 0.05, f.pz, 5, dirt(-f.pz), 0.6, 1.3); snd('pb-thud', 'thud', 0.25, 1.7); }
         }
         if (f.slipT > 0 && (f.slipT -= dt) <= 0) slipped(f, 'slip');
         if (f.fallT > 0) f.fallT -= dt;
         const busy = f.slipT > 0 || f.fallT > 0 || f.plant > 0;
         if (!busy) { sx += x; sy += Math.max(0, y); } live++;
         if (climbing) f.pushT += Math.max(0, y) * dt;
-        f.x = x;
+        f.x = x; f.lx += ((busy ? 0 : x) - f.lx) * Math.min(1, dt * 16); f.fwd += ((busy ? 0 : Math.max(0, y)) - f.fwd) * Math.min(1, dt * 14);
       }
       push = live ? sy / live : 0;
       const lean = live ? sx / live : 0;
@@ -539,9 +562,10 @@ export default {
         const st = f.ch.st, s = cs + f.off - (f.fallT > 0 ? 0.35 : 0), w = hw(s) - 0.3, lat = clamp(cl + f.lat, -w, w), y = h(s);
         const k = phase === 'drop' ? Math.min(1, dt * 3.2) : phase === 'regroup' ? Math.min(1, dt * 6) : Math.min(1, dt * 14);
         if (T < 0.05) { f.px = lat; f.pz = -s; f.py = y; } else { f.px += (lat - f.px) * k; f.pz += (-s - f.pz) * k; f.py = h(-f.pz); }
-        f.ch.root.position.set(f.px, f.py, f.pz); f.ch.root.rotation.y = phase === 'drop' ? 0 : PI; f.ch.root.rotation.z = phase === 'climb' ? tilt * 0.06 : 0;
+        f.ch.root.position.set(f.px, f.py, f.pz); f.ch.root.rotation.y = phase === 'drop' ? 0 : PI; f.ch.root.rotation.z = phase === 'climb' ? tilt * 0.06 + f.lx * 0.26 : 0; f.ch.root.rotation.x = phase === 'climb' ? -f.fwd * 0.12 : 0; // (each body leans with its own stick at once: the coffin only answers to all of them)
+        f.tag.position.x += (-f.side * 0.62 - f.tag.position.x) * Math.min(1, dt * 6); // names stand outside the coffin, not over it
         st.move = phase === 'over' ? (made && sink > LIFT ? 'drink' : made ? 'carry' : 'sulk') : phase === 'drop' ? 'panic' : f.fallT > 0 ? 'sit' : f.slipT > 0 ? 'panic' : phase === 'intro' ? 'carry' : f.plant > 0 ? 'tug' : 'carry';
-        st.rate = 3 + push * 9; if (phase === 'intro') st.rate = 0.5; if (phase === 'over' && made && sink <= 0) st.rate = 8;
+        st.rate = 3 + (phase === 'climb' ? push * 5 + f.fwd * 4 : push * 9); if (phase === 'intro') st.rate = 0.5; if (phase === 'over' && made && sink <= 0) st.rate = 8;
         f.ch.update(T, dt);
       }
       if (phase === 'over' && made) { // walk him to the hole and lower him in
@@ -572,7 +596,7 @@ export default {
       }
 
       // ----- camera: behind and below, looking up the mountain (pulls back for the burial) -----
-      const tight = phase !== 'over' && Math.min(hw(cs), hw(cs + 3)) < HALF; camUp += ((tight ? 4.7 : 3.7) - camUp) * Math.min(1, dt * 1.5); camBack += ((tight ? 7.4 : 8.4) - camBack) * Math.min(1, dt * 1.5);
+      const tight = phase !== 'over' && Math.min(hw(cs), hw(cs + 3)) < HALF; camUp += ((tight ? 4.5 : 3.45) - camUp) * Math.min(1, dt * 1.5); camBack += ((tight ? 6.8 : 7.3) - camBack) * Math.min(1, dt * 1.5);
       let jx = 0, jy = 0; if (shakeT > 0) { shakeT -= dt; const a = shakeA * Math.min(1, shakeT * 4); jx = Math.sin(T * 41) * a; jy = Math.cos(T * 37) * a; } else shakeA = 0;
       camS += ((phase === 'intro' ? -6 : cs) - camS) * Math.min(1, dt * (phase === 'drop' ? 4 : phase === 'intro' ? 1 : 2.2)); // the intro holds back on the hearse
       camL += (cl * 0.5 - camL) * Math.min(1, dt * 2); // half way after the coffin as the crew steers (this was cut off by the comment above: the camera never left the middle of the path)
@@ -581,6 +605,7 @@ export default {
       } else {
         const gw = wind.blow > 0 ? Math.sin(T * 23) * 0.04 : 0; camera.position.set(camL + gw + jx, h(camS - camBack) + camUp + jy, -(camS - camBack)); V.set(camL * 1.2, h(camS + 8) + 0.9, -(camS + 8)); camera.lookAt(V);
       }
+      sky.position.set(camera.position.x + 8, camera.position.y + 34 - cs / TOP * 16, camera.position.z - 118);
       sun.position.set(camL - 6, h(camS) + 14, -camS + 4); sun.target.position.set(camL, h(camS), -camS - 2);
 
       // ----- the HUD -----
@@ -601,7 +626,7 @@ export default {
     };
     G.onQuality = (lv, Lq) => { sun.castShadow = Lq.sh; sun.shadow.mapSize.set(Lq.map, Lq.map); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } };
     G.dispose = () => {
-      dead = true; ctx.canvas.style.filter = '';
+      dead = true;
       for (const f of F) f.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); if (o.isSprite) { o.material.map && o.material.map.dispose(); o.material.dispose(); } });
       for (const o of own) o.dispose && o.dispose(); blobs.dispose(); if (ph) { ph.world.free(); ph = null; }
     };

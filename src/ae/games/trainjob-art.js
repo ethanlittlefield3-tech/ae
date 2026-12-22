@@ -152,9 +152,9 @@ export function makeSheriff(mat) {
 
 // ================= the desert: cactus, rock, sagebrush, telegraph pole, tumbleweed, and the mesas far away =================
 export function cactusGeo() {
-  const s = shapes(), G = 0x4f8a3a, Gd = 0x3d6e2d, rib = (x, y, z) => (Math.abs(Math.sin(Math.atan2(z, x) * 5)) > 0.5 ? G : Gd);
-  s.add(cap(0.32, 3.2, 12), rib, [0, 1.9, 0]).add(cap(0.2, 0.9, 10), rib, [0.55, 2.0, 0], [0, 0, PI / 2]).add(cap(0.19, 1.1, 10), rib, [0.92, 2.6, 0]).add(cap(0.18, 0.6, 10), rib, [-0.45, 1.5, 0], [0, 0, PI / 2]).add(cap(0.17, 0.9, 10), rib, [-0.72, 1.98, 0]);
-  s.add(ball(0.12, 8, 6), 0xffd23a, [0, 3.62, 0]).add(ball(0.08, 8, 6), 0xff6fb5, [0.92, 3.25, 0]);
+  const s = shapes(), G = 0x4f8a3a, Gd = 0x3d6e2d, rib = (x, y, z) => (Math.cos(Math.atan2(z, x) * 4) > 0 ? G : Gd), lim = (r, l, k = 1) => new THREE.CapsuleGeometry(r, l, k, 8); // (a hundred stand in view, shadows and all: eight sides, a stripe a side)
+  s.add(lim(0.32, 3.2, 3), rib, [0, 1.9, 0]).add(lim(0.2, 0.9), rib, [0.55, 2.0, 0], [0, 0, PI / 2]).add(lim(0.19, 1.1), rib, [0.92, 2.6, 0]).add(lim(0.18, 0.6), rib, [-0.45, 1.5, 0], [0, 0, PI / 2]).add(lim(0.17, 0.9), rib, [-0.72, 1.98, 0]);
+  s.add(ball(0.12, 6, 4), 0xffd23a, [0, 3.62, 0]).add(ball(0.08, 5, 3), 0xff6fb5, [0.92, 3.25, 0]);
   return s.geo();
 }
 export function rockGeo() { const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * 0.6 + 0.25); g.computeVertexNormals(); const s = shapes(); s.add(g, (x, y, z) => lerpC(0x8a4a30, 0xd08a5a, (y + 0.4) / 1.2)); return s.geo(); }
@@ -264,9 +264,9 @@ export function cabooseGeo() {
 }
 export function wheelGeo() { // a wheel on its side along z: rim, spokes, hub. Radius 1 (scaled by the instance)
   const s = shapes(), R = 0xb3261e, T = 0x2b2926;
-  s.add(new THREE.TorusGeometry(0.9, 0.11, 6, 22), T).add(cyl(0.18, 0.18, 0.2, 10), T, [0, 0, 0], [PI / 2, 0, 0]);
+  s.add(new THREE.TorusGeometry(0.9, 0.11, 5, 18), T).add(cyl(0.18, 0.18, 0.2, 8), T, [0, 0, 0], [PI / 2, 0, 0]);
   for (let i = 0; i < 8; i++) s.add(box(0.07, 1.65, 0.07), R, [0, 0, 0], [0, 0, i * PI / 8]);
-  s.add(cyl(0.95, 0.95, 0.04, 22), 0x3a3733, [0, 0, -0.06], [PI / 2, 0, 0]);
+  s.add(cyl(0.95, 0.95, 0.04, 18), 0x3a3733, [0, 0, -0.06], [PI / 2, 0, 0]);
   return s.geo();
 }
 export function rodGeo() { const s = shapes(); s.add(box(3.6, 0.12, 0.06), 0xb7b2a8).add(cyl(0.08, 0.08, 0.1, 8), 0x888888, [-1.75, 0, 0], [PI / 2, 0, 0]).add(cyl(0.08, 0.08, 0.1, 8), 0x888888, [1.75, 0, 0], [PI / 2, 0, 0]); return s.geo(); }
@@ -281,11 +281,17 @@ export const COVER = [ // things to hide behind, and the two spots behind each (
   { k: 'stove', x: 4.6, z: 0.0, spots: [[4.05, 1.2], [5.2, 1.05]] },
 ];
 export function carInsideGeo() {
-  const s = shapes(), FL = (x, y, z) => (Math.abs(((z * 1.7) % 1 + 1) % 1 - 0.5) < 0.05 ? 0x3a2414 : grain(0x7a5230, 0.1)(x, y, z)), WL = 0x2f4a33, WD = 0x234026;
+  const s = shapes(), FL = (x, y, z) => (Math.abs(((z * 1.7) % 1 + 1) % 1 - 0.5) < 0.05 ? 0x3a2414 : grain(0x9a6a3e, 0.1)(x, y, z)), WL = 0x4a7a54, WD = 0x3a6444;
   s.add(box(13, 0.2, 5.6), FL, [0, -0.1, 0]).add(box(13, 4.2, 0.2), WL, [0, 2.1, -2.8]).add(box(0.2, 4.2, 5.6), WL, [-6.5, 2.1, 0]).add(box(0.2, 4.2, 5.6), WL, [6.5, 2.1, 0]);
   for (let x = -6; x <= 6; x += 1.5) s.add(box(0.12, 4.2, 0.08), WD, [x, 2.1, -2.68]);
-  s.add(box(13, 0.15, 0.25), 0xd4a72c, [0, 1.0, -2.66]).add(box(13, 0.25, 6), 0x1e2a20, [0, 4.25, 0]);
+  s.add(box(13, 0.15, 0.25), 0xd4a72c, [0, 1.0, -2.66]).add(box(13, 0.9, 0.06), 0x7a4a2a, [0, 0.48, -2.68]).add(box(13, 0.25, 6), 0x1e2a20, [0, 4.25, 0]);
   for (let x = -5.6; x <= 5.6; x += 1.4) s.add(box(0.14, 0.14, 5.6), 0x3a2a1a, [x, 4.05, 0]);
+  // daylight in two barred windows, and its patches on the boards
+  for (const x of [-1.9, 3.1]) {
+    s.add(box(1.7, 1.0, 0.06), 0x6a4426, [x, 2.75, -2.66]).add(box(1.44, 0.4, 0.06), 0xe9c98c, [x, 2.5, -2.63]).add(box(1.44, 0.36, 0.06), 0xbfe0ee, [x, 2.86, -2.63]);
+    for (let i = -2; i <= 2; i++) s.add(box(0.05, 0.84, 0.05), 0x2a2622, [x + i * 0.3, 2.72, -2.58]);
+    for (let i = -1; i < 3; i++) s.add(box(0.24, 0.012, 1.5), 0xd09a5c, [x + 0.5 + i * 0.3 - 0.15, 0.004, 0.3], [0, 0.35, 0]);
+  }
   // the safe: big, black, gold letters, a wheel and a dial
   const sx = SAFE.x, sz = SAFE.z; s.add(box(2.0, 2.4, 1.2), 0x26282c, [sx, 1.2, sz]).add(box(2.1, 0.14, 1.3), 0x34373c, [sx, 2.43, sz]).add(box(2.1, 0.14, 1.3), 0x34373c, [sx, 0.07, sz]);
   s.add(box(0.12, 0.6, 0.06), 0xd4a72c, [sx - 0.85, 1.2, sz + 0.63]).add(box(0.12, 0.6, 0.06), 0xd4a72c, [sx - 0.85, 2.0, sz + 0.63]);

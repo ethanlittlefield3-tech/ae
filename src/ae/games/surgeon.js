@@ -108,11 +108,11 @@ export default {
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), NCASE = clamp(ctx.opt('surcases', 3) | 0, 1, 3), WOB = ctx.opt('surwob', 1);
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x061412); scene.fog = new THREE.Fog(0x061412, 11, 22);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x14403c); scene.fog = new THREE.Fog(0x14403c, 14, 30);
     const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 40), CAM = new THREE.Vector3(0.15, 9.3, 4.6), LOOK = new THREE.Vector3(0.15, 0.9, 0.4);
     const frame = (w, h) => { camera.aspect = w / h; camera.setViewOffset(w, h, -0.085 * w, 0.02 * h, w, h); camera.updateProjectionMatrix(); }; frame(innerWidth, innerHeight);
-    scene.add(new THREE.HemisphereLight(0x9fd8cf, 0x0b1a18, 0.55));
-    const lamp = new THREE.SpotLight(0xfff6e8, 130, 16, 0.62, 0.45, 1.1); lamp.position.set(0.3, 7.2, 1.6); lamp.target.position.set(-0.1, 1, 0.2);
+    scene.add(new THREE.HemisphereLight(0xb8f0e4, 0x2a4a48, 1.0));
+    const lamp = new THREE.SpotLight(0xfff2dc, 105, 16, 0.66, 0.75, 1.1); lamp.position.set(0.3, 7.2, 1.6); lamp.target.position.set(-0.1, 1, 0.2);
     lamp.castShadow = L.sh; lamp.shadow.mapSize.set(L.map, L.map); lamp.shadow.bias = -0.0006; scene.add(lamp, lamp.target);
     const alarmL = new THREE.PointLight(0xff2030, 0, 14, 1.2); alarmL.position.set(0, 4, -2.5); scene.add(alarmL);
     const own = [], keep = o => { own.push(o); return o; };
@@ -120,8 +120,8 @@ export default {
     // ----- the theatre: tiles, the table, the trolley, the bin, the cooler, a monitor cart, an IV pole -----
     {
       const g = new THREE.Group();
-      g.add(P(G_.box(22, 0.1, 16), 0x1d4a45, [0, -0.05, -1]), P(G_.box(22, 8, 0.2), 0x2a5d56, [0, 4, -4.2]));
-      for (let i = -10; i <= 10; i += 1.25) g.add(P(G_.box(0.03, 0.01, 16), 0x153a36, [i, 0.005, -1]));
+      g.add(P(G_.box(22, 0.1, 16), 0x3a8078, [0, -0.05, -1]), P(G_.box(22, 8, 0.2), 0x2a5d56, [0, 4, -4.2]));
+      for (let i = -10; i <= 10; i += 1.25) g.add(P(G_.box(0.03, 0.01, 16), 0x2c6a63, [i, 0.005, -1]));
       g.add(P(G_.box(7.8, 0.14, 2.7), 0xb9c4cc, [0, 0.83, 0]), P(G_.box(7.6, 0.08, 2.5), 0x8fd8cc, [0, 0.93, 0]), P(G_.cyl(0.3, 0.45, 0.8, 12), 0x6b7882, [0, 0.4, 0]));
       g.add(P(G_.box(7, 0.06, 0.8), 0xc9d2d9, [0, 0.98, 1.68]), P(G_.box(0.05, 0.98, 0.05), 0x8c96a0, [-3.4, 0.49, 1.95]), P(G_.box(0.05, 0.98, 0.05), 0x8c96a0, [3.4, 0.49, 1.95]));
       // the bin and the cooler on the trolley
@@ -402,6 +402,8 @@ export default {
         if (!busy) inp.down = false;
         // the hand: a stick sets where it wants to go; the drink adds a lazy follow, a sway and the odd hiccup
         const sp = 3.4, follow = 11 / (1 + A * 9);
+        // what the thumb does shows at once: near half of a push (or a let go) lands in the hand right away, only the rest is drunk
+        const kx = (inp.x - (f.ix || 0)) * sp * 0.45, kz = -(inp.y - (f.iy || 0)) * sp * 0.45; f.ix = inp.x; f.iy = inp.y; if (Math.abs(inp.x * sp - f.vx) > Math.abs(kx)) f.vx += kx; if (Math.abs(-inp.y * sp - f.vz) > Math.abs(kz)) f.vz += kz;
         f.vx += (inp.x * sp - f.vx) * Math.min(1, dt * follow); f.vz += (-inp.y * sp - f.vz) * Math.min(1, dt * follow);
         if ((f.hicT -= dt) <= 0) { f.hicT = 4 + Math.random() * 6; if (A > 0.08) { const a = Math.random() * PI * 2; f.vx += Math.cos(a) * A * 9; f.vz += Math.sin(a) * A * 9; pop(f.x, f.z, 'HIC', 'hic'); } }
         if (awake && Math.random() < dt * 2.5) { const a = Math.random() * PI * 2; f.vx += Math.cos(a) * 1.4; f.vz += Math.sin(a) * 1.4; }

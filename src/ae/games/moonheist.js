@@ -173,6 +173,7 @@ export default {
     const LEN = clamp(ctx.opt('mhlen', 1), 0.1, 3), rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 900);
     const own = [], keep = o => { own.push(o); return o; };
+    const ISKIN = keep(SKIN.clone()); // the instanced things' own copy: one material on both kinds has three.js work its shader out again at every switch
     if (!test) for (const [k, f] of [['mh-boom', 'kenney-scifi/explosionCrunch_000.ogg'], ['mh-thud', 'kenney-impact/impactPunch_medium_002.ogg'], ['mh-metal', 'kenney-impact/impactMetal_heavy_002.ogg'],
       ['mh-glass', 'kenney-impact/impactGlass_heavy_001.ogg'], ['mh-sting', 'kenney-jingles/jingles_STEEL04.ogg'], ['mh-win', 'kenney-jingles/jingles_SAX07.ogg'], ['mh-door', 'kenney-scifi/doorOpen_000.ogg'],
       ['mh-zap', 'kenney-scifi/forceField_000.ogg'], ['mh-laser', 'kenney-scifi/computerNoise_001.ogg'], ['mh-beep', 'kenney-interface/click_002.ogg'], ['mh-cash', 'kenney-interface/confirmation_002.ogg'],
@@ -382,7 +383,7 @@ export default {
     const xtra = html => { el.xtra.innerHTML = html; el.xtra.className = 'xtra' + (html ? ' on' : ''); };
 
     // ================= casino security and the like: instanced, one draw call per kind =================
-    const botsM = new THREE.InstancedMesh(keep(botGeo()), SKIN, 6), dronesM = new THREE.InstancedMesh(keep(droneGeo()), SKIN, 16), roversM = new THREE.InstancedMesh(keep(roverGeo()), SKIN, 8), guestsM = new THREE.InstancedMesh(keep(guestGeo()), SKIN, 8);
+    const botsM = new THREE.InstancedMesh(keep(botGeo()), ISKIN, 6), dronesM = new THREE.InstancedMesh(keep(droneGeo()), ISKIN, 16), roversM = new THREE.InstancedMesh(keep(roverGeo()), ISKIN, 8), guestsM = new THREE.InstancedMesh(keep(guestGeo()), ISKIN, 8);
     for (const m of [botsM, dronesM, roversM, guestsM]) { m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }
     // things: [{x, y, z, face, tilt, roll, sc}] drawn into a mesh
     function drawPeople(mesh, list) { let k = 0; for (const p of list) { if (p.hide || k >= mesh.instanceMatrix.count) continue; _o.position.set(p.x, p.y || 0, p.z); _o.rotation.set(p.tilt || 0, p.face || 0, p.roll || 0, 'YXZ'); _o.scale.setScalar(p.sc || 1); _o.updateMatrix(); mesh.setMatrixAt(k++, _o.matrix); } mesh.count = k; mesh.instanceMatrix.needsUpdate = true; }
@@ -398,7 +399,7 @@ export default {
     // the rocket (which is also the lander), the buggy, and the pods (instanced, tinted per crook) with their glass tops
     const RK = makeRocket(keep); RK.root.visible = false; scene.add(RK.root);
     const BG = makeBuggy(); BG.root.visible = false; scene.add(BG.root);
-    const podM = new THREE.InstancedMesh(keep(podGeo()), SKIN, 7), podGlass = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.98, 16, 8, 0, PI * 2, 0, PI / 2)), keep(new THREE.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.3, depthWrite: false })), 7);
+    const podM = new THREE.InstancedMesh(keep(podGeo()), ISKIN, 7), podGlass = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.98, 16, 8, 0, PI * 2, 0, PI / 2)), keep(new THREE.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.3, depthWrite: false })), 7);
     const chuteM = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(2.2, 16, 6, 0, PI * 2, 0, PI / 2.6).scale(1, 0.7, 1)), keep(new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide })), 7);
     const glowM = new THREE.InstancedMesh(keep(cone(1, 1, 14, true).translate(0, -0.5, 0)), keep(new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })), 8);
     for (const m of [podM, podGlass, chuteM, glowM]) { m.frustumCulled = false; m.count = 0; scene.add(m); } podM.castShadow = true; podGlass.renderOrder = 2;
@@ -452,7 +453,7 @@ export default {
         x.strokeStyle = '#ff6a2b'; x.lineWidth = 5; x.setLineDash([12, 10]); x.beginPath(); x.moveTo(60, 310); x.lineTo(200, 250); x.lineTo(380, 230); x.lineTo(465, 230); x.lineTo(560, 340); x.stroke(); x.setLineDash([]); x.fillStyle = '#ff6a2b'; x.font = '900 40px Oxanium'; x.fillText('$$$', 400, 200);
       })), roughness: 0.9 })), [0, 1.02, 0]));
       g.add(sign(5, 2.6, 500, 260, (x, w, h) => { x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, w, h); x.strokeStyle = '#2a2a2a'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6); x.fillStyle = '#d8282e'; x.font = '900 36px Oxanium, sans-serif'; x.fillText('THE PLAN', 20, 46); x.fillStyle = '#203c74'; x.font = '700 22px Oxanium'; ['1. GO TO MOON', '2. ROB CASINO', '3. LEAVE MOON', '4. DON\'T DIE', '5. POOL PARTY'].forEach((t, i) => x.fillText(t, 26, 86 + i * 33)); x.font = '60px serif'; x.fillText('🌕', 360, 150); }, [-1.2, 2.6, -6.05], [0, 0, 0], false));
-      const cs = shapes(); cs.add(box(0.34, 0.12, 0.16), 0x57d26b).add(box(0.08, 0.125, 0.165), 0xe8e2cc); cashPile = new THREE.InstancedMesh(cs.geo(), SKIN, 90); own.push(cashPile.geometry); cashPile.count = 0; cashPile.castShadow = true; g.add(cashPile);
+      const cs = shapes(); cs.add(box(0.34, 0.12, 0.16), 0x57d26b).add(box(0.08, 0.125, 0.165), 0xe8e2cc); cashPile = new THREE.InstancedMesh(cs.geo(), ISKIN, 90); own.push(cashPile.geometry); cashPile.count = 0; cashPile.castShadow = true; g.add(cashPile);
       return g;
     };
     // ----- the sky over Florida on the way up: puffy clouds (instanced), a plane, birds, satellites -----
@@ -462,13 +463,13 @@ export default {
       cloudM = new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 2)), keep(new THREE.MeshLambertMaterial({ color: 0xdfe6f4, emissive: 0x4a5068, emissiveIntensity: 0.5, transparent: true, opacity: 0.88 })), 40); cloudM.frustumCulled = false; cloudM.count = 0; g.add(cloudM);
       const j = shapes(); // a satellite: a box with two panels and a dish
       j.add(box(0.9, 0.9, 0.9), 0xd8c070, [0, 0, 0]).add(box(2.6, 0.05, 0.9), 0x203c74, [-1.8, 0, 0]).add(box(2.6, 0.05, 0.9), 0x203c74, [1.8, 0, 0]).add(cyl(0.45, 0.1, 0.2, 12), 0xe8e4da, [0, 0.6, 0]);
-      junkM = new THREE.InstancedMesh(j.geo(), SKIN, 10); own.push(junkM.geometry); junkM.frustumCulled = false; junkM.count = 0; g.add(junkM);
+      junkM = new THREE.InstancedMesh(j.geo(), ISKIN, 10); own.push(junkM.geometry); junkM.frustumCulled = false; junkM.count = 0; g.add(junkM);
       const bl = shapes(); // a hot-air balloon: striped envelope (tinted per balloon), ropes and a wicker basket
       bl.add(new THREE.SphereGeometry(1.5, 14, 10), (x, y, z) => (Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 4)) % 2 ? 0xffffff : 0xc8c8c8), [0, 2.2, 0], [0, 0, 0], [1, 1.15, 1])
         .add(cone(0.95, 1.0, 14), (x, y, z) => (Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 4)) % 2 ? 0xffffff : 0xc8c8c8), [0, 0.62, 0], [Math.PI, 0, 0])
         .add(box(0.04, 0.7, 0.04), 0x6a5a48, [-0.3, -0.12, -0.3]).add(box(0.04, 0.7, 0.04), 0x6a5a48, [0.3, -0.12, 0.3]).add(box(0.04, 0.7, 0.04), 0x6a5a48, [0.3, -0.12, -0.3]).add(box(0.04, 0.7, 0.04), 0x6a5a48, [-0.3, -0.12, 0.3])
         .add(box(0.7, 0.5, 0.7), 0x6a4a2a, [0, -0.7, 0]);
-      balM = new THREE.InstancedMesh(bl.geo(), SKIN, 10); own.push(balM.geometry); balM.frustumCulled = false; balM.count = 0; g.add(balM);
+      balM = new THREE.InstancedMesh(bl.geo(), ISKIN, 10); own.push(balM.geometry); balM.frustumCulled = false; balM.count = 0; g.add(balM);
       return g;
     };
     // ----- the moon outside the casino: grey dust to the horizon, craters, boulders, the dome with its neon, the valet pad -----
@@ -563,7 +564,7 @@ export default {
       beamCone = new THREE.Mesh(keep(cone(1, 1, 24, true).translate(0, -0.5, 0)), keep(new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }))); g.add(beamCone);
       lightSpot = new THREE.Mesh(keep(new THREE.CircleGeometry(1, 28).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.35, depthWrite: false, fog: false }))); g.add(lightSpot);
       const t = shapes(); t.add(cyl(0.22, 0.22, 0.7, 10), 0xeaf6ff, [0, 0.35, 0]).add(cyl(0.12, 0.12, 0.14, 8), 0x3aa8ff, [0, 0.77, 0]).add(box(0.3, 0.08, 0.02), 0x3aa8ff, [0, 0.4, 0.22]);
-      tankM = new THREE.InstancedMesh(t.geo(), SKIN, WALK.tanks.length); own.push(tankM.geometry); tankM.frustumCulled = false; g.add(tankM);
+      tankM = new THREE.InstancedMesh(t.geo(), ISKIN, WALK.tanks.length); own.push(tankM.geometry); tankM.frustumCulled = false; g.add(tankM);
       return g;
     };
     // ----- the zero-g vault: a cutaway room. Gold shelves on the back wall, the round door open on the left, the bag net beside it -----
@@ -608,7 +609,7 @@ export default {
     BUILD.plain = () => {
       const g = new THREE.Group();
       rockM = new THREE.InstancedMesh(keep(new THREE.DodecahedronGeometry(1, 0)), keep(new THREE.MeshStandardMaterial({ color: 0x86847e, roughness: 1, flatShading: true })), 30);
-      const rp = shapes(); rp.add(box(2.8, 0.2, 4), 0xf2c230, [0, 0.55, 0], [-0.28, 0, 0]).add(box(2.8, 1.1, 0.2), 0x3a3d44, [0, 0.55, -1.85]); rampM = new THREE.InstancedMesh(rp.geo(), SKIN, 6); own.push(rampM.geometry);
+      const rp = shapes(); rp.add(box(2.8, 0.2, 4), 0xf2c230, [0, 0.55, 0], [-0.28, 0, 0]).add(box(2.8, 1.1, 0.2), 0x3a3d44, [0, 0.55, -1.85]); rampM = new THREE.InstancedMesh(rp.geo(), ISKIN, 6); own.push(rampM.geometry);
       for (const m of [rockM, rampM]) { m.frustumCulled = false; m.count = 0; m.castShadow = true; g.add(m); }
       const b = shapes(); b.add(box(30, 9, 4), 0xd8d4ca, [0, 4.5, 0]).add(box(30, 0.6, 4.4), 0x6a6f78, [0, 9.2, 0]);
       for (const x of [-11, 0, 11]) b.add(box(3.6, 4.2, 4.4), 0x1a1c20, [x, 2.1, 0.2]).add(box(4.0, 0.3, 4.5), 0xf2c230, [x, 4.35, 0.2]);
@@ -624,7 +625,7 @@ export default {
       for (let i = 0; i < pos.count; i++) { const k = 0.75 + 0.5 * Math.abs(Math.sin(pos.getX(i) * 3.1 + pos.getY(i) * 2.3) * Math.cos(pos.getZ(i) * 2.7)); pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k, pos.getZ(i) * k); } void r;
       ag.computeVertexNormals(); keep(ag);
       astM = new THREE.InstancedMesh(ag, keep(new THREE.MeshStandardMaterial({ color: 0x8a8580, roughness: 1, flatShading: true })), 46);
-      const cb = shapes(); cb.add(box(0.9, 0.36, 0.5), 0x57d26b).add(box(0.2, 0.37, 0.51), 0xe8e2cc); brickM = new THREE.InstancedMesh(cb.geo(), SKIN, 30); own.push(brickM.geometry);
+      const cb = shapes(); cb.add(box(0.9, 0.36, 0.5), 0x57d26b).add(box(0.2, 0.37, 0.51), 0xe8e2cc); brickM = new THREE.InstancedMesh(cb.geo(), ISKIN, 30); own.push(brickM.geometry);
       mineM = new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(0.7, 0)), keep(new THREE.MeshStandardMaterial({ color: 0x2a2d33, emissive: 0xff2020, emissiveIntensity: 0.8, roughness: 0.4 })), 8);
       for (const m of [astM, brickM, mineM]) { m.frustumCulled = false; m.count = 0; g.add(m); }
       return g;
@@ -672,7 +673,7 @@ export default {
         mood(0x0a1024, 0xffe2b0, 0x1a2a1a, 0.7); lightAt(0, 0, 0, 10, 0xffd9a0, 2.2, [1.5, 10, 3]); MOON.visible = true; MOON.position.set(-30, 46, -120); MOON.scale.setScalar(9); stars(true, 0.7);
         RK.root.position.set(PADXZ.x, 0.3, PADXZ.z);
         C.forEach((c, k) => { const a = PI / 2 + (k + 0.5) / n * PI * 2; c.x = Math.cos(a) * 2.7; c.z = Math.sin(a) * 2.0 + 0.2; c.face = Math.atan2(-c.x, -c.z); hold(c, false); c.called = false; c.pick = -1; c.k.opts = namesFor(rnd); });
-        S.callT = test ? 0.45 : 2.3; S.ph = 'roles'; S.pt = 0; S.k = 0; S.order = []; S.len = 999;
+        S.callT = test ? 0.45 : Math.min(2.3, 12 / n); S.ph = 'roles'; S.pt = 0; S.k = 0; S.order = []; S.len = 999;
         aim(V(0, 6.6, 8.6), V(0, 0.8, 0), 2); CAM.wfov = 44;
         say('THE PLAN', 'Okay. Everybody shut up. We are robbing the moon.', 2.6);
       },
@@ -701,7 +702,8 @@ export default {
             big('NAME THE CREW', 'pick on your phone', 1.6, 'gold');
           }
         } else if (S.ph === 'name') {
-          if ((S.order.length >= n && S.pt > 1.2) || S.pt > (test ? 4 : 14)) {
+          if (S.order.length > n / 2) S.half ??= S.pt; // most have picked: the rest have four seconds more
+          if ((C.every(c => c.pick >= 0 || (!c.seat.bot && !c.seat.on)) && S.pt > 1.2) || S.pt > (test ? 4 : Math.min(12, (S.half ?? 12) + 4))) {
             const q = topPick(S.order.map(c => c.pick)); crewName = NAMES[q >= 0 ? q : (rnd() * NAMES.length) | 0];
             S.ph = 'reveal'; S.pt = 0; xtra(''); big(crewName, 'TONIGHT WE ROB THE MOON', 3, 'gold'); snd('mh-win', 'ding', 0.5); padAll(); say('THE PLAN', 'Helmets on. Everybody find a lawn chair.', 2.4);
             aim(V(PADXZ.x - 6, 5, PADXZ.z + 16), V(PADXZ.x * 0.5, 4, PADXZ.z * 0.5), 1.2);
@@ -899,12 +901,12 @@ export default {
     sc.casino = {
       sets: ['casino'],
       enter() {
-        mood(0x07061a, 0xffd8f4, 0x3a1a3a, 1.05); lightAt(0, 0, 0, 16, 0xfff0f8, 1.5, [-5, 14, 9]); stars(true, 0.8); EARTH.visible = true; EARTH.position.set(9, 19, -34); EARTH.scale.setScalar(5); EARTH.rotation.y = 0.6;
+        mood(0x120e30, 0xffd8f4, 0x5a3450, 1.6); lightAt(0, 0, 0, 16, 0xfff0f8, 2.0, [-5, 14, 9]); stars(true, 0.8); EARTH.visible = true; EARTH.position.set(9, 19, -34); EARTH.scale.setScalar(5); EARTH.rotation.y = 0.6;
         const dl = who('dealer'); SLOTS.forEach(s => s.guest = false); const gs = [2, 7, 11, 13]; for (const i of gs) if (SLOTS[i]) SLOTS[i].guest = true;
         C.forEach((c, k) => { if (c === dl && n > 1) { c.x = BLACKJACK.x; c.z = BLACKJACK.z - 1.35; c.face = 0; } else { c.x = -12.3 + 0 * k; c.x = -11.4 + (k % 2) * 0.8; c.z = -0.6 + (k >> 1) * 0.75; c.face = PI / 2; } c.st = 'out'; c.k.cool = 0; c.k.back = 0; c.k.clean = true; c.k.spinT = 1; });
         S.bots = BOT_PATHS.slice(0, n > 4 ? 3 : 2).map((p, i) => ({ path: p, wi: 1, x: p[0][0], z: p[0][1], face: 0, ph: i * 2, st: 'patrol', t: 0, to: null }));
         S.cd = { bet: 0, call: 0 }; S.lights = 0;
-        aim(V(0, 14.5, 13.5), V(0.5, 0, -1.4), 3); CAM.wfov = 50;
+        aim(V(0, 14.2, 12.2), V(0.3, 0, -1.2), 3); CAM.wfov = 48;
         say('BOUNCER-BOT', 'WELCOME TO LUNA ROYALE. PLEASE GAMBLE RESPONSIBLY. OR AT ALL.', 2.6);
       },
       pad(c) {
@@ -915,8 +917,8 @@ export default {
       },
       bot(c) {
         if (c.st !== 'out') return ZERO;
-        const goal = c.z > -4.5 && Math.abs(c.x - AIRLOCK.x) > 1 ? { x: c.x < 0 ? -0.2 : 11.6, z: c.x < 0 ? 0.3 : -4.8 } : { x: AIRLOCK.x, z: -7.5 };
-        if (c.x > 0 && c.x < 9 && c.z > -4.5) { goal.x = 11.6; goal.z = 0.2; }
+        const goal = c.z > -4.5 && Math.abs(c.x - AIRLOCK.x) > 1 ? { x: c.x < 0.3 ? 0.7 : 11.6, z: c.x < 0.3 ? 0.3 : -4.8 } : { x: AIRLOCK.x, z: -7.5 };
+        if (c.x >= 0.3 && c.x < 9 && c.z > -4.5) { goal.x = 11.6; goal.z = 0.2; } // (the first stop is past the line it is judged by, or they stand on it for good)
         if (c.x > 11 || (c.x > 9 && c.z < -1)) { goal.x = AIRLOCK.x + 0.2; goal.z = -7.6; }
         const m = toward(c, goal.x, goal.z, 0.1), danger = S.bots.some(b => Math.hypot(b.x - c.x, b.z - c.z) < BOT_R + 1.2 && b.st !== 'watch'), out = C.filter(o => o.st === 'out' && o !== c).length;
         if (does(c, 'roller') && S.cd.bet <= st && out >= 1 && danger) return { ...m, p1: true, d1: true };
@@ -1134,7 +1136,7 @@ export default {
     sc.diamond = {
       sets: ['dvault'],
       enter() {
-        mood(0x05070e, 0xc8d8ff, 0x101420, 0.8); lightAt(0, 1, -1, 10, 0xd8e8ff, 1.7, [-4, 12, 8]);
+        mood(0x0e1630, 0xc8d8ff, 0x2a3048, 1.5); lightAt(0, 1, -1, 10, 0xd8e8ff, 2.2, [-4, 12, 8]);
         const eng = who('engineer'), hk = who('hacker'); S.bal = C.filter(c => c !== eng && c !== hk);
         S.temp = 20; S.cut = 0; S.ring = 0; S.ang = [rnd() * 6, rnd() * 6, rnd() * 6]; S.spd = [1.1, -1.5, 2.0]; S.u = 0; S.out = 0; S.bank = 0; S.ready = false; S.taken = false; S.tk = 0;
         C.forEach(c => { if (c === eng) { c.x = -1.7; c.z = 0.9; c.face = Math.atan2(0 - c.x, -1 - c.z); } else if (c === hk) { c.x = 4.7; c.z = -1.5; c.face = Math.atan2(5.6 - c.x, -2.6 - c.z); } else { const p = PLATES[S.bal.indexOf(c)]; c.x = p.x; c.z = p.z; c.face = Math.atan2(-c.x, -1 - c.z); } c.k.sig = ''; });
@@ -1196,7 +1198,7 @@ export default {
     sc.flip = {
       sets: ['casino'],
       enter() {
-        mood(0x12060e, 0xffd0e0, 0x3a1a2a, 1.0); lightAt(0, 4, 0, 16, 0xffe0e8, 1.3, [-5, -10, 9]); stars(true, 0.8); EARTH.visible = true; EARTH.position.set(-9, 22, -30); EARTH.scale.setScalar(5); if (ceilingG) ceilingG.visible = true;
+        mood(0x1c0c1c, 0xffd0e0, 0x5a3048, 1.5); lightAt(0, 4, 0, 16, 0xffe0e8, 1.7, [-5, -10, 9]); stars(true, 0.8); EARTH.visible = true; EARTH.position.set(-9, 22, -30); EARTH.scale.setScalar(5); if (ceilingG) ceilingG.visible = true;
         C.forEach((c, k) => { c.x = -5.4 + (k + 0.5) * (10.8 / n); c.z = 3.6; c.y = CEIL; c.face = 0; c.stun = 0; });
         S.drones = []; S.popT = test ? 0.5 : 2.2; S.cd = { allin: 0, desk: 0 }; S.cover = 0; CAM.roll = PI;
         chips(0, 1, 0, 30, { g: -7, sp: 10, up: -2 }); cash(0, 1, 2, 16, { g: -5, sp: 8 });

@@ -115,6 +115,7 @@ export default {
     const LEN = clamp(ctx.opt('hjlen', 1), 0.1, 3), rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1400);
     const own = [], keep = o => { own.push(o); return o; }; let dead = false;
+    const ISKIN = keep(SKIN.clone()); // the instanced things' own copy: one material on both kinds has three.js work its shader out again at every switch
     if (!test) for (const [k, f] of [['hj-boom', 'kenney-scifi/explosionCrunch_000.ogg'], ['hj-boom2', 'kenney-scifi/lowFrequency_explosion_001.ogg'], ['hj-punch', 'kenney-impact/impactPunch_heavy_001.ogg'], ['hj-punch2', 'kenney-impact/impactPunch_medium_002.ogg'], ['hj-punch3', 'kenney-impact/impactPunch_heavy_003.ogg'], ['hj-punch4', 'kenney-impact/impactPunch_medium_000.ogg'],
       ['hj-metal', 'kenney-impact/impactMetal_heavy_002.ogg'], ['hj-glass', 'kenney-impact/impactGlass_heavy_001.ogg'], ['hj-wood', 'kenney-impact/impactWood_heavy_001.ogg'], ['hj-sting', 'kenney-jingles/jingles_STEEL04.ogg'], ['hj-win', 'kenney-jingles/jingles_SAX07.ogg'], ['hj-door', 'kenney-scifi/doorOpen_000.ogg']]) ctx.sound(k, f);
     const snd = (k, alt = 'thud', v = 0.7, rate = 0.9 + Math.random() * 0.2) => ctx.sfx(ctx.hasSound(k) ? k : alt, v, rate);
@@ -404,7 +405,7 @@ export default {
       lamp = new THREE.Mesh(keep(ball(0.22, 12, 8)), keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a }))); lamp.position.set(-6.2, 3.1, 0); g.add(lamp);
       inLight = new THREE.PointLight(0xff3020, 26, 14, 1.6); inLight.position.set(-1, 2.6, 0); g.add(inLight);
       const pg = shapes(); for (let k = 0; k < 3; k++) pg.add(box(0.12, 2.6, 0.3), 0x222222, [0, 0, 0], [k * PI / 1.5, 0, 0]);
-      props = new THREE.InstancedMesh(pg.geo(), SKIN, 4); own.push(props.geometry); props.userData.z = [-8.6, -4.6, 4.6, 8.6]; g.add(props);
+      props = new THREE.InstancedMesh(pg.geo(), ISKIN, 4); own.push(props.geometry); props.userData.z = [-8.6, -4.6, 4.6, 8.6]; g.add(props);
       return g;
     };
     // ----- the President's jet: white and navy with an ember cheatline. Its own group, so scenes can place and tilt it -----
@@ -522,7 +523,7 @@ export default {
     const ft = a => Math.max(0, Math.round(a * 80 / 50) * 50);
     let geese = null; const GS = [];
     function makeGeese() { if (geese) return; const s = shapes(); s.add(ball(0.32, 10, 8), 0xe8e4dc, [0, 0, 0], [0, 0, 0], [1, 0.7, 1.7]).add(cyl(0.07, 0.09, 0.6, 8), 0x1a1a1a, [0, 0.18, 0.55], [0.9, 0, 0]).add(ball(0.12, 8, 6), 0x1a1a1a, [0, 0.38, 0.8]).add(cone(0.05, 0.18, 6), 0xff9a1a, [0, 0.36, 0.95], [PI / 2, 0, 0]).add(box(2.0, 0.05, 0.45), 0x9a968c, [0, 0.05, 0]);
-          geese = new THREE.InstancedMesh(s.geo(), SKIN, 21); own.push(geese.geometry); geese.frustumCulled = false; geese.castShadow = true; scene.add(geese); }
+          geese = new THREE.InstancedMesh(s.geo(), ISKIN, 21); own.push(geese.geometry); geese.frustumCulled = false; geese.castShadow = true; scene.add(geese); }
     function jetLocal(x, z) { const dx = x - S.jx, dz = z - S.jz, c = Math.cos(S.jyaw), s = Math.sin(S.jyaw); return { lx: -(dz * c - dx * s), lz: dx * c + dz * s }; }
     function onJet(lx, lz) { if (Math.abs(lz) < 2.1 && lx > -18 && lx < 18.5) return 'roof'; const sw = lx - (2.5 - Math.abs(lz) / 16 * 6.5); if (Math.abs(lz) < 16.4 && sw > -6 && sw < 1.4) return 'wing'; if (lx < -14 && lx > -20.5 && Math.abs(lz) < 7) return 'wing'; return ''; }
     sc.fall = {
@@ -716,7 +717,7 @@ export default {
     let hDoor = null, hRed = null, hBeam = null, hLamp = null;
     const HX = -3.5, HZ = -4.6; // where the cargo door is (THE DOOR blows it out)
     BUILD.hold = () => {
-      const g = new THREE.Group(), s = shapes(), FL = 0x4b5159, WL = 0x737a85, RB = 0x434a53, YL = 0xffc21f, K = 0x15171b;
+      const g = new THREE.Group(), s = shapes(), FL = 0x6a7684, WL = 0x8f9bab, RB = 0x55606e, YL = 0xffc21f, K = 0x15171b;
       s.add(box(22.6, 0.3, 9.8), FL, [0, -0.15, -0.3]);
       for (let x = -10.5; x <= 10.6; x += 1.5) s.add(box(0.06, 0.02, 9.4), 0x3b4047, [x, 0.012, -0.3]);
       for (const z of [-4.25, 4.25]) for (let i = 0; i < 27; i++) s.add(box(0.4, 0.02, 0.2), i % 2 ? YL : K, [-10.4 + i * 0.8, 0.014, z]);
@@ -743,7 +744,7 @@ export default {
     const _g = new THREE.Object3D(); _g.rotation.order = 'YXZ';
     let goonM = null; const GN = [];
     function goonsOn(on) {
-      if (on && !goonM) { goonM = new THREE.InstancedMesh(goonGeo(), SKIN, 16); own.push(goonM.geometry); goonM.castShadow = true; goonM.frustumCulled = false; scene.add(goonM); }
+      if (on && !goonM) { goonM = new THREE.InstancedMesh(goonGeo(), ISKIN, 16); own.push(goonM.geometry); goonM.castShadow = true; goonM.frustumCulled = false; scene.add(goonM); }
       if (goonM) { goonM.visible = on; goonM.count = 0; } GN.length = 0;
     }
     const addGoon = o => { const g = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, face: -PI / 2, hp: 1, big: false, st: 'walk', t: 0, spd: 2.2, s: 1, tilt: 0, roll: 0, ...o }; GN.push(g); return g; };
@@ -1081,7 +1082,7 @@ export default {
       g.add(s.mesh(SKIN, false));
       const q = shapes(); q.add(box(0.6, 0.18, 0.6), 0x2f4f9a, [0.02, 0.5, 0]).add(box(0.16, 0.92, 0.6), 0x2f4f9a, [-0.3, 0.98, 0]).add(box(0.17, 0.26, 0.52), 0xf4f1ea, [-0.31, 1.3, 0]).add(box(0.5, 0.06, 0.06), 0x8a8f98, [0, 0.2, 0]).add(box(0.06, 0.4, 0.5), 0x8a8f98, [0, 0.2, 0]).add(box(0.46, 0.09, 0.08), 0x253f80, [0.02, 0.68, 0.29]).add(box(0.46, 0.09, 0.08), 0x253f80, [0.02, 0.68, -0.29]);
       const spots = []; for (let x = 2; x < CAB[1] - 2; x += 1.15) for (const z of SEATZ) spots.push([x, z]);
-      seatM = new THREE.InstancedMesh(q.geo(), SKIN, spots.length); own.push(seatM.geometry); seatM.receiveShadow = true; seatM.frustumCulled = false;
+      seatM = new THREE.InstancedMesh(q.geo(), ISKIN, spots.length); own.push(seatM.geometry); seatM.receiveShadow = true; seatM.frustumCulled = false;
       spots.forEach(([x, z], i) => { _o.position.set(x, 0, z); _o.rotation.set(0, 0, 0); _o.scale.setScalar(1); _o.updateMatrix(); seatM.setMatrixAt(i, _o.matrix); }); g.add(seatM);
       const k = shapes(); k.add(box(0.95, 0.95, 0.5), 0xc7ccd3, [0, 0.58, 0]).add(box(0.97, 0.05, 0.52), 0x8a8f98, [0, 1.07, 0]).add(box(0.02, 0.7, 0.4), 0x9aa0a8, [0.48, 0.58, 0]);
       for (const [x, z] of [[-0.38, -0.18], [0.38, -0.18], [-0.38, 0.18], [0.38, 0.18]]) k.add(cyl(0.06, 0.06, 0.06, 8), 0x222222, [x, 0.06, z], [PI / 2, 0, 0]);
@@ -1248,7 +1249,7 @@ export default {
         S.B = { x: 3.2, z: -1.2, vx: 0, vz: 0, face: -PI / 2, hp, max: hp, st: 'intro', t: 0, n: 0, spin: 0, dz: 0, summon: [0.66, 0.33] }; S.qte = null; S.won = false; S.heckle = 9; S.hk = (rnd() * HECKLE.length) | 0;
         if (!chargeLane) { const t = stripeT().clone(); t.needsUpdate = true; chargeLane = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0.5, 0, 0)), keep(new THREE.MeshBasicMaterial({ map: keep(t), transparent: true, opacity: 0.7, depthWrite: false }))); chargeLane.renderOrder = 1; scene.add(chargeLane); } chargeLane.visible = false;
         C.forEach((c, k) => { c.x = -7.4 + (k % 4) * 0.9; c.z = 0.2 + (k > 3 ? 1.4 : 0); c.vx = c.vz = 0; c.face = PI / 2; c.st = 'fight'; });
-        aim(V(0, 13, 10.5), V(0, 0, -0.5), 3); CAM.wfov = 50; lightAt(0, 0, 0, 12, 50); scene.fog = noFog(); hemi.intensity = 1.0;
+        aim(V(0, 11.6, 10.2), V(0, 0, -0.5), 3); CAM.wfov = 48; lightAt(0, 0, 0, 12, 50); scene.fog = noFog(); hemi.intensity = 1.0;
         say('THE GENERAL', 'You are too late. Also, you are trespassing.', 2.8);
         S.bossD = c => { const B = S.B; return B.st === 'out' || B.st === 'beat' ? 1e9 : Math.hypot(B.x - c.x, B.z - c.z) - 0.75; };
         S.bossPos = () => (S.B.st === 'out' || S.B.st === 'beat' || S.B.st === 'fly' ? null : S.B);
@@ -1287,7 +1288,7 @@ export default {
           for (const c of C) if (live(c)) { const d = Math.hypot(c.x - B.x, c.z - B.z); if (d < 1.05 && B.st !== 'fly' && B.st !== 'out') { const k = (1.05 - d) / (d || 1); c.x += (c.x - B.x) * k; c.z += (c.z - B.z) * k; } }
           meter('THE GENERAL', B.hp / B.max, { val: `${Math.max(0, Math.ceil(B.hp))} HP`, cls: 'boss' });
           let mx = B.x, mz = B.z, k = 1; for (const c of C) if (live(c)) { mx += c.x; mz += c.z; k++; } mx /= k; mz /= k;
-          const ch = B.st === 'charge' || B.st === 'chargewind'; aim(V(mx * 0.35, ch ? 12.2 : 13, 10.5 + mz * 0.3), V(mx * 0.4, 0, -0.5 + mz * 0.3), 1.6); CAM.wfov = ch ? 47 : 50;
+          const ch = B.st === 'charge' || B.st === 'chargewind'; aim(V(mx * 0.45, ch ? 10.6 : 11.6, 10.2 + mz * 0.3), V(mx * 0.5, 0, -0.5 + mz * 0.3), 1.8); CAM.wfov = ch ? 44 : 48;
           if (st > S.heckle && T > subT + 1.2) { S.heckle = st + 7 + rnd() * 4; say('THE PRESIDENT', HECKLE[S.hk++ % HECKLE.length], 2.2); }
         }
         for (const c of C) if (live(c)) { if (S.won) { c.ch.root.position.set(c.x, 0, c.z); c.ch.root.rotation.set(0, c.face, 0); c.ch.st.move = 'cheer'; } else fightPose(c); }
@@ -1378,7 +1379,7 @@ export default {
       g.add(s.mesh(SKIN, true));
       const cq = shapes(); cq.add(box(0.07, 2.3, 0.07), 0x6d8a2f, [0, 1.15, 0]).add(box(0.5, 0.03, 0.12), 0x7fa23a, [0.22, 1.2, 0], [0, 0, 0.5]).add(box(0.5, 0.03, 0.12), 0x7fa23a, [-0.22, 1.6, 0], [0, 0, -0.5]).add(box(0.45, 0.03, 0.12), 0x8aab40, [0, 0.9, 0.2], [0.5, PI / 2, 0]).add(box(0.1, 0.35, 0.1), 0xe8c84a, [0.08, 1.5, 0.05]).add(box(0.14, 0.4, 0.06), 0xd8c070, [0, 2.4, 0]);
       const spots = []; for (let i = 0; i < 2000 && spots.length < 700; i++) { const x = (r() - 0.5) * 100, z = -32 + r() * 46; if (z > -4 && Math.abs(x) < 17) continue; if (z > -15 && z < -3.5 && x < 13) continue; spots.push([x, z]); }
-      cornM = new THREE.InstancedMesh(cq.geo(), SKIN, spots.length); own.push(cornM.geometry); cornM.receiveShadow = true; cornM.frustumCulled = false;
+      cornM = new THREE.InstancedMesh(cq.geo(), ISKIN, spots.length); own.push(cornM.geometry); cornM.receiveShadow = true; cornM.frustumCulled = false;
       spots.forEach(([x, z], i) => { _o.position.set(x, 0, z); _o.rotation.set((r() - 0.5) * 0.12, r() * 6.28, (r() - 0.5) * 0.12); _o.scale.setScalar(0.8 + r() * 0.45); _o.updateMatrix(); cornM.setMatrixAt(i, _o.matrix); }); g.add(cornM);
       return g;
     };
