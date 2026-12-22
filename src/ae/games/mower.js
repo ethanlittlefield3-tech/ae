@@ -6,12 +6,13 @@
 // The neighbour's dog gets out after a while and chases whoever owns the most lawn.
 // A mirror in the corner shows THE FAR SIDE of the planet. No physics engine: everything is a point on a sphere.
 import * as THREE from 'three';
+import { softPuffs } from '../puffs.js';
 import { P, bake } from '../chars.js';
 import { rng } from '../rng.js';
 
 const PI = Math.PI;
 const R = 7, CELLS = 6500, HS = 0.7;                        // the planet, the grass tufts on it, the bucket size of the tuft lookup
-const CRUISE = 2.5, FAST = 3.5, SLOW = 0.9, TURN = 2.5, ACC = 3;
+const CRUISE = 2.5, FAST = 3.5, SLOW = 0.9, TURN = 2.6, ACC = 7;
 const TURBO_V = 6.3, TURBO_T = 1.1, TURBO_CD = 4.5, DECK = 0.42, BIG = 1.75, BIG_T = 8, MOW_R = 0.55;
 const PULLS = 4, AUTO_PULL = 6, SAFE_T = 1.6, DOG_V = 2.75, DOG_NAP = 5, CAN_EVERY = 13, GNOME_BACK = 8;
 const TALL = [0x4caf3a, 0x58bd42, 0x43a034, 0x52b03c], LAWN = new THREE.Color(0x9ad97a);
@@ -66,13 +67,21 @@ export default {
       far.add(P(new THREE.SphereGeometry(5, 20, 14), 0xe08a5a, [80, 40, -95]), P(new THREE.TorusGeometry(8.5, 0.7, 4, 40), 0xf2d38a, [80, 40, -95], { r: [1.2, 0.3, 0], s: [1, 1, 0.2] }));
       far.add(P(new THREE.SphereGeometry(3, 16, 12), 0x9a8ae0, [85, -30, -80]), P(new THREE.SphereGeometry(1.2, 12, 8), 0xd8d8e8, [70, 40, 90]));
       bake(far, [], { shadows: false }); scene.add(far);
+      // clouds all the way round, farther out than the camera ever is
+      const sky = softPuffs(72, keep, { shade: 0xb4c6e6, fog: false, detail: 8 }); let q = 0;
+      for (let k = 0; k < 12; k++) {
+        const d = fib((k * 6500 / 12 + 270) | 0), t = anyTan(d), u = new THREE.Vector3().crossVectors(d, t), r = 46 + (k % 3) * 4;
+        for (let j = 0; j < 6; j++) { const a = j * 1.26 + k, m = j ? 4.2 : 0, x = Math.cos(a) * m * 1.25, y = Math.sin(a) * m * 0.7; sky.set(q++, d.x * r + t.x * x + u.x * y, d.y * r + t.y * x + u.y * y, d.z * r + t.z * x + u.z * y, j ? 3.4 + (j % 3) * 0.7 : 5, 0xffffff, 1); }
+      }
+      sky.flush(); scene.add(sky.mesh); own.push(sky.mesh);
     }
 
     // ----- the planet: dirt under, then one InstancedMesh of grass tufts (tall, or cut short in the mower's colour) -----
     const ground = new THREE.Mesh(keep(new THREE.SphereGeometry(R - 0.01, 64, 40)), keep(new THREE.MeshLambertMaterial({ color: 0x3e6e2a }))); scene.add(ground);
     const tuftGeo = keep((() => {
       const pos = [], col = [], tri = (a, b, c, ca, cb, cc) => { pos.push(...a, ...b, ...c); col.push(ca, ca, ca, cb, cb, cb, cc, cc, cc); };
-      const hr = 0.2, y0 = 0.012; for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2, b = (k + 1) / 6 * PI * 2; tri([0, y0, 0], [Math.cos(b) * hr, y0, Math.sin(b) * hr], [Math.cos(a) * hr, y0, Math.sin(a) * hr], 0.78, 0.72, 0.72); }
+      const hr = 0.2, y0 = 0.012; // (6500 of these, drawn twice, are most of what this game costs: the mat under the blades is four triangles, the blades four)
+      const at = k => [Math.cos(k / 6 * PI * 2) * hr, y0, Math.sin(k / 6 * PI * 2) * hr]; tri(at(0), at(4), at(2), 0.74, 0.74, 0.74); for (let k = 0; k < 6; k += 2) tri(at(k), at(k + 2), at(k + 1), 0.74, 0.74, 0.74);
       for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.3, x = Math.cos(a) * 0.08, z = Math.sin(a) * 0.08, w = 0.06, h = 0.3 + (k % 2) * 0.1, tx = Math.cos(a + 1.57) * w, tz = Math.sin(a + 1.57) * w; tri([x - tx, 0, z - tz], [x + tx, 0, z + tz], [x * 1.4, h, z * 1.4], 0.55, 0.55, 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
       // the blades should light like the ground, not like thin cards: point every normal straight up
@@ -229,7 +238,8 @@ export default {
     function give(i, f) {
       const o = ownr[i]; if (o === -2 || o === f.i) return 0;
       if (o >= 0) { const v = F[o]; v.cells--; v.lost++; f.stolen++; f.pinch[o] = (f.pinch[o] || 0) + 1; }
-      ownr[i] = f.i; f.cells++; if (f.cells > f.best) f.best = f.cells; setTuft(i); dirty = true; return o >= 0 ? 2 : 1;
+      ownr[i] = f.i; f.cells++; if (f.cells > f.best) f.best = f.cells; setTuft(i); dirty = true; grass.instanceMatrix.addUpdateRange(i * 16, 16); grass.instanceColor.addUpdateRange(i * 3, 3); // (only the tufts that changed go to the graphics card, not all 6500)
+      return o >= 0 ? 2 : 1;
     }
     function mow(f) {
       let fresh = 0, stole = 0;
@@ -322,7 +332,7 @@ export default {
         const [x, y, s] = mirrorRect();
         r.autoClear = false; r.info.autoReset = false; r.setScissorTest(true); r.setViewport(x, H - y - s, s, s); r.setScissor(x, H - y - s, s, s); r.setClearColor(0x6aa8e0, 1); r.clear();
         const vis = F.map(f => f.tag.visible); for (const f of F) f.tag.visible = false;
-        r.render(scene, back);
+        grass.geometry.setDrawRange(0, 18); r.render(scene, back); grass.geometry.setDrawRange(0, Infinity); // (two blades a tuft are plenty in a picture this small)
         F.forEach((f, k) => { f.tag.visible = vis[k]; });
         r.setScissorTest(false); r.setViewport(0, 0, W, H); r.autoClear = ac; r.info.autoReset = ar; r.setClearColor(cc, ca);
       } catch (e) { console.warn('[mower] mirror', e); }
@@ -374,7 +384,7 @@ export default {
           if (b && f.turboCD <= 0) { f.turbo = TURBO_T; f.turboCD = TURBO_CD; ctx.tone({ type: 'sawtooth', f0: 120, f1: 320, dur: 0.4, vol: 0.05 }); }
           const want = f.turbo > 0 ? TURBO_V : sy >= 0 ? CRUISE + (FAST - CRUISE) * sy : CRUISE + (CRUISE - SLOW) * sy;
           f.v += (want - f.v) * Math.min(1, dt * (f.turbo > 0 ? 8 : ACC));
-          f.steer += (clamp(sx, -1, 1) - f.steer) * Math.min(1, dt * 10);
+          f.steer += (clamp(sx, -1, 1) - f.steer) * Math.min(1, dt * 18);
           f.h.applyAxisAngle(f.p, -f.steer * TURN * dt * (f.turbo > 0 ? 0.6 : 1));
           slide(f.p, f.h, f.v, dt);
           mow(f);
@@ -417,7 +427,7 @@ export default {
       let lead = null; for (const f of F) if (f.cells > 0 && (!lead || f.cells > lead.cells)) lead = f;
       for (const f of F) {
         onSphere(f.mower, f.p, f.h, 0.01);
-        const sc = f.big > 0 ? 1.9 : 1.4; f.mower.scale.setScalar(sc);
+        const sc = f.big > 0 ? 2.1 : 1.6; f.mower.scale.setScalar(sc);
         f.body.rotation.z = f.stall ? Math.sin(T * 30) * 0.02 : f.v > 0.5 ? Math.sin(T * 40 + f.i) * 0.012 : 0; f.body.position.y = f.v > 0.5 ? Math.abs(Math.sin(T * 23 + f.i)) * 0.015 : 0;
         f.ch.st.move = phase === 'over' ? f.ch.st.move : f.stall ? 'tug' : 'drive'; f.ch.st.steer = -f.steer; f.ch.update(T, dt);
         f.tag.visible = f.p.dot(camDir) > 0.1;

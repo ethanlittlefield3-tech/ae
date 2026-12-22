@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake } from '../chars.js';
 import { HOLES, R, CUP, makeHole, step, putt, canPutt, botPlan, goodMoment, heightAt, windmillShut, gatorOpen, speed } from './minigolf-course.js';
 
-const PI = Math.PI, MAXS = 8, YAW = -0.3, EL = 0.74;
+const PI = Math.PI, MAXS = 8, YAW = -0.2, EL = 0.8, BIG = 0.98; // BIG: how large a golfer stands
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
 const SAY = {
   water: (v, k) => k ? [`${k} PUT ${v} IN THE POND`, `${k} DROWNED ${v}'S BALL`, `SPLASH. THANKS, ${k}`] : [`${v} FOUND THE WATER`, `${v}: SPLASH`, `${v} IS FISHING NOW`],
@@ -44,13 +44,13 @@ export default {
 
     // ----- shared pieces: balls (one instanced mesh), arrows, golfers, splash rings -----
     const ballM = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 }));
-    const balls = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(R * 1.2, 16, 12)), ballM, n); balls.castShadow = true; balls.frustumCulled = false; scene.add(balls);
+    const balls = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(R * 1.35, 16, 12)), ballM, n); balls.castShadow = true; balls.frustumCulled = false; scene.add(balls);
     const arrowG = (() => { const s = new THREE.Shape(); s.moveTo(0.3, -0.07); s.lineTo(0.82, -0.07); s.lineTo(0.82, -0.18); s.lineTo(1, 0); s.lineTo(0.82, 0.18); s.lineTo(0.82, 0.07); s.lineTo(0.3, 0.07); s.closePath(); const g = new THREE.ShapeGeometry(s); g.rotateX(-PI / 2); return keep(g); })();
     const putterOf = () => bake(Gp(P(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 6), 0xc9ced6, [0, -0.45, 0]), P(new THREE.BoxGeometry(0.1, 0.09, 0.3), 0x2a2e36, [0, -0.9, 0.08]), P(new THREE.CylinderGeometry(0.05, 0.05, 0.18, 6), 0x1a1a1a, [0, -0.02, 0])), [], { shadows: false });
     const Cs = players.map((seat, i) => {
       const col = new THREE.Color(ctx.color(seat)); balls.setColorAt(i, col);
-      const ch = ctx.makeChar(seat.spec, { shadows: L0.sh && 'lite' }); ch.root.scale.setScalar(0.68); ch.hold(putterOf()); scene.add(ch.root);
-      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 2.6 }); tag.position.y = ch.height + 0.6; ch.root.add(tag);
+      const ch = ctx.makeChar(seat.spec, { shadows: L0.sh && 'lite' }); ch.root.scale.setScalar(BIG); ch.hold(putterOf()); scene.add(ch.root);
+      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.9 }); tag.position.y = ch.height + 0.42; ch.root.add(tag);
       const arrow = new THREE.Mesh(arrowG, keep(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }))); arrow.renderOrder = 2; arrow.visible = false; scene.add(arrow);
       return { seat, i, ch, tag, arrow, col, ang: 0, aimT: 0, charge: -1, pow: 0, swing: 0, gx: 0, gz: 0, total: 0, scores: [], aces: 0, knocks: 0, dunks: 0, worst: 0, done: false, bot: null, wait: 1, lastMsg: '' };
     });
@@ -83,7 +83,7 @@ export default {
       course = new THREE.Group(); scene.add(course); bumpers = []; blades = jaw = flag = belt = null;
       const w = H.w, d = H.d, stat = new THREE.Group(), W = [0xf4f1e8, 0xe23b3b, 0x7a4a2a][HOLES.indexOf(H)];
       // the table the model sits on: a slab of dirt, a lip of rough grass, the felt
-      stat.add(P(new THREE.BoxGeometry(w + 2.4, 1.4, d + 2.4), 0x7a5634, [0, -0.72, 0]), P(new THREE.BoxGeometry(w + 2.4, 0.06, d + 2.4), 0x6fa64a, [0, -0.02, 0]));
+      stat.add(P(new THREE.BoxGeometry(w + 2.4, 1.4, d + 2.4), 0x7a5634, [0, -0.72, 0]), P(new THREE.BoxGeometry(w + 2.4, 0.06, d + 2.4), 0x5c9a44, [0, -0.05, 0]));
       for (let k = 0; k < 26; k++) { const side = k % 4, u = ((k * 37) % 26) / 26 - 0.5, x = side < 2 ? u * (w + 1.6) : (side === 2 ? -1 : 1) * (w / 2 + 0.75), z = side < 2 ? (side ? -1 : 1) * (d / 2 + 0.75) : u * (d + 1.6); stat.add(P(new THREE.SphereGeometry(0.28 + (k % 3) * 0.06, 8, 6), k % 5 ? 0x4f9a3c : 0xe86aa6, [x, 0.12, z], { s: [1, 0.75, 1] })); }
       // walls: a rail on each segment, posts at the ends
       for (const [x1, z1, x2, z2] of S.walls) { const len = Math.hypot(x2 - x1, z2 - z1); if (len < 0.01) continue; stat.add(P(new THREE.BoxGeometry(len + 0.22, 0.3, 0.22), W, [(x1 + x2) / 2, 0.15, (z1 + z2) / 2], { r: [0, -Math.atan2(z2 - z1, x2 - x1), 0] })); }
@@ -130,18 +130,50 @@ export default {
       bake(stat, [], { shadows: true }); stat.children.forEach(m => { m.receiveShadow = true; }); course.add(stat);
       fit();
     }
-    // the camera: fixed angle, zoomed so the whole table fits under the HUD
-    const camDir = new THREE.Vector3(Math.sin(YAW) * Math.cos(EL), Math.sin(EL), Math.cos(YAW) * Math.cos(EL));
+    // the camera: fixed angle, the whole table to begin with; once the balls have left the tee it closes in on the ones still
+    // rolling and the cup they are after (never so far that the way there is out of the picture)
+    const camDir = new THREE.Vector3(Math.sin(YAW) * Math.cos(EL), Math.sin(EL), Math.cos(YAW) * Math.cos(EL)), _f = new THREE.Vector3();
+    const all = { x0: 0, x1: 0, y0: 0, y1: 0 }, want = { x0: 0, x1: 0, y0: 0, y1: 0 }, view = { x: 0, y: 0, h: 0 };
+    const grow = (o, x, y, z) => { _f.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); o.x0 = Math.min(o.x0, _f.x); o.x1 = Math.max(o.x1, _f.x); o.y0 = Math.min(o.y0, _f.y); o.y1 = Math.max(o.y1, _f.y); };
+    const empty = o => { o.x0 = o.y0 = 1e9; o.x1 = o.y1 = -1e9; };
     function fit() {
-      if (!S) return; const H = S.H, w = H.w / 2 + 1.4, d = H.d / 2 + 1.4, asp = innerWidth / innerHeight;
+      if (!S) return; const w = S.H.w / 2 + 0.9, d = S.H.d / 2 + 0.9;
       camera.position.copy(camDir).multiplyScalar(60); camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0); camera.updateMatrixWorld(true);
-      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const v = new THREE.Vector3();
-      for (const x of [-w, w]) for (const z of [-d, d]) for (const y of [-1.4, 2.8]) { v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
-      // leave room: the scorecard on the left, the sign on top, the commentary at the bottom
-      const padL = 0.2, padT = 0.14, padB = 0.09; let cw = (x1 - x0) / (1 - padL - 0.02), chh = (y1 - y0) / (1 - padT - padB);
-      if (cw / chh > asp) chh = cw / asp; else cw = chh * asp;
-      const cx = (x0 + x1) / 2 - cw * (padL - 0.02) / 2, cy = (y0 + y1) / 2 + chh * (padT - padB) / 2;
-      Object.assign(camera, { left: cx - cw / 2, right: cx + cw / 2, top: cy + chh / 2, bottom: cy - chh / 2 }); camera.updateProjectionMatrix();
+      empty(all); for (const x of [-w, w]) for (const z of [-d, d]) { grow(all, x, -0.9, z); grow(all, x, z < 0 ? 1.7 : 0.4, z); }
+      frameIt(1);
+    }
+    function frameIt(k) {
+      let o = all;
+      if (phase === 'play' && holeT > 1.5) {
+        empty(want); let m = 0; for (const c of Cs) if (!c.done) { const b = S.balls[c.i]; grow(want, b.x - 1.8, 0, b.z + 1.6); grow(want, b.x + 1.8, 2.8, b.z - 1.6); m++; }
+        if (m) { const q = S.H.cup; grow(want, q.x - 1.8, 0, q.z + 1.8); grow(want, q.x + 1.8, 2, q.z - 1.8); o = want; }
+      }
+      // room for the sign on top and the commentary at the bottom
+      const asp = innerWidth / innerHeight, padT = 0.13, padB = 0.05, tall = q => Math.max((q.y1 - q.y0) / (1 - padT - padB), (q.x1 - q.x0) / 0.97 / asp);
+      const full = tall(all), hh = Math.max(full * 0.62, Math.min(full, tall(o)));
+      // stay over the table: the closer picture may not wander past the edge of the whole one
+      const mid = (a0, a1, b0, b1, half) => { const lo = b0 + half, hi = b1 - half, v = (a0 + a1) / 2; return lo > hi ? (b0 + b1) / 2 : Math.max(lo, Math.min(hi, v)); };
+      const cx = mid(o.x0, o.x1, all.x0, all.x1, hh * asp * 0.485), cy = mid(o.y0, o.y1, all.y0, all.y1, hh * (1 - padT - padB) / 2) + hh * (padT - padB) / 2;
+      view.x += (cx - view.x) * k; view.y += (cy - view.y) * k; view.h += (hh - view.h) * k;
+      const hw = view.h * asp / 2, h2 = view.h / 2; camera.left = view.x - hw; camera.right = view.x + hw; camera.top = view.y + h2; camera.bottom = view.y - h2; camera.updateProjectionMatrix();
+    }
+    // the park round the table: a lawn with paths, the ticket hut, trees, string lights and the hole next door
+    {
+      const G0 = -1.42, park = new THREE.Group(), box = (w, h, d, c, x, y, z, ry = 0) => park.add(P(new THREE.BoxGeometry(w, h, d), c, [x, G0 + y, z], { r: [0, ry, 0] }));
+      box(130, 0.1, 90, 0x3d8f5c, 0, -0.05, 0); // the lawn
+      box(130, 0.04, 3.4, 0xd9c49a, 0, 0.01, -11.2); box(130, 0.04, 2.6, 0xd9c49a, 0, 0.01, 10.2); box(3, 0.045, 80, 0xd9c49a, -14.6, 0.01, 0); box(3, 0.045, 80, 0xd9c49a, 15.2, 0.01, 0);
+      for (const [x, z, ry] of [[-3, -16.5, 0.1], [22.5, -3.5, 1.4], [-22, 4, 1.5]]) { box(10, 0.5, 4.6, 0x7a5634, x, 0.25, z, ry); box(9.6, 0.1, 4.2, 0x47bf62, x, 0.52, z, ry); }
+      box(3.4, 2.4, 2.6, 0xf4e3bd, 10.6, 1.2, -16.6); for (let k = 0; k < 6; k++) box(0.6, 0.14, 1.5, k % 2 ? 0xffffff : 0xe23b3b, 9.1 + k * 0.6, 2.5, -14.8); box(3.8, 0.24, 3, 0xe23b3b, 10.6, 2.5, -16.8); box(2.4, 0.9, 0.1, 0x3a2414, 10.6, 1.55, -15.28);
+      for (const [x, z, k] of [[-10, -15, 1], [-12.4, -17, 1.3], [4.8, -15.6, 1.1], [16.8, -14.4, 1.2], [19.4, -17, 1.4], [-18.5, -9, 1.2], [-19, -2, 1], [19.5, 5.6, 1.1], [-17.6, 9, 1.1], [18, 11.8, 1.2], [-7, 13.4, 0.9], [7, 13.6, 0.9]]) {
+        park.add(P(new THREE.CylinderGeometry(0.16 * k, 0.24 * k, 1.3 * k, 7), 0x6b4426, [x, G0 + 0.65 * k, z]));
+        for (let q = 0; q < 3; q++) park.add(P(new THREE.IcosahedronGeometry((1.15 - q * 0.22) * k, 1), [0x2f7d46, 0x3a9353, 0x4aa862][q], [x + (q - 1) * 0.25 * k, G0 + (1.7 + q * 0.75) * k, z + (q % 2 ? 0.2 : -0.1) * k]));
+      }
+      const posts = [[-13, -9.1], [-4.4, -9.1], [4.4, -9.1], [13.4, -9.1]], bulbs = [];
+      for (const [x, z] of posts) park.add(P(new THREE.CylinderGeometry(0.07, 0.1, 3.4, 6), 0x5a3a22, [x, G0 + 1.7, z]));
+      for (let k = 0; k + 1 < posts.length; k++) for (let q = 0; q <= 10; q++) { const u = q / 10; bulbs.push([posts[k][0] + (posts[k + 1][0] - posts[k][0]) * u, G0 + 3.35 - Math.sin(u * PI) * 0.9, posts[k][1]]); }
+      bake(park, [], { shadows: false }); park.traverse(m => { if (m.isMesh) m.receiveShadow = true; }); scene.add(park);
+      const cols = [0xffe08a, 0xff8a6a, 0x8affc0, 0x8ad4ff], bm = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.12, 8, 6)), keep(new THREE.MeshBasicMaterial()), bulbs.length), M4 = new THREE.Matrix4(), C = new THREE.Color();
+      bulbs.forEach((b, k) => { bm.setMatrixAt(k, M4.makeTranslation(...b)); bm.setColorAt(k, C.set(cols[k % 4])); }); bm.frustumCulled = false; scene.add(bm); own.push(bm);
     }
     // the stick, turned so that pushing up aims up the TV screen
     const SR = { x: Math.cos(YAW), z: -Math.sin(YAW) }, SU = { x: -Math.sin(YAW), z: -Math.cos(YAW) };
@@ -246,7 +278,7 @@ export default {
       // ----- the picture -----
       const left = Math.max(0, limit - holeT); el.clock.textContent = phase === 'play' ? `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : ''; el.clock.classList.toggle('hurry', playing && left < 10);
       if (S) {
-        const H = S.H;
+        const H = S.H; frameIt(Math.min(1, dt * 1.8));
         for (const c of Cs) {
           const b = S.balls[c.i], y = heightAt(H, b.x, b.z) + R;
           if (b.in) _m.compose(_p.set(H.cup.x, -1, H.cup.z), _q.identity(), HID); else _m.compose(_p.set(b.x, y, b.z), _q.identity(), _s);
