@@ -401,10 +401,12 @@ export default {
       return { x: wx, y: -wz, shake: shakeCD <= 0 && rnd() < dt * (far ? 2.5 : 0.3), spin: spinCD <= 0 && rnd() < dt * 0.25 };
     }
 
-    // ----- the camera: a little above the table, looking down into the globe -----
+    // ----- the camera: a little above the table, looking down into the globe, close enough that the town is close to half the
+    // TV's width (it was a third, and the people in it a few pixels tall); the glass's top and the mug may leave the picture,
+    // the town never does, even at full tilt -----
     function fitCam() {
-      const a = Math.max(0.9, camera.aspect), h = 1 / a;
-      camera.position.set(0, 12.5 + h * 6, 20 + h * 9); camera.lookAt(0, 3.6, 0);
+      const a = Math.max(0.9, camera.aspect), h = 1 / a, K = 0.78, LY = 2.3;
+      camera.position.set(0, LY + (8.9 + h * 6) * K, (20 + h * 9) * K); camera.lookAt(0, LY, 0);
     }
     G.resize = () => fitCam();
 

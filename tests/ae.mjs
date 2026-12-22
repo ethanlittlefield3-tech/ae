@@ -1921,6 +1921,9 @@ try {
   await tally();
   await play('snowglobe');
   ok('SNOW GLOBE starts: six tiny people in the town and one kid with the mittens on', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'snowglobe' && AE.game.kid >= 0 && AE.game.F.filter(f => f.role === 'in').length === 6 && AE.game.phase === 'live', null, 20000));
+  // the town is where the game is: its disc used to be a third of the TV's width, everyone in it a few pixels tall
+  ok('The town in the glass fills close to half the TV\'s width (a third before)', await waitFor(tv, () => { const c = AE.game.camera, V = c.position.constructor, a = new V(-6, 0, 0).project(c), b = new V(6, 0, 0).project(c); return (b.x - a.x) / 2 >= 0.45; }, null, 4000),
+    await tv$(() => { const c = AE.game.camera, V = c.position.constructor, a = new V(-6, 0, 0).project(c), b = new V(6, 0, 0).project(c); return Math.round((b.x - a.x) * 50); }));
   { const K = await tv$(() => AE.game.kid), H = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== K);
     ok('The kid\'s phone gets a stick, SHAKE and SPIN', await waitFor(phones[K], () => /SHAKE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /SPIN/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 8000));
     ok('Everyone in the town gets HOLD ON and HOP', (await Promise.all(H.map(i => waitFor(phones[i], () => /HOLD ON/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /HOP/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 8000)))).every(Boolean));
