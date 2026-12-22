@@ -2267,6 +2267,9 @@ try {
   await play('elevator');
   ok('ELEVATOR starts with all seven in the lobby, racing up', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'elevator' && AE.game.phase === 'play' && AE.game.race === 1 && AE.game.dir === 1 && AE.game.F.length === 7 && AE.game.F.every(f => f.fl === 0 && f.st === 'walk'), null, 20000));
   ok('Every phone gets a stick and JUMP', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && /JUMP/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
+  // race 1's clock (25 s in tests) stands still while the checks look: on GitHub's slowest TV it ran out halfway, and every
+  // check after it failed
+  await tv$(() => AE.game.hold(true));
   // everyone stands clear of the doors and the stairs, so nobody calls a car by standing still
   await tv$(() => { const g = AE.game; g.F.forEach((f, i) => { f.x = -1 + i * 0.3; f.vx = 0; }); });
   { const za = await phones[0].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, x0 = await tv$(() => AE.game.F[0].x);
@@ -2284,7 +2287,8 @@ try {
   ok('Pushing UP under a vent grate crawls two floors up the duct', await stickUp(phones[3], v => { const f = AE.game.F[3], g = AE.game.vents[v]; return f.st === 'walk' && f.fl === g.a + 2; }, vi, 12000), await tv$(() => [AE.game.F[3].st, AE.game.F[3].fl]));
   await tv$(v => { const g = AE.game, f = g.F[3], w = g.vents[v]; f.fl = w.a; f.x = w.x; f.vx = 0; f.y = 0; }, vi);
   ok('...and stuck in a vent, the button says WIGGLE', await stickUp(phones[3], () => { const f = AE.game.F[3]; if (f.st === 'vent' && f.stuck === -1 && f.t > 0.2) f.stuck = f.t + 0.05; return f.st === 'vent' && f.stuck === -2; }, null, 8000) && await waitFor(phones[3], () => /WIGGLE/.test(document.querySelector('.bigb')?.textContent || ''), null, 5000));
-  for (let k = 0; k < 12 && await tv$(() => AE.game.F[3].stuck === -2); k++) { await tapB(phones[3], 0, 130 + k); await tv.waitForTimeout(150); }
+  // (one tap a TV frame: the taps between two frames are one press, and GitHub's slowest TV counted 3 of 12)
+  for (let k = 0; k < 30 && await tv$(() => AE.game.F[3].stuck === -2); k++) { const f0 = await tv$(() => KIT.renderer.info.render.frame); await tapB(phones[3], 0, 130 + k); await waitFor(tv, f0 => KIT.renderer.info.render.frame > f0 + 1, f0, 3000); }
   ok('Tapping WIGGLE frees them', await waitFor(tv, () => AE.game.F[3].stuck !== -2, null, 5000), await tv$(() => [AE.game.F[3].stuck, AE.game.F[3].wig]));
   // the local elevator: step in, push up, ride
   await tv$(() => { const g = AE.game, c = g.cars[0], f = g.F[2]; Object.assign(c, { y: 0, state: 'open', t: 0, riders: [], dir: 0, stall: 0 }); c.calls.clear(); f.fl = 0; f.x = c.x; f.vx = 0; });
@@ -2317,6 +2321,7 @@ try {
     ok('Running into the roof bar finishes the race, and the last call clock starts', await waitFor(tv, () => AE.game.order[0] === AE.game.F[4] && AE.game.lastT > 0, null, 8000)); await phones[4].mouse.up(); }
   ok('...and their phone says FIRST', await waitFor(phones[4], () => /FIRST/.test(document.getElementById('scr').textContent), null, 5000));
   ok('Last call ends the race; race 2 starts on the roof, going down', await waitFor(tv, () => AE.state === 'game' && AE.game.race === 2 && AE.game.dir === -1 && AE.game.phase === 'play' && AE.game.F.every(f => f.fl === AE.game.NF - 1), null, 30000));
+  await tv$(() => AE.game.hold(false));
   ok('Race 2 runs out of time and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 60000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
     ok('The winner hands out 2; anyone left in the building drinks 1 a race', r[4][1] === 2 && r[4][2] && r[4][0] === 1 && r.every((x, i) => i === 4 || (x[0] === 2 && x[1] === 0)), JSON.stringify(r)); }

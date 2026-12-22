@@ -174,9 +174,10 @@ export default {
     let titleT = 0; function title(a, b = '', secs = 1.8) { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
     const ding = (hi = 1) => { ctx.tone({ type: 'sine', f0: 1320 * hi, f1: 1320 * hi, dur: 0.12, vol: 0.05 }); setTimeout(() => ctx.tone({ type: 'sine', f0: 1050 * hi, f1: 1050 * hi, dur: 0.22, vol: 0.05 }), 130); };
 
-    let T = 0, phase = 'intro', pt = ctx.test ? 1 : 3.6, race = 0, dir = 1, rt = 0, lastT = -1, order = [], camY = 4, camD = 40, camMid = 0, shake = 0;
+    let T = 0, phase = 'intro', pt = ctx.test ? 1 : 3.6, race = 0, dir = 1, rt = 0, lastT = -1, order = [], camY = 4, camD = 40, camMid = 0, shake = 0, held = false;
     const races = [];
     const G = { scene, camera, done: false, results: [], headline: '', F, cars, vents, furn, NF, tower, posOf, get phase() { return phase; }, get race() { return race; }, get dir() { return dir; }, get order() { return order; }, get lastT() { return lastT; }, get rt() { return rt; } };
+    G.hold = on => { held = !!on; }; // (tests: the race's clock stands still while they look; a slow TV ran its 25 test seconds out halfway)
     const goal = () => dir > 0 ? NF - 1 : 0;
 
     function screen(f, key) {
@@ -318,7 +319,7 @@ export default {
       else if (phase === 'between') { if ((pt -= dt) <= 0) { if (race < RACES) { phase = 'play'; startRace(); ctx.banner(`RACE ${race}`, dir > 0 ? 'UP' : 'DOWN', 1.1); } else end(); } }
       else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
       const play = phase === 'play';
-      if (play) { rt += dt; if (lastT > 0 && (lastT -= dt) <= 0) { lastT = 0; title('LAST CALL', 'the bar is closed', 1.4); endRace(); } else if (rt > TCAP) endRace(); }
+      if (play) { rt += held ? 0 : dt; if (lastT > 0 && (lastT -= dt) <= 0) { lastT = 0; title('LAST CALL', 'the bar is closed', 1.4); endRace(); } else if (rt > TCAP) endRace(); }
 
       // the cars
       for (const c of cars) {
