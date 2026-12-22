@@ -372,20 +372,30 @@ export function createGame({ renderer, net, couch, quality }) {
   });
   // ----- players' name tags that overlap on screen stack upwards instead of piling on one another (a crowd of seven was one unreadable smear).
   // Only tags that carry a player's name; a game with more than one view of its scene turns it off with game.declutter = false.
-  const TV1 = new THREE.Vector3(), TV2 = new THREE.Vector3(), TUP = new THREE.Vector3(), placed = []; let tagList = [], tagT = 0;
+  // A tag is also never drawn smaller than TAG_MIN of the picture's height: its letters 14 px on a 720-line TV, what a friend on
+  // the couch can still read (a far camera made them 4 to 10 px in some games). The game's own size for it is kept (tagB) and
+  // only ever made bigger, so a game that sets its tags' size itself, once or every frame, still has the last word above that.
+  const TV1 = new THREE.Vector3(), TV2 = new THREE.Vector3(), TUP = new THREE.Vector3(), placed = [], TAG_MIN = 14 / 0.6 / 720; let tagList = [], tagT = 0;
   function declutter(dt) {
     if (!game || game.declutter === false || !game.camera) return;
     if ((tagT -= dt) <= 0) { tagT = 0.5; tagList = []; game.scene.traverse(o => { if (o.isSprite && o.userData.aeTag) tagList.push(o); }); }
-    if (tagList.length < 2) return;
+    if (!tagList.length) return;
     const cam = game.camera, k = Math.min(1, dt * 10), rows = []; placed.length = 0; TUP.setFromMatrixColumn(cam.matrixWorld, 1).normalize();
     for (const s of tagList) {
       let v = s.visible && !!s.parent; for (let p = s.parent; v && p; p = p.parent) v = p.visible;
       if (!v) { s.center.y = 0.5; continue; }
       s.getWorldPosition(TV1); s.getWorldScale(TV2); const hw = TV2.y, ww = TV2.x; TV2.copy(TV1).addScaledVector(TUP, hw); TV1.project(cam); TV2.project(cam);
       if (TV1.z > 1 || TV1.z < -1) continue;
-      const x = (TV1.x * 0.5 + 0.5) * W, y = (0.5 - TV1.y * 0.5) * H, h = Math.abs(TV2.y - TV1.y) * 0.5 * H, w = h * (ww / Math.max(1e-6, hw)) * (s.userData.tw || 1);
+      const u = s.userData, x = (TV1.x * 0.5 + 0.5) * W, y = (0.5 - TV1.y * 0.5) * H; let h = Math.abs(TV2.y - TV1.y) * 0.5 * H;
+      if (s.scale.y > 0 && h > 0) {
+        if (s.scale.y !== u.tagS) { u.tagB = s.scale.y; u.tagBx = s.scale.x; } // (the game set this size itself)
+        const own = h * u.tagB / s.scale.y, f = Math.max(1, TAG_MIN * H / own);
+        if (s.scale.y !== u.tagB * f) { s.scale.set(u.tagBx * f, u.tagB * f, s.scale.z); } u.tagS = s.scale.y; h = own * f;
+      }
+      const w = h * (ww / Math.max(1e-6, hw)) * (u.tw || 1);
       if (!(h > 0.5 && h < H)) continue; rows.push({ s, x, y, h, w });
     }
+    if (rows.length < 2) return;
     rows.sort((a, b) => b.y - a.y); // from the bottom of the screen up: the lower tag keeps its place
     for (const r of rows) {
       const th = r.h * 0.62; let n = 0; // the words fill about 0.6 of the tag's height

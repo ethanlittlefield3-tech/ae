@@ -896,6 +896,28 @@ test('bodies: every new arm and leg builds on both sides, and a whole body with 
   }
   assert.ok(THREE_.REVISION);
 });
+// how a body stands right now: the numbers update() puts on its parts
+const chPose = ch => { const v = [ch.body.position.y, ch.body.rotation.x, ch.body.rotation.y]; ch.body.traverse(o => { if (o !== ch.body && o.parent === ch.body && o.children.length === 1 && o.rotation) v.push(o.rotation.x, o.rotation.z); }); return v; };
+const chFar = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
+test('bodies: a body goes from running to standing over a moment, not in one frame', () => {
+  const ch = chMake({ head: 0, arms: 0, legs: 0, color: 1 });
+  ch.st.move = 'run'; for (let i = 0; i < 30; i++) ch.update(0.7 + i * 0.016, 0.016);
+  ch.st.move = 'stand'; let k = 0; // frames until it has stopped changing (the clock held still, so standing itself does not move)
+  for (; k < 40; k++) { const a = chPose(ch); ch.update(1.5, 0.016); if (k > 0 && chFar(a, chPose(ch)) < 1e-3) break; }
+  assert.ok(k >= 4, 'the change took ' + k + ' frames: it snapped'); assert.ok(k < 25, 'the change took ' + k + ' frames: far too slow');
+  ch.dispose();
+});
+test('bodies: a swing, a jump, a duck and a fall show on the very next frame', () => {
+  for (const m of ['swing', 'air', 'duck', 'sit', 'tumble']) {
+    const ch = chMake({ head: 0, arms: 0, legs: 0, color: 2 }); ch.st.move = 'run'; for (let i = 0; i < 20; i++) ch.update(1 + i * 0.016, 0.016);
+    ch.st.move = m; ch.st.swingT = 0.35; ch.update(1.4, 0.016); const now = chPose(ch); ch.update(1.4, 0.016); ch.update(1.4, 0.016);
+    assert.ok(chFar(now, chPose(ch)) < 0.02, m + ' was still on its way after a frame (' + chFar(now, chPose(ch)).toFixed(3) + ')'); ch.dispose();
+  }
+});
+test('bodies: a body posed once (a stand-in, a picture) takes its pose at once', () => {
+  const ch = chMake({ head: 0, arms: 0, legs: 0, color: 3 }); ch.st.move = 'sit'; ch.update(0, 0.016); const once = chPose(ch);
+  for (let i = 0; i < 20; i++) ch.update(0, 0.016); assert.ok(chFar(once, chPose(ch)) < 0.02, 'the first update left it halfway'); ch.dispose();
+});
 
 // ----- the menu's kinds, minutes and SHORT / LONG (src/ae/kinds.js) -----
 import { readFileSync as kdRead } from 'node:fs';
