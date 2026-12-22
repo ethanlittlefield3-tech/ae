@@ -45,7 +45,11 @@ async function open(name, url, ctxOpts = {}, ctx = null) {
 }
 const waitFor = async (page, fn, arg, ms = 30000) => { try { await page.waitForFunction(fn, arg, { timeout: ms * SLOW, polling: 100 }); return true; } catch { return false; } };
 const tv$ = (fn, arg) => tv.evaluate(fn, arg);
-const tapOpt = (p, id) => p.locator(`.opts button[data-id="${id}"]`).click({ timeout: 8000 * SLOW });
+// (when a tap cannot land, say what the phone was showing and what the TV was doing)
+const tapOpt = async (p, id) => { try { await p.locator(`.opts button[data-id="${id}"]`).click({ timeout: 8000 * SLOW }); } catch (e) {
+  const ph = await p.evaluate(() => [...document.querySelectorAll('.opts button')].map(b => b.dataset.id + (b.disabled ? ' (off)' : '')).join(', ') + ' | ' + (document.getElementById('scr')?.textContent || '').replace(/\s+/g, ' ').slice(0, 100)).catch(() => 'phone gone');
+  const t = await tv.evaluate(() => `${AE.state}, picker ${AE.picker && AE.picker.name}`).catch(() => 'TV gone');
+  e.message = `tapping ${id}: phone shows [${ph}], TV ${t}\n` + e.message; throw e; } };
 const draws = () => tv$(() => KIT.renderer.info.render.calls);
 // Words in the game's HUD that a couch can't read: every shown text under 13 px on a 1280x720 TV (font size times any
 // scaling), as [px, words, the element's class].
@@ -1005,6 +1009,12 @@ try {
       ok('A sunk fleet: the phone says SPACE DUST', await waitFor(phones[4], () => /SPACE DUST/.test(document.getElementById('scr').textContent), null, 6000));
       ok('...and the station builds a new fleet a few seconds later', await waitFor(tv, i => AE.game.F[i].dead <= 0 && AE.game.F[i].ships.every(s => s.alive), w, 12000) && await waitFor(phones[4], () => /BOOST/.test(document.getElementById('scr').textContent), null, 8000)); }
     { const px = await tagPx(); ok("Every admiral's name tag reads from the couch: letters 14 px or more on a 720-line TV", px >= 13.9, px); }
+    // a tag a game keeps the same size on the screen (no size attenuation: its scale is a share of the screen, not metres) is
+    // that game's business: the readable-tag rule measured it as if in metres and blew CHASE CAM's names up to 170 px
+    { const y = await tv$(async () => { let t0 = null; AE.game.scene.traverse(o => { if (!t0 && o.isSprite && o.userData.aeTag) t0 = o; });
+        const s = t0.clone(); s.material = t0.material.clone(); s.material.sizeAttenuation = false; s.scale.set(0.2, 0.05, 1); s.position.set(0, 2, 0); AE.game.scene.add(s);
+        await new Promise(r => setTimeout(r, 1500)); const y = s.scale.y; AE.game.scene.remove(s); s.material.dispose(); return y; });
+      ok('A name tag a game keeps the same size on the screen is left at that size by the readable-tag rule', Math.abs(y - 0.05) < 1e-6, y); }
     { const sm = await smallText(); ok("BATTLE's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
     // a see-through material drawn from both sides that writes no depth is drawn once (three draws it twice otherwise, marks it
     // changed both times and works its shader out again on every draw)
@@ -2921,7 +2931,7 @@ try {
   // the shell catches what a game throws, so that the night goes on: here it still counts as a failure (but for the errors the test made itself)
   { const threw = await tv$(() => Array.isArray(AE.threw) ? AE.threw.filter(x => !/^test: /.test(x.msg)).map(x => `${x.game} (${x.where}): ${x.msg}`) : ['AE.threw is missing']).catch(e => [String(e)]);
     ok('No game threw an error', threw.length === 0, threw.slice(0, 3).join(' | ')); }
-} catch (e) { ok('Test ran to the end', false, e.message.split('\n')[0]); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
+} catch (e) { ok('Test ran to the end', false, e.message.split('\n').filter(l => l.trim() && !/^\s*-\s*(waiting for|retrying|attempting click|scrolling into|done scrolling|performing click|element is visible, enabled and stable)/.test(l)).slice(0, 8).join(' / ').slice(0, 900)); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
 finally { await browser.close(); http.close(); peer.kill(); }
 const pass = results.filter(Boolean).length;
 console.log(`\n${pass}/${results.length} AE checks passed`);

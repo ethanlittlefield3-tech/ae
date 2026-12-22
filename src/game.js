@@ -387,7 +387,7 @@ export function createGame({ renderer, net, couch, quality }) {
       s.getWorldPosition(TV1); s.getWorldScale(TV2); const hw = TV2.y, ww = TV2.x; TV2.copy(TV1).addScaledVector(TUP, hw); TV1.project(cam); TV2.project(cam);
       if (TV1.z > 1 || TV1.z < -1) continue;
       const u = s.userData, x = (TV1.x * 0.5 + 0.5) * W, y = (0.5 - TV1.y * 0.5) * H; let h = Math.abs(TV2.y - TV1.y) * 0.5 * H;
-      if (s.scale.y > 0 && h > 0) {
+      if (s.scale.y > 0 && h > 0 && s.material.sizeAttenuation !== false) { // (a tag kept one size on the screen is its game's business: its scale is not metres)
         if (s.scale.y !== u.tagS) { u.tagB = s.scale.y; u.tagBx = s.scale.x; } // (the game set this size itself)
         const own = h * u.tagB / s.scale.y, f = Math.max(1, TAG_MIN * H / own);
         if (s.scale.y !== u.tagB * f) { s.scale.set(u.tagBx * f, u.tagB * f, s.scale.z); } u.tagS = s.scale.y; h = own * f;
