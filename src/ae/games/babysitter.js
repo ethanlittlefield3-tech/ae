@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
 import { rng, shuffle } from '../rng.js';
+import { framer } from '../shot.js';
 
 const PI = Math.PI, X0 = -9.4, X1 = 9.4, Z0 = -6, Z1 = 5.4;
 const PEN = { x: 0, z: 0.2, hw: 1.55, hd: 1.35 }; // the playpen: centre and half sizes
@@ -108,17 +109,17 @@ export default {
       else if (d.k === 'toilet') { g.add(P(new THREE.CylinderGeometry(0.42, 0.34, 0.5, 14), 0xffffff, [0, 0.25, 0]), P(new THREE.TorusGeometry(0.38, 0.07, 6, 16), 0xf4f4f4, [0, 0.52, 0], { r: [PI / 2, 0, 0] }), P(new THREE.CircleGeometry(0.32, 14), 0x7fd0ff, [0, 0.5, 0], { r: [-PI / 2, 0, 0] }), P(new THREE.BoxGeometry(0.8, 0.7, 0.3), 0xffffff, [0, 0.75, -0.5]), P(new THREE.BoxGeometry(0.75, 0.1, 0.75), 0xbfe8ff, [0, 0.95, 0.35], { r: [-1.2, 0, 0] })); g.add(P(new THREE.BoxGeometry(1.8, 0.02, 1.8), 0xbfe8ff, [0, 0.005, 0])); }
       bake(g, [], { shadows: L.sh }); g.position.set(d.x, 0, d.z); scene.add(g);
       const back = new THREE.Mesh(ringG, ringBack); back.rotation.x = -PI / 2; back.position.set(d.x, 0.03, d.z); scene.add(back);
-      const fillM = keep(new THREE.MeshBasicMaterial({ color: 0xff6aa8, transparent: true, opacity: 0.9, depthWrite: false })), fill = new THREE.Mesh(keep(new THREE.RingGeometry(TOUCH_R - 0.16, TOUCH_R, 40, 1, 0, 0.001)), fillM);
+      const fillM = keep(new THREE.MeshBasicMaterial({ color: 0xff6aa8, transparent: true, opacity: 0.9, depthWrite: false })), fill = new THREE.Mesh(keep(new THREE.RingGeometry(TOUCH_R - 0.16, TOUCH_R, 60, 1, PI / 2, -PI * 2)), fillM); fill.geometry.setDrawRange(0, 0);
       fill.rotation.x = -PI / 2; fill.position.set(d.x, 0.035, d.z); scene.add(fill);
       return { ...d, g, back, fill, fillM, p: 0, done: false, by: null, lastP: -1, guard: false, wob: 0 };
     });
-    const fillTo = t => { const k = Math.round(t.p * 60) / 60; if (k === t.lastP) return; t.lastP = k; t.fill.geometry.dispose(); t.fill.geometry = new THREE.RingGeometry(TOUCH_R - 0.16, TOUCH_R, 40, 1, PI / 2, -Math.max(0.001, k * PI * 2)); };
+    const fillTo = t => { const k = Math.round(t.p * 60); if (k === t.lastP) return; t.lastP = k; t.fill.geometry.setDrawRange(0, k * 6); }; // (the whole ring is there from the start, only as much of it is drawn as is full)
 
     // ----- people: the sitter is full size in an apron; babies are small, crawl, and wear a diaper and a bonnet -----
     const diaperG = keep(new THREE.SphereGeometry(0.3, 12, 8)), diaperM = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 })), pinM = keep(new THREE.MeshStandardMaterial({ color: 0xff9ac8, roughness: 0.6 }));
     const apronG = keep(new THREE.BoxGeometry(0.44, 0.5, 0.06)), apronM = keep(new THREE.MeshStandardMaterial({ color: 0xff9ac8, roughness: 0.9 }));
     const ringMk = col => { const m = new THREE.Mesh(keep(new THREE.RingGeometry(0.4, 0.54, 24)), keep(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, depthWrite: false }))); m.rotation.x = -PI / 2; m.position.y = 0.04; return m; };
-    const waveM = keep(new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })), waveG = keep(new THREE.RingGeometry(0.9, 1.05, 28));
+    const waveM = keep(new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })), waveG = keep(new THREE.RingGeometry(0.9, 1.05, 28));
     const Cs = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' });
       const diaper = new THREE.Mesh(diaperG, diaperM); diaper.position.set(0, 0.16, 0); diaper.scale.set(1.15, 0.75, 1); ch.body.add(diaper);
@@ -143,7 +144,7 @@ export default {
     const house = n === 1; // one player: the house sitter (a bot) looks after them
     const sit = { x: 0, z: 4, h: PI, vx: 0, vz: 0, cool: 0, botT: 0, tgt: null, ch: null };
     let houseCh = null;
-    if (house) { houseCh = ctx.makeChar({ head: 0, arms: 0, legs: 0, color: 5 }, { shadows: L.sh && 'lite' }); const a = new THREE.Mesh(apronG, apronM); a.position.set(0, 0.36, 0.25); houseCh.body.add(a); houseCh.root.scale.setScalar(1.3); const t = ctx.nameTag('SITTER', '#FF9AC8', { scale: 1.3 }); t.position.y = houseCh.height + 0.4; houseCh.root.add(t); scene.add(houseCh.root); }
+    if (house) { houseCh = ctx.makeChar({ head: 0, arms: 0, legs: 0, color: 5 }, { shadows: L.sh && 'lite' }); const a = new THREE.Mesh(apronG, apronM); a.position.set(0, 0.36, 0.25); houseCh.body.add(a); houseCh.root.scale.setScalar(1.5); const t = ctx.nameTag('SITTER', '#FF9AC8', { scale: 1.3 }); t.position.y = houseCh.height + 0.4; houseCh.root.add(t); scene.add(houseCh.root); }
     const G = { scene, camera, done: false, results: [], headline: '', Cs, things: Th, pen: PEN, sit, get phase() { return phase; }, get round() { return round; }, get sitter() { return sitter; }, get clock() { return clock; }, set clock(v) { clock = v; }, get carry() { return carry; }, get freeze() { return freeze; }, get deaf() { return deaf; }, get need() { return need; }, get reach() { return REACH; } };
     const babies = () => Cs.filter(c => !c.sitter);
     const doneN = () => Th.filter(t => t.done).length;
@@ -171,7 +172,7 @@ export default {
       Object.assign(sit, { x: 0, z: Z1 - 0.6, h: PI, vx: 0, vz: 0, cool: 0, botT: 0, tgt: null });
       for (const t of Th) { t.p = 0; t.done = false; t.by = null; fillTo(t); t.fillM.color.set(0xff6aa8); }
       for (const c of Cs) {
-        c.ch.root.scale.setScalar(c.sitter ? 1.3 : 0.8); c.diaper.visible = c.pin.visible = !c.sitter; c.apron.visible = c.sitter;
+        c.ch.root.scale.setScalar(c.sitter ? 1.5 : 1.05); c.diaper.visible = c.pin.visible = !c.sitter; c.apron.visible = c.sitter;
         c.tag.position.y = c.sitter ? c.ch.height + 0.35 : c.ch.height * 0.62 + 0.9; c.tag.scale.set(1.6 * 1.7 * (c.sitter ? 0.77 : 1.4), 0.4 * 1.7 * (c.sitter ? 0.77 : 1.4), 1);
         c.ring.scale.setScalar(c.sitter ? 0.8 : 1.3);
         if (c.sitter) { ctx.screen(c.seat, { kind: 'wait', title: 'YOU ARE THE BABYSITTER', body: 'Grab the babies and walk them to the playpen. Close enough to hear a scream, you freeze.' }); ctx.status(c.seat, { msg: 'SITTER' }); }
@@ -303,6 +304,7 @@ export default {
     }
     const worth = c => { let best = 0; for (const t of Th) if (!t.done) { const d = Math.hypot(c.x - t.x, c.z - t.z); best = Math.max(best, (d < TOUCH_R ? 3 + t.p * 4 : 2 / (1 + d))); } return best - Math.hypot(c.x - sit.x, c.z - sit.z) * 0.15; };
 
+    const shot = framer(camera, { pitch: 1.02, side: 0.95, top: 0.72, bottom: 0.95, out: 3.5, into: 1, pan: 2.4, max: 24 });
     G.update = dt => {
       T += dt; pt -= dt;
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
@@ -400,11 +402,12 @@ export default {
         el.need.textContent = `${doneN()} / ${need} GOT INTO`; hud.classList.toggle('frozen', freeze > 0);
       }
 
-      // the camera: high and angled, drifting a little toward the action
-      let mx = sit.x * 0.25, mz = sit.z * 0.15; const lb = loose.filter(c => !c.pen); if (lb.length) { mx += lb.reduce((a, c) => a + c.x, 0) / lb.length * 0.15; mz += lb.reduce((a, c) => a + c.z, 0) / lb.length * 0.1; }
-      const wide = Math.max(1, 1.7 / Math.max(0.6, camera.aspect)), H = 19.5 * wide;
-      shake = Math.max(0, shake - dt * 1.4); const jx = (Math.random() - 0.5) * shake * 0.6, jz = (Math.random() - 0.5) * shake * 0.6;
-      camera.position.set(mx + jx, H, mz + 0.2 + H * 0.62 + jz); camera.lookAt(mx + jx, 0, mz - 0.05 + jz);
+      // the camera: as close as it can stand with the sitter and every baby in the picture
+      shake = Math.max(0, shake - dt * 1.4); shot.clear();
+      for (const t of Th) shot.add(t.x + Math.sign(t.x) * 0.9, 0, t.z + (t.z > 0 ? 1.2 : 0)); // (and all five forbidden things: that is what everybody steers by)
+      for (const c of Cs) { shot.add(c.x - 1, 0, c.z + 0.8); shot.add(c.x + 1, c.sitter ? 3 : 1.6, c.z); }
+      if (house) shot.add(sit.x, 3, sit.z);
+      shot.aim(dt, { near: 18.5, far: 40, cx: 1.2, cz0: -1, cz1: 1, shake });
     };
     G.dispose = () => { for (const c of Cs) c.ch.dispose(); if (houseCh) houseCh.dispose(); for (const t of Th) t.fill.geometry.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); };
     startRound();

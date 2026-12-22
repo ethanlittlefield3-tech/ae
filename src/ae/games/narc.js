@@ -129,8 +129,9 @@ function stepTo(fd, x, z, tx, tz) {
   return { x: dx / d, z: dz / d, d: bv * CELL };
 }
 function pushOff(o, r, list) {
-  for (const b of list) {
-    const cx = Math.max(b.x0, Math.min(b.x1, o.x)), cz = Math.max(b.z0, Math.min(b.z1, o.z)), dx = o.x - cx, dz = o.z - cz, d = Math.hypot(dx, dz);
+  for (let i = 0; i < list.length; i++) { // (every sheet against every wall in every frame: most are far off, and cost four comparisons)
+    const b = list[i]; if (o.x <= b.x0 - r || o.x >= b.x1 + r || o.z <= b.z0 - r || o.z >= b.z1 + r) continue;
+    const cx = Math.max(b.x0, Math.min(b.x1, o.x)), cz = Math.max(b.z0, Math.min(b.z1, o.z)), dx = o.x - cx, dz = o.z - cz, d = Math.sqrt(dx * dx + dz * dz);
     if (d < r) { if (d > 1e-5) { o.x = cx + dx / d * r; o.z = cz + dz / d * r; } else { const l = o.x - b.x0, rr = b.x1 - o.x, t = o.z - b.z0, bb = b.z1 - o.z, m = Math.min(l, rr, t, bb); if (m === l) o.x = b.x0 - r; else if (m === rr) o.x = b.x1 + r; else if (m === t) o.z = b.z0 - r; else o.z = b.z1 + r; } }
   }
 }

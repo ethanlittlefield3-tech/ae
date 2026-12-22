@@ -7,6 +7,7 @@
 // The horde is three instanced meshes steered by flow fields on a 1-unit grid: a handful of draw calls for 300 shoppers.
 import * as THREE from 'three';
 import { P, Gp, bake, SKIN } from '../chars.js';
+import { framer } from '../shot.js';
 
 const HX = 17, HZ = 10.5, ZMIN = -14.5, CELL = 1, GW = 34, GH = 25, PI = Math.PI, RAD = 0.4, SRAD = 0.3;
 const DOORS = [-10, 0, 10], DOOR_W = 1.6, DOOR_NAME = ['LEFT', 'MIDDLE', 'RIGHT'], PAD_Z = -9.2, PAD_R = 1.05, SHUT_T = 15, SHUT_CD = 30;
@@ -180,7 +181,7 @@ export default {
     function bfs(fd, seeds) { // breadth-first from every seed cell
       fd.fill(32000); let h = 0, t = 0;
       for (const k of seeds) if (!solid[k] && fd[k] !== 0) { fd[k] = 0; Q[t++] = k; }
-      while (h < t) { const k = Q[h++], i = k % GW, j = (k / GW) | 0, d = fd[k] + 1; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= GW || b >= GH) continue; const q = b * GW + a; if (solid[q] || fd[q] <= d) continue; fd[q] = d; Q[t++] = q; } }
+      while (h < t) { const k = Q[h++], i = k % GW, j = (k / GW) | 0, d = fd[k] + 1; for (let e = 0; e < 4; e++) { const a = i + (e === 0 ? 1 : e === 1 ? -1 : 0), b = j + (e === 2 ? 1 : e === 3 ? -1 : 0); if (a < 0 || b < 0 || a >= GW || b >= GH) continue; const q = b * GW + a; if (solid[q] || fd[q] <= d) continue; fd[q] = d; Q[t++] = q; } }
     }
     const tvSeeds = [], exSeeds = [];
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const x = -HX + i + 0.5, z = ZMIN + j + 0.5; if (Math.abs(x - PAL.x) < PAL.hx + 1.3 && Math.abs(z - PAL.z) < PAL.hz + 1.3) tvSeeds.push(j * GW + i); if (z < OUT_Z) exSeeds.push(j * GW + i); }
@@ -211,7 +212,7 @@ export default {
     const accM = instM(keep(new THREE.BoxGeometry(1, 1, 1)), keep(new THREE.MeshLambertMaterial()), MAXS, { sh: L.sh, color: true });
     for (let i = 0; i < MAXS; i++) { S.push({ on: false, i }); free.push(MAXS - 1 - i); }
     const ACC = { coupon: [[0.5, 0.06, 0.3], [0.32, 0.75, 0.15]], crasher: [[0.3, 0.12, 0.42], [0, 0.06, 0.05]], streamer: [[0.12, 0.22, 0.04], [0.12, 1.45, 0.34]], manager: [[0.5, 0.22, 0.48], [0, 1.42, -0.05]], reseller: [[0.44, 0.42, 0.24], [0, 0.85, -0.3]] };
-    let live = 0, T = 0, hour = 0;
+    let live = 0, T = 0, hour = 0, shownIn = -1;
     function spawn(type, door, goal) {
       if (!free.length || live >= CAP) return null; const s = S[free.pop()], d = DOORS[door ?? (Math.random() * 3) | 0];
       const loot = goal ? goal === 'loot' : stock > 0 && Math.random() < (type.k === 'reseller' ? 1 : (type.k === 'crasher' && hour === 1 ? 0.85 : type.loot) * LOOT);
@@ -227,10 +228,21 @@ export default {
     function hurt(s, dmg, by, kx = 0, kz = 0) { if (!s.on || s.fall) return; const dd = dmg * (by && by.boost > 0 && by.w.k === 'blower' ? 2 : 1); s.hp -= dd; if (s.boss) { if (by) by.bd += dd; s.hitT = 0.12; return void (s.hp <= 0 && kill(s, by)); } const k = s.t.heavy ? 0.2 : 1; s.kx += kx * k; s.kz += kz * k; if (s.hp <= 0) kill(s, by); }
 
     // spatial hash for the horde
+    const hit = new Float32Array(n), cams = []; // (who is being grabbed, who is filming: used again every frame)
     const HEAD = new Int32Array(GW * GH), NEXT = new Int32Array(MAXS);
     let boss = null, bossCalled = false, bossOut = 0; // bossOut: 1 = beaten, -1 = got away
     function hash() { HEAD.fill(-1); for (const s of S) if (s.on && !s.fall && !s.boss) { const k = cz(s.z) * GW + cx(s.x); NEXT[s.i] = HEAD[k]; HEAD[k] = s.i; } }
     function near(x, z, r, fn) { const i0 = cx(x - r), i1 = cx(x + r), j0 = cz(z - r), j1 = cz(z + r); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let q = HEAD[j * GW + i]; q >= 0; q = NEXT[q]) fn(S[q]); if (boss && boss.on && !boss.fall && Math.abs(boss.x - x) < r + BOSS_R && Math.abs(boss.z - z) < r + BOSS_R) fn(boss); } // she is too big for one cell: every search checks her on its own
+
+    // (these two run for every shopper in every frame: no callbacks, nothing made)
+    const SHV = new Float64Array(2);
+    function shove(s) { // how far the shoppers around push this one
+      let px = 0, pz = 0; const i0 = cx(s.x - 0.7), i1 = cx(s.x + 0.7), j0 = cz(s.z - 0.7), j1 = cz(s.z + 0.7);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let q = HEAD[j * GW + i]; q >= 0; q = NEXT[q]) { const o = S[q]; if (o === s) continue; const dx = s.x - o.x, dz = s.z - o.z, d2 = dx * dx + dz * dz; if (d2 < 0.36 && d2 > 1e-6) { const d = Math.sqrt(d2), k = (0.6 - d) / d; px += dx * k; pz += dz * k; } }
+      if (boss && boss.on && !boss.fall) { const dx = s.x - boss.x, dz = s.z - boss.z, d2 = dx * dx + dz * dz; if (d2 < 0.36 && d2 > 1e-6) { const d = Math.sqrt(d2), k = (0.6 - d) / d; px += dx * k; pz += dz * k; } }
+      SHV[0] = px; SHV[1] = pz;
+    }
+    function inPuddle(x, z) { for (let i = 0; i < puddles.length; i++) { const p = puddles[i], dx = p.x - x, dz = p.z - z; if (dx * dx + dz * dz < 7.84) return true; } return false; }
 
     // ----- effects: blast rings, livestream rings -----
     const fxM = instM(keep(new THREE.RingGeometry(0.72, 1, 32).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), 16, { color: true });
@@ -250,7 +262,7 @@ export default {
 
     // ----- the crew -----
     const F = players.map((seat, i) => {
-      const ch = ctx.makeChar(seat.spec, { shadows: L.sh ? 'lite' : false }); scene.add(ch.root); const w = WEAPONS[i % WEAPONS.length];
+      const ch = ctx.makeChar(seat.spec, { shadows: L.sh ? 'lite' : false }); ch.root.scale.setScalar(1.35); scene.add(ch.root); const w = WEAPONS[i % WEAPONS.length];
       const prop = bake(weaponProp(w.k), [], { shadows: false }); prop.rotation.set(PI / 2, 0, 0); ch.hold(prop);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.55 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
       const help = ctx.nameTag('HELP!', '#FF3B30', { scale: 1.4 }); help.position.y = ch.height + 1.0; help.visible = false; ch.root.add(help);
@@ -258,7 +270,7 @@ export default {
       return { seat, ch, w, prop, tag, help, x, z, vx: 0, vz: 0, face: PI, hp: 100, hurtT: 9, down: false, rev: 0, downs: 0, ko: 0, bd: 0, rank: 0, cd: Math.random() * 0.3, boost: 0, jack: 0, inv: 0, sw: 0, aimT: 0, bt: Math.random(), task: null, beamT: 0 };
     });
     // the leaf blowers' gust, the scanners' beam and the pallet jacks
-    const gustG = keep(new THREE.ConeGeometry(1.3, 5, 14, 1, true).rotateX(-PI / 2).translate(0, 0.8, 2.6)), gustMat = keep(new THREE.MeshBasicMaterial({ color: 0xe9f6ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    const gustG = keep(new THREE.ConeGeometry(1.3, 5, 14, 1, true).rotateX(-PI / 2).translate(0, 0.8, 2.6)), gustMat = keep(new THREE.MeshBasicMaterial({ color: 0xe9f6ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending }));
     const beamG = keep(new THREE.BoxGeometry(0.12, 0.05, 1).translate(0, 0.95, 0.5)), beamMat = keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
     const jackG = () => bake(Gp(P(G_.box(0.9, 0.12, 1.3), 0xffa126, [0, 0.12, 0.3]), P(G_.box(0.12, 0.9, 0.12), 0x2b2b2b, [0, 0.6, -0.4]), P(G_.box(0.6, 0.08, 0.08), 0x2b2b2b, [0, 1.05, -0.45])), [], { shadows: false });
     for (const f of F) {
@@ -328,7 +340,7 @@ export default {
       ...[-0.32, 0, 0.32].map(x => P(G_.cyl(0.11, 0.11, 0.32, 8), 0xff6fb5, [x, 3.78, -0.42], { r: [0, 0, PI / 2] })),
       P(G_.cyl(0.19, 0.16, 1.15, 8), 0x7d5bbf, [-0.6, 2.05, 0.45], { r: [1.05, 0, 0.18] }), P(G_.cyl(0.19, 0.16, 1.15, 8), 0x7d5bbf, [0.6, 2.05, 0.45], { r: [1.05, 0, -0.18] }),
       P(G_.box(0.45, 0.38, 0.3), 0xf2cf6a, [0.95, 1.55, -0.1])), [], { shadows: L.sh }));
-    { const fl = new THREE.Mesh(keep(new THREE.PlaneGeometry(1.5, 0.56)), keep(new THREE.MeshBasicMaterial({ map: keep(canvasTex(256, 96, x => { x.fillStyle = '#FF6A2B'; x.fillRect(0, 0, 256, 96); x.font = '800 40px Oxanium, system-ui, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText('PRICE MATCH!', 128, 62, 240); })), side: THREE.DoubleSide })));
+    { const fl = new THREE.Mesh(keep(new THREE.PlaneGeometry(1.5, 0.56)), keep(new THREE.MeshBasicMaterial({ map: keep(canvasTex(256, 96, x => { x.fillStyle = '#FF6A2B'; x.fillRect(0, 0, 256, 96); x.font = '800 40px Oxanium, system-ui, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText('PRICE MATCH!', 128, 62, 240); })), side: THREE.DoubleSide, forceSinglePass: true })));
       fl.position.set(0.15, 3.05, -1.18); bossRoot.add(fl); bossRoot.userData.flag = fl; }
     const bossTVs = [0, 1, 2].map(i => { const m = new THREE.Mesh(tvG, tvMat); m.scale.setScalar(0.72); m.position.set((i - 1) * 0.36, 1.45 + (i % 2) * 0.12, 1.6); m.rotation.y = (i - 1) * 0.4; m.visible = false; bossRoot.add(m); return m; });
     const dizzy = ctx.nameTag('DIZZY!', '#FFD23A', { scale: 2.3 }); dizzy.position.y = 4.5; dizzy.visible = false; bossRoot.add(dizzy);
@@ -494,6 +506,15 @@ export default {
       ctx.status(f.seat, { msg: `PROMOTED: ${rk.name}` }); const row = el.rows[F.indexOf(f)]; row.children[2].innerHTML = f.w.name + stars(f.rank); row.classList.remove('promo'); void row.offsetWidth; row.classList.add('promo');
     }
 
+    // the camera: the three doors and the whole crew, as close as that can be
+    const shot = framer(camera, { pitch: 1.06, side: 0.94, top: 0.84, bottom: 0.72, out: 3, into: 0.8, pan: 2, max: 32 });
+    function aim(dt) {
+      shot.clear(); for (const d of DOORS) shot.add(d + Math.sign(d) * 1.6, 0, -11.2);
+      for (const f of F) { shot.add(f.x - 0.8, 0, f.z + 0.6); shot.add(f.x + 0.8, 2.6, f.z); }
+      if (boss && boss.on && !boss.fall) shot.add(boss.x, 4, boss.z);
+      shot.aim(dt, { near: 21, far: 60, cx: 3, cz0: -6, cz1: 1 });
+    }
+    aim(0); G.resize = () => aim(0);
     G.update = dt => {
       T += dt; if ((titleT -= dt) <= 0) el.title.classList.remove('on');
       const play = phase === 'play';
@@ -575,8 +596,8 @@ export default {
       for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = F[i], b = F[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < RAD * 2 && d > 1e-4) { const k = (RAD * 2 - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
 
       // ----- the horde -----
-      const up = F.filter(f => !f.down); const hit = new Float32Array(n);
-      const cams = []; for (const s of S) if (s.on && !s.fall && s.film) cams.push(s);
+      const up = F.filter(f => !f.down); hit.fill(0);
+      cams.length = 0; for (const s of S) if (s.on && !s.fall && s.film) cams.push(s);
       let bi = 0, ci = 0, ri = 0, carriedNow = 0;
       for (const s of S) {
         if (!s.on) continue;
@@ -609,19 +630,19 @@ export default {
           }
           if (s.tv) carriedNow++;
           s.ph += dt * (s.slip > 0 || !go ? (s.grab > 0 ? 14 : 0) : 9);
-          const tm = Math.hypot(tx, tz) || 1, wet = puddles.some(p => Math.hypot(p.x - s.x, p.z - s.z) < 2.8);
+          const tm = Math.hypot(tx, tz) || 1, wet = inPuddle(s.x, s.z);
           if (wet && !s.wet && Math.random() < 0.4) s.slip = 1.3; s.wet = wet; s.slip -= dt;
           let hype = false; for (const c of cams) if (c !== s && (c.x - s.x) ** 2 + (c.z - s.z) ** 2 < HYPE_R * HYPE_R) { hype = true; break; }
           const sp = !go || s.slip > 0 ? 0 : t.sp * (1 + T * 0.0025) * (wet ? 0.4 : 1) * (paT > 0 && !s.tv ? 1.25 : 1) * (hype ? 1.35 : 1) * (s.tv ? 0.85 : 1);
           s.vx += (tx / tm * sp - s.vx) * Math.min(1, dt * 6); s.vz += (tz / tm * sp - s.vz) * Math.min(1, dt * 6);
           if (s.slip > 0) { s.vx *= 0.9; s.vz *= 0.9; }
           // shove apart from the shoppers around
-          let px = 0, pz = 0; near(s.x, s.z, 0.7, o => { if (o === s) return; const dx = s.x - o.x, dz = s.z - o.z, d2 = dx * dx + dz * dz; if (d2 < 0.36 && d2 > 1e-6) { const d = Math.sqrt(d2), k = (0.6 - d) / d; px += dx * k; pz += dz * k; } });
+          shove(s); const px = SHV[0], pz = SHV[1];
           s.x += (s.vx + s.kx) * dt + px * (s.hold ? 0.1 : 0.5); s.z += (s.vz + s.kz) * dt + pz * (s.hold ? 0.1 : 0.5); const damp = Math.exp(-dt * 6); s.kx *= damp; s.kz *= damp;
           for (const b of solids) { const dx = s.x - b.x, dz = s.z - b.z, ox = b.hx + SRAD - Math.abs(dx), oz = b.hz + SRAD - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) s.x += Math.sign(dx || 1) * ox; else s.z += Math.sign(dz || 1) * oz; } }
           s.x = Math.max(-HX + SRAD, Math.min(HX - SRAD, s.x)); s.z = Math.max(ZMIN + 0.3, Math.min(HZ - SRAD, s.z));
           if (look) { let d = Math.atan2(look.x - s.x, look.z - s.z) - s.face; d = Math.atan2(Math.sin(d), Math.cos(d)); s.face += d * Math.min(1, dt * 8); }
-          else if (Math.hypot(s.vx, s.vz) > 0.3) { let d = Math.atan2(s.vx, s.vz) - s.face; d = Math.atan2(Math.sin(d), Math.cos(d)); s.face += d * Math.min(1, dt * 8); }
+          else if (s.vx * s.vx + s.vz * s.vz > 0.09) { let d = Math.atan2(s.vx, s.vz) - s.face; d = Math.atan2(Math.sin(d), Math.cos(d)); s.face += d * Math.min(1, dt * 8); }
           // out the doors with a TV: gone for good
           if (s.tv && s.z < OUT_Z) {
             s.on = false; s.tv = false; free.push(s.i); live--; stolen++; carriedNow--; el.stolen.textContent = `${stolen} WALKED OUT`;
@@ -705,9 +726,10 @@ export default {
       for (const k of crates) { k.m.rotation.y = T * 1.5; k.m.position.y = 0.5 + Math.sin(T * 3) * 0.1; }
       for (let k = puddles.length - 1; k >= 0; k--) if ((puddles[k].t -= dt) <= 0) dropPuddle(puddles[k]);
 
+      aim(dt);
       // ----- the HUD -----
       el.clock.textContent = phase === 'over' ? (won ? 'CLOSED' : fmt(CLOSE - T)) : fmt(CLOSE - (play ? T : 0)); el.sign.classList.toggle('low', play && CLOSE - T < 30);
-      el.inside.textContent = S.reduce((a, s) => a + (s.on && !s.fall && s.z > -10.5 ? 1 : 0), 0);
+      const inN = S.reduce((a, s) => a + (s.on && !s.fall && s.z > -10.5 ? 1 : 0), 0); if (inN !== shownIn) { shownIn = inN; el.inside.textContent = inN; }
       const sn = String(stock); if (el.stockN.textContent !== sn) el.stockN.textContent = sn; el.stock.classList.toggle('low', stock <= Math.max(3, STOCK * 0.2));
       F.forEach((f, i) => { const r = el.rows[i]; r.children[1].firstChild.style.transform = `scaleX(${(f.hp / 100).toFixed(3)})`; r.children[3].textContent = f.ko; r.classList.toggle('down', f.down); r.classList.toggle('pow', f.boost > 0 || f.jack > 0); });
     };

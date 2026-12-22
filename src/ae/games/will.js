@@ -6,8 +6,14 @@
 // when you hold the will. Most rounds won wins; seconds holding the will break a tie. No physics engine: circles and boxes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { P, Gp, bake, SKIN } from '../chars.js';
+import { P as P0, Gp, bake, SKIN } from '../chars.js';
+import { framer } from '../shot.js';
 
+
+// The film is black and white, the family is not: everything the house is made of is painted grey as it is built (no filter
+// over the picture, which hid whose body was whose), and only people and the will keep their colours.
+const grey = c => { const k = c && c.isColor ? c : new THREE.Color(c), l = Math.pow(k.r * 0.3 + k.g * 0.59 + k.b * 0.11, 1.12) * 1.12; return new THREE.Color(l * 1.02, l, l * 0.94); };
+const P = (geo, c, pos, o) => P0(geo, grey(c), pos, o);
 const HX = 9, HZ = 4.8, RAD = 0.42, PI = Math.PI, DOOR = 0.95, WT = 0.1;
 const SEARCH = 0.95, SIGN = 1.2, NEAR_LAW = 1.3, HINT1 = 14, HINT2 = 28;
 // the six rooms: three across the back, three across the front
@@ -48,6 +54,16 @@ const FURN = [
   const out = (it.nx ? it.w : it.d) / 2 + 0.5; it.sx = it.x + it.nx * out; it.sz = it.z + it.nz * out; it.room = roomAt(it.x, it.z); return it;
 });
 const BLOCKS = WALLS.concat(FURN.filter(it => !it.flat).map(it => ({ x: it.x, z: it.z, hx: it.w / 2, hz: it.d / 2 })));
+// Where a dropped will comes down: up to `far` from (x, z) along (dx, dz), in the same room, and always on open floor.
+// It used to be nudged out of a piece of furniture once, which could leave it inside the wall behind (between the safe and
+// the study's wall), where nobody could reach it. Now it backs up toward whoever dropped it until a person would fit there.
+const free = (x, z) => !BLOCKS.some(b => Math.abs(x - b.x) < b.hx + RAD * 0.9 && Math.abs(z - b.z) < b.hz + RAD * 0.9);
+export function landing(x, z, dx, dz, far) {
+  const m = Math.sqrt(dx * dx + dz * dz) || 1, r = ROOMS[roomAt(x, z)], tx = Math.max(r.x - 2.5, Math.min(r.x + 2.5, x + dx / m * far)), tz = Math.max(r.z - 1.95, Math.min(r.z + 1.95, z + dz / m * far));
+  for (let k = 0; k <= 12; k++) { const px = tx + (x - tx) * k / 12, pz = tz + (z - tz) * k / 12; if (free(px, pz)) return [px, pz]; }
+  return [x, z];
+}
+export const houseBlocks = BLOCKS;
 // open floor for the props: three spots a room
 const PSPOTS = ROOMS.flatMap(r => [[r.x, r.z], [r.x - 1.3, r.z + 0.6], [r.x + 1.3, r.z - 0.4]]);
 const G_ = { box: (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl: (a, b, h, s = 10) => new THREE.CylinderGeometry(a, b, h, s), sph: (r) => new THREE.SphereGeometry(r, 10, 8), tor: (r, t) => new THREE.TorusGeometry(r, t, 6, 16) };
@@ -78,11 +94,10 @@ export default {
     const SECS = Math.max(8, ctx.opt('round', 70)), ROUNDS = Math.max(1, Math.min(6, Math.round(ctx.opt('willrounds', 3))));
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x16130f);
     const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 90);
-    scene.add(new THREE.HemisphereLight(0xfff4e0, 0x3a3026, 1.3));
-    const sun = new THREE.DirectionalLight(0xfff0d8, 1.8); sun.position.set(-5, 15, 8); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
+    scene.add(new THREE.HemisphereLight(0xfffaf0, 0x4a463e, 1.5));
+    const sun = new THREE.DirectionalLight(0xfff8ea, 2.1); sun.position.set(-5, 15, 8); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
     Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 8, bottom: -8, near: 1, far: 40 }); sun.shadow.bias = -0.0005; scene.add(sun);
     const own = [], keep = o => { own.push(o); return o; }; let dead = false;
-    ctx.canvas.style.filter = 'grayscale(.9) contrast(1.18) brightness(1.06)';
 
     // ----- the floor: one canvas with every room's floor and its name -----
     const FW = HX * 2 + 0.4, FD = HZ * 2 + 0.4, fc = document.createElement('canvas'); fc.width = 1024; fc.height = 560;
@@ -102,6 +117,7 @@ export default {
         x.font = '800 30px Oxanium, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(255,255,255,.34)'; x.strokeStyle = 'rgba(0,0,0,.5)'; x.lineWidth = 4;
         const ly = r.r ? pz(r.z - 1.45) : pz(r.z + 1.2); x.strokeText(r.name, px(r.x), ly); x.fillText(r.name, px(r.x), ly);
       }
+      const im = x.getImageData(0, 0, fc.width, fc.height), d = im.data; for (let i = 0; i < d.length; i += 4) { const l = Math.min(255, Math.pow((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255, 1.15) * 262); d[i] = l; d[i + 1] = l * 0.985; d[i + 2] = l * 0.95; } x.putImageData(im, 0, 0);
       ftx.needsUpdate = true;
     }
     paintFloor(); if (document.fonts && rich) document.fonts.ready.then(() => { if (!dead) paintFloor(); });
@@ -131,7 +147,7 @@ export default {
         m.traverse(o => {
           if (!o.isMesh) return; const gg = o.geometry.clone(); gg.applyMatrix4(o.matrixWorld); for (const k of Object.keys(gg.attributes)) if (k !== 'position' && k !== 'normal') gg.deleteAttribute(k);
           if (!gg.attributes.normal) gg.computeVertexNormals(); if (!gg.index) gg.setIndex([...Array(gg.attributes.position.count).keys()]);
-          const mat = Array.isArray(o.material) ? o.material[0] : o.material, c = mat && mat.color ? mat.color : new THREE.Color(it.col), cnt = gg.attributes.position.count, col = new Float32Array(cnt * 3);
+          const mat = Array.isArray(o.material) ? o.material[0] : o.material, c = grey(mat && mat.color ? mat.color : it.col), cnt = gg.attributes.position.count, col = new Float32Array(cnt * 3);
           for (let k = 0; k < cnt; k++) { col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; } gg.setAttribute('color', new THREE.BufferAttribute(col, 3)); geos.push(gg);
         });
       });
@@ -150,8 +166,8 @@ export default {
 
     // ----- the will, and the spotlight that follows it -----
     const will = { x: 0, z: 0, y: 0, holder: null, fly: 0, fx: 0, fz: 0, tx: 0, tz: 0, lock: null, lockT: 0, spot: -1 };
-    will.g = bake(Gp(P(G_.cyl(0.11, 0.11, 0.62, 12), 0xf7f0d8, [0, 0, 0], { r: [0, 0, PI / 2] }), P(G_.cyl(0.125, 0.125, 0.1, 12), 0xc01f2a, [0, 0, 0], { r: [0, 0, PI / 2] }), P(G_.sph(0.07), 0xc01f2a, [0, -0.1, 0.09], { s: [1, 1, 0.5] })), [], { shadows: true }); scene.add(will.g);
-    const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.25, 1.0, 9, 20, 1, true)), keep(new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))); beam.position.y = 4.5;
+    will.g = bake(Gp(P0(G_.cyl(0.11, 0.11, 0.62, 12), 0xffe9a0, [0, 0, 0], { r: [0, 0, PI / 2] }), P0(G_.cyl(0.125, 0.125, 0.1, 12), 0xc01f2a, [0, 0, 0], { r: [0, 0, PI / 2] }), P0(G_.sph(0.07), 0xc01f2a, [0, -0.1, 0.09], { s: [1, 1, 0.5] })), [], { shadows: true }); scene.add(will.g);
+    const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.25, 1.0, 9, 20, 1, true)), keep(new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }))); beam.position.y = 4.5;
     const pool = new THREE.Mesh(keep(new THREE.CircleGeometry(1.0, 24)), keep(new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }))); pool.rotation.x = -PI / 2; pool.position.y = 0.03;
     const spot = new THREE.Group(); spot.add(beam, pool); scene.add(spot);
 
@@ -195,12 +211,12 @@ export default {
     });
     props.forEach(p => { p.away = 0; place(p); });
 
-    hud.insertAdjacentHTML('beforeend', `<div class="film"></div><div class="ledger">${F.map(f => `<div><span>${f.seat.name}</span><i><b></b></i><em>0</em></div>`).join('')}</div><div class="watch"></div><div class="rnd"></div><div class="ae-chip law"><span class="nm">LAWYER</span><i><b></b></i></div><div class="title"></div>`);
+    hud.insertAdjacentHTML('beforeend', `<div class="film"></div><div class="ledger">${F.map(f => `<div style="--mine:${ctx.color(f.seat)}"><span>${f.seat.name}</span><i><b></b></i><em>0</em></div>`).join('')}</div><div class="watch"></div><div class="rnd"></div><div class="ae-chip law"><span class="nm">LAWYER</span><i><b></b></i></div><div class="title"></div>`);
     const el = { rows: [...hud.querySelectorAll('.ledger div')], watch: hud.querySelector('.watch'), rnd: hud.querySelector('.rnd'), title: hud.querySelector('.title'), law: hud.querySelector('.ae-chip.law'), film: hud.querySelector('.film') };
-    let titleT = 0; const title = ([a, b], secs = 1.7) => { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.add('on'); titleT = secs; };
+    const clamp = (v, a, b) => v < a ? a : v > b ? b : v; let titleT = 0; const title = ([a, b], secs = 1.7) => { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.add('on'); titleT = secs; };
     const snd = (name, vol = 0.8) => ctx.sfx(ctx.hasSound(name) ? name : 'thud', vol, 0.9 + Math.random() * 0.25);
 
-    let T = 0, left = SECS, phase = 'intro', pt = ctx.test ? 1 : 3.4, round = 0, hintT = 0, hint = 0, shake = 0, camX = 0, camZ = 0, lastSec = 99, late = false;
+    let T = 0, left = SECS, phase = 'intro', pt = ctx.test ? 1 : 3.4, round = 0, hintT = 0, hint = 0, shake = 0, lastSec = 99, late = false;
     const worth = () => (ROUNDS >= 3 && round === ROUNDS ? 2 : 1);
     const G = { scene, camera, done: false, results: [], headline: '', F, will, props, lawyer, spots: FURN, rooms: ROOMS, get phase() { return phase; }, get left() { return left; }, get round() { return round; }, get rounds() { return ROUNDS; }, get hint() { return hint; } };
     for (const f of F) { ctx.screen(f.seat, { kind: 'stick', hint: 'Move · stand still to search', buttons: [{ label: 'WHACK', sub: 'swing · shove · dodge' }] }); ctx.status(f.seat, { msg: 'Search the house' }); }
@@ -223,9 +239,7 @@ export default {
       return [round === 1 ? 'FIND THE WILL!' : 'It is hidden again', `${r} · the lawyer waits in the ${lr.name}`];
     }
     function drop(f, dx, dz, far) { // the will leaves f's hands and sails off, staying in f's room
-      if (will.holder !== f) return; will.holder = null; f.sign = 0; const m = Math.hypot(dx, dz) || 1, r = ROOMS[roomAt(f.x, f.z)];
-      will.fx = f.x; will.fz = f.z; will.tx = Math.max(r.x - 2.5, Math.min(r.x + 2.5, f.x + dx / m * far)); will.tz = Math.max(r.z - 1.95, Math.min(r.z + 1.95, f.z + dz / m * far));
-      for (const b of BLOCKS) { const ox = b.hx + 0.35 - Math.abs(will.tx - b.x), oz = b.hz + 0.35 - Math.abs(will.tz - b.z); if (ox > 0 && oz > 0) { if (ox < oz) will.tx += Math.sign(will.tx - b.x || 1) * ox; else will.tz += Math.sign(will.tz - b.z || 1) * oz; } }
+      if (will.holder !== f) return; will.holder = null; f.sign = 0; will.fx = f.x; will.fz = f.z; [will.tx, will.tz] = landing(f.x, f.z, dx, dz, far);
       will.fly = 0.5; will.lock = f; will.lockT = 1.1; ctx.status(f.seat, { msg: 'You dropped it!' });
     }
     function ko(a, f) { // a prop to the head: sit down
@@ -313,14 +327,27 @@ export default {
       }
     }
     const v3 = new THREE.Vector3(), place2D = (node, x, y, z) => { v3.set(x, y, z).project(camera); node.style.left = ((v3.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px'; node.style.top = ((0.5 - v3.y * 0.5) * innerHeight).toFixed(1) + 'px'; };
+    // The camera looks steeply down into the house and stands as close as it can with the whole family in the picture (and the
+    // lawyer once somebody runs for him): the full house while they search all over it, much closer when they fight over the will.
+    const shot = framer(camera, { pitch: 1.08, side: 0.93, top: 0.84, bottom: 0.8, out: 3, into: 1.4, pan: 2.4 });
+    const whole = () => { shot.clear(); for (const x of [-HX, HX]) { shot.add(x, 1, -HZ); shot.add(x * 0.8, 2.6, -HZ); shot.add(x, 0.3, HZ); } }; let wholeD = 0, wholeA = 0;
+    function film(dt) {
+      if (wholeA !== camera.aspect) { wholeA = camera.aspect; whole(); wholeD = shot.away(0, 0.15); }
+      shot.clear(); let x0 = 99, x1 = -99, z0 = 99, z1 = -99; const see = (x, z) => { shot.add(x - 1, 0, z); shot.add(x + 1, 2.6, z); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; };
+      for (const f of F) see(f.x, f.z); if (will.holder || will.spot === -2) see(lawyer.x, lawyer.z);
+      const fx = clamp((x0 + x1) / 2, -5, 5), fz = clamp((z0 + z1) / 2 - 0.3, -2.4, 2.4); shake = Math.max(0, shake - dt * 2.2);
+      if (phase !== 'play' || shot.away(fx, fz) > wholeD * 0.86) shot.aim(dt, { near: wholeD, far: wholeD, fx: 0, fz: 0.15, shake }); else shot.aim(dt, { near: 11, fx, fz, shake });
+    }
+    function wallsOut(f) { // (every player against every wall and cupboard, twice a frame: the far ones cost four comparisons)
+      for (let i = 0; i < BLOCKS.length; i++) {
+        const b = BLOCKS[i], rx = b.hx + RAD, rz = b.hz + RAD, x = f.x, z = f.z; if (x <= b.x - rx || x >= b.x + rx || z <= b.z - rz || z >= b.z + rz) continue;
+        const ox = x < b.x ? b.x - rx - x : b.x + rx - x, oz = z < b.z ? b.z - rz - z : b.z + rz - z;
+        if ((ox < 0 ? -ox : ox) < (oz < 0 ? -oz : oz)) f.x = x + ox; else f.z = z + oz;
+      }
+    }
     G.update = dt => {
       T += dt; if ((titleT -= dt) <= 0) el.title.classList.remove('on');
-      // the camera holds the whole house, leans a little toward the will and shakes on knockouts
-      const fit = Math.max(1, 1.78 / camera.aspect);
-      camX += (will.x * 0.08 - camX) * Math.min(1, dt * 2); camZ += (will.z * 0.06 - camZ) * Math.min(1, dt * 2);
-      shake = Math.max(0, shake - dt * 2.2); const sh = shake * shake * 0.55, jx = (Math.random() - 0.5) * sh, jy = (Math.random() - 0.5) * sh;
-      // (a little closer than it was, and aimed further in, so the house fills the frame down to the ledger instead of leaving a third of it empty)
-      camera.position.set(camX + jx, (15.4 + jy - (late ? 0.6 : 0)) * fit, 1.3 + (9.8 - (late ? 0.4 : 0)) * fit + camZ); camera.lookAt(camX * 0.9 + jx * 0.4, 0, 1.3 + camZ);
+      film(dt);
       for (const P_ of pops) if (P_.t > 0) { P_.t -= dt; const k = 1 - P_.t / 0.75, e = k < 0.18 ? k / 0.18 * 1.15 : 1.15 - Math.min(0.15, (k - 0.18) * 0.6); P_.sp.scale.set(1.9 * e * P_.big, 1.19 * e * P_.big, 1); P_.sp.material.opacity = Math.min(1, P_.t * 4); P_.sp.position.y += dt * 0.5; if (P_.t <= 0) P_.sp.visible = false; }
       if (phase === 'intro') { if ((pt -= dt) <= 0) { phase = 'play'; const t = hide(); title(t, 2.4); ctx.banner('FIND IT!', '', 0.9); ctx.sfx('ding'); } }
       else if (phase === 'between') { if ((pt -= dt) <= 0) { phase = 'play'; const t = hide(); title(t, 2.4); ctx.sfx('ding'); } }
@@ -367,7 +394,7 @@ export default {
       // everyone is a circle: push apart, keep out of walls and furniture, stay in the house
       for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = F[i], b = F[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < RAD * 2 && d > 0.0001) { const k = (RAD * 2 - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
       for (const f of F) {
-        for (let pass = 0; pass < 2; pass++) for (const b of BLOCKS) { const dx = f.x - b.x, dz = f.z - b.z, ox = b.hx + RAD - Math.abs(dx), oz = b.hz + RAD - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) f.x += Math.sign(dx || 1) * ox; else f.z += Math.sign(dz || 1) * oz; } }
+        wallsOut(f); wallsOut(f);
         f.x = Math.max(-HX + WT + RAD, Math.min(HX - WT - RAD, f.x)); f.z = Math.max(-HZ + WT + RAD, Math.min(HZ - WT - RAD, f.z));
         f.ch.root.position.set(f.x, 0, f.z); f.ch.root.rotation.y = f.face; f.ch.root.visible = !(f.inv > 0 && f.stun <= 0 && Math.floor(T * 14) % 2 === 0); f.ch.update(T, dt);
         // pick things up by walking into them

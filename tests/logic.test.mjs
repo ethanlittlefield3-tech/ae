@@ -964,3 +964,13 @@ test('menu: games go in kind order, and in catalog order inside a kind', () => {
   assert.equal(s.length, CATALOG.length); assert.equal(new Set(s.map(g => g.id)).size, CATALOG.length);
   for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i]; assert.ok(at(a.id) < at(b.id) || (at(a.id) === at(b.id) && CATALOG.indexOf(a) < CATALOG.indexOf(b)), a.id + ' before ' + b.id); }
 });
+
+test('THE WILL: a dropped will always comes down on open floor that somebody can walk to', async () => {
+  const { landing, houseBlocks: B } = await import('../src/ae/games/will.js'), R = 0.42, bad = [];
+  const hit = (x, z, r) => B.some(b => Math.abs(x - b.x) < b.hx + r && Math.abs(z - b.z) < b.hz + r);
+  for (let x = -8.4; x <= 8.4; x += 0.3) for (let z = -4.2; z <= 4.2; z += 0.3) {
+    if (hit(x, z, R)) continue; // nobody can stand there
+    for (let a = 0; a < 16; a++) for (const far of [1.5, 3]) { const [tx, tz] = landing(x, z, Math.cos(a / 16 * Math.PI * 2), Math.sin(a / 16 * Math.PI * 2), far); if (hit(tx, tz, R * 0.85)) bad.push([x, z, a, far]); }
+  }
+  assert.deepEqual(bad.slice(0, 3), []);
+});
