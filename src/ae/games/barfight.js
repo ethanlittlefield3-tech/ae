@@ -331,7 +331,7 @@ export default {
           if (c.stun > 0) { c.stun -= dt; c.ch.st.move = c.stun > 0.5 ? 'sit' : 'panic'; }
           else {
             const m = Math.min(1, Math.hypot(sx, sy)), sp = c.hold && c.hold.k === 'chair' ? 3.6 : 4.4;
-            c.vx += (sx * sp - c.vx) * Math.min(1, dt * 10); c.vz += (-sy * sp - c.vz) * Math.min(1, dt * 10);
+            c.vx += (sx * sp - c.vx) * Math.min(1, dt * 18); c.vz += (-sy * sp - c.vz) * Math.min(1, dt * 18); // (at 10 a brawler took a fifth of a second to get going and to stop: it read as sliding)
             if (m > 0.12) c.h = Math.atan2(sx, -sy);
             c.ch.st.move = c.swingT > 0 ? 'swing' : c.hold && c.hold.k === 'chair' ? (m > 0.15 ? 'carry' : 'carry') : m > 0.15 ? 'run' : 'stand'; c.ch.st.rate = 12;
             if (c.cool <= 0 && p0) melee(c);

@@ -1510,7 +1510,20 @@ try {
   await play('barfight');
   ok('BAR FIGHT starts: seven brawlers in the saloon, chairs on the floor, bottles on the bar', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'barfight' && AE.game.F.length === 7 && AE.game.phase === 'fight' && AE.game.items.filter(i => i.k === 'chair' && i.st === 'rest').length >= 8 && AE.game.items.some(i => i.k === 'bottle' && i.slot >= 0), null, 20000));
   ok('Every phone gets a stick, PUNCH and GRAB', (await Promise.all(phones.map(p => waitFor(p, () => /PUNCH/.test(document.getElementById('scr').textContent) && /GRAB/.test(document.getElementById('scr').textContent))))).every(Boolean));
-  const bfTry = async (setup, ph, i, id, check, arg) => { for (let k = 0; k < 3; k++) { await tv$(setup); await holdB(ph, i, id + k); if (await waitFor(tv, check, arg, 3000)) return true; } return false; };
+  { // a brawler answers the stick: every step of the game's own time is noted on the TV while phone 1 pushes the stick and lets go
+    await tv$(() => { const G = AE.game; G.place(0, -6.5, 2, Math.PI / 2); [1, 2, 3, 4, 5, 6].forEach((i, n) => G.place(i, 1.5 + n * 1.1, -3.2, 0));
+      const D = window.__bfFeel = { t: 0, rows: [], f: AE.frame };
+      AE.frame = (dt, draw) => { D.f(dt, draw); D.t += dt; const c = AE.game && AE.game.F && AE.game.F[0]; if (c && D.rows.length < 900) D.rows.push([D.t, AE.seats.ctl(c.seat).x, c.vx]); }; });
+    const za = await phones[0].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await phones[0].mouse.move(ax, ay); await phones[0].mouse.down(); await phones[0].mouse.move(ax + 140, ay, { steps: 4 });
+    const ran = await waitFor(tv, () => window.__bfFeel.rows.some(r => r[2] > 3), null, 8000);
+    await tv.waitForTimeout(500); await phones[0].mouse.up();
+    await waitFor(tv, () => { const R = window.__bfFeel.rows, r = R[R.length - 1]; return r && Math.abs(r[1]) < 0.02 && Math.abs(r[2]) < 0.05; }, null, 8000);
+    const fl = await tv$(() => { const D = window.__bfFeel; AE.frame = D.f; const R = D.rows, vmax = Math.max(...R.map(r => r[2])), smax = Math.max(...R.map(r => r[1]));
+      const i0 = R.findIndex(r => r[1] >= 0.9 * smax), i1 = R.findIndex((r, i) => i >= i0 && r[2] >= 0.9 * vmax), j0 = R.findIndex((r, i) => i > i1 && r[1] <= 0.1 * smax), j1 = R.findIndex((r, i) => j0 >= 0 && i >= j0 && r[2] <= 0.1 * vmax);
+      return { go: i0 >= 0 && i1 >= 0 ? +(R[i1][0] - R[i0][0]).toFixed(3) : null, stop: j0 >= 0 && j1 >= 0 ? +(R[j1][0] - R[j0][0]).toFixed(3) : null, vmax: +vmax.toFixed(2), steps: R.length }; });
+    ok('A brawler answers the stick: running at full speed, and stopped, under 0.12 s of the game\'s time after the stick is pushed or let go', ran && fl.go !== null && fl.stop !== null && fl.go < 0.12 && fl.stop < 0.12, JSON.stringify(fl)); }
+  const bfTry =async (setup, ph, i, id, check, arg) => { for (let k = 0; k < 3; k++) { await tv$(setup); await holdB(ph, i, id + k); if (await waitFor(tv, check, arg, 3000)) return true; } return false; };
   ok('PUNCH hurts the friend in front', await bfTry(() => { const G = AE.game; G.place(0, -1, 0.4, 0); G.place(1, -1, 1.2, Math.PI); }, phones[0], 0, 71, () => AE.game.F[1].hp < 150));
   ok('GRAB at the bar takes a bottle off it', await bfTry(() => { const G = AE.game; G.place(2, G.slots[3], -3.9, Math.PI); }, phones[2], 1, 74, () => AE.game.F[2].hold && AE.game.F[2].hold.k === 'bottle'));
   ok('...and the buttons turn into SMASH and THROW', await waitFor(phones[2], () => /SMASH/.test(document.getElementById('scr').textContent) && /THROW/.test(document.getElementById('scr').textContent), null, 6000));
