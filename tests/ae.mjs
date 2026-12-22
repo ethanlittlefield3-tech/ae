@@ -47,6 +47,16 @@ const waitFor = async (page, fn, arg, ms = 30000) => { try { await page.waitForF
 const tv$ = (fn, arg) => tv.evaluate(fn, arg);
 const tapOpt = (p, id) => p.locator(`.opts button[data-id="${id}"]`).click({ timeout: 8000 * SLOW });
 const draws = () => tv$(() => KIT.renderer.info.render.calls);
+// The smallest players' name tag on the TV now, as the height of its letters in px of a 720-line picture (the words fill
+// about 0.6 of a tag's height): only tags that are shown, in front of the camera and on the screen.
+const tagPx = () => tv$(() => {
+  const G = AE.game, cam = G && G.camera, c = document.querySelector('canvas'), H = c.clientHeight, out = []; if (!cam) return null;
+  const V = cam.position.clone(), U = V.clone(), S = V.clone(), up = V.clone().setFromMatrixColumn(cam.matrixWorld, 1).normalize();
+  G.scene.traverse(o => { if (!o.isSprite || !o.userData.aeTag) return; let v = o.visible; for (let p = o.parent; v && p; p = p.parent) v = p.visible; if (!v || !o.parent) return;
+    o.getWorldPosition(V); o.getWorldScale(S); U.copy(V).addScaledVector(up, S.y); V.project(cam); U.project(cam);
+    if (V.z > 1 || V.z < -1 || Math.abs(V.x) > 1 || Math.abs(V.y) > 1) return; out.push(Math.abs(U.y - V.y) * 0.5 * H * 0.6 * 720 / H); });
+  return out.length ? Math.min(...out) : null;
+});
 let tv, phones = [];
 
 try {
@@ -973,6 +983,7 @@ try {
     { const w = fi[4]; await tv$(i => AE.game.wipe(i), w);
       ok('A sunk fleet: the phone says SPACE DUST', await waitFor(phones[4], () => /SPACE DUST/.test(document.getElementById('scr').textContent), null, 6000));
       ok('...and the station builds a new fleet a few seconds later', await waitFor(tv, i => AE.game.F[i].dead <= 0 && AE.game.F[i].ships.every(s => s.alive), w, 12000) && await waitFor(phones[4], () => /BOOST/.test(document.getElementById('scr').textContent), null, 8000)); }
+    { const px = await tagPx(); ok("Every admiral's name tag reads from the couch: letters 14 px or more on a 720-line TV", px >= 13.9, px); }
     await tv.waitForTimeout(800); await tv.screenshot({ path: 'tests/out/tv-battle.png' });
     ok('BATTLE draws in under 150 draw calls', (await draws()) < 150, await draws());
     const lose = await tv$(() => { AE.game.kill(1); return AE.game.F.filter(f => f.team === 1 && f.seat).map(f => f.seat.uid); });
