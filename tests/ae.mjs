@@ -598,6 +598,10 @@ try {
     await g.dispatchEvent('pointerup', { pointerId: 40, pointerType: 'touch', bubbles: true }); await g2.dispatchEvent('pointerup', { pointerId: 46, pointerType: 'touch', bubbles: true }); }
   await tv.screenshot({ path: 'tests/out/tv-van.png' });
   ok('GETAWAY VAN draws in under 200 draw calls', (await draws()) < 200, await draws());
+  await tv$(() => { const [a, b] = AE.game.R; b.van.d = a.van.d + 60; });
+  ok('One van far ahead: the TV splits, and each crew still sees its own van', await waitFor(tv, () => AE.game.split && AE.game.seen().join() === 'true,true', null, 6000));
+  await tv$(() => { const [a, b] = AE.game.R; b.van.d = a.van.d + 6; });
+  ok('...and back together they share one picture again', await waitFor(tv, () => !AE.game.split && AE.game.seen().join() === 'true,true', null, 6000));
   await tv$(() => { AE.game.R[1].van.d = 2; AE.game.R[0].van.d = 20; AE.game.endLeg(0); });
   ok('The first van to the end of a leg starts the next one ahead, and the jobs swap', await waitFor(tv, () => AE.game.leg === 1 && AE.game.jobs()[0] === 'gas' && AE.game.crew(0).d > AE.game.crew(1).d + 10, null, 6000) && await waitFor(phones[0], () => /GAS/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000), await tv$(() => AE.game.jobs().join() + ' ' + AE.game.crew(0).d.toFixed(0) + '/' + AE.game.crew(1).d.toFixed(0)));
   await waitFor(tv, () => AE.game.phase === 'drive', null, 8000);

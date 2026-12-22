@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, bake } from '../chars.js';
+import { softPuffs } from '../puffs.js';
 import { rng } from '../rng.js';
 
 const PI = Math.PI, SEG = 0.5;
@@ -86,7 +87,8 @@ export default {
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), NLEGS = Math.max(1, Math.min(3, ctx.opt('vanlegs', 3))), LENK = Math.max(0.15, ctx.opt('vanlen', 1));
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
-    const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x000000, 60, 190);
+    const stage = new THREE.Scene(), scene = new THREE.Scene(); // `scene` is the world; the shell draws `stage`, which is empty and has the world drawn once, or once for each van (see drawWorld)
+    scene.fog = new THREE.Fog(0x000000, 60, 190);
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 420);
     const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.3); scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
@@ -348,9 +350,9 @@ export default {
     const BN = 90, bills = Array.from({ length: BN }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, t: 0 })), billIM = new THREE.InstancedMesh(billG, billM, BN); billIM.frustumCulled = false; scene.add(billIM);
     const pileG = keep(new THREE.BoxGeometry(1.3, 0.22, 0.9)), pileM = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x1a2a14, roughness: 0.7 })), GREEN = new THREE.Color(0x5fbf4a), BLUE = new THREE.Color(0x2a6bff), piles = Array.from({ length: 16 }, () => ({ on: false, d: 0, lat: 0, t: 0, by: null, land: 0 }));
     const pileIM = new THREE.InstancedMesh(pileG, pileM, piles.length); pileIM.frustumCulled = false; pileIM.castShadow = L.sh; for (let q = 0; q < piles.length; q++) pileIM.setColorAt(q, GREEN); pileIM.count = 0; scene.add(pileIM);
-    const smokeM = keep(new THREE.MeshBasicMaterial({ color: 0x8a7a6a, transparent: true, opacity: 0.6, depthWrite: false })), smokeG = keep(new THREE.SphereGeometry(1, 8, 6));
-    const puffs = Array.from({ length: 22 }, () => { const m = new THREE.Mesh(smokeG, smokeM.clone()); own.push(m.material); m.visible = false; scene.add(m); return { m, t: 9 }; });
-    const puff = (x, z, s = 1, col = 0x8a7a6a, y = 0.8) => { const p = puffs.find(p => p.t > 0.9) || puffs.reduce((a, b) => a.t > b.t ? a : b); p.t = 0; p.s = s; p.y = y; p.m.material.color.set(col); p.m.position.set(x, y, z); p.m.visible = true; };
+    const smoke = softPuffs(26, keep); scene.add(smoke.mesh);
+    const puffs = Array.from({ length: 26 }, () => ({ t: 9, x: 0, y: 0, z: 0, s: 1 }));
+    const puff = (x, z, s = 1, col = 0x8a7a6a, y = 0.8) => { let i = 0; for (let k = 0; k < puffs.length; k++) if (puffs[k].t > puffs[i].t) i = k; const p = puffs[i]; p.t = 0; p.s = s; p.x = x; p.y = y; p.z = z; smoke.set(i, x, y, z, 0.6 * s, col, 0.9); };
     // sparks: a tyre on its rim, a wall scrape, a biker going down
     const sparkM = keep(new THREE.MeshBasicMaterial({ color: 0xffc04a })), sparkG = keep(new THREE.BoxGeometry(0.08, 0.08, 0.3)), SN = 50;
     const sparks = Array.from({ length: SN }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0 })), sparkIM = new THREE.InstancedMesh(sparkG, sparkM, SN); sparkIM.frustumCulled = false; scene.add(sparkIM);
@@ -380,10 +382,10 @@ export default {
       <div class="leg">${LEGS.slice(0, NLEGS).map(l => `<span>${l.id.toUpperCase()}</span>`).join('')}</div><div class="prog"><b></b>${RACE ? R.map(k => `<em class="m${k.i}"></em>`).join('') : ''}</div>
       <div class="slow"><b>SLOW<br>DOWN</b></div><div class="radio"></div>
       <div class="warn"><b></b><small></small></div><div class="dyebox"><b>DYE PACK!</b><small>CASH CREW: THROW IT OUT</small><em></em></div>
-      <div class="speed"></div><div class="pop"></div><div class="siren"></div><div class="dye"></div><div class="crew"></div><div class="card"><small></small><h2></h2><p></p></div><div class="credits"><div class="roll"></div></div>`;
+      <div class="split"></div><div class="speed"></div><div class="pop"></div><div class="siren"></div><div class="dye"></div><div class="crew"></div><div class="card"><small></small><h2></h2><p></p></div><div class="credits"><div class="roll"></div></div>`;
     if (RACE) hud.classList.add('race');
     for (const k of R) { const q = x => hud.querySelector(`.s${k.i} ${x}`); k.el = { take: q('.take'), takeB: q('.take b'), heat: q('.heat'), heatB: q('.heat .bar b'), dmg: q('.dmg'), dmgB: q('.dmg .bar b'), mph: q('.mph b'), slip: q('.slip'), side: hud.querySelector(`.s${k.i}`), mark: hud.querySelector(`.prog .m${k.i}`) }; }
-    const el = { speed: hud.querySelector('.speed'), pop: hud.querySelector('.pop'), warn: hud.querySelector('.warn'), warnB: hud.querySelector('.warn b'), warnS: hud.querySelector('.warn small'), dyebox: hud.querySelector('.dyebox'), dyeT: hud.querySelector('.dyebox em'), dyeS: hud.querySelector('.dyebox small'), dye: hud.querySelector('.dye'), credits: hud.querySelector('.credits'), roll: hud.querySelector('.credits .roll'), siren: hud.querySelector('.siren'), legs: [...hud.querySelectorAll('.leg span')], prog: hud.querySelector('.prog b'), slow: hud.querySelector('.slow'), crew: hud.querySelector('.crew'), card: hud.querySelector('.card'), radio: hud.querySelector('.radio') };
+    const el = { split: hud.querySelector('.split'), speed: hud.querySelector('.speed'), pop: hud.querySelector('.pop'), warn: hud.querySelector('.warn'), warnB: hud.querySelector('.warn b'), warnS: hud.querySelector('.warn small'), dyebox: hud.querySelector('.dyebox'), dyeT: hud.querySelector('.dyebox em'), dyeS: hud.querySelector('.dyebox small'), dye: hud.querySelector('.dye'), credits: hud.querySelector('.credits'), roll: hud.querySelector('.credits .roll'), siren: hud.querySelector('.siren'), legs: [...hud.querySelectorAll('.leg span')], prog: hud.querySelector('.prog b'), slow: hud.querySelector('.slow'), crew: hud.querySelector('.crew'), card: hud.querySelector('.card'), radio: hud.querySelector('.radio') };
     let radioT = 0; const radio = (t, hold = 3) => { el.radio.textContent = '📻 ' + t; el.radio.classList.add('on'); radioT = T + hold; };
     function crewHud() {
       el.crew.innerHTML = R.map(k => { const on = k.M, rows = [];
@@ -421,7 +423,7 @@ export default {
     // the van in front (the one still racing), and the one at the back
     const lead = () => { let b = null; for (const k of racing()) if (!b || k.van.d > b.van.d) b = k; return b || winner || R[0]; };
     const tail = () => { let b = null; for (const k of racing()) if (!b || k.van.d < b.van.d) b = k; return b || lead(); };
-    const G = { scene, camera, done: false, results: [], headline: '', C, R, cops, traffic, piles, get van() { return R[0].van; }, get phase() { return phase; }, get leg() { return legI; },
+    const G = { scene: stage, world: scene, camera, get split() { return split; }, done: false, results: [], headline: '', C, R, cops, traffic, piles, get van() { return R[0].van; }, get phase() { return phase; }, get leg() { return legI; },
       get heat() { sync(); return R[0].heat; }, set heat(v) { sync(); R[0].heat = v; if (cur === R[0]) heat = v; }, get loot() { sync(); return R[0].loot; }, get END() { return END; }, get warns() { return warns; },
       get race() { return RACE; }, get winner() { return winner; }, get gas() { return R[0].gas; }, get brake() { return R[0].brake; }, get bumper() { return R[0].bumper; }, get warn() { return R[0].warn; },
       nextLimit, vlimAt: d => vlimK(kAt(d)), jobs: () => C.map(c => c.job) };
@@ -860,6 +862,9 @@ export default {
       } }
     }
 
+    // a spot over the road, `lat` off its middle: the mean of three, so the turn into a bend comes on softly
+    const camP = new THREE.Vector3(), A1 = { x: 0, z: 0 }, A2 = { x: 0, z: 0 };
+    const onRoad = (d, lat, out) => { out.x = out.z = 0; for (let k = -1; k <= 1; k++) { const q = d + k * 5, p = at(Math.max(0, q)), u = Math.min(0, q); out.x += (p.x + p.tx * u + p.nx * lat) / 3; out.z += (p.z + p.tz * u + p.nz * lat) / 3; } };
     G.update = dt => {
       T += dt; pt -= dt;
       if (phase === 'title' && pt <= 0) { phase = 'drive'; el.card.classList.remove('on'); if (legI === 0) ctx.banner('GO GO GO', RACE ? 'first van to the boat' : '', 0.9); ctx.sfx('ding'); }
@@ -880,7 +885,7 @@ export default {
       if (alarm) { alarm.visible = Math.floor(T * 6) % 2 === 0; if (opening && phase === 'title' && T % 0.5 < dt) ctx.tone({ type: 'square', f0: 1250, f1: 1180, dur: 0.18, vol: 0.02 }); }
       if (opening && phase === 'title' && !cardSwap && pt < pt0 * 0.48) { cardSwap = true; el.card.querySelector('small').textContent = leg.part; el.card.querySelector('h2').textContent = leg.name; el.card.classList.remove('on'); void el.card.offsetWidth; el.card.classList.add('on'); }
       if (rollAt && T > rollAt) { rollAt = 0; el.credits.classList.add('on'); }
-      for (const p of puffs) if (p.t < 0.9) { p.t += dt; const k = p.t / 0.9; p.m.scale.setScalar((0.6 + k * 2) * p.s); p.m.position.y = (p.y ?? 0.8) + k * 1.5; p.m.material.opacity = 0.6 * (1 - k); if (p.t >= 0.9) p.m.visible = false; }
+      for (let i = 0; i < puffs.length; i++) { const p = puffs[i]; if (p.t < 0.9) { p.t += dt; const k = p.t / 0.9; smoke.set(i, p.x, p.y + k * 1.5, p.z, (0.6 + k * 2) * p.s, null, p.t >= 0.9 ? 0 : 0.9 * (1 - k)); } } smoke.flush();
       // each van in the world, its crew, its board on the HUD
       for (const K of R) { use(K); drawVan(K, dt); }
       const L0 = lead(); use(L0);
@@ -891,25 +896,53 @@ export default {
       const sv = phase === 'drive' && G.near < 40 ? Math.min(0.55, (40 - G.near) / 40 * 0.6) : 0; el.siren.style.opacity = sv.toFixed(2); el.siren.classList.toggle('b', Math.floor(T * 4) % 2 === 0);
       if (phase === 'drive' && Math.random() < dt * 0.05) radio(RADIO[Math.floor(Math.random() * RADIO.length)]);
       if (phase === 'drive' && van.d > END * 0.86 && van.last !== legI) { van.last = legI; pop(legI === NLEGS - 1 ? (RACE && racing().length > 1 ? `${L0.short} VAN SEES THE BOAT!` : 'THE BOAT! GO GO GO!') : 'ALMOST THERE!', '#F2B33D'); camKick = Math.max(camKick, 0.5); }
-      // the chase camera, behind and above, swinging round the bends a little late. With two vans it frames both, pulling back as they spread out
+      // the chase camera drives on the road itself, behind and above, so no building ever stands between it and the vans in a bend.
+      // With two vans it frames both, pulling back as they spread out; under a bridge it ducks
       const fvs = racing().length ? racing() : winner ? [winner] : R.filter(k => k.out === 'busted').slice(0, 1), F = fvs.length ? fvs : [L0];
-      const vp = new THREE.Vector3(); for (const k of F) vp.add(k.van.root.position); vp.multiplyScalar(1 / F.length);
+      const vp = camP.set(0, 0, 0); for (const k of F) vp.add(k.van.root.position); vp.multiplyScalar(1 / F.length);
       const fd = F.reduce((a, k) => a + k.van.d, 0) / F.length, spread = Math.min(34, Math.max(...F.map(k => k.van.d)) - Math.min(...F.map(k => k.van.d)) + Math.abs(Math.max(...F.map(k => k.van.lat)) - Math.min(...F.map(k => k.van.lat))) * 0.5);
       const wp = at(fd), ta = Math.atan2(wp.tz, wp.tx); if (!camInit) { camA = ta; camInit = true; } let da = ta - camA; da = Math.atan2(Math.sin(da), Math.cos(da)); camA += da * Math.min(1, dt * 2.6);
-      const fv0 = L0.van, fx = Math.cos(camA), fz = Math.sin(camA), back = 11.5 + Math.min(3, fv0.v * 0.08) + spread * 0.34; shake = Math.max(0, shake - dt * 1.6);
+      const fv0 = L0.van, fx = Math.cos(camA), fz = Math.sin(camA), back = 9.6 + Math.min(2.4, fv0.v * 0.07) + spread * 0.36; shake = Math.max(0, shake - dt * 1.6);
       // during the title card the camera cranes from in front of the van (the bank beside it, on the first night) over the crew to the chase spot
       const tf = phase === 'title' ? Math.max(0, pt) / pt0 : 0, e = tf * tf * (3 - 2 * tf), nx = -fz, nz = fx;
-      const al = opening ? -back + (back + 15) * e : -back - 3 * e, sl = opening ? 2.6 * e : 3 * e, cy = (fv0.fly ? 7 : 6.6) + spread * 0.17 + (opening ? -3 * e + Math.sin(PI * e) * 3.5 : -1.2 * e);
-      camera.position.set(vp.x + fx * al + nx * sl + (Math.random() - 0.5) * shake, cy + (Math.random() - 0.5) * shake, vp.z + fz * al + nz * sl + (Math.random() - 0.5) * shake);
-      const la = 9 * (1 - e) + (opening ? Math.sin(PI * e) * 12 : 0), side = opening ? -3.5 * e : 0; camera.lookAt(vp.x + fx * la + nx * side, 0.6 + e * (opening ? 2.2 : 1), vp.z + fz * la + nz * side);
+      const al = opening ? -back + (back + 15) * e : -back - 3 * e, sl = opening ? 2.6 * e : 3 * e, cy = (fv0.fly ? 7 : 6.2) + spread * 0.12 + (opening ? -3 * e + Math.sin(PI * e) * 3.5 : -1.2 * e);
+      const la = 9 * (1 - e) + (opening ? Math.sin(PI * e) * 12 : 0), side = opening ? -3.5 * e : 0;
+      const dv = F.map(k => k.van.d), gap = Math.max(...dv) - Math.min(...dv), cd = Math.max(Math.min(...dv), Math.max(...dv) - 30) - 10.4 - Math.min(2.4, fv0.v * 0.07); // behind the last van
+      // two vans a street apart: a view each, their own side of the screen (under their own money), until they are bumper to bumper again
+      { const on = phase === 'drive' && F.length === 2 && !F.some(k => k.van.fly) && (split ? gap > 13 : gap > 22); if (on !== split) { split = on; for (const ty in inst) inst[ty].castShadow = !on && sun.castShadow; el.split.classList.toggle('on', on); for (const v of views) v.init = false; } if (split) for (const v of views) stepView(v, dt); }
+      let cx = vp.x + fx * al + nx * sl, cz = vp.z + fz * al + nz * sl, ax = vp.x + fx * la + nx * side, az = vp.z + fz * la + nz * side, ch = cy;
+      if (!fv0.fly) { const w = 1 - Math.min(1, e * 5), q = w * w * (3 - 2 * w), lat = F.reduce((a, k) => a + k.van.lat, 0) / F.length; onRoad(cd, lat * 0.55, A1); onRoad(cd + 19 + spread * 0.5, lat * 0.35, A2); cx += (A1.x - cx) * q; cz += (A1.z - cz) * q; ax += (A2.x - ax) * q; az += (A2.z - az) * q;
+        for (const ev of evs) if (ev.k === 'over') { const o = Math.abs(cd - ev.d); if (o < 24) { const u = Math.max(0, Math.min(1, (24 - o) / 15)); ch += (Math.min(ch, 4.7) - ch) * u * u * (3 - 2 * u); } } }
+      camera.position.set(cx + (Math.random() - 0.5) * shake, ch + (Math.random() - 0.5) * shake, cz + (Math.random() - 0.5) * shake);
+      camera.lookAt(ax, 0.6 + e * (opening ? 2.2 : 1), az);
       // speed: the lens widens, streaks come in at the edges, the horizon leans into the bends
       camKick = Math.max(0, camKick - dt * 1.8); const sp = phase === 'drive' ? Math.max(0, Math.min(1, fv0.v / leg.vmax)) : 0, fvv = 56 + sp * sp * 12 + camKick * 7;
       if (Math.abs(fvv - fov) > 0.05) { fov += (fvv - fov) * Math.min(1, dt * 4); camera.fov = fov; camera.updateProjectionMatrix(); }
       if (phase !== 'title') camera.rotateZ(-(fv0.sway || 0) * 0.08);
       const so = Math.max(0, (sp - 0.72) / 0.28).toFixed(2); if (so !== el.speedO) { el.speedO = so; el.speed.style.opacity = so; }
-      sky.position.copy(camera.position); ground.position.x = camera.position.x; ground.position.z = camera.position.z;
-      sun.position.set(vp.x - 10, 28, vp.z + 12); sun.target.position.set(vp.x + fx * 6, 0, vp.z + fz * 6);
+      lit.set(vp.x + fx * 6, 0, vp.z + fz * 6);
     };
+    // ----- the picture: the whole road, or a view for each van -----
+    let split = false; const lit = new THREE.Vector3(), views = R.map(K => ({ K, cam: new THREE.PerspectiveCamera(66, 0.9, 0.5, 420), at: new THREE.Vector3(), init: false }));
+    function stepView(v, dt) {
+      const k = v.K.van, back = 9.8 + Math.min(2.2, k.v * 0.07), cd = k.d - back; let y = 6; onRoad(cd, k.lat * 0.6, A1); onRoad(cd + 19, k.lat * 0.35, A2);
+      for (const ev of evs) if (ev.k === 'over') { const o = Math.abs(cd - ev.d); if (o < 24) { const u = Math.max(0, Math.min(1, (24 - o) / 15)); y += (Math.min(y, 4.7) - y) * u * u * (3 - 2 * u); } }
+      const q = v.init ? Math.min(1, dt * 14) : 1; v.init = true; v.cam.position.set(A1.x + (Math.random() - 0.5) * shake, y + (Math.random() - 0.5) * shake, A1.z + (Math.random() - 0.5) * shake);
+      v.at.x += (A2.x - v.at.x) * q; v.at.z += (A2.z - v.at.z) * q; v.at.y = 0.6; v.cam.lookAt(v.at); v.cam.rotateZ(-(k.sway || 0) * 0.08);
+      const f = 64 + Math.max(0, Math.min(1, k.v / leg.vmax)) ** 2 * 9; if (Math.abs(f - v.cam.fov) > 0.05) { v.cam.fov = f; v.cam.updateProjectionMatrix(); }
+    }
+    const drawFrom = (r, cam, x, z) => { sky.position.copy(cam.position); ground.position.x = cam.position.x; ground.position.z = cam.position.z; sun.position.set(x - 16, 28, z + 12); sun.target.position.set(x, 0, z); r.clear(); r.render(scene, cam); };
+    function drawWorld(r) {
+      const ac = r.autoClear, ar = r.info.autoReset; r.autoClear = false; r.info.autoReset = false;
+      if (!split) drawFrom(r, camera, lit.x, lit.z);
+      else {
+        const W = innerWidth, H = innerHeight, half = Math.floor(W / 2); r.setScissorTest(true);
+        for (const v of views) { const x = v.K.i ? half : 0, w = v.K.i ? W - half : half, p = v.K.van.root.position; if (Math.abs(v.cam.aspect - w / H) > 1e-3) { v.cam.aspect = w / H; v.cam.updateProjectionMatrix(); } r.setViewport(x, 0, w, H); r.setScissor(x, 0, w, H); const o = views[1 - v.K.i], far = Math.abs(o.K.van.d - v.K.van.d) > 34; if (far) for (const m of o.K.M) m.ch.root.visible = false; drawFrom(r, v.cam, p.x, p.z); if (far) for (const m of o.K.M) m.ch.root.visible = true; }
+        r.setScissorTest(false); r.setViewport(0, 0, W, H);
+      }
+      r.autoClear = ac; r.info.autoReset = ar;
+    }
+    stage.onAfterRender = r => drawWorld(r);
     // one van: its damage, where it is, its crew at work, its board on the HUD (its numbers are loaded)
     function drawVan(K, dt) {
       if (!van.root.visible) return;
@@ -952,7 +985,7 @@ export default {
       }
     }
     G.dispose = () => {
-      dead = true; for (const c of C) c.ch.dispose();
+      dead = true; stage.onAfterRender = () => { }; ctx.renderer.setScissorTest(false); for (const c of C) c.ch.dispose();
       if (legG) legG.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.userData.own) { o.material.map && o.material.map.dispose(); o.material.dispose(); } } });
       if (boat) boat.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       for (const k of R) k.van.body.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });
@@ -974,6 +1007,7 @@ export default {
     G.bust = (k, hard) => { const c = crewOf(k); use(c); bust(hard); };
     G.hurt = (x, k) => { use(crewOf(k)); hurt(x); };
     G.heli = heli; G.crates = crates;
+    G.seen = () => R.filter(K => !K.out).map(K => { const c = split ? views[K.i].cam : camera, w = K.van.root.position; c.updateMatrixWorld(); const v = new THREE.Vector3(w.x, 1, w.z).project(c); return v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95; }); // is each van in its picture?
     G.crew = k => { sync(); const c = crewOf(k); return { name: c.short, out: c.out, box: !!c.box, d: c.van.d, lat: c.van.lat, v: c.van.v, hp: c.van.hp, heat: c.heat, loot: c.loot, dye: !!c.dye, gas: c.gas, brake: c.brake, slip: c.slip, jobs: c.M.map(m => m.job), ids: c.M.map(m => m.i) }; };
     Object.defineProperties(G, { events: { get: () => evs }, dye: { get: () => (sync(), R[0].dye) }, credits: { get: () => el.credits.classList.contains('on') } });
     startLeg(Math.max(0, Math.min(NLEGS - 1, ctx.opt('vanleg', 0))));
