@@ -7,21 +7,22 @@
 //                the valley tilting toward the creek, bumps, the side walls and the ski jumps
 //   g(x, s)      what a racer stands on: the ground, or the creek's water where the water is above it
 //   surf(x, s)   what that ground is made of (snow, ice, rock, hot rock, dirt, road, grass, water, wood)
+// The valley is narrow on purpose (76 across): the camera rides low behind the pack, so what is out at the sides has to fit.
 export const S = { SNOW: 0, ICE: 1, ROCK: 2, HOT: 3, DIRT: 4, ROAD: 5, GRASS: 6, WATER: 7, WOOD: 8 };
 export const SURF_NAMES = ['snow', 'ice', 'rock', 'hot', 'dirt', 'road', 'grass', 'water', 'wood'];
-export const GW = 5.5, GD = 2.8, WALL = 56, SKIX = 22;
+export const GW = 6, GD = 2.4, WALL = 38, SKIX = 18, SKIW = 10, CHUTE = 29.5;
 const LEN0 = 1700;
 // [id, name on the TV, start (at 1700), slope, creek offset, creek swing, the tip the TV shows]
 const SEC = [
   ['summit', 'THE SUMMIT', 0, 0.06, 0, 0, ''],
-  ['snow', 'THE SNOWFIELD', 30, 0.24, 0, 26, 'water drags in snow. ice flies'],
-  ['pines', 'THE PINES', 232, 0.3, 0, 34, 'ride the creek, or cut through the trees'],
-  ['road', 'THE ROAD', 468, 0.0, 0, 34, 'storm drains are a shortcut. water only'],
-  ['creek', 'THE CREEK', 492, 0.28, 0, 30, 'watch for the plow behind you'],
-  ['hot', 'HOT ROCKS', 702, 0.27, 6, 28, 'hot rock boils water. go ice. mind the goats'],
-  ['drop', 'THE BIG DROP', 930, 0.27, -26, 6, 'land in the water'],
-  ['ski', 'THE SKI RUN', 950, 0.31, -32, 4, 'ice it down the piste. hit the jumps'],
-  ['village', 'THE VILLAGE', 1262, 0.15, 0, 16, 'the punch bowl is at the bottom'],
+  ['snow', 'THE SNOWFIELD', 30, 0.24, 0, 17, 'water drags in snow. ice flies. try the ice chutes'],
+  ['pines', 'THE PINES', 232, 0.3, 0, 21, 'ride the creek, or cut through the trees'],
+  ['road', 'THE ROAD', 468, 0.0, 0, 21, 'storm drains are a shortcut. water only'],
+  ['creek', 'THE CREEK', 492, 0.28, 0, 19, 'watch for the plow behind you'],
+  ['hot', 'HOT ROCKS', 702, 0.27, 4, 18, 'hot rock boils water. go ice. mind the goats'],
+  ['drop', 'THE BIG DROP', 930, 0.27, -17, 4, 'land in the water'],
+  ['ski', 'THE SKI RUN', 950, 0.31, -21, 3, 'ice it down the piste. hit the jumps'],
+  ['village', 'THE VILLAGE', 1262, 0.15, 0, 13, 'the punch bowl is at the bottom'],
 ];
 const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -71,11 +72,13 @@ export function makeCourse(LEN = LEN0) {
   const sl2 = blur(slope, 8, onRoad), off2 = blur(off, 40), amp2 = blur(amp, 40);
   const Y = new Float32Array(N), C = new Float32Array(N); Y[0] = 0;
   for (let i = 1; i < N; i++) Y[i] = Y[i - 1] - sl2[i];
-  const PER = 300;
-  for (let i = 0; i < N; i++) { const s = A + i; C[i] = Math.max(-42, Math.min(42, off2[i] + amp2[i] * Math.sin(s * 2 * Math.PI / PER + 0.6))); }
+  const PER = 210;
+  for (let i = 0; i < N; i++) { const s = A + i; C[i] = Math.max(-26, Math.min(26, off2[i] + amp2[i] * Math.sin(s * 2 * Math.PI / PER + 0.6))); }
   const tab = (T, s) => { const f = s - A, i = Math.max(0, Math.min(N - 2, Math.floor(f))), t = Math.max(0, Math.min(1, f - i)); return T[i] + (T[i + 1] - T[i]) * t; };
   const base = s => tab(Y, s), c = s => tab(C, s), dc = s => (tab(C, s + 1) - tab(C, s - 1)) / 2;
   const gf = s => smooth((s - 18) / 16) * (1 - smooth((s - FIN - 1) / 3)); // the creek fades in under the summit and runs into the bowl, past the finish line
+  // two old bobsleigh runs down the snowfield, one along each side: a straight groove of ice (1 in the middle, 0 at its lip)
+  const snow = secs[1], chute = (x, s) => { if (s < snow.s0 + 14 || s > snow.s1 - 6) return 0; const d = Math.abs(Math.abs(x) - CHUTE); return d >= 4 ? 0 : (1 - smooth(d / 4)) * smooth((s - snow.s0 - 14) / 16) * smooth((snow.s1 - 6 - s) / 12); };
   const step = u => u <= -1 ? 0 : u >= 1 ? 1 : smooth((u + 1) / 2);
   const bowlF = (x, s) => { const d = Math.hypot(x, s - BOWL); return 1 - smooth((d - BOWL_R - 4) / 14); }; // flat ground round the bowl
 
@@ -84,15 +87,16 @@ export function makeCourse(LEN = LEN0) {
     let y = base(s);
     for (const cl of cliffs) { if (s < cl.s - 12) break; y -= cl.d * step((s - cl.s) / lerp(cl.wr, cl.wg, gm)); }
     const flat = Math.max(bowlF(x, s), onRoad(s) ? 0.7 : 0);
-    if (d < GW && f > 0) { const q = 1 - (d / GW) * (d / GW); y -= GD * q * q * f; }
+    if (d < GW && f > 0) { y -= GD * (1 - Math.pow(d / GW, 2.6)) * f; }
     y += 0.06 * Math.min(d, 46) * f * (1 - bowlF(x, s));
-    y += 0.55 * Math.sin(x * 0.23 + s * 0.11) * Math.sin(s * 0.057 - x * 0.09) * (1 - gm) * (1 - flat);
-    const ax = Math.abs(x); if (ax > WALL) y += Math.pow(ax - WALL, 1.7) * 0.55;
+    const cu = chute(x, s); if (cu > 0) y -= 1.5 * cu * cu;
+    y += 0.75 * Math.sin(x * 0.23 + s * 0.11) * Math.sin(s * 0.057 - x * 0.09) * (1 - gm) * (1 - flat) * (1 - cu);
+    const ax = Math.abs(x); if (ax > WALL) { const v = Math.pow(ax - WALL, 1.7) * 0.6; y += v * 26 / (26 + v); } // the valley's sides: steep at the foot, a shoulder about 24 up (sky and peaks over it)
     if (Math.abs(x - SKIX) < 6.5) for (const ks of kickers) { const u = s - ks; if (u > -6 && u < 0.35) { const w = 1 - smooth((Math.abs(x - SKIX) - 5) / 1.5); y += (u < 0 ? 1.8 * ((u + 6) / 6) ** 2 : 1.8 * (1 - u / 0.35)) * w; } }
     return y;
   }
-  const inCreek = (x, s) => gf(s) > 0.5 && Math.abs(x - c(s)) < GW * 0.82 && s < FIN;
-  const waterY = s => h(c(s), s) + GD * 0.55;
+  const inCreek = (x, s) => gf(s) > 0.5 && Math.abs(x - c(s)) < GW * 0.84 && s < FIN;
+  const waterY = s => h(c(s), s) + GD * 0.62;
   const g = (x, s) => { const y = h(x, s); return inCreek(x, s) ? Math.max(y, waterY(s)) : y; };
   const hot = (x, s) => { const sc = secAt(s); return sc.id === 'hot' && hotN(x, s) > 0.6 && Math.abs(x - c(s)) > GW + 2.5 && Math.abs(x) < WALL - 2; };
   function surf(x, s) {
@@ -101,14 +105,14 @@ export function makeCourse(LEN = LEN0) {
     const sc = secAt(s), ax = Math.abs(x);
     if (ax > WALL - 4) return sc.id === 'village' ? S.GRASS : n2(x, s) > 0.5 ? S.ROCK : S.SNOW;
     switch (sc.id) {
-      case 'summit': case 'snow': return n2(x, s) > 0.78 ? S.ROCK : S.SNOW;
+      case 'summit': case 'snow': return chute(x, s) > 0.45 ? S.ICE : n2(x, s) > 0.78 ? S.ROCK : S.SNOW;
       case 'pines': case 'creek': return S.DIRT;
       case 'road': return S.ROAD;
       case 'hot': return hot(x, s) ? S.HOT : S.ROCK;
       case 'drop': return S.ROCK;
-      case 'ski': return Math.abs(x - SKIX) < 13 ? S.ICE : S.SNOW;
+      case 'ski': return Math.abs(x - SKIX) < SKIW ? S.ICE : S.SNOW;
       default: return S.GRASS;
     }
   }
-  return { LEN, k, FIN, BOWL, BOWL_R, secs, secAt, road, exitS, cliffs, dams, kickers, base, c, dc, gf, h, g, surf, hot, inCreek, waterY };
+  return { LEN, k, FIN, BOWL, BOWL_R, secs, secAt, road, exitS, cliffs, dams, kickers, base, c, dc, gf, h, g, surf, hot, hotN, chute, inCreek, waterY };
 }
