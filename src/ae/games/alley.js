@@ -108,7 +108,7 @@ export default {
 
     // ----- the road: one long curve, sampled every half unit -----
     let S = [], track = null, feats = [], fireMesh = null, steamMesh = null, crosses = [], D = DIST[0], END = 0, fin = false;
-    const at = d => { const f = Math.max(0, Math.min(S.length - 1.001, d / SEG)), i = Math.floor(f), k = f - i, a = S[i], b = S[i + 1]; const tx = a.tx + (b.tx - a.tx) * k, tz = a.tz + (b.tz - a.tz) * k, l = Math.hypot(tx, tz) || 1; return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, tx: tx / l, tz: tz / l, nx: -tz / l, nz: tx / l }; };
+    const at = (d, o = {}) => { const f = Math.max(0, Math.min(S.length - 1.001, d / SEG)), i = Math.floor(f), k = f - i, a = S[i], b = S[i + 1]; const tx = a.tx + (b.tx - a.tx) * k, tz = a.tz + (b.tz - a.tz) * k, l = Math.hypot(tx, tz) || 1; o.x = a.x + (b.x - a.x) * k; o.z = a.z + (b.z - a.z) * k; o.tx = tx / l; o.tz = tz / l; o.nx = -tz / l; o.nz = tx / l; return o; }; // (a call that runs every frame hands in an object to fill)
     const place = (o, d, lat, y = 0) => { const p = at(d); o.position.set(p.x + p.nx * lat, y, p.z + p.nz * lat); o.rotation.y = -Math.atan2(p.tz, p.tx); return p; };
     // put a piece of scenery at road sample i (fractions are fine), `lat` to the side; local x runs along the road, local +z points to +lat
     const add = (grp, obj, i, lat, y = 0, ry = 0) => { const s = S[Math.max(0, Math.min(S.length - 1, Math.round(i)))]; obj.position.set(s.x + s.nx * lat, y, s.z + s.nz * lat); obj.rotation.set(0, -Math.atan2(s.tz, s.tx) + ry, 0); grp.add(obj); return obj; };
@@ -488,7 +488,7 @@ export default {
           if ((b ? b.jump : k.pressed(0)) && T > c.hopT && hop(c, 6.2)) { c.hopT = T + 0.9; ctx.tone({ type: 'square', f0: 260, f1: 520, dur: 0.12, vol: 0.05 }); }
           // steering: the stick sets how fast you slide sideways; junk answers at its own pace, oil makes it mush
           const air = c.y > 0.05, grip = air ? 1.2 : c.slip > 0 ? 1.4 : J.grip;
-          c.lv += (sx * LATV * (air ? 0.5 : 1) - c.lv) * Math.min(1, dt * grip);
+          { const want = sx * LATV * (air ? 0.5 : 1), turn = !air && c.slip <= 0 && Math.abs(sx) > 0.2 && (want - c.lv) * sx > 0; c.lv += (want - c.lv) * Math.min(1, dt * grip * (turn ? 2 : 1)); } // turning in bites at once; letting go still slides, each junk its own way
           if (c.slip > 0) { c.slip -= dt; c.lv += Math.sin(T * 7 + c.botT * 5) * 9 * dt; }
           // drafting: right behind another car you go a touch faster, and after a second you slingshot
           let tow = null; for (const o of live) if (o !== c && o.d - c.d > 0.9 && o.d - c.d < 4.4 && Math.abs(o.lat - c.lat) < 0.95 && o.y < 0.5) tow = o;
@@ -565,9 +565,9 @@ export default {
       // place everything
       for (const c of C) {
         if (c.out && !c.root.visible) continue;
-        const p = at(c.d), a = Math.atan2(p.tz, p.tx) + (c.out ? 0 : Math.atan2(c.lv, Math.max(4, c.v)) * 0.9 + (c.slip > 0 ? Math.sin(T * 9 + c.botT) * 0.5 : 0));
+        const p = at(c.d, _p), a = Math.atan2(p.tz, p.tx) + (c.out ? 0 : Math.atan2(c.lv, Math.max(4, c.v)) * 0.7 + c.steer * 0.26 + (c.slip > 0 ? Math.sin(T * 9 + c.botT) * 0.5 : 0));
         c.root.position.set(p.x + p.nx * c.lat, (c.ditch > 0 ? -0.35 : c.y) + (c.out ? 0 : Math.abs(Math.sin(T * 20 + c.botT)) * 0.03), p.z + p.nz * c.lat); c.root.rotation.y = -a;
-        c.tilt.rotation.x = -c.steer * 0.12; c.tilt.rotation.z = c.y > 0.05 ? Math.max(-0.35, Math.min(0.35, c.vy * 0.04)) : c.brake * 0.08;
+        c.tilt.rotation.x = -c.steer * 0.24; c.tilt.rotation.z = c.y > 0.05 ? Math.max(-0.35, Math.min(0.35, c.vy * 0.04)) : c.brake * 0.08;
         c.flame.visible = !c.out && c.boost > 0; if (c.flame.visible) c.flame.scale.set(1, 0.8 + Math.random() * 0.5, 1);
         c.wind.visible = !c.out && c.draft > 0.15; if (c.wind.visible) c.wind.position.x = -((T * 6) % 1) * 0.6;
         c.ring.visible = !c.out && c.numb > 0; if (c.ring.visible) { const s = 1 + Math.sin(T * 12) * 0.12; c.ring.scale.set(s, 1, s); numbM.color.setHSL((T * 0.8) % 1, 1, 0.6); }
@@ -577,7 +577,7 @@ export default {
       for (const p of picks) {
         const im = p.kind === 'bag' ? bagI : pillI;
         if (!p.on && p.back > 0 && (p.back -= dt) <= 0 && p.f) p.on = true;
-        if (p.on && p.f) { const q = at(p.f.d); _o.position.set(q.x + q.nx * p.f.lat, 0.45 + Math.sin(T * 4 + p.f.d) * 0.08, q.z + q.nz * p.f.lat); _o.rotation.set(0, T * 2 + p.i, 0); _o.scale.setScalar(p.kind === 'pill' ? 1.2 : 1); _o.updateMatrix(); im.setMatrixAt(p.i, _o.matrix); }
+        if (p.on && p.f && Math.abs(p.f.d - camD) < 45) { const q = at(p.f.d, _p); _o.position.set(q.x + q.nx * p.f.lat, 0.45 + Math.sin(T * 4 + p.f.d) * 0.08, q.z + q.nz * p.f.lat); _o.rotation.set(0, T * 2 + p.i, 0); _o.scale.setScalar(p.kind === 'pill' ? 1.2 : 1); _o.updateMatrix(); im.setMatrixAt(p.i, _o.matrix); }
         else im.setMatrixAt(p.i, HIDE);
       }
       bagI.instanceMatrix.needsUpdate = pillI.instanceMatrix.needsUpdate = true;
@@ -585,15 +585,16 @@ export default {
       padM.color.setHSL(0.13, 1, 0.5 + Math.sin(T * 10) * 0.12);
       if (fireMesh) { flameM.color.setHSL(0.07 + Math.sin(T * 17) * 0.02, 1, 0.55 + Math.sin(T * 23) * 0.08); fireMesh.scale.y = 1 + Math.sin(T * 13) * 0.03; }
       // the chopper flies behind the pack, so the road always runs up the screen
-      if (live.length) { let ad = 0; for (const c of live) ad += c.d; ad /= live.length; const tgt = Math.max(ad + 1, (lead ? lead.d : ad) - 4) + (racing && lead ? lead.v * 0.2 : 0); camD += (tgt - camD) * (phase === 'intro' ? 1 : Math.min(1, dt * 5)); }
-      const p = at(camD), wa = Math.atan2(p.tz, p.tx); let da = wa - camA; da = Math.atan2(Math.sin(da), Math.cos(da)); camA += da * Math.min(1, dt * 2.2);
+      if (live.length) { let back = 1e9, front = -1e9; for (const c of live) { back = Math.min(back, c.d); front = Math.max(front, c.d); } // from the last car (over the news ticker) to a good stretch of road past the first; a tight pack is seen from closer
+        const z = Math.max(0.66, Math.min(1.05, (front - back + 6.8) / 19.8)), k = phase === 'intro' ? 1 : Math.min(1, dt * 2); zoom += (z - zoom) * k; const tgt = back - 1.5 + 6.65 * zoom; camD += (racing && lead ? lead.v * dt : 0); camD += (tgt - camD) * (phase === 'intro' ? 1 : Math.min(1, dt * 4)); }
+      const p = at(camD, _p), wa = Math.atan2(p.tz, p.tx); let da = wa - camA; da = Math.atan2(Math.sin(da), Math.cos(da)); camA += da * Math.min(1, dt * 2.2);
       const fx = Math.cos(camA), fz = Math.sin(camA); shake = Math.max(0, shake - dt * 1.5);
-      camera.position.set(p.x - fx * 10 + (Math.random() - 0.5) * shake, 19, p.z - fz * 10 + (Math.random() - 0.5) * shake); camera.lookAt(p.x, 0, p.z);
+      camera.position.set(p.x - fx * 10 * zoom + (Math.random() - 0.5) * shake, 19 * zoom, p.z - fz * 10 * zoom + (Math.random() - 0.5) * shake); camera.lookAt(p.x, 0, p.z);
       sun.position.set(p.x - 8, 26, p.z + 10); sun.target.position.set(p.x + fx * 4, 0, p.z + fz * 4);
       spot.visible = !!D.night && !!lead; if (spot.visible) { spot.position.set(lead.root.position.x + Math.sin(T * 1.3) * 0.6, 0.07, lead.root.position.z + Math.cos(T * 1.1) * 0.6); spot.material.opacity = 0.5 + Math.sin(T * 3) * 0.05; }
       shade.visible = !D.night; if (shade.visible) { shade.position.set(p.x - fx * 4 + Math.sin(T * 0.7) * 3, 0.06, p.z - fz * 4 + Math.cos(T * 0.5) * 2); shade.rotation.y = -camA + Math.sin(T) * 0.2; }
     };
-    const _o = new THREE.Object3D();
+    const _o = new THREE.Object3D(), _p = {}; let zoom = 0.75;
     function blowBarrel(f, who) {
       f.live = false; barrelI.setMatrixAt(f.bar, HIDE); barrelI.instanceMatrix.needsUpdate = true;
       const q = at(f.d); boomAt(q.x + q.nx * f.lat, q.z + q.nz * f.lat, 0.9); snd('al-boom2', 0.7, 'buzz');
