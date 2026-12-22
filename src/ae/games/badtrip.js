@@ -292,6 +292,7 @@ export default {
       if (!views.length) return;
       const ac = rr.autoClear, ar = rr.info.autoReset, cc = rr.getClearColor(new THREE.Color()), ca = rr.getClearAlpha();
       rr.autoClear = false; rr.info.autoReset = false; rr.setScissorTest(true); rr.setClearColor(world.background, 1);
+      world.updateMatrixWorld(); world.matrixWorldAutoUpdate = false; // once for all the views
       for (const v of views) {
         const [x, y, w, h] = v.rect, gap = 2, truth = v.f.out || flashT > 0 || phase === 'after';
         rr.setViewport(x + gap, Hpx - y - h + gap, w - gap * 2, h - gap * 2); rr.setScissor(x + gap, Hpx - y - h + gap, w - gap * 2, h - gap * 2);
@@ -300,6 +301,7 @@ export default {
         rr.clear(); rr.render(world, v.cam);
         lizI.setMatrixAt(v.f.i, v.f.lm || ZERO);
       }
+      world.matrixWorldAutoUpdate = true;
       lizI.instanceMatrix.needsUpdate = true;
       rr.setScissorTest(false); rr.setViewport(0, 0, Wpx, Hpx); rr.autoClear = ac; rr.info.autoReset = ar; rr.setClearColor(cc, ca);
     }

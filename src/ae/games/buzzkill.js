@@ -9,11 +9,13 @@
 // No physics engine: the town is a list of boxes, the drones are a point and a heading, the runner a circle.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { skyDome } from '../dress.js';
 import { rng, shuffle } from '../rng.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = a => { while (a > PI) a -= TAU; while (a < -PI) a += TAU; return a; };
+const hyp3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z); // (Math.hypot makes garbage)
 const pickOf = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -61,7 +63,7 @@ export default {
     const own = [], keep = o => { own.push(o); return o; };
     const G = { results: [], headline: '', done: false };
     const scene = keep(new THREE.Scene()), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10); // what the shell draws: nothing. Our views draw after it
-    const world = new THREE.Scene(); const FOG = 0x5e4466; world.background = new THREE.Color(FOG); world.fog = new THREE.Fog(FOG, 30, 128);
+    const world = new THREE.Scene(); const FOG = 0x5e4466; world.fog = new THREE.Fog(FOG, 34, 128);
     world.add(new THREE.HemisphereLight(0xffe0c8, 0x4a4060, 2.3));
     const sun = new THREE.DirectionalLight(0xffb070, 2.2); sun.position.set(-30, 26, -60); world.add(sun, sun.target);
     const flash = new THREE.PointLight(0xffa040, 0, 18, 1.6); world.add(flash);
@@ -118,7 +120,8 @@ export default {
     const CARS = ['#e04040', '#3a7ad0', '#e0e0e0', '#2a2a30', '#e0b030', '#40a070', '#8040a0'];
     function car(x, z, along = true, c = pickOf(CARS, r)) {
       const [hw, hl] = along ? [0.95, 2.1] : [2.1, 0.95];
-      blk(x - hw, x + hw, 0.25, 1.05, z - hl, z + hl, c); blk(x - hw * (along ? 0.85 : 0.55), x + hw * (along ? 0.85 : 0.55), 1.05, 1.6, z - hl * (along ? 0.5 : 0.85), z + hl * (along ? 0.5 : 0.85), '#2a3040');
+      blk(x - hw, x + hw, 0.25, 1.05, z - hl, z + hl, c); const cx = hw * (along ? 0.85 : 0.55), cz = hl * (along ? 0.5 : 0.85); // (its roof is under a runner's eyes: a dark box at eye height filled the screen as a black slab)
+      blk(x - cx, x + cx, 1.05, 1.34, z - cz, z + cz, '#5f7694', { glow: 0.12 }); blk(x - cx, x + cx, 1.34, 1.42, z - cz, z + cz, c, { solid: false });
       blk(x - hw * 0.9, x + hw * 0.9, 0.55, 0.75, z - hl - 0.02, z - hl + 0.04, '#ffe8b0', { glow: 1.4, solid: false });
     }
     function side(s, w, hMin, hMax, pal) { // a row of buildings along one section, both sides
@@ -132,11 +135,14 @@ export default {
           if (r() < 0.4 && h > 6) blk(x0 + 6, x0 + 9, h, h + 2.2 + r() * 2, (z + ze) / 2 - 1.5, (z + ze) / 2 + 1.5, '#5a5560'); // a box on the roof
           z = ze;
         } }
-      blk(-w, w, -0.3, 0, s.z1, s.z0, s.id === 'park' ? '#4a8a46' : '#5a5866', { solid: false });
+      blk(-w, w, -0.3, 0, s.z1, s.z0, s.id === 'park' ? '#4a8a46' : s.id === 'garage' ? '#8a8894' : '#686476', { solid: false, glow: s.id === 'garage' ? 0.16 : 0 });
       blk(-70, 70, -0.6, -0.3, s.z1, s.z0, '#2a2632', { solid: false });
     }
     function lamp(x, z, sd) { blk(x - 0.1, x + 0.1, 0, 6.2, z - 0.1, z + 0.1, '#30303a', { kind: 1 }); blk(Math.min(x, x - sd * 1.6), Math.max(x, x - sd * 1.6), 6.1, 6.25, z - 0.08, z + 0.08, '#30303a'); blk(x - sd * 1.6 - 0.3, x - sd * 1.6 + 0.3, 5.9, 6.1, z - 0.2, z + 0.2, '#fff0c0', { glow: 2 }); }
     function lights(x0, x1, y, z, c = '#ffd890') { blk(x0, x1, y - 0.04, y + 0.04, z - 0.04, z + 0.04, '#222', { solid: false }); solid(x0, x1, y - 0.15, y + 0.15, z - 0.15, z + 0.15, 1); for (let x = x0 + 0.8; x < x1; x += 1.6) ball(x, y - 0.12, z, 0.11, pickOf([c, '#ff7ab0', '#7ae0ff'], r), { glow: 2.2, det: 0 }); }
+    // the sky: a sunset with the town's glow under it and the first stars. It travels with whoever is looking
+    const sky = skyDome(keep, [[-1, FOG], [0.0, FOG], [0.1, 0xc06a72], [0.24, 0x7a4a86], [0.6, 0x34285e], [1, 0x171538]], { r: 100, glow: { dir: [-30, -60], color: 0xffa45c, spread: 2.4, height: 5, amount: 0.85 } });
+    sky.onBeforeRender = (_r, _s, cam) => { sky.matrixWorld.setPosition(cam.matrixWorld.elements[12], cam.matrixWorld.elements[13], cam.matrixWorld.elements[14]); }; world.add(sky);
     const S = Object.fromEntries(SECS.map(s => [s.id, s]));
     // ----- the block party -----
     { const s = S.block; side(s, s.w, 7, 15, WALLS.block);
@@ -156,10 +162,12 @@ export default {
     }
     // ----- the parking garage: a low concrete lid and a forest of pillars -----
     { const s = S.garage; side(s, s.w, 8, 14, WALLS.garage);
-      blk(-s.w, s.w, 3.8, 4.4, -186, -134, '#8a8790');
+      blk(-s.w, s.w, 3.8, 4.4, -186, -134, '#8a8790', { glow: 0.3 });
       for (const sd of [-1, 1]) blk(Math.min(sd * s.w, sd * (s.w - 0.3)), Math.max(sd * s.w, sd * (s.w - 0.3)), 4.4, 5.4, -186, -134, '#8a8790');
       blk(-s.w, s.w, 4.4, 5.4, -134.3, -134, '#8a8790'); blk(-1.6, 1.6, 2.6, 3.7, -134.4, -134.1, '#3dd8ff', { glow: 1.6, solid: false });
-      for (let z = -138; z > -184; z -= 8) { for (const x of [-8.2, -2.9, 2.9, 8.2]) blk(x - 0.45, x + 0.45, 0, 3.8, z - 0.45, z + 0.45, '#a09ca6'); blk(-11, 11, 3.72, 3.8, z - 4.15, z - 3.85, '#fffbe0', { glow: 1.8, solid: false });
+      for (let z = -138; z > -184; z -= 8) { for (const x of [-8.2, -2.9, 2.9, 8.2]) blk(x - 0.45, x + 0.45, 0, 3.8, z - 0.45, z + 0.45, '#a8a4ae', { glow: 0.22 }), blk(x - 0.47, x + 0.47, 0.5, 1.15, z - 0.47, z + 0.47, '#ffc83a', { glow: 0.35, solid: false });
+        blk(-10.5, 10.5, 0.002, 0.01, z - 5.4, z - 2.6, '#c9c2a8', { glow: 0.4, solid: false }); // the light it throws on the floor
+        blk(-11, 11, 3.72, 3.8, z - 4.15, z - 3.85, '#fffbe0', { glow: 1.8, solid: false });
         for (const sd of [-1, 1]) if (r() < 0.7) car(sd * (5.5 + r() * 0.3), z - 4, true); if (r() < 0.6) car((r() < 0.5 ? -1 : 1) * 10.8, z - 4, true); }
       for (let i = 0; i < 6; i++) car(-10 + r() * 20, -140 - r() * 40, r() < 0.5);
       for (let z = -136; z > -186; z -= 2) blk(-0.08, 0.08, 0.001, 0.012, z - 0.6, z + 0.6, '#e8d060', { solid: false });
@@ -342,7 +350,7 @@ export default {
     }
     hud.innerHTML = `<div class="bz-panels"></div><canvas class="bz-map"></canvas>
       <div class="bz-top"><div class="bz-round"></div><div class="bz-clock"><small>BUS LEAVES IN</small><b>1:15</b></div><div class="bz-track"><i></i><em>🚌</em></div></div><div class="bz-say"></div><div class="bz-big"></div>`;
-    const el = { panels: hud.querySelector('.bz-panels'), map: hud.querySelector('.bz-map'), round: hud.querySelector('.bz-round'), clock: hud.querySelector('.bz-clock b'), clockBox: hud.querySelector('.bz-clock'), track: hud.querySelector('.bz-track'), big: hud.querySelector('.bz-big') };
+    const el = { panels: hud.querySelector('.bz-panels'), map: hud.querySelector('.bz-map'), round: hud.querySelector('.bz-round'), clock: hud.querySelector('.bz-clock b'), clockBox: hud.querySelector('.bz-clock'), track: hud.querySelector('.bz-track'), bar: hud.querySelector('.bz-top'), big: hud.querySelector('.bz-big') };
     const noise = (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'), im = x.createImageData(96, 96); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } x.putImageData(im, 0, 0); return c.toDataURL(); })();
     hud.style.setProperty('--bz-noise', `url(${noise})`);
     function buildViews() {
@@ -364,6 +372,7 @@ export default {
       views.forEach((v, i) => { const [x, y, w, h] = lay.v[i]; v.rect = [x * W, y * H, w * W, h * H]; v.cam.aspect = (w * W) / (h * H); v.cam.updateProjectionMatrix();
         Object.assign(v.p.style, { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' }); v.p.classList.toggle('small', w * h < 0.15); });
       { const [x, y, w, h] = lay.v[0]; el.big.style.left = (x + w / 2) * 100 + '%'; el.big.style.top = (y + h * 0.42) * 100 + '%'; el.big.style.fontSize = `clamp(26px, ${(6 * Math.max(0.55, w)).toFixed(2)}vw, 110px)`; }
+      { const [x, , w] = lay.v[0], in1 = w > 0.55 && w < 0.9; el.bar.style.left = in1 ? (x + w) * 100 + '%' : ''; el.bar.style.transform = in1 ? 'translateX(-100%)' : ''; } // the clock stays inside the runner's picture, off the next friend's name
       el.map.style.display = lay.map ? '' : 'none';
       if (lay.map) { const [x, y, w, h] = lay.map; Object.assign(el.map.style, { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' }); el.map.width = Math.max(64, Math.round(w * W)); el.map.height = Math.max(32, Math.round(h * H)); mapBg = null; }
     }
@@ -447,20 +456,39 @@ export default {
       if (why === 'chain' && by && by.seat && d.seat) say(pickOf(SAY.chain(by.seat.name, d.seat.name)));
       if (d.seat && why === 'wall') score.get(d.seat).crashes++;
       // the blast: the runner, and drones close by
-      if (R && !R.out && Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z) < BLAST) hurt(d, d.x, d.z);
-      if (why === 'boom') for (const o of D) if (o !== d && o.alive && Math.hypot(o.x - d.x, o.y - d.y, o.z - d.z) < CHAIN) crash(o, 'chain', d);
+      if (R && !R.out && hyp3(R.x - d.x, 1.1 - d.y, R.z - d.z) < BLAST) hurt(d, d.x, d.z);
+      if (why === 'boom') for (const o of D) if (o !== d && o.alive && hyp3(o.x - d.x, o.y - d.y, o.z - d.z) < CHAIN) crash(o, 'chain', d);
       stage(d);
     }
 
+    // the way to the bus, for a bot runner: steps left from every spot a body fits, flooded back from the finish once. (It used
+    // to feel its way with a few probes, and a ring of parked cars in the garage held it until the bus had gone.)
+    const WC = 0.6, WX = 21, WNX = Math.ceil(WX * 2 / WC), WNZ = Math.ceil((LEN + 14) / WC); let way = null;
+    const wayI = (x, z) => clamp(Math.floor((x + WX) / WC), 0, WNX - 1) + clamp(Math.floor((9 - z) / WC), 0, WNZ - 1) * WNX;
+    function makeWay() {
+      way = new Int32Array(WNX * WNZ).fill(-1); const shut = new Uint8Array(WNX * WNZ), q = new Int32Array(WNX * WNZ); let a = 0, b = 0;
+      for (let j = 0; j < WNZ; j++) for (let i = 0; i < WNX; i++) { const x = (i + 0.5) * WC - WX, z = 9 - (j + 0.5) * WC; if (Math.abs(x) > secAt(z).w - 0.3 || blockedAt(x, z)) shut[i + j * WNX] = 1; }
+      { const j = Math.floor((9 - FIN + 0.6) / WC); for (let i = 0; i < WNX; i++) { const k = i + j * WNX; if (!shut[k] && Math.abs((i + 0.5) * WC - WX) < 6) { way[k] = 0; q[b++] = k; } } }
+      while (a < b) { const k = q[a++], i = k % WNX; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = i + di, m = k + di + dj * WNX; if (ni < 0 || ni >= WNX || m < 0 || m >= way.length || shut[m] || way[m] >= 0) continue; way[m] = way[k] + 1; q[b++] = m; } }
+    }
+    const clearTo = (x0, z0, x1, z1) => { const d = Math.sqrt((x1 - x0) ** 2 + (z1 - z0) ** 2), k = Math.ceil(d / 0.4); for (let i = 1; i <= k; i++) if (way[wayI(x0 + (x1 - x0) * i / k, z0 + (z1 - z0) * i / k)] < 0) return false; return true; };
+    // the farthest spot down the way that can be walked to in a straight line
+    function wayAhead(x, z) {
+      let k = wayI(x, z); if (way[k] < 0) { let bk = -1, bd = 1e9; const i0 = k % WNX, j0 = Math.floor(k / WNX); for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const i = i0 + di, j = j0 + dj; if (i < 0 || i >= WNX || j < 0 || j >= WNZ) continue; const m = i + j * WNX; if (way[m] >= 0 && di * di + dj * dj < bd) { bd = di * di + dj * dj; bk = m; } } if (bk < 0) return null; k = bk; }
+      let ox = (k % WNX + 0.5) * WC - WX, oz = 9 - (Math.floor(k / WNX) + 0.5) * WC;
+      for (let s = 0; s < 22 && way[k] > 0; s++) { const i = k % WNX; let n2 = k; for (const m of [k + WNX, i > 0 ? k - 1 : k, i < WNX - 1 ? k + 1 : k, k - WNX]) if (m >= 0 && m < way.length && way[m] >= 0 && way[m] < way[n2]) { n2 = m; break; } if (n2 === k) break; k = n2; const nx = (k % WNX + 0.5) * WC - WX, nz = 9 - (Math.floor(k / WNX) + 0.5) * WC; if (s > 2 && !clearTo(x, z, nx, nz)) break; ox = nx; oz = nz; }
+      return [ox, oz];
+    }
     // bots: the runner follows the street, weaves, sprints when buzzed and swats what is in its face
     function runnerBot() {
-      const tz = R.z - 12, s = secAt(R.z - 6), lim = Math.max(1, Math.min(s.w, secAt(R.z).w) - 2);
+      if (!way) makeWay();
+      const s = secAt(R.z - 6), lim = Math.max(0.6, Math.min(s.w, secAt(R.z).w) - 2);
       if ((R.botT -= 1 / 30) <= 0) { R.botT = 0.8 + Math.random() * 1.2; R.botX = (Math.random() * 2 - 1) * lim * 0.6; }
-      let want = Math.atan2(-(R.botX - R.x), -(tz - R.z)); const tries = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8];
-      for (const k of tries) { const hh = want + k; if (!blockedAt(R.x - Math.sin(hh) * 2.4, R.z - Math.cos(hh) * 2.4) && !blockedAt(R.x - Math.sin(hh) * 1.2, R.z - Math.cos(hh) * 1.2)) { want = hh; break; } }
+      const tz = R.z - 9, to = clearTo(R.x, R.z, R.botX, tz) ? [R.botX, tz] : wayAhead(R.x, R.z) || [R.botX, tz]; // weave where the street is open, go round what is in it
+      const want = Math.atan2(-(to[0] - R.x), -(to[1] - R.z));
       const close = D.filter(d => d.alive && Math.hypot(d.x - R.x, d.z - R.z) < 22);
-      const swat = close.some(d => Math.hypot(d.x - R.x, d.y - 1.2, d.z - R.z) < SWAT_R * 0.9 && Math.abs(wrap(Math.atan2(-(d.x - R.x), -(d.z - R.z)) - R.h)) < SWAT_ARC);
-      return { x: clamp(-wrap(want - R.h) * 2.2, -1, 1), y: 1, a: close.length > 0 || R.stam > 0.6, b: swat };
+      const swat = close.some(d => hyp3(d.x - R.x, d.y - 1.2, d.z - R.z) < SWAT_R * 0.9 && Math.abs(wrap(Math.atan2(-(d.x - R.x), -(d.z - R.z)) - R.h)) < SWAT_ARC);
+      const off = Math.abs(wrap(want - R.h)); return { x: clamp(-wrap(want - R.h) * 2.6, -1, 1), y: off > 1.2 ? 0.15 : off > 0.6 ? 0.6 : 1, a: close.length > 0 || R.stam > 0.6, b: swat };
     }
     // bots: a drone leads the runner, pulls up from walls, boosts when lined up, goes BOOM when close
     function droneBot(d) {
@@ -471,7 +499,7 @@ export default {
       let sx = clamp(-dh * 2.4, -1, 1), sy = clamp(wp / CLIMB * 1.4, -1, 1);
       const fx = -Math.sin(d.h) * Math.cos(d.p), fy = Math.sin(d.p), fz = -Math.cos(d.h) * Math.cos(d.p);
       for (const ahead of [3, 7]) { const b = inBox(d.x + fx * ahead, d.y + fy * ahead, d.z + fz * ahead, 0.6); if (b && !(dist < 4)) { if (b.y1 - d.y < 9) sy = 1; else sx = sx >= 0 ? 1 : -1; break; } }
-      const toR = Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z);
+      const toR = hyp3(R.x - d.x, 1.1 - d.y, R.z - d.z);
       return { x: sx, y: sy, a: Math.abs(dh) < 0.3 && dist < 45 && dist > 6, b: toR < 2.4 };
     }
 
@@ -488,7 +516,7 @@ export default {
       const fx = -Math.sin(R.h), fz = -Math.cos(R.h); R.vx = fx * R.spd + R.kx; R.vz = fz * R.spd + R.kz; R.kx *= Math.pow(0.02, dt); R.kz *= Math.pow(0.02, dt);
       R.x += R.vx * dt; R.z += R.vz * dt; pushRunner(R); R.z = Math.min(R.z, 8);
       if (swat && R.swatCd <= 0 && phase === 'run') { R.swatT = 0.32; R.swatCd = 0.55; ctx.tone({ type: 'triangle', f0: 420, f1: 180, dur: 0.14, vol: 0.06 });
-        for (const d of D) if (d.alive && Math.hypot(d.x - R.x, d.y - 1.3, d.z - R.z) < SWAT_R && d.y < 4.6 && Math.abs(wrap(Math.atan2(-(d.x - R.x), -(d.z - R.z)) - R.h)) < SWAT_ARC) crash(d, 'swat'); }
+        for (const d of D) if (d.alive && hyp3(d.x - R.x, d.y - 1.3, d.z - R.z) < SWAT_R && d.y < 4.6 && Math.abs(wrap(Math.atan2(-(d.x - R.x), -(d.z - R.z)) - R.h)) < SWAT_ARC) crash(d, 'swat'); }
       if (phase === 'run' && R.z <= FIN && Math.abs(R.x) < 7) endRound('esc');
       R.bob += Math.abs(R.spd) * dt * 1.6;
       const ch = R.ch; ch.root.position.set(R.x, 0, R.z); ch.root.rotation.y = R.h + PI;
@@ -519,14 +547,14 @@ export default {
       const boosting = boost && d.boost > 0.03; d.boost = clamp(d.boost + (boosting ? -dt * 0.55 : dt * 0.2), 0, 1);
       const want = (boosting ? BOOSTV : CRUISE) - Math.sin(d.p) * 7; d.spd += (want - d.spd) * Math.min(1, dt * 2.5);
       // a little help: drift the nose toward the runner when they are nearly in the middle of the screen
-      const dx = R.x - d.x, dy = 1.1 - d.y, dz = R.z - d.z, dist = Math.hypot(dx, dy, dz);
+      const dx = R.x - d.x, dy = 1.1 - d.y, dz = R.z - d.z, dist = hyp3(dx, dy, dz);
       if (!R.out && dist < 40) { const ah = wrap(Math.atan2(-dx, -dz) - d.h), ap = Math.atan2(dy, Math.hypot(dx, dz)) - d.p; if (Math.abs(ah) < 0.5 && Math.abs(ap) < 0.5) { const k = (1 - Math.max(Math.abs(ah), Math.abs(ap)) / 0.5) * 1.3 * dt; d.h += ah * k; d.p += ap * k; } }
       const N = Math.max(1, Math.ceil(d.spd * dt / 0.5)), st = dt / N;
       for (let s = 0; s < N; s++) {
         const cp = Math.cos(d.p); d.x += -Math.sin(d.h) * cp * d.spd * st; d.y += Math.sin(d.p) * d.spd * st; d.z += -Math.cos(d.h) * cp * d.spd * st;
         if (d.y > CEIL) d.y = CEIL;
         if (carAt(d.x, d.y, d.z)) { crash(d, 'car'); return; }
-        if (!R.out && Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z) < HIT) { crash(d, 'hit'); return; }
+        if (!R.out && hyp3(R.x - d.x, 1.1 - d.y, R.z - d.z) < HIT) { crash(d, 'hit'); return; }
         if (d.y < D_RAD || inBox(d.x, d.y, d.z, D_RAD)) { crash(d, 'wall'); return; }
       }
       if (boom) crash(d, 'boom');
@@ -539,6 +567,7 @@ export default {
       r.autoClear = false; r.info.autoReset = false; r.setScissorTest(true); r.setClearColor(FOG, 1);
       // drone matrices
       D.forEach((d, i) => { if (!d.alive) { droneIM.setMatrixAt(i, ZERO); return; } _e.set(d.p, d.h, d.roll); _q.setFromEuler(_e); _m.compose(_p.set(d.x, d.y + Math.sin(T * 9 + i) * 0.03, d.z), _q, _s.set(1, 1, 1)); droneIM.setMatrixAt(i, _m); });
+      world.updateMatrixWorld(); world.matrixWorldAutoUpdate = false; // once for all the views
       for (const v of views) {
         const [x, y, w, h] = v.rect, gap = 2; r.setViewport(x + gap, H - y - h + gap, w - gap * 2, h - gap * 2); r.setScissor(x + gap, H - y - h + gap, w - gap * 2, h - gap * 2);
         const me = v.who === R ? -1 : D.indexOf(v.who); if (me >= 0) droneIM.setMatrixAt(me, ZERO);
@@ -546,6 +575,7 @@ export default {
         r.clear(); r.render(world, v.cam);
         if (me >= 0 && v.who.alive) { const d = v.who; _e.set(d.p, d.h, d.roll); _q.setFromEuler(_e); _m.compose(_p.set(d.x, d.y, d.z), _q, _s.set(1, 1, 1)); droneIM.setMatrixAt(me, _m); }
       }
+      world.matrixWorldAutoUpdate = true;
       r.setScissorTest(false); r.setViewport(0, 0, W, H); r.autoClear = ac; r.info.autoReset = ar; r.setClearColor(cc, ca);
     }
     scene.onAfterRender = r => { try { drawViews(r); } catch (e) { console.warn('[buzzkill] draw', e); } };
@@ -567,7 +597,7 @@ export default {
           v.q.stam.firstChild.style.transform = `scaleX(${R.stam.toFixed(3)})`; v.q.stam.classList.toggle('on', sprinting);
           const s = secAt(R.z); if (s.name !== R.sec) { R.sec = s.name; v.q.sec.textContent = s.name; v.q.sec.classList.remove('pop'); void v.q.sec.offsetWidth; v.q.sec.classList.add('pop'); }
           // incoming drones: chevrons round the middle of the screen, pointing where they come from
-          let k = 0; const live = D.filter(d => d.alive && phase === 'run').map(d => ({ d, dist: Math.hypot(d.x - R.x, d.y - 1.6, d.z - R.z) })).filter(o => o.dist < 30).sort((a, b) => a.dist - b.dist).slice(0, 6);
+          let k = 0; const live = D.filter(d => d.alive && phase === 'run').map(d => ({ d, dist: hyp3(d.x - R.x, d.y - 1.6, d.z - R.z) })).filter(o => o.dist < 30).sort((a, b) => a.dist - b.dist).slice(0, 6);
           for (const o of live) {
             let a = v.warn[k]; if (!a) { a = document.createElement('div'); a.className = 'chev'; v.q.warn.appendChild(a); v.warn[k] = a; } k++;
             const rel = wrap(Math.atan2(-(o.d.x - R.x), -(o.d.z - R.z)) - R.h), up = o.d.y > 4 ? 1 : 0, ang = -rel; // 0 = straight ahead (top)
@@ -579,7 +609,7 @@ export default {
           set(v, 'msg', phase === 'intro' ? '' : phase === 'run' && tR < HEAD ? `RUN! DRONES ARM IN ${Math.ceil(HEAD - tR)}` : '');
           v.p.classList.toggle('danger', live.some(o => o.dist < 9)); v.p.classList.toggle('sprint', sprinting); v.p.classList.toggle('last', R.hearts === 1 && phase === 'run');
         } else {
-          const d = who, dist = Math.hypot(R.x - d.x, 1.1 - d.y, R.z - d.z);
+          const d = who, dist = hyp3(R.x - d.x, 1.1 - d.y, R.z - d.z);
           v.p.classList.toggle('dead', !d.alive); v.p.classList.toggle('boost', d.alive && d.spd > CRUISE + 4);
           if (!d.alive) { v.q.static.style.opacity = d.staged ? (0.62 + 0.38 * clamp(d.dead / (d.dead0 || 1), 0, 1)).toFixed(2) : '1'; set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.got && (d.cause === 'hit' || d.cause === 'boom') ? 'TARGET HIT' : d.cause === 'hit' || d.cause === 'boom' ? 'BOOM' : d.cause === 'chain' ? 'FRIENDLY FIRE' : d.cause === 'car' ? 'ROADKILL' : 'NO SIGNAL'}</b><small>RELAUNCH ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
           set(v, 'tr', `${Math.round(d.boost * 100)}% <small>BATT</small>`, 'innerHTML');
@@ -604,7 +634,7 @@ export default {
     let rumT = 0;
     function buzz(dt) {
       if ((buzzT -= dt) > 0 || phase !== 'run' || !R) return; buzzT = 0.1;
-      let best = 99; for (const d of D) if (d.alive) best = Math.min(best, Math.hypot(d.x - R.x, d.y - 1.6, d.z - R.z));
+      let best = 99; for (const d of D) if (d.alive) best = Math.min(best, hyp3(d.x - R.x, d.y - 1.6, d.z - R.z));
       if ((rumT -= 0.1) <= 0 && best < 12) { rumT = 0.25 + best / 12 * 0.5; ctx.vibrate(R.seat, 25); } // the runner's phone buzzes faster as a drone closes in
       if (best < 20) ctx.tone({ type: 'sawtooth', f0: 170 + (20 - best) * 16, f1: 150 + (20 - best) * 15, dur: 0.09, vol: 0.006 + (20 - best) / 20 * 0.03 });
     }
@@ -643,7 +673,7 @@ export default {
       place(x, z, h = 0) { R.x = x; R.z = z; R.h = h; R.kx = R.kz = 0; }, // the runner
       putDrone(i, x, y, z, h = 0, p = 0) { const d = D[i]; Object.assign(d, { x, y, z, h, p, alive: true, dead: 0, spd: CRUISE }); },
       arm() { if (phase === 'run') tR = Math.max(tR, HEAD + 0.01); },
-      grace(v) { R.grace = v; }, inBox, secAt,
+      grace(v) { R.grace = v; }, wayFrom(x, z) { if (!way) makeWay(); return way[wayI(x, z)]; }, inBox, secAt,
     }));
     stepFolk(); folkIMs.forEach(im => im.computeBoundingSphere());
     startRound();

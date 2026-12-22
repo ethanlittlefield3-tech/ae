@@ -330,6 +330,7 @@ export default {
     function buildViews() {
       const [cols, rows] = gridFor(n); slots = []; for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) slots.push([i / cols, j / rows, 1 / cols, 1 / rows]);
       spare = slots.length > n ? slots[n] : null;
+      if (!spare) for (const s of slots) { s[1] *= 0.925; s[3] *= 0.925; } // no spare cell: the clock and the snaps get a strip along the bottom, not a corner of somebody's cam
       views = P.map(p => {
         const cam = new THREE.PerspectiveCamera(70, 1, 0.08, 60); cam.rotation.order = 'YXZ';
         const d = document.createElement('div'); d.className = 'bc-p'; d.style.setProperty('--pc', ctx.color(p.seat));
@@ -461,6 +462,7 @@ export default {
     function drawViews(rr) {
       const ac = rr.autoClear, ar = rr.info.autoReset, cc = rr.getClearColor(new THREE.Color()), ca = rr.getClearAlpha();
       rr.autoClear = false; rr.info.autoReset = false; rr.setScissorTest(true); rr.setClearColor(world.background, 1);
+      world.updateMatrixWorld(); world.matrixWorldAutoUpdate = false; // once for all the views
       for (const v of views) {
         const [x, y, w, h] = v.rect, gap = 2; rr.setViewport(x + gap, H - y - h + gap, w - gap * 2, h - gap * 2); rr.setScissor(x + gap, H - y - h + gap, w - gap * 2, h - gap * 2);
         // friends in this cam: the two nearest within 6 m drawn whole, the rest as their one-mesh stand-ins
@@ -470,6 +472,7 @@ export default {
         rr.clear(); rr.render(world, v.cam);
         camIM.setMatrixAt(v.p.i, v.p.lost > 0 ? ZERO : v.p.camM);
       }
+      world.matrixWorldAutoUpdate = true;
       for (const q of P) { q.ch.root.visible = q.lost <= 0; if (q.proxy) q.proxy.visible = false; }
       rr.setScissorTest(false); rr.setViewport(0, 0, W, H); rr.autoClear = ac; rr.info.autoReset = ar; rr.setClearColor(cc, ca);
     }

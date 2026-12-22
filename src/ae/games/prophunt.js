@@ -348,7 +348,7 @@ export default {
     for (const e of E) {
       Object.assign(e, { pts: 0, shotN: 0, hits: 0, blanks: 0, k: 0, x: 0, cy: 0, y: 0, locked: false, shot: false, wob: 0, cd: 0, taunts: 0, round: 0 });
       e.ch = ctx.makeChar(e.spec, { shadows: false }); e.ch.root.scale.setScalar(CH); e.ch.root.visible = false; e.ch.root.position.z = 3; scene.add(e.ch.root);
-      e.tag = ctx.nameTag(e.name, e.color, { scale: 0.85 }); e.tag.visible = false; e.tag.position.z = 7; scene.add(e.tag);
+      e.tag = ctx.nameTag(e.name, e.color, { scale: 1.6 }); e.tag.visible = false; e.tag.position.z = 7; scene.add(e.tag);
       e.fall = null; e.bot = !e.seat || !!e.seat.bot;
     }
     const order = shuffle(E.filter(e => e.seat), Math.random);
@@ -515,7 +515,7 @@ export default {
         if (!show) { propM.setMatrixAt(j, Z); silM.setMatrixAt(j, Z); continue; }
         const K = KINDS[e.k]; e.wob = Math.max(0, e.wob - dt); e.sq = Math.max(0, (e.sq || 0) - dt * 2.5); put(propM, j, e.x, e.y, K, wobRot(e.wob) + (e.tilt || 0), K.sit ? -1 : 1, 1, Math.sin(e.sq * 12) * e.sq * 0.6);
         if (phase === 'hide') put(silM, j, e.x, e.y, K, e.tilt || 0, K.sit ? -1 : 1, e.locked ? 1.04 : 1.02 + hidePulse * 0.04, Math.sin(e.sq * 12) * e.sq * 0.6); else silM.setMatrixAt(j, Z);
-        if (e.tag.visible && phase === 'hide') e.tag.position.set(e.x, e.y + K.h / 2 + 0.45, 7);
+        if (e.tag.visible && phase === 'hide') e.tag.position.set(e.x, e.y + K.h / 2 + 0.6, 7);
       }
       propM.instanceMatrix.needsUpdate = silM.instanceMatrix.needsUpdate = true;
       // chips

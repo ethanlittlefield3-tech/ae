@@ -42,6 +42,7 @@ const TAGLINE = ['TONIGHT ONLY', 'IN TERRIFYING 3-D', 'NOW SHOWING', 'THE CITY W
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hyp = (x, z) => Math.sqrt(x * x + z * z); // (Math.hypot makes garbage, and this is asked thousands of times a second)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export default {
@@ -67,7 +68,7 @@ export default {
     const roarSound = () => { ctx.tone({ type: 'sawtooth', f0: 120, f1: 40, dur: 1.1, vol: 0.2 }); ctx.tone({ type: 'square', f0: 260, f1: 90, dur: 0.9, vol: 0.05 }); ctx.noise && ctx.noise({ dur: 0.9, vol: 0.16, f: 420 }); };
 
     // ----- light: a low red sun behind the city, a blue night coming in over the top -----
-    const hemi = new THREE.HemisphereLight(0xffc6a0, 0x3a2c58, 1.5); world.add(hemi);
+    const hemi = new THREE.HemisphereLight(0xffc6a0, 0x4a3a64, 1.95); world.add(hemi);
     const sun = new THREE.DirectionalLight(0xff9a62, 2.2); sun.position.set(-70, 60, -90); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
     Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 260 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.15; world.add(sun, sun.target);
     // the sky: one big ball, its colours painted per vertex (sunset low, night high); redone as the night goes on
@@ -75,7 +76,7 @@ export default {
     const sky = new THREE.Mesh(skyG, keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }))); sky.renderOrder = -1; sky.frustumCulled = false; world.add(sky);
     const C = h => new THREE.Color(h);
     const DUSK = { lo: C(0xff7a3a), mid: C(0xc23a5a), hi: C(0x2a1a5a) }, NIGHT = { lo: C(0x7a2a4a), mid: C(0x2a1a4a), hi: C(0x070a20) }, RED = { lo: C(0xff3a1a), mid: C(0x9a1030), hi: C(0x200818) };
-    const DIRT = new THREE.Color(0x1c1824), _c1 = new THREE.Color(), _c2 = new THREE.Color(), _c3 = new THREE.Color(), _c = new THREE.Color();
+    const DIRT = new THREE.Color(0x40304c), _c1 = new THREE.Color(), _c2 = new THREE.Color(), _c3 = new THREE.Color(), _c = new THREE.Color();
     let skyKey = -1;
     const paintSky = (night, rage) => {
       const key = Math.round(night * 40) * 10 + Math.round(rage * 9); if (key === skyKey) return; skyKey = key;
@@ -99,12 +100,12 @@ export default {
     const ground = (() => {
       const c = document.createElement('canvas'), k = 12; c.width = Math.round(GW * k); c.height = Math.round(GD * k); const x = c.getContext('2d');
       const R = (wx, wz, w, d, col) => { x.fillStyle = col; x.fillRect((wx + GW / 2) * k, (wz + GD / 2) * k, w * k, d * k); };
-      x.fillStyle = '#2e2f36'; x.fillRect(0, 0, c.width, c.height);
-      for (let i = 0; i < 9000; i++) { x.fillStyle = Math.random() < 0.5 ? '#2a2b31' : '#35363e'; x.fillRect(Math.random() * c.width, Math.random() * c.height, 3, 3); }
-      for (const sx of SXS) for (let z = -GD / 2; z < GD / 2; z += 3) R(sx - 0.1, z, 0.2, 1.6, '#d8a838');
-      for (const sz of SZS) for (let w = -GW / 2; w < GW / 2; w += 3) R(w, sz - 0.1, 1.6, 0.2, '#d8a838');
+      x.fillStyle = '#454854'; x.fillRect(0, 0, c.width, c.height);
+      for (let i = 0; i < 9000; i++) { x.fillStyle = Math.random() < 0.5 ? '#3f424d' : '#4d505c'; x.fillRect(Math.random() * c.width, Math.random() * c.height, 3, 3); }
+      for (const sx of SXS) for (let z = -GD / 2; z < GD / 2; z += 3) R(sx - 0.1, z, 0.2, 1.6, '#f0bc48');
+      for (const sz of SZS) for (let w = -GW / 2; w < GW / 2; w += 3) R(w, sz - 0.1, 1.6, 0.2, '#f0bc48');
       const h = ST / 2;
-      for (const sx of SXS) for (const sz of SZS) { R(sx - h, sz - h, ST, ST, '#2e2f36'); for (let i = -4; i <= 4; i++) { R(sx + i * 0.7 - 0.2, sz - h - 2.2, 0.4, 1.8, '#cfcdc6'); R(sx + i * 0.7 - 0.2, sz + h + 0.4, 0.4, 1.8, '#cfcdc6'); R(sx - h - 2.2, sz + i * 0.7 - 0.2, 1.8, 0.4, '#cfcdc6'); R(sx + h + 0.4, sz + i * 0.7 - 0.2, 1.8, 0.4, '#cfcdc6'); } }
+      for (const sx of SXS) for (const sz of SZS) { R(sx - h, sz - h, ST, ST, '#454854'); for (let i = -4; i <= 4; i++) { R(sx + i * 0.7 - 0.2, sz - h - 2.2, 0.4, 1.8, '#cfcdc6'); R(sx + i * 0.7 - 0.2, sz + h + 0.4, 0.4, 1.8, '#cfcdc6'); R(sx - h - 2.2, sz + i * 0.7 - 0.2, 1.8, 0.4, '#cfcdc6'); R(sx + h + 0.4, sz + i * 0.7 - 0.2, 1.8, 0.4, '#cfcdc6'); } }
       return { c, x, R };
     })();
     const groundTx = keep(new THREE.CanvasTexture(ground.c)); groundTx.colorSpace = THREE.SRGBColorSpace; groundTx.anisotropy = 8;
@@ -113,7 +114,7 @@ export default {
     // ----- buildings: one instanced box for all of them; the windows are drawn by the shader from the box's own size -----
     const uNight = { value: 0 };
     const winMat = keep(new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05 }));
-    winMat.customProgramCacheKey = () => 'kj-windows-4';
+    winMat.customProgramCacheKey = () => 'kj-windows-6';
     winMat.onBeforeCompile = sh => {
       sh.uniforms.uNight = uNight;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSeed; attribute float aDmg; varying vec3 vKp; varying vec3 vKn; varying float vKs; varying float vKd; varying vec3 vKz;')
@@ -130,8 +131,10 @@ export default {
           { float roof = step(0.5, vKn.y);
             float u = abs(vKn.x) > 0.5 ? vKp.z : vKp.x;
             vec2 g = vec2(u / 1.7 + 40.5, (vKp.y - 2.9) / 2.3); vec2 f = fract(g);
+            float near0 = 1.0 - smoothstep(0.03, 0.11, fwidth(vKp.y) + fwidth(u));
             float sd = floor(vKs * 97.0 + 0.5); vec2 cell = floor(g) + vec2(sd + floor(vKn.x + 0.5) * 13.0, sd * 3.0 + floor(vKn.z + 0.5) * 29.0);
             float win = (1.0 - roof) * step(0.2, f.x) * step(f.x, 0.8) * step(0.22, f.y) * step(f.y, 0.78) * step(0.0, g.y) * (1.0 - step(0.95, vKd));
+            float bars = near0 * max(step(abs(f.x - 0.5), 0.022), step(abs(f.y - 0.56), 0.02));
             float lit = step(0.75 - uNight * 0.4 + vKd * 0.5, kjH(cell));
             float crack = vKd * step(0.75, kjH(floor(vec2(u * 0.9, vKp.y * 0.7)) + sd));
             // the ground floor: a dark shop front with doorways, and a pale ledge over it
@@ -168,12 +171,21 @@ export default {
             float corner = roof * step(14.0, vKz.y) * step(hs.x - 0.7, abs(rp.x)) * step(hs.y - 0.7, abs(rp.y));
             totalEmissiveRadiance += corner * vec3(1.0, 0.12, 0.08) * (0.4 + uNight * 1.6);
             vec3 glowC = mix(vec3(1.0, 0.72, 0.38), vec3(0.7, 0.86, 1.0), step(0.6, kjH(vec2(sd, 1.0))));
-            totalEmissiveRadiance += (win * lit * glowC + door * step(0.4, kjH(vec2(floor(u / 3.4 + sd * 0.37), sd))) * vec3(1.0, 0.8, 0.5) * (1.0 - vKd)) * (0.35 + uNight * 0.9); }`);
+            // close to, a lit window is a room: a blind half down, a warm lamp low in it, bars across it (it was a blank white card)
+            float blind = step(f.y, 0.78) * step(0.78 - 0.5 * kjH(cell + 7.0), f.y); float room = mix(1.0, mix(0.5 + 0.5 * smoothstep(0.75, 0.0, length((f - vec2(0.3 + 0.4 * kjH(cell + 3.0), 0.3)) * vec2(1.3, 1.0))), 0.42, blind), near0) * (1.0 - bars);
+            // the shop fronts the same way: a frame with a door in it, an awning's shade along the top, shelves with things on them
+            vec2 dq = vec2((du - 0.3) / 0.4, (vKp.y - 0.15) / 1.95); vec2 sg = vec2(dq.x * 9.0, dq.y * 5.0); float dh = kjH(floor(sg) + sd);
+            float dbar = near0 * max(max(step(abs(dq.x - 0.62), 0.02), step(abs(dq.y - 0.76), 0.016)), max(step(dq.x, 0.035), step(0.965, dq.x)));
+            float ware = near0 * step(dq.x, 0.6) * step(dq.y, 0.6) * step(0.08, fract(sg.y)) * step(fract(sg.y), 0.3 + 0.6 * dh) * step(0.14, fract(sg.x)) * step(0.3, dh);
+            float shop = mix(1.0, (0.4 + 0.6 * smoothstep(0.0, 1.0, dq.y)) * (1.0 - 0.72 * ware), near0) * (1.0 - dbar);
+            vec3 sign = mix(vec3(1.0, 0.8, 0.5), mix(vec3(1.0, 0.45, 0.4), vec3(0.45, 0.9, 1.0), step(0.5, kjH(vec2(sd, 5.0)))), near0 * step(0.76, dq.y));
+            totalEmissiveRadiance += (win * lit * room * glowC + door * shop * step(0.4, kjH(vec2(floor(u / 3.4 + sd * 0.37), sd))) * sign * (1.0 - vKd)) * (0.35 + uNight * 0.9); }`);
     };
     const TINTS = [0xc9b8a0, 0xb07a62, 0x8f9fae, 0xd4c7ae, 0x9a7b6c, 0x7f8e86, 0xb9a48a, 0xa8907c, 0x9c8aa8];
     // the blocks: most are four buildings with a cross of alleys, some two with one alley, one a lone tower, one the park
     const kinds = shuffle(['park', 'tower', 'two', 'two', 'two', 'four', 'four', 'four', 'four', 'four', 'four', 'four'], rnd);
     const LOTS = [], HIDES = [];
+    let cityVer = 0;
     let park = null;
     BXS.forEach((bx, ix) => BZS.forEach((bz, iz) => {
       const kd = kinds[ix * 3 + iz];
@@ -188,7 +200,12 @@ export default {
     for (const l of LOTS) ground.R(l.x - l.w / 2, l.z - l.d / 2, l.w, l.d, '#5e5a54');
     groundTx.needsUpdate = true;
     // the skyline out past the edge of town rides in the same mesh: dark towers with lit windows, all the way round
-    const FAR = []; for (let i = 0; i < 90; i++) { const a = rnd() * PI * 2, r = 92 + rnd() * 70; FAR.push({ x: Math.cos(a) * r * 1.15, z: Math.sin(a) * r, w: 9 + rnd() * 12, d: 9 + rnd() * 12, h: 12 + rnd() * 46 }); }
+    const FAR = []; for (let i = 0; i < 90; i++) { const a = rnd() * PI * 2, r = 96 + rnd() * 74; FAR.push({ x: Math.cos(a) * r * 1.15, z: Math.sin(a) * r, w: 9 + rnd() * 12, d: 9 + rnd() * 12, h: 9 + rnd() * (8 + (r - 96) * 0.5) }); }
+    for (let i = 0; i < 70; i++) { const a = rnd() * PI * 2, r = 74 + rnd() * 34, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r; if (Math.abs(x) < 2.5 * PITCH + 17 && Math.abs(z) < 2 * PITCH + 17) continue; FAR.push({ x, z, w: 8 + rnd() * 9, d: 8 + rnd() * 9, h: 4 + rnd() * 8, near: true }); }
+    // the next blocks over: low houses on the same grid, so the giant at the edge of town looks down on more town, not on a dark
+    // plain with towers taller than its own eyes leaning in from the top of the picture
+    for (let ix = -2.5; ix <= 2.5; ix++) for (let iz = -2; iz <= 2; iz++) { if (Math.abs(ix) < 2 && Math.abs(iz) < 2) continue;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x = ix * PITCH + sx * OFF, z = iz * PITCH + sz * OFF; FAR.push({ x, z, w: BS, d: BS, h: 3.5 + rnd() * 4.5, near: true }); ground.R(x - BS / 2 - 0.7, z - BS / 2 - 0.7, BS + 1.4, BS + 1.4, '#5f5b56'); } }
     const NB = LOTS.length, NALL = NB + FAR.length;
     const bGeo = keep(new THREE.BoxGeometry(1, 1, 1)); bGeo.translate(0, 0.5, 0);
     bGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(NALL).map(() => rnd()), 1)); bGeo.setAttribute('aDmg', new THREE.InstancedBufferAttribute(new Float32Array(NALL), 1));
@@ -202,7 +219,7 @@ export default {
       bMesh.setMatrixAt(b.i, _m.compose(_p.set(b.x + sx, 0, b.z), _q.identity(), _s.set(b.w, h, b.d)));
       bMesh.setColorAt(b.i, _c.copy(b.tint).multiplyScalar(b.alive ? 1 : 0.5)); bDmg.setX(b.i, b.alive ? 1 - b.hp / b.max : 1);
     };
-    B.forEach(bSet); FAR.forEach((f, i) => { bMesh.setMatrixAt(NB + i, _m.compose(_p.set(f.x, 0, f.z), _q.identity(), _s.set(f.w, f.h, f.d))); bMesh.setColorAt(NB + i, _c.setHex(0x4a4058)); });
+    B.forEach(bSet); FAR.forEach((f, i) => { bMesh.setMatrixAt(NB + i, _m.compose(_p.set(f.x, 0, f.z), _q.identity(), _s.set(f.w, f.h, f.d))); bMesh.setColorAt(NB + i, f.near ? _c.setHex(TINTS[i % TINTS.length]).multiplyScalar(0.62) : _c.setHex(0x4a4058)); });
     const bFlush = () => { bMesh.instanceMatrix.needsUpdate = true; bMesh.instanceColor.needsUpdate = true; bDmg.needsUpdate = true; }; bFlush();
     // the park's trees and fountain, and the lamp posts: one baked group; the lamps' bulbs glow as one more mesh
     let lampGlow = null;
@@ -214,6 +231,10 @@ export default {
         deco.add(P(new THREE.CylinderGeometry(2, 2.3, 0.7, 16), 0x9a958c, [park.x, 0.35, park.z]), P(new THREE.CylinderGeometry(1.7, 1.7, 0.1, 16), 0x4a8ac8, [park.x, 0.72, park.z]));
       }
       for (const sx of SXS) for (const sz of SZS) for (const [a, b] of [[1, 1], [-1, -1]]) { const x = sx + a * (ST / 2 + 0.5), z = sz + b * (ST / 2 + 0.5); deco.add(P(new THREE.CylinderGeometry(0.07, 0.1, 4.2, 5), 0x2a2a30, [x, 2.1, z])); bulbs.push([x, z]); }
+      // the army's roadblock: striped barriers along the line nobody crosses
+      const bar = (x, z, along, k) => deco.add(P(new THREE.BoxGeometry(along ? 3.1 : 0.5, 0.95, along ? 0.5 : 3.1), k % 2 ? 0xe8e2d4 : 0xe86a2a, [x, 0.48, z]));
+      for (let i = 0, x = -EX + 2; x < EX; x += 3.7, i++) { bar(x, -EZ - 0.35, true, i); bar(x, EZ + 0.35, true, i); }
+      for (let i = 0, z = -EZ + 2; z < EZ; z += 3.7, i++) { bar(-EX - 0.35, z, false, i); bar(EX + 0.35, z, false, i); }
       bake(deco, [], { shadows: false }); world.add(deco);
       const lampI = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.3, 6, 5)), keep(new THREE.MeshBasicMaterial({ color: 0xffd890, fog: false })), bulbs.length); lampI.frustumCulled = false;
       bulbs.forEach(([x, z], i) => lampI.setMatrixAt(i, _m.makeTranslation(x, 4.3, z))); world.add(lampI);
@@ -262,7 +283,7 @@ export default {
     const F = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: false }); // (no shadows of their own: next to the giant's, nobody would see them)
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.5 }); tag.position.y = ch.height + 0.45; ch.root.add(tag); world.add(ch.root);
-      return { seat, i, ch, tag, col: new THREE.Color(ctx.color(seat)), x: 0, z: 0, px: 0, pz: 0, h: 0, v: 0, pitch: 0, dive: 0, dcd: 0, ddx: 0, ddz: 0, flat: 0, safe: 0, shake: 0, quake: 0, deep: false, deepT: 0, stomped: 0, flatAll: 0, clean: 0, stomps: 0, giantN: 0, take: 0, show: true, bot: { tx: 0, tz: 0, t: 0, side: 0, sideT: 0, lx: 0, lz: 0, chk: 0, nerve: 1 } };
+      return { seat, i, ch, tag, col: new THREE.Color(ctx.color(seat)), x: 0, z: 0, px: 0, pz: 0, h: 0, v: 0, pitch: 0, dive: 0, dcd: 0, ddx: 0, ddz: 0, flat: 0, safe: 0, shake: 0, quake: 0, deep: false, deepT: 0, stomped: 0, poseT: 0, flatAll: 0, clean: 0, stomps: 0, giantN: 0, take: 0, show: true, bot: { tx: 0, tz: 0, t: 0, side: 0, sideT: 0, lx: 0, lz: 0, chk: 0, nerve: 1 } };
     });
     // a tiny friend far away (and every tiny friend in the giant's eyes) is one instance of a little figure in their colour
     const figGeo = keep(mergeGeometries([new THREE.CapsuleGeometry(0.34, 0.75, 3, 8).translate(0, 0.72, 0), new THREE.SphereGeometry(0.36, 8, 6).translate(0, 1.6, 0)].map(g => { const k = g.toNonIndexed(); g.dispose(); return k; })));
@@ -283,10 +304,12 @@ export default {
     const GH = () => gi.ch.height * GS; // how tall the giant stands
 
     // ----- the city's rules -----
-    const rectDist = (b, x, z) => Math.hypot(Math.max(0, Math.abs(x - b.x) - b.w / 2), Math.max(0, Math.abs(z - b.z) - b.d / 2));
+    const rectDist = (b, x, z) => { const dx = Math.max(0, Math.abs(x - b.x) - b.w / 2), dz = Math.max(0, Math.abs(z - b.z) - b.d / 2); return Math.sqrt(dx * dx + dz * dz); };
     const coverAt = (x, z) => { let best = null, bd = SOLE; for (const b of B) { if (!b.alive) continue; const d = rectDist(b, x, z); if (d < bd) { bd = d; best = b; } } return best; };
     // is a tiny friend standing here out of reach of every foot that could land in the street?
     const deepAt = (x, z) => { if (!coverAt(x, z)) return false; for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2, r = i % 2 ? SQUASH * 0.95 : SQUASH * 0.55, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (Math.abs(px) < EX && Math.abs(pz) < EZ && !coverAt(px, pz)) return false; } return true; };
+    // the same for a hiding spot, worked out once and again only when a building falls or the city is new (bots ask all of them)
+    const hideDeep = h => { if (h.ver !== cityVer) { h.ver = cityVer; h.deep = deepAt(h.x, h.z); } return h.deep; };
     const roofAt = (x, z) => { let h = 0; for (const b of B) if (b.alive && rectDist(b, x, z) < 2) h = Math.max(h, b.h); return h; };
     const pushOut = (o, r) => {
       for (const b of B) {
@@ -296,11 +319,11 @@ export default {
         if (d2 > 1e-8) { const d = Math.sqrt(d2); o.x += ex / d * (r - d); o.z += ez / d * (r - d); }
         else if (hw - Math.abs(dx) < hd - Math.abs(dz)) o.x = b.x + Math.sign(dx || 1) * (hw + r); else o.z = b.z + Math.sign(dz || 1) * (hd + r);
       }
-      for (const c of CARS) { if (c.flip) continue; const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), m = r + 1.3; if (d < m && d > 1e-4) { o.x += dx / d * (m - d); o.z += dz / d * (m - d); } }
+      for (const c of CARS) { if (c.flip) continue; const dx = o.x - c.x, dz = o.z - c.z, d = hyp(dx, dz), m = r + 1.3; if (d < m && d > 1e-4) { o.x += dx / d * (m - d); o.z += dz / d * (m - d); } }
       o.x = clamp(o.x, -EX + r, EX - r); o.z = clamp(o.z, -EZ + r, EZ - r);
     };
     const streetSpots = []; for (const x of SXS) for (const z of SZS) streetSpots.push({ x, z }); for (const x of SXS) for (const z of BZS) streetSpots.push({ x, z }); for (const x of BXS) for (const z of SZS) streetSpots.push({ x, z });
-    const farSpot = () => { let best = streetSpots[0], bd = -1; for (const s of streetSpots) { const d = Math.hypot(s.x - gi.x, s.z - gi.z) + Math.random() * 12 - F.filter(f => f !== gi.f && f.flat <= 0 && Math.hypot(f.x - s.x, f.z - s.z) < 3).length * 9; if (d > bd) { bd = d; best = s; } } return best; };
+    const farSpot = () => { let best = streetSpots[0], bd = -1; for (const s of streetSpots) { const d = hyp(s.x - gi.x, s.z - gi.z) + Math.random() * 12 - F.filter(f => f !== gi.f && f.flat <= 0 && hyp(f.x - s.x, f.z - s.z) < 3).length * 9; if (d > bd) { bd = d; best = s; } } return best; };
     const aimPt = out => { out.x = clamp(gi.x + Math.sin(gi.h) * AIM_D, -EX + 1, EX - 1); out.z = clamp(gi.z + Math.cos(gi.h) * AIM_D, -EZ + 1, EZ - 1); return out; };
     const AIM = { x: 0, z: 0 };
 
@@ -364,18 +387,17 @@ export default {
     const tinyScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'UP runs · LEFT and RIGHT turn', buttons: [{ label: 'DIVE', sub: 'roll out from under' }] }); ctx.status(f.seat, { msg: 'HIDE IN THE ALLEYS' }); };
 
     // everything close to where something heavy lands feels it
-    const quake = (x, z, k) => { for (const f of tinies()) { const d = Math.hypot(f.x - x, f.z - z); f.quake = Math.max(f.quake, k * clamp(1.4 - d / 45, 0, 1)); } const gv = views.find(v => v.big); if (gv) gv.shake = Math.max(gv.shake, k * 0.5); };
+    const quake = (x, z, k) => { for (const f of tinies()) { const d = hyp(f.x - x, f.z - z); f.quake = Math.max(f.quake, k * clamp(1.4 - d / 45, 0, 1)); } const gv = views.find(v => v.big); if (gv) gv.shake = Math.max(gv.shake, k * 0.5); };
     function addDust(x, y, z, s, k = 1) { for (let i = 0; i < k; i++) { if (dust.length >= MAXD) dust.shift(); dust.push({ x: x + (Math.random() - 0.5) * s, y, z: z + (Math.random() - 0.5) * s, s: s * (0.5 + Math.random() * 0.5), t: 0, life: 1.2 + Math.random() * 0.8 }); } }
     function addChunks(b, k) { for (let i = 0; i < k; i++) { if (chunks.length >= MAXK) chunks.shift(); const s = 0.6 + Math.random() * 1.6; chunks.push({ x: b.x + (Math.random() - 0.5) * b.w, y: b.h * (0.3 + Math.random() * 0.7), z: b.z + (Math.random() - 0.5) * b.d, vx: (Math.random() - 0.5) * 16, vy: 4 + Math.random() * 12, vz: (Math.random() - 0.5) * 16, s, rx: Math.random() * 6, ry: Math.random() * 6, life: 4 + Math.random() * 2 }); } }
     function collapse(b) {
       b.alive = false; b.fall = 0; addChunks(b, 30); addDust(b.x, 2, b.z, Math.max(b.w, b.d) * 0.9, 7); quake(b.x, b.z, 1);
-      sfx('kj-fall', 'thud', 0.9, 0.7); say(pickOf(SAY.fall(giName()))); bSet(b); bFlush();
-      ground.R(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d, '#4e4842'); groundTx.needsUpdate = true;
+      sfx('kj-fall', 'thud', 0.9, 0.7); say(pickOf(SAY.fall(giName()))); bSet(b); bFlush(); cityVer++; // (what is left of it covers its own lot: the ground is never painted again, that was a 3 megapixel upload in the middle of a stomp)
     }
     function land() {
       const x = gi.x, z = gi.z, b = coverAt(x, z); G.lands++; if (b) G.roofs++;
       gi.cd = rage ? RAGE_CD : STOMP_CD; gi.ch.st.squash = 1; quake(x, z, 1);
-      for (const c of CARS) { const d = Math.hypot(c.x - x, c.z - z); if (d < 10 && c.y === 0 && !c.flip) { c.vy = 13 - d; c.flip = 1; } }
+      for (const c of CARS) { const d = hyp(c.x - x, c.z - z); if (d < 10 && c.y === 0 && !c.flip) { c.vy = 13 - d; c.flip = 1; } }
       if (b) {
         b.hp = rage ? 0 : b.hp - 1; b.shake = 1; addDust(x, b.h, z, 5, 3); addChunks(b, 6); sfx('kj-roof', 'thud', 0.7, 0.6);
         if (b.hp <= 0) collapse(b); else { if (Math.random() < 0.35) say(pickOf(SAY.roof(giName()))); bSet(b); bFlush(); }
@@ -386,7 +408,7 @@ export default {
       let hit = 0;
       for (const f of tinies()) {
         if (f.flat > 0 || phase !== 'play') continue;
-        const d = Math.hypot(f.x - x, f.z - z); if (d > KNOCK || f.safe > 0) continue;
+        const d = hyp(f.x - x, f.z - z); if (d > KNOCK || f.safe > 0) continue;
         if (d > SQUASH) { if (f.dive <= 0 && f.shake <= 0) { f.shake = 0.5; ctx.vibrate(f.seat, 120); viewMsg(f, 'TOO CLOSE'); } continue; } // the ground jumps: everyone close is knocked off their feet for a moment
         if (f.dive > 0) { say(pickOf(SAY.dodge(f.seat.name))); viewMsg(f, 'DOVE CLEAR'); continue; }
         hit++; f.flat = FLAT_T; f.stomped++; f.flatAll++; f.dive = 0; f.v = f.px = f.pz = 0; ctx.vibrate(f.seat, 500); ctx.status(f.seat, { msg: 'STOMPED' });
@@ -400,7 +422,7 @@ export default {
     function roar() {
       if (gi.rcd > 0 || gi.air > 0) return; gi.rcd = ROAR_CD; gi.roarT = 0; gi.cheer = 1; roarSound(); quake(gi.x, gi.z, 0.7);
       let k = 0;
-      for (const f of tinies()) { if (f.flat > 0) continue; const dx = f.x - gi.x, dz = f.z - gi.z, d = Math.hypot(dx, dz); if (d > ROAR_R) continue; const v = ROAR_V * (1 - d / ROAR_R * 0.4) / (d || 1); f.px = dx * v; f.pz = dz * v; f.shake = SHAKE_T; ctx.vibrate(f.seat, 250); viewMsg(f, 'BLOWN OUT'); k++; }
+      for (const f of tinies()) { if (f.flat > 0) continue; const dx = f.x - gi.x, dz = f.z - gi.z, d = hyp(dx, dz); if (d > ROAR_R) continue; const v = ROAR_V * (1 - d / ROAR_R * 0.4) / (d || 1); f.px = dx * v; f.pz = dz * v; f.shake = SHAKE_T; ctx.vibrate(f.seat, 250); viewMsg(f, 'BLOWN OUT'); k++; }
       if (k) say(pickOf(SAY.roar(giName())));
     }
 
@@ -408,12 +430,12 @@ export default {
       round++; phase = 'intro'; pt = INTRO; tR = 0; rage = false; lastSec = -1;
       gi.f = n === 1 ? null : F[order[(round - 1) % n]]; bigFor(gi.f);
       // a fresh city every reel
-      for (const b of B) { b.alive = true; b.hp = b.max; b.fall = 0; b.shake = 0; bSet(b); ground.R(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d, '#5e5a54'); }
-      groundTx.needsUpdate = true; bFlush();
+      for (const b of B) { b.alive = true; b.hp = b.max; b.fall = 0; b.shake = 0; bSet(b); }
+      cityVer++; bFlush();
       for (const c of CARS) { c.y = 0; c.vy = 0; c.rx = 0; c.flip = 0; } carSet(); prints.length = 0; dust.length = 0; chunks.length = 0;
       const gs = shuffle(streetSpots.filter(s => Math.abs(s.x) < EX - 8 && Math.abs(s.z) < EZ - 8), rnd)[0];
       Object.assign(gi, { x: gs.x, z: gs.z, v: 0, h: Math.atan2(-gs.x, -gs.z - 0.01), y: 0, hop: 0, air: 0, cd: 0.5, rcd: 3, roarT: 9, cheer: 0, msg: '' });
-      const spots = shuffle(streetSpots.filter(s => { const d = Math.hypot(s.x - gi.x, s.z - gi.z); return d > 24 && d < 70; }), rnd);
+      const spots = shuffle(streetSpots.filter(s => { const d = hyp(s.x - gi.x, s.z - gi.z); return d > 24 && d < 70; }), rnd);
       tinies().forEach((f, i) => { const s = spots[i % spots.length]; Object.assign(f, { x: s.x + (rnd() - 0.5) * 2, z: s.z + (rnd() - 0.5) * 2, v: 0, px: 0, pz: 0, dive: 0, dcd: 0, flat: 0, safe: 0, shake: 0, quake: 0, stomped: 0, pitch: 0.5 }); f.h = Math.atan2(gi.x - f.x, gi.z - f.z); f.bot.t = 0; f.ch.root.visible = true; tinyScreen(f); }); // everyone starts looking at it
       if (gi.f) { gi.f.ch.root.visible = false; gi.f.giantN++; giantScreen(); }
       buildViews();
@@ -444,31 +466,31 @@ export default {
     const steer = (h, dx, dz, o) => { const d = wrap(Math.atan2(dx, dz) - h); o.x = -clamp(d * 2.2, -1, 1); o.y = Math.abs(d) < 0.5 ? 1 : Math.abs(d) < 1.3 ? 0.5 : 0.1; return o; };
     function botTiny(f) {
       const o = { x: 0, y: 0, p0: false }, b = f.bot; if (gi.air <= 0) b.nerve = Math.random();
-      const fx = gi.air > 0 ? gi.tx : gi.x, fz = gi.air > 0 ? gi.tz : gi.z, gd = Math.hypot(f.x - fx, f.z - fz);
+      const fx = gi.air > 0 ? gi.tx : gi.x, fz = gi.air > 0 ? gi.tz : gi.z, gd = hyp(f.x - fx, f.z - fz);
       // a foot on its way down: get out from under it, and roll if it is close
       if (gi.air > 0 && gi.air < 0.55 && b.nerve > 0.2 && gd < SQUASH + 2 && !coverAt(gi.tx, gi.tz)) { steer(f.h, f.x - fx, f.z - fz, o); o.y = 1; if (gi.air < 0.32 && f.dcd <= 0 && b.nerve > 0.4) o.p0 = true; return o; }
       b.t -= 1 / 60;
-      if (b.t <= 0 || !coverAt(b.tx, b.tz) || Math.hypot(b.tx - gi.x, b.tz - gi.z) < 7) { // pick the hiding spot that is close to me and far from the giant
-        let best = null, bs = 1e9; for (const h of HIDES) { if (!deepAt(h.x, h.z)) continue; const s = Math.hypot(h.x - f.x, h.z - f.z) - 0.7 * Math.hypot(h.x - gi.x, h.z - gi.z) + Math.random() * 6; if (s < bs) { bs = s; best = h; } }
+      if (b.t <= 0 || !coverAt(b.tx, b.tz) || hyp(b.tx - gi.x, b.tz - gi.z) < 7) { // pick the hiding spot that is close to me and far from the giant
+        let best = null, bs = 1e9; for (const h of HIDES) { if (!hideDeep(h)) continue; const s = hyp(h.x - f.x, h.z - f.z) - 0.7 * hyp(h.x - gi.x, h.z - gi.z) + Math.random() * 6; if (s < bs) { bs = s; best = h; } }
         if (best) { b.tx = best.x; b.tz = best.z; b.hide = best; } else { const s = farSpot(); b.tx = s.x; b.tz = s.z; b.hide = null; }
         b.t = 3 + Math.random() * 2.5;
       }
-      let dx = b.tx - f.x, dz = b.tz - f.z; const d = Math.hypot(dx, dz), hd = b.hide;
-      if (d < 0.9 && f.deep) { if (hd) { let e = hd.ents[0]; for (const k of hd.ents) if (Math.hypot(k[0] - gi.x, k[1] - gi.z) < Math.hypot(e[0] - gi.x, e[1] - gi.z)) e = k; steer(f.h, e[0] - f.x, e[1] - f.z, o); } o.y = 0; return o; } // hiding: hold still, and watch the way in it would come by
-      if (hd && (Math.abs(f.x - hd.bx) > BW / 2 || Math.abs(f.z - hd.bz) > BW / 2 || (Math.abs(f.x - hd.x) > 1.2 && Math.abs(f.z - hd.z) > 1.2))) { let e = hd.ents[0], ed = 1e9; for (const k of hd.ents) { const q = Math.hypot(k[0] - f.x, k[1] - f.z) + Math.hypot(k[0] - hd.x, k[1] - hd.z); if (q < ed) { ed = q; e = k; } } if (Math.hypot(e[0] - f.x, e[1] - f.z) > 0.8) { dx = e[0] - f.x; dz = e[1] - f.z; } } // not in its alley yet: make for the alley's mouth first
-      const g0 = Math.hypot(f.x - gi.x, f.z - gi.z); if (g0 < 14) { dx += (f.x - gi.x) / g0 * 10; dz += (f.z - gi.z) / g0 * 10; }
-      if ((b.chk -= 1 / 60) <= 0) { b.chk = 0.5; if (Math.hypot(f.x - b.lx, f.z - b.lz) < 0.7 && d > 1.5) { b.side = Math.random() < 0.5 ? -1 : 1; b.sideT = 0.9; } b.lx = f.x; b.lz = f.z; } // stuck on a wall: slide along it for a moment
+      let dx = b.tx - f.x, dz = b.tz - f.z; const d = hyp(dx, dz), hd = b.hide;
+      if (d < 0.9 && f.deep) { if (hd) { let e = hd.ents[0]; for (const k of hd.ents) if (hyp(k[0] - gi.x, k[1] - gi.z) < hyp(e[0] - gi.x, e[1] - gi.z)) e = k; steer(f.h, e[0] - f.x, e[1] - f.z, o); } o.y = 0; return o; } // hiding: hold still, and watch the way in it would come by
+      if (hd && (Math.abs(f.x - hd.bx) > BW / 2 || Math.abs(f.z - hd.bz) > BW / 2 || (Math.abs(f.x - hd.x) > 1.2 && Math.abs(f.z - hd.z) > 1.2))) { let e = hd.ents[0], ed = 1e9; for (const k of hd.ents) { const q = hyp(k[0] - f.x, k[1] - f.z) + hyp(k[0] - hd.x, k[1] - hd.z); if (q < ed) { ed = q; e = k; } } if (hyp(e[0] - f.x, e[1] - f.z) > 0.8) { dx = e[0] - f.x; dz = e[1] - f.z; } } // not in its alley yet: make for the alley's mouth first
+      const g0 = hyp(f.x - gi.x, f.z - gi.z); if (g0 < 14) { dx += (f.x - gi.x) / g0 * 10; dz += (f.z - gi.z) / g0 * 10; }
+      if ((b.chk -= 1 / 60) <= 0) { b.chk = 0.5; if (hyp(f.x - b.lx, f.z - b.lz) < 0.7 && d > 1.5) { b.side = Math.random() < 0.5 ? -1 : 1; b.sideT = 0.9; } b.lx = f.x; b.lz = f.z; } // stuck on a wall: slide along it for a moment
       if (b.sideT > 0) { b.sideT -= 1 / 60; const t = dx; dx = dx * 0.3 - dz * b.side; dz = dz * 0.3 + t * b.side; }
       steer(f.h, dx, dz, o); if (d < 2.5) o.y = Math.min(o.y, 0.55); return o;
     }
     function botGiant() {
       const o = { x: 0, y: 0, p0: false, p1: false };
       let best = null, bd = 1e9, hidden = 0; aimPt(AIM);
-      for (const f of tinies()) { if (f.flat > 0 || f.safe > 0) continue; const d = Math.hypot(f.x - gi.x, f.z - gi.z), open = !f.deep; if (d < ROAR_R * 0.8 && !open) hidden++; const s = d + (open ? 0 : 18); if (s < bd) { bd = s; best = f; } if (!coverAt(AIM.x, AIM.z) && Math.hypot(f.x - AIM.x, f.z - AIM.z) < SQUASH - 1) o.hit = true; }
+      for (const f of tinies()) { if (f.flat > 0 || f.safe > 0) continue; const d = hyp(f.x - gi.x, f.z - gi.z), open = !f.deep; if (d < ROAR_R * 0.8 && !open) hidden++; const s = d + (open ? 0 : 18); if (s < bd) { bd = s; best = f; } if (!coverAt(AIM.x, AIM.z) && hyp(f.x - AIM.x, f.z - AIM.z) < SQUASH - 1) o.hit = true; }
       if (!best) return o;
-      const tx = best.x + Math.sin(best.h) * best.v * 0.6, tz = best.z + Math.cos(best.h) * best.v * 0.6, dx = tx - gi.x, dz = tz - gi.z, d = Math.hypot(dx, dz), turn = wrap(Math.atan2(dx, dz) - gi.h);
+      const tx = best.x + Math.sin(best.h) * best.v * 0.6, tz = best.z + Math.cos(best.h) * best.v * 0.6, dx = tx - gi.x, dz = tz - gi.z, d = hyp(dx, dz), turn = wrap(Math.atan2(dx, dz) - gi.h);
       o.x = -clamp(turn * 2.5, -1, 1); o.y = Math.abs(turn) > 1 ? 0 : d > AIM_D + 1.5 ? 1 : d < AIM_D - 3 ? -0.6 : 0;
-      if ((o.hit || (Math.hypot(tx - AIM.x, tz - AIM.z) < 3.2)) && gi.cd <= 0 && Math.random() < 0.3) o.p0 = true;
+      if ((o.hit || (hyp(tx - AIM.x, tz - AIM.z) < 3.2)) && gi.cd <= 0 && Math.random() < 0.3) o.p0 = true;
       if (hidden >= 1 && gi.rcd <= 0 && Math.random() < 0.03) o.p1 = true;
       return o;
     }
@@ -491,7 +513,7 @@ export default {
       prog += ((Math.min(1, ((round - 1) + tR / LIMIT) / ROUNDS)) - prog) * Math.min(1, dt * 2);
       const rk = rage ? Math.min(1, (tR - (LIMIT - RAGE)) / 3) : 0;
       paintSky(prog, rk); uNight.value = prog;
-      hemi.intensity = 1.5 - prog * 0.35; hemi.color.setHex(0xffc6a0).lerp(_c.setHex(0x9ab0ff), prog); sun.intensity = 2.2 - prog * 1.1; sun.color.setHex(0xff9a62).lerp(_c.setHex(0x9ab8ff), prog);
+      hemi.intensity = 1.95 - prog * 0.3; hemi.color.setHex(0xffc6a0).lerp(_c.setHex(0x9ab0ff), prog); sun.intensity = 2.2 - prog * 1.1; sun.color.setHex(0xff9a62).lerp(_c.setHex(0x9ab8ff), prog);
       if (lampGlow) lampGlow.material.opacity = 0.2 + prog * 0.8;
       sunDisc.position.y = 22 - prog * 70; moonDisc.position.y = 30 + prog * 80; moonDisc.material.opacity = Math.min(1, prog * 2); sunDisc.visible = prog < 0.55; moonDisc.visible = prog > 0.02;
 
@@ -554,12 +576,14 @@ export default {
         else if (f.dive > 0) c.st.move = 'tumble';
         else if (f.shake > 0) c.st.move = 'panic';
         else if (phase === 'over') c.st.move = f.stomped ? 'sulk' : 'cheer';
-        else c.st.move = Math.abs(f.v) > 0.6 ? 'run' : Math.hypot(f.x - gi.x, f.z - gi.z) < 30 ? 'panic' : 'stand';
-        c.st.rate = 14; f.show = !(f.safe > 0 && f.flat <= 0 && Math.sin(T * 30) > 0.3); c.update(T, dt);
+        else c.st.move = Math.abs(f.v) > 0.6 ? 'run' : hyp(f.x - gi.x, f.z - gi.z) < 30 ? 'panic' : 'stand';
+        c.st.rate = 14; f.show = !(f.safe > 0 && f.flat <= 0 && Math.sin(T * 30) > 0.3);
+        f.poseT += dt; let seen = false; for (const o of F) if (o !== f && o !== gi.f && hyp(o.x - f.x, o.z - f.z) < NEAR + 1) { seen = true; break; }
+        if (seen) { c.update(T, f.poseT); f.poseT = 0; } // nobody near enough to see more than a little figure: no pose to work out
       }
       // tiny friends shove each other apart a little
       const ts = tinies();
-      for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) { const a = ts[i], b = ts[j]; if (a.flat > 0 || b.flat > 0) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 0.7 && d > 1e-4) { const k = (0.7 - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
+      for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) { const a = ts[i], b = ts[j]; if (a.flat > 0 || b.flat > 0) continue; const dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz); if (d < 0.7 && d > 1e-4) { const k = (0.7 - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
 
       // ----- buildings that wobble, fall, and the bits that fly off them -----
       let bDirty = false;
@@ -611,7 +635,7 @@ export default {
           });
           continue;
         }
-        const f = v.who, dx = gi.x - f.x, dz = gi.z - f.z, d = Math.hypot(dx, dz) || 1, rel = wrap(Math.atan2(dx, dz) - f.h); // rel > 0: the giant is to the left
+        const f = v.who, dx = gi.x - f.x, dz = gi.z - f.z, d = hyp(dx, dz) || 1, rel = wrap(Math.atan2(dx, dz) - f.h); // rel > 0: the giant is to the left
         if (f.flat > 0) { // flat on the road, looking up at the sole
           const k = Math.min(1, (FLAT_T - f.flat) * 5);
           cam.position.set(f.x, EYE + (0.22 - EYE) * k, f.z); f.pitch += (1.35 - f.pitch) * Math.min(1, dt * 6); cam.rotation.set(f.pitch, f.h + PI, 0.3 * k);
@@ -629,7 +653,7 @@ export default {
         setTxt(v, 'dt', v.q.dirT, behind ? `BEHIND ${Math.round(d * 4)} FT` : `${Math.round(d * 4)} FT`); setCls(v, 'dn', v.q.dir, 'near', d < 26);
         const st = f.flat > 0 ? 'flat' : f.safe > 0 ? 'safe' : f.deep ? 'hid' : 'open';
         if (v.txt.st !== st) { v.txt.st = st; v.q.cover.textContent = { flat: '', safe: 'CAN\'T BE STOMPED YET', hid: 'HIDDEN', open: 'IN THE OPEN' }[st]; v.p.dataset.st = st; }
-        const foot = play && gi.air > 0 && f.flat <= 0 && f.safe <= 0 && !coverAt(gi.tx, gi.tz) && Math.hypot(f.x - gi.tx, f.z - gi.tz) < SQUASH + 0.6;
+        const foot = play && gi.air > 0 && f.flat <= 0 && f.safe <= 0 && !coverAt(gi.tx, gi.tz) && hyp(f.x - gi.tx, f.z - gi.tz) < SQUASH + 0.6;
         setCls(v, 'ft', v.p, 'danger', foot);
       }
     }
@@ -640,27 +664,28 @@ export default {
       const ac = r.autoClear, ar = r.info.autoReset, cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(), sa = r.shadowMap.autoUpdate;
       r.autoClear = false; r.info.autoReset = false; r.setScissorTest(true); r.setClearColor(world.fog.color, 1);
       r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true; // the shadows are the same in every view: draw them once a frame
+      world.updateMatrixWorld(); world.matrixWorldAutoUpdate = false; // everything stands still between the views: work the matrices out once, not once a view
       // the giant's own eyes go last: the shadow map is drawn with the first view, and the giant must stand in it
-      for (const v of [...views.filter(v => !v.big), ...views.filter(v => v.big)]) {
+      for (let vi = 0; vi < views.length; vi++) { const v = views[(vi + 1) % views.length];
         const [x, y, w, h] = v.rect, gap = 2; r.setViewport(x + gap, H - y - h + gap, w - gap * 2, h - gap * 2); r.setScissor(x + gap, H - y - h + gap, w - gap * 2, h - gap * 2);
         if (gi.ch) gi.ch.root.visible = !v.big; // its own arms and legs filled its view as one big shape: it sees the streets, and its shadow on them
         // who is drawn whole, and who is a little figure, in these eyes
         // (a whole friend is eight draws, so only the two nearest are whole)
         let n1 = 99, n2 = 99;
-        if (!v.big) for (const f of F) { if (f === gi.f || f === v.who || !f.show) continue; const d = Math.hypot(f.x - v.who.x, f.z - v.who.z); if (d < n1) { n2 = n1; n1 = d; } else if (d < n2) n2 = d; }
+        if (!v.big) for (const f of F) { if (f === gi.f || f === v.who || !f.show) continue; const d = hyp(f.x - v.who.x, f.z - v.who.z); if (d < n1) { n2 = n1; n1 = d; } else if (d < n2) n2 = d; }
         F.forEach((f, i) => {
           if (f === gi.f) { figM.setMatrixAt(i, ZERO); return; }
-          const dv = v.big ? 99 : Math.hypot(f.x - v.who.x, f.z - v.who.z), whole = f !== v.who && dv < NEAR && dv <= n2;
+          const dv = v.big ? 99 : hyp(f.x - v.who.x, f.z - v.who.z), whole = f !== v.who && dv < NEAR && dv <= n2;
           f.ch.root.visible = whole && f.show && dv > 0.9; f.tag.visible = dv > 3.2; // a friend standing in your face is not drawn, or a head fills the view
           if (whole || f === v.who || !f.show) figM.setMatrixAt(i, ZERO);
           else { const k = v.big ? 1.9 : 1, fl = f.flat > 0 ? 0.14 : 1, wd = f.flat > 0 ? 1.6 : 1; figM.setMatrixAt(i, _m.compose(_p.set(f.x, 0, f.z), _q.setFromAxisAngle(Y, f.h), _s.set(k * wd, k * fl, k * wd))); }
         });
-        { const far = !v.big && Math.hypot(ring.position.x - v.who.x, ring.position.z - v.who.z) > 50; ring.visible = ringOn && !far; fill.visible = fillOn && !far; } // the ring is the giant's, and a warning to whoever is near it
+        { const far = !v.big && hyp(ring.position.x - v.who.x, ring.position.z - v.who.z) > 50; ring.visible = ringOn && !far; fill.visible = fillOn && !far; } // the ring is the giant's, and a warning to whoever is near it
         figM.instanceMatrix.needsUpdate = true; gi.tag.visible = !v.big && phase !== 'intro';
         const c0 = r.info.render.calls; r.clear(); r.render(world, v.cam); v.calls = r.info.render.calls - c0;
       }
       if (gi.ch) gi.ch.root.visible = true;
-      r.setScissorTest(false); r.setViewport(0, 0, W, H); r.autoClear = ac; r.info.autoReset = ar; r.setClearColor(cc, ca); r.shadowMap.autoUpdate = sa;
+      r.setScissorTest(false); r.setViewport(0, 0, W, H); r.autoClear = ac; r.info.autoReset = ar; r.setClearColor(cc, ca); r.shadowMap.autoUpdate = sa; world.matrixWorldAutoUpdate = true;
     }
     scene.onAfterRender = r => { try { drawViews(r); } catch (e) { console.warn('[kaiju] draw', e); } };
     G.resize = (w, h) => { W = w; H = h; place(); };
@@ -672,6 +697,7 @@ export default {
     G.ringOn = (x, z) => { gi.h = x - AIM_D > -EX + 2 ? PI / 2 : -PI / 2; G.giantTo(x - Math.sin(gi.h) * AIM_D, z - Math.cos(gi.h) * AIM_D); }; // the giant stands a stride to one side, facing the spot
     G.aim = () => { const a = aimPt({}); return [a.x, a.z]; };
     G.stompNow = () => { gi.cd = 0; gi.air = 0; stomp(); };
+    G.ahead = () => { const v = views.find(v => v.big); let k = 0; for (const f of FAR) if (f.near) { _p.set(f.x, f.h, f.z).project(v.cam); if (_p.z < 1 && Math.abs(_p.x) < 1 && Math.abs(_p.y) < 1) k++; } return k; }; // how many of the houses past the edge of town the giant sees
     G.coverAt = (x, z) => !!coverAt(x, z);
     G.deepAt = deepAt;
     G.openSpot = () => { for (const s of streetSpots) if (!coverAt(s.x, s.z) && Math.abs(s.x) < EX - 8 && Math.abs(s.z) < EZ - 8) return s; return streetSpots[0]; };

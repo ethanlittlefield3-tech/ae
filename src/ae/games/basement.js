@@ -600,11 +600,13 @@ export default {
     const el = { panels: hud.querySelector('.bd-panels'), top: hud.querySelector('.bd-top'), nt: hud.querySelector('.bd-top .nt'), clk: hud.querySelector('.clk b'), clkBar: hud.querySelector('.clk em'), pw: hud.querySelector('.pw em'), pwT: hud.querySelector('.pw b'), pwBox: hud.querySelector('.pw'), feed: hud.querySelector('.bd-feed'), big: hud.querySelector('.bd-big'), fade: hud.querySelector('.bd-fade') };
     const grain = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } x.putImageData(im, 0, 0); return c.toDataURL(); })();
     hud.style.setProperty('--bd-grain', `url(${grain})`);
+    const BFOV = buddyCam.fov;
     let views = [], cells = [], Wd = innerWidth, Ht = innerHeight;
     function layout() {
-      const k = n === 1 ? 3 : n <= 4 ? 4 : 9;
+      const k = n === 1 ? 3 : n <= 4 ? 4 : n === 5 ? 6 : n === 6 ? 8 : 9;
       if (n === 1) cells = [[0, TOP, 2 / 3, 1 - TOP], [2 / 3, TOP, 1 / 3, (1 - TOP) / 2], [2 / 3, TOP + (1 - TOP) / 2, 1 / 3, (1 - TOP) / 2]];
-      else { const c = k === 4 ? 2 : 3; cells = []; for (let r = 0; r < c; r++) for (let q = 0; q < c; q++) cells.push([q / c, TOP + r * (1 - TOP) / c, 1 / c, (1 - TOP) / c]); }
+      else { const c = k === 4 ? 2 : 3, rows = k <= 6 ? 2 : 3; cells = []; for (let r = 0; r < rows; r++) for (let q = 0; q < c; q++) cells.push([q / c, TOP + r * (1 - TOP) / rows, 1 / c, (1 - TOP) / rows]);
+        if (k === 8) { cells.length = 7; cells[6][2] = 2 / 3; cells.push([2 / 3, cells[6][1], 1 / 3, cells[6][3]]); } } // six friends: BUDDY's own eyes get the wide one along the bottom
       return k;
     }
     function widgetHtml(job) {
@@ -612,7 +614,7 @@ export default {
         case 'breaker': return `<div class="w-dial"><div class="arc"></div><div class="zn"></div><div class="nd"></div></div><div class="w-res"></div>`;
         case 'keg': return `<div class="w-glass"><div class="ln a"></div><div class="ln b"></div><div class="beer"><i></i></div></div><div class="w-res"></div>`;
         case 'furnace': return `<div class="w-therm"><div class="band"></div><div class="hot"></div><div class="mk"></div></div><div class="w-res"></div>`;
-        case 'laptop': return `<div class="w-code"><span></span><span></span><span></span><span></span><kbd>ENTER</kbd></div><div class="w-hack"><small>HACK BUDDY</small><i><em></em></i></div>`;
+        case 'laptop': return `<div class="w-code"><span></span><span></span><span></span><span></span><kbd>ENTER</kbd></div><div class="w-hack"><small>HACK</small><i><em></em></i></div>`;
         case 'washer': return `<div class="w-bal"><div class="mid"></div><div class="dot"></div></div><div class="w-res"></div>`;
         case 'arcade': return `<div class="w-lane"><div class="hl"></div></div><div class="w-res"></div>`;
         case 'cams': return `<div class="w-cams"></div>`;
@@ -756,11 +758,11 @@ export default {
 
     // ----- drawing: every view in its own rectangle -----
     // two lamps light a view: in a room its own lamp and the hall bulb nearest its door (so the doorway is backlit); in the hall the two bulbs nearest the camera
-    const byDist = x => HALL_BULBS.slice().sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
+    const _bb = [0, 0], byDist = x => { let a = 0, b = 0, da = 1e9, db = 1e9; for (const h of HALL_BULBS) { const d = Math.abs(h - x); if (d < da) { b = a; db = da; a = h; da = d; } else if (d < db) { b = h; db = d; } } _bb[0] = a; _bb[1] = b; return _bb; };
     function setLights(roomI, camPos, S) {
       if (roomI >= 0) { const r = ROOMS[roomI], p = W(r, 3.4, 1.75); lamp.position.set(p.x, 2.2, p.z); lamp.intensity = 9 * lampK[roomI]; lamp.color.setHex(phase === 'dawn' ? 0xfff4e0 : r.lc); const hp = W(r, DU - 1.3, -HW); lamp2.position.set(hp.x, 2.3, 0); lamp2.intensity = 5.5 * hallK; } // the stretch of hall you see through your door
       else { const [a, b] = byDist(Math.min(camPos.x, X1)); lamp.color.setHex(0xffc27a); lamp.position.set(a, 2.35, 0); lamp.intensity = 5 * hallK; lamp2.position.set(b, 2.35, 0); lamp2.intensity = 4 * hallK; }
-      hemi.intensity = phase === 'dawn' ? 1.6 : blackout ? 0.12 : 0.32;
+      hemi.intensity = phase === 'dawn' ? 1.6 : blackout ? 0.14 : 0.5;
       if (S && S.light) { torch.intensity = 46; torch.position.copy(S.cam.position); torch.position.y -= 0.12; S.cam.getWorldDirection(_v); torch.target.position.copy(S.cam.position).addScaledVector(_v, 4); torch.target.updateMatrixWorld(); }
       else torch.intensity = 0;
     }
@@ -780,6 +782,7 @@ export default {
     function drawViews(r) {
       const ac = r.autoClear, ar = r.info.autoReset, cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
       r.autoClear = false; r.info.autoReset = false; r.setScissorTest(true); r.setClearColor(0x000000, 1);
+      world.updateMatrixWorld(); world.matrixWorldAutoUpdate = false; // once for all the views (the lamps that move from view to view are done as they move)
       for (const v of views) {
         const [x, y, w, h] = v.rect, g = 2; r.setViewport(x + g, Ht - y - h + g, w - g * 2, h - g * 2); r.setScissor(x + g, Ht - y - h + g, w - g * 2, h - g * 2); r.clear();
         let cam = null, roomI = -1, S = null;
@@ -787,14 +790,17 @@ export default {
           if (S.job === 'cams' && S.look < 0.5 && S.scare <= 0 && phase !== 'intro') { const C = CAMS[S.t.c || 0]; cam = C.cam; roomI = C.room; S = null; } else { cam = S.cam; roomI = S.room.i; } }
         else if (v.kind === 'buddy') { const B = BB[0]; if (!B) continue; cam = buddyCam; roomI = B.room; }
         else { const C = camById(v.id); cam = C.cam; roomI = C.room; }
+        if (v.kind === 'buddy') cam.fov = v.aspect > 2.5 ? 52 : BFOV; else if (S) cam.fov += clamp(1.8 - v.aspect, 0, 0.6) * 14; // (a taller panel sees as much from side to side)
         cam.aspect = v.aspect; cam.updateProjectionMatrix();
         // what this view can see: the house, the props of the job in its room, whoever works in its room, and your own hand
         let mask = 1; if (roomI >= 0) { mask |= 1 << (L_JOB + roomI); const k = stationIn[roomI]; if (k >= 0 && (!S || S.scare > 0)) mask |= 1 << (L_CH + k); }
         if (S) mask |= 1 << (L_HAND + S.i); cam.layers.mask = mask;
         for (const B of BUD) B.root.visible = B.on && (roomI >= 0 ? B.room === roomI || B.room < 0 : B.room < 0 || Math.abs(B.z) - HW < 1.7);
         setLights(roomI, cam.position, S);
+        lamp.updateMatrixWorld(true); lamp2.updateMatrixWorld(true); torch.updateMatrixWorld(true); if (cam.parent) cam.updateMatrixWorld(true);
         r.render(world, cam);
       }
+      world.matrixWorldAutoUpdate = true;
       for (const B of BUD) B.root.visible = B.on;
       r.setScissorTest(false); r.setViewport(0, 0, Wd, Ht); r.autoClear = ac; r.info.autoReset = ar; r.setClearColor(cc, ca);
     }
@@ -817,6 +823,7 @@ export default {
         if (S.job === 'cams') PROPS.den.scrM.color.setHSL(0.38, 0.6, 0.35 + Math.random() * 0.15);
       }
     }
+    let clkT = '';
     const pct = v => (clamp(v, 0, 1) * 100).toFixed(1) + '%';
     function set(v, k, val, prop = 'textContent') { if (v.txt[k] !== val) { v.txt[k] = val; if (v.q[k]) v.q[k][prop] = val; } }
     function stepUI() {
@@ -843,7 +850,7 @@ export default {
           set(v, 'tg', B.tgt ? `TARGET: ${B.tgt.seat.name}` : ''); set(v, 'say', B.sayT > 0 ? B.say : ''); v.p.classList.toggle('hot', ['peek', 'creep', 'lunge', 'serve'].includes(B.st)); }
         else { set(v, 'ts', minuteStr(clock)); const C = camById(v.id); v.p.classList.toggle('static', BB.some(B => B.on && B.st !== 'dock' && B.st !== 'off' && C.cam.position.distanceTo(_v.set(B.x, 1.4, B.z)) < 3.2)); }
       }
-      el.clk.textContent = minuteStr(clock); el.clkBar.style.transform = `scaleX(${(clamp(clock / 360, 0, 1)).toFixed(4)})`;
+      { const m = minuteStr(clock); if (m !== clkT) el.clk.textContent = clkT = m; } el.clkBar.style.transform = `scaleX(${(clamp(clock / 360, 0, 1)).toFixed(4)})`;
       el.pw.style.transform = `scaleX(${power.toFixed(3)})`; el.pwT.textContent = blackout ? 'OUT' : Math.round(power * 100) + '%'; el.pwBox.classList.toggle('low', power < 0.25);
       el.top.classList.toggle('blackout', blackout);
     }
