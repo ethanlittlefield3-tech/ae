@@ -437,7 +437,12 @@ try {
   await tv$(() => { const a = AE.game.Cs[0], b = AE.game.Cs[1]; if (a.out || b.out) return; a.stun = b.stun = 0; a.cool = 0; a.h = 0; b.x = a.x; b.z = a.z + 0.8; });
   await tapB(phones[0], 0, 21);
   ok('SHOVE sits down the friend in front', await waitFor(tv, () => AE.game.Cs[1].stun > 0 || AE.game.Cs[0].out || AE.game.Cs[1].out, null, 6000));
+  await tv$(() => { const G = AE.game, a = G.Cs.find(c => !c.out && !c.seat.bot); window.__bd = null; if (!a) return; a.stun = 0; a.cool = 0; a.x = 0; a.z = -4; a.vx = a.vz = 0; for (const c of G.Cs) if (c !== a) { c.x = Math.sign(c.x || 1) * 9; c.z = 3; } window.__bd = G.Cs.indexOf(a); });
+  { const i = await tv$(() => window.__bd); if (i != null) { await tapB(phones[i], 0, 21); ok('With nobody in front the same button is a dive', await waitFor(tv, i => AE.state !== 'game' || AE.game.Cs[i].dive > 0 || Math.abs(AE.game.Cs[i].x) + Math.abs(AE.game.Cs[i].z + 4) > 0.6, i, 6000)); } }
   await tv.screenshot({ path: 'tests/out/tv-bear.png' });
+  ok('The bear rears up before it charges in a straight line, and a rock stops it', await tv$(async () => { const G = AE.game, b = G.bear, until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (AE.state !== 'game' || G.phase !== 'hunt') return true; if (f()) return true; await new Promise(r => setTimeout(r, 8)); } return false; };
+    for (const c of G.Cs) if (!c.out) { c.x = -9.5; c.z = 1.7; c.stun = 30; } Object.assign(b, { x: -1.6, z: 1.7, h: -Math.PI / 2, v: 0, st: 'stalk', t: 0, next: 0, tgt: null });
+    const r = await until(() => b.st === 'rear', 6000), d = r && await until(() => b.st === 'dizzy', 9000); for (const c of G.Cs) c.stun = 0; return r && d; }), await tv$(() => AE.game && AE.game.bear && AE.game.bear.st));
   ok('BEAR CAMP draws in under 200 draw calls', (await draws()) < 200, await draws());
   ok('The bear eats someone, and their phone turns into a raccoon', await waitFor(tv, () => AE.state !== 'game' || AE.game.Cs.some(c => c.out), null, 40000) && await (async () => { const i = await tv$(() => AE.state === 'game' ? AE.game.Cs.findIndex(c => c.out) : -1); return i < 0 || await waitFor(phones[i], () => /TRIP/.test(document.getElementById('scr').textContent), null, 5000); })());
   ok('The round ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 60000));

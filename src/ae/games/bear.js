@@ -1,17 +1,25 @@
 // ---------- BEAR CAMP: a black forest, one campfire, one bear. Don't be the closest. ----------
-// Top-down through a camcorder somebody left recording. The stick moves you; the button SHOVES whoever is in front of you
-// (they sit for a moment, which is a great time for the bear). Eaten campers come back as raccoons: the button TRIPS people.
-// Three rounds. The last camper standing wins a round. No physics engine: everyone is a circle.
+// A lake, two tents, one fire, filmed by a camcorder somebody left recording. The stick moves you; the button SHOVES whoever
+// is in front of you (they sit for a moment, which is a great time for the bear), or DIVES when nobody is. The bear walks
+// after whoever is closest; every few seconds it rears up, roars, and charges in a straight line: get off the red strip.
+// A charge into a rock or a tree leaves it seeing stars, a charge into a tent flattens the tent. Eaten campers come back as
+// raccoons: the button TRIPS people. The last camper standing wins a round. No physics engine: everyone is a circle.
 import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake } from '../chars.js';
 import { glowTex, halos, pools, motes } from '../dress.js';
 import { rng } from '../rng.js';
 
-const R_ARENA = 10.6, RAD = 0.4, PI = Math.PI;
+const AX = 11.4, AZ = 7.2, RAD = 0.5, PI = Math.PI; // the clearing is an oval, as wide as the screen
+const NAP = 1.25, DIVE = 0.36, FLY = 0.95; // seconds: sat down by a shove, a dive, the flight of somebody the bear threw
+const REAR = 0.95, LOCK = 0.3, RUNLEN = 11; // the bear's warning, how long before the charge its line is fixed, how far a charge goes
 const SAY = {
   start: ['IT SMELLS THE HOT DOGS', 'NOBODY PANIC', 'WHO BROUGHT THE HONEY'],
   eat: n => [`${n} GOT EATEN`, `THE BEAR ATE ${n}`, `${n} IS NOW BEAR FOOD`, `RIP ${n}. MOSTLY.`],
   shove: (a, b) => [`${a} SHOVED ${b} AT THE BEAR`, `${a} SACRIFICED ${b}`, `${a} CHOSE VIOLENCE`],
+  rock: ['THE BEAR HIT A ROCK', 'BONK', 'IT IS SEEING STARS. GO.', 'THE ROCK WON'],
+  fire: ['THE BEAR FOUND THE FIRE', 'SMELLS LIKE BURNT BEAR'],
+  tent: ['THAT WAS SOMEBODY\'S TENT', 'NO DEPOSIT BACK ON THAT TENT'],
   trip: (a, b) => [`RACCOON ${a} TRIPPED ${b}`, `${a} THE RACCOON STRIKES`],
 };
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
@@ -21,80 +29,159 @@ export default {
   tagline: 'There is a bear. Be faster than one friend.',
   tags: ['Top-down', 'Last camper standing', '3 rounds'],
   story: 'Somebody left the hot dogs out, and now there is a bear in the campsite. You do not have to outrun the bear. You only have to outrun your friends, and the forest is very, very dark.',
-  how: ['Move with the stick. The bear goes for whoever is closest, and it gets faster.', 'The button SHOVES the friend in front of you. They sit for a second. The bear notices.', 'Eaten? You come back as a RACCOON. Run into people and press TRIP.', 'The last camper standing wins the round. Three rounds.'],
-  phone: 'Stick: run.\nButton: SHOVE (as a raccoon: TRIP).',
+  how: ['Move with the stick. The bear goes for whoever is closest, and it gets faster.', 'When it REARS UP it is about to charge in a straight line. Get off the red strip.', 'The button SHOVES the friend in front of you onto their backside. Nobody there? You DIVE.', 'Eaten? You come back as a RACCOON. Run into people and press TRIP.', 'The last camper standing wins the round. Three rounds.'],
+  phone: 'Stick: run.\nButton: SHOVE a friend, or DIVE (as a raccoon: TRIP).',
   drinks: 'The first one eaten each round drinks 1. Whoever wins the most rounds hands out 2.',
   wins: 'Most rounds survived wins.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, ROUNDS = Math.max(1, ctx.opt('rounds', 3)), LIMIT = Math.max(10, ctx.opt('round', 90)), L = ctx.quality.L();
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x03060a); scene.fog = new THREE.Fog(0x050a12, 27, 48);
-    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 80); camera.position.set(0, 26.2, 14.4); camera.lookAt(0, 0, 1.25);
-    scene.add(new THREE.HemisphereLight(0x8a9fd4, 0x141c12, 1.65));
-    const moon = new THREE.DirectionalLight(0x9db4ec, 1.5); // enough moon that the woods and the bear read outside the fire's light moon.position.set(-8, 20, -6); moon.castShadow = L.sh; moon.shadow.mapSize.set(L.map, L.map);
-    Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); moon.shadow.bias = -0.0008; scene.add(moon);
-    // the campfire lights the camp but casts no shadow: a point light's shadow draws everything six times
-    const fire = new THREE.PointLight(0xff8a3a, 85, 22, 1.5); fire.position.set(0, 1.4, 0); scene.add(fire);
     const own = [], keep = o => { own.push(o); return o; }; let dead = false;
-    ctx.canvas.style.filter = 'contrast(1.08) saturate(.9)';
-    if (!ctx.test) for (const [nm, f] of [['bc-roar', 'kenney-impact/impactSoft_heavy_004.ogg'], ['bc-shove', 'kenney-impact/impactSoft_medium_002.ogg'], ['bc-win', 'kenney-jingles/jingles_PIZZI09.ogg']]) ctx.sound(nm, f);
+    const NIGHT = 0x0d1c30, scene = new THREE.Scene(); scene.background = new THREE.Color(NIGHT); scene.fog = new THREE.Fog(NIGHT, 24, 62);
+    const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 110);
+    // three lights: a cold moon from behind the lake (it rims everybody and throws their shadows at us), a blue fill, the fire.
+    // The fire casts no shadow: a point light's shadow draws everything six times
+    scene.add(new THREE.HemisphereLight(0x9db8f0, 0x2c3a34, 1.8));
+    const moon = new THREE.DirectionalLight(0xa9c4ff, 2.3); moon.position.set(-9, 17, -13); moon.castShadow = L.sh; moon.shadow.mapSize.set(L.map, L.map);
+    Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12, near: 1, far: 50 }); moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.03; scene.add(moon);
+    const fire = new THREE.PointLight(0xff8a3a, 120, 26, 1.45); fire.position.set(0, 2.3, 0.4); scene.add(fire);
+    if (!ctx.test) for (const [nm, f] of [['bc-roar', 'kenney-impact/impactSoft_heavy_004.ogg'], ['bc-shove', 'kenney-impact/impactSoft_medium_002.ogg'], ['bc-win', 'kenney-jingles/jingles_PIZZI09.ogg'], ['bc-bonk', 'kenney-impact/impactPlank_medium_002.ogg']]) ctx.sound(nm, f);
 
-    // ----- the clearing: dirt, a ring of dark pines, logs to sit on, the fire -----
-    const trees = []; // { x, z, r } blockers
+    // ----- what stands in the clearing. low: people walk round it, the bear steps over it. tent: a charge flattens it -----
+    const blocks = [{ x: 0, z: 0, r: 0.95, fire: 1 }, { x: -6.6, z: 1.7, r: 1.2 }, { x: 6.1, z: 2.7, r: 1.05 }, { x: 8.4, z: -1.9, r: 0.45 }, { x: -8.6, z: -2.1, r: 0.45 }, { x: -2.9, z: 4.4, r: 0.95 }, { x: 2.6, z: 1.2, r: 0.5, low: 1 }, { x: 3.4, z: -3.2, r: 0.5, low: 1 }];
+    for (const [x, z] of [[-2.3, 0.35], [-2.25, -0.4], [1.0, -2.1], [1.75, -1.75], [0.2, 2.35], [0.95, 2.2]]) blocks.push({ x, z, r: 0.34, low: 1 }); // the log seats, two circles each
+    const tents = [{ x: -4.6, z: -5, r: 1.35, tent: 1, h: 0.35, c: 0xf07a2a, d: 0xa8481a }, { x: 6, z: -4.9, r: 1.35, tent: 1, h: -0.4, c: 0x3b8fe6, d: 0x20569a }]; for (const t of tents) { t.up = 1; t.flat = false; blocks.push(t); }
+    const inOval = (x, z, k = 0) => (x / (AX + k)) ** 2 + (z / (AZ + k)) ** 2 < 1;
+
+    // ----- the ground: grass, a worn clearing with a scorched middle, a trail out to each side, sand down to the lake -----
     {
-      const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-      x.fillStyle = '#1d2a17'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { const g = Math.random(); x.fillStyle = g < 0.5 ? '#24331c' : g < 0.8 ? '#2c2a1c' : '#3a3222'; x.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 3, 2 + Math.random() * 3); }
-      const tx = keep(new THREE.CanvasTexture(c)); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(8, 8); tx.colorSpace = THREE.SRGBColorSpace;
-      const g = new THREE.Mesh(keep(new THREE.CircleGeometry(30, 48)), keep(new THREE.MeshStandardMaterial({ map: tx, roughness: 1 }))); g.rotation.x = -PI / 2; g.receiveShadow = true; scene.add(g);
-      const woods = new THREE.Group(), pine = (x, z, s, dark) => { woods.add(P(new THREE.CylinderGeometry(0.12 * s, 0.18 * s, 0.9 * s, 6), 0x3a2a1c, [x, 0.45 * s, z]), P(new THREE.ConeGeometry(0.95 * s, 1.5 * s, 7), dark ? 0x0f2a17 : 0x163a20, [x, 1.4 * s, z]), P(new THREE.ConeGeometry(0.75 * s, 1.3 * s, 7), dark ? 0x12321b : 0x1b4627, [x, 2.2 * s, z]), P(new THREE.ConeGeometry(0.5 * s, 1.1 * s, 7), dark ? 0x153a1f : 0x21522d, [x, 2.9 * s, z])); };
-      for (let i = 0; i < 70; i++) { const a = rnd() * PI * 2, r = R_ARENA + 0.6 + rnd() * 9; pine(Math.cos(a) * r, Math.sin(a) * r, 1.1 + rnd() * 0.8, rnd() < 0.6); }
-      for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + rnd() * 0.4, r = 3.6 + rnd() * 5.6, x = Math.cos(a) * r, z = Math.sin(a) * r; pine(x, z, 0.9 + rnd() * 0.3, false); trees.push({ x, z, r: 0.42 }); }
-      // logs round the fire, and the fire itself
-      for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2 + 0.4; woods.add(P(new THREE.CylinderGeometry(0.22, 0.22, 1.6, 8), 0x5a3e28, [Math.cos(a) * 2, 0.22, Math.sin(a) * 2], { r: [0, -a, PI / 2] })); }
-      for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; woods.add(P(new THREE.DodecahedronGeometry(0.22), 0x6a6a66, [Math.cos(a) * 0.7, 0.12, Math.sin(a) * 0.7])); }
-      woods.add(P(new THREE.BoxGeometry(1.1, 0.14, 0.14), 0x4a2e1a, [0, 0.2, 0], { r: [0, 0.5, 0.3] }), P(new THREE.BoxGeometry(1.1, 0.14, 0.14), 0x4a2e1a, [0, 0.2, 0], { r: [0, -0.7, -0.3] }));
-      // two tents and a cooler with the hot dogs
-      woods.add(P(new THREE.ConeGeometry(1.3, 1.5, 4), 0xd96a2b, [-8.2, 0.75, -5.6], { r: [0, PI / 4, 0] }), P(new THREE.ConeGeometry(1.1, 1.3, 4), 0x2b7fd9, [8.4, 0.65, -4.8], { r: [0, PI / 4 + 0.3, 0] }), P(new THREE.BoxGeometry(0.7, 0.45, 0.45), 0x3aa8ff, [1.6, 0.23, 1.4]), P(new THREE.BoxGeometry(0.72, 0.1, 0.47), 0xf4f4f4, [1.6, 0.5, 1.4]));
-      trees.push({ x: 0, z: 0, r: 0.75 }, { x: -8.2, z: -5.6, r: 1 }, { x: 8.4, z: -4.8, r: 0.9 });
-      bake(woods, [], { shadows: true }); scene.add(woods); woods.children.forEach(m => { m.receiveShadow = true; });
+      const S = 1024, U = 44, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), k = S / U, px = v => (v + U / 2) * k;
+      x.fillStyle = '#2f5136'; x.fillRect(0, 0, S, S);
+      const blob = (cx, cz, r, col, a) => { const g = x.createRadialGradient(px(cx), px(cz), 0, px(cx), px(cz), r * k); g.addColorStop(0, col + a + ')'); g.addColorStop(0.6, col + a * 0.75 + ')'); g.addColorStop(1, col + '0)'); x.fillStyle = g; x.fillRect(px(cx - r), px(cz - r), 2 * r * k, 2 * r * k); };
+      for (let i = 0; i < 160; i++) blob((rnd() - 0.5) * U, (rnd() - 0.5) * U, 1 + rnd() * 2.6, rnd() < 0.5 ? 'rgba(66,104,58,' : 'rgba(30,60,48,', 0.35);
+      for (let i = 0; i < 230; i++) { const a = rnd() * PI * 2, r = Math.sqrt(rnd()) * 0.86; blob(Math.cos(a) * AX * r, Math.sin(a) * AZ * r, 1 + rnd() * 1.6, rnd() < 0.6 ? 'rgba(128,98,66,' : 'rgba(108,84,60,', 0.3); }
+      for (const s of [-1, 1]) for (let i = 0; i < 26; i++) blob(s * (AX - 1 + i * 0.5), Math.sin(i * 0.4) * 0.7 + (rnd() - 0.5), 1.1 + rnd() * 0.5, 'rgba(118,90,62,', 0.4);
+      for (let i = 0; i < 60; i++) blob((rnd() - 0.5) * 30, -AZ - 1.7 - rnd() * 1.1, 1 + rnd() * 0.7, 'rgba(176,152,110,', 0.5);
+      blob(0, 0, 2.3, 'rgba(34,26,22,', 0.85);
+      for (let i = 0; i < 5200; i++) { const wx = (rnd() - 0.5) * U, wz = (rnd() - 0.5) * U, dirt = inOval(wx, wz, -0.5); x.fillStyle = dirt ? (rnd() < 0.5 ? 'rgba(58,42,30,.5)' : 'rgba(186,154,112,.4)') : (rnd() < 0.5 ? 'rgba(108,150,84,.5)' : 'rgba(18,40,30,.5)'); const w = 1 + rnd() * 2.5; x.fillRect(px(wx), px(wz), w, dirt ? w : w * 2.2); }
+      const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+      const g = new THREE.Mesh(keep(new THREE.PlaneGeometry(U, U)), keep(new THREE.MeshLambertMaterial({ map: tx }))); g.rotation.x = -PI / 2; g.receiveShadow = true; scene.add(g);
+      const far = new THREE.Mesh(keep(new THREE.PlaneGeometry(150, 110)), keep(new THREE.MeshLambertMaterial({ color: 0x1c3a2a }))); far.rotation.x = -PI / 2; far.position.y = -0.06; scene.add(far);
     }
-    const flameM = keep(new THREE.MeshBasicMaterial({ color: 0xffa040 })), flames = new THREE.Group();
-    for (const [x, z, s] of [[0, 0, 1], [0.15, 0.1, 0.7], [-0.15, -0.08, 0.6]]) { const m = new THREE.Mesh(keep(new THREE.ConeGeometry(0.28 * s, 0.9 * s, 7)), flameM); m.position.set(x, 0.55 * s + 0.2, z); flames.add(m); }
-    scene.add(flames);
-    const glowM = keep(new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
-    const glow = new THREE.Mesh(keep(new THREE.CircleGeometry(5.5, 32)), glowM); glow.rotation.x = -PI / 2; glow.position.y = 0.03; scene.add(glow);
-    // embers off the fire, fireflies at the edge of the woods, a lantern glowing in each tent
-    const soft = glowTex(keep), embers = motes(keep, 26, { box: [-0.45, 0.5, -0.45, 0.45, 4.6, 0.45], color: 0xffa040, size: 0.2, rise: 1.7, wander: 0.55, seed: 11, tex: soft });
-    const flies = motes(keep, 40, { box: [-17, 0.5, -13, 17, 2.4, 11], color: 0xd4ff7a, size: 0.8, wander: 0.7, seed: 5, tex: soft });
-    scene.add(embers, flies, halos(keep, [[-8.2, 0.8, -5.6, 1.9, 0xffb050, 0.32], [8.4, 0.7, -4.8, 1.7, 0xffb050, 0.32]], { at: [0, 26, 14], tex: soft }), pools(keep, [[-7.4, -4.6, 2.2, 1.8, 0xffa040, 0.22], [7.6, -3.9, 2, 1.7, 0xffa040, 0.22]], { tex: soft }));
-
-    // ----- the bear -----
-    const bear = { x: 0, z: -R_ARENA - 2, h: 0, v: 0, tgt: null, eats: 0, on: false, roar: 0, g: new THREE.Group() };
+    // the lake: dark at the edges, the moon's road down the middle, and glints that wander on it
+    const LZ0 = -AZ - 2.6;
     {
-      const B = 0x6e4428, D = 0x3e2614, b = new THREE.Group();
-      b.add(P(new THREE.SphereGeometry(0.9, 12, 9), B, [0, 1.05, 0], { s: [1, 0.85, 1.45] }), P(new THREE.SphereGeometry(0.62, 12, 9), B, [0, 1.4, 1.15]), P(new THREE.SphereGeometry(0.28, 8, 6), 0x8a6a4a, [0, 1.3, 1.65], { s: [1, 0.8, 1] }), P(new THREE.SphereGeometry(0.1, 6, 5), 0x111111, [0, 1.38, 1.9]));
-      for (const s of [-1, 1]) b.add(P(new THREE.SphereGeometry(0.18, 8, 6), D, [s * 0.42, 1.92, 1.05]), P(new THREE.CylinderGeometry(0.22, 0.2, 0.75, 8), D, [s * 0.5, 0.38, 0.6]), P(new THREE.CylinderGeometry(0.22, 0.2, 0.75, 8), D, [s * 0.5, 0.38, -0.65]));
-      bake(b, [], { shadows: true }); bear.g.add(b); bear.body = b;
-      const eyeM = keep(new THREE.MeshBasicMaterial({ color: 0xfff27a })); bear.eyeM = eyeM; for (const s of [-1, 1]) { const e = new THREE.Mesh(keep(new THREE.SphereGeometry(0.11, 8, 6)), eyeM); e.position.set(s * 0.22, 1.58, 1.62); bear.g.add(e); }
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#20456b'); g.addColorStop(0.7, '#17364f'); g.addColorStop(1, '#2b5560'); x.fillStyle = g; x.fillRect(0, 0, 256, 128);
+      for (let i = 0; i < 420; i++) { const y = rnd() * 124, w = 6 + (1 - y / 128) * 14, cx = 92 + (rnd() + rnd() + rnd() - 1.5) * (22 + y * 0.12); x.fillStyle = `rgba(214,230,255,${0.12 + rnd() * 0.4})`; x.fillRect(cx - w / 2, y, w * rnd(), 1); }
+      for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(150,190,230,${rnd() * 0.16})`; x.fillRect(rnd() * 256, rnd() * 128, 5 + rnd() * 16, 1); }
+      const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace;
+      const sh = new THREE.Shape(), W = 17; sh.moveTo(-W, 0); for (let i = 0; i <= 24; i++) { const u = i / 24; sh.lineTo(-W + u * W * 2, Math.sin(u * 9) * 0.35 - Math.pow(Math.abs(u * 2 - 1), 6) * -5); } sh.lineTo(W + 2, 22); sh.lineTo(-W - 2, 22); sh.closePath();
+      const geo = keep(new THREE.ShapeGeometry(sh)), p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (W * 2 + 4) + 0.5, p.getY(i) / 22);
+      const m = new THREE.Mesh(geo, keep(new THREE.MeshBasicMaterial({ map: tx }))); m.rotation.x = -PI / 2; m.position.set(0, 0.02, LZ0); scene.add(m);
+    }
+    const soft = glowTex(keep), glint = motes(keep, 46, { box: [-12, 0.12, LZ0 - 13, 11, 0.13, LZ0 - 0.8], color: 0xcfe2ff, size: 0.42, wander: 0.25, seed: 21, tex: soft });
+    const embers = motes(keep, 34, { box: [-0.5, 0.6, -0.5, 0.5, 5.4, 0.5], color: 0xffa040, size: 0.26, rise: 1.9, wander: 0.6, seed: 11, tex: soft });
+    const flies = motes(keep, 44, { box: [-17, 0.5, -11, 17, 2.4, 9], color: 0xd4ff7a, size: 0.5, wander: 0.7, seed: 5, tex: soft });
+    scene.add(glint, embers, flies);
+    // light lying on the ground: the fire's, a lantern's in each tent, the moon on the shore
+    const warmth = pools(keep, [[0, 0, 7.5, 5.8, 0xff7a2a, 0.3], [0, 0, 3, 2.6, 0xffa850, 0.35]], { tex: soft, y: 0.035 }), lamps = pools(keep, tents.map(t => [t.x + Math.sin(t.h) * 1.5, t.z + Math.cos(t.h) * 1.5, 1.9, 1.6, 0xffb060, 0.5]), { tex: soft, y: 0.036 }), glowT = halos(keep, tents.map(t => [t.x + Math.sin(t.h) * 0.9, 0.9, t.z + Math.cos(t.h) * 0.9, 1.6, 0xffb050, 0.4]), { at: [0, 20, 16], tex: soft });
+    scene.add(warmth, lamps, glowT);
+
+    // ----- the set: library models, their flat colours repainted for the night, all merged into one mesh -----
+    const setM = keep(new THREE.MeshLambertMaterial({ vertexColors: true })), PAINT = { leafsDark: 0x2c6a4c, leafsGreen: 0x4b8a4a, grass: 0x4f8a4c, woodBarkDark: 0x5a4030, woodBark: 0x7a5236, woodInner: 0xd8b184, woodDark: 0x6a452c, wood: 0xa8754a, stone: 0x8b95a0, dirt: 0x7d828c, dirtDark: 0x6a5240, leafsFall: 0xd8503a, colorYellow: 0xffd25a, colorRed: 0xd8443a, _defaultMat: 0xeee8dc };
+    const _c = new THREE.Color(), _o = new THREE.Object3D();
+    function paint(geo, m4, hex, k = 1) { // a copy of a shape, moved, in one colour
+      const g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a);
+      g.applyMatrix4(m4); const N = g.attributes.position.count, col = new Float32Array(N * 3); _c.set(hex).multiplyScalar(k); for (let i = 0; i < N; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+    }
+    const place = (x, y, z, s, ry = 0, rx = 0, rz = 0) => { _o.position.set(x, y, z); _o.rotation.set(rx, ry, rz); if (Array.isArray(s)) _o.scale.set(...s); else _o.scale.setScalar(s); _o.updateMatrix(); return _o.matrix.clone(); };
+    const merged = (geos, sh = true) => { const g = keep(mergeGeometries(geos, false)); geos.forEach(o => o.dispose()); const m = new THREE.Mesh(g, setM); m.castShadow = sh; m.receiveShadow = true; return m; };
+    const PINES = ['tree_pineTallA_detailed', 'tree_pineTallB_detailed', 'tree_pineTallC_detailed', 'tree_pineRoundC', 'tree_pineDefaultA', 'tree_pineRoundE'], put = []; // [file, matrix, brightness, palette]
+    const add = (f, x, z, s, ry = rnd() * 6.3, o = {}) => put.push([f, place(x, o.y || 0, z, s, ry, o.rx || 0, o.rz || 0), o.k || 1, o.pal]);
+    const pine = (x, z, s, k = 1) => add(PINES[Math.floor(rnd() * PINES.length)], x, z, s, undefined, { k });
+    pine(8.4, -1.9, 3); pine(-8.6, -2.1, 3.1); // the two that stand in the clearing
+    for (let i = 0; i < 900 && put.length < 86; i++) { // the woods: both sides and the corners, clear of the trails, the lake and the picture's front edge
+      const x = (rnd() - 0.5) * 46, z = -13 + rnd() * 28, side = Math.abs(x); if (inOval(x, z, 1.5) || (side > AX - 1 && Math.abs(z) < 2.3)) continue;
+      if (z < -AZ - 1.4 && side < 15.5) continue; if (z > 5 && side < 12.5) continue; if (put.some(p => Math.hypot(p[1].elements[12] - x, p[1].elements[14] - z) < 1.35)) continue;
+      pine(x, z, 3.3 + rnd() * 1.7, 0.75 + rnd() * 0.4);
+    }
+    for (let i = 0; i < 26; i++) pine(-26 + i * 2.1 + rnd(), -29 - rnd() * 4, 4 + rnd() * 2, 0.5); // the far shore
+    add('rock_largeC', -6.6, 1.7, 2.3, 0.4, { k: 1.1 }); add('rock_largeA', 6.1, 2.7, 2.3, 1.2, { k: 1.1 }); add('rock_smallC', -7.9, 2.7, 2.4); add('rock_smallC', 7.4, 3.3, 2);
+    add('log_stackLarge', -2.9, 4.4, 2.9, 1.35); add('stump_roundDetailed', 3.4, -3.2, 2.7); add('campfire_stones', 0, 0, 3.5, 0); add('campfire_logs', 0, 0, 4.6, 0.4, { y: 0.05 });
+    for (const [x, z, a] of [[-2.27, -0.02, 0.03], [1.38, -1.92, 1.15], [0.58, 2.28, 1.75]]) add('log', x, z, 2.5, a);
+    add('canoe', -2.6, LZ0 + 0.9, 3.4, 1.2); add('canoe_paddle', -1.2, LZ0 + 1.7, 3, 0.5); add('sign', 10.6, -3.1, 3.4, -0.5); add('mushroom_redGroup', -9.4, 4, 2.6); add('mushroom_redGroup', 5, 6.6, 2.2); add('bed_floor', -8.1, -4.4, 3, 0.9);
+    for (let i = 0; i < 5; i++) add('lily_large', 3 + rnd() * 8, LZ0 - 1.5 - rnd() * 5, 2.6);
+    for (let i = 0; i < 74; i++) { const a = rnd() * PI * 2, r = 1.02 + rnd() * 0.3, x = Math.cos(a) * (AX + 0.4) * r, z = Math.sin(a) * (AZ + 0.4) * r; if (Math.abs(x) > AX - 1 && Math.abs(z) < 1.8 || z < -AZ - 1.2) continue; add(['plant_bush', 'grass', 'plant_flatTall', 'plant_bushLarge', 'flower_yellowA'][Math.floor(rnd() * 5)], x, z, 2 + rnd() * 1.1); }
+    const woodsAt = () => { // everything the code builds itself: the dock, the cooler and its hot dogs, a line of lanterns between the pines
+      const B = (w, h, d, x, y, z, hex, ry = 0, rx = 0, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d), o = paint(g, place(x, y, z, 1, ry, rx, rz), hex); g.dispose(); return o; }, a = [];
+      for (let i = 0; i < 13; i++) a.push(B(1.9, 0.1, 0.42, 1.2, 0.34, LZ0 + 1.2 - i * 0.5, i % 3 ? 0x8a6a4c : 0x765a40, (rnd() - 0.5) * 0.05)); for (const s of [-1, 1]) for (const z of [0.6, -2, -4.6]) a.push(B(0.18, 0.9, 0.18, 1.2 + s * 0.95, 0.3, LZ0 + z, 0x5a4432));
+      a.push(B(1, 0.6, 0.62, 2.6, 0.3, 1.2, 0x2f9be8, 0.4), B(1.04, 0.12, 0.66, 2.6, 0.62, 1.2, 0xf4f4f4, 0.4)); for (let i = 0; i < 3; i++) a.push(B(0.42, 0.1, 0.13, 2.42 + i * 0.17, 0.73, 1.12 + i * 0.1, 0xe8b878, 0.4), B(0.5, 0.09, 0.07, 2.42 + i * 0.17, 0.79, 1.12 + i * 0.1, 0xc23c26, 0.4));
+      a.push(B(0.07, 0.8, 0.07, 3.4, 0.95, -3.2, 0x8a5a34, 0, 0, 0.6), B(0.4, 0.22, 0.06, 3.72, 0.72, -3.2, 0xb8c2cc, 0, 0, 0.6)); // the axe in the stump
+      return a;
+    };
+    const stand = (f) => { const t = /tree/.test(f), g = t ? new THREE.ConeGeometry(0.26, 1.5, 6).translate(0, 0.85, 0) : new THREE.IcosahedronGeometry(0.3, 0).translate(0, 0.15, 0); return [[g, t ? 'leafsDark' : 'dirt']]; }; // a file that would not load: a plain shape in its place
+    const parts = new Map(), tentsG = tents.map(t => { const g = new THREE.Group(); g.position.set(t.x, 0, t.z); g.rotation.y = t.h; scene.add(g); return g; });
+    Promise.all([...new Set([...put.map(p => p[0]), 'tent_detailedOpen'])].map(f => ctx.lib(`kenney-nature/${f}.glb`, { shadows: false }).then(m => {
+      const a = []; m.updateMatrixWorld(true); m.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); a.push([g, o.material.name]); } }); parts.set(f, a);
+    }).catch(() => { parts.set(f, stand(f)); }))).then(() => {
+      if (!dead) {
+        const geos = woodsAt(); for (const [f, m4, k, pal] of put) for (const [g, nm] of parts.get(f)) geos.push(paint(g, m4, (pal || PAINT)[nm] ?? 0x888888, k));
+        const set = merged(geos); ctx.ready(set, scene, camera); scene.add(set);
+        tents.forEach((t, i) => { const m = merged(parts.get('tent_detailedOpen').map(([g, nm]) => paint(g, place(0, 0, 0, 4), nm === 'colorRed' ? t.c : nm === 'colorRedDark' ? t.d : 0xe8dcc0))); ctx.ready(m, scene, camera); tentsG[i].add(m); });
+      }
+      for (const a of parts.values()) for (const [g] of a) g.dispose();
+    }).catch(e => console.warn('bear camp', e));
+
+    // ----- the fire -----
+    const flames = new THREE.Group(), flameMs = [0xff6a1f, 0xffa030, 0xffe08a].map(c => keep(new THREE.MeshBasicMaterial({ color: c, fog: false }))), flameG = keep(new THREE.ConeGeometry(0.42, 1.5, 7).translate(0, 0.75, 0));
+    for (const [x, z, s, m] of [[0, 0, 1.15, 0], [0.28, 0.12, 0.7, 0], [-0.26, 0.05, 0.75, 0], [0.02, 0.14, 0.85, 1], [-0.12, 0.2, 0.5, 1], [0.03, 0.26, 0.5, 2]]) { const f = new THREE.Mesh(flameG, flameMs[m]); f.position.set(x, 0.12, z); f.userData.s = s; flames.add(f); } scene.add(flames);
+
+    // ----- the bear: fur in rough lumps, a hump, a long snout, legs that walk. It stands 2.4 on all fours, 4.5 reared up -----
+    const bear = { x: 0, z: -AZ - 3, h: 0, v: 0, tgt: null, eats: 0, on: false, st: 'stalk', t: 0, next: 4, dx: 0, dz: 1, run: 0, ph: 0, up: 0, open: 0, roll: 0, swipe: 0, lean: 0, g: new THREE.Group() };
+    {
+      const fur = (r, sx, sy, sz, amp = 0.05, d = 3) => { // a ball pushed about by its own place, so the outline is shaggy
+        const o = new THREE.IcosahedronGeometry(r, d); o.deleteAttribute('uv'); o.deleteAttribute('normal'); const g = mergeVertices(o, 1e-4), p = g.attributes.position; o.dispose(); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = Math.sin(x * 41 + y * 23) * Math.sin(y * 37 + z * 29) * Math.sin(z * 43 + x * 17), k = 1 + q * amp / r * 1.6; p.setXYZ(i, x * k * sx, y * k * sy, z * k * sz); }
+        g.computeVertexNormals(); return g;
+      };
+      const B = 0x7a4a2a, D = 0x4e2e1a, T1 = 0xb98a5c, K = 0x140e0c, W = 0xf3ead6;
+      const tilt = new THREE.Group(), head = new THREE.Group(), jaw = new THREE.Group(), legs = []; tilt.position.set(0, 1.5, -1.05); bear.g.add(tilt);
+      const torso = Gp(P(fur(1, 0.98, 0.94, 1.55, 0.07), B, [0, 0.1, 0.95]), P(fur(0.82, 1, 0.9, 1, 0.08), D, [0, 0.62, 1.75]), P(fur(0.96, 1, 0.98, 0.95, 0.07), B, [0, 0.04, 0]), P(fur(0.7, 1, 0.9, 1.7, 0.05), 0x94633c, [0, -0.36, 0.95]), P(fur(0.74, 0.95, 1, 0.9, 0.07), B, [0, 0.3, 2.25]), P(fur(0.2, 1, 1, 1), D, [0, 0.35, -0.95])); tilt.add(torso);
+      head.position.set(0, 0.42, 2.75); tilt.add(head);
+      const skull = Gp(P(fur(0.66, 1.05, 0.95, 0.98, 0.05), B, [0, 0.05, 0]), P(fur(0.4, 1, 1, 1, 0.05), B, [0.4, -0.12, 0.08]), P(fur(0.4, 1, 1, 1, 0.05), B, [-0.4, -0.12, 0.08]), P(fur(0.34, 1, 0.74, 1.45, 0.02), T1, [0, -0.08, 0.68]), P(new THREE.SphereGeometry(0.15, 10, 8), K, [0, 0.03, 1.12], { s: [1.15, 0.8, 0.8] }));
+      for (const s of [-1, 1]) { skull.add(P(fur(0.24, 1, 1, 0.6, 0.03, 2), D, [s * 0.5, 0.6, -0.06]), P(new THREE.SphereGeometry(0.14, 8, 6), T1, [s * 0.5, 0.6, 0.06], { s: [1, 1, 0.5] }), P(new THREE.ConeGeometry(0.05, 0.2, 5), W, [s * 0.17, -0.32, 0.98], { r: [PI, 0, 0] }), P(new THREE.BoxGeometry(0.3, 0.09, 0.14), D, [s * 0.27, 0.36, 0.53], { r: [0.3, 0, -s * 0.38] })); }
+      head.add(skull); jaw.position.set(0, -0.26, 0.3); jaw.add(P(fur(0.27, 1, 0.45, 1.5, 0.02), T1, [0, -0.05, 0.36]), P(new THREE.SphereGeometry(0.22, 8, 6), 0xb5303a, [0, 0.03, 0.36], { s: [0.9, 0.3, 1.5] })); for (const s of [-1, 1]) jaw.add(P(new THREE.ConeGeometry(0.045, 0.17, 5), W, [s * 0.15, 0.1, 0.64])); head.add(jaw);
+      const leg = (s, front) => { const g = new THREE.Group(), y = front ? 0 : 0.05; g.position.set(s * 0.62, front ? -0.22 : 1.3, front ? 1.8 : -1.1); g.add(P(fur(front ? 0.42 : 0.56, 0.85, 1.35, 1, 0.05), B, [0, -0.3 + y, 0]), P(new THREE.CapsuleGeometry(0.29, 0.5, 4, 9), D, [0, -0.72, 0.03]), P(fur(0.36, 1, 0.6, 1.3, 0.02, 2), D, [0, -1.1, 0.14])); for (const a of [-0.2, -0.07, 0.07, 0.2]) g.add(P(new THREE.ConeGeometry(0.045, 0.22, 5), W, [a, -1.14, 0.62], { r: [PI / 2 + 0.3, 0, 0] })); (front ? tilt : bear.g).add(g); legs.push(g); };
+      leg(-1, true); leg(1, true); leg(-1, false); leg(1, false);
+      bake(bear.g, [tilt, head, jaw, ...legs], { shadows: true }); Object.assign(bear, { tilt, head, jaw, legs });
       // eyeshine: a trail cam catches a bear's eyes before anything else
-      bear.shine = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: glowTex(keep), color: 0xfff27a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.85 }))); bear.shine.scale.set(1.5, 0.9, 1); bear.shine.position.set(0, 1.62, 1.75); bear.g.add(bear.shine);
-      bear.g.scale.setScalar(1.35); scene.add(bear.g);
+      const eyeM = keep(new THREE.MeshBasicMaterial({ color: 0xfff27a, fog: false })), eg = [-1, 1].map(s => new THREE.SphereGeometry(0.1, 8, 6).translate(s * 0.27, 0.2, 0.6)), eyes = new THREE.Mesh(keep(mergeGeometries(eg)), eyeM); eg.forEach(g => g.dispose()); head.add(eyes); bear.eyeM = eyeM;
+      bear.shine = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: soft, color: 0xfff27a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6, fog: false }))); bear.shine.scale.set(1.7, 0.8, 1); bear.shine.position.set(0, 0.2, 0.75); head.add(bear.shine);
+      const st = Array.from({ length: 5 }, (_, i) => new THREE.OctahedronGeometry(0.17).translate(Math.cos(i / 5 * PI * 2) * 0.85, Math.sin(i * 2) * 0.1, Math.sin(i / 5 * PI * 2) * 0.85)); bear.stars = new THREE.Mesh(keep(mergeGeometries(st)), keep(new THREE.MeshBasicMaterial({ color: 0xffe14a, fog: false }))); st.forEach(g => g.dispose()); bear.stars.visible = false; scene.add(bear.stars);
+      scene.add(bear.g);
     }
-    // ----- the campers: a flashlight beam each (a lit patch on the ground, no real lights) -----
-    const beamM = keep(new THREE.MeshBasicMaterial({ color: 0xfff3c4, map: glowTex(keep, { falloff: 1.1 }), transparent: true, opacity: 0.62, depthWrite: false, blending: THREE.AdditiveBlending })); // bright at the hand, fading out
-    const beamG = keep(new THREE.CircleGeometry(2.2, 18, -0.42, 0.84));
-    const coonG = () => bake(Gp(P(new THREE.SphereGeometry(0.3, 10, 8), 0x8a8a8a, [0, 0.3, 0], { s: [1, 0.8, 1.4] }), P(new THREE.SphereGeometry(0.2, 10, 8), 0x9a9a9a, [0, 0.42, 0.4]), P(new THREE.BoxGeometry(0.36, 0.08, 0.1), 0x111111, [0, 0.46, 0.52]), P(new THREE.SphereGeometry(0.05, 6, 5), 0x111111, [0, 0.4, 0.6]), ...[-1, 1].map(s => P(new THREE.ConeGeometry(0.07, 0.14, 5), 0x6a6a6a, [s * 0.12, 0.62, 0.36])), ...[0, 1, 2, 3].map(i => P(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), i % 2 ? 0x222222 : 0x9a9a9a, [0, 0.4, -0.45 - i * 0.13], { r: [PI / 2 - 0.5, 0, 0] }))), [], { shadows: true });
-    const ringG = keep(new THREE.RingGeometry(0.42, 0.56, 24));
+    // the strip a charge will run down: red chevrons, brighter as the moment comes
+    let lane;
+    {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 256, 0, 0); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,.12)'); x.fillStyle = g; x.fillRect(0, 0, 64, 256); x.strokeStyle = '#fff'; x.lineWidth = 9; for (let i = 0; i < 5; i++) { x.globalAlpha = 1 - i * 0.17; x.beginPath(); x.moveTo(8, 240 - i * 48); x.lineTo(32, 214 - i * 48); x.lineTo(56, 240 - i * 48); x.stroke(); }
+      const tx = keep(new THREE.CanvasTexture(c)); lane = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.3, RUNLEN).rotateX(-PI / 2).rotateY(PI).translate(0, 0, RUNLEN / 2 + 1.2)), keep(new THREE.MeshBasicMaterial({ map: tx, color: 0xff2214, transparent: true, opacity: 0, depthWrite: false, fog: false }))); lane.position.y = 0.05; lane.renderOrder = 1; lane.visible = false; scene.add(lane);
+    }
+
+    // ----- dust, dirt, smoke: one pool of little lumps -----
+    const NP = 90, puffs = new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 0)), keep(new THREE.MeshLambertMaterial({ emissive: 0x20242c })), NP), Pf = Array.from({ length: NP }, () => ({ x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, t: 0, d: 1, s: 0, g: 0 })), DUST = new THREE.Color(0x9a7c5a), WHITE = new THREE.Color(0xf4efe6), ASH = new THREE.Color(0xffa040); let pi = 0;
+    puffs.frustumCulled = false; for (let i = 0; i < NP; i++) puffs.setColorAt(i, DUST); scene.add(puffs);
+    function puff(x, y, z, k, sp, s, col = DUST, up = 1.5, g = 0) { for (let i = 0; i < k; i++) { const p = Pf[pi], a = Math.random() * PI * 2, v = sp * (0.4 + Math.random() * 0.6); p.x = x; p.y = y; p.z = z; p.vx = Math.cos(a) * v; p.vz = Math.sin(a) * v; p.vy = up * (0.4 + Math.random()); p.t = 0; p.d = 0.45 + Math.random() * 0.4; p.s = s * (0.6 + Math.random() * 0.7); p.g = g; puffs.setColorAt(pi, col); pi = (pi + 1) % NP; } puffs.instanceColor.needsUpdate = true; }
+
+    // ----- the campers: a flashlight beam and a ring each (light and paint on the ground, one draw call for all of them) -----
+    const beams = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(3, 18, -0.4, 0.8).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0xfff0c0, map: glowTex(keep, { falloff: 1.2 }), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })), n);
+    const rings = new THREE.InstancedMesh(keep(new THREE.RingGeometry(0.6, 0.8, 28).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false, fog: false })), n); beams.frustumCulled = rings.frustumCulled = false; rings.renderOrder = 1; scene.add(beams, rings);
+    const coonG = () => bake(Gp(P(new THREE.SphereGeometry(0.3, 12, 9), 0x8d9096, [0, 0.32, 0], { s: [1, 0.85, 1.4] }), P(new THREE.SphereGeometry(0.23, 12, 9), 0xa6a9ae, [0, 0.46, 0.42]), P(new THREE.BoxGeometry(0.42, 0.1, 0.12), 0x15161a, [0, 0.5, 0.56]), P(new THREE.SphereGeometry(0.1, 8, 6), 0xe8e8e8, [0, 0.4, 0.6]), P(new THREE.SphereGeometry(0.05, 6, 5), 0x111111, [0, 0.43, 0.7]), ...[-1, 1].flatMap(s => [P(new THREE.SphereGeometry(0.04, 6, 5), 0xffffff, [s * 0.1, 0.51, 0.62]), P(new THREE.ConeGeometry(0.08, 0.17, 5), 0x6a6d72, [s * 0.14, 0.7, 0.36]), P(new THREE.SphereGeometry(0.08, 6, 5), 0x2a2b30, [s * 0.18, 0.07, 0.24]), P(new THREE.SphereGeometry(0.08, 6, 5), 0x2a2b30, [s * 0.18, 0.07, -0.22])]), ...[0, 1, 2, 3, 4].map(i => P(new THREE.CylinderGeometry(0.11 - i * 0.01, 0.11 - i * 0.01, 0.14, 8), i % 2 ? 0x24252a : 0xa6a9ae, [0, 0.42 + i * 0.06, -0.45 - i * 0.12], { r: [PI / 2 - 0.5, 0, 0] }))), [], { shadows: true });
     const Cs = players.map((seat, i) => {
-      const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(1.12);
-      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.9 }); tag.position.y = ch.height + 0.5; ch.root.add(tag);
-      const beam = new THREE.Group(), bm = new THREE.Mesh(beamG, beamM); bm.rotation.x = -PI / 2; beam.add(bm); beam.position.y = 0.04; scene.add(beam);
-      const coon = new THREE.Group(); coon.add(coonG()); const ctag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.05 }); ctag.position.y = 1; coon.add(ctag); coon.visible = false; scene.add(coon, ch.root);
-      const warn = ctx.nameTag('!!', '#FF3B30', { scale: 1.3 }); warn.position.y = ch.height + 1.05; warn.visible = false; ch.root.add(warn);
-      const ring = new THREE.Mesh(ringG, keep(new THREE.MeshBasicMaterial({ color: ctx.color(seat), transparent: true, opacity: 0.85, depthWrite: false }))); ring.rotation.x = -PI / 2; ring.position.y = 0.05; ch.root.add(ring);
-      ring.userData.c = new THREE.Color(ctx.color(seat));
-      return { seat, ch, beam, coon, warn, ring, x: 0, z: 0, h: 0, vx: 0, vz: 0, out: false, stun: 0, cool: 0, wins: 0, first: 0, eaten: 0, shoves: 0, botA: rnd() * 6 };
+      const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(1.35);
+      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.5 }); tag.position.y = ch.height + 0.42; ch.root.add(tag);
+      const coon = new THREE.Group(); coon.add(coonG()); coon.scale.setScalar(1.5); const ctag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.1 }); ctag.position.y = 1.15; coon.add(ctag); coon.visible = false; scene.add(coon, ch.root);
+      const warn = ctx.nameTag('!!', '#FF3B30', { scale: 1.6 }); warn.position.y = ch.height + 0.95; warn.visible = false; ch.root.add(warn);
+      return { seat, ch, coon, warn, col: new THREE.Color(ctx.color(seat)), x: 0, z: 0, h: 0, vx: 0, vz: 0, out: false, stun: 0, cool: 0, want: 0, act: 0, dive: 0, ddx: 0, ddz: 1, fly: 0, fx: 0, fz: 0, tx: 0, tz: 0, hop: 0, step: 0, wins: 0, first: 0, eaten: 0, shoves: 0, botA: rnd() * 6, nerve: 0.25 + rnd() * 0.45, b: { x: 0, y: 0, press: false } };
     });
 
     // ----- the camcorder -----
@@ -104,30 +191,34 @@ export default {
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 3; };
     const roster = () => el.roster.forEach((e, i) => { const c = Cs[i]; e.classList.toggle('out', c.out); e.querySelector('b').textContent = (c.out ? ' 🦝' : '') + (c.wins ? ' ' + '★'.repeat(c.wins) : ''); });
 
-    let T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, firstOut = null, shake = 0, beatT = 0, stepT = 0, growlT = 0;
-    const cam = { x: 0, z: 1.25, h: 26.2 }, RED = new THREE.Color(0xff2a2a), EYE = new THREE.Color(0xfff27a), RAGE = new THREE.Color(0xff3020);
-    const G = { scene, camera, done: false, results: [], headline: '', Cs, bear, get phase() { return phase; }, get round() { return round; } };
+    let T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, firstOut = null, shake = 0, beatT = 0, growlT = 0, slow = 0, stamp = -1;
+    const cam = { x: 0, z: 0, d: 34 }, RED = new THREE.Color(0xff2a2a), EYE = new THREE.Color(0xfff27a), RAGE = new THREE.Color(0xff3020);
+    const G = { scene, camera, done: false, results: [], headline: '', Cs, bear, tents, get phase() { return phase; }, get round() { return round; } };
+    const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), dist = (ax, az, bx, bz) => { const x = ax - bx, z = az - bz; return Math.sqrt(x * x + z * z); };
+    const roar = (v = 1) => { ctx.sfx(ctx.hasSound('bc-roar') ? 'bc-roar' : 'thud', v, 0.6); ctx.tone({ type: 'sawtooth', f0: 125, f1: 52, dur: 0.8, vol: 0.18 * v }); ctx.noise({ dur: 0.6, vol: 0.12 * v, f: 420 }); };
 
-    const humanScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'SHOVE', sub: 'the friend in front' }] });
+    const humanScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'SHOVE', sub: 'a friend in front · nobody there: DIVE' }] });
     function startRound() {
-      round++; phase = 'intro'; pt = ctx.test ? 1 : 3; tR = 0; firstOut = null;
-      Cs.forEach((c, i) => { const a = i / n * PI * 2 + 0.3, r = 2.9; Object.assign(c, { x: Math.cos(a) * r, z: Math.sin(a) * r, h: a, vx: 0, vz: 0, out: false, stun: 0, cool: 0 }); c.ch.root.visible = true; c.coon.visible = false; c.beam.visible = true; c.ch.st.move = 'stand'; c.warn.visible = false; humanScreen(c); ctx.status(c.seat, { msg: `ROUND ${round} OF ${ROUNDS}` }); });
-      const a = rnd() * PI * 2; Object.assign(bear, { x: Math.cos(a) * (R_ARENA + 3), z: Math.sin(a) * (R_ARENA + 3), v: 0, tgt: null, eats: 0, on: false, roar: 0 }); bear.g.visible = true;
+      round++; phase = 'intro'; pt = ctx.test ? 1 : 3; tR = 0; firstOut = null; lane.visible = false; slow = 0;
+      Cs.forEach((c, i) => { const a = i / n * PI * 2 + 0.3; Object.assign(c, { x: Math.cos(a) * 4, z: Math.sin(a) * 3.3, h: a, vx: 0, vz: 0, out: false, stun: 0, cool: 0, want: 0, act: 0, dive: 0, fly: 0, hop: 0 }); c.ch.root.visible = true; c.coon.visible = false; c.ch.st.move = 'stand'; c.ch.st.spin = 0; c.warn.visible = false; humanScreen(c); ctx.status(c.seat, { msg: `ROUND ${round} OF ${ROUNDS}` }); });
+      for (const t of tents) { t.flat = false; t.up = 1; }
+      const s = rnd() < 0.5 ? -1 : 1; Object.assign(bear, { x: s * (AX + 3), z: (rnd() - 0.5) * 3, h: -s * PI / 2, v: 0, tgt: null, eats: 0, on: false, st: 'watch', t: 0, next: 4.5, up: 0, open: 0, roll: 0, swipe: 0, lean: 0 }); // it comes up one of the two trails
       roster(); say(round === 1 ? 'SOMETHING IS IN THE TREES' : `ROUND ${round}. IT IS STILL HUNGRY.`); ctx.banner(`ROUND ${round}`, 'do not be the closest one', ctx.test ? 0.8 : 2.4);
     }
-    function eat(c) {
-      c.out = true; c.eaten++; c.stun = 0; c.ch.root.visible = false; c.beam.visible = false; c.coon.visible = true; c.coon.position.set(c.x, 0, c.z); c.warn.visible = false;
+    function eat(c) { // a swipe, and they fly: they land across the camp as a raccoon
+      c.out = true; c.eaten++; c.stun = c.dive = 0; c.warn.visible = false; c.fly = FLY; c.fx = c.x; c.fz = c.z;
+      const a = Math.atan2(c.x - bear.x, c.z - bear.z) + (Math.random() - 0.5) * 0.9; c.tx = c.x + Math.sin(a) * 5.5; c.tz = c.z + Math.cos(a) * 5.5; const q = Math.sqrt((c.tx / (AX - 0.6)) ** 2 + (c.tz / (AZ - 0.6)) ** 2); if (q > 1) { c.tx /= q; c.tz /= q; }
       if (!firstOut) { firstOut = c; c.first++; }
-      bear.eats++; bear.roar = 1.2; bear.tgt = null; shake = 0.7; ctx.sfx(ctx.hasSound('bc-roar') ? 'bc-roar' : 'thud', 1, 0.6); ctx.tone({ type: 'sawtooth', f0: 110, f1: 55, dur: 0.7, vol: 0.18 }); ctx.vibrate(c.seat, 500);
+      bear.eats++; bear.st = 'eat'; bear.t = 1.35; bear.swipe = 1; bear.v = 0; bear.tgt = null; bear.next = Math.max(bear.next, 2); lane.visible = false; shake = 0.9; slow = 0.22; roar(); ctx.sfx('thud', 0.9); ctx.vibrate(c.seat, 500); puff(c.x, 0.7, c.z, 10, 3.5, 0.2);
       say(pickOf(SAY.eat(c.seat.name))); roster();
       ctx.screen(c.seat, { kind: 'stick', hint: 'You are a raccoon now', buttons: [{ label: 'TRIP', sub: 'run into a camper' }] }); ctx.status(c.seat, { msg: 'RACCOON' });
     }
     function endRound() {
-      const left = Cs.filter(c => !c.out); phase = 'over'; pt = ctx.test ? 1.2 : 3.2;
-      for (const c of left) { c.wins++; c.ch.st.move = 'cheer'; }
+      const left = Cs.filter(c => !c.out); phase = 'over'; pt = ctx.test ? 1.2 : 3.4; lane.visible = false;
+      for (const c of left) { c.wins++; c.dive = c.stun = c.act = 0; c.ch.st.spin = 0; c.ch.st.move = 'cheer'; }
       ctx.banner(left.length ? `${left.map(c => c.seat.name).join(' & ')} SURVIVED` : 'THE BEAR ATE EVERYONE', firstOut ? `${firstOut.seat.name} went first: that is a sip` : '', pt);
       ctx.sfx(ctx.hasSound('bc-win') ? 'bc-win' : 'ding', 0.8); roster(); bear.on = false;
-      for (const c of Cs) ctx.screen(c.seat, { kind: 'wait', title: c.out ? 'Eaten' : 'You survived', body: c === firstOut ? 'You went first. Drink.' : c.out ? 'Mmm. Crunchy.' : 'For now.' });
+      for (const c of Cs) { c.warn.visible = false; ctx.screen(c.seat, { kind: 'wait', title: c.out ? 'Eaten' : 'You survived', body: c === firstOut ? 'You went first. Drink.' : c.out ? 'Mmm. Crunchy.' : 'For now.' }); }
     }
     function finish() {
       const best = Math.max(...Cs.map(c => c.wins)), top = Cs.filter(c => c.wins === best && best > 0);
@@ -135,87 +226,147 @@ export default {
       G.headline = top.length ? `${top.map(c => c.seat.name).join(' & ')} outran ${top.length > 1 ? 'everyone' : 'their friends'}` : 'The bear won';
       G.done = true;
     }
-    // bots: run away from the bear, toward the dark edge, and shove anyone between them and it
+    // how far a camper is off the bear's line (to its left or right) and how far down it
+    const offX = c => (c.x - bear.x) * bear.dz - (c.z - bear.z) * bear.dx, offD = c => (c.x - bear.x) * bear.dx + (c.z - bear.z) * bear.dz;
+    // bots: keep away from the bear, get off its strip when it rears up, and shove anyone between them and it
     function bot(c) {
-      if (c.out) { const h = Cs.filter(o => !o.out).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0]; if (!h) return { x: 0, y: 0, press: false }; const dx = h.x - c.x, dz = h.z - c.z, d = Math.hypot(dx, dz) || 1; return { x: dx / d, y: -dz / d, press: d < 0.9 && Math.random() < 0.1 }; }
-      let ax = c.x - bear.x, az = c.z - bear.z; const bd = Math.hypot(ax, az) || 1; ax /= bd; az /= bd;
-      const sw = Math.sin(T * 0.7 + c.botA); let mx = ax * 0.8 - az * sw * 0.6, mz = az * 0.8 + ax * sw * 0.6; const r = Math.hypot(c.x, c.z); if (r > R_ARENA - 2) { mx -= c.x / r * 0.9; mz -= c.z / r * 0.9; }
-      const m = Math.hypot(mx, mz) || 1, near = Cs.find(o => o !== c && !o.out && Math.hypot(o.x - c.x, o.z - c.z) < 1.1);
-      return { x: mx / m * (bd > 7 ? 0.5 : 1), y: -mz / m * (bd > 7 ? 0.5 : 1), press: !!near && bd < 4 && Math.random() < 0.06 };
+      const o = c.b; o.press = false;
+      if (c.out) { let h = null, hd = 99; for (const q of Cs) if (!q.out) { const d = dist(q.x, q.z, c.x, c.z); if (d < hd) { hd = d; h = q; } } if (!h) { o.x = o.y = 0; return o; } o.x = (h.x - c.x) / (hd || 1); o.y = -(h.z - c.z) / (hd || 1); o.press = hd < 1.1 && Math.random() < 0.1; return o; }
+      let ax = c.x - bear.x, az = c.z - bear.z; const bd = Math.sqrt(ax * ax + az * az) || 1; ax /= bd; az /= bd;
+      if (bear.st === 'rear' && bear.t < REAR * (1 - c.nerve) || bear.st === 'charge') { const s = offX(c), d = offD(c); if (d > -1 && d < RUNLEN + 2 && Math.abs(s) < 2.3) { const k = s >= 0 ? 1 : -1; o.x = bear.dz * k; o.y = bear.dx * k; o.press = bear.st === 'charge' && d < 6 && Math.random() < c.nerve * 0.12; return o; } }
+      const sw = Math.sin(T * 0.7 + c.botA); let mx = ax * 0.8 - az * sw * 0.6, mz = az * 0.8 + ax * sw * 0.6; const ex = c.x / AX, ez = c.z / AZ, r = Math.sqrt(ex * ex + ez * ez); if (r > 0.78) { mx -= ex / r * 1.1; mz -= ez / r * 1.1; }
+      let near = false; for (const q of Cs) if (q !== c && !q.out && dist(q.x, q.z, c.x, c.z) < 1.3) near = true;
+      const m = (Math.sqrt(mx * mx + mz * mz) || 1) * (bd > 7 ? 2 : 1); o.x = mx / m; o.y = -mz / m; o.press = near && bd < 5 && Math.random() < 0.06; return o;
     }
-    function circleOut(o, r) { // push a circle out of the trees and keep it in the clearing
-      for (const t of trees) { const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz), m = t.r + r; if (d < m && d > 0.0001) { o.x = t.x + dx / d * m; o.z = t.z + dz / d * m; } }
-      const d = Math.hypot(o.x, o.z); if (d > R_ARENA) { o.x *= R_ARENA / d; o.z *= R_ARENA / d; }
+    // push a circle out of whatever stands there and keep it in the clearing; answers what it hit
+    function circleOut(o, r, big) {
+      let hit = null;
+      for (const t of blocks) { if (big && t.low || t.flat) continue; const dx = o.x - t.x, dz = o.z - t.z, m = t.r + r, d2 = dx * dx + dz * dz; if (d2 < m * m && d2 > 1e-6) { const d = Math.sqrt(d2); o.x = t.x + dx / d * m; o.z = t.z + dz / d * m; hit = t; } }
+      const q = Math.sqrt((o.x / AX) ** 2 + (o.z / AZ) ** 2); if (q > 1) { o.x /= q; o.z /= q; } return hit;
     }
+    const caught = (c, r) => { const hx = Math.sin(bear.h), hz = Math.cos(bear.h), dx = c.x - bear.x, dz = c.z - bear.z, k = clamp(dx * hx + dz * hz, 0, 1.9), ex = dx - hx * k, ez = dz - hz * k; return ex * ex + ez * ez < r * r; };
+    const shoveAt = c => { const fx = Math.sin(c.h), fz = Math.cos(c.h); let v = null, vd = 1.6; for (const o of Cs) if (o !== c && !o.out) { const dx = o.x - c.x, dz = o.z - c.z, d = Math.sqrt(dx * dx + dz * dz); if (d < vd && dx * fx + dz * fz > 0) { v = o; vd = d; } } return v; };
 
-    G.update = dt => {
-      T += dt; pt -= dt;
-      flames.children.forEach((f, i) => { f.scale.set(1, 0.8 + Math.sin(T * (11 + i * 3)) * 0.2 + Math.random() * 0.1, 1); }); fire.intensity = 55 + Math.sin(T * 13) * 8 + Math.random() * 6; glowM.opacity = 0.13 + Math.sin(T * 9) * 0.02; embers.userData.step(dt); flies.userData.step(dt);
-      const secs = Math.floor(T); el.stamp.textContent = `DEC 14 · 11:${String(47 + Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')} PM`; el.batt.style.width = Math.max(8, 100 - T * 0.4) + '%';
-      if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
-      if (phase === 'intro') { if (pt <= 0) { phase = 'hunt'; bear.on = true; ctx.banner('RUN', '', 0.8); say(pickOf(SAY.start)); bear.roar = 1; ctx.tone({ type: 'sawtooth', f0: 130, f1: 60, dur: 0.9, vol: 0.18 }); } }
-      else if (phase === 'over') { if (pt <= 0) { if (round >= ROUNDS) finish(); else startRound(); } }
-      const hunting = phase === 'hunt'; if (hunting) tR += dt;
-      // the bear picks the closest camper (it is lazy, it sticks with a choice for a bit)
-      if (hunting) {
-        const live = Cs.filter(c => !c.out);
-        if (!bear.tgt || bear.tgt.out || Math.random() < dt * 0.8) { const prev = bear.tgt; bear.tgt = live.sort((a, b) => Math.hypot(a.x - bear.x, a.z - bear.z) - (b === prev ? 1.2 : 0) - Math.hypot(b.x - bear.x, b.z - bear.z) + (a === prev ? 1.2 : 0))[0] || null; if (bear.tgt && bear.tgt !== prev) { ctx.vibrate(bear.tgt.seat, 60); if (prev && growlT <= 0) { growlT = 1.2; ctx.tone({ type: 'sawtooth', f0: 98, f1: 66, dur: 0.38, vol: 0.07 }); } } } // (a low growl when it picks somebody new)
-        for (const c of Cs) c.warn.visible = c === bear.tgt && !c.out;
-        const top = Math.min(6.4, 2.5 + tR * 0.05 + bear.eats * 0.25); // starts slower than a camper (4.3), catches up after about half a minute
-        if (bear.roar > 0) { bear.roar -= dt; bear.v = 0; }
-        else if (bear.tgt) { const dx = bear.tgt.x - bear.x, dz = bear.tgt.z - bear.z, d = Math.hypot(dx, dz) || 1, want = Math.atan2(dx, dz); let dh = want - bear.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); bear.h += Math.max(-dt * 3.2, Math.min(dt * 3.2, dh)); bear.v += (top - bear.v) * Math.min(1, dt * 2); bear.x += Math.sin(bear.h) * bear.v * dt; bear.z += Math.cos(bear.h) * bear.v * dt; if (Math.hypot(bear.x, bear.z) < R_ARENA + 0.5) circleOut(bear, 0.7); if (d < 1.05) eat(bear.tgt); }
-        const left = Cs.filter(c => !c.out).length; if (left <= (n > 1 ? 1 : 0) || tR >= LIMIT) endRound();
+    function hunt(dt) { // the bear's turn: walk, rear up, charge, see stars, eat
+      const B = bear; B.t -= dt; B.next -= dt;
+      const top = Math.min(6.2, 2.3 + tR * 0.045 + B.eats * 0.22); // starts slower than a camper (4.6), catches up in under a minute
+      if (B.st === 'watch') { B.v = 0; if (B.t <= 0) B.st = 'stalk'; return; }
+      if (B.st === 'eat' || B.st === 'dizzy') { B.v *= 1 - Math.min(1, dt * 9); if (B.t <= 0) B.st = 'stalk'; return; }
+      if (B.st === 'charge') {
+        B.v += (Math.min(14, 11 + tR * 0.05) - B.v) * Math.min(1, dt * 9); const step = B.v * dt, k = Math.max(1, Math.ceil(step / 0.3)); B.run += step;
+        for (let i = 0; i < k; i++) {
+          B.x += B.dx * step / k; B.z += B.dz * step / k; const px = B.x, pz = B.z, hit = circleOut(B, 0.75, true);
+          for (const c of Cs) if (!c.out && caught(c, c.dive > 0 ? 0.95 : 1.2)) { eat(c); return; }
+          if (hit && hit.tent) { hit.flat = true; shake = 0.7; puff(hit.x, 0.8, hit.z, 16, 4, 0.22, WHITE, 3, 5); say(pickOf(SAY.tent)); ctx.sfx('thud', 0.9); ctx.noise({ dur: 0.35, vol: 0.16, f: 900 }); }
+          else if (hit) { B.st = 'dizzy'; B.t = 1.7; B.v = 0; B.next = 3; shake = 1; puff(B.x + B.dx * 1.2, 0.9, B.z + B.dz * 1.2, 12, 3.6, 0.2, hit.fire ? ASH : DUST, 3, 5); say(pickOf(hit.fire ? SAY.fire : SAY.rock)); ctx.sfx(ctx.hasSound('bc-bonk') ? 'bc-bonk' : 'thud', 1, 0.7); ctx.tone({ type: 'triangle', f0: 520, f1: 180, dur: 0.5, vol: 0.12 }); return; }
+          else if (dist(px, pz, B.x, B.z) > 0.02) B.run = RUNLEN; // the edge of the clearing: it skids
+        }
+        if (Math.random() < dt * 26) puff(B.x - B.dx * 1.2, 0.2, B.z - B.dz * 1.2, 1, 1.4, 0.26);
+        if (B.run >= RUNLEN) { B.st = 'stalk'; B.v = 1; puff(B.x, 0.2, B.z, 6, 2.6, 0.26); } return;
       }
-      bear.g.position.set(bear.x, bear.roar > 0 ? Math.abs(Math.sin(T * 9)) * 0.15 : Math.abs(Math.sin(T * 8)) * 0.06 * (bear.v / 4), bear.z); bear.g.rotation.y = bear.h; bear.body.rotation.x = bear.roar > 0 ? -0.35 : 0.05;
-      // the campers and the raccoons
-      for (const c of Cs) {
-        const k = ctx.ctl(c.seat), b = c.seat.bot && hunting ? bot(c) : null, sx = b ? b.x : k.x, sy = b ? b.y : k.y, press = b ? b.press : k.pressed(0);
-        c.cool -= dt;
-        if (!hunting) { c.vx = c.vz = 0; }
-        else if (c.out) { // raccoon: fast, low, trips people
-          const sp = 5.4; c.x += sx * sp * dt; c.z += -sy * sp * dt; circleOut(c, 0.3); if (Math.hypot(sx, sy) > 0.2) c.h = Math.atan2(sx, -sy);
-          if (press && c.cool <= 0) { c.cool = 0.6; const h = Cs.find(o => !o.out && o.stun <= 0 && Math.hypot(o.x - c.x, o.z - c.z) < 0.95); if (h) { h.stun = 1; c.cool = 3; ctx.vibrate(h.seat, 120); say(pickOf(SAY.trip(c.seat.name, h.seat.name))); ctx.tone({ type: 'square', f0: 900, f1: 400, dur: 0.12, vol: 0.08 }); } }
-        } else {
-          if (c.stun > 0) { c.stun -= dt; c.ch.st.move = 'sit'; }
-          else {
-            const m = Math.min(1, Math.hypot(sx, sy)), sp = 4.3; c.vx += (sx * sp - c.vx) * Math.min(1, dt * 10); c.vz += (-sy * sp - c.vz) * Math.min(1, dt * 10);
-            if (m > 0.15) c.h = Math.atan2(sx, -sy); c.ch.st.move = m > 0.15 ? 'run' : c === bear.tgt ? 'panic' : 'stand'; c.ch.st.rate = 13;
-            if (press && c.cool <= 0) { c.cool = 1.2; c.ch.st.squash = 0.6; const fx = Math.sin(c.h), fz = Math.cos(c.h), v = Cs.find(o => o !== c && !o.out && Math.hypot(o.x - c.x, o.z - c.z) < 1.3 && ((o.x - c.x) * fx + (o.z - c.z) * fz) > 0);
-              if (v) { v.stun = 1.25; v.vx = fx * 6; v.vz = fz * 6; c.shoves++; ctx.vibrate(v.seat, 150); say(pickOf(SAY.shove(c.seat.name, v.seat.name))); ctx.sfx(ctx.hasSound('bc-shove') ? 'bc-shove' : 'thud', 0.8); } }
-          }
-          c.x += c.vx * dt; c.z += c.vz * dt; if (c.stun > 0) { c.vx *= 1 - Math.min(1, dt * 5); c.vz *= 1 - Math.min(1, dt * 5); }
-          circleOut(c, RAD);
+      // it goes for the closest camper (it is lazy, it sticks with a choice for a bit)
+      if (!B.tgt || B.tgt.out || (B.st === 'stalk' && Math.random() < dt * 0.8)) {
+        const was = B.tgt; let bd = 1e9; B.tgt = null; for (const c of Cs) if (!c.out) { const d = dist(c.x, c.z, B.x, B.z) - (c === was ? 1.2 : 0); if (d < bd) { bd = d; B.tgt = c; } }
+        if (B.tgt && B.tgt !== was) { ctx.vibrate(B.tgt.seat, 60); if (was && growlT <= 0) { growlT = 1.2; ctx.tone({ type: 'sawtooth', f0: 98, f1: 66, dur: 0.38, vol: 0.07 }); } } // (a low growl when it picks somebody new)
+      }
+      const c = B.tgt; if (!c) return; const dx = c.x - B.x, dz = c.z - B.z, d = Math.sqrt(dx * dx + dz * dz) || 1, turn = wrap(Math.atan2(dx, dz) - B.h);
+      if (B.st === 'rear') { // up on its hind legs: it keeps turning after you until just before it goes
+        B.v = 0; if (B.t > LOCK) { B.h += clamp(turn, -dt * 4, dt * 4); B.dx = Math.sin(B.h); B.dz = Math.cos(B.h); }
+        if (B.t <= 0) { B.st = 'charge'; B.v = 5; B.run = 0; B.next = Math.max(2.4, 5 - tR * 0.04); shake = Math.max(shake, 0.45); puff(B.x, 0.2, B.z, 8, 3, 0.28); ctx.noise({ dur: 0.3, vol: 0.16, f: 300 }); } return;
+      }
+      if (B.next <= 0 && d > 2.6 && d < 10 && Math.abs(turn) < 0.6 && inOval(B.x, B.z, 0.1)) { B.st = 'rear'; B.t = REAR; B.dx = Math.sin(B.h); B.dz = Math.cos(B.h); shake = Math.max(shake, 0.35); roar(0.9); ctx.vibrate(c.seat, 220); return; }
+      B.h += clamp(turn, -dt * 3.2, dt * 3.2); B.v += (top - B.v) * Math.min(1, dt * 2.4); B.x += Math.sin(B.h) * B.v * dt; B.z += Math.cos(B.h) * B.v * dt;
+      if (inOval(B.x, B.z, 0.2)) { const hit = circleOut(B, 0.8, true); if (hit) { const s = (hit.x - B.x) * Math.cos(B.h) - (hit.z - B.z) * Math.sin(B.h) > 0 ? -1 : 1; B.x += Math.cos(B.h) * s * B.v * dt * 0.8; B.z -= Math.sin(B.h) * s * B.v * dt * 0.8; } } // it walks round what is in its way
+      if (caught(c, 1)) eat(c); else for (const o of Cs) if (!o.out && caught(o, 0.95)) { eat(o); break; }
+    }
+    function poseBear(dt) {
+      const B = bear, e = Math.min(1, dt * 9), rear = B.st === 'rear' || (B.st === 'watch' && phase === 'hunt'), over = phase === 'over'; B.ph += B.v * dt * (B.st === 'charge' ? 0.95 : 1.55);
+      B.up += ((rear ? 1 : B.st === 'dizzy' ? 0.42 : over ? 0.5 : 0) - B.up) * Math.min(1, dt * (rear ? 9 : 7)); B.open += ((rear || B.st === 'eat' ? 1 : B.st === 'charge' ? 0.7 : 0.12) - B.open) * e; B.swipe = Math.max(0, B.swipe - dt * 2.4); B.lean += ((B.st === 'charge' ? 1 : 0) - B.lean) * e;
+      const s = Math.sin(B.ph), s2 = Math.sin(B.ph + 0.9), amp = Math.min(0.75, B.v * 0.17), gal = B.lean, shiver = rear ? Math.sin(T * 46) * 0.03 : 0, sw = Math.sin(B.swipe * PI);
+      B.g.position.set(B.x, Math.abs(gal > 0.5 ? s : Math.sin(B.ph * 2) * 0.4) * Math.min(0.35, B.v * 0.028), B.z); B.g.rotation.set(0, B.h + sw * 0.5, B.st === 'dizzy' ? Math.sin(T * 5) * 0.06 : 0);
+      B.tilt.rotation.set(-1.02 * B.up + s * 0.14 * gal + shiver, 0, Math.sin(B.ph) * 0.05 * (1 - gal)); B.head.rotation.set(0.72 * B.up + 0.1 + Math.sin(B.ph * 2) * 0.04 - 0.3 * B.open * (1 - B.up) + (B.st === 'eat' ? Math.sin(T * 17) * 0.14 : 0), B.st === 'eat' ? Math.sin(T * 11) * 0.3 : Math.sin(T * 1.3) * 0.12, B.st === 'dizzy' ? Math.sin(T * 6) * 0.35 : 0); B.jaw.rotation.x = 0.06 + B.open * 0.62;
+      const wave = rear ? Math.sin(T * 13) * 0.25 : 0; B.legs[0].rotation.x = (gal > 0.5 ? -s : s) * amp - 0.5 * B.up - wave; B.legs[1].rotation.x = (gal > 0.5 ? -s2 : -s) * amp - 0.5 * B.up + wave - sw * 1.7; B.legs[2].rotation.x = (gal > 0.5 ? s2 : -s) * amp; B.legs[3].rotation.x = s * amp; B.legs[1].rotation.z = -sw * 0.5;
+      B.eyeM.color.copy(EYE).lerp(RAGE, B.st === 'charge' || rear ? 1 : clamp((B.v - 3.4) / 2.6, 0, 1)); B.shine.material.color.copy(B.eyeM.color);
+      B.stars.visible = B.st === 'dizzy'; if (B.stars.visible) { B.stars.position.set(B.x + Math.sin(B.h) * 1.1, 3.5, B.z + Math.cos(B.h) * 1.1); B.stars.rotation.y = T * 4; }
+      lane.visible = B.st === 'rear' && phase === 'hunt'; if (lane.visible) { const k = 1 - B.t / REAR; lane.position.set(B.x, 0.05, B.z); lane.rotation.y = B.h; lane.material.opacity = (0.45 + 0.5 * k) * (B.t < LOCK ? 0.65 + 0.35 * Math.sin(T * 40) : 1); }
+      if (Math.floor(B.ph / PI) !== B.foot) { B.foot = Math.floor(B.ph / PI); if (phase === 'hunt' && B.v > 0.5) { const k = clamp((B.v - 2.3) / 6, 0, 1); ctx.tone({ type: 'sine', f0: 58, f1: 34, dur: 0.1, vol: 0.05 + k * 0.09 }); ctx.noise({ dur: 0.05, vol: 0.02 + k * 0.04, f: 320 }); if (B.v > 3) puff(B.x, 0.15, B.z, 1, 0.8, 0.2); if (B.st === 'charge') shake = Math.max(shake, 0.22); } } // a thud a stride: you hear it gaining
+    }
+    function stepCamper(c, dt, hunting) {
+      const k = ctx.ctl(c.seat), b = c.seat.bot && hunting ? bot(c) : null, sx = b ? b.x : k.x, sy = b ? b.y : k.y, m = Math.min(1, Math.sqrt(sx * sx + sy * sy)), st = c.ch.st;
+      c.cool -= dt; c.want -= dt; c.act -= dt; c.hop = Math.max(0, c.hop - dt * 4); if (b ? b.press : k.pressed(0)) c.want = 0.25; // a press a hair early still counts
+      if (c.fly > 0) { c.fly -= dt; if (c.fly <= 0) { c.x = c.tx; c.z = c.tz; c.vx = c.vz = 0; c.ch.root.visible = false; c.ch.st.spin = 0; c.coon.visible = true; c.hop = 1; circleOut(c, 0.35); puff(c.x, 0.4, c.z, 12, 2.6, 0.26, WHITE); ctx.tone({ type: 'square', f0: 500, f1: 1100, dur: 0.12, vol: 0.06 }); } return; }
+      if (!hunting) { c.vx = c.vz = 0; c.dive = 0; return; }
+      if (c.out) { // raccoon: fast, low, trips people
+        c.x += sx * 5.8 * dt; c.z -= sy * 5.8 * dt; circleOut(c, 0.35); c.step = m > 0.2 ? 1 : 0; if (m > 0.2) c.h = Math.atan2(sx, -sy);
+        if (c.want > 0 && c.cool <= 0) { c.want = 0; c.cool = 0.5; c.hop = 1; ctx.tone({ type: 'square', f0: 900, f1: 1300, dur: 0.06, vol: 0.04 }); let h = null; for (const o of Cs) if (!o.out && o.stun <= 0 && dist(o.x, o.z, c.x, c.z) < 1.2) { h = o; break; } if (h) { h.stun = 1; h.dive = 0; h.ch.st.spin = 0; c.cool = 3; puff(h.x, 0.3, h.z, 7, 2, 0.18); ctx.vibrate(h.seat, 120); ctx.vibrate(c.seat, 60); say(pickOf(SAY.trip(c.seat.name, h.seat.name))); ctx.tone({ type: 'square', f0: 900, f1: 400, dur: 0.12, vol: 0.08 }); } }
+        return;
+      }
+      if (c.stun > 0) { c.stun -= dt; st.move = 'sit'; st.spin = 0; const f = 1 - Math.min(1, dt * 5); c.vx *= f; c.vz *= f; }
+      else if (c.dive > 0) { c.dive -= dt; const u = 1 - c.dive / DIVE; st.move = 'tumble'; st.spin = u * PI * 2; const v = 10.5 * (1 - u * 0.5); c.vx = c.ddx * v; c.vz = c.ddz * v; if (c.dive <= 0) { st.spin = 0; st.squash = 1; c.vx *= 0.35; c.vz *= 0.35; } }
+      else {
+        const a = Math.min(1, dt * 14); c.vx += (sx * 4.6 - c.vx) * a; c.vz += (-sy * 4.6 - c.vz) * a; if (m > 0.15) c.h = Math.atan2(sx, -sy);
+        if (c.act > 0) { st.move = 'swing'; st.swingT = 1 - c.act / 0.28; } else { st.move = m > 0.15 ? 'run' : c === bear.tgt ? 'panic' : 'stand'; st.rate = 13; }
+        if (m > 0.6 && (c.step -= dt) <= 0) { c.step = 0.24; puff(c.x, 0.1, c.z, 1, 0.5, 0.1, DUST, 0.8); }
+        if (c.want > 0 && c.cool <= 0) {
+          c.want = 0; const v = shoveAt(c);
+          if (v) { const fx = Math.sin(c.h), fz = Math.cos(c.h); c.cool = 1.1; c.act = 0.28; st.squash = 0.6; v.stun = NAP; v.dive = 0; v.ch.st.squash = 1; v.vx = fx * 8; v.vz = fz * 8; v.h = Math.atan2(-fx, -fz); c.shoves++; puff(v.x, 0.8, v.z, 8, 2.6, 0.16, WHITE); shake = Math.max(shake, 0.25); ctx.vibrate(v.seat, 150); ctx.vibrate(c.seat, 40); say(pickOf(SAY.shove(c.seat.name, v.seat.name))); ctx.sfx(ctx.hasSound('bc-shove') ? 'bc-shove' : 'thud', 0.8); }
+          else { c.dive = DIVE; c.cool = 1.3; if (m > 0.15) { c.ddx = sx / m; c.ddz = -sy / m; } else { c.ddx = Math.sin(c.h); c.ddz = Math.cos(c.h); } const q = Math.sqrt(c.ddx * c.ddx + c.ddz * c.ddz) || 1; c.ddx /= q; c.ddz /= q; c.h = Math.atan2(c.ddx, c.ddz); puff(c.x, 0.2, c.z, 5, 1.8, 0.16); ctx.noise({ dur: 0.16, vol: 0.09, f: 1500 }); }
         }
       }
+      c.x += c.vx * dt; c.z += c.vz * dt; circleOut(c, RAD);
+    }
+
+    // The camera looks down at 50 degrees and stands as close as it can with everybody still in, and the bear, in the picture.
+    const PITCH = 0.9, CS = Math.cos(PITCH), SN = Math.sin(PITCH), pts = new Float32Array(3 * 20); let np = 0;
+    const point = (x, y, z) => { pts[np++] = x; pts[np++] = y; pts[np++] = z; };
+    function film(dt, snap) {
+      np = 0; const over = phase === 'over'; let any = false;
+      for (const c of Cs) if (!c.out) { point(c.x, 0, c.z); point(c.x, 2.9, c.z); any = true; } else if (c.fly > 0 && !over) point(c.fx + (c.tx - c.fx) * (1 - c.fly / FLY), 1, c.fz + (c.tz - c.fz) * (1 - c.fly / FLY));
+      if (!over || !any) { const q = Math.max(1, Math.sqrt((bear.x / (AX + 1)) ** 2 + (bear.z / (AZ + 1)) ** 2)); point(bear.x / q, 0, bear.z / q); point(bear.x / q, 2.6 + bear.up * 2, bear.z / q); }
+      const tv = Math.tan(camera.fov * PI / 360), th = tv * camera.aspect, mx = 0.78 * th, mt = 0.76 * tv, mb = 0.84 * tv; let d = 13.5, fx = cam.x, fz = cam.z;
+      let x0 = 99, x1 = -99, u0 = 99, u1 = -99; for (let i = 0; i < np; i += 3) { const x = pts[i], u = pts[i + 1] * CS - pts[i + 2] * SN; if (x < x0) x0 = x; if (x > x1) x1 = x; if (u < u0) u0 = u; if (u > u1) u1 = u; }
+      fx = (x0 + x1) / 2; fz = -((u0 + u1) / 2) / SN; if (!over) { fx = clamp(fx, -5, 5); fz = clamp(fz, -3.2, 2.4); }
+      for (let i = 0; i < np; i += 3) { const x = pts[i] - fx, y = pts[i + 1], z = pts[i + 2] - fz, u = y * CS - z * SN, f = -y * SN - z * CS; d = Math.max(d, Math.abs(x) / mx - f, (u > 0 ? u / mt : -u / mb) - f); } // (f: how much further off than the middle of the picture)
+      d = Math.min(d, over ? 20 : 30); const e = snap ? 1 : Math.min(1, dt * (d > cam.d ? 5 : 1.5)), e2 = snap ? 1 : Math.min(1, dt * 3.4); cam.d += (d - cam.d) * e; cam.x += (fx - cam.x) * e2; cam.z += (fz - cam.z) * e2;
+      shake = Math.max(0, shake - dt * 2); const k = shake * shake * 0.5, qx = (Math.random() - 0.5) * k, qz = (Math.random() - 0.5) * k;
+      camera.position.set(cam.x + qx, cam.d * SN, cam.z + cam.d * CS + qz); camera.lookAt(cam.x + qx, 0, cam.z + qz);
+    }
+
+    G.update = dt0 => {
+      let dt = dt0; if (slow > 0) { slow -= dt0; dt = dt0 * 0.25; } // a catch lands in slow motion for a blink
+      T += dt; pt -= dt0;
+      for (const f of flames.children) { const s = f.userData.s, i = f.position.x * 40; f.scale.set(s * (0.9 + Math.sin(T * 7 + i) * 0.12), s * (0.85 + Math.sin(T * 11 + i) * 0.2 + Math.random() * 0.1), s); }
+      fire.intensity = 112 + Math.sin(T * 13) * 12 + Math.sin(T * 7.3) * 10; warmth.material.opacity = 0.9 + Math.sin(T * 9) * 0.1; embers.userData.step(dt); flies.userData.step(dt); glint.userData.step(dt);
+      const secs = Math.floor(T); if (secs !== stamp) { stamp = secs; el.stamp.textContent = `DEC 14 · 11:${String(47 + Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')} PM`; el.batt.style.width = Math.max(8, 100 - T * 0.4) + '%'; }
+      if (sayT > 0 && (sayT -= dt) <= 0) el.say.classList.remove('pop');
+      if (phase === 'intro') { if (pt <= 0) { phase = 'hunt'; bear.on = true; bear.t = 1; ctx.banner('RUN', '', 0.8); say(pickOf(SAY.start)); shake = 0.6; roar(); } }
+      else if (phase === 'over') { if (pt <= 0) { if (round >= ROUNDS) finish(); else { startRound(); } } }
+      const hunting = phase === 'hunt'; if (hunting) { tR += dt; growlT -= dt; hunt(dt); for (const c of Cs) c.warn.visible = c === bear.tgt && !c.out; }
+      for (const c of Cs) stepCamper(c, dt, hunting);
       // campers push each other apart
-      const live = Cs.filter(c => !c.out);
-      for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const a = live[i], b = live[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < RAD * 2 && d > 0.001) { const p = (RAD * 2 - d) / 2; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p; } }
-      for (const c of Cs) {
-        if (c.out) { c.coon.position.set(c.x, 0, c.z); c.coon.rotation.y = c.h; continue; }
-        c.ch.root.position.set(c.x, 0, c.z); c.ch.root.rotation.y = c.h; c.ch.update(T, dt);
-        c.beam.position.set(c.x + Math.sin(c.h) * 0.3, 0.04, c.z + Math.cos(c.h) * 0.3); c.beam.rotation.y = c.h - PI / 2;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = Cs[i], b = Cs[j]; if (a.out || b.out) continue; const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 < RAD * RAD * 4 && d2 > 1e-6) { const d = Math.sqrt(d2), p = (RAD * 2 - d) / 2; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p; } }
+      if (hunting) { let left = 0; for (const c of Cs) if (!c.out) left++; if (left <= (n > 1 ? 1 : 0) || tR >= LIMIT) endRound(); }
+      if (phase !== 'hunt' && bear.st !== 'watch') { bear.v = 0; if (bear.st === 'rear' || bear.st === 'charge') bear.st = 'stalk'; if (phase === 'over' && bear.st === 'eat') { bear.t -= dt; if (bear.t <= 0) bear.st = 'stalk'; } }
+      poseBear(dt);
+      Cs.forEach((c, i) => {
+        const hot = c === bear.tgt && hunting, on = !c.out || c.fly <= 0;
+        if (c.fly > 0) { const u = 1 - c.fly / FLY; c.ch.root.position.set(c.fx + (c.tx - c.fx) * u, Math.sin(u * PI) * 3.4, c.fz + (c.tz - c.fz) * u); c.ch.st.move = 'tumble'; c.ch.st.spin = u * PI * 4; c.ch.update(T, dt); }
+        else if (c.out) { c.coon.position.set(c.x, Math.sin(Math.min(1, c.hop) * PI) * 0.7 + (c.step ? Math.abs(Math.sin(T * 15 + i)) * 0.12 : 0), c.z); c.coon.rotation.set(0, c.h, c.step ? Math.sin(T * 15 + i) * 0.14 : 0); }
+        else { c.ch.root.position.set(c.x, 0, c.z); c.ch.root.rotation.y = c.h; c.ch.update(T, dt); }
+        _o.rotation.set(0, c.h - PI / 2, 0); _o.position.set(c.x + Math.sin(c.h) * 0.4, 0.045, c.z + Math.cos(c.h) * 0.4); _o.scale.setScalar(c.out ? 0.0001 : 1); _o.updateMatrix(); beams.setMatrixAt(i, _o.matrix);
         // the bear's pick: its ring throbs red
-        const hot = c === bear.tgt && hunting; c.ring.material.color.copy(hot ? RED : c.ring.userData.c); c.ring.scale.setScalar(hot ? 1.15 + Math.abs(Math.sin(T * 7)) * 0.45 : 1);
-      }
-      // the bear gets angrier (its eyes go red) as it speeds up
-      bear.eyeM.color.copy(EYE).lerp(RAGE, Math.min(1, Math.max(0, (bear.v - 3.4) / 2.6))); bear.shine.material.color.copy(bear.eyeM.color);
+        _o.rotation.set(0, 0, 0); _o.position.set(c.x, 0.055, c.z); _o.scale.setScalar(!on ? 0.0001 : c.out ? 0.8 : hot ? 1.1 + Math.abs(Math.sin(T * 7)) * 0.4 : 1); _o.updateMatrix(); rings.setMatrixAt(i, _o.matrix); rings.setColorAt(i, hot ? RED : c.col);
+      });
+      beams.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = rings.instanceColor.needsUpdate = true;
+      tents.forEach((t, i) => { t.up += ((t.flat ? 0.09 : 1) - t.up) * Math.min(1, dt * 11); tentsG[i].scale.set(1 + (1 - t.up) * 0.25, t.up, 1 + (1 - t.up) * 0.2); }); glowT.visible = lamps.visible = !tents[0].flat && !tents[1].flat;
+      _o.rotation.set(0, 0, 0); for (let i = 0; i < NP; i++) { const p = Pf[i]; if (p.t < p.d) { p.t += dt; p.vy -= (1.5 + p.g) * dt; p.x += p.vx * dt; p.y = Math.max(0.05, p.y + p.vy * dt); p.z += p.vz * dt; p.vx *= 1 - dt * 2; p.vz *= 1 - dt * 2; } const u = p.t / p.d; _o.position.set(p.x, p.y, p.z); _o.scale.setScalar(u < 1 ? p.s * Math.sin(Math.min(1, u * 0.85 + 0.15) * PI) + 0.001 : 0.0001); _o.updateMatrix(); puffs.setMatrixAt(i, _o.matrix); } puffs.instanceMatrix.needsUpdate = true;
       // a heartbeat when it is right behind someone: faster the closer it gets
-      if (hunting && bear.tgt && bear.roar <= 0) { const d = Math.hypot(bear.tgt.x - bear.x, bear.tgt.z - bear.z); if (d < 4) { beatT -= dt; if (beatT <= 0) { beatT = 0.28 + d * 0.12; ctx.tone({ type: 'sine', f0: 70, f1: 42, dur: 0.12, vol: 0.16 }); if (!bear.tgt.seat.bot) ctx.vibrate(bear.tgt.seat, 35); } } }
-      // the bear's footsteps: a thud a stride, faster and louder as it speeds up (you hear it gaining); the fire crackles
-      growlT -= dt;
-      if (hunting && bear.roar <= 0 && bear.v > 0.5) { stepT -= dt * bear.v / 1.6; if (stepT <= 0) { stepT += 1; const k = Math.min(1, Math.max(0, (bear.v - 2.5) / 3.9)); ctx.tone({ type: 'sine', f0: 58, f1: 34, dur: 0.1, vol: 0.05 + k * 0.07 }); ctx.noise({ dur: 0.05, vol: 0.02 + k * 0.03, f: 320 }); } }
-      if (phase !== 'over' && Math.random() < dt * 2.5) ctx.noise({ dur: 0.025, vol: 0.012 + Math.random() * 0.016, f: 2400 + Math.random() * 2600 });
-      // the camcorder zooms in on the action: everyone still standing, and the bear once it is in the clearing
-      let x0 = 99, x1 = -99, z0 = 99, z1 = -99, k = 0;
-      const pts = Cs.filter(c => !c.out).map(c => [c.x, c.z]); if (bear.g.visible && Math.hypot(bear.x, bear.z) < R_ARENA + 1) pts.push([bear.x, bear.z]); if (!pts.length) pts.push([0, 0]);
-      for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); k++; }
-      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, wantH = Math.max(15, Math.min(26.2, Math.max(((z1 - z0) / 2 + 3.8) / 0.37, ((x1 - x0) / 2 + 3.2) / (0.43 * Math.max(1.2, camera.aspect) * 0.85))));
-      const ease = Math.min(1, dt * 2.2); cam.h += (wantH - cam.h) * ease; const pull = (26.2 - cam.h) / 11.2; cam.x += (mx * pull - cam.x) * ease; cam.z += (1.25 + mz * pull - 0.3 * pull - cam.z) * ease; // a little toward the far edge: the tilt squeezes the top of the shot
-      shake = Math.max(0, shake - dt * 1.6); const sx = (Math.random() - 0.5) * shake * 0.8, sz = (Math.random() - 0.5) * shake * 0.8;
-      camera.position.set(cam.x + sx, cam.h, cam.z + cam.h * 0.502 + sz); camera.lookAt(cam.x + sx, 0, cam.z + sz);
+      if (hunting && bear.tgt && bear.st === 'stalk') { const d = dist(bear.tgt.x, bear.tgt.z, bear.x, bear.z); if (d < 5) { beatT -= dt; if (beatT <= 0) { beatT = 0.24 + d * 0.11; ctx.tone({ type: 'sine', f0: 70, f1: 42, dur: 0.12, vol: 0.16 }); if (!bear.tgt.seat.bot) ctx.vibrate(bear.tgt.seat, 35); } } }
+      if (phase !== 'over' && Math.random() < dt * 2.5) ctx.noise({ dur: 0.025, vol: 0.012 + Math.random() * 0.016, f: 2400 + Math.random() * 2600 }); // the fire crackles
+      film(dt0);
     };
-    G.dispose = () => { dead = true; ctx.canvas.style.filter = ''; for (const c of Cs) c.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); };
-    startRound();
+    G.dispose = () => { dead = true; for (const c of Cs) c.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); for (const m of [beams, rings, puffs]) m.dispose(); parts.clear(); };
+    startRound(); film(0, true); cam.d += 7; // the first picture: everybody round the fire, from a little further off
     return G;
   },
 };
