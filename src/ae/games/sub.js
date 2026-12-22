@@ -166,10 +166,10 @@ export default {
     function mood(m) { // the colour of the world in each kind of scene
       const M = {
         sky: { bg: 0x9fd0ee, fog: [0x9fd0ee, 60, 900], h: [0xcfe9ff, 0x2a5070, 1.25], k: [0xfff0d0, 2.3] },
-        cut: { bg: 0x03141d, fog: [0x03141d, 30, 70], h: [0xe8f2ec, 0x2a302c, 1.05], k: [0xfff1dc, 1.5] },
-        red: { bg: 0x12040a, fog: [0x12040a, 30, 70], h: [0xffb0a0, 0x2a1414, 0.95], k: [0xff9a7a, 0.9] },
+        cut: { bg: 0x03141d, fog: [0x03141d, 30, 80], h: [0xe8f2ec, 0x33403c, 1.2], k: [0xfff1dc, 1.7] },
+        red: { bg: 0x12040a, fog: [0x12040a, 30, 80], h: [0xffc4b4, 0x4a2020, 1.25], k: [0xffb090, 1.25] },
         deep: { bg: 0x0b4462, fog: [0x0b4462, 12, 110], h: [0x8fd8f0, 0x0a2230, 1.0], k: [0xbfe8ff, 1.3] },
-        dark: { bg: 0x02070d, fog: [0x02070d, 10, 50], h: [0x3a6a9a, 0x000000, 0.42], k: [0x6a8aaa, 0.3] },
+        dark: { bg: 0x05202e, fog: [0x05202e, 16, 72], h: [0x5a9ac8, 0x04121c, 0.75], k: [0x9ac4e8, 0.7] },
         lair: { bg: 0x0c0a24, fog: [0x0c0a24, 14, 120], h: [0x8a7aff, 0x0a0614, 0.85], k: [0x7ff0ff, 0.9] },
       }[m];
       bg.set(M.bg); scene.background = sky.visible ? null : bg; scene.fog = new THREE.Fog(M.fog[0], M.fog[1], M.fog[2]);
@@ -349,7 +349,7 @@ export default {
       const p = toScreen(x, y, z); if (p.z > 1 || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight) return;
       const near = innerWidth * 0.07; if (powAt.some(q => T - q.t < 0.3 && Math.abs(q.x - p.x) < near && Math.abs(q.y - p.y) < near)) return;
       powAt.push({ t: T, x: p.x, y: p.y }); if (powAt.length > 8) powAt.shift();
-      const d = document.createElement('div'); d.className = 'pow ' + cls; d.textContent = text; d.style.left = p.x.toFixed(0) + 'px'; d.style.top = p.y.toFixed(0) + 'px'; d.style.setProperty('--r', ((Math.random() - 0.5) * 26).toFixed(0) + 'deg');
+      const d = document.createElement('div'); d.className = 'pow ' + cls; d.textContent = text; d.style.left = clamp(p.x, innerWidth * 0.1, innerWidth * 0.9).toFixed(0) + 'px'; d.style.top = clamp(p.y, innerHeight * 0.12, innerHeight * 0.9).toFixed(0) + 'px'; d.style.setProperty('--r', ((Math.random() - 0.5) * 26).toFixed(0) + 'deg');
       el.pows.appendChild(d); while (el.pows.children.length > 8) el.pows.firstChild.remove(); setTimeout(() => d.remove(), 800);
     }
     let boxOffice = 0;
@@ -483,6 +483,11 @@ export default {
       o.add(box(XB - XS + 0.3, 0.12, 0.3), RIM, [(XS + XB) / 2, ly + 0.1, lz + 0.05], [0.5, 0, 0]);
       o.add(box(XB - XS + 0.3, 1.35, 0.14), 0x6a2a22, [(XS + XB) / 2, -0.72, 1.56]).add(box(XB - XS + 0.3, 0.1, 0.18), RIM, [(XS + XB) / 2, -0.06, 1.58]); // the cut face under the deck
       for (let x = XS + 1; x < XB; x += 2.2) o.add(cyl(0.12, 0.12, 1.3, 8), 0x3a2a24, [x, -0.72, 1.62]);
+      // more boat round the cut: the ballast tanks and the keel under it, and the sail and its periscope standing on top
+      for (let x = XS + 1.7; x < XB; x += 3.4) o.add(box(3.2, 1.25, 0.5), 0x24393c, [x, -2.1, 1.25], [-0.16, 0, 0]).add(box(2.7, 0.1, 0.06), 0x3f5a5c, [x, -1.72, 1.58], [-0.16, 0, 0]).add(cyl(0.2, 0.2, 0.08, 14), 0x0b1618, [x, -2.2, 1.47], [PI / 2 - 0.16, 0, 0]);
+      o.add(box(XB - XS + 1, 0.5, 0.9), 0x182a2c, [(XS + XB) / 2, -2.95, 0.8]).add(box(XB - XS + 1.2, 0.12, 1.0), RIM, [(XS + XB) / 2, -3.2, 0.8]);
+      o.add(box(6.4, 2.3, 1.5), (x, y, z) => lump(x, y, z) > 1.0 ? 0x7a4422 : HUL, [0.4, 4.9, -0.5]).add(cyl(0.75, 0.75, 2.3, 18), HUL, [3.6, 4.9, -0.5]).add(cyl(0.75, 0.75, 2.3, 18), HUL, [-2.8, 4.9, -0.5]).add(box(7.9, 0.14, 1.7), 0x5d6b66, [0.4, 6.1, -0.5]);
+      for (const wx of [-1.4, 0.4, 2.2]) o.add(cyl(0.24, 0.24, 0.1, 16), 0xffe39a, [wx, 5.2, 0.26], [PI / 2, 0, 0]).add(torus(0.26, 0.05, 5, 18), 0xb08a4a, [wx, 5.2, 0.3]);
       // the bulkheads: a back part and a lintel, each with a dark frame round its door
       for (const bx of BULK) {
         o.add(box(0.26, 3.9, HR - 0.62), 0x7d9088, [bx, 1.9, -0.62 - (HR - 0.62) / 2]).add(box(0.26, 1.45, 1.85), 0x7d9088, [bx, 2.68, 0.32]);
@@ -542,9 +547,15 @@ export default {
       // the periscope column: its own mesh, so it can go up and down
       { const q = shapes(); q.add(cyl(0.13, 0.13, 3.8, 12), 0x9aa2a5, [0, 1.9, 0]).add(box(0.5, 0.35, 0.3), 0x5d6a6e, [0, 1.5, 0.12]).add(box(0.7, 0.06, 0.06), 0x2a2a2a, [0, 1.35, 0.2]); periscope = q.mesh(SKIN, true); periscope.position.set(-0.6, 0, -0.35); g.add(periscope); }
       // the sea behind the boat: a gradient wall with light from the surface, far behind
-      { const bgG = new THREE.PlaneGeometry(160, 60, 1, 12), p = bgG.attributes.position, col = new Float32Array(p.count * 3), a = new THREE.Color(0x0b4a64), b = new THREE.Color(0x01070b), c = new THREE.Color();
+      { const bgG = new THREE.PlaneGeometry(160, 60, 1, 12), p = bgG.attributes.position, col = new Float32Array(p.count * 3), a = new THREE.Color(0x1c86a8), b = new THREE.Color(0x03202e), c = new THREE.Color();
         for (let i = 0; i < p.count; i++) { c.copy(b).lerp(a, clamp((p.getY(i) + 30) / 60, 0, 1) ** 1.6); col.set([c.r, c.g, c.b], i * 3); } bgG.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        const m = new THREE.Mesh(keep(bgG), keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false }))); m.position.set(0, 8, -26); m.renderOrder = -2; g.add(m); g.userData.wall = m; }
+        const m = new THREE.Mesh(keep(bgG), keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false }))); m.position.set(0, 8, -26); m.renderOrder = -2; g.add(m); }
+      // sea mounts far behind, two rows, and light falling from the surface
+      { const q = shapes(), r = rng(12); for (const [z, y, c, k] of [[-25, -13, 0x0d4458, 1.25], [-20, -13, 0x082f40, 1]]) for (let x = -44; x < 44; x += 5 + r() * 3) { const h = (6 + r() * 7) * k; q.add(cone(4 + r() * 4, h, 6), c, [x, y + h / 2, z], [0, r() * 6, 0], [1, 1, 0.15]); }
+        const m = new THREE.Mesh(q.geo(), keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }))); own.push(m.geometry); g.add(m);
+        const ray = keep(canvasTex(64, 128, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'destination-in'; const gx = x.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(0.5, '#000'); gx.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gx; x.fillRect(0, 0, w, h); }));
+        const rg = []; for (let i = 0; i < 9; i++) rg.push(new THREE.PlaneGeometry(2 + (i * 37 % 5), 26).rotateZ(0.32 - (i % 3) * 0.05).translate(-26 + i * 7, 9, -18 + (i % 2)));
+        const rays = new THREE.Mesh(keep(mergeGeometries(rg, false)), keep(new THREE.MeshBasicMaterial({ map: ray, color: 0x7fd8ff, transparent: true, opacity: 0.16, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))); rg.forEach(x => x.dispose()); rays.renderOrder = -1; g.add(rays); }
       return g;
     };
     // the water in each room: lv[i] is how deep it is in room i (the flood front can cut the last room short)
@@ -707,13 +718,16 @@ export default {
       for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const p = C[a], q = C[b]; if (!live(p) || !live(q) || p.st === 'held' || q.st === 'held') continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > 0.001 && d < 0.55) { const k = (0.55 - d) / 2; p.x -= dx / d * k; p.z -= dz / d * k; q.x += dx / d * k; q.z += dz / d * k; } }
     }
     // the cutaway camera: wide enough for everyone in xs, never wider than the boat
-    function cutCam(xs, { y = 1.45, pad = 3.0, minW = 10, rate = 2.4 } = {}) {
+    function cutCam(xs, { y = 1.35, pad = 1.7, minW = 9, rate = 2.4 } = {}) {
       let a = 1e9, b = -1e9; for (const x of xs) { a = Math.min(a, x); b = Math.max(b, x); } if (a > b) { a = -5; b = 5; }
       const w = Math.min(XB - XS + 3, Math.max(minW, b - a + pad * 2)), asp = innerWidth / innerHeight, tf = Math.tan(CAM.wfov * PI / 360);
       const cx = clamp((a + b) / 2, XS - 1.5 + w / 2, XB + 1.5 - w / 2), d = clamp(Math.max((w / 2) / (tf * asp), 2.9 / tf), 8, 34);
-      aim(V(cx, y + 1.2 + d * 0.2, d - 0.3), V(cx, y - 0.2, -0.4), rate);
+      aim(V(cx, y + 1.0 + d * 0.13, d - 0.3), V(cx, y + 0.1, -0.4), rate);
     }
     const crewXs = () => C.filter(c => live(c) && c.ch.root.visible).map(c => c.x);
+    // Where the inside scenes play: the bunks, the control room and the galley, with the engine and torpedo rooms shut off
+    // behind their doors. With the whole boat in the picture it was a strip a sixth of the screen high and the crew were ants.
+    const ST0 = BULK[0] + 0.9, ST1 = BULK[3] - 0.9, stage = () => { DOOR.forEach((d, i) => { d.k = i === 0 || i === BULK.length - 1 ? 1 : 0; }); };
     // spread the crew along the boat between x0 and x1
     function lineUp(x0, x1) { C.forEach((c, k) => { c.x = lerp(x0, x1, n > 1 ? k / (n - 1) : 0.5) + (rnd() - 0.5) * 0.3; c.z = -0.2 + (k % 3) * 0.45; c.face = 0; c.st = 'walk'; c.y = 0; }); }
 
@@ -810,13 +824,13 @@ export default {
       let loud = null; for (const c of C) if (live(c) && (!loud || (c.k.nz || 0) > (loud.k.nz || 0))) loud = c;
       if (loud && (loud.k.nz || 0) > 0.25) { loud.s.loud = 1; tag(loud, 'TOO LOUD', 2.2); }
       C.forEach(c => c.k.nz = 0);
-      S.cans.push({ x: clamp(x + (rnd() - 0.5) * 4, -14, 14), y: 14, t: 0 });
+      S.cans.push({ x: clamp(x + (rnd() - 0.5) * 4, ST0, ST1), y: 14, t: 0 });
     }
     sc.quiet = {
       sets: ['cut', 'snow', 'fish'],
       enter() {
-        mood('cut'); hemi.intensity = 0.75; lampCol.set(0x7fb8ff); LV.fill(0); DOOR.forEach(d => d.k = 0); PATCH.length = 0; paintPatches(); holes && (holes.count = 0);
-        lineUp(-13, 13); S.noise = 0; S.heard = 0; S.drops = []; S.dropT = test ? 1.2 : 2.6; S.sneeze = null; S.snzT = test ? 99 : 7; S.cans = []; S.pingT = 2; S.dx = -48;
+        mood('cut'); hemi.intensity = 0.75; lampCol.set(0x7fb8ff); LV.fill(0); stage(); PATCH.length = 0; paintPatches(); holes && (holes.count = 0);
+        lineUp(ST0 + 0.6, ST1 - 0.6); S.noise = 0; S.heard = 0; S.drops = []; S.dropT = test ? 1.2 : 2.6; S.sneeze = null; S.snzT = test ? 99 : 7; S.cans = []; S.pingT = 2; S.dx = -48;
         if (!destroyer) { const q = shapes(); q.add(box(22, 1.6, 2.6), 0x0a1216, [0, 0, 0]).add(box(6, 2.2, 2), 0x0a1216, [1, 1.8, 0]).add(box(2.2, 2.6, 1.4), 0x0a1216, [1.6, 3.8, 0]).add(cone(1.3, 3, 4), 0x0a1216, [11.5, 0, 0], [0, 0, -PI / 2]).add(cyl(0.1, 0.1, 3, 6), 0x0a1216, [1.6, 6.2, 0]);
           destroyer = q.mesh(keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), false); destroyer.visible = false; scene.add(destroyer); }
         destroyer.visible = true; destroyer.position.set(S.dx, 19, -12);
@@ -847,7 +861,7 @@ export default {
         // things fall off the shelves: a ring shows where, and somebody has to be standing on it to catch it
         S.dropT -= dt;
         if (S.dropT <= 0 && S.drops.length < (n >= 4 ? 2 : 1) && st < S.len - 3) {
-          const x = clamp(-14 + rnd() * 28, XS + 1.5, XB - 1.5), z = -0.3, k = (rnd() * DROPG.length) | 0, i = [0, 1].find(i => !S.drops.some(d => d.i === i));
+          const x = lerp(ST0 + 0.4, ST1 - 0.4, rnd()), z = -0.3, k = (rnd() * DROPG.length) | 0, i = [0, 1].find(i => !S.drops.some(d => d.i === i));
           let who = null, bd = 1e9; for (const c of C) { const d = Math.hypot(c.x - x, c.z - z); if (!S.drops.some(o => o.who === c) && !(S.sneeze && S.sneeze.c === c && !S.sneeze.done) && d < bd) { bd = d; who = c; } }
           S.drops.push({ i, x, z, k, t: 0, warn: test ? 1.6 : 2.6, who }); dropM[i].geometry = DROPG[k]; dropM[i].visible = true;
           S.dropT = (test ? 1.4 : 3.2) + rnd() * 1.6; pow(x, 2.6, -1.6, '!', 'wht');
@@ -893,15 +907,15 @@ export default {
 
     // ---------- 3. DEPTH CHARGES: the cans come down, the pipes burst. Stand at a leak and HOLD to weld it; a big one takes two ----------
     function addLeak(big2) {
-      if (S.leaks.length >= 9) return; let x = 0, y = 0;
-      for (let k = 0; k < 8; k++) { x = XS + 1.5 + rnd() * (XB - XS - 3); if (!BULK.some(b => Math.abs(b - x) < 0.8) && !S.leaks.some(l => Math.abs(l.x - x) < 1.4)) break; }
+      if (S.leaks.length >= 7) return; let x = 0, y = 0;
+      for (let k = 0; k < 8; k++) { x = lerp(ST0, ST1, rnd()); if (!BULK.some(b => Math.abs(b - x) < 0.8) && !S.leaks.some(l => Math.abs(l.x - x) < 1.4)) break; }
       y = 0.7 + rnd() * 1.7; const z = hullZ(y) + 0.12; S.leaks.push({ x, y, z, big: big2, p: 0, t: 0, jt: 0 }); spray(x, y, z + 0.2, 6, [0x9aa2a5, 0x5d6a6e], { sp: 3, up: 2, s: 0.07 }); snd('sb-metal2', 'thud', 0.4);
     }
     sc.charges = {
       sets: ['cut', 'snow', 'fish'],
       enter() {
-        mood('cut'); LV.fill(0); DOOR.forEach(d => d.k = 0); PATCH.length = 0; paintPatches();
-        lineUp(-12, 12); S.leaks = []; S.boomT = test ? 0.6 : 1.6; S.booms = 0;
+        mood('cut'); LV.fill(0); stage(); PATCH.length = 0; paintPatches();
+        lineUp(ST0 + 0.8, ST1 - 0.8); S.leaks = []; S.boomT = test ? 0.6 : 1.6; S.booms = 0;
         lightAt(0, 1, 0, 20, 70, [-4, 14, 12]); cutCam(crewXs()); snap(); CAM.sway = 0.12;
         say('THE SKIPPER', 'DEPTH CHARGES! Brace! Then weld!', 2.4);
       },
@@ -913,7 +927,7 @@ export default {
       step(dt) {
         S.boomT -= dt;
         if (S.boomT <= 0 && st < S.len - 2) {
-          S.booms++; const x = -14 + rnd() * 28; blast(x, 5.6 + rnd() * 1.2, -2.8, 3, true, 'cam'); snd(rnd() < 0.5 ? 'sb-boom2' : 'sb-boom3', 'thud', 1); lampFlick = 0.7; CAM.shake = 1.1; CAM.wroll = (rnd() - 0.5) * 0.05;
+          S.booms++; const x = lerp(ST0, ST1, rnd()); blast(x, 5.6 + rnd() * 1.2, -2.8, 3, true, 'cam'); snd(rnd() < 0.5 ? 'sb-boom2' : 'sb-boom3', 'thud', 1); lampFlick = 0.7; CAM.shake = 1.1; CAM.wroll = (rnd() - 0.5) * 0.05;
           for (const c of C) if (live(c)) { c.stun = 0.3; c.vx += (c.x - x) * 0.3; }
           addLeak(n >= 2 && rnd() < 0.3); if (rnd() < 0.5 + n * 0.05) addLeak(false);
           S.boomT = (test ? 1.2 : 3.4) + rnd() * 1.2; if (S.booms === 2) say('THE SKIPPER', 'Two hands on the big ones!', 1.8);
@@ -933,7 +947,7 @@ export default {
         }
         ROOMS.forEach((r, i) => { if (!S.leaks.some(l => roomOf(l.x) === i)) LV[i] = Math.max(0, LV[i] - dt * 0.015); });
         for (const c of C) pose(c, c.k.pb != null ? 'tug' : null);
-        bump(); const tot = LV.reduce((a, b) => a + b, 0) / (ROOMS.length * 1.7);
+        bump(); const tot = LV.reduce((a, b) => a + b, 0) / (3 * 1.7);
         meter('WATER IN THE BOAT', tot, { val: `${S.leaks.length} leak${S.leaks.length === 1 ? '' : 's'}`, cls: tot > 0.45 ? 'bad' : '' });
         cutCam(crewXs().concat(S.leaks.map(l => l.x)), { minW: 14 });
       },
@@ -1085,8 +1099,8 @@ export default {
     sc.crush = {
       sets: ['cut', 'snow'],
       enter() {
-        mood('cut'); hemi.intensity = 0.85; LV.fill(0.12); DOOR.forEach(d => d.k = 0); lineUp(-10, 9); S.depth = 330; S.vel = 0; S.wheel = VALVES.map(() => 0); S.breach = 0; S.safe = false; S.creakT = 1; S.cyc = -1;
-        lightAt(0, 1, 0, 20, 70, [-4, 14, 12]); cutCam(crewXs(), { minW: 20 }); snap(); CAM.sway = 0.15;
+        mood('cut'); hemi.intensity = 0.85; LV.fill(0.12); stage(); lineUp(ST0 + 0.4, ST1 - 0.4); S.depth = 330; S.vel = 0; S.wheel = VALVES.map(() => 0); S.breach = 0; S.safe = false; S.creakT = 1; S.cyc = -1;
+        lightAt(0, 1, 0, 20, 70, [-4, 14, 12]); cutCam(crewXs(), { minW: 18 }); snap(); CAM.sway = 0.15;
         say('THE SKIPPER', 'We are sinking! Get on the red wheels and BLOW THE TANKS on my green!', 3);
       },
       pad(c) { const v = valveOf(c); return { kind: 'stick', hint: 'Run to a red wheel', buttons: [v >= 0 ? { label: 'BLOW!', sub: 'on the green' } : { label: 'BLOW!', sub: 'get to a red wheel' }] }; },
@@ -1197,7 +1211,7 @@ export default {
     };
 
     // ---------- 8. BOARDED: arms punch through the hull. They rear up, slam down and grab. PUNCH them out; if you're grabbed, WRIGGLE ----------
-    const HOLEX = [-14.6, -7.4, -1.8, 4.6, 11.2, -11.6, 7.4];
+    const HOLEX = [-8.6, -6.0, -2.6, 0.7, 4.3, 6.2, 8.0];
     function newGrab() {
       const used = S.arms.map(a => a.hx), free = HOLEX.filter(x => !used.includes(x) && !S.done.includes(x)); if (!free.length) return;
       const hx = free[(rnd() * free.length) | 0], hy = 1.45, hz = hullZ(hy) + 0.05;
@@ -1211,8 +1225,8 @@ export default {
     sc.board = {
       sets: ['cut'],
       enter() {
-        mood('red'); hemi.intensity = 0.8; lampCol.set(0xff7a6a); LV.fill(0.12); DOOR.forEach(d => d.k = 0); PATCH.length = 0; paintPatches();
-        lineUp(-12, 12); ringsOn = true; S.arms = []; S.holes = []; S.done = []; S.left = test ? 2 : 3 + n; S.spawnT = 0.6; S.kos = 0; paintHoles();
+        mood('red'); hemi.intensity = 0.8; lampCol.set(0xff7a6a); LV.fill(0.12); stage(); PATCH.length = 0; paintPatches();
+        lineUp(ST0 + 1, ST1 - 1); ringsOn = true; S.arms = []; S.holes = []; S.done = []; S.left = test ? 2 : 3 + n; S.spawnT = 0.6; S.kos = 0; paintHoles();
         lightAt(0, 1, 0, 20, 70, [-4, 14, 12]); cutCam(crewXs()); snap(); CAM.sway = 0.08;
         say('THE SKIPPER', 'They are IN! Punch them! PUNCH THE CALAMARI!', 2.6);
       },
