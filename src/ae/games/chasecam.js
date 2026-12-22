@@ -217,9 +217,9 @@ export default {
     const ringG = keep(new THREE.RingGeometry(0.42, 0.56, 24).rotateX(-PI / 2));
     const C = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(0.9);
-      const tag = ctx.nameTag(seat.name, ctx.color(seat)); tag.material.sizeAttenuation = false; tag.scale.set(0.2, 0.05, 1); tag.position.y = ch.height + 0.35; ch.root.add(tag); // the same size near the lens and far away
+      const tag = ctx.nameTag(seat.name, ctx.color(seat)); tag.position.y = ch.height + 0.35; ch.root.add(tag);
       const ring = new THREE.Mesh(ringG, ringM.clone()); own.push(ring.material); ring.material.color.set(ctx.color(seat)); ring.position.y = 0.04; ring.visible = false; scene.add(ring, ch.root);
-      return { seat, ch, ring, i, d: 0, lat: 0, v: 0, y: 0, vy: 0, down: 0, slide: 0, slideCD: 0, stam: 1, boost: 0, offT: 0, out: false, fall: false, hideT: 0, cuts: 0, falls: 0, pts: 0, stars: 0, crateT: 0, safeT: 0, trips: 0, crateHits: 0, botT: 0, botLat: 0, fumble: null, warned: 0 };
+      return { seat, ch, tag, ring, i, d: 0, lat: 0, v: 0, y: 0, vy: 0, down: 0, slide: 0, slideCD: 0, stam: 1, boost: 0, offT: 0, out: false, fall: false, hideT: 0, cuts: 0, falls: 0, pts: 0, stars: 0, crateT: 0, safeT: 0, trips: 0, crateHits: 0, botT: 0, botLat: 0, fumble: null, warned: 0 };
     });
 
     // ----- the HUD: letterbox, REC, the slate, the cast, out-of-frame warnings -----
@@ -368,6 +368,7 @@ export default {
       }
     }
 
+    const _tv = new THREE.Vector3(), _td = new THREE.Vector3();
     G.update = dt => {
       T += dt; pt -= dt;
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
@@ -413,10 +414,13 @@ export default {
         else if (rt >= CAP) endScene(lead && !lead.out ? lead : null, 'clock');
       }
       // draw everyone where they are
+      camera.getWorldDirection(_td);
       for (const c of C) {
         if (!c.ch.root.visible) continue;
         const p = at(c.d); c.ch.root.position.set(p.x + p.nx * c.lat, c.y, p.z + p.nz * c.lat); c.ch.root.rotation.y = Math.atan2(p.tx, p.tz);
         c.ch.update(T, dt); if (c.slide > 0) c.ch.body.rotation.x -= 1.6;
+        // a name is the same size near the lens and far away (scaled by how far off it is, which the shell's smallest-tag rule can measure)
+        const far = Math.max(1, _tv.subVectors(c.ch.root.position, camP).dot(_td)); c.tag.scale.set(0.2 * far, 0.05 * far, 1);
         c.ring.position.set(c.ch.root.position.x, 0.04, c.ch.root.position.z); c.ring.scale.setScalar(c === lead ? 1.25 + Math.sin(T * 6) * 0.1 : 1);
       }
       // energy drinks spin
