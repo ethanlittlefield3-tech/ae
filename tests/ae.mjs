@@ -2393,6 +2393,9 @@ try {
   await play('shapeup');
   ok('SHAPE UP starts: seven contestants on the stage, a lane each, all dry', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'shapeup' && AE.game.C.length === 7 && AE.game.C.every(c => c.st === 'dry') && AE.game.round === 1, null, 20000));
   ok('Every phone gets the four poses', (await Promise.all(phones.map(p => waitFor(p, () => ['reach', 'star', 'squat', 'plane'].every(id => !!document.querySelector(`.opts button[data-id="${id}"]`)), null, 8000)))).every(Boolean));
+  // (the show's sign over the arch was cut in half by the top of the TV in every shot)
+  ok('The SHAPE UP sign over the arch is all on the screen', await tv$(() => { const g = AE.game, s = g.sign, h = s.geometry.parameters.height, V = s.position.constructor; s.updateMatrixWorld(); const top = new V(0, h / 2, 0).applyMatrix4(s.matrixWorld).project(g.camera), bot = new V(0, -h / 2, 0).applyMatrix4(s.matrixWorld).project(g.camera); return top.y < 0.97 && bot.y < top.y; }),
+    await tv$(() => { const g = AE.game, s = g.sign; if (!s) return 'no sign hook'; const h = s.geometry.parameters.height, V = s.position.constructor; return +new V(0, h / 2, 0).applyMatrix4(s.matrixWorld).project(g.camera).y.toFixed(3); }));
   await tapOpt(phones[1], 'star');
   ok('Tapping STAR on the phone strikes the star', await waitFor(tv, () => AE.game.C[1].pose === 1, null, 6000));
   await phones[1].screenshot({ path: 'tests/out/phone-shapeup.png' });

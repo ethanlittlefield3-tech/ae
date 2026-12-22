@@ -46,7 +46,7 @@ export default {
     const ROUNDS = Math.max(1, ctx.opt('surounds', 3)), WALLS = Math.max(1, Math.min(MAXW, ctx.opt('suwalls', MAXW))), MUL = Math.max(0.3, ctx.opt('suspeed', 1));
     const INTRO = TEST ? 1 : 3.4, OVER = TEST ? 1.2 : 3.4, SPAN = n * LANE, HALF = SPAN / 2, laneX = i => (i - (n - 1) / 2) * LANE;
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0420); scene.fog = new THREE.Fog(0x0b0420, 34, 64);
-    const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.3, 120);
+    const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.3, 120); let sign = null; // (the show's sign over the arch)
     scene.add(new THREE.HemisphereLight(0xc4b4ff, 0x1a0b33, 1.15));
     const key = new THREE.DirectionalLight(0xffffff, 1.9); key.position.set(3, 13, 9); key.target.position.set(0, 0, -2); key.castShadow = L.sh; key.shadow.mapSize.set(L.map, L.map);
     Object.assign(key.shadow.camera, { left: -HALF - 2, right: HALF + 2, top: 6, bottom: -8, near: 2, far: 40 }); key.shadow.bias = -0.0006; scene.add(key, key.target);
@@ -81,8 +81,9 @@ export default {
       const zA = EDGE - STAGE_L + 1.2, arch = [new THREE.BoxGeometry(0.5, 6, 0.5).translate(-W2 / 2, 3, zA), new THREE.BoxGeometry(0.5, 6, 0.5).translate(W2 / 2, 3, zA), new THREE.BoxGeometry(W2 + 0.5, 0.5, 0.5).translate(0, 6, zA)];
       scene.add(new THREE.Mesh(keep(mergeGeo(arch)), keep(new THREE.MeshBasicMaterial({ color: 0xff4fd8 })))); arch.forEach(g => g.dispose());
       const logo = canvasTex(512, 160, (x, w, h) => { x.fillStyle = '#12051f'; x.fillRect(0, 0, w, h); x.strokeStyle = '#3fd8ff'; x.lineWidth = 8; x.strokeRect(6, 6, w - 12, h - 12); x.textAlign = 'center'; x.font = '900 92px Oxanium, system-ui, sans-serif'; x.fillStyle = '#ff4fd8'; x.shadowColor = '#ff4fd8'; x.shadowBlur = 18; x.fillText('SHAPE', w * 0.38, 112); x.fillStyle = '#ffe14a'; x.shadowColor = '#ffe14a'; x.fillText('UP', w * 0.8, 112); });
-      const scr = new THREE.Mesh(keep(new THREE.PlaneGeometry(Math.min(W2, 9), Math.min(W2, 9) * 160 / 512)), keep(new THREE.MeshBasicMaterial({ map: logo, fog: false })));
-      scr.position.set(0, 7.5, zA - 0.6); scene.add(scr);
+      // (on the arch's top beam: hung over it, the top of the TV cut it in half in every shot)
+      const LW = Math.min(W2 - 1, 5.4), scr = new THREE.Mesh(keep(new THREE.PlaneGeometry(LW, LW * 160 / 512)), keep(new THREE.MeshBasicMaterial({ map: logo, fog: false })));
+      scr.position.set(0, 6.05, zA + 0.3); scene.add(scr); sign = scr;
     }
     // light pillars down both sides (chasing colours) and a dark crowd behind them: two instanced meshes
     const NPIL = 2 * Math.ceil(STAGE_L / 2.4), pil = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.28, 2.6, 0.28)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff })), NPIL);
@@ -169,7 +170,7 @@ export default {
 
     // ----- the show -----
     let T = 0, phase = 'intro', pt = INTRO, round = 0, k = 0, plan = [], set = null, setT = 0, firstFell = null, rounds = [], shake = 0, flash = 0;
-    const G = { scene, camera, done: false, results: [], headline: '', C, get walls() { return walls; }, get phase() { return phase; }, get round() { return round; }, get k() { return k; }, get rounds() { return rounds; } };
+    const G = { scene, camera, done: false, results: [], headline: '', C, get sign() { return sign; }, get walls() { return walls; }, get phase() { return phase; }, get round() { return round; }, get k() { return k; }, get rounds() { return rounds; } };
     function startRound() {
       round++; k = 0; plan = planRound(round, n, seed); phase = 'intro'; pt = INTRO; set = null; firstFell = null;
       for (const w of walls) dropWall(w); walls = [];
