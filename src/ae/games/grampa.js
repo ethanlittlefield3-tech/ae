@@ -15,7 +15,6 @@ import { rng } from '../rng.js';
 import { SCENES, sceneIndex, pilots, judge, beatGain, beatGap, beatCount, STRIKES, outcome, NOSTAT, tally, LINES } from './grampa-logic.js';
 import * as A from './grampa-art.js';
 // the library's files (games load models through ctx.lib; this game also takes one carpet texture from there)
-const LIB = 'assets/library/';
 const fitHeight = (o, h) => { const b = new THREE.Box3().setFromObject(o), k = h / ((b.max.y - b.min.y) || 1); o.scale.multiplyScalar(k); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; return o; };
 
 const PI = Math.PI, V = THREE.Vector3, G_ = A.G_;
@@ -72,8 +71,11 @@ export default {
     const crewSpot = i => { const k = n > 1 ? i / (n - 1) : 0.5; return [-3.3 + k * 6.6, 3.0 - Math.sin(k * PI) * 0.6]; };
     const blob = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false })), 12); blob.frustumCulled = false; room.add(blob);
     {
-      const floorT = new THREE.TextureLoader().load(LIB + 'textures/dirty_carpet/dirty_carpet_diff_1k.jpg'); floorT.colorSpace = THREE.SRGBColorSpace; floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(5, 4); keep(floorT);
-      const floor = new THREE.Mesh(keep(new THREE.PlaneGeometry(34, 22).rotateX(-PI / 2)), keep(new THREE.MeshStandardMaterial({ map: floorT, color: 0xb8a08a, roughness: 0.95 }))); floor.position.z = 3; room.add(floor);
+      // honey oak boards, a hundred years of slippers on them
+      const fc = document.createElement('canvas'); fc.width = fc.height = 512; { const x = fc.getContext('2d'), r = rng(90);
+        for (let k = 0; k < 8; k++) { let y = -r() * 300; while (y < 512) { const h = 170 + r() * 190, v = 0.86 + r() * 0.22; x.fillStyle = `rgb(${178 * v | 0},${122 * v | 0},${74 * v | 0})`; x.fillRect(k * 64, y, 64, h); x.strokeStyle = '#5a341c55'; for (let q = 0; q < 5; q++) { const gx = k * 64 + 6 + r() * 52; x.beginPath(); x.moveTo(gx, y); x.bezierCurveTo(gx + 5, y + h * 0.3, gx - 5, y + h * 0.6, gx + 2, y + h); x.stroke(); } x.fillStyle = '#3a2010'; x.fillRect(k * 64, y, 64, 2); y += h; } x.fillStyle = '#3a2010'; x.fillRect(k * 64, 0, 2, 512); } }
+      const floorT = keep(new THREE.CanvasTexture(fc)); floorT.colorSpace = THREE.SRGBColorSpace; floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(5, 3.4); floorT.anisotropy = 4;
+      const floor = new THREE.Mesh(keep(new THREE.PlaneGeometry(34, 22).rotateX(-PI / 2)), keep(new THREE.MeshStandardMaterial({ map: floorT, roughness: 0.7 }))); floor.position.z = 3; room.add(floor);
       const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(34, 12)), keep(new THREE.MeshStandardMaterial({ map: keep(A.wallpaperTex()), roughness: 0.9 }))); wall.position.set(0, 6, -5.2); room.add(wall);
       const bits = Gp(
         P(G_.box(34, 0.4, 0.1), 0xe8e0d0, [0, 0.2, -5.12]), P(G_.box(34, 0.12, 0.12), 0xe8e0d0, [0, 4.6, -5.1]),
@@ -209,7 +211,7 @@ export default {
       const s = tubeSet('throat', pts, {
         rad: (d, a) => { const m = mouth(d), r = lerp(2.35 + Math.sin(d * 0.37) * 0.12, 3.7, m) * (d < 1.5 ? 0.85 + d * 0.1 : 1); return r * (1 - m * 0.36 * Math.max(0, -Math.sin(a)) ** 2) + A.wobble(d * 0.4, a * 2, 0) * 0.08; },
         col: (d, a, c) => { const m = mouth(d), tongue = m * Math.max(0, -Math.sin(a)) ** 2; c.setHex(0xd8707e).lerp(C.setHex(0xa83848), clamp((d - 20) / 70, 0, 0.75)).lerp(C.setHex(0xee98a6), tongue * 0.8); if (m > 0 && Math.sin(a) > 0.4) c.lerp(C.setHex(0xc2566a), 0.5 * m * (0.5 + 0.5 * Math.sin(a * 22))); },
-        tex: A.veinTex(11, { veins: 7 }), bg: 0x2a070c, fog: [6, 40], hemi: [0xffc0c8, 0x3a0a12, 0.55], wave: { uAmp: 0.32, uK: 0.32, uW: 4.2 }, mat: { emissive: 0x3a0610, ei: 0.5 }, base: 3.9,
+        tex: A.veinTex(11, { veins: 7 }), bg: 0x2a070c, fog: [6, 40], hemi: [0xffc0c8, 0x3a0a12, 0.94], wave: { uAmp: 0.32, uK: 0.32, uW: 4.2 }, mat: { emissive: 0x3a0610, ei: 0.5 }, base: 3.9,
         room: d => { const m = mouth(d); return lerp(2.35, 3.0, m); },
       });
       // the dentures at the door: they clamp shut behind you
@@ -248,7 +250,7 @@ export default {
       const ch = A.chamber(RX, RY, RZ, mat, { bump, col: (x, y, z, c) => c.setHex(0xd88068).lerp(C.setHex(0xc8b050), clamp(-y * 1.6 - 0.2, 0, 0.8)).lerp(C.setHex(0xb85a50), 0.3 + 0.3 * Math.sin(z * 9 + y * 4)) }); s.g.add(ch);
       s.run = A.makeRun([[-16, 7.4, 0], [-11, 3.5, 2], [-6, 0.6, 5], [0, -0.2, 6.4], [6, 0.4, 5], [10, 1.2, 1], [9, 1.5, -4], [4, 0.4, -6.4], [-2, -0.2, -6], [-6.5, 0.4, -2], [-3.5, 0.6, 2.2], [3, 0, 1.6], [8.5, -0.3, 0.6], [12.5, 0, 0], [14.4, 0, 0]]);
       s.room = () => 3.4;
-      scene.background.set(0x2a1006); scene.fog.color.set(0x2a1006); scene.fog.near = 8; scene.fog.far = 52; hemi.color.set(0xffd8b0); hemi.groundColor.set(0x6a8a20); hemi.intensity = 0.7;
+      scene.background.set(0x2a1006); scene.fog.color.set(0x2a1006); scene.fog.near = 8; scene.fog.far = 52; hemi.color.set(0xffd8b0); hemi.groundColor.set(0x6a8a20); hemi.intensity = 1.15;
       // the acid: a green lake that sloshes, rises, and eats pills
       const aU = { uT: { value: 0 } }, aMat = trash(s, new THREE.MeshStandardMaterial({ color: 0xa8e03a, emissive: 0x3a6a08, emissiveIntensity: 0.9, roughness: 0.12, transparent: true, opacity: 0.9 }));
       aMat.onBeforeCompile = sh => { sh.uniforms.uT = aU.uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.z += sin(position.x * 0.45 + uT * 1.7) * 0.22 + sin(position.y * 0.6 - uT * 1.3) * 0.18;'); };
@@ -302,7 +304,7 @@ export default {
       const C = new THREE.Color();
       const s = tubeSet('blood', pts, {
         rad: (d, a) => 2.7 + Math.sin(d * 0.3) * 0.2 + A.wobble(d * 0.5, a * 3, 1) * 0.1, col: (d, a, c) => c.setHex(0x9a1626).lerp(C.setHex(0xd84a58), 0.25 + 0.25 * Math.sin(a * 5 + d * 0.4)),
-        tex: A.veinTex(31, { veins: 9, base: '#d8c8cc' }), bg: 0x3a0408, fog: [5, 34], hemi: [0xff8890, 0x3a0006, 0.7], wave: { uAmp: 0.0 }, mat: { emissive: 0x5a0810, ei: 0.7, rough: 0.46 }, base: 6.4, uv: [2, 0.1],
+        tex: A.veinTex(31, { veins: 9, base: '#d8c8cc' }), bg: 0x3a0408, fog: [5, 34], hemi: [0xff8890, 0x3a0006, 1.19], wave: { uAmp: 0.0 }, mat: { emissive: 0x5a0810, ei: 0.7, rough: 0.46 }, base: 6.4, uv: [2, 0.1],
         room: () => 2.6,
       });
       s.F = s.run.len * 0.6; s.side = 0;
@@ -355,7 +357,7 @@ export default {
       const s = tubeSet('clog', [[0, 0, 0], [0.5, 0.3, -15], [-0.5, 0, -30], [0, -0.3, -45], [0, 0, -60]], {
         rad: (d, a) => { const k = clamp(d / 58, 0, 1); return lerp(2.7, 2.15, k) - k * k * 0.5 * (0.5 + 0.5 * A.wobble(d * 0.6, a * 3, 2)) + Math.sin(d * 0.3) * 0.1; },
         col: (d, a, c) => { const k = clamp(d / 58, 0, 1); c.setHex(0xa01828).lerp(C.setHex(0xe8c048), k * k * clamp(0.4 + 0.6 * A.wobble(d * 0.6, a * 3, 2), 0, 1)); },
-        tex: A.veinTex(41, { veins: 8 }), bg: 0x300408, fog: [5, 32], hemi: [0xff9a90, 0x300408, 0.7], wave: { uAmp: 0 }, mat: { emissive: 0x4a0810, ei: 0.6, rough: 0.5 }, base: 5.5,
+        tex: A.veinTex(41, { veins: 8 }), bg: 0x300408, fog: [5, 32], hemi: [0xff9a90, 0x300408, 1.19], wave: { uAmp: 0 }, mat: { emissive: 0x4a0810, ei: 0.6, rough: 0.5 }, base: 5.5,
         room: d => clamp(lerp(2.0, 1.55, clamp(d / 58, 0, 1)), 1.4, 2.2),
       });
       L0 = s.run.len; s.stop = L0 - 7.2; s.wallD = L0 - 2.2;
@@ -426,7 +428,7 @@ export default {
       kindIM(s, 'jet', new THREE.SphereGeometry(1, 10, 8), trash(s, new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.85 })), 40);
       const ringM = kindIM(s, 'warn', new THREE.RingGeometry(0.85, 1.05, 28), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }), 2); delete s.ims.warn;
       s.run = A.makeRun([[0, 0, 7], [0, 0, 3], [0, 0, -1]]); s.room = () => 3.8; PS.d = 4;
-      scene.background.set(0x2a020a); scene.fog.color.set(0x2a020a); scene.fog.near = 6; scene.fog.far = 40; hemi.color.set(0xff98a8); hemi.groundColor.set(0x3a0414); hemi.intensity = 0.75;
+      scene.background.set(0x2a020a); scene.fog.color.set(0x2a020a); scene.fog.near = 6; scene.fog.far = 40; hemi.color.set(0xff98a8); hemi.groundColor.set(0x3a0414); hemi.intensity = 1.3;
       s.beats = []; s.next = 0; s.meter = 0; s.judged = -1; s.taps = []; s.jets = []; s.beatT = 0; s.zapT = 0;
       s.phase = 'jam'; s.p = 0;
       const beatEvent = strong => {
@@ -515,7 +517,7 @@ export default {
       const s = tubeSet('exit', pts, {
         rad: (d, a) => (2.5 + Math.sin(d * 0.27) * 0.2 + A.wobble(d * 0.5, a * 3, 4) * 0.12) * (d > LN - 8 ? 1 + (d - LN + 8) * 0.12 : 1),
         col: (d, a, c) => { c.setHex(0xd8848e); const m = A.wobble(d * 0.35, a * 2.2, 7); if (m > 0.25) c.lerp(C.setHex(0xbcc84a), clamp((m - 0.25) * 3, 0, 0.85)); },
-        tex: A.veinTex(51, { veins: 6, base: '#e2dadb' }), bg: 0x3a1418, fog: [6, 42], hemi: [0xffd8d0, 0x4a2018, 0.7], wave: { uAmp: 0.12, uK: 0.5, uW: 2 }, mat: { emissive: 0x3a0a10, ei: 0.5, rough: 0.44 }, base: 4.6,
+        tex: A.veinTex(51, { veins: 6, base: '#e2dadb' }), bg: 0x3a1418, fog: [6, 42], hemi: [0xffd8d0, 0x4a2018, 1.19], wave: { uAmp: 0.12, uK: 0.5, uW: 2 }, mat: { emissive: 0x3a0a10, ei: 0.5, rough: 0.44 }, base: 4.6,
         room: () => 2.35,
       });
       s.grow0 = 36 * Math.max(0.4, LEN); s.grow = s.grow0;
@@ -571,13 +573,13 @@ export default {
       if (inside) {
         pilotI = PIL[sceneIndex(def.id) - 1] ?? 0; pill.root.visible = true; pill.root.scale.setScalar(1); pill.root.rotation.set(0, 0, 0);
         Object.assign(PS, { d: def.id === 'heart' ? 4 : 2, x: 0, y: 0, vx: 0, vy: 0, spd: S.base, boost: 0, cd: 0, knock: 0, grow: 1, slow: 0, sticky: 0, lock: false });
-        pillLight.intensity = 5; spot.intensity = 30; sun.intensity = 0; lampL.intensity = 0;
+        pillLight.intensity = 9; spot.intensity = 48; sun.intensity = 0; lampL.intensity = 0;
         for (const f of F) f.st.flown = (f.st.flown || 0);
         if (n > 1) { const p = F[pilotI]; card(`SCENE ${def.no} · ${def.tag.toUpperCase()}`, def.name, `${p.seat.name} flies the pill`); } else card(`SCENE ${def.no}`, def.name, def.tag);
         F.forEach((f, k) => { f.mini.st.move = 'drive'; f.mini.root.visible = true; });
         S.crashes0 = F[pilotI] ? F[pilotI].st.crash : 0;
       } else {
-        pilotI = -1; pillLight.intensity = 0; spot.intensity = 0; sun.intensity = 1.5; lampL.intensity = 14; hemi.color.set(0xfff2e0); hemi.groundColor.set(0x4a3020); hemi.intensity = 0.9;
+        pilotI = -1; pillLight.intensity = 0; spot.intensity = 0; sun.intensity = 1.5; lampL.intensity = 14; hemi.color.set(0xfff2e0); hemi.groundColor.set(0x6a4a34); hemi.intensity = 1.25;
         scene.background.set(0x1a1410); scene.fog.color.set(0x1a1410); scene.fog.near = 20; scene.fog.far = 70;
         if (def.id === 'shrink') card(`SCENE ${def.no}`, def.name, def.tag);
       }
@@ -861,6 +863,7 @@ export default {
       if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
     }
 
+    const AXES = ['x', 'y', 'z'];
     function fxStep(dt) {
       // beams
       for (const b of beams) b.t -= dt; for (let i = beams.length - 1; i >= 0; i--) if (beams[i].t <= 0) beams.splice(i, 1);
@@ -874,7 +877,7 @@ export default {
       // scorch marks
       burnM.count = 0; if (S && S.fly) for (const b of burns) burnM.setMatrixAt(burnM.count++, M4.compose(b.p, Q.setFromUnitVectors(Z, b.n), S3.setScalar(b.s))); burnM.instanceMatrix.needsUpdate = true;
       // little things floating in the fluid, around the camera
-      floatM.visible = !!(S && S.fly); if (floatM.visible) { const cpos = camera.position; let i = 0; for (const p of floaters) { p.p.x += Math.sin(T * 0.7 + p.ph) * dt * 0.2; p.p.y += Math.cos(T * 0.5 + p.ph) * dt * 0.2 + (S.id === 'stomach' ? dt * 0.4 : 0); for (const ax of ['x', 'y', 'z']) { const half = ax === 'z' ? 15 : ax === 'y' ? 6 : 8, rel = p.p[ax] - cpos[ax]; if (rel > half) p.p[ax] -= half * 2; else if (rel < -half) p.p[ax] += half * 2; } floatM.setMatrixAt(i++, M4.compose(p.p, Q.identity(), S3.setScalar(floatSize * p.s))); } floatM.count = i; floatM.instanceMatrix.needsUpdate = true; }
+      floatM.visible = !!(S && S.fly); if (floatM.visible) { const cpos = camera.position; let i = 0; for (const p of floaters) { p.p.x += Math.sin(T * 0.7 + p.ph) * dt * 0.2; p.p.y += Math.cos(T * 0.5 + p.ph) * dt * 0.2 + (S.id === 'stomach' ? dt * 0.4 : 0); for (const ax of AXES) { const half = ax === 'z' ? 15 : ax === 'y' ? 6 : 8, rel = p.p[ax] - cpos[ax]; if (rel > half) p.p[ax] -= half * 2; else if (rel < -half) p.p[ax] += half * 2; } floatM.setMatrixAt(i++, M4.compose(p.p, Q.identity(), S3.setScalar(floatSize * p.s))); } floatM.count = i; floatM.instanceMatrix.needsUpdate = true; }
     }
 
     function hudStep(dt) {

@@ -571,7 +571,7 @@ body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 .hud-robot .ticker.on { opacity: 1; transform: translateX(-50%) scale(1) rotate(-2deg); }
 .hud-robot .crew { position: absolute; left: 8vw; right: 8vw; bottom: 1.2vh; display: flex; }
 .hud-robot .slot { flex: 1; position: relative; top: 0; text-align: center; font: 800 clamp(12px,1.04vw,16px)/1.15 var(--font); letter-spacing: .08em; color: #dfe5ec; text-shadow: 2px 2px 0 #000; }
-.hud-robot .slot b { display: block; color: #ffc93c; } .hud-robot .slot span { display: inline-block; color: #12171f; background: var(--mine); border: 2px solid #12171f; border-radius: 7px; padding: .1em .45em; margin-top: .2em; text-shadow: none; }
+.hud-robot .slot b { display: table; margin: 0 auto; color: #ffc93c; background: #12171fe0; border-radius: 6px; padding: .16em .5em; } .hud-robot .slot span { display: inline-block; color: #12171f; background: var(--mine); border: 2px solid #12171f; border-radius: 7px; padding: .1em .45em; margin-top: .2em; text-shadow: none; }
 .hud-robot .slot .lamp { display: none; }
 .hud-robot .slot.on b { color: #fff; text-shadow: 0 0 10px #ff4a3d, 0 0 4px #ff4a3d, 2px 2px 0 #000; } .hud-robot .slot.on span { transform: scale(1.15); }
 .hud-robot .card { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%) scale(.7); opacity: 0; transition: opacity .2s, transform .2s; background: #12171f; border: 5px solid #ffc93c; border-radius: 22px; padding: 2.6vh 3vw; text-align: center; max-width: 58vw; box-shadow: 10px 10px 0 #05080699; }
