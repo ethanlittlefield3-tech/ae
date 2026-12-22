@@ -1393,8 +1393,8 @@ body:has(.hud-buzzkill) #ae-kb { top: auto; bottom: 1vh; right: 1vw; left: auto;
 .hud-heist .vd .tb { font:800 clamp(11px,1.1vw,18px)/1 Oxanium,sans-serif; letter-spacing:.15em; color:var(--hg); text-shadow:.15vw .15vw 0 #000; }
 .hud-heist .vd .pg { width:16vw; text-align:center; } .hud-heist .vd .pg i { font:800 clamp(12px,1.04vw,17px)/1 Oxanium; letter-spacing:.35em; color:var(--hi); font-style:normal; }
 .hud-heist .vd .pg b { display:block; margin-top:.4vh; height:1.6vh; background:var(--hm); border:.15vw solid var(--hi); transform-origin:left; transform:scaleX(0); }
-.hud-heist .gq { position:absolute; left:50%; top:30vh; transform:translateX(-50%) scale(0); font:800 clamp(40px,6vw,100px)/1 Oxanium; color:var(--hg); -webkit-text-stroke:.25vw #000; paint-order:stroke fill; transition:transform .15s; z-index:4; }
-.hud-heist .gq.on { transform:translateX(-50%) scale(1); animation: hs-lab .3s ease-out; }
+.hud-heist .gq { position:absolute; left:50%; top:30vh; transform:translate(-50%,-100%) scale(0); font:800 clamp(40px,6vw,100px)/1 Oxanium; color:var(--hg); -webkit-text-stroke:.25vw #000; paint-order:stroke fill; transition:transform .15s; z-index:4; }
+.hud-heist .gq.on { transform:translate(-50%,-100%) scale(1); animation: hs-lab .3s ease-out; }
 .hud-heist .fin { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; opacity:0; z-index:7; pointer-events:none; transition:opacity .5s; }
 .hud-heist .fin.on { opacity:1; }
 .hud-heist .np { width:min(60vw,110vh); padding:3vh 3vw; background:#efe9dc; color:#1b1712; box-shadow:1.4vw 1.4vw 0 #000c; transform:rotate(-2.4deg); animation: hs-spin .9s cubic-bezier(.2,1.2,.4,1) both; font-family:Georgia, 'Times New Roman', serif; }

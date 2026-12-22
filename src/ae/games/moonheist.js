@@ -672,7 +672,7 @@ export default {
         mood(0x0a1024, 0xffe2b0, 0x1a2a1a, 0.7); lightAt(0, 0, 0, 10, 0xffd9a0, 2.2, [1.5, 10, 3]); MOON.visible = true; MOON.position.set(-30, 46, -120); MOON.scale.setScalar(9); stars(true, 0.7);
         RK.root.position.set(PADXZ.x, 0.3, PADXZ.z);
         C.forEach((c, k) => { const a = PI / 2 + (k + 0.5) / n * PI * 2; c.x = Math.cos(a) * 2.7; c.z = Math.sin(a) * 2.0 + 0.2; c.face = Math.atan2(-c.x, -c.z); hold(c, false); c.called = false; c.pick = -1; c.k.opts = namesFor(rnd); });
-        S.callT = test ? 0.45 : 2.3; S.ph = 'roles'; S.pt = 0; S.k = 0; S.order = []; S.len = 999;
+        S.callT = test ? 0.45 : Math.min(2.3, 12 / n); S.ph = 'roles'; S.pt = 0; S.k = 0; S.order = []; S.len = 999;
         aim(V(0, 6.6, 8.6), V(0, 0.8, 0), 2); CAM.wfov = 44;
         say('THE PLAN', 'Okay. Everybody shut up. We are robbing the moon.', 2.6);
       },
@@ -701,7 +701,8 @@ export default {
             big('NAME THE CREW', 'pick on your phone', 1.6, 'gold');
           }
         } else if (S.ph === 'name') {
-          if ((S.order.length >= n && S.pt > 1.2) || S.pt > (test ? 4 : 14)) {
+          if (S.order.length > n / 2) S.half ??= S.pt; // most have picked: the rest have four seconds more
+          if ((C.every(c => c.pick >= 0 || (!c.seat.bot && !c.seat.on)) && S.pt > 1.2) || S.pt > (test ? 4 : Math.min(12, (S.half ?? 12) + 4))) {
             const q = topPick(S.order.map(c => c.pick)); crewName = NAMES[q >= 0 ? q : (rnd() * NAMES.length) | 0];
             S.ph = 'reveal'; S.pt = 0; xtra(''); big(crewName, 'TONIGHT WE ROB THE MOON', 3, 'gold'); snd('mh-win', 'ding', 0.5); padAll(); say('THE PLAN', 'Helmets on. Everybody find a lawn chair.', 2.4);
             aim(V(PADXZ.x - 6, 5, PADXZ.z + 16), V(PADXZ.x * 0.5, 4, PADXZ.z * 0.5), 1.2);

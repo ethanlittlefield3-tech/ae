@@ -385,10 +385,30 @@ export default {
       for (let x = -7; x < 7; x += 2.8) s.add(box(2.8, 0.06, 0.06), 0x8a1a2a, [x + 1.4, 0.85, -0.4]);
       s.add(box(2.4, 0.5, 0.7), WD, [-6, 0.25, 4.6]).add(cyl(0.35, 0.3, 0.7, 12), 0x7a5a3a, [10.5, 0.35, 5.5]).add(ball(0.8, 12, 8), 0x2f7a3a, [10.5, 1.3, 5.5]);
       s.add(box(0.3, 6, 15), 0xcfc6b2, [-12, 3, 0]).add(box(0.3, 6, 15), 0xcfc6b2, [12, 3, 0]).add(box(0.12, 2.6, 2.2), 0x5a6068, [11.82, 1.3, 1.4]).add(box(0.12, 2.6, 2.2), 0x8a6a4a, [-11.82, 1.3, 1.4]);
+      // the red runner to the staff door, brass at its edges; a green dado, plants, a writing desk, two chandeliers
+      const LF = 0x2f7a3a, GN = 0x2f5a4c;
+      s.add(box(22.6, 0.03, 2.5), 0x9a2230, [0.4, 0.015, 1.5]); for (const z of [0.36, 2.64]) s.add(box(22.6, 0.034, 0.12), BR, [0.4, 0.017, z]);
+      for (const x of [-11.8, 11.8]) s.add(box(0.12, 1.1, 5.8), GN, [x, 0.55, -4.2]).add(box(0.12, 1.1, 4.4), GN, [x, 0.55, 4.9]).add(box(0.16, 0.1, 5.8), BR, [x, 1.14, -4.2]).add(box(0.16, 0.1, 4.4), BR, [x, 1.14, 4.9]);
+      for (const [x, z] of [[-10.7, -1.6], [10.7, -1.6], [-2.9, -3.0], [6.4, -3.0]]) { s.add(cyl(0.36, 0.26, 0.62, 10), 0xb5623a, [x, 0.31, z]); for (let i = 0; i < 6; i++) s.add(ball(0.3, 7, 5), i % 2 ? LF : 0x3f9a4a, [x + Math.cos(i * 1.05) * 0.32, 1.05 + (i % 3) * 0.22, z + Math.sin(i * 1.05) * 0.32], [0, 0, 0], [0.8, 1.5, 0.8]); }
+      for (const x of [-9, -4.5, 4.5, 9]) s.add(box(1.15, 0.24, 1.15), BR, [x, 5.7, -2.6]).add(cyl(0.53, 0.53, 0.12, 16), BR, [x, 0.42, -2.6]);
+      for (const x of [-4.6, 5.2]) { s.add(cyl(0.03, 0.03, 1.5, 6), BR, [x, 5.3, -1.4]).add(cyl(0.85, 0.7, 0.1, 14), BR, [x, 4.55, -1.4]); for (let i = 0; i < 8; i++) s.add(ball(0.13, 7, 5), 0xfff3c0, [x + Math.cos(i * PI / 4) * 0.8, 4.72, -1.4 + Math.sin(i * PI / 4) * 0.8]); }
       g.add(s.mesh(SKIN, true));
       g.add(sign(1.6, 0.5, 256, 80, (x, w, h) => { x.fillStyle = '#d8282e'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '900 40px Oxanium, sans-serif'; x.textAlign = 'center'; x.fillText('STAFF ONLY', w / 2, 56); }, [11.75, 2.9, 1.4], [0, -PI / 2, 0]));
-      lobbyBack = new THREE.Group(); { const b = shapes(); b.add(box(24, 6, 0.3), 0xcfc6b2, [0, 3, -7.2]).add(box(24, 0.3, 0.4), BR, [0, 5.9, -7]); lobbyBack.add(b.mesh(SKIN, false)); }
-      lobbyBack.add(sign(12, 1.1, 1024, 96, (x, w, h) => { x.fillStyle = '#c9a64a'; x.font = '900 72px Georgia, serif'; x.textAlign = 'center'; x.fillText('FIRST BANK OF BAD DECISIONS', w / 2, 76, w - 20); }, [0, 4.6, -7.0])); g.add(lobbyBack);
+      lobbyBack = new THREE.Group(); { const b = shapes(); b.add(box(24, 6, 0.3), 0xcfc6b2, [0, 3, -7.2]).add(box(24, 0.3, 0.4), BR, [0, 5.9, -7]); 
+        b.add(box(24, 1.5, 0.1), GN, [0, 0.75, -7.02]).add(box(24, 0.1, 0.14), BR, [0, 1.52, -7.0]);
+        for (const x of [-10.4, -7.2, 7.2, 10.4]) { b.add(box(1.7, 2.5, 0.08), BR, [x, 3.1, -7.02]).add(box(1.46, 2.26, 0.08), 0x24406a, [x, 3.1, -6.99]).add(box(0.06, 2.26, 0.1), BR, [x, 3.1, -6.97]).add(box(1.46, 0.06, 0.1), BR, [x, 3.3, -6.97]).add(ball(0.12, 8, 6), 0xfff0b0, [x + 0.4, 3.75, -6.96], [0, 0, 0], [1, 1, 0.2]); }
+        b.add(cyl(0.5, 0.5, 0.1, 20), BR, [0, 2.55, -7.0], [PI / 2, 0, 0]).add(cyl(0.42, 0.42, 0.12, 20), 0xfffbe8, [0, 2.55, -6.98], [PI / 2, 0, 0]).add(box(0.05, 0.34, 0.05), 0x1a1a1a, [0, 2.68, -6.9]).add(box(0.05, 0.24, 0.05), 0x1a1a1a, [0.07, 2.62, -6.9], [0, 0, -0.6]);
+        // the very normal customers of ten to midnight, and three tellers who want to go home
+        const body = (x, z, ry, coat, skin, hair, o = {}) => {
+          const c = Math.cos(ry), q = Math.sin(ry), at = (a, y, d) => [x + a * c + d * q, y, z - a * q + d * c], y0 = o.y || 0;
+          b.add(cyl(0.24, 0.36, 1.0, 10), coat, at(0, y0 + 0.75, 0)).add(cyl(0.2, 0.2, 0.3, 8), o.legs || 0x2a2c38, at(0, y0 + 0.14, 0)).add(ball(0.27, 12, 9), skin, at(0, y0 + 1.5, 0)).add(ball(0.285, 12, 6), hair, at(0, y0 + 1.58, -0.05), [0, ry, 0], [1, 0.86, 1]);
+          for (const k of [-1, 1]) b.add(ball(0.045, 6, 5), 0x111111, at(k * 0.1, y0 + 1.5, 0.25)).add(cyl(0.075, 0.075, 0.62, 7), coat, at(k * 0.36, y0 + 0.85, 0.05), [0, 0, k * 0.22]);
+          if (o.bag) b.add(box(0.5, 0.34, 0.14), o.bag, at(0.44, y0 + 0.38, 0.08), [0, ry, 0]); if (o.hat) b.add(cyl(0.42, 0.42, 0.05, 14), o.hat, at(0, y0 + 1.68, 0)).add(cyl(0.24, 0.27, 0.24, 12), o.hat, at(0, y0 + 1.8, 0));
+        };
+        for (const [x, coat, skin, hair] of [[-5, 0x3f7fbf, 0xe8b48c, 0x5a2f1a], [-1, 0xb8486a, 0x9a6242, 0x1c1614], [3.6, 0x5a9a6a, 0xf0c8a4, 0xd8a03a]]) body(x, -5.25, 0.1, coat, skin, hair, { y: 0.2 });
+        body(-5.1, -2.2, PI, 0xd98a2b, 0xe8b48c, 0xdddddd, { hat: 0x7a3fa0, bag: 0x7a3fa0 }); body(-6.6, -1.6, PI - 0.5, 0x7fc4d8, 0xc98a62, 0x3a2418); body(-7.9, -1.7, PI / 2, 0x6a7078, 0xf0c8a4, 0x2a2420, { bag: 0x5a3a22, hat: 0x3a3d44 }); body(3.0, -2.3, PI + 0.3, 0xe05a4a, 0x8a5a3a, 0x14100e, { bag: 0xe8d9a0 });
+        lobbyBack.add(b.mesh(SKIN, true)); }
+      lobbyBack.add(sign(9, 0.84, 1024, 96, (x, w, h) => { x.fillStyle = '#c9a64a'; x.font = '900 72px Georgia, serif'; x.textAlign = 'center'; x.fillText('FIRST BANK OF BAD DECISIONS', w / 2, 76, w - 20); }, [0, 3.75, -6.95])); g.add(lobbyBack);
       lobbyFront = new THREE.Group(); { const f = shapes(); f.add(box(24, 1.1, 0.3), 0xcfc6b2, [0, 0.55, 7.2]).add(box(24, 1.6, 0.3), 0xcfc6b2, [0, 5.2, 7.2]); for (let x = -12; x <= 12; x += 3) f.add(box(0.3, 3.4, 0.34), 0x3a3d44, [x, 2.8, 7.2]); f.add(box(2.6, 0.2, 0.4), 0x3a3d44, [0, 1.1, 7.2]);
         f.add(box(40, 0.1, 14), 0x2a2c30, [0, -0.04, 15]); lobbyFront.add(f.mesh(SKIN, false));
         const gl = new THREE.Mesh(keep(new THREE.PlaneGeometry(24, 3.3)), keep(new THREE.MeshBasicMaterial({ color: 0x7fb0d8, transparent: true, opacity: 0.16, depthWrite: false }))); gl.position.set(0, 2.75, 7.12); gl.rotation.y = PI; lobbyFront.add(gl);
@@ -435,7 +455,7 @@ export default {
     let beamM = null, glowM = null;
     BUILD.lasers = () => {
       const g = new THREE.Group();
-      g.add(plane(28, 12, keep(new THREE.MeshStandardMaterial({ map: checker('#3a3f4a', '#2a2e38', [14, 6]), roughness: 0.25, metalness: 0.2 })), [0, 0, 0]));
+      g.add(plane(28, 12, keep(new THREE.MeshStandardMaterial({ map: checker('#5d6f8e', '#46546e', [14, 6]), roughness: 0.25, metalness: 0.2 })), [0, 0, 0]));
       const s = shapes(), W = 0x4a5060;
       s.add(box(28.4, 1.0, 0.3), W, [0, 0.5, -5.9]).add(box(28.4, 1.0, 0.3), W, [0, 0.5, 5.9]).add(box(0.3, 1.0, 12), W, [-14.1, 0.5, 0]).add(box(0.3, 1.0, 12), W, [14.1, 0.5, 0]);
       for (let x = -12; x <= 12; x += 1.5) for (const z of [-5.7, 5.7]) s.add(box(0.2, 0.2, 0.2), 0x22252a, [x, 0.9, z]);
@@ -483,7 +503,7 @@ export default {
         mood(0x0b0d10, 0xffe2b0, 0x302820, 0.75); lightAt(0, 0, 0, 9, 0xffd9a0, 2.4, [0.6, 10, 0.8]);
         VAN.root.position.set(-6.2, 0, -2.6); VAN.root.rotation.set(0, 0.35, 0);
         C.forEach((c, k) => { const a = PI / 2 + (k + 0.5) / n * PI * 2; c.x = Math.cos(a) * 2.7; c.z = Math.sin(a) * 2.0 + 0.2; c.face = Math.atan2(-c.x, -c.z); hold(c, false); c.called = false; c.pick = -1; c.k.opts = namesFor(rnd); });
-        S.callT = test ? 0.45 : 2.3; S.ph = 'roles'; S.pt = 0; S.k = 0; S.order = []; S.len = 999;
+        S.callT = test ? 0.45 : Math.min(2.3, 12 / n); S.ph = 'roles'; S.pt = 0; S.k = 0; S.order = []; S.len = 999;
         aim(V(0, 6.6, 8.6), V(0, 0.8, 0), 2); CAM.wfov = 44;
         say('THE PLAN', 'Okay. Everybody shut up. Here is the plan.', 2.6);
       },
@@ -512,7 +532,8 @@ export default {
             big('NAME THE CREW', 'pick on your phone', 1.6, 'gold');
           }
         } else if (S.ph === 'name') {
-          if ((S.order.length >= n && S.pt > 1.2) || S.pt > (test ? 4 : 14)) {
+          if (S.order.length > n / 2) S.half ??= S.pt; // most have picked: the rest have four seconds more
+          if ((C.every(c => c.pick >= 0 || (!c.seat.bot && !c.seat.on)) && S.pt > 1.2) || S.pt > (test ? 4 : Math.min(12, (S.half ?? 12) + 4))) {
             const q = topPick(S.order.map(c => c.pick)); crewName = NAMES[q >= 0 ? q : (rnd() * NAMES.length) | 0];
             S.ph = 'reveal'; S.pt = 0; xtra(''); big(crewName, 'TONIGHT WE ROB A BANK', 3, 'gold'); snd('hs-win', 'ding', 0.5); padAll(); say('THE PLAN', 'Masks on. Let\'s go.', 2.4);
           }
@@ -528,7 +549,7 @@ export default {
     sc.ride = {
       sets: ['road', 'van'],
       enter() {
-        mood(0x0a0d18, 0x8aa0d8, 0x101018, 0.75, [40, 190]); lightAt(0, 0, -4, 14, 0xc8d4ff, 1.2, [-6, 14, 6]);
+        mood(0x161d3a, 0x9ab0e8, 0x20222c, 1.15, [40, 190]); lightAt(0, 0, -4, 14, 0xc8d4ff, 1.2, [-6, 14, 6]);
         VAN.roof.visible = false; S.vx = 0; S.sp = 16; S.cars = []; S.cops = []; S.carT = 1; S.copAt = [0.22, 0.5, 0.78].map(f => f * S.len); S.copK = 0; S.warn = 0; S.ev = null;
         const drv = who('wheel'); S.seat = new Map(); let k = 1; for (const c of C) S.seat.set(c, c === drv ? 0 : k++);
         for (const c of C) hold(c, false);
@@ -580,9 +601,10 @@ export default {
         mood(0x161410, 0xfff2d8, 0x5a5040, 1.15); lightAt(0, 0, 0, 13, 0xfff4e0, 1.8, [-4, 14, 8]); lobbyFront.visible = false; lobbyBack.visible = true;
         S.g = { st: 'read', t: 3.2, face: 0, sweep: 0, at: null }; S.cd = { faint: 0, coffee: 0 };
         C.forEach((c, k) => { c.x = -10.6 + (k % 3) * 0.7; c.z = 0.6 + (k % 4) * 0.9; c.face = PI / 2; c.st = 'out'; c.k.cool = 0; c.k.back = 0; c.k.clean = true; });
-        aim(V(0, 6.8, 13.5), V(0, 1.1, -0.5), 3); CAM.wfov = 46; cone1.visible = false;
+        this.cam(9); CAM.wfov = 46; cone1.visible = false;
         say('THE GUARD', '...', 1.4);
       },
+      cam(k) { const o = C.filter(c => c.st !== 'in'), x = o.length ? clamp(o.reduce((a, c) => a + c.x, 0) / o.length * 0.62 + 0.6, -4.2, 4.6) : 4.6; aim(V(x, 5.7, 12), V(x, 1.35, -0.6), k); }, // with the crew, and never past a wall
       pad(c) {
         if (c.st === 'in') return waitPad('YOU\'RE IN', 'Behind the STAFF ONLY door. Nice.');
         const b2 = does(c, 'decoy') ? { label: 'FAKE FAINT', sub: S.cd.faint > st ? 'catching your breath…' : 'he comes running' } : does(c, 'inside') ? { label: 'COFFEE?', sub: S.cd.coffee > st ? 'still brewing…' : 'hand him a cup' } : null;
@@ -597,7 +619,7 @@ export default {
         return wait ? { x: m.x * 0.25, y: m.y * 0.25, d0: true } : { ...m };
       },
       step(dt) {
-        const g = S.g; g.t -= dt;
+        const g = S.g; g.t -= dt; this.cam(2.2); if (gTag) { const p = toScreen(g.x ?? GUARD.x, 2.5, g.z ?? GUARD.z); gTag.style.left = p.x + 'px'; gTag.style.top = p.y + 'px'; }
         // the guard: reads, looks up (a tell), looks around, back to reading. Or runs to a fainting customer, or drinks his coffee
         if (g.t <= 0) {
           if (g.st === 'read') { g.st = 'tell'; g.t = test ? 0.5 : 0.85; tag0('?'); }
@@ -765,7 +787,7 @@ export default {
     sc.lasers = {
       sets: ['lasers'],
       enter() {
-        mood(0x07080c, 0x9aa8c8, 0x101014, 0.75); lightAt(0, 0, 0, 16, 0xd8e0ff, 1.3, [-5, 18, 6]);
+        mood(0x0c1222, 0xb4c4ec, 0x20222c, 1.35); lightAt(0, 0, 0, 16, 0xd8e0ff, 1.3, [-5, 18, 6]);
         S.off = 0; S.cd = 0; S.beams = [];
         C.forEach((c, k) => { c.x = -12.6 + (k % 2) * 0.7; c.z = -3 + k * (6 / Math.max(1, n - 1)); c.st = 'go'; c.k.clean = true; c.k.dash = 0; c.k.dashT = 0; c.k.inv = 0; c.face = PI / 2; });
         aim(V(-6, 15, 9.5), V(-6, 0, 0.3), 3); CAM.wfov = 48;
@@ -804,7 +826,7 @@ export default {
           if (c.x > 12.6) { c.st = 'in'; earn(c.k.clean ? 10000 : 6000, c.k.clean ? 'NOT A SCRATCH' : 'ACROSS', c); pad(c); snd('hs-beep', 'click', 0.4); }
           place(c);
         }
-        { const go = C.filter(c => c.st === 'go'), mx = go.length ? go.reduce((a, c) => a + c.x, 0) / go.length : 10, cx = clamp(mx + 3, -6, 6); aim(V(cx, 15, 9.5), V(cx, 0, 0.3), 2); }
+        { const go = C.filter(c => c.st === 'go'), mx = go.length ? go.reduce((a, c) => a + c.x, 0) / go.length : 10, cx = clamp(mx + 3, -6, 6); aim(V(cx, 12.6, 8.6), V(cx, 0, 0.1), 2); }
         if (C.every(c => c.st === 'in')) wrap(0.8);
       },
       timeUp() { const left = C.filter(c => c.st !== 'in'); if (left.length) { addHeat(3 * left.length); say(who('hacker').seat.name, 'I pulled the whole breaker. Go go go.', 2); } wrap(1.4); },
@@ -815,11 +837,11 @@ export default {
     let doorPiv = null, drillRig = null, lootM = null, goldM = null, boxM = null, cartBags = null;
     const CART = { x: 3.8, z: 3.2 };
     BUILD.vault = () => {
-      const g = new THREE.Group(), s = shapes(), STL = 0x8a9098, DK = 0x4a5058, FL = 0x5a5e66;
+      const g = new THREE.Group(), s = shapes(), STL = 0x8a9098, DK = 0x4a5058, FL = 0x7a828e;
       s.add(box(10.4, 6, 0.6), STL, [-6.8, 3, 0]).add(box(10.4, 6, 0.6), STL, [6.8, 3, 0]).add(box(3.2, 1.8, 0.6), STL, [0, 5.1, 0]).add(box(3.2, 0.6, 0.6), STL, [0, 0.3, 0]);
       s.add(torus(2.5, 0.22, 32), DK, [0, 2.4, 0.32]); for (let k = 0; k < 12; k++) { const a = k / 12 * PI * 2; s.add(cyl(0.12, 0.12, 0.2, 8), 0xc9a64a, [Math.cos(a) * 2.5, 2.4 + Math.sin(a) * 2.5, 0.5], [PI / 2, 0, 0]); }
       s.add(box(0.9, 1.2, 0.2), 0x2a2d33, [-3.6, 1.6, 0.4]).add(box(0.6, 0.3, 0.05), 0x3dff8a, [-3.6, 1.85, 0.52]);
-      s.add(box(24, 0.1, 12), FL, [0, -0.05, 6]).add(box(12.6, 0.1, 12.4), 0x3a3d44, [0, -0.05, -6.2]);
+      s.add(box(24, 0.1, 12), FL, [0, -0.05, 6]).add(box(12.6, 0.1, 12.4), 0x6e5a4a, [0, -0.05, -6.2]);
       s.add(box(0.3, 3.2, 12.2), DK, [-6.3, 1.6, -6.1]).add(box(0.3, 3.2, 12.2), DK, [6.3, 1.6, -6.1]).add(box(12.6, 3.2, 0.3), DK, [0, 1.6, -12.3]);
       for (const x of [-5.6, 5.6]) for (const y of [0.5, 1.2]) s.add(box(0.9, 0.06, 10), 0x6a5a3a, [x, y, -6.2]);
       s.add(box(3, 0.3, 1.6), 0x6a5a3a, [0, 0.15, -5.8]);
@@ -905,7 +927,7 @@ export default {
     sc.vault = {
       sets: ['vault'],
       enter() {
-        mood(0x0a0c10, 0xfff0c8, 0x24262c, 1.0); lightAt(0, 0, -4, 11, 0xfff4e0, 1.9, [-3, 16, 5]);
+        mood(0x10141c, 0xfff0c8, 0x3a3630, 1.4); lightAt(0, 0, -4, 11, 0xfff4e0, 1.9, [-3, 16, 5]);
         doorPiv.rotation.y = -1.9; drillRig.visible = false; inCart = 0; drawCart(0);
         const L = S.loot = []; for (const x of [-5.3, 5.3]) for (let k = 0; k < 12; k++) L.push({ k: 'cash', x, z: -10.9 + k * 0.85, y: k % 2 ? 1.33 : 0.63, v: 8000 });
         for (let k = 0; k < 8; k++) L.push({ k: 'gold', x: -1.05 + (k % 4) * 0.7, z: -6.2 + (k >> 2) * 0.7, y: 0.4, v: 22000 });
@@ -1069,14 +1091,14 @@ export default {
     const ZIP = { x0: 4.8, y0: 2.5, x1: 27.4, y1: -3.4 }, ZL = Math.hypot(ZIP.x1 - ZIP.x0, ZIP.y1 - ZIP.y0), PLAT = [21.4, 26.6], LOWY = -5.6, ACS = [-11, -6.5, -2];
     let heli = null, spotM = null, beamC = null;
     BUILD.roof = () => {
-      const g = new THREE.Group(), s = shapes(), RF = 0x4a4d54, WL = 0x6a5e52;
+      const g = new THREE.Group(), s = shapes(), RF = 0x6a7080, WL = 0x94765c;
       s.add(box(22, 12, 6), WL, [-5.5, -6, 0]).add(box(22.2, 0.3, 6.2), RF, [-5.5, 0.05, 0]).add(box(22.2, 0.6, 0.2), RF, [-5.5, 0.3, 3.0]);
       for (const x of ACS) s.add(box(1.7, 1.2, 1.5), 0x9aa0a8, [x, 0.6, 0]).add(cyl(0.45, 0.45, 0.1, 14), 0x3a3d44, [x, 1.22, 0]);
       s.add(box(2, 2.4, 2), 0x5a5048, [-15, 1.2, -1]).add(cyl(0.06, 0.06, 3, 6), 0x2a2d33, [ZIP.x0, 1.4, 0]).add(cyl(0.06, 0.06, 6, 6), 0x2a2d33, [-9, 3, -2]);
       s.add(box(13, 14, 6), 0x4a4250, [25, LOWY - 7, 0]).add(box(13.2, 0.3, 6.2), RF, [25, LOWY + 0.05, 0]).add(box(PLAT[1] - PLAT[0], 0.08, 2), 0xffd23a, [(PLAT[0] + PLAT[1]) / 2, LOWY + 0.25, 0]);
       for (const x of [27.6, 30.4]) s.add(box(0.2, 5.6, 0.2), 0x2a2d33, [x, LOWY + 2.8, -0.6]);
       s.add(box(60, 0.2, 20), 0x2a2c30, [10, -18, 0]);
-      for (let k = 0; k < 14; k++) { const h = 10 + (k * 37 % 17); s.add(box(5, h, 4), [0x2a2d40, 0x30344a, 0x262a3a][k % 3], [-30 + k * 6.5, -18 + h / 2, -14 - (k % 3) * 3]); }
+      for (let k = 0; k < 14; k++) { const h = 10 + (k * 37 % 17); s.add(box(5, h, 4), [0x3a4270, 0x4a4a80, 0x343c62][k % 3], [-30 + k * 6.5, -18 + h / 2, -14 - (k % 3) * 3]); }
       g.add(s.mesh(SKIN, false));
       const cab = new THREE.Mesh(keep(cyl(0.035, 0.035, ZL, 6)), keep(new THREE.MeshBasicMaterial({ color: 0x111111 }))); cab.position.set((ZIP.x0 + ZIP.x1) / 2, (ZIP.y0 + ZIP.y1) / 2, 0); cab.rotation.z = Math.atan2(ZIP.y1 - ZIP.y0, ZIP.x1 - ZIP.x0) + PI / 2; g.add(cab);
       g.add(sign(4, 2.6, 400, 260, (x, w, h) => { x.fillStyle = '#ffd23a'; x.fillRect(0, 0, w, h); x.fillStyle = '#1a1a1a'; x.font = '900 52px Oxanium, Impact'; x.textAlign = 'center'; x.fillText('HURT?', w / 2, 70); x.font = '900 40px Oxanium'; x.fillText('CALL BIG DAVE', w / 2, 140); x.font = '700 30px Oxanium'; x.fillText('ATTORNEY AT LAW', w / 2, 190); x.fillText('555-SUE-DAVE', w / 2, 236); }, [29, LOWY + 4, -0.5], [0, 0, 0], false));
@@ -1098,7 +1120,7 @@ export default {
     sc.roof = {
       sets: ['roof'],
       enter() {
-        mood(0x070a16, 0xa8b8f0, 0x303048, 1.35); lightAt(4, -2, 0, 22, 0xc8d4ff, 1.8, [-6, 18, 12]);
+        mood(0x1c2656, 0xb4c2f4, 0x3a3a58, 1.6); lightAt(4, -2, 0, 22, 0xc8d4ff, 1.8, [-6, 18, 12]);
         S.sx = -14; S.heliX = -14;
         C.forEach((c, k) => { c.x = -14.2 + (k % 3) * 0.6; c.z = -1.2 + (k % 4) * 0.8; c.st = 'run'; c.d = 0; c.v = 0; c.k.seen = 0; c.face = PI / 2; hold(c, false); });
         aim(V(-8, 3.5, 17), V(-8, 0.5, 0), 3); CAM.wfov = 50;
@@ -1163,7 +1185,7 @@ export default {
     sc.chase = {
       sets: ['road', 'van'],
       enter() {
-        mood(0x06070e, 0x9ab0e8, 0x181824, 1.05, [40, 170]); lightAt(0, 0, 0, 16, 0xd0dcff, 1.6, [-6, 14, 6]);
+        mood(0x161d3a, 0xa6baf0, 0x242838, 1.3, [40, 170]); lightAt(0, 0, 0, 16, 0xd0dcff, 1.6, [-6, 14, 6]);
         VAN.roof.visible = false; S.vx = 0; S.sp = 24; S.cars = []; S.carT = 1.5; S.cops = []; S.copT = 0.5; S.block = null; S.blockAt = S.len - (test ? 3 : 7.5);
         const drv = who('wheel'); S.seat = new Map(); let k = 1; for (const c of C) S.seat.set(c, c === drv ? 0 : k++); for (const c of C) hold(c, false);
         scrollRoad(0); xhairs(true); if (drv.xh) drv.xh.style.display = 'none';
