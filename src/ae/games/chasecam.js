@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake, SKIN } from '../chars.js';
 import { rng } from '../rng.js';
+import { skyDome, starField } from '../dress.js';
 
 const SEG = 0.5, HW = 4, R = 0.32, PI = Math.PI;
 const RUN = 7, SPRINT = 9.2, SLOW = 4.6, BOOST = 9.8, LATV = 4.8, JUMPV = 6.2, GRAV = 18, DRAFT = 0.75;
@@ -17,7 +18,7 @@ const BACK = 5.4, OFF = 2, DOWN = 0.6, SLIDE_T = 0.7, LOG = [];
 const SETS = [
   { id: 'roofs', name: 'THE ROOFTOPS', tip: 'jump the gaps between buildings', bg: 0x3b2c4c, fog: [26, 74], hemi: [0xffd8c8, 0x2a2440, 1.35], sun: [0xffa070, 2.1], floor: 0x77737d, side: 0x55515b },
   { id: 'market', name: 'THE MARKET', tip: 'carts cross the street. slide under the signs', bg: 0x9cc6e6, fog: [34, 86], hemi: [0xffffff, 0x6a5a40, 1.5], sun: [0xfff0d0, 2.3], floor: 0xb39a7a, side: 0x8a7a60 },
-  { id: 'tunnel', name: 'THE SUBWAY', tip: 'pillars split the platform. stay on the star\'s side', bg: 0x0c0e14, fog: [16, 52], hemi: [0xb0c4f0, 0x201810, 1.25], sun: [0xc8d8ff, 0.9], floor: 0x4a4a52, side: 0x2e5a6a, dark: true },
+  { id: 'tunnel', name: 'THE SUBWAY', tip: 'pillars split the platform. stay on the star\'s side', bg: 0x0c0e14, fog: [16, 52], hemi: [0xc4d4f4, 0x4a3c30, 2.1], sun: [0xc8d8ff, 0.9], floor: 0x4a4a52, side: 0x4a8ca0, dark: true },
 ];
 const YELL = {
   start: ['AND... ACTION!', 'ROLLING! GO GO GO!', 'THIS IS THE BIG ONE. ACTION!'],
@@ -53,8 +54,13 @@ export default {
     if (!ctx.test) for (const [nm, f] of [['cc-clap', 'kenney-impact/impactPlank_medium_002.ogg'], ['cc-thud', 'kenney-impact/impactSoft_heavy_001.ogg'], ['cc-bonk', 'kenney-impact/impactMetal_light_001.ogg'], ['cc-crate', 'kenney-impact/impactWood_heavy_001.ogg'], ['cc-win', 'kenney-jingles/jingles_SAX07.ogg']]) ctx.sound(nm, f);
     const snd = (nm, v, alt = 'thud') => ctx.sfx(ctx.hasSound(nm) ? nm : alt, v);
 
+    // ----- the sky: one for each place, all made at the start (the subway has none). The horizon is the fog's own colour, so the far end melts into it -----
+    const dome = (stops, glow) => { const d = skyDome(keep, stops, { r: 100, glow }); d.material.toneMapped = false; d.visible = false; scene.add(d); return d; };
+    const skies = { roofs: dome([[-1, 0x3b2c4c], [0.0, 0x3b2c4c], [0.05, 0x7a3f58], [0.14, 0xc8604a], [0.24, 0x8a4668], [0.42, 0x3a2c5c], [1, 0x14122c]], { dir: [1, 0.35], color: 0xff9a4a, spread: 5 }), market: dome([[-1, 0x9cc6e6], [0.02, 0x9cc6e6], [0.16, 0xcfe6f2], [0.5, 0x5fa6dc], [1, 0x2f78bc]]) };
+    const stars = starField(keep, 120, { r: 96, minY: 0.32 }); skies.roofs.add(stars);
+
     // ----- shapes, materials -----
-    const B1 = keep(new THREE.BoxGeometry(1, 1, 1)), C1 = keep(new THREE.CylinderGeometry(1, 1, 1, 10)), S1 = keep(new THREE.SphereGeometry(1, 8, 6));
+    const B1 = keep(new THREE.BoxGeometry(1, 1, 1)), C1 = keep(new THREE.CylinderGeometry(1, 1, 1, 10)), S1 = keep(new THREE.SphereGeometry(1, 8, 6)), F1 = keep(new THREE.SphereGeometry(1, 6, 4)); // F1: the fruit on the stalls, a thousand of them
     const floorM = keep(new THREE.MeshStandardMaterial({ color: 0x777777, roughness: 0.95 })), sideM = keep(new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.95 })), deepM = keep(new THREE.MeshStandardMaterial({ color: 0x1a1622, roughness: 1 }));
     const glowM = keep(new THREE.MeshBasicMaterial({ vertexColors: true }));
     const ringM = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
@@ -80,6 +86,7 @@ export default {
       track = new THREE.Group(); scene.add(track);
       scene.background.setHex(SET.bg); scene.fog.color.setHex(SET.bg); scene.fog.near = SET.fog[0]; scene.fog.far = SET.fog[1];
       hemi.color.setHex(SET.hemi[0]); hemi.groundColor.setHex(SET.hemi[1]); hemi.intensity = SET.hemi[2]; sun.color.setHex(SET.sun[0]); sun.intensity = SET.sun[1];
+      for (const k in skies) skies[k].visible = k === SET.id;
       floorM.color.setHex(SET.floor); sideM.color.setHex(SET.side);
       // a wandering line that always heads roughly +x, so it never crosses itself (gentler than a car race: it's on foot)
       const pts = [new THREE.Vector3(-10, 0, 0), new THREE.Vector3(0, 0, 0)]; let x = 0, z = 0, h = 0, dir = rnd() < 0.5 ? 1 : -1, len = 10;
@@ -167,7 +174,7 @@ export default {
           for (let d = -6; d < END + 40; d += 5 + rnd() * 4) {
             const off = HW + 7 + rnd() * 16, hgt = -6 + rnd() * 22, w = 4 + rnd() * 5, col = pick([0x4a4258, 0x5a4a5e, 0x3e3a50, 0x6a5a62]);
             bx(side, 4 + rnd() * 3, hgt + 24, w, col, ii(d), sd * off, (hgt - 24) / 2);
-            for (let y = hgt - 1; y > hgt - 9 && y > -20; y -= 1.6) if (rnd() < 0.5) bx(glow, 0.7, 0.8, 0.05, pick([0xffd27a, 0xffe9b0, 0xbfe0ff]), ii(d + (rnd() - 0.5) * 2), sd * (off - w / 2 - 0.03), y);
+            for (let y = hgt - 1; y > hgt - 14 && y > -4; y -= 1.5) for (const q of [-1.1, 0, 1.1]) if (rnd() < 0.42) bx(glow, 0.62, 0.8, 0.05, pick([0xffd27a, 0xffe9b0, 0xffb860, 0xbfe0ff]), ii(d + q), sd * (off - w / 2 - 0.03), y); if (hgt > 9) { bx(side, 0.12, 3, 0.12, 0x2a2434, ii(d), sd * off, hgt + 1.5); bx(glow, 0.3, 0.3, 0.3, 0xff3a3a, ii(d), sd * off, hgt + 3); }
           }
           for (let d = 10; d < END; d += 14 + rnd() * 10) if (!inGap(d)) { const r = rnd(); if (r < 0.4) { cy(side, 0.9, 1.6, 0x7a5a3a, ii(d), sd * (HW + 2), 1.6); cy(side, 0.1, 0.8, 0x3a3a3a, ii(d), sd * (HW + 2), 0.4); } else if (r < 0.7) bx(side, 1.2, 1.6, 1.2, 0x9aa0a6, ii(d), sd * (HW + 1.8), 0.8); }
         }
@@ -177,7 +184,7 @@ export default {
           for (let d = -4; d < END + 30; d += 4.2) {
             const awn = pick([0xff3d5a, 0x3aa8ff, 0x57d26b, 0xffd23a, 0xb07cff]);
             bx(side, 3.6, 0.9, 1.4, 0x8a6a4a, ii(d), sd * (HW + 1.6), 0.45);
-            for (let k = 0; k < 5; k++) sp(side, 0.2, pick([0xff5a3a, 0xffd23a, 0x7bd34a, 0xff9a2a, 0xb04ad0]), ii(d - 1.4 + k * 0.7), sd * (HW + 1.6 + (rnd() - 0.5) * 0.6), 1.05);
+            for (let k = 0; k < 5; k++) add(side, P(F1, pick([0xff5a3a, 0xffd23a, 0x7bd34a, 0xff9a2a, 0xb04ad0]), null, { s: [0.2, 0.2, 0.2] }), ii(d - 1.4 + k * 0.7), sd * (HW + 1.6 + (rnd() - 0.5) * 0.6), 1.05);
             for (let k = 0; k < 4; k++) bx(side, 0.9, 0.08, 2.2, k % 2 ? awn : 0xf4f4f4, ii(d - 1.35 + k * 0.9), sd * (HW + 1.5), 2.3, 0);
             for (const x of [-1.7, 1.7]) bx(side, 0.08, 2.3, 0.08, 0x4a3a2a, ii(d + x), sd * (HW + 0.5), 1.15);
             // houses behind the stalls
@@ -210,9 +217,9 @@ export default {
     const ringG = keep(new THREE.RingGeometry(0.42, 0.56, 24).rotateX(-PI / 2));
     const C = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(0.9);
-      const tag = ctx.nameTag(seat.name, ctx.color(seat)); tag.material.sizeAttenuation = false; tag.scale.set(0.2, 0.05, 1); tag.position.y = ch.height + 0.35; ch.root.add(tag); // the same size near the lens and far away
+      const tag = ctx.nameTag(seat.name, ctx.color(seat)); tag.position.y = ch.height + 0.35; ch.root.add(tag);
       const ring = new THREE.Mesh(ringG, ringM.clone()); own.push(ring.material); ring.material.color.set(ctx.color(seat)); ring.position.y = 0.04; ring.visible = false; scene.add(ring, ch.root);
-      return { seat, ch, ring, i, d: 0, lat: 0, v: 0, y: 0, vy: 0, down: 0, slide: 0, slideCD: 0, stam: 1, boost: 0, offT: 0, out: false, fall: false, hideT: 0, cuts: 0, falls: 0, pts: 0, stars: 0, crateT: 0, safeT: 0, trips: 0, crateHits: 0, botT: 0, botLat: 0, fumble: null, warned: 0 };
+      return { seat, ch, tag, ring, i, d: 0, lat: 0, v: 0, y: 0, vy: 0, down: 0, slide: 0, slideCD: 0, stam: 1, boost: 0, offT: 0, out: false, fall: false, hideT: 0, cuts: 0, falls: 0, pts: 0, stars: 0, crateT: 0, safeT: 0, trips: 0, crateHits: 0, botT: 0, botLat: 0, fumble: null, warned: 0 };
     });
 
     // ----- the HUD: letterbox, REC, the slate, the cast, out-of-frame warnings -----
@@ -361,6 +368,7 @@ export default {
       }
     }
 
+    const _tv = new THREE.Vector3(), _td = new THREE.Vector3();
     G.update = dt => {
       T += dt; pt -= dt;
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
@@ -393,7 +401,7 @@ export default {
       if (run) pace = Math.min(7.2, 5.5 + rt * 0.022);
       if (lead) { const want = lead.d - BACK; camD = run ? Math.max(camD + pace * dt, camD + (want - camD) * Math.min(1, dt * 3.2)) : camD + (want - camD) * Math.min(1, dt * 2); camD = Math.min(camD, END + 6); camLat += (lead.lat * 0.75 + 0.8 - camLat) * Math.min(1, dt * 2.6); }
       { const p = at(camD), wob = run ? Math.sin(T * 9.3) * 0.03 + Math.sin(T * 5.1) * 0.02 : 0; camP.set(p.x + p.nx * camLat, 2.5 + wob, p.z + p.nz * camLat); camera.position.copy(camP);
-        const ld = lead ? Math.max(camD + BACK, lead.d) + 6 : camD + 10, q = at(ld), ll = lead ? lead.lat * 0.5 : 0; look.set(q.x + q.nx * ll, 1.0, q.z + q.nz * ll); camera.lookAt(look); }
+        const ld = lead ? Math.max(camD + BACK, lead.d) + 6 : camD + 10, q = at(ld), ll = lead ? lead.lat * 0.5 : 0; look.set(q.x + q.nx * ll, 1.0, q.z + q.nz * ll); camera.lookAt(look); const sky = skies[SET.id]; if (sky) sky.position.copy(camP); }
       sun.position.set(camP.x - 8, 20, camP.z - 6); sun.target.position.set(camP.x + 6, 0, camP.z);
       if (run) frameCheck(dt);
       // scene over?
@@ -406,10 +414,13 @@ export default {
         else if (rt >= CAP) endScene(lead && !lead.out ? lead : null, 'clock');
       }
       // draw everyone where they are
+      camera.getWorldDirection(_td);
       for (const c of C) {
         if (!c.ch.root.visible) continue;
         const p = at(c.d); c.ch.root.position.set(p.x + p.nx * c.lat, c.y, p.z + p.nz * c.lat); c.ch.root.rotation.y = Math.atan2(p.tx, p.tz);
         c.ch.update(T, dt); if (c.slide > 0) c.ch.body.rotation.x -= 1.6;
+        // a name is the same size near the lens and far away (scaled by how far off it is, which the shell's smallest-tag rule can measure)
+        const far = Math.max(1, _tv.subVectors(c.ch.root.position, camP).dot(_td)); c.tag.scale.set(0.2 * far, 0.05 * far, 1);
         c.ring.position.set(c.ch.root.position.x, 0.04, c.ch.root.position.z); c.ring.scale.setScalar(c === lead ? 1.25 + Math.sin(T * 6) * 0.1 : 1);
       }
       // energy drinks spin

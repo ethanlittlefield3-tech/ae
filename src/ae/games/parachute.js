@@ -8,9 +8,10 @@
 import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
 import { rng } from '../rng.js';
+import { softPuffs } from '../puffs.js';
 import { TOP, PULL, altAt, feet, canSteal, jumpSips, tally } from './parachute-logic.js';
 
-const PI = Math.PI, RX = 14.5, RZ = 9, CS = 1.35, VMAX = 9, HEAVY = 0.86, ACC = 3.2, BODY = 0.8;
+const PI = Math.PI, RX = 14.5, RZ = 9, CS = 1.35, VMAX = 9, HEAVY = 0.86, ACC = 4.8, BODY = 0.8;
 const GRAB_V = 21, GRAB_T = 0.22, GRAB_CD = 1.0, REACH = 1.7, GRACE = 1.3, KICK_R = 3.0, KICK_V = 17, KICK_CD = 3.2, KICK_STUN = 0.7;
 const LOSE_STUN = 0.55, BIRD_R = 1.0, BIRD_V = 11, WARN = 1.6, PICK_R = 1.25, QUIET = 1.5, CLOUD_Y = 2.4, MAXB = 8, NSTREAK = 70, NDECK = 36;
 const SAY = {
@@ -80,7 +81,7 @@ export default {
     // ----- the ground: farmland, and the landing field in the middle of it -----
     const ground = new THREE.Group();
     {
-      const far = farmland(rnd), field = landingField(rnd); keep(far); keep(field); far.repeat.set(36, 36);
+      const far = farmland(rnd), field = landingField(rnd); keep(far); keep(field); far.repeat.set(22, 22);
       const g1 = new THREE.Mesh(keep(new THREE.PlaneGeometry(24000, 24000)), keep(new THREE.MeshBasicMaterial({ map: far })));
       const g2 = new THREE.Mesh(keep(new THREE.PlaneGeometry(300, 300)), keep(new THREE.MeshBasicMaterial({ map: field, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
       g1.rotation.x = g2.rotation.x = -PI / 2; g2.position.y = 0.2; ground.add(g1, g2); scene.add(ground);
@@ -89,13 +90,14 @@ export default {
     const inst = (geo, mat, count) => { const m = new THREE.InstancedMesh(keep(geo), keep(mat), count); m.frustumCulled = false; for (let i = 0; i < count; i++) m.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); scene.add(m); return m; };
     const streakI = inst(new THREE.BoxGeometry(0.06, 7, 0.06), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, fog: false }), NSTREAK);
     const streaks = Array.from({ length: NSTREAK }, () => ({ x: (rnd() - 0.5) * 80, z: (rnd() - 0.5) * 50, y: -80 + rnd() * 110, v: 60 + rnd() * 50 }));
-    const puffGeo = keep(new THREE.IcosahedronGeometry(1, 1));
-    const deckI = inst(puffGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.82, depthWrite: false, flatShading: true }), NDECK);
+    const deckI = softPuffs(NDECK, keep, { detail: 14, soft: 1.3, fog: false, shade: 0xa9bfdc }); scene.add(deckI.mesh);
     const deckP = Array.from({ length: NDECK }, () => ({ x: (rnd() - 0.5) * 90, z: (rnd() - 0.5) * 60, s: 7 + rnd() * 9, y0: (rnd() - 0.5) * 12 }));
     let deckY = -9999; const DECKS = [9200, 5600, 2600]; let deckNext = 0;
     // ----- the cloud banks that drift through the crowd: whoever is inside one is hidden -----
     const banks = Array.from({ length: 3 }, (_, b) => ({ x: -RX + b * RX, z: (rnd() - 0.5) * RZ * 1.2, vx: (rnd() < 0.5 ? -1 : 1) * (1 + rnd() * 0.9), vz: (rnd() - 0.5) * 0.5, puffs: Array.from({ length: 7 }, () => ({ dx: (rnd() - 0.5) * 6, dz: (rnd() - 0.5) * 3.6, r: 1.6 + rnd() * 1.3 })) }));
-    const cloudI = inst(puffGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.94, flatShading: true }), 21); cloudI.renderOrder = 3;
+    // each bank is its seven big puffs (thick: they are what hides you) with small ones round their edges, all soft
+    const FLUFF = 5, cloudI = softPuffs(21, keep, { detail: 18, soft: 0.55, fog: false, shade: 0x9fb6d8 }), fluffI = softPuffs(21 * FLUFF, keep, { detail: 12, soft: 1.1, fog: false, shade: 0xb4c6e0 }); cloudI.mesh.renderOrder = 3; fluffI.mesh.renderOrder = 4; scene.add(cloudI.mesh, fluffI.mesh);
+    for (const b of banks) for (const p of b.puffs) p.fl = Array.from({ length: FLUFF }, (_, k) => { const a = (k + rnd() * 0.7) / FLUFF * PI * 2, q = p.r * (0.62 + rnd() * 0.25); return { x: Math.cos(a) * q, z: Math.sin(a) * q, r: p.r * (0.42 + rnd() * 0.28), y: 0.2 + rnd() * 0.5 }; });
     const inCloud = (x, z) => banks.some(b => b.puffs.some(p => (x - b.x - p.dx) ** 2 + (z - b.z - p.dz) ** 2 < (p.r * 0.92) ** 2));
 
     // ----- the chute: a red pack on somebody's back (or tumbling loose), and the canopy that opens at the pull -----
@@ -123,7 +125,7 @@ export default {
     const F = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: false }); ch.st.move = 'tumble'; scene.add(ch.root);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 2.3 }); scene.add(tag);
-      return { seat, i, ch, tag, x: 0, z: 0, vx: 0, vz: 0, h: 0, grab: 0, gcd: 0, kcd: 0, stun: 0, spin: 0, grace: 0, cloud: false, off: 0, y: 0,
+      return { seat, i, ch, tag, x: 0, z: 0, vx: 0, vz: 0, h: 0, lx: 0, lz: 0, grab: 0, gcd: 0, kcd: 0, stun: 0, spin: 0, grace: 0, cloud: false, off: 0, y: 0,
         landed: 0, missed: 0, held: 0, steals: 0, birds: 0, botA: rnd() * 9, botT: 0, botX: 0, botZ: 0, seenX: 0, seenZ: 0 };
     });
     // the chute: who wears it (an index, -1 loose), and where it is while loose
@@ -235,6 +237,7 @@ export default {
     // ----- one frame -----
     const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(0, -1, 0);
     const look = new THREE.Vector3(), camAt = new THREE.Vector3(), camTo = new THREE.Vector3();
+    const _tilt = new THREE.Quaternion(), _ax = new THREE.Vector3(); let deckOn = true, zoom = 1, cx = 0, cz = 0;
     let kickFx = 0, fitH = 30, lastFt = '';
     const fit = () => { const a = Math.max(0.5, innerWidth / Math.max(1, innerHeight)), half = Math.max(RZ + 2.5, (RX + 2.5) / a); fitH = half / Math.tan(25 * PI / 180); };
     fit(); camera.position.set(0, fitH, 0); camera.lookAt(0, 0, 0);
@@ -264,6 +267,7 @@ export default {
           // a phone that went quiet loses the chute: a seat that never answers must not win by doing nothing
           if (has && quiet(f)) { f.off += dt; if (f.off > QUIET) drop((rnd() - 0.5) * 8, (rnd() - 0.5) * 8, `${f.seat.name} LOST SIGNAL`); } else f.off = 0;
         }
+        f.lx += ((f.stun > 0 ? 0 : ix) - f.lx) * Math.min(1, dt * 22); f.lz += ((f.stun > 0 ? 0 : iz) - f.lz) * Math.min(1, dt * 22); // the body banks into a push in the same moment
         if (bG && !has) grab(f, ix, iz); if (bK && has) kick(f);
         if (f.grab <= 0) { const top = VMAX * (has ? HEAVY : 1) * (f.stun > 0 ? 0.25 : 1), a = Math.min(1, dt * ACC); f.vx += (ix * top - f.vx) * a; f.vz += (iz * top - f.vz) * a; }
         f.x += f.vx * dt; f.z += f.vz * dt;
@@ -306,19 +310,18 @@ export default {
       // cloud decks: the crowd falls through one at three altitudes
       if (deckNext < DECKS.length && alt <= DECKS[deckNext] && play) { deckNext++; deckY = -170; }
       if (deckY > -9000) { deckY += dt * 85; if (deckY > fitH + 30 || phase === 'land') deckY = -9999; }
-      deckP.forEach((p, k) => { if (deckY < -9000) { deckI.setMatrixAt(k, _m.makeScale(0, 0, 0)); return; } _m.compose(_p.set(p.x, deckY + p.y0, p.z), _q.identity(), _s.set(p.s, p.s * 0.35, p.s * 0.8)); deckI.setMatrixAt(k, _m); });
-      deckI.instanceMatrix.needsUpdate = true;
+      if (deckY > -9000 || deckOn) { deckOn = deckY > -9000; deckP.forEach((p, k) => deckI.set(k, p.x, deckY + p.y0, p.z, p.s, null, deckOn ? 0.8 : 0, 0.45)); deckI.flush(); }
       const wo = deckY > fitH - 14 && deckY < fitH + 16 ? 1 - Math.abs(deckY - fitH - 1) / 15 : 0; el.white.style.opacity = Math.max(0, wo * 0.85).toFixed(2);
       streaks.forEach((s, k) => { s.y += s.v * dt * (phase === 'land' ? 0.4 : 1); if (s.y > fitH + 4) { s.y = -90 + rnd() * 20; s.x = (rnd() - 0.5) * 80; s.z = (rnd() - 0.5) * 50; } streakI.setMatrixAt(k, _m.makeTranslation(s.x, s.y, s.z)); });
       streakI.instanceMatrix.needsUpdate = true;
-      let ci = 0; for (const b of banks) for (const p of b.puffs) { _m.compose(_p.set(b.x + p.dx, CLOUD_Y + Math.sin(T * 0.6 + p.dx) * 0.15, b.z + p.dz), _q.identity(), _s.set(p.r, p.r * 0.55, p.r)); cloudI.setMatrixAt(ci++, _m); }
-      cloudI.instanceMatrix.needsUpdate = true;
+      let ci = 0, fi = 0; for (const b of banks) for (const p of b.puffs) { const y = CLOUD_Y + Math.sin(T * 0.6 + p.dx) * 0.15; cloudI.set(ci++, b.x + p.dx, y, b.z + p.dz, p.r, null, 1, 0.55); for (const q of p.fl) { const s = 1 + Math.sin(T * 0.8 + q.x * 3) * 0.06; fluffI.set(fi++, b.x + p.dx + q.x, y + q.y, b.z + p.dz + q.z, q.r * s, null, 0.9, 0.7); } }
+      cloudI.flush(); fluffI.flush();
       // the flyers, flat on their bellies, heads the way they fly
       F.forEach(f => {
         const c = f.ch, landing = phase === 'land';
         if (landing && f.i !== lander) { f.y -= dt * (8 + (LAND - pt) * 10); f.spin = Math.max(f.spin, 0.4); } else if (!landing) f.y = 0; else f.y += (2 - f.y) * Math.min(1, dt * 1.5);
         if (landing && f.i === lander) c.root.quaternion.setFromEuler(_e.set(0, Math.sin(T * 0.8) * 0.4, Math.sin(T * 1.3) * 0.1)); // hanging under the canopy, upright
-        else { Y.set(-Math.sin(f.h), 0, -Math.cos(f.h)); X.crossVectors(Y, Z); _m.makeBasis(X, Y, Z); c.root.quaternion.setFromRotationMatrix(_m); c.root.rotation.z += Math.sin(T * 3 + f.botA) * 0.05; }
+        else { Y.set(-Math.sin(f.h), 0, -Math.cos(f.h)); X.crossVectors(Y, Z); _m.makeBasis(X, Y, Z); c.root.quaternion.setFromRotationMatrix(_m); c.root.rotation.z += Math.sin(T * 3 + f.botA) * 0.05; const lm = Math.hypot(f.lx, f.lz); if (lm > 0.02) c.root.quaternion.premultiply(_tilt.setFromAxisAngle(_ax.set(f.lz / lm, 0, -f.lx / lm), lm * 0.55)); }
         c.root.position.set(f.x, f.y, f.z); c.root.scale.setScalar(CS); c.st.spin += f.spin > 0 ? dt * 14 * f.spin : -c.st.spin * Math.min(1, dt * 8);
         c.st.move = landing && f.i === lander ? 'cheer' : f.grab > 0 ? 'swing' : 'tumble'; if (f.grab > 0) c.st.swingT = 1 - f.grab / GRAB_T;
         c.update(T, dt);
@@ -342,7 +345,11 @@ export default {
       for (const I of [birdI, wLI, wRI, headI]) I.instanceMatrix.needsUpdate = true;
       // the camera: straight down over the crowd; at the pull it swings round to watch the lander float
       if (phase === 'land' && lander >= 0) { const w = F[lander]; camTo.set(w.x * 0.6, w.y + 8, w.z + 13); look.set(w.x, w.y + 1, w.z); camera.up.set(0, 1, 0); }
-      else { camTo.set(0, fitH, 0.001); look.set(0, 0, 0); camera.up.set(0, 0, -1); }
+      else { // straight down, closing in on where the crowd and the chute are
+        let x0 = C.who < 0 ? C.x : 1e9, x1 = C.who < 0 ? C.x : -1e9, z0 = C.who < 0 ? C.z : 1e9, z1 = C.who < 0 ? C.z : -1e9; for (const f of F) { x0 = Math.min(x0, f.x); x1 = Math.max(x1, f.x); z0 = Math.min(z0, f.z); z1 = Math.max(z1, f.z); }
+        const half = Math.max((z1 - z0) / 2 + 4.8, ((x1 - x0) / 2 + 5) / camera.aspect), want = Math.max(0.52, Math.min(1, half / Math.tan(25 * PI / 180) / fitH)), k = phase === 'intro' ? 1 : 1 - Math.exp(-dt * 2.4);
+        zoom += (want - zoom) * k; const rz = fitH * Math.tan(25 * PI / 180) * (1 - zoom) + 2, rx = rz * camera.aspect; cx += (Math.max(-rx, Math.min(rx, (x0 + x1) / 2)) - cx) * k; cz += (Math.max(-rz, Math.min(rz, (z0 + z1) / 2 - 1.3)) - cz) * k;
+        camTo.set(cx, fitH * zoom, cz + 0.001); look.set(cx, 0, cz); camera.up.set(0, 0, -1); }
       camAt.lerp(camTo, phase === 'intro' && jump === 1 && T < 0.1 ? 1 : 1 - Math.exp(-dt * 3)); if (phase !== 'land') camAt.copy(camTo);
       const shake = (play && alt < 2000 ? 0.06 : 0) + kickFx * 0.3; camera.position.copy(camAt).add(_p.set((Math.random() - 0.5) * shake, 0, (Math.random() - 0.5) * shake)); camera.lookAt(look);
       if (dirty) { dirty = false; roster(); }

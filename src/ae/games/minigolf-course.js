@@ -52,11 +52,13 @@ export function windmillShut(W, t) { // a blade hangs across the tunnel's mouth
   const a = t * W.spin; let m = 9; for (let k = 0; k < 4; k++) m = Math.min(m, Math.abs(wrap(a + k * PI / 2))); return m < 0.3;
 }
 export function gatorOpen(G, t) { const p = t % (G.open + G.shut); return { open: p < G.open, p, left: p < G.open ? G.open - p : G.open + G.shut - p }; }
-// the extra walls in play at time t (each with what it does when hit)
+// the extra walls in play at time t (each with what it does when hit). The list is the same one every time: asked for 240
+// times a second, so read it at once and keep nothing of it
+const MV = [], WHACK = { s: [0, 0, 0, 0], k: 'whack' }, CHOMP = { s: [0, 0, 0, 0], k: 'chomp' };
 export function movers(H, t) {
-  const out = [];
-  if (H.windmill && windmillShut(H.windmill, t)) { const W = H.windmill, x = W.x - W.len - 0.12; out.push({ s: [x, W.z - W.half, x, W.z + W.half], k: 'whack' }); }
-  if (H.gator && !gatorOpen(H.gator, t).open) { const g = H.gator; out.push({ s: [g.x, g.z - g.half, g.x, g.z + g.half], k: 'chomp' }); }
+  const out = MV; out.length = 0;
+  if (H.windmill && windmillShut(H.windmill, t)) { const W = H.windmill, x = W.x - W.len - 0.12; const s = WHACK.s; s[0] = s[2] = x; s[1] = W.z - W.half; s[3] = W.z + W.half; out.push(WHACK); }
+  if (H.gator && !gatorOpen(H.gator, t).open) { const g = H.gator; const s = CHOMP.s; s[0] = s[2] = g.x; s[1] = g.z - g.half; s[3] = g.z + g.half; out.push(CHOMP); }
   return out;
 }
 // windmill house walls are fixed; they are added to the hole's walls once
@@ -82,7 +84,7 @@ export function heightAt(H, x, z) { // only the volcano has height (for the pict
 // ----- one hole being played -----
 export function makeHole(H, n) {
   const walls = wallsOf(H), balls = [];
-  for (let i = 0; i < n; i++) { const z = H.tee.z + (i - (n - 1) / 2) * 0.78, x = H.tee.x + (i % 2 ? 0.5 : -0.2); balls.push({ i, x, z, vx: 0, vz: 0, lx: x, lz: z, in: false, by: -1, byT: 0, strokes: 0, rest: 0 }); }
+  for (let i = 0; i < n; i++) { const z = H.tee.z + (i - (n - 1) / 2) * 0.78, x = H.tee.x + (i % 2 ? 0.5 : -0.2); balls.push({ i, x, z, vx: 0, vz: 0, lx: x, lz: z, in: false, sx: NaN, sz: NaN, by: -1, byT: 0, strokes: 0, rest: 0 }); }
   return { H, walls, balls, t: 0 };
 }
 export function putt(S, b, ang, power) {
@@ -92,8 +94,10 @@ export const speed = b => Math.hypot(b.vx, b.vz);
 export const canPutt = b => !b.in && speed(b) < PUTTABLE;
 
 function hitSeg(b, s, e) { // push a ball out of a segment; returns the speed it hit with (0 if it did not)
-  const [x1, z1, x2, z2] = s, dx = x2 - x1, dz = z2 - z1, L = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((b.x - x1) * dx + (b.z - z1) * dz) / (L || 1)));
-  const px = x1 + dx * u, pz = z1 + dz * u, ox = b.x - px, oz = b.z - pz, d = Math.hypot(ox, oz);
+  const x1 = s[0], z1 = s[1], x2 = s[2], z2 = s[3];
+  if (b.x < Math.min(x1, x2) - R || b.x > Math.max(x1, x2) + R || b.z < Math.min(z1, z2) - R || b.z > Math.max(z1, z2) + R) return 0; // nowhere near it
+  const dx = x2 - x1, dz = z2 - z1, L = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((b.x - x1) * dx + (b.z - z1) * dz) / (L || 1)));
+  const px = x1 + dx * u, pz = z1 + dz * u, ox = b.x - px, oz = b.z - pz, d = Math.sqrt(ox * ox + oz * oz);
   if (d >= R || d < 1e-7) return 0;
   const nx = ox / d, nz = oz / d; b.x = px + nx * R; b.z = pz + nz * R;
   const vn = b.vx * nx + b.vz * nz; if (vn >= 0) return 0;
@@ -110,36 +114,42 @@ export function step(S, dt) {
     for (const b of live) {
       if (b.in) continue;
       b.byT -= h; if (b.byT <= 0) b.by = -1;
-      let sp = Math.hypot(b.vx, b.vz);
       // ramps and the volcano push; then rolling friction (sand drags a lot)
       for (const r of H.ramps) if (inBox(r, b.x, b.z)) { b.vx += r.ax * h; b.vz += r.az * h; }
-      for (const c of H.cones) { const dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz); if (d > c.r0 && d < c.r1) { b.vx += dx / d * c.k * h; b.vz += dz / d * c.k * h; } }
-      sp = Math.hypot(b.vx, b.vz);
-      const dec = (DECEL + DRAG * sp + (sandAt(H, b.x, b.z) ? 12 : 0)) * h;
-      if (sp <= dec) { b.vx = 0; b.vz = 0; } else { b.vx -= b.vx / sp * dec; b.vz -= b.vz / sp * dec; }
-      b.x += b.vx * h; b.z += b.vz * h;
-      // walls, bumpers and the moving parts
-      for (const s of S.walls) { const v = hitSeg(b, s, 0.72); if (v > 1.5 && !ev.some(e => e.k === 'wall' && e.i === b.i)) ev.push({ k: 'wall', i: b.i, v }); }
-      for (const p of H.posts) {
-        const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz), m = p.r + R; if (d >= m || d < 1e-7) continue;
-        const nx = dx / d, nz = dz / d; b.x = p.x + nx * m; b.z = p.z + nz * m; const vn = b.vx * nx + b.vz * nz;
-        if (vn < 0) { b.vx -= 1.75 * vn * nx; b.vz -= 1.75 * vn * nz; if (p.kick) { b.vx += nx * p.kick; b.vz += nz * p.kick; ev.push({ k: 'bump', i: b.i, p }); } }
+      for (const c of H.cones) { const dx = b.x - c.x, dz = b.z - c.z, d = Math.sqrt(dx * dx + dz * dz); if (d > c.r0 && d < c.r1) { b.vx += dx / d * c.k * h; b.vz += dz / d * c.k * h; } }
+      // a ball lying still where it lay a moment ago: nothing here but a blade or the jaw can change that
+      const still = b.vx === 0 && b.vz === 0 && b.x === b.sx && b.z === b.sz;
+      let sp = Math.sqrt(b.vx * b.vx + b.vz * b.vz);
+      if (!still) {
+        const dec = (DECEL + DRAG * sp + (sandAt(H, b.x, b.z) ? 12 : 0)) * h;
+        if (sp <= dec) { b.vx = 0; b.vz = 0; } else { b.vx -= b.vx / sp * dec; b.vz -= b.vz / sp * dec; }
+        b.x += b.vx * h; b.z += b.vz * h;
+        // walls, bumpers and the moving parts
+        for (const s of S.walls) { const v = hitSeg(b, s, 0.72); if (v > 1.5 && !ev.some(e => e.k === 'wall' && e.i === b.i)) ev.push({ k: 'wall', i: b.i, v }); }
+        for (const p of H.posts) {
+          const dx = b.x - p.x, dz = b.z - p.z, m = p.r + R, d2 = dx * dx + dz * dz; if (d2 >= m * m || d2 < 1e-14) continue; const d = Math.sqrt(d2);
+          const nx = dx / d, nz = dz / d; b.x = p.x + nx * m; b.z = p.z + nz * m; const vn = b.vx * nx + b.vz * nz;
+          if (vn < 0) { b.vx -= 1.75 * vn * nx; b.vz -= 1.75 * vn * nz; if (p.kick) { b.vx += nx * p.kick; b.vz += nz * p.kick; ev.push({ k: 'bump', i: b.i, p }); } }
+        }
       }
       for (const m of mv) {
         const v = hitSeg(b, m.s, 0.5); if (!v) continue;
         if (m.k === 'whack') { b.vx = -(5.5 + (b.i * 37 % 10) / 5); b.vz += ((b.i * 53 + Math.floor(S.t * 10)) % 7 - 3) * 0.8; ev.push({ k: 'whack', i: b.i, by: b.by }); }
         else { ev.push({ k: 'chomp', i: b.i, by: b.by }); hazard(b); }
       }
+      if (still && b.x === b.sx && b.z === b.sz) continue;
+      b.sx = b.x; b.sz = b.z;
       // the cup: slow enough and you drop; too fast and it lips out
-      const cx = b.x - H.cup.x, cz = b.z - H.cup.z, cd = Math.hypot(cx, cz);
-      if (cd < CUP) { sp = Math.hypot(b.vx, b.vz); if (sp < 4.6) { b.in = true; b.vx = b.vz = 0; ev.push({ k: 'sink', i: b.i }); continue; } else if (cd > 0.02) { b.vx -= cx / cd * 9 * h; b.vz -= cz / cd * 9 * h; } }
+      const cx = b.x - H.cup.x, cz = b.z - H.cup.z, cd = Math.sqrt(cx * cx + cz * cz);
+      if (cd < CUP) { sp = Math.sqrt(b.vx * b.vx + b.vz * b.vz); if (sp < 4.6) { b.in = true; b.vx = b.vz = 0; ev.push({ k: 'sink', i: b.i }); continue; } else if (cd > 0.02) { b.vx -= cx / cd * 9 * h; b.vz -= cz / cd * 9 * h; } }
       // water and lava
       const hz = hazardAt(H, b.x, b.z); if (hz) { ev.push({ k: hz, i: b.i, by: b.by, x: b.x, z: b.z }); hazard(b); }
     }
     // balls knock each other about (who knocked whom is kept for 3 s, for the blame)
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
-      const a = live[i], c = live[j]; if (a.in || c.in) continue; const dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
-      if (d >= R * 2 || d < 1e-7) continue;
+      const a = live[i], c = live[j]; if (a.in || c.in) continue; const dx = c.x - a.x, dz = c.z - a.z, d2 = dx * dx + dz * dz;
+      if (d2 >= R * R * 4 || d2 < 1e-14) continue;
+      const d = Math.sqrt(d2);
       const nx = dx / d, nz = dz / d, p = (R * 2 - d) / 2; a.x -= nx * p; a.z -= nz * p; c.x += nx * p; c.z += nz * p;
       const rv = (a.vx - c.vx) * nx + (a.vz - c.vz) * nz; if (rv <= 0) continue;
       // the one that was moving faster before they met is the knocker

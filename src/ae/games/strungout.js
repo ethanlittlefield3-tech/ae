@@ -277,7 +277,7 @@ export default {
       for (let j = 0; j < 4; j++) ropeC.set([col.r, col.g, col.b], (i * 4 + j) * 3);
       rings.setColorAt(i, col);
       const tr = []; for (let j = 0; j < TRAIL; j++) tr.push({ x: 0, y: -50 });
-      return { i, seat, ch, tag, col, x: 0, y: 0, vx: 0, vy: 0, att: null, len: 0, ground: null, wall: 0, wallT: 0, face: 1, dn: false, cool: 0, down: 0, fin: 0, place: 0, pts: 0, legPts: 0, splats: 0, behind: 0, lasts: 0, beers: 0, bumps: 0, swings: 0, safe: 0, flip: 0, bumpT: 0,
+      return { i, seat, ch, tag, col, x: 0, y: 0, vx: 0, vy: 0, att: null, len: 0, ground: null, wall: 0, wallT: 0, face: 1, dn: false, cool: 0, down: 0, fin: 0, place: 0, pts: 0, legPts: 0, splats: 0, behind: 0, lasts: 0, beers: 0, bumps: 0, swings: 0, safe: 0, flip: 0, bumpT: 0, missT: 0,
         chain: 0, best: 0, style: 0, bolt: 0, boltN: 0, lit: 0, busts: 0, bustImm: 0, gulled: 0, gullImm: 0, bonkT: 0, ringK: 0, niceT: 0, tr, trT: 0, botK: 0.35 + Math.random() * 0.35 };
     });
     rings.instanceColor.needsUpdate = true;
@@ -378,13 +378,14 @@ export default {
       if (hold && !c.att && c.cool <= 0) { const a = aim(c); if (a) {
           if (!c.ground && !c.wall) { c.chain++; c.best = Math.max(c.best, c.chain); if (c.chain >= 3) { pop(c.x, c.y + 3.6, `×${c.chain}`, ctx.color(c.seat)); if (c.chain % 3 === 0) { c.pts++; c.legPts++; c.style++; pop(c.x + 1.5, c.y + 4.6, 'STYLE +1', '#ffd23a', true); if (c.chain === 6 || c.chain === 9) say(pickOf(SAY.style(c.seat.name, c.chain))); board(); } } }
           c.att = a; c.len = Math.max(3, Math.hypot(a.x - c.x, a.y - c.y) * 0.95); c.ground = null; c.wall = 0; c.swings++; ctx.tone({ type: 'triangle', f0: 1600, f1: 700, dur: 0.07, vol: 0.05 });
+          { const go = Math.abs(sx) > 0.2 ? Math.sign(sx) : c.face; if (c.vx * go < 12) c.vx += go * 3; if (c.vy < 0) c.vy *= 0.8; } // the string tugs the moment it sticks
           c.ringK = 1; burst(a.x, a.y, c.col, 8, 2, 4, 0.3, 0); if (!c.seat.bot) ctx.vibrate(c.seat, 15); // a little snap where it sticks
-        } else if (press) { c.cool = 0.25; if (c.ground) { c.vy = 13; c.ground = null; c.ch.st.squash = 0.5; } else ctx.tone({ type: 'sine', f0: 300, f1: 180, dur: 0.08, vol: 0.04 }); } }
+        } else if (press) { c.cool = 0.25; if (c.ground) { c.vy = 13; c.ground = null; c.ch.st.squash = 0.5; } else { c.missT = 0.28; ctx.tone({ type: 'sine', f0: 300, f1: 180, dur: 0.08, vol: 0.04 }); } } }
       if (!hold && c.att) { const good = c.vx > 9 && c.vy > 1.5; c.att = null; c.cool = 0.12; if (c.vy > -6) c.vy += 3.5; c.vx *= good ? 1.14 : 1.06; if (Math.hypot(c.vx, c.vy) > 17) c.flip = 1;
         if (good && Math.hypot(c.vx, c.vy) > 16 && c.niceT < T) { c.niceT = T + 2.5; pop(c.x, c.y + 3, pickOf(['NICE', 'CLEAN', 'YEET', 'SEND IT']), ctx.color(c.seat)); ctx.tone({ type: 'triangle', f0: 700, f1: 1400, dur: 0.12, vol: 0.05 }); } } // let go on the way up: a little extra
       const px = c.x, py = c.y, bo = c.bolt > 0 ? 1 : 0, vmax = VMAX + bo * 6;
       if (c.ground) { // running on a roof
-        c.vx += (sx * RUN * (1 + bo * 0.4) - c.vx) * Math.min(1, h * 9); c.vy = 0;
+        c.vx += (sx * RUN * (1 + bo * 0.4) - c.vx) * Math.min(1, h * 16); c.vy = 0;
         if (Math.abs(sx) > 0.2) c.face = Math.sign(sx);
       } else {
         c.vy -= GRAV * h; c.vx += (sx * (c.att ? PUMP * (1 + bo * 0.8) * boost : AIR * (1 + bo * 0.6)) + HZ.wOn * HZ.wDir * 16) * h;
@@ -522,7 +523,7 @@ export default {
         let lo = 1e9, hi = -1e9, ylo = 1e9, yhi = -1e9, any = false;
         for (const c of Cs) { if (c.fin || c.down > 0) continue; any = true; lo = Math.min(lo, c.x); hi = Math.max(hi, c.x); ylo = Math.min(ylo, c.y); yhi = Math.max(yhi, c.y); }
         if (!any) for (const c of Cs) { lo = Math.min(lo, c.x); hi = Math.max(hi, c.x); ylo = Math.min(ylo, c.y); yhi = Math.max(yhi, c.y); }
-        const wantW = clamp(hi - lo + 18, 32, 56), wantX = (lo + hi) / 2 + wantW * 0.08;
+        const wantW = clamp(hi - lo + 16, 27, 56), wantX = (lo + hi) / 2 + wantW * 0.08;
         cam.w += (wantW - cam.w) * Math.min(1, dt * 1.2); cam.x += (Math.max(wantX, cam.x - 6 * dt) - cam.x) * Math.min(1, dt * 2.5);
         const hh = cam.w / camera.aspect / 2, wantY = Math.max(hh - 2.5, (ylo + yhi) / 2 + 2, yhi + 4 - hh); cam.y += (wantY - cam.y) * Math.min(1, dt * 2.5);
       }
@@ -547,8 +548,10 @@ export default {
           else if (!c.ground && !c.wall && sp0 > 17 && c.flip <= 0) { B[2].rotation.set(-2.9, 0, -0.18); B[3].rotation.set(-2.9, 0, 0.18); if (B[4].rotation.x || B[5].rotation.x) { B[4].rotation.set(0.45, 0, -0.08); B[5].rotation.set(0.3, 0, 0.08); } }
         }
         const o = c.i * 12;
-        if (c.att) { const hh = c.ch.height * SC + 0.1, hx = c.x - Math.sin(R.rotation.z) * hh, hy = c.y + Math.cos(R.rotation.z) * hh, dx = c.att.x - hx, dy = c.att.y - hy, l = Math.hypot(dx, dy) || 1, nx = -dy / l * 0.07, ny = dx / l * 0.07;
+        if (c.att) { const hh = c.ch.height * SC + 0.1, hx = c.x - Math.sin(R.rotation.z) * hh, hy = c.y + Math.cos(R.rotation.z) * hh, dx = c.att.x - hx, dy = c.att.y - hy, l = Math.hypot(dx, dy) || 1, wd = 0.07 + c.ringK * 0.13, nx = -dy / l * wd, ny = dx / l * wd;
           ropeP.set([hx - nx, hy - ny, 0.05, hx + nx, hy + ny, 0.05, c.att.x - nx, c.att.y - ny, 0.05, c.att.x + nx, c.att.y + ny, 0.05], o); }
+        else if (c.missT > 0) { // nothing up there to grab: the string shoots out, and falls short
+          c.missT -= dt; const u = Math.sin(Math.max(0, c.missT) / 0.28 * PI), hx = c.x + c.face * 0.3, hy = c.y + c.ch.height * SC, tx = hx + c.face * 5 * u, ty = hy + 7 * u; ropeP.set([hx - 0.06, hy + 0.04, 0.05, hx + 0.06, hy - 0.04, 0.05, tx - 0.06, ty + 0.04, 0.05, tx + 0.06, ty - 0.04, 0.05], o); }
         else ropeP.fill(0, o, o + 12);
         const tg = c.fin || c.down > 0 || phase !== 'race' ? null : c.att || (c.seat.bot ? null : aim(c));
         if (c.ringK > 0) c.ringK = Math.max(0, c.ringK - dt * 5);

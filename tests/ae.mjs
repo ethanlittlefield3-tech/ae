@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 16, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 28, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 11, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 22, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 13, orbit: 18, elevator: 68, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -501,6 +501,8 @@ try {
     await waitFor(tv, () => AE.game.C[0].lit && AE.game.C[0].held > 0.6, null, 8000); await tv$(() => AE.game.park(0)); // the warden waits right under phone 1's arrow
     await b0.dispatchEvent('pointerup', { pointerId: 40, pointerType: 'touch', bubbles: true });
     ok('A stick thrown into the warden\'s boat spins him out and counts as a hit', await waitFor(tv, () => AE.state !== 'game' || AE.game.C[0].hits >= 1 && AE.game.W.hits >= 1, null, 10000), await tv$(() => AE.game && JSON.stringify({ hits: AE.game.C[0].hits, lit: AE.game.C[0].lit, fly: AE.game.C[0].fly && AE.game.C[0].fly.state }))); }
+  // (the hat came back on a little bigger after every hit: by the end of a chase it filled the screen)
+  ok('The warden puts his spare hat on, and it is no bigger than the last one', await waitFor(tv, () => AE.state !== 'game' || AE.game.W.hatT >= 1.8 && Math.abs(AE.game.W.hat.scale.x - 1) < 0.02, null, 8000), await tv$(() => AE.game && AE.game.W && AE.game.W.hat.scale.x));
   await tv.screenshot({ path: 'tests/out/tv-fishing-chase.png' });
   ok('The chase draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => AE.game.sandbar());
@@ -633,6 +635,10 @@ try {
     await g.dispatchEvent('pointerup', { pointerId: 40, pointerType: 'touch', bubbles: true }); await g2.dispatchEvent('pointerup', { pointerId: 46, pointerType: 'touch', bubbles: true }); }
   await tv.screenshot({ path: 'tests/out/tv-van.png' });
   ok('GETAWAY VAN draws in under 200 draw calls', (await draws()) < 200, await draws());
+  await tv$(() => { const [a, b] = AE.game.R; b.van.d = a.van.d + 60; });
+  ok('One van far ahead: the TV splits, and each crew still sees its own van', await waitFor(tv, () => AE.game.split && AE.game.seen().join() === 'true,true', null, 6000));
+  await tv$(() => { const [a, b] = AE.game.R; b.van.d = a.van.d + 6; });
+  ok('...and back together they share one picture again', await waitFor(tv, () => !AE.game.split && AE.game.seen().join() === 'true,true', null, 6000));
   await tv$(() => { AE.game.R[1].van.d = 2; AE.game.R[0].van.d = 20; AE.game.endLeg(0); });
   ok('The first van to the end of a leg starts the next one ahead, and the jobs swap', await waitFor(tv, () => AE.game.leg === 1 && AE.game.jobs()[0] === 'gas' && AE.game.crew(0).d > AE.game.crew(1).d + 10, null, 6000) && await waitFor(phones[0], () => /GAS/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000), await tv$(() => AE.game.jobs().join() + ' ' + AE.game.crew(0).d.toFixed(0) + '/' + AE.game.crew(1).d.toFixed(0)));
   await waitFor(tv, () => AE.game.phase === 'drive', null, 8000);
@@ -2083,6 +2089,9 @@ try {
   for (let k = 0; k < 3 && !(await tv$(() => AE.game.C[1].slide > 0 || AE.game.C[1].trips > 0)); k++) { await tv$(() => { const G = AE.game; if (!G.C[1].out) G.place(1, G.lead.d + 0.5, -2.5); }); await tapB(phones[1], 1, 130 + k); await waitFor(tv, () => AE.game.C[1].slide > 0 || AE.game.C[1].trips > 0, null, 1500); }
   ok('SLIDE slides', await tv$(() => AE.game.C[1].slide > 0 || AE.game.C[1].trips > 0 || AE.game.C[1].out));
   await tv.screenshot({ path: 'tests/out/tv-chasecam.png' });
+  // (these tags kept one size at any distance in a way the shell could not measure: its smallest-tag rule blew them up to four times the size)
+  const tagPx = () => tv$(() => { const G = AE.game, cam = G.camera, m = cam.matrixWorldInverse.elements; return AE.state !== 'game' ? 0 : Math.max(...G.C.filter(c => !c.out && c.tag.visible).map(c => { const e = c.tag.matrixWorld.elements, dep = -(m[2] * e[12] + m[6] * e[13] + m[10] * e[14] + m[14]); return dep < 1 ? 0 : Math.hypot(e[4], e[5], e[6]) * cam.projectionMatrix.elements[5] / 2 * 720 / (c.tag.material.sizeAttenuation ? dep : 1); })); });
+  { const px = await tagPx(); ok('A name in CHASE CAM is no taller than a head', px < 80, px); }
   ok('CHASE CAM draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => { const G = AE.game; if (G.phase === 'run' && !G.C[2].out) G.place(2, G.camD - 8, 0); });
   ok('Dropping behind the camera fills the bar, then CUT', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'run' || AE.game.C[2].out || AE.game.C[2].offT > 0.5, null, 4000) && await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'run' || AE.game.C[2].out, null, 6000));

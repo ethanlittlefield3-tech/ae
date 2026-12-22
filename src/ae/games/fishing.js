@@ -10,11 +10,14 @@
 import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
 import { rng } from '../rng.js';
+import { softPuffs } from '../puffs.js';
 
 const PI = Math.PI, SHORE = -7.2, FUSE = 3, FLY = 0.7, SINK = 2.4, DEEP = 5.6, BLAST = 2.1;
 // the chase: the pontoon's speed, its half length and deck height, the warden boat's and the jet ski's half lengths,
 // how far back a full hold throws
 const VB = 7, PL = 4.6, DECK = 0.56, WL = 2.7, JL = 1.1, REACH = 21;
+// off the dock the lake is NEAR times as long as its feet say, so the whole throw and the crew both show big
+const NEAR = 0.72;
 // what lives how far out (distance from the shore)
 const FISH = [
   { name: 'MINNOW', from: 0, to: 6, lb: [0.2, 1], col: 0xb9c7cf, len: 0.45 },
@@ -26,6 +29,7 @@ const FISH = [
   { name: 'GRANDPA\'S BOOT', from: 6, to: 22, lb: [0, 0], col: 0x3a2a1c, len: 0.6, boot: true, rare: 0.25 },
   { name: 'THE LAKE MONSTER', from: 17, to: 23, lb: [70, 90], col: 0x2f6b5a, len: 2.6, rare: 0.12 },
 ];
+for (const f of FISH) { f.from *= NEAR; f.to *= NEAR; }
 // what the warden shouts through his megaphone
 const SAY = {
   chase: ['PULL OVER, DALE!', 'THAT IS NOT A FISHING LICENSE!', 'DYNAMITE IS NOT BAIT, DALE!', 'I KNOW THAT BOAT!', 'YOU ARE ALL ACCESSORIES!', 'I JUST WAXED THIS BOAT!', 'THIS IS A NO WAKE ZONE!', 'I HAVE A MEGAPHONE AND I WILL USE IT!', 'IS THAT A LAKE MONSTER IN YOUR COOLER?'],
@@ -57,7 +61,9 @@ export default {
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fd3ff); scene.fog = new THREE.Fog(0x8fd3ff, 40, 90);
     const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.3, 120);
     let cx = 2.4; // where the camera looks along the lake: the dock's postcard, then wherever the pontoon is
-    const fitCam = () => { const a = camera.aspect, w = 35, dist = Math.max(19, w / 2 / Math.tan(camera.fov * PI / 360) / a); camera.position.set(cx, 2.6, dist); camera.lookAt(cx, -1.5, 0); };
+    // the picture: from x0 to x1 along the lake at the depth the crew stands at, the sky line kept in the same place however wide that is
+    const view = { x: -2, w: 28.6 };
+    const fitCam = () => { const a = camera.aspect, w = Math.max(view.w, 13.2 * a), dist = w / 2 / Math.tan(camera.fov * PI / 360) / a, ly = 6.5 - w / a / 2; camera.position.set(view.x, ly + dist * 0.145, dist); camera.lookAt(view.x, ly, 0); };
     scene.add(new THREE.HemisphereLight(0xe6f6ff, 0x5a6a3a, 1.4));
     const sun = new THREE.DirectionalLight(0xfff2d0, 2.2); sun.position.set(-8, 16, 10); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
     Object.assign(sun.shadow.camera, { left: -16, right: 20, top: 8, bottom: -8, near: 1, far: 50 }); scene.add(sun, sun.target);
@@ -79,11 +85,19 @@ export default {
       g.add(P(new THREE.BoxGeometry(34, 0.4, 12), 0xd8c08a, [10.2, -DEEP - 0.2, 0]), P(new THREE.BoxGeometry(5, 0.4, 12), 0xd8c08a, [-5.4, -DEEP * 0.45, 0], { r: [0, 0, -0.85] }));
       for (let i = 0; i < 18; i++) { const x = -3 + rnd() * 26; g.add(P(new THREE.ConeGeometry(0.12, 1 + rnd() * 1.8, 5), 0x3a8a4a, [x, -DEEP + 0.6, -2 + rnd() * 5])); }
       for (let i = 0; i < 8; i++) g.add(P(new THREE.DodecahedronGeometry(0.3 + rnd() * 0.4), 0x8a8a80, [-2 + rnd() * 24, -DEEP + 0.1, -3 + rnd() * 6]));
+      // under the lake: earth all the way down, with what people have lost in it
+      const earth = (x, w) => { for (const [y, h, c] of [[-DEEP - 1.1, 1.5, 0x9a7650], [-DEEP - 2.7, 1.8, 0x7d5d40], [-DEEP - 8, 9, 0x5f4632]]) g.add(P(new THREE.BoxGeometry(w, h, 12), c, [x, y, 0])); };
+      earth(4, 76); for (let i = 0; i < 26; i++) g.add(P(new THREE.DodecahedronGeometry(0.14 + rnd() * 0.26), i % 3 ? 0xa89a86 : 0x4a3626, [-18 + rnd() * 38, -DEEP - 0.9 - rnd() * 3, 5.95]));
+      g.add(P(new THREE.BoxGeometry(18, DEEP + 1, 12), 0x8a6a48, [-22, -(DEEP + 1) / 2 - 0.6, 0]), P(new THREE.BoxGeometry(18, 0.6, 12), 0x86c45a, [-22, -0.3, 0]));
+      { const bn = 0xe8e2cc, bx0 = 5.2, by = -DEEP - 2.1; g.add(P(new THREE.CylinderGeometry(0.06, 0.06, 1, 6), bn, [bx0, by, 6.02], { r: [0, 0, 1.2] })); for (const [x, y] of [[-0.5, -0.12], [-0.43, -0.28], [0.5, 0.12], [0.43, 0.28]]) g.add(P(new THREE.SphereGeometry(0.11, 7, 5), bn, [bx0 + x, by + y, 6.02])); }
       // the dock the crew stands on
       for (let i = 0; i < 9; i++) g.add(P(new THREE.BoxGeometry(8.4, 0.12, 0.62), i % 2 ? 0xa0784a : 0x8f6a40, [-10.9, 0.06, -3.6 + i * 0.86]));
       for (const z of [-3.8, 3.6]) g.add(P(new THREE.CylinderGeometry(0.14, 0.14, 1.6, 8), 0x6b4a2f, [-6.9, -0.3, z]));
       bake(g, [], { shadows: false }); scene.add(g); g.children.forEach(m => { m.receiveShadow = true; });
     }
+    const fluff = softPuffs(30, keep, { detail: 14, soft: 0.9, fog: false, shade: 0xa8c6e4 }); fluff.mesh.renderOrder = -1; scene.add(fluff.mesh);
+    const sky = Array.from({ length: 30 }, (_, i) => ({ x: Math.floor(i / 5) * 15 - 38 + (i % 5) * 1.7 + rnd(), y: 10.5 + (Math.floor(i / 5) % 3) * 2.6 + rnd() * 0.8 - Math.abs(i % 5 - 2) * 0.35, s: 2.3 - Math.abs(i % 5 - 2) * 0.55 + rnd() * 0.4 }));
+    const drift = () => { sky.forEach((q, i) => fluff.set(i, view.x * 0.82 + ((q.x + T * 0.25 - view.x * 0.12 + 900) % 90) - 45, q.y, -30, q.s, null, 0.95, 0.62)); fluff.flush(); };
     // the water: a see-through block, and ripples on top that stay put on the lake while the camera moves
     const rip = canvasTex(256, 64, (x, w, h) => { x.fillStyle = '#b7e6ff'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 2.2;
       for (let i = 0; i < 30; i++) { const y = 3 + rnd() * (h - 6), x0 = rnd() * w, l = 12 + rnd() * 40; x.globalAlpha = 0.35 + rnd() * 0.6; for (const o of [0, -w]) { x.beginPath(); x.moveTo(x0 + o, y); x.quadraticCurveTo(x0 + o + l / 2, y - 3, x0 + o + l, y); x.stroke(); } } });
@@ -132,7 +146,7 @@ export default {
     const makeStick = flick => { const g = new THREE.Group(), b = bake(Gp(P(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 8), 0xd8342a, [0, 0, 0]), P(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 4), 0x222222, [0, 0.28, 0]), ...(flick ? [] : [P(new THREE.SphereGeometry(0.08, 6, 5), 0xffe27a, [0, 0.36, 0])])), [], { shadows: false }), sp = flick ? new THREE.Mesh(sparkG, sparkM) : new THREE.Object3D(); sp.position.y = 0.36; g.add(b, sp); g.spark = sp; return g; };
     const barM = keep(new THREE.MeshBasicMaterial({ color: 0x9dff5a })), barBg = keep(new THREE.MeshBasicMaterial({ color: 0x0e1512 })), barG = keep(new THREE.PlaneGeometry(1, 0.14)), barG2 = keep(new THREE.PlaneGeometry(1, 0.1));
     const C = players.map((seat, i) => {
-      const span = Math.min(6, (n - 1) * 1.05), ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }), x = -11.2 - span / 2 + (n > 1 ? i * span / (n - 1) : 0), z = 0.4; ch.root.position.set(x, 0.12, z); ch.root.rotation.y = PI / 2 - 0.35; ch.root.scale.setScalar(1.25); scene.add(ch.root);
+      const span = Math.min(6.4, (n - 1) * 1.15), ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }), x = -10.9 - span / 2 + (n > 1 ? i * span / (n - 1) : 0), z = n > 3 ? (i % 2 ? -0.75 : 1.05) : 0.4; ch.root.position.set(x, 0.12, z); ch.root.rotation.y = PI / 2 - 0.35; ch.root.scale.setScalar(1.6); scene.add(ch.root);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.05 }); tag.position.y = ch.height + 0.55 + (i % 3) * 0.42; ch.root.add(tag); // tags sit on three heights so neighbours never overlap
       const hold = makeStick(); hold.visible = false; ch.hold(hold);
       const bar = new THREE.Group(), bg = new THREE.Mesh(barG, barBg), fg = new THREE.Mesh(barG2, barM.clone()); own.push(fg.material); fg.position.z = 0.01; bar.add(bg, fg); bar.position.set(0, ch.height + 0.45, 0); bar.visible = false; ch.root.add(bar); bar.fg = fg;
@@ -146,13 +160,13 @@ export default {
     // ----- aim markers: a spinning arrow over where your stick lands if you let go now (one draw for everybody) -----
     const aim = new THREE.InstancedMesh(keep(new THREE.ConeGeometry(0.32, 0.75, 4).rotateX(PI)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff })), C.length);
     aim.frustumCulled = false; aim.renderOrder = 5; C.forEach((c, i) => aim.setColorAt(i, new THREE.Color(ctx.color(c.seat)))); scene.add(aim);
-    const aimO = new THREE.Object3D(), reach = held => Math.min(SHORE + 2.2 + Math.min(held, FUSE) / FUSE * 21, 23.5);
+    const aimO = new THREE.Object3D(), reach = held => SHORE + Math.min(2.2 + Math.min(held, FUSE) / FUSE * 21, 23) * NEAR;
     // in the boat a throw goes out the back: where it lands, counted from the pontoon's middle
     const landRel = (c, held) => Math.max(c.lx - 0.3 - (2.2 + Math.min(held, FUSE) / FUSE * REACH), -(PL + 21));
     let crackle = 0;
     const v3 = new THREE.Vector3(), q4 = new THREE.Quaternion();
     const screenAt = (x, y, z) => { v3.set(x, y, z).project(camera); return [((v3.x * 0.5 + 0.5) * 100).toFixed(1) + '%', ((0.5 - v3.y * 0.5) * 100).toFixed(1) + '%', v3.z < 1 && Math.abs(v3.x) < 1.05]; };
-    const gain = (c, text, big) => { const d = document.createElement('div'); d.className = 'gain' + (big ? ' big' : ''); d.textContent = text; d.style.setProperty('--pc', ctx.color(c.seat)); const [sl, stp] = screenAt(px(c), inBoat ? DECK + c.ch.height * 1.1 + 0.4 : c.ch.height * 1.25 + 0.4, pz(c)), l = Math.min(92, Math.max(8, parseFloat(sl))), near = [...hud.querySelectorAll('.gain')].filter(e => Math.abs(parseFloat(e.style.left) - l) < 10).length; d.style.left = l + '%'; const up = parseFloat(stp) - near * 7; d.style.top = (up >= 22 ? up : Math.max(22, parseFloat(stp)) + near * 7) + '%'; hud.appendChild(d); setTimeout(() => d.remove(), 1600); };
+    const gain = (c, text, big) => { const d = document.createElement('div'); d.className = 'gain' + (big ? ' big' : ''); d.textContent = text; d.style.setProperty('--pc', ctx.color(c.seat)); const [sl, stp] = screenAt(px(c), inBoat ? DECK + c.ch.height * 1.4 + 0.4 : c.ch.height * 1.6 + 0.4, pz(c)), l = Math.min(92, Math.max(8, parseFloat(sl))), near = [...hud.querySelectorAll('.gain')].filter(e => Math.abs(parseFloat(e.style.left) - l) < 10).length; d.style.left = l + '%'; const up = parseFloat(stp) - near * 7; d.style.top = (up >= 22 ? up : Math.max(22, parseFloat(stp)) + near * 7) + '%'; hud.appendChild(d); setTimeout(() => d.remove(), 1600); };
 
     // ----- Uncle Dale's pontoon, the warden's boat, the deputy's jet ski (hidden until the chase) -----
     const wakeTex = canvasTex(128, 32, (x, w, h) => { const gr = x.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,0.85)'); x.fillStyle = gr; x.fillRect(0, 4, w, h - 8); x.fillStyle = 'rgba(160,220,255,0.6)'; for (let i = 0; i < 40; i++) x.fillRect(rnd() * w, 4 + rnd() * (h - 8), 3 + rnd() * 8, 2); });
@@ -175,7 +189,7 @@ export default {
       bake(g, [], { shadows: L.sh }); boat.add(g); wake(boat, -PL - 0.3, 11, 2.8);
     }
     const dale = ctx.makeChar({ head: 4, arms: 2, legs: 1, color: 6 }, { shadows: false }); hatOn(dale, 1.38, 0xd8342a, true);
-    dale.root.position.set(3.05, DECK, 0.15); dale.root.rotation.y = PI / 2 - 0.5; dale.root.scale.setScalar(1.1); boat.add(dale.root);
+    dale.root.position.set(3.05, DECK, 0.15); dale.root.rotation.y = PI / 2 - 0.5; dale.root.scale.setScalar(1.35); boat.add(dale.root);
     { const t = ctx.nameTag('UNCLE DALE', '#cfc8bd', { scale: 1 }); t.position.y = dale.height + 0.45; dale.root.add(t); }
     boat.visible = false; scene.add(boat);
 
@@ -195,7 +209,7 @@ export default {
       lightR.position.set(0.7, 2.31, -0.38); lightB.position.set(0.7, 2.31, 0.38); wb.add(lightR, lightB);
       const side = new THREE.Mesh(keep(new THREE.PlaneGeometry(3.2, 0.42)), keep(new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(512, 64, (x, w, h) => { x.font = '800 46px Oxanium, system-ui, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#2f7a3a'; x.fillText('GAME WARDEN', w / 2, 48, w - 10); }) })));
       side.position.set(-0.5, 0.1, 1.02); wb.add(side); wake(wb, -WL - 0.4, 9, 2.4);
-      warden.root.position.set(-0.55, 0.54, 0.25); warden.root.rotation.y = PI / 2 - 0.4; warden.root.scale.setScalar(1.1); wb.add(warden.root);
+      warden.root.position.set(-0.55, 0.54, 0.25); warden.root.rotation.y = PI / 2 - 0.4; warden.root.scale.setScalar(1.3); wb.add(warden.root);
       const meg = bake(Gp(P(new THREE.ConeGeometry(0.15, 0.4, 10, 1, true), 0xf2f2ee, [0, -0.05, 0.12], { r: [-PI / 2, 0, 0] }), P(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 6), 0x2a2a2a, [0, 0, -0.1], { r: [PI / 2, 0, 0] })), [], { shadows: false }); warden.hold(meg);
     }
     wb.visible = false; scene.add(wb);
@@ -214,7 +228,7 @@ export default {
     const ride = new THREE.Group();
     {
       ride.add(P(new THREE.SphereGeometry(16, 20, 10), 0x6fae4a, [-12, -9, -34], { s: [1.6, 0.9, 1] }), P(new THREE.SphereGeometry(14, 20, 10), 0x5c9a42, [18, -8, -38], { s: [1.8, 0.95, 1] }), P(new THREE.SphereGeometry(5, 14, 10), 0xfff6c8, [20, 18, -60]));
-      ride.add(P(new THREE.BoxGeometry(80, 0.6, 6), 0x7fbf55, [0, -0.3, -9]), P(new THREE.BoxGeometry(80, 0.4, 12), 0xd8c08a, [0, -DEEP - 0.2, 0]));
+      ride.add(P(new THREE.BoxGeometry(80, 0.6, 6), 0x7fbf55, [0, -0.3, -9]), P(new THREE.BoxGeometry(80, 0.4, 12), 0xd8c08a, [0, -DEEP - 0.2, 0]), P(new THREE.BoxGeometry(80, 1.5, 12), 0x9a7650, [0, -DEEP - 1.1, 0]), P(new THREE.BoxGeometry(80, 1.8, 12), 0x7d5d40, [0, -DEEP - 2.7, 0]), P(new THREE.BoxGeometry(80, 9, 12), 0x5f4632, [0, -DEEP - 8, 0]));
       bake(ride, [], { shadows: false }); ride.children.forEach(m => { m.receiveShadow = true; }); ride.visible = false; scene.add(ride);
     }
     // things that slide by: [mesh, count, spacing, how to place one]
@@ -258,7 +272,7 @@ export default {
     const splash = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.2, 0.9, 1, 10, 1, true)), keep(new THREE.MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }))); m.visible = false; scene.add(m); return { m, t: 9 }; });
     const fx = (list, x, y, z) => { const b = list.find(b => b.t > 1) || list[0]; b.t = 0; b.m.position.set(x, y, z); b.m.visible = true; };
 
-    let T = 0, phase = 'intro', pt = 0, cast = 0, shake = 0, bx = 0, vb = 0, cutDone = false, sirenT = 0, sirenHi = false;
+    let pv = -1, T = 0, phase = 'intro', pt = 0, cast = 0, shake = 0, bx = 0, vb = 0, cutDone = false, sirenT = 0, sirenHi = false;
     // the law: the warden's boat and the deputy's jet ski. x is the middle of the boat along the lake; r how fast it closes on
     // the pontoon; evid the evidence cooler (fish that a hit spills to the thrower)
     const W = { on: false, park: null, hl: WL, g: wb, ch: warden, hat: wHat, x: -99, r: 0, stun: 0, back: 0, cool: 0, stuck: 0, hold: 0, enter: true, hits: 0, busts: 0, evid: [], hatT: 9, spin: 0 };
@@ -303,9 +317,9 @@ export default {
         c.fly = { t: 0, rel: true, x0: c.lx - 0.3, y0: DECK + 1.7, x1: landRel(c, c.held), z: boat.position.z + c.lz * 0.5, left: Math.max(0.25, FUSE - c.held - FLY), state: 'air', y: DECK + 1.7, x: px(c) };
         ctx.status(c.seat, { msg: 'THROWN' });
       } else {
-        c.done = true; const d = 2.2 + Math.min(c.held, FUSE) / FUSE * 21, x0 = c.ch.root.position.x + 0.3;
-        c.fly = { t: 0, rel: false, x0, y0: 1.5, x1: Math.min(SHORE + d, 23.5), z: c.z * 0.6, left: Math.max(0.25, FUSE - c.held - FLY), state: 'air', y: 1.5, x: x0 };
-        ctx.screen(c.seat, { kind: 'wait', title: 'Thrown', body: `About ${Math.round(c.fly.x1 - SHORE)} feet out. Fingers crossed.` });
+        c.done = true; const x0 = c.ch.root.position.x + 0.3;
+        c.fly = { t: 0, rel: false, x0, y0: 1.9, x1: reach(c.held), z: c.z * 0.6, left: Math.max(0.25, FUSE - c.held - FLY), state: 'air', y: 1.9, x: x0 };
+        ctx.screen(c.seat, { kind: 'wait', title: 'Thrown', body: `About ${Math.round((c.fly.x1 - SHORE) / NEAR)} feet out. Fingers crossed.` });
       }
       c.thrown.visible = true; ctx.tone({ type: 'sine', f0: 500, f1: 260, dur: 0.25, vol: 0.06 });
     }
@@ -342,7 +356,7 @@ export default {
       waterTop.scale.x = shine.scale.x = 2.4; rip.repeat.set(12, 2);
       const span = Math.min(5.6, (n - 1) * 0.95);
       C.forEach((c, i) => {
-        c.lx = -1.1 + (n > 1 ? (i / (n - 1) - 0.5) * span : 0); c.lz = 0.45; boat.add(c.ch.root); c.ch.root.position.set(c.lx, DECK, c.lz); c.ch.root.rotation.y = -PI / 2 + 0.4; c.ch.root.scale.setScalar(1.1);
+        c.lx = -1.1 + (n > 1 ? (i / (n - 1) - 0.5) * span : 0); c.lz = n > 3 ? (i % 2 ? -0.35 : 0.75) : 0.45; boat.add(c.ch.root); c.ch.root.position.set(c.lx, DECK, c.lz); c.ch.root.rotation.y = -PI / 2 + 0.4; c.ch.root.scale.setScalar(1.4);
         Object.assign(c, { held: 0, lit: false, done: false, fly: null, stun: 0, cool: 0, push: false, wasDown: !c.seat.bot, botWait: 0.5 + Math.random() * 1.5 }); c.hold.visible = c.bar.visible = c.thrown.visible = false; c.ch.st.move = 'stand';
       });
       Object.assign(W, { on: true, x: bx - PL - WL - 24, r: 0, stun: 0, back: 0, cool: 0, stuck: 0, hold: 0, enter: true, spin: 0 });
@@ -497,7 +511,7 @@ export default {
         if (D.on) { js.position.set(D.x, Math.sin(T * 5) * 0.08, D.z); js.rotation.z = Math.sin(T * 4) * 0.06; }
         if (W.hatT < 1.8) { // his hat flies off, then he finds his spare
           W.hatT += dt; const v = wHat.userData.v; v[1] -= 12 * dt; wHat.position.x += (v[0] - 2) * dt + vb * dt; wHat.position.y = Math.max(0.05, wHat.position.y + v[1] * dt); wHat.rotation.x += dt * 9; wHat.rotation.z += dt * 5;
-          if (W.hatT >= 1.8) { warden.body.add(wHat); wHat.position.set(0, wHat.userData.y, 0); wHat.rotation.set(0, 0, 0); }
+          if (W.hatT >= 1.8) { warden.body.add(wHat); wHat.position.set(0, wHat.userData.y, 0); wHat.rotation.set(0, 0, 0); wHat.scale.setScalar(1); } // (leaving the body gave it the body's own size on top of its own)
         }
         // fish: left behind ones are dealt again up ahead
         fish.forEach((f, i) => { const gone = f.dead ? !f.mesh.visible : f.x < cx - 22; if (gone) { const p = pool.find(p => p.def === f.def); fish[i] = chaseFish(p, f.mesh, 20 + rnd() * 14); } });
@@ -533,7 +547,10 @@ export default {
       // the water and the sun ride along with the camera; the ripples stay put on the lake
       if (inBoat) { waterTop.position.x = shine.position.x = cx; ride.position.x = cx; rip.offset.x = cx / (34 * 2.4 / 12); sun.position.set(cx - 10.4, 16, 10); sun.target.position.set(cx - 2.4, 0, 0); }
       else rip.offset.x = T * 0.01;
-      shake = Math.max(0, shake - dt * 1.4); fitCam(); camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
+      if (inBoat) { // the chase: from the pontoon's nose back to whoever is closest behind, and wide enough for every arrow and stick
+        let x0 = bx - PL - 7.5; if (W.on) x0 = Math.min(x0, W.x - WL - 0.8); if (D.on) x0 = Math.min(x0, D.x - JL - 1); for (const c of C) { if (c.lit) x0 = Math.min(x0, bx + landRel(c, c.held) - 1.2); else if (c.fly) x0 = Math.min(x0, c.fly.x - 1.5); } x0 = Math.max(x0, bx - 26);
+        const x1 = bx + PL + 2.6, first = pv < 0, k = first ? 1 : 1 - Math.exp(-dt * 2.2), w = Math.max(20, x1 - x0); if (first) pv = 0; view.x += vb * dt; view.w += (w - view.w) * k; view.x += (Math.min((x0 + x1) / 2, run.lineX + 1) - view.x) * k; }
+      drift(); shake = Math.max(0, shake - dt * 1.4); fitCam(); camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
     };
     function finish() {
       el.siren.classList.remove('on', 'hot');
