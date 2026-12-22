@@ -654,13 +654,14 @@ export default {
     }
 
     // ----- the light: a room with a friend in it is lit, the rest wait in the blue; in a power cut only the crew's lamps are left -----
-    const roomLit = new Float32Array(ROOMS.length);
+    const roomLit = new Float32Array(ROOMS.length), who = new Float32Array(ROOMS.length), beside = new Uint8Array(GW * ROWS); // beside: the rooms a wall or doorway cell touches, a bit each
+    for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) for (const [dc, dr] of N8) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || c2 >= GW || r2 < 0 || r2 >= GH) continue; const q = roomIdx[r2 * GW + c2]; if (q >= 0) beside[r * GW + c] |= 1 << q; }
     function stepLight(dt) {
-      const k = Math.min(1, dt * 6), who = ROOMS.map(() => 0); for (const f of F) if (!f.down) { const r = roomOf(f.x, f.z); if (r >= 0) who[r] = 1; } if (H.st === 'tied' && H.known) { const r = roomOf(H.x, H.z); if (r >= 0) who[r] = Math.max(who[r], 0.8); }
+      const k = Math.min(1, dt * 6); who.fill(0); for (const f of F) if (!f.down) { const r = roomOf(f.x, f.z); if (r >= 0) who[r] = 1; } if (H.st === 'tied' && H.known) { const r = roomOf(H.x, H.z); if (r >= 0) who[r] = Math.max(who[r], 0.8); }
       if (cut || phase === 'over') who.fill(1); for (let i = 0; i < who.length; i++) roomLit[i] += (who[i] - roomLit[i]) * k;
       const blk = dark > 0 && phase === 'sneak';
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < GW; c++) {
-        const o = r * GW + c; let l; if (r >= GH) l = 0.62; else { const id = roomIdx[o]; if (id >= 0) l = 0.3 + 0.55 * roomLit[id]; else { l = 0; for (const [dc, dr] of N8) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || c2 >= GW || r2 < 0 || r2 >= GH) continue; const j = roomIdx[r2 * GW + c2]; if (j >= 0 && roomLit[j] > l) l = roomLit[j]; } l = 0.34 + 0.5 * l; } }
+        const o = r * GW + c; let l; if (r >= GH) l = 0.62; else { const id = roomIdx[o]; if (id >= 0) l = 0.3 + 0.55 * roomLit[id]; else { l = 0; for (let m = beside[o], q = 0; m; m >>= 1, q++) if (m & 1 && roomLit[q] > l) l = roomLit[q]; l = 0.34 + 0.5 * l; } }
         if (blk) l *= 0.22; let warm = 0; const x = wx(c), z = wz(r);
         for (const f of F) { if (f.down) continue; const dx = f.x - x, dz = f.z - z, d2 = dx * dx + dz * dz; if (d2 < 9) { const w = (1 - d2 / 9) * (blk ? 0.6 : 0.2); if (w > warm) warm = w; } }
         const e = o * 3, cold = clamp((0.75 - l) * 0.9, 0, 0.5), a = l * (1 - cold * 0.75) + warm, b = l * (1 - cold * 0.5) + warm * 0.88, d = l + warm * 0.6;
@@ -686,9 +687,9 @@ export default {
       const drawCam = () => {
         const f = R.holder; if (!f) return; vis.length = 0; const hide = (o, on) => { if (o.visible !== on) { vis.push(o, o.visible); o.visible = on; } };
         // only what the camera could see: anyone behind a wall, behind the lens or right up against it is left out
-        const sees = (x, z) => { const dx = x - f.x, dz = z - f.z, d = Math.sqrt(dx * dx + dz * dz); return d > 1.15 && (dx * Math.sin(camH) + dz * Math.cos(camH)) > d * 0.45 && los(f.x, f.z, x, z); };
+        const sees = (x, z) => { const dx = x - f.x, dz = z - f.z, d = Math.sqrt(dx * dx + dz * dz); return d > 1.15 && d < 21 && (dx * Math.sin(camH) + dz * Math.cos(camH)) > d * 0.45 && los(f.x, f.z, x, z); };
         for (const g of goons) { const s = sees(g.x, g.z); hide(g.g, s); g.beam.visible = s && g.ko <= 0; for (const t of [g.tags.q, g.tags.x, g.tags.z]) hide(t, false); }
-        let friends = 0; for (const o of NEAR) o.nd = far(o.x, o.z, f.x, f.z); NEAR.sort((a, b) => a.nd - b.nd); for (const o of NEAR) { hide(o.ch.root, o !== f && friends < 3 && o.nd > 2 && o.ch.root.visible && sees(o.x, o.z) && !!++friends); hide(o.tag, false); hide(o.help, false); } { const s = sees(H.x, H.z); hide(H.ch.root, s); hide(chair, s && H.st === 'tied'); } hide(H.tag, false); hide(H.help, false); hide(B.tag, false); hide(rings, false); hide(arrow, false);
+        let friends = 0; for (const o of NEAR) o.nd = far(o.x, o.z, f.x, f.z); NEAR.sort((a, b) => a.nd - b.nd); for (const o of NEAR) { hide(o.ch.root, o !== f && friends < 2 && o.nd > 2 && o.ch.root.visible && sees(o.x, o.z) && !!++friends); hide(o.tag, false); hide(o.help, false); } { const s = sees(H.x, H.z); hide(H.ch.root, s); hide(chair, s && H.st === 'tied'); } hide(H.tag, false); hide(H.help, false); hide(B.tag, false); hide(rings, false); hide(arrow, false);
         fog.near = 5; fog.far = 22; fog.color.copy(DARK); world.background.copy(DARK); walls.scale.y = 1; ceiling.visible = true; U.uOn.value = 0; const k = dark > 0 ? 0.55 : 1; hemi.intensity = 0.85 * k; sun.intensity = 0.25 * k; rim.intensity = 0.3 * k; lamp.intensity = 2.6;
         view(r, layout.pip, pipCam);
         for (let i = vis.length - 2; i >= 0; i -= 2) vis[i].visible = vis[i + 1]; for (const g of goons) g.beam.visible = false;

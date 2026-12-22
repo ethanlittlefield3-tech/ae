@@ -440,7 +440,7 @@ export default {
       for (const c of C) if (c.mimic && !c.gone) { const d = c.ch ? c.ch.body : c.body; if (d.visible) { d.visible = false; hid.push(d); } for (const l of c.legs || []) if (l.visible) { l.visible = false; hid.push(l); } c.form.scale.setScalar(1); }
       blobs.visible = false; rings.visible = false;
       // who works near the register is in the picture; the rest of the crew only cost it (a body is eight draws)
-      const crew = F.filter(f => f.ch.root.visible).sort((a, b) => Math.hypot(a.x - 5.5, a.z - 3) - Math.hypot(b.x - 5.5, b.z - 3)).slice(3); for (const f of crew) f.ch.root.visible = false;
+      const crew = F.filter(f => f.ch.root.visible).sort((a, b) => Math.hypot(a.x - 5.5, a.z - 3) - Math.hypot(b.x - 5.5, b.z - 3)).slice(2); for (const f of crew) f.ch.root.visible = false;
       try { r.setRenderTarget(RT); r.clear(); r.render(scene, ccCam); } finally { r.setRenderTarget(null); }
       for (const f of crew) f.ch.root.visible = true;
       for (const d of hid) d.visible = true; for (const c of C) if (c.mimic && !c.gone && c.st !== 'reveal' && c.st !== 'flee' && c.st !== 'hunt' && c.st !== 'drag') c.form.scale.setScalar(0.62);
