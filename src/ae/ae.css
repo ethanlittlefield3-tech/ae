@@ -1481,7 +1481,7 @@ body:has(.hud-abduction) #ae-kb { top: 40vh; bottom: auto; }
 .hud-surgeon .tl { grid-row: span 2; font: 800 clamp(12px,1.04vw,17px)/1 var(--font); letter-spacing: .08em; padding: .35em .5em; border-radius: 4px; color: #0B1512; background: var(--tc); min-width: 5.4em; text-align: center; }
 .hud-surgeon .tx { font: 700 clamp(11px, 1.12vw, 18px)/1.2 var(--font); color: #EDF3EA; }
 .hud-surgeon .tx em { font-style: normal; color: var(--ok); margin-left: .3em; }
-.hud-surgeon .tx small { color: #8fb3ad; font-size: .8em; margin-left: .3em; }
+.hud-surgeon .tx small { color: #8fb3ad; font-size: .92em; margin-left: .3em; }
 .hud-surgeon .who { font: 800 clamp(12px,1.04vw,16px)/1.1 var(--font); letter-spacing: .06em; }
 .hud-surgeon .who i { font-style: normal; margin-right: .5em; text-shadow: 1px 1px 0 #000; }
 .hud-surgeon .who i.none { color: var(--al); animation: blink .8s steps(1) infinite; }
