@@ -421,9 +421,15 @@ export function createGame({ renderer, net, couch, quality }) {
   const prime = root => root.traverse(o => { if (o.isInstancedMesh && !o.instanceColor) o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.instanceMatrix.count * 3).fill(1), 3); });
   function warm() {
     try {
-      for (const sc of [game.scene, game.world]) if (sc && sc.isScene) { prime(sc); renderer.compile(sc, game.camera); warmShadows(sc, sc, game.camera); }
+      for (const sc of [game.scene, game.world]) if (sc && sc.isScene) { onePass(sc); prime(sc); renderer.compile(sc, game.camera); warmShadows(sc, sc, game.camera); }
     } catch (e) { }
   }
+  // A see-through material shown from both sides is drawn twice by three, its back faces then its front, and marked changed
+  // both times, so three works its shader out again on every draw of every frame (a big part of the TV's time in games full
+  // of rings, glows and panels). One that writes no depth looks the same drawn once from both sides, so it is: when the game
+  // comes up, and every second for things the game makes later (onePassT).
+  const onePass = root => root.traverse(o => { const m = o.material; if (!m) return; for (const x of Array.isArray(m) ? m : [m]) if (x.transparent && x.side === THREE.DoubleSide && !x.depthWrite && !x.forceSinglePass) x.forceSinglePass = true; });
+  let onePassT = 0;
   // Shadows: everything that casts one is drawn into the light's shadow map with three's own depth material, set the way the
   // thing's material is (its side, its texture, its alpha test), with no fog. compile() leaves those out, so the first shadow
   // of a kind (a movie game's first scene with things that cast one) made its shader mid-play. They are made here on stand-ins
@@ -689,7 +695,7 @@ export function createGame({ renderer, net, couch, quality }) {
     if (state === 'game' && game) {
       if (dark) return;
       let done = false;
-      try { game.update(dt); if (draw) { declutter(dt); renderer.render(game.scene, game.camera); } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
+      try { game.update(dt); if ((onePassT -= dt) <= 0) { onePassT = 1; for (const sc of [game.scene, game.world]) if (sc && sc.isObject3D) onePass(sc); } if (draw) { declutter(dt); renderer.render(game.scene, game.camera); } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
       if (done) endGame();
       else if ((ran += dt) > (G.cap > 0 ? G.cap : limit)) overtime();
       return;

@@ -152,12 +152,29 @@ export default {
     // ----- the HUD: a brass floor indicator, a button panel with everyone on it, the finish board -----
     hud.insertAdjacentHTML('beforeend', `<div class="ind"><b>ELEVATOR</b><span class="race"></span></div>
       <div class="panel">${names.map((nm, f) => `<div class="fb" style="bottom:${(f + 0.5) / NF * 100}%"><u>${f === 0 ? 'L' : f === NF - 1 ? 'R' : f}</u></div>`).join('')}${F.map(f => `<i style="--pc:${ctx.color(f.seat)}"></i>`).join('')}</div>
-      <div class="board"></div><div class="clock"></div><div class="title"></div>`);
-    const el = { race: hud.querySelector('.race'), btns: [...hud.querySelectorAll('.panel .fb')], dots: [...hud.querySelectorAll('.panel i')], board: hud.querySelector('.board'), clock: hud.querySelector('.clock'), title: hud.querySelector('.title') };
+      <div class="board"></div><div class="clock"></div><div class="title"></div>${F.map(f => `<div class="off" style="--pc:${ctx.color(f.seat)}"><b></b><span></span></div>`).join('')}`);
+    const el = { offs: [...hud.querySelectorAll('.off')], race: hud.querySelector('.race'), btns: [...hud.querySelectorAll('.panel .fb')], dots: [...hud.querySelectorAll('.panel i')], board: hud.querySelector('.board'), clock: hud.querySelector('.clock'), title: hud.querySelector('.title') };
+    el.offs.forEach((e, i) => { e.lastElementChild.textContent = F[i].seat.name; e.side = -1; });
+    // a racer the camera leaves out: their name at the top or the bottom edge of the TV, under them or over them, pointing their way
+    const OV = new THREE.Vector3(), rows = [[], []];
+    function offTags(play, use) {
+      camera.updateMatrixWorld(); rows[0].length = rows[1].length = 0;
+      F.forEach((f, i) => {
+        const e = el.offs[i]; let side = -1;
+        if (play && !f.done) { OV.copy(f.ch.root.position); OV.y += f.head * 0.5; OV.project(camera); if (OV.y > 1 - 2 * (1 - use) + 0.05) side = 0; else if (OV.y < -1.02) side = 1; if (side >= 0) rows[side].push({ e, x: OV.x * 0.5 + 0.5 }); }
+        if (e.side !== side) { e.side = side; e.className = side < 0 ? 'off' : side ? 'off on down' : 'off on up'; }
+      });
+      rows.forEach((row, side) => { // side by side, never on top of each other, clear of the floor panel, the finish board and the clock
+        row.sort((a, b) => a.x - b.x); let x = 0;
+        for (const o of row) o.x = x = Math.max(o.x, 0.14, x + 0.1);
+        let lim = side ? 0.7 : 0.8; for (let k = row.length - 1; k >= 0; k--, lim -= 0.1) row[k].x = Math.min(row[k].x, lim);
+        for (const o of row) { const l = (o.x * 100).toFixed(1) + '%'; if (o.e.style.left !== l) o.e.style.left = l; }
+      });
+    }
     let titleT = 0; function title(a, b = '', secs = 1.8) { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
     const ding = (hi = 1) => { ctx.tone({ type: 'sine', f0: 1320 * hi, f1: 1320 * hi, dur: 0.12, vol: 0.05 }); setTimeout(() => ctx.tone({ type: 'sine', f0: 1050 * hi, f1: 1050 * hi, dur: 0.22, vol: 0.05 }), 130); };
 
-    let T = 0, phase = 'intro', pt = ctx.test ? 1 : 3.6, race = 0, dir = 1, rt = 0, lastT = -1, order = [], camY = 4, camD = 40, shake = 0;
+    let T = 0, phase = 'intro', pt = ctx.test ? 1 : 3.6, race = 0, dir = 1, rt = 0, lastT = -1, order = [], camY = 4, camD = 40, camMid = 0, shake = 0;
     const races = [];
     const G = { scene, camera, done: false, results: [], headline: '', F, cars, vents, furn, NF, tower, posOf, get phase() { return phase; }, get race() { return race; }, get dir() { return dir; }, get order() { return order; }, get lastT() { return lastT; }, get rt() { return rt; } };
     const goal = () => dir > 0 ? NF - 1 : 0;
@@ -363,17 +380,23 @@ export default {
       doors.instanceMatrix.needsUpdate = true;
       fin.material.opacity = 0.25 + Math.sin(T * 5) * 0.12;
 
-      // camera: frame everyone still racing, from the whole tower down to a few floors
-      const live = F.filter(f => !f.done), ys = (live.length ? live : F).map(f => posOf(f).y);
-      let lo = Math.min(...ys), hi = Math.max(...ys); if (play && live.length) { const gy = goal() * FH; if (order.length || Math.abs(gy - (dir > 0 ? hi : lo)) < FH * 2.5) { lo = Math.min(lo, gy); hi = Math.max(hi, gy); } }
-      lo -= 0.6; hi += 2.6; const asp = camera.aspect || 16 / 9, tn = Math.tan(camera.fov * PI / 360), USE = 0.8; // the HUD takes the top fifth
-      const full = (NF * FH + 3) / 2 / tn / USE, D = Math.min(full, Math.max((XOUT + 1.4) / (tn * asp) / 0.84, (hi - lo) / 2 / tn / USE, 20)), visH = D * tn * 2;
-      camD += (D - camD) * Math.min(1, dt * 2); camY += ((lo + hi) / 2 + visH * (1 - USE) / 2 - camY) * Math.min(1, dt * 2.5);
+      // camera: as close as the tower's width lets it, on the biggest bunch still racing (a tie stays with the bunch it is on), and
+      // the goal too when it fits. Whoever that leaves out shows at the edge of the TV (offTags). It used to pull back until
+      // everyone fitted: one racer on the roof and the rest in the lobby was the whole tower, with everyone in it a dot.
+      const asp = camera.aspect || 16 / 9, tn = Math.tan(camera.fov * PI / 360), USE = 0.8; // the HUD takes the top fifth
+      const full = (NF * FH + 3) / 2 / tn / USE, D = Math.min(full, Math.max((XOUT + 1.4) / (tn * asp) / 0.84, 20)), visH = D * tn * 2, SPAN = visH * USE - 3.2;
+      const live = F.filter(f => !f.done), ys = (live.length ? live : F).map(f => posOf(f).y).sort((a, b) => a - b);
+      let lo = ys[0], hi = ys[0], best = -1;
+      for (let i = 0, j = 0; i < ys.length; i++) { while (j + 1 < ys.length && ys[j + 1] - ys[i] <= SPAN) j++; const sc = j - i + 1 - Math.min(0.9, Math.abs((ys[i] + ys[j]) / 2 - camMid) / 1000); if (sc > best) { best = sc; lo = ys[i]; hi = ys[j]; } }
+      if (play && live.length) { const gy = goal() * FH; if ((order.length || Math.abs(gy - (dir > 0 ? hi : lo)) < FH * 2.5) && Math.max(hi, gy) - Math.min(lo, gy) <= SPAN) { lo = Math.min(lo, gy); hi = Math.max(hi, gy); } }
+      camMid = (lo + hi) / 2; lo -= 0.6; hi += 2.6;
+      camD += (D - camD) * Math.min(1, dt * 2); camY += (Math.max((lo + hi) / 2 + visH * (1 - USE) / 2, visH / 2 - 2.4) - camY) * Math.min(1, dt * 2.5); // (never more than a strip of street under the lobby)
       scene.fog.near = camD + 25; scene.fog.far = camD + 110;
       shake = Math.max(0, shake - dt);
       const cx = -camD * tn * asp * 0.07; camera.position.set(cx + Math.sin(T * 50) * shake * 0.3, camY + 0.8 + Math.cos(T * 47) * shake * 0.2, camD); camera.lookAt(cx, camY, 0);
       sun.position.set(6, camY + 12, 20); sun.target.position.set(0, camY, 0); const ss = camD * tn * 1.15; Object.assign(sun.shadow.camera, { left: -ss * asp, right: ss * asp, top: ss, bottom: -ss }); sun.shadow.camera.updateProjectionMatrix();
       const ts = Math.max(1, camD / 30); for (const f of F) f.tag.scale.set(1.6 * 1.1 * ts, 0.4 * 1.1 * ts, 1);
+      offTags(play, USE);
 
       // the HUD
       const on = new Array(NF).fill(0); F.forEach((f, i) => { const y = posOf(f).y / FH; el.dots[i].style.bottom = (Math.max(0, Math.min(NF - 1, y)) + 0.5) / NF * 100 + '%'; el.dots[i].style.left = 30 + (i % 4) * 14 + '%'; el.dots[i].classList.toggle('done', f.done); if (!f.done) on[Math.max(0, Math.min(NF - 1, Math.round(y)))]++; });

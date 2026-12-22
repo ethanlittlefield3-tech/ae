@@ -95,6 +95,9 @@ export default {
     // ================= shapes: every kind of ship is two instanced meshes, a hull in the team's colour and glowing trim in the admiral's =================
     const hullM = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.35 }));
     const trimM = keep(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    // the stations and the keg are plain meshes: their own copies, since one material drawn both instanced and plain makes three
+    // work its shader out again at every switch, every frame
+    const hullP = keep(hullM.clone()), trimP = keep(trimM.clone());
     const geoOf = parts => { const g = new THREE.Group(); parts.forEach(p => g.add(p)); bake(g, [], { shadows: false }); const m = g.children.find(c => c.userData.baked); return keep(m.geometry); };
     const B = (x, y, z) => new THREE.BoxGeometry(x, y, z), C = (rt, rb, h, s = 10) => new THREE.CylinderGeometry(rt, rb, h, s), Co = (r, h, s = 8) => new THREE.ConeGeometry(r, h, s);
     const rz = [0, 0, -PI / 2]; // a cylinder or cone pointing forward (+x)
@@ -134,7 +137,7 @@ export default {
       for (let i = 0; i < 3; i++) { const a = (i - 1) * 0.9 + (t ? PI : 0), tx = Math.cos(a) * 6.2, tz = Math.sin(a) * 6.2; hp.push(P(C(0.7, 0.9, 0.9, 8), dk, [tx, 1.6, tz]), P(B(1.4, 0.3, 0.3), 0x30343c, [tx + Math.cos(a) * 0.7, 1.9, tz + Math.sin(a) * 0.7], { r: [0, -a, 0] })); turrets.push({ x: sx + tx, z: tz, cd: Math.random(), tgt: null, tt: 0 }); }
       const gl = [P(new THREE.TorusGeometry(6.2, 0.12, 6, 48), lt, [0, 1.62, 0], { r: [PI / 2, 0, 0] }), P(C(1.2, 1.2, 0.3, 16), 0xffffff, [0, 3.85, 0]), P(new THREE.TorusGeometry(REGEN_R, 0.08, 4, 80), dk, [0, -0.9, 0], { r: [PI / 2, 0, 0] }), P(B(0.4, 0.4, 0.4), 0xffffff, [0, 7.6, 0])];
       for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; gl.push(P(B(1.2, 0.2, 0.62), lt, [Math.cos(a) * 4.8, 1.2, Math.sin(a) * 4.8], { r: [0, -a, 0] })); }
-      const g1 = new THREE.Mesh(geoOf(hp), hullM), g2 = new THREE.Mesh(geoOf(gl), trimM), root = new THREE.Group(); root.add(g1, g2); root.position.set(sx, 0, 0); scene.add(root);
+      const g1 = new THREE.Mesh(geoOf(hp), hullP), g2 = new THREE.Mesh(geoOf(gl), trimP), root = new THREE.Group(); root.add(g1, g2); root.position.set(sx, 0, 0); scene.add(root);
       return { team: t, x: sx, z: 0, r: 7, hp: Math.round(3200 * HPK), max: Math.round(3200 * HPK), turrets, root, dir, station: true, alive: true, flash: 0, warn: 0 };
     });
 
@@ -142,7 +145,7 @@ export default {
     const keg = { m: 0, lock: 0, fire: null, root: new THREE.Group() };
     {
       const wood = 0x8a5a2e, steel = 0xc8ccd4, parts = [P(C(3, 3, 5.6, 18), wood, [0, 0, 0]), P(C(3.25, 3.25, 0.4, 18), steel, [0, 2.2, 0]), P(C(3.25, 3.25, 0.4, 18), steel, [0, -2.2, 0]), P(C(3.45, 3.45, 0.5, 18), steel, [0, 0, 0]), P(C(2.6, 2.6, 0.2, 18), 0xa8aeb8, [0, 2.85, 0]), P(C(0.4, 0.4, 0.9, 8), steel, [0, 3.3, 0]), P(B(1.4, 0.25, 0.25), 0x202020, [0.6, 3.7, 0])];
-      const km = new THREE.Mesh(geoOf(parts), hullM); km.rotation.z = PI / 2; km.position.y = 2; keg.root.add(km);
+      const km = new THREE.Mesh(geoOf(parts), hullP); km.rotation.z = PI / 2; km.position.y = 2; keg.root.add(km);
       keg.ring = new THREE.Mesh(keep(new THREE.RingGeometry(KEG_R - 0.35, KEG_R, 64)), keep(new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: 0.75, toneMapped: false, side: THREE.DoubleSide, depthWrite: false })));
       keg.ring.rotation.x = -PI / 2; keg.ring.position.y = -0.8; scene.add(keg.root, keg.ring); keg.km = km;
     }
@@ -206,8 +209,9 @@ export default {
     const bubbleM = pool(new THREE.SphereGeometry(1, 24, 12), ADD({}), 4);
     const ringM = pool(new THREE.RingGeometry(0.82, 1, 32).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.85, depthWrite: false }), 8);
     // sparks: one pool for engine trails, muzzle flashes, hit sparks, debris and station fires
-    const SPARKS = [], SPARK_CAP = 700, sparkM = pool(new THREE.IcosahedronGeometry(1, 0), ADD({}), SPARK_CAP);
-    function spark(x, y, z, vx, vy, vz, size, col, life, grow = 0) { if (SPARKS.length >= SPARK_CAP) return; SPARKS.push({ x, y, z, vx, vy, vz, size, col: col.isColor ? col.clone() : new THREE.Color(col), t: 0, life, grow }); }
+    // sparks are kept and used again (the engine trails made hundreds of objects and colours a second for the collector)
+    const SPARKS = [], SPARE = [], SPARK_CAP = 700, sparkM = pool(new THREE.IcosahedronGeometry(1, 0), ADD({}), SPARK_CAP);
+    function spark(x, y, z, vx, vy, vz, size, col, life, grow = 0) { if (SPARKS.length >= SPARK_CAP) return; const p = SPARE.pop() || { col: new THREE.Color() }; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.size = size; p.t = 0; p.life = life; p.grow = grow; if (col.isColor) p.col.copy(col); else p.col.set(col); SPARKS.push(p); }
     function burst(x, z, n, speed, col, size = 0.35, life = 0.5, y = 0.8) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random() * 0.8); spark(x, y, z, Math.cos(a) * v, (Math.random() - 0.2) * speed * 0.4, Math.sin(a) * v, size * (0.6 + Math.random() * 0.8), col, life * (0.6 + Math.random() * 0.8)); } }
     // a chevron in front of every admiral's lead ship: which way the fleet points (and so where the beam goes)
     const chevM = pool(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.7), new THREE.Vector2(1.1, 0), new THREE.Vector2(0, -0.7), new THREE.Vector2(0.35, 0)])).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }), 8);
@@ -343,7 +347,7 @@ export default {
 
     // ================= the HUD: a tactical holo look; station bars and the keg up top, the admirals along the bottom =================
     const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-    const card = f => `<div class="bt-adm${f.seat ? '' : ' ai'}" style="--pc:${f.col}"><div class="nm"><span>${esc(f.name)}</span><i>${f.RL.nick}</i></div><div class="hp"><i></i></div><div class="sp"><em>${f.RL.special}</em><b></b></div><div class="dead">SUNK <b></b></div></div>`;
+    const card = f => `<div class="bt-adm${f.seat ? '' : ' ai'}" style="--pc:${f.col}"><div class="nm"><span>${esc(f.name)}</span><i>${f.RL.nick.replace(/^THE /, '')}</i></div><div class="hp"><i></i></div><div class="sp"><em>${f.RL.special}</em><b></b></div><div class="dead">SUNK <b></b></div></div>`;
     hud.innerHTML = `<div class="bt-scan"></div>
       <div class="bt-top"><div class="bt-st red"><div class="tn">${TEAMS[0].name}</div><div class="bar"><i></i><u></u></div><small>STATION</small></div>
         <div class="bt-mid"><div class="bt-clock">4:00</div><div class="bt-keg"><span class="l">◀</span><div class="kbar"><i></i><b>🍺</b></div><span class="r">▶</span></div><small class="bt-kegtxt">THE KEG</small></div>
@@ -406,11 +410,12 @@ export default {
       f.ax += sx * spd * go * dt; f.az += -sy * spd * go * dt;
       f.ax = clamp(f.ax, -AX, AX); f.az = clamp(f.az, -AZ, AZ);
       for (const st of ST) { const dx = f.ax - st.x, dz = f.az - st.z, d = Math.hypot(dx, dz), m = st.r + 4; if (d < m) { f.ax = st.x + dx / (d || 1) * m; f.az = st.z + dz / (d || 1) * m; } }
-      // the ships chase their places in the formation
+      // the ships chase their places in the formation: stiff enough that a push of the stick shows in a third of a second and a
+      // fleet coasts a little when let go (it trailed by 0.4 s and took over a second to reach full speed, which read as a dead stick)
       const vmax = RL.sp * 1.4 * (f.boost > 0 ? BOOST_K : 1);
       for (const s of f.ships) {
-        if (!s.alive) continue; const [wx, wz] = slot(f, s); let dvx = (wx - s.x) * 2.4, dvz = (wz - s.z) * 2.4; const m = Math.hypot(dvx, dvz); if (m > vmax) { dvx *= vmax / m; dvz *= vmax / m; }
-        const k = Math.min(1, dt * 3.2); s.vx += (dvx - s.vx) * k; s.vz += (dvz - s.vz) * k; s.x += s.vx * dt; s.z += s.vz * dt;
+        if (!s.alive) continue; const [wx, wz] = slot(f, s); let dvx = (wx - s.x) * 6, dvz = (wz - s.z) * 6; const m = Math.sqrt(dvx * dvx + dvz * dvz); if (m > vmax) { dvx *= vmax / m; dvz *= vmax / m; }
+        const k = Math.min(1, dt * 10); s.vx += (dvx - s.vx) * k; s.vz += (dvz - s.vz) * k; s.x += s.vx * dt; s.z += s.vz * dt;
         const da = wrapA(f.head - s.a) * Math.min(1, dt * 5); s.a += da; s.roll = (s.roll || 0) + (clamp(-da / Math.max(dt, 1e-3) * 0.35, -0.4, 0.4) - (s.roll || 0)) * Math.min(1, dt * 4);
       }
       // fighters: circle the carrier, dive at anything close (anything at all while scrambled)
@@ -532,7 +537,7 @@ export default {
       // a hurt station smokes, then burns
       for (const st of ST) { const k = st.hp / st.max; if (!st.alive || k > 0.6 || Math.random() > (k < 0.3 ? 0.7 : 0.3) * dt * 30) continue; const a = Math.random() * TAU, r = Math.random() * 5;
         spark(st.x + Math.cos(a) * r, 2, st.z + Math.sin(a) * r, (Math.random() - 0.5) * 1.5, 3 + Math.random() * 3, (Math.random() - 0.5) * 1.5, 0.6 + Math.random() * 0.6, k < 0.3 ? (Math.random() < 0.6 ? 0xff7a20 : 0xffd060) : 0x705040, 0.9, 0.8); }
-      n = 0; for (let i = SPARKS.length - 1; i >= 0; i--) { const p = SPARKS[i]; p.t += dt; const k = p.t / p.life; if (k >= 1) { SPARKS.splice(i, 1); continue; }
+      n = 0; for (let i = SPARKS.length - 1; i >= 0; i--) { const p = SPARKS[i]; p.t += dt; const k = p.t / p.life; if (k >= 1) { SPARE.push(p); SPARKS[i] = SPARKS[SPARKS.length - 1]; SPARKS.pop(); continue; }
         const dr = Math.max(0, 1 - dt * 2.5); p.vx *= dr; p.vz *= dr; p.vy *= dr; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         M4.compose(V.set(p.x, p.y, p.z), Q.identity(), S.setScalar(Math.max(0.01, p.size * (1 + p.grow * k)))); sparkM.setMatrixAt(n, M4); sparkM.setColorAt(n, CL.copy(p.col).multiplyScalar(1 - k)); n++; }
       sparkM.count = n; sparkM.instanceMatrix.needsUpdate = true; if (n) sparkM.instanceColor.needsUpdate = true;

@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = await import('playwright'); }
 const { chromium, devices } = playwright;
 
-const PORT = 8097, PEER = 9002, CODE = 'AETST', NET = `nosplash=1&nofs=1&peerhost=127.0.0.1&peerport=${PEER}&turn=off`;
+const PORT = +(process.env.AE_PORT || 8097), PEER = +(process.env.AE_PEER || 9002), CODE = 'AETST', NET = `nosplash=1&nofs=1&peerhost=127.0.0.1&peerport=${PEER}&turn=off`;
 const SLOW = Math.max(1, +process.env.TEST_SLOW || 1), FPS = +process.env.AE_FPS || 0, NAMES = ['ANNA', 'BO', 'CAZ', 'DEX', 'EDIE', 'FINN', 'GUS'];
 mkdirSync('tests/out', { recursive: true });
 // ----- which sections of the night this run plays -----
@@ -47,6 +47,20 @@ const waitFor = async (page, fn, arg, ms = 30000) => { try { await page.waitForF
 const tv$ = (fn, arg) => tv.evaluate(fn, arg);
 const tapOpt = (p, id) => p.locator(`.opts button[data-id="${id}"]`).click({ timeout: 8000 * SLOW });
 const draws = () => tv$(() => KIT.renderer.info.render.calls);
+// Words in the game's HUD that a couch can't read: every shown text under 13 px on a 1280x720 TV (font size times any
+// scaling), as [px, words, the element's class].
+const smallText = (min = 13) => tv$(min => {
+  const out = [], hud = document.getElementById('ae-hud'), tw = document.createTreeWalker(hud, NodeFilter.SHOW_TEXT), k720 = 720 / innerHeight;
+  while (tw.nextNode()) {
+    const t = tw.currentNode, s = t.textContent.replace(/\s+/g, ' ').trim(); if (!s) continue; const el = t.parentElement;
+    let o = 1, gone = false; for (let e = el; e && e !== document.body; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden') { gone = true; break; } o *= +c.opacity; }
+    if (gone || o < 0.3) continue; const b = el.getBoundingClientRect(); if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) continue;
+    // (how much a transform shrinks it: the smaller of the two ratios, since a tilted box is taller than the words in it)
+    const k = el.offsetHeight && el.offsetWidth ? Math.min(b.height / el.offsetHeight, b.width / el.offsetWidth) : 1, px = parseFloat(getComputedStyle(el).fontSize) * k * k720;
+    if (px < min) out.push([+px.toFixed(1), s.slice(0, 30), typeof el.className === 'string' ? el.className.split(' ')[0] : '']);
+  }
+  return out;
+}, min);
 // The smallest players' name tag on the TV now, as the height of its letters in px of a 720-line picture (the words fill
 // about 0.6 of a tag's height): only tags that are shown, in front of the camera and on the screen.
 const tagPx = () => tv$(() => {
@@ -549,6 +563,7 @@ try {
   // keep the runner's speed up until it lands: one long frame on a busy machine would otherwise snap it back to the idle stick
   ok('Running into someone shoves them', await waitFor(tv, () => { const g = AE.game; if (g.F[2].kx > 1 || g.F[2].x > 6.2 || g.phase !== 'play') return true; if (g.F[3].x < g.F[2].x) g.F[3].vx = 14; return false; }, null, 6000));
   await tv.screenshot({ path: 'tests/out/tv-queso.png' });
+  { const sm = await smallText(); ok("THE FLOOR IS QUESO's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   ok('THE FLOOR IS QUESO draws in under 200 draw calls', (await draws()) < 200, await draws());
   ok('The cheese rises and turns someone into a bubble, with a POP button', await waitFor(tv, () => AE.state !== 'game' || AE.game.F.some(f => f.in), null, 60000) && await (async () => { const i = await tv$(() => AE.state === 'game' ? AE.game.F.findIndex(f => f.in) : -1); return i < 0 || await waitFor(phones[i], () => /POP/.test(document.getElementById('scr').textContent), null, 5000); })());
   ok('The climb ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 60000));
@@ -572,6 +587,7 @@ try {
     ok("The cop's HEY! goes off on the TV", await waitFor(tv, () => AE.game.heys > 0 || AE.game.phase !== 'go', null, 5000) && await tv$(() => AE.game.heys > 0));
     ok('Doing nothing fails the test', await waitFor(tv, () => AE.state !== 'game' || AE.game.F.some(f => f.fails > 0), null, 30000));
     await tv.screenshot({ path: 'tests/out/tv-sobriety.png' });
+    { const sm = await smallText(); ok("FIELD SOBRIETY's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
     ok('FIELD SOBRIETY draws in under 150 draw calls', (await draws()) < 150, await draws());
     ok('The badge goes to somebody else at the next stop', await waitFor(tv, c => AE.state !== 'game' || (AE.game.stop === 1 && !!AE.game.cop && AE.game.cop.i !== c), ci, 90000)); }
   ok('After the last stop the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 150000));
@@ -902,6 +918,7 @@ try {
     await waitFor(phones[RB2], () => /SQUEEZE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000); await tapB(phones[RB2], 0, 62);
     ok('Aimed, and it clicked: the gun turns round and the shooter pulls again', await waitFor(tv, b => AE.game.turn && AE.game.turn.s.i === b && AE.game.turn.forced, RB2, 15000));
     await tv.waitForTimeout(400); await tv.screenshot({ path: 'tests/out/tv-russian.png' });
+    { const sm = await smallText(); ok("RUSSIAN's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
     ok('RUSSIAN draws in under 150 draw calls', (await draws()) < 150, await draws());
     await tv$(() => { const r = window.__ruGeo = []; const seen = new Set(); AE.game.scene.traverse(o => { const g = o.isMesh && o.geometry; if (!g || seen.has(g)) return; seen.add(g); const x = { name: g.type + '<' + (o.parent ? o.parent.type : '') + (o.userData.baked ? '*' : ''), freed: false }; r.push(x); g.addEventListener('dispose', () => { x.freed = true; }); }); });
     await tv$(i => AE.game.knockAllBut(i), RS);
@@ -964,7 +981,11 @@ try {
     await tv$(i => AE.game.place(i, -10, 14, 0), f);
     { const x0 = await tv$(i => AE.game.F[i].ax, f), za = await phones[k].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await phones[k].mouse.move(ax, ay); await phones[k].mouse.down(); await phones[k].mouse.move(ax + 60, ay, { steps: 4 });
-      ok('The stick flies that fleet', await waitFor(tv, ([i, a]) => AE.game.F[i].ax > a + 2 || AE.game.F[i].dead > 0, [f, x0], 10000)); await phones[k].mouse.up(); }
+      ok('The stick flies that fleet', await waitFor(tv, ([i, a]) => AE.game.F[i].ax > a + 2 || AE.game.F[i].dead > 0, [f, x0], 10000));
+      // the ships keep up with the stick: at full speed the flagship trails its place in the formation by under a quarter second
+      await tv.waitForTimeout(700);
+      const lag = await tv$(i => { const f = AE.game.F[i], s = f.ships.find(s => s.alive), c = Math.cos(f.head), si = Math.sin(f.head); return Math.hypot(f.ax + s.ox * c - s.oz * si - s.x, f.az + s.ox * si + s.oz * c - s.z) / f.RL.sp; }, f);
+      ok('A fleet answers the stick: at full speed its flagship is under a quarter second behind where the stick puts it', lag < 0.25, lag); await phones[k].mouse.up(); }
     { const g = fi[2]; await tv$(i => { AE.game.F[i].cd = 0; }, g); await tapB(phones[2], 0, 61);
       if (!await waitFor(tv, i => AE.game.F[i].cd > 0, g, 3000)) { await tv$(i => { AE.game.F[i].cd = 0; }, g); await holdB(phones[2], 0, 62); }
       ok('SPECIAL on the phone fires the fleet\'s special', await waitFor(tv, i => AE.game.F[i].cd > 0, g, 6000), await tv$(i => AE.game.F[i].role, g)); }
@@ -979,6 +1000,11 @@ try {
       ok('A sunk fleet: the phone says SPACE DUST', await waitFor(phones[4], () => /SPACE DUST/.test(document.getElementById('scr').textContent), null, 6000));
       ok('...and the station builds a new fleet a few seconds later', await waitFor(tv, i => AE.game.F[i].dead <= 0 && AE.game.F[i].ships.every(s => s.alive), w, 12000) && await waitFor(phones[4], () => /BOOST/.test(document.getElementById('scr').textContent), null, 8000)); }
     { const px = await tagPx(); ok("Every admiral's name tag reads from the couch: letters 14 px or more on a 720-line TV", px >= 13.9, px); }
+    { const sm = await smallText(); ok("BATTLE's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
+    // a see-through material drawn from both sides that writes no depth is drawn once (three draws it twice otherwise, marks it
+    // changed both times and works its shader out again on every draw)
+    { const n = await tv$(() => { let n = 0; AE.game.scene.traverse(o => { const m = o.material; for (const x of Array.isArray(m) ? m : m ? [m] : []) if (x.transparent && x.side === 2 && !x.depthWrite && !x.forceSinglePass) n++; }); return n; });
+      ok('No see-through two-sided material in BATTLE is drawn twice a frame', n === 0, n); }
     await tv.waitForTimeout(800); await tv.screenshot({ path: 'tests/out/tv-battle.png' });
     ok('BATTLE draws in under 150 draw calls', (await draws()) < 150, await draws());
     const lose = await tv$(() => { AE.game.kill(1); return AE.game.F.filter(f => f.team === 1 && f.seat).map(f => f.seat.uid); });
@@ -1000,6 +1026,10 @@ try {
       ok('The stick slides your thing along the wall', await waitFor(tv, ([i, x]) => AE.game.E[i].x > x + 0.5, [a, x0], 8000)); await phones[a].mouse.up(); }
     await tv.waitForTimeout(300); await tv.screenshot({ path: 'tests/out/tv-prophunt-hide.png' });
     for (const i of HI) await tapB(phones[i], 1, 61 + i);
+    // (a tap can be lost when the machine is busy: tap again, a bounded few times, for anyone not locked in yet; LOCK IN is a
+    // switch, so never for someone who is)
+    for (let k = 0; k < 3 && !(await waitFor(tv, () => AE.game.phase !== 'hide' || AE.game.hiders.every(e => e.locked), null, 3000)); k++)
+      for (const i of HI) if (await tv$(i => AE.game.phase === 'hide' && !AE.game.E[i].locked, i)) await tapB(phones[i], 1, 71 + i + k * 7);
     ok('Everyone LOCKED IN: the hide ends early and the hunter turns round', await waitFor(tv, () => AE.game.phase === 'turn' || AE.game.phase === 'hunt', null, 10000), JSON.stringify(await tv$(() => AE.game.hiders.map(e => e.locked))));
     ok("The hunter's phone gets a stick and FIRE; the hidden get TAUNT", await waitFor(phones[H1], () => /FIRE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '')) && (await Promise.all(HI.map(i => waitFor(phones[i], () => /TAUNT/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''))))).every(Boolean));
     await waitFor(tv, () => AE.game.phase === 'hunt', null, 8000);
@@ -1443,6 +1473,7 @@ try {
     { let off = false; for (let t = 0; t < 4 && !off; t++) { await holdB(pp, 0, 88); off = await waitFor(tv, c => AE.game.F[c].climb < 0, C3, 1500); } // mash: press again only if nobody came off
       ok('The pilot mashing SHAKE throws a climber off', off || await waitFor(tv, c => AE.game.F[c].climb < 0, C3, 3000)); }
     await tv.screenshot({ path: 'tests/out/tv-mech.png' });
+    { const sm = await smallText(); ok("SUPER MECH's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
     ok('SUPER MECH draws in under 150 draw calls', (await draws()) < 150, await draws());
     await tv$(() => AE.game.finishOff());
     ok('Core at zero: the mech blows up and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
@@ -1464,6 +1495,7 @@ try {
   ok('A chair in the hand: the phone says SWING', await waitFor(phones[4], () => /SWING/.test(document.getElementById('scr').textContent), null, 6000));
   ok('SWING breaks the chair over the one in front (a big hit)', await bfTry(() => { const G = AE.game; if (!G.F[4].hold) G.give(4, 'chair'); G.place(4, 5.6, 0.3, 0); G.place(5, 5.6, 1.4, Math.PI); }, phones[4], 0, 80, () => AE.game.F[5].hp <= 120));
   await tv.screenshot({ path: 'tests/out/tv-barfight.png' });
+  { const sm = await smallText(); ok("BAR FIGHT's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   ok('BAR FIGHT draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => AE.game.hit(6, 999, 0));
   ok('Knocked out: the phone turns into a HECKLE button for the crowd at the door', await waitFor(tv, () => AE.game.F[6].out) && await waitFor(phones[6], () => /HECKLE/.test(document.getElementById('scr').textContent), null, 6000));
@@ -2146,6 +2178,7 @@ try {
       for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].dcd > 0, h)); k++) { await tapB(phones[h], 0, 120 + k); await waitFor(tv, i => AE.game.F[i].dcd > 0, h, 2000); }
       ok('DIVE dashes', await tv$(i => AE.game.F[i].dcd > 0, h)); }
     await tv.screenshot({ path: 'tests/out/tv-orbit.png' }); await phones[M].screenshot({ path: 'tests/out/phone-orbit.png' });
+    { const sm = await smallText(); ok("ORBIT's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
     ok('ORBIT draws in under 150 draw calls', (await draws()) < 150, await draws());
     await tv$(() => { AE.game.moon.scd = 0; });
     for (let k = 0; k < 3 && (await tv$(() => AE.game.meteors.length)) < 4; k++) { await tapB(phones[M], 1, 125 + k); await waitFor(tv, () => AE.game.meteors.length >= 4, null, 2000); }
@@ -2188,7 +2221,20 @@ try {
   { const za = await phones[2].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
     await phones[2].mouse.move(ax, ay); await phones[2].mouse.down(); await phones[2].mouse.move(ax + 60, ay, { steps: 4 });
     ok('Sideways steps out onto that floor', await waitFor(tv, () => AE.game.F[2].st === 'walk' && AE.game.F[2].fl >= 1, null, 6000)); await phones[2].mouse.up(); }
+  // the camera: one racer up on the roof and the rest in the lobby. It stays close on the crowd (the tower as wide as the TV, as
+  // at the start) instead of pulling back until the whole tower fits and everyone in it is a dot, and the one it leaves out
+  // shows at the edge of the TV with their name and which way they are.
+  await waitFor(tv, () => AE.game.F.every(f => f.st === 'walk'), null, 8000);
+  await tv$(() => { const g = AE.game; g.F.forEach((f, i) => { f.fl = i === 6 ? g.NF - 1 : 0; f.x = i === 6 ? 6 : -3 + i * 0.7; f.vx = f.vy = 0; f.y = 0; }); });
+  { const view = () => { const g = AE.game, cam = g.camera, V = cam.position.constructor, P = (x, y) => new V(x, y, 0).project(cam), cy = cam.position.y;
+      const w = (P(13.6, cy).x - P(-13.6, cy).x) / 2, crowd = g.F.slice(0, 6).every(f => { const o = g.posOf(f), p = P(o.x, o.y + 0.9); return Math.abs(p.x) < 1 && p.y > -1 && p.y < 0.6; });
+      return w > 0.75 && crowd ? true : null; }; // (the tower's walls take 78% of the width when the camera is as close as it goes; 67% pulled back)
+    ok('With the racers spread up the tower, the camera stays close on the biggest bunch: the tower as wide as the TV, everyone in the lobby in the shot', await waitFor(tv, view, null, 6000),
+      await tv$(() => { const g = AE.game, cam = g.camera, V = cam.position.constructor, P = (x, y) => new V(x, y, 0).project(cam), cy = cam.position.y; return [Math.round((P(13.6, cy).x - P(-13.6, cy).x) * 50), cam.position.z | 0]; }));
+    ok('...and the racer it leaves out shows at the top of the TV, with their name', await waitFor(tv, () => { const e = [...document.querySelectorAll('#ae-hud .off')].find(e => e.offsetParent && e.classList.contains('up') && e.textContent.includes(AE.game.F[6].seat.name)); if (!e) return null; const b = e.getBoundingClientRect(); return b.top < innerHeight * 0.35 ? true : null; }, null, 4000),
+      await tv$(() => [...document.querySelectorAll('#ae-hud .off')].map(e => [e.className, e.textContent, !!e.offsetParent]))); }
   await tv.screenshot({ path: 'tests/out/tv-elevator.png' });
+  { const sm = await smallText(); ok("ELEVATOR's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   ok('ELEVATOR draws in under 150 draw calls', (await draws()) < 150, await draws());
   // reaching the bar
   await tv$(() => { const g = AE.game, f = g.F[4]; f.fl = g.NF - 1; f.x = 2; f.vx = 0; f.y = 0; });
@@ -2377,6 +2423,7 @@ try {
   await tv$(() => AE.game.skip());
   ok('After the talk: DRAW!', await waitFor(tv, () => AE.game.phase === 'draw' && /DRAW/.test(document.querySelector('.so-phase .what').textContent), null, 8000));
   await tv.screenshot({ path: 'tests/out/tv-standoff-draw.png' });
+  { const sm = await smallText(); ok("STANDOFF's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   ok('STANDOFF draws in under 150 draw calls', (await draws()) < 150, await draws());
   await tv$(() => AE.game.skip());
   ok('Two shots drop you: CAZ is down', await waitFor(tv, () => { const G = AE.game; if (!(G.phase === 'after' && G.Cs[2].out && G.last.round === 1)) return false; G.hold(30); return true; }, null, 10000), JSON.stringify(await tv$(() => [AE.game.phase, AE.game.last && AE.game.last.hits]))); // (held up while the checks look: it lasts 1.6 s in a test, less than one screenshot takes on GitHub)
@@ -2559,6 +2606,7 @@ try {
   ok('Surgeons\' phones say GRAB; the patient\'s says TWITCH and GROAN', (await Promise.all(phones.slice(0, 6).map(p => waitFor(p, () => /GRAB/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000)))).every(Boolean) && await waitFor(phones[6], () => /TWITCH/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /GROAN/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 8000));
   ok('DR. NOBODY draws in under 150 draw calls', (await draws()) < 150, await draws());
   await tv.screenshot({ path: 'tests/out/tv-nobody.png' });
+  { const sm = await smallText(); ok("DR. NOBODY's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   // a real thumb: hold GRAB over a thing the tweezers lift, and the phone's button turns into LET GO; let go and it is put down
   { const k = await tv$(() => { const G = AE.game, k = G.items.findIndex(it => !it.big && it.tool === 'tweezers'); const w = G.where(k); G.place(0, w.x, w.z); return k; });
     const b = phones[0].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 150, pointerType: 'touch', bubbles: true });
