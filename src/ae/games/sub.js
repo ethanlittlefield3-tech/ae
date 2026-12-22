@@ -146,6 +146,7 @@ export default {
     const LEN = clamp(ctx.opt('sblen', 1), 0.1, 3), rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 1400);
     const own = [], keep = o => { own.push(o); return o; };
+    const ISKIN = keep(SKIN.clone()); // the instanced things' own copy: one material on both kinds has three.js work its shader out again at every switch
     if (!test) for (const [k, f] of [['sb-boom', 'kenney-scifi/explosionCrunch_000.ogg'], ['sb-boom2', 'kenney-scifi/lowFrequency_explosion_001.ogg'], ['sb-boom3', 'kenney-scifi/lowFrequency_explosion_000.ogg'],
       ['sb-punch', 'kenney-impact/impactPunch_heavy_001.ogg'], ['sb-punch2', 'kenney-impact/impactPunch_medium_002.ogg'], ['sb-punch3', 'kenney-impact/impactPunch_heavy_003.ogg'],
       ['sb-metal', 'kenney-impact/impactMetal_heavy_002.ogg'], ['sb-metal2', 'kenney-impact/impactMetal_heavy_004.ogg'], ['sb-clang', 'kenney-impact/impactBell_heavy_001.ogg'], ['sb-pan', 'kenney-impact/impactPlate_heavy_002.ogg'],
@@ -529,7 +530,7 @@ export default {
       { const q = shapes(); for (let x = XS + 1.6; x < XB - 1; x += 3.1) q.add(ball(0.13, 10, 8), 0xffffff, [x, 3.45, -0.7]).add(ball(0.08, 8, 6), 0xffffff, [x, 2.4, WALLZ + 0.35]); lamps = new THREE.Mesh(q.geo(), keep(new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xfff2c8 }))); g.add(lamps); }
       // the valve wheels on the back wall (they spin when somebody blows the tanks)
       { const q = shapes(); q.add(torus(0.38, 0.05, 6, 22), 0xc0392b).add(cyl(0.08, 0.08, 0.14, 10), 0x8a1f16, [0, 0, 0], [PI / 2, 0, 0]); for (let k = 0; k < 3; k++) q.add(box(0.74, 0.05, 0.05), 0xc0392b, [0, 0, 0], [0, 0, k * PI / 3]);
-        wheels = new THREE.InstancedMesh(q.geo(), SKIN, VALVES.length); wheels.castShadow = true; VALVES.forEach((v, i) => { _o.position.set(v.x, v.y, VZ); _o.rotation.set(0, 0, 0); _o.scale.setScalar(1); _o.updateMatrix(); wheels.setMatrixAt(i, _o.matrix); }); g.add(wheels); own.push(wheels.geometry); }
+        wheels = new THREE.InstancedMesh(q.geo(), ISKIN, VALVES.length); wheels.castShadow = true; VALVES.forEach((v, i) => { _o.position.set(v.x, v.y, VZ); _o.rotation.set(0, 0, 0); _o.scale.setScalar(1); _o.updateMatrix(); wheels.setMatrixAt(i, _o.matrix); }); g.add(wheels); own.push(wheels.geometry); }
       // water standing in each room: a see-through box whose height is the room's water level
       water = new THREE.InstancedMesh(keep(box(1, 1, 1).translate(0, 0.5, 0)), keep(new THREE.MeshStandardMaterial({ color: 0x3fb4e8, emissive: 0x0c4a6a, transparent: true, opacity: 0.62, roughness: 0.15, depthWrite: false })), ROOMS.length + 1);
       water.renderOrder = 3; water.frustumCulled = false; water.count = 0; g.add(water);
@@ -537,7 +538,7 @@ export default {
       patches = new THREE.InstancedMesh(keep(box(0.62, 0.62, 0.07)), keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.3 })), 30); patches.count = 0; patches.frustumCulled = false; g.add(patches);
       { const hg = new THREE.CircleGeometry(0.85, 12), p = hg.attributes.position; for (let i = 1; i < p.count; i++) { const k = 0.75 + ((i * 7919) % 13) / 26; p.setX(i, p.getX(i) * k); p.setY(i, p.getY(i) * k); } holes = new THREE.InstancedMesh(keep(hg), keep(new THREE.MeshBasicMaterial({ color: 0x02070a })), 8); holes.count = 0; holes.frustumCulled = false; g.add(holes); }
       { const q = shapes(); q.add(box(0.1, 1.9, 1.1), 0x6f8079, [0, 0.95, 0.55]).add(torus(0.22, 0.03, 4, 14), 0xd8c23a, [0.07, 1.0, 0.55], [0, PI / 2, 0]).add(box(0.12, 0.08, 1.1), 0x3d4a45, [0, 1.9, 0.55]);
-        doors = new THREE.InstancedMesh(q.geo(), SKIN, BULK.length); doors.castShadow = true; own.push(doors.geometry); g.add(doors); }
+        doors = new THREE.InstancedMesh(q.geo(), ISKIN, BULK.length); doors.castShadow = true; own.push(doors.geometry); g.add(doors); }
       // things that fall off the galley shelves in SILENT RUNNING: a frying pan, a wrench, a mug, a bowling ball
       { const pan = shapes(); pan.add(cyl(0.24, 0.2, 0.06, 16), 0x2a2a2a).add(box(0.38, 0.04, 0.06), 0x5a3a20, [0.4, 0.02, 0]); DROPG.push(keep(pan.geo()));
         const wr = shapes(); wr.add(box(0.5, 0.05, 0.08), 0x9aa2a5).add(torus(0.08, 0.03, 4, 10, PI * 1.5), 0x9aa2a5, [0.28, 0, 0], [PI / 2, 0, 0]); DROPG.push(keep(wr.geo()));
@@ -960,10 +961,10 @@ export default {
 
     // ---------- 4. TORPEDO DUEL: the whole crew steers (the boat goes where the room's sticks average out), and everyone has a tube ----------
     let torps = null; const TP = [];
-    function torpMesh() { if (torps) return; const q = shapes(); q.add(cyl(0.2, 0.2, 1.3, 10), 0xffffff, [0, 0, 0], [PI / 2, 0, 0]).add(cone(0.2, 0.4, 10), 0xffffff, [0, 0, -0.85], [-PI / 2, 0, 0]).add(box(0.5, 0.05, 0.2), 0x333333, [0, 0, 0.6]).add(box(0.05, 0.5, 0.2), 0x333333, [0, 0, 0.6]); torps = new THREE.InstancedMesh(q.geo(), SKIN, 40); torps.frustumCulled = false; torps.count = 0; scene.add(torps); own.push(torps.geometry); }
+    function torpMesh() { if (torps) return; const q = shapes(); q.add(cyl(0.2, 0.2, 1.3, 10), 0xffffff, [0, 0, 0], [PI / 2, 0, 0]).add(cone(0.2, 0.4, 10), 0xffffff, [0, 0, -0.85], [-PI / 2, 0, 0]).add(box(0.5, 0.05, 0.2), 0x333333, [0, 0, 0.6]).add(box(0.05, 0.5, 0.2), 0x333333, [0, 0, 0.6]); torps = new THREE.InstancedMesh(q.geo(), ISKIN, 40); torps.frustumCulled = false; torps.count = 0; scene.add(torps); own.push(torps.geometry); }
     function paintTorps() { if (!torps) return; let k = 0; for (const t of TP) { _o.position.set(t.x, t.y, t.z); _o.rotation.set(0, t.vz > 0 ? PI : 0, T * 6); _o.scale.setScalar(t.big ? 1.6 : 1); _o.updateMatrix(); torps.setMatrixAt(k, _o.matrix); torps.setColorAt(k, _c.set(t.col)); k++; } torps.count = k; torps.visible = k > 0; torps.instanceMatrix.needsUpdate = true; if (torps.instanceColor) torps.instanceColor.needsUpdate = true; }
     let mines = null; const MN = [];
-    function paintMines() { if (!mines) { const q = shapes(); q.add(ball(0.6, 12, 10), 0x2a2e30); for (const [a, b] of [[0, 0], [PI / 2, 0], [0, PI / 2], [PI, 0], [-PI / 2, 0], [0, -PI / 2]]) q.add(cyl(0.05, 0.12, 0.4, 6), 0xd8c23a, [Math.sin(a) * Math.cos(b) * 0.7, Math.sin(b) * 0.7, Math.cos(a) * Math.cos(b) * 0.7], [b === 0 ? PI / 2 : 0, 0, b === 0 ? -a : 0]); mines = new THREE.InstancedMesh(q.geo(), SKIN, 12); mines.frustumCulled = false; scene.add(mines); own.push(mines.geometry); }
+    function paintMines() { if (!mines) { const q = shapes(); q.add(ball(0.6, 12, 10), 0x2a2e30); for (const [a, b] of [[0, 0], [PI / 2, 0], [0, PI / 2], [PI, 0], [-PI / 2, 0], [0, -PI / 2]]) q.add(cyl(0.05, 0.12, 0.4, 6), 0xd8c23a, [Math.sin(a) * Math.cos(b) * 0.7, Math.sin(b) * 0.7, Math.cos(a) * Math.cos(b) * 0.7], [b === 0 ? PI / 2 : 0, 0, b === 0 ? -a : 0]); mines = new THREE.InstancedMesh(q.geo(), ISKIN, 12); mines.frustumCulled = false; scene.add(mines); own.push(mines.geometry); }
       let k = 0; for (const m of MN) { _o.position.set(m.x, m.y + Math.sin(T * 2 + m.ph) * 0.2, m.z); _o.rotation.set(T * 0.5, T * 0.7 + m.ph, 0); _o.scale.setScalar(1); _o.updateMatrix(); mines.setMatrixAt(k++, _o.matrix); } mines.count = k; mines.visible = k > 0; mines.instanceMatrix.needsUpdate = true; }
     // our boat, seen from behind: x across, y up, always at z = 0 with its nose to -z
     const SUBZ = 0, NOSE = -8.6;
@@ -1050,7 +1051,7 @@ export default {
         mood('red'); lampCol.set(0xff4a3a); LV.fill(0); DOOR.forEach(d => { d.k = 0; d.v = 0; }); PATCH.length = 0; paintPatches();
         C.forEach((c, k) => { c.x = -15.6 + (k % 4) * 1.1 + (rnd() - 0.5) * 0.3; c.z = -0.3 + ((k >> 2) % 2) * 0.7; c.face = PI / 2; c.st = 'run'; c.y = 0; c.vy = 0; });
         S.fx = XS + 0.4; S.v = test ? 2.2 : 1.2; S.hold = -1; S.sealN = BULK.map(() => 0); S.done = false; S.hit = 0;
-        if (!junk) { const q = shapes(); q.add(box(0.8, 1, 1.5), 0x7a6a44, [0, 0.5, 0]).add(box(0.85, 0.08, 1.55), 0x5a4a2a, [0, 0.98, 0]).add(box(0.1, 0.9, 1.4), 0x5a4a2a, [0.3, 0.5, 0]); junk = new THREE.InstancedMesh(q.geo(), SKIN, JK.length); junk.castShadow = true; own.push(junk.geometry); sets.cut.add(junk); }
+        if (!junk) { const q = shapes(); q.add(box(0.8, 1, 1.5), 0x7a6a44, [0, 0.5, 0]).add(box(0.85, 0.08, 1.55), 0x5a4a2a, [0, 0.98, 0]).add(box(0.1, 0.9, 1.4), 0x5a4a2a, [0.3, 0.5, 0]); junk = new THREE.InstancedMesh(q.geo(), ISKIN, JK.length); junk.castShadow = true; own.push(junk.geometry); sets.cut.add(junk); }
         JK.forEach((j, i) => { _o.position.set(j.x, 0, 0.1); _o.rotation.set(0, (i % 2 - 0.5) * 0.4, 0); _o.scale.set(1, j.h, 1); _o.updateMatrix(); junk.setMatrixAt(i, _o.matrix); }); junk.visible = true; junk.instanceMatrix.needsUpdate = true;
         lightAt(0, 1, 0, 20, 70, [-4, 14, 12]); cutCam(crewXs().concat([S.fx])); snap(); CAM.sway = 0.1;
         say('THE SKIPPER', 'We are flooding aft! Everybody to the BOW! Seal the doors behind you!', 3); awooga();

@@ -41,6 +41,7 @@ export default {
     const LEN = clamp(ctx.opt('tjlen', 1), 0.1, 3), rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2400);
     const own = [], keep = o => { own.push(o); return o; };
+    const ISKIN = keep(SKIN.clone()); // the instanced things' own copy: one material on both kinds has three.js work its shader out again at every switch
     if (!test) for (const [k, f] of [['tj-boom', 'kenney-scifi/explosionCrunch_000.ogg'], ['tj-boom2', 'kenney-scifi/lowFrequency_explosion_001.ogg'], ['tj-punch', 'kenney-impact/impactPunch_heavy_001.ogg'], ['tj-punch2', 'kenney-impact/impactPunch_medium_002.ogg'], ['tj-punch3', 'kenney-impact/impactPunch_heavy_003.ogg'],
       ['tj-metal', 'kenney-impact/impactMetal_heavy_002.ogg'], ['tj-glass', 'kenney-impact/impactGlass_heavy_001.ogg'], ['tj-wood', 'kenney-impact/impactWood_heavy_001.ogg'], ['tj-plank', 'kenney-impact/impactPlank_medium_002.ogg'], ['tj-bell', 'kenney-impact/impactBell_heavy_001.ogg'],
       ['tj-sting', 'kenney-jingles/jingles_STEEL04.ogg'], ['tj-win', 'kenney-jingles/jingles_STEEL07.ogg'], ['tj-lose', 'kenney-jingles/jingles_STEEL09.ogg'], ['tj-gold', 'kenney-impact/impactMetal_light_002.ogg'], ['tj-step', 'kenney-impact/footstep_wood_001.ogg']]) ctx.sound(k, f);
@@ -90,7 +91,7 @@ export default {
     const mesas = new THREE.Mesh(keep(A.mesasGeo(rng(9))), SKIN); scene.add(mesas);
     const _o = new THREE.Object3D(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _c = new THREE.Color();
     // everything that rushes past: instanced cacti, rocks, sagebrush, telegraph poles and tumbleweeds. Course things (the ride's) can be hit
-    const inst = (geo, max, cast = true) => { const m = new THREE.InstancedMesh(keep(geo), SKIN, max); m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
+    const inst = (geo, max, cast = true) => { const m = new THREE.InstancedMesh(keep(geo), ISKIN, max); m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
     const MESH = { cactus: inst(A.cactusGeo(), 140), rock: inst(A.rockGeo(), 140), bush: inst(A.bushGeo(), 120, false), pole: inst(A.poleGeo(), 40), weed: inst(A.weedGeo(), 12, false) };
     const DEC = [], COURSE = [], SPAN = 560;
     { const r = rng(21);
@@ -460,9 +461,9 @@ export default {
       const lamp = new THREE.PointLight(0xffc488, 22, 16, 1.3); lamp.position.set(0, 3.3, 0.6); g.add(lamp); CAR.lamp = lamp;
       // the safe's door, on its hinge
       const hinge = new THREE.Group(); hinge.position.set(SAFE.x - 0.9, 1.25, SAFE.z + 0.62); const door = new THREE.Mesh(keep(A.safeDoorGeo()), SKIN); door.castShadow = true; hinge.add(door); g.add(hinge); CAR.hinge = hinge; CAR.door = door;
-      CAR.gold = new THREE.InstancedMesh(keep(A.goldGeo()), SKIN, 28); CAR.bag = new THREE.InstancedMesh(keep(A.bagGeo()), SKIN, 5);
+      CAR.gold = new THREE.InstancedMesh(keep(A.goldGeo()), ISKIN, 28); CAR.bag = new THREE.InstancedMesh(keep(A.bagGeo()), ISKIN, 5);
       for (const m of [CAR.gold, CAR.bag]) { m.castShadow = true; m.count = 0; m.frustumCulled = false; g.add(m); }
-      CAR.dyn = new THREE.InstancedMesh(keep(A.dynamiteGeo()), SKIN, 20); CAR.dyn.frustumCulled = false; CAR.dyn.count = 0; g.add(CAR.dyn);
+      CAR.dyn = new THREE.InstancedMesh(keep(A.dynamiteGeo()), ISKIN, 20); CAR.dyn.frustumCulled = false; CAR.dyn.count = 0; g.add(CAR.dyn);
       return g;
     };
     BUILD.haz = () => {
@@ -498,7 +499,7 @@ export default {
       const post = A.shapes(); post.add(A.box(0.25, 5, 0.25), 0x5a3a22, [-3.5, 2.5, -8.4]).add(A.box(0.25, 5, 0.25), 0x5a3a22, [-3.5, 2.5, -4.0]); g.add(new THREE.Mesh(keep(post.geo()), SKIN));
       TOWN.cover = COVERS.map(cv => { const m = new THREE.Mesh(keep(A.coverGeo(cv.k)), SKIN); m.castShadow = m.receiveShadow = true; m.position.set(cv.x, 0, 0); g.add(m); return m; });
       TOWN.barr = new THREE.Mesh(keep(A.barricadeGeo()), SKIN); TOWN.barr.castShadow = TOWN.barr.receiveShadow = true; TOWN.barr.visible = false; g.add(TOWN.barr);
-      TOWN.bottles = new THREE.InstancedMesh(keep(A.bottleGeo()), SKIN, BOTTLES.length); TOWN.bottles.frustumCulled = false; g.add(TOWN.bottles);
+      TOWN.bottles = new THREE.InstancedMesh(keep(A.bottleGeo()), ISKIN, BOTTLES.length); TOWN.bottles.frustumCulled = false; g.add(TOWN.bottles);
       return g;
     };
     BUILD.hill = () => {

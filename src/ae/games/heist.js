@@ -130,6 +130,7 @@ export default {
     const LEN = clamp(ctx.opt('hslen', 1), 0.1, 3), rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 600);
     const own = [], keep = o => { own.push(o); return o; };
+    const ISKIN = keep(SKIN.clone()); // the instanced things' own copy: one material on both kinds has three.js work its shader out again at every switch
     if (!test) for (const [k, f] of [['hs-boom', 'kenney-scifi/explosionCrunch_000.ogg'], ['hs-punch', 'kenney-impact/impactPunch_heavy_001.ogg'], ['hs-thud', 'kenney-impact/impactPunch_medium_002.ogg'],
       ['hs-metal', 'kenney-impact/impactMetal_heavy_002.ogg'], ['hs-glass', 'kenney-impact/impactGlass_heavy_001.ogg'], ['hs-sting', 'kenney-jingles/jingles_STEEL04.ogg'], ['hs-win', 'kenney-jingles/jingles_SAX07.ogg'],
       ['hs-door', 'kenney-scifi/doorOpen_000.ogg'], ['hs-zap', 'kenney-scifi/forceField_000.ogg'], ['hs-beep', 'kenney-interface/click_002.ogg'], ['hs-cash', 'kenney-interface/confirmation_002.ogg']]) ctx.sound(k, f);
@@ -287,7 +288,7 @@ export default {
     let xtraEl = null; const xtra = html => { el.xtra.innerHTML = html; el.xtra.className = 'xtra' + (html ? ' on' : ''); };
 
     // ================= people who are not players: guards, cops (instanced) and the manager =================
-    const guardsM = new THREE.InstancedMesh(keep(personGeo('guard')), SKIN, 4), copsM = new THREE.InstancedMesh(keep(personGeo('cop')), SKIN, 12);
+    const guardsM = new THREE.InstancedMesh(keep(personGeo('guard')), ISKIN, 4), copsM = new THREE.InstancedMesh(keep(personGeo('cop')), ISKIN, 12);
     for (const m of [guardsM, copsM]) { m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }
     const manager = new THREE.Mesh(keep(personGeo('manager')), SKIN); manager.castShadow = true; manager.visible = false; scene.add(manager);
     // people: [{x, y, z, face, tilt, sc}] drawn into a mesh
@@ -342,7 +343,7 @@ export default {
       g.add(sign(4.4, 2.4, 440, 240, (x, w, h) => { x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, w, h); x.strokeStyle = '#2a2a2a'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6); x.fillStyle = '#d8282e'; x.font = '900 34px Oxanium, sans-serif'; x.fillText('THE PLAN', 20, 46); x.fillStyle = '#203c74'; x.font = '700 22px Oxanium'; ['1. GET IN', '2. GET MONEY', '3. GET OUT', '4. ??? ', '5. DON\'T TELL MOM'].forEach((t, i) => x.fillText(t, 26, 84 + i * 32)); }, [-4.2, 3, -7.02], [0, 0, 0], false));
       bulb = new THREE.Mesh(keep(ball(0.16, 10, 8)), keep(new THREE.MeshBasicMaterial({ color: 0xffe2a0 }))); bulb.position.set(0, 3.6, 0); g.add(bulb);
       const wire = new THREE.Mesh(keep(box(0.02, 2.4, 0.02)), keep(new THREE.MeshBasicMaterial({ color: 0x111111 }))); wire.position.set(0, 4.9, 0); g.add(wire);
-      const cs = shapes(); cs.add(box(0.34, 0.12, 0.16), 0x57d26b).add(box(0.08, 0.125, 0.165), 0xe8e2cc); cashPile = new THREE.InstancedMesh(cs.geo(), SKIN, 80); own.push(cashPile.geometry); cashPile.count = 0; cashPile.castShadow = true; g.add(cashPile);
+      const cs = shapes(); cs.add(box(0.34, 0.12, 0.16), 0x57d26b).add(box(0.08, 0.125, 0.165), 0xe8e2cc); cashPile = new THREE.InstancedMesh(cs.geo(), ISKIN, 80); own.push(cashPile.geometry); cashPile.count = 0; cashPile.castShadow = true; g.add(cashPile);
       return g;
     };
     // ----- the road: three lanes going one way, buildings with lit windows, street lights, traffic and cops (all instanced, all scrolling) -----
@@ -357,8 +358,8 @@ export default {
       for (let i = 0; i < 40; i++) { const sd = i % 2 ? 1 : -1; BLD.push({ x: sd * (12 + rnd() * 3), z: -190 + (i >> 1) * 11, w: 6 + rnd() * 3, d: 8 + rnd() * 2, h: 7 + rnd() * 18, c: new THREE.Color().setHSL(0.6 + rnd() * 0.1, 0.12, 0.5 + rnd() * 0.3) }); bldM.setColorAt(i, BLD[i].c); }
       g.add(bldM);
       const ls = shapes(); ls.add(cyl(0.08, 0.1, 5, 8), 0x3a3d44, [0, 2.5, 0]).add(box(1.4, 0.1, 0.12), 0x3a3d44, [-0.7, 4.95, 0]).add(box(0.5, 0.14, 0.3), 0xfff0c0, [-1.3, 4.88, 0]);
-      lampM = new THREE.InstancedMesh(ls.geo(), SKIN, 24); own.push(lampM.geometry); lampM.frustumCulled = false; for (let i = 0; i < 24; i++) LMP.push({ x: i % 2 ? 9.6 : -9.6, z: -190 + (i >> 1) * 18 }); g.add(lampM);
-      trafM = new THREE.InstancedMesh(keep(carGeo(false)), SKIN, 8); copCarM = new THREE.InstancedMesh(keep(carGeo(true)), SKIN, 10);
+      lampM = new THREE.InstancedMesh(ls.geo(), ISKIN, 24); own.push(lampM.geometry); lampM.frustumCulled = false; for (let i = 0; i < 24; i++) LMP.push({ x: i % 2 ? 9.6 : -9.6, z: -190 + (i >> 1) * 18 }); g.add(lampM);
+      trafM = new THREE.InstancedMesh(keep(carGeo(false)), ISKIN, 8); copCarM = new THREE.InstancedMesh(keep(carGeo(true)), ISKIN, 10);
       for (const m of [trafM, copCarM]) { m.frustumCulled = false; m.castShadow = true; m.count = 0; g.add(m); }
       return g;
     };
@@ -412,7 +413,7 @@ export default {
       lobbyFront = new THREE.Group(); { const f = shapes(); f.add(box(24, 1.1, 0.3), 0xcfc6b2, [0, 0.55, 7.2]).add(box(24, 1.6, 0.3), 0xcfc6b2, [0, 5.2, 7.2]); for (let x = -12; x <= 12; x += 3) f.add(box(0.3, 3.4, 0.34), 0x3a3d44, [x, 2.8, 7.2]); f.add(box(2.6, 0.2, 0.4), 0x3a3d44, [0, 1.1, 7.2]);
         f.add(box(40, 0.1, 14), 0x2a2c30, [0, -0.04, 15]); lobbyFront.add(f.mesh(SKIN, false));
         const gl = new THREE.Mesh(keep(new THREE.PlaneGeometry(24, 3.3)), keep(new THREE.MeshBasicMaterial({ color: 0x7fb0d8, transparent: true, opacity: 0.16, depthWrite: false }))); gl.position.set(0, 2.75, 7.12); gl.rotation.y = PI; lobbyFront.add(gl);
-        lobbyCops = new THREE.InstancedMesh(keep(carGeo(true)), SKIN, 4); lobbyCops.frustumCulled = false; lobbyCops.count = 0; lobbyFront.add(lobbyCops); }
+        lobbyCops = new THREE.InstancedMesh(keep(carGeo(true)), ISKIN, 4); lobbyCops.frustumCulled = false; lobbyCops.count = 0; lobbyFront.add(lobbyCops); }
       g.add(lobbyFront);
       cone1 = new THREE.Mesh(keep(new THREE.CircleGeometry(1, 20, -0.55, 1.1)), keep(new THREE.MeshBasicMaterial({ color: 0xffb02a, transparent: true, opacity: 0.22, depthWrite: false }))); cone1.rotation.x = -PI / 2; cone1.position.y = 0.03; cone1.visible = false; g.add(cone1);
       return g;
@@ -445,9 +446,9 @@ export default {
       s.add(box(2, 0.1, 1.9), 0x111111, [VEND + 1.6, -0.06, 0]);
       g.add(s.mesh(SKIN, false));
       const f = shapes(); f.add(cyl(0.12, 0.12, 0.1, 10), 0x22252a, [0, 0, 0], [0, 0, PI / 2]); for (let k = 0; k < 4; k++) f.add(box(0.05, 0.6, 0.2), 0xb0b6bd, [0, Math.cos(k * PI / 2) * 0.36, Math.sin(k * PI / 2) * 0.36], [k * PI / 2, 0, 0.3]);
-      fanM = new THREE.InstancedMesh(f.geo(), SKIN, 3); own.push(fanM.geometry); fanM.frustumCulled = false; g.add(fanM);
+      fanM = new THREE.InstancedMesh(f.geo(), ISKIN, 3); own.push(fanM.geometry); fanM.frustumCulled = false; g.add(fanM);
       const gr = shapes(); for (let k = -3; k <= 3; k++) gr.add(box(0.06, 1.4, 0.06), 0x50545a, [0, 0.7, k * 0.26]); gr.add(box(0.06, 0.06, 1.8), 0x50545a, [0, 0.35, 0]).add(box(0.06, 0.06, 1.8), 0x50545a, [0, 1.05, 0]);
-      grateM = new THREE.InstancedMesh(gr.geo(), SKIN, 2); own.push(grateM.geometry); grateM.frustumCulled = false; g.add(grateM);
+      grateM = new THREE.InstancedMesh(gr.geo(), ISKIN, 2); own.push(grateM.geometry); grateM.frustumCulled = false; g.add(grateM);
       fanLit = new THREE.InstancedMesh(keep(ball(0.09, 8, 6)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff })), 3); fanLit.frustumCulled = false; g.add(fanLit);
       return g;
     };
@@ -856,10 +857,10 @@ export default {
       drillRig = new THREE.Group(); { const r = shapes(); for (let k = 0; k < 3; k++) { const a = k / 3 * PI * 2; r.add(cyl(0.04, 0.04, 2.0, 6), 0x2a2d33, [Math.cos(a) * 0.4, 0.95, 1.4 + Math.sin(a) * 0.4], [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25]); }
         r.add(box(0.5, 0.5, 1.1), 0x3a7bd5, [0, 2.2, 1.1]).add(cyl(0.12, 0.12, 0.3, 10), 0x222222, [0, 2.2, 0.45], [PI / 2, 0, 0]); drillRig.add(r.mesh(SKIN, true)); }
       const bit = new THREE.Mesh(keep(cone(0.08, 0.6, 8)), keep(new THREE.MeshStandardMaterial({ color: 0xd0d4da, metalness: 0.8, roughness: 0.3 }))); bit.rotation.x = -PI / 2; bit.position.set(0, 2.2, 0.15); drillRig.add(bit); drillRig.userData.bit = bit; g.add(drillRig);
-      const ls = shapes(); ls.add(box(0.5, 0.26, 0.3), 0x57d26b).add(box(0.12, 0.27, 0.31), 0xe8e2cc); lootM = new THREE.InstancedMesh(ls.geo(), SKIN, 32); own.push(lootM.geometry);
-      const gs = shapes(); gs.add(box(0.5, 0.18, 0.24), 0xffcf3a); goldM = new THREE.InstancedMesh(gs.geo(), SKIN, 8); own.push(goldM.geometry);
-      const bs = shapes(); bs.add(box(1.2, 1.2, 0.12), 0xc8cdd4).add(cyl(0.08, 0.08, 0.08, 8), 0x3a3d44, [0.4, 0, 0.08], [PI / 2, 0, 0]); boxM = new THREE.InstancedMesh(bs.geo(), SKIN, 6); own.push(boxM.geometry);
-      const cb = shapes(); cb.add(ball(0.3, 10, 8), 0x2a2a2a, [0, 0, 0], [0, 0, 0], [1, 0.75, 0.8]).add(box(0.24, 0.1, 0.02), 0x3dff8a, [0, 0.05, 0.24]); cartBags = new THREE.InstancedMesh(cb.geo(), SKIN, 30); own.push(cartBags.geometry);
+      const ls = shapes(); ls.add(box(0.5, 0.26, 0.3), 0x57d26b).add(box(0.12, 0.27, 0.31), 0xe8e2cc); lootM = new THREE.InstancedMesh(ls.geo(), ISKIN, 32); own.push(lootM.geometry);
+      const gs = shapes(); gs.add(box(0.5, 0.18, 0.24), 0xffcf3a); goldM = new THREE.InstancedMesh(gs.geo(), ISKIN, 8); own.push(goldM.geometry);
+      const bs = shapes(); bs.add(box(1.2, 1.2, 0.12), 0xc8cdd4).add(cyl(0.08, 0.08, 0.08, 8), 0x3a3d44, [0.4, 0, 0.08], [PI / 2, 0, 0]); boxM = new THREE.InstancedMesh(bs.geo(), ISKIN, 6); own.push(boxM.geometry);
+      const cb = shapes(); cb.add(ball(0.3, 10, 8), 0x2a2a2a, [0, 0, 0], [0, 0, 0], [1, 0.75, 0.8]).add(box(0.24, 0.1, 0.02), 0x3dff8a, [0, 0.05, 0.24]); cartBags = new THREE.InstancedMesh(cb.geo(), ISKIN, 30); own.push(cartBags.geometry);
       for (const m of [lootM, goldM, boxM, cartBags]) { m.frustumCulled = false; m.castShadow = true; m.count = 0; g.add(m); }
       return g;
     };
