@@ -2490,6 +2490,7 @@ try {
   await tv$(() => AE.game.skip());
   ok('After the talk: DRAW!', await waitFor(tv, () => AE.game.phase === 'draw' && /DRAW/.test(document.querySelector('.so-phase .what').textContent), null, 8000));
   await tv.screenshot({ path: 'tests/out/tv-standoff-draw.png' });
+  await tv$(() => AE.game.say('Nobody blinks. I measure everybody anyway.')); await tv.waitForTimeout(900); // (his bubble is checked while he talks, as RUSSIAN's Boris is)
   { const sm = await smallText(); ok("STANDOFF's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   ok('STANDOFF draws in under 150 draw calls', (await draws()) < 150, await draws());
   await tv$(() => AE.game.skip());

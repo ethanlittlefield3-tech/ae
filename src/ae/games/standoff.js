@@ -431,6 +431,7 @@ export default {
     // test hooks: set a pick, skip the wait, drop everyone but some
     G.pick = (i, p) => { const c = Cs[i]; if (!c) return; if (c.out) c.call = p; else c.pick = p; paintPosters(); screen(c); };
     G.skip = () => { pt = 0; }; G.hold = s => { pt = Math.max(pt, s); }; // (tests: keep this moment up while they look)
+    G.say = say; // (tests: Mortimer's bubble is only up while he talks)
     G.setHour = h => { clock.hour = h; wasNoon = h >= NOON; paintTop(); };
     G.dropAllBut = keepI => { for (const c of Cs) if (!keepI.includes(c.i) && !c.out) knock(c); over = { over: true, winners: [...keepI], draw: false, why: 'last' }; finish(); };
 
