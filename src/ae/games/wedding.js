@@ -10,8 +10,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake } from '../chars.js';
 import { glowTex, halos, pools } from '../dress.js';
 import { rng } from '../rng.js';
+import { framer } from '../shot.js';
 
-const PI = Math.PI, RAD = 0.35, SP = 4.6, SP_CARRY = 3.8, POUR = 1.4; // the bartender takes his time
+const PI = Math.PI, RAD = 0.42, SP = 4.6, SP_CARRY = 3.8, POUR = 1.4; // the bartender takes his time
 const BX0 = -19.6, BX1 = 19.6, BZ0 = -11.6, BZ1 = 11.6;                // the hall: 40 by 24
 const DOOR = { x: -18.3, z: 10 }, inDoor = (x, z) => x < -17 && z > 8.5;  // the side door (outside = safe)
 const BAR = { x0: 8, x1: 17.2, z: -9.9 }, atBar = (x, z) => x > BAR.x0 && x < BAR.x1 && z < BAR.z;
@@ -21,6 +22,7 @@ const TABLES = [
   [11, -6.5], [15.5, -6.5], [11, -2], [15.5, -2], [11, 2.5], [15.5, 2.5], [11, 7], [15.5, 7], // the right block
   [-5.5, 8.2], [0, 8.4], [5.5, 8.2], [-6.5, -7.6], [6.5, -7.6], [0, -7.4],                // the front row, the back row
 ];
+const TX = TABLES.map(t => t[0]), TZ = TABLES.map(t => t[1]), NT = TABLES.length; // (plain numbers for the loops that run for everybody every frame)
 const T_R = 1.3, T_SIGHT = 0.95;                                  // a table with its chairs blocks you; the table itself blocks her eyes
 const RECTS = [{ x0: -17.6, x1: -5.4, z0: -12, z1: -10.5 }, { x0: -4.3, x1: -2.7, z0: -12, z1: -10.3 }, { x0: 7.8, x1: 17.4, z0: -12, z1: -10.8 }]; // head table, cake, bar
 // who walks where: the bride's mom keeps to the middle and the bar, the planner to the left side and the front
@@ -140,8 +142,8 @@ export default {
           P(new THREE.CylinderGeometry(0.07, 0.06, 0.6, 8), 0xc88a64, [-0.32, 1.35, 0.1], { r: [-0.8, 0, -0.2] }));
       bake(b, [], { shadows: true }); w.g.add(b);
       const piv = Gp(P(new THREE.CylinderGeometry(0.07, 0.06, 0.7, 8), d.id === 'mom' ? skin : 0x2b2b3a, [0, -0.35, 0])); piv.position.set(0.3, 1.6, 0); w.arm = piv; bake(piv, [], { shadows: true }); w.g.add(piv);
-      w.g.scale.setScalar(1.2); scene.add(w.g);
-      const tag = ctx.nameTag(d.name, d.css, { scale: 1.8 }); tag.position.y = 2.95; w.g.add(tag); w.tag = tag;
+      w.g.scale.setScalar(1.45); scene.add(w.g);
+      const tag = ctx.nameTag(d.name, d.css, { scale: 1.6 }); tag.position.y = 2.95; w.g.add(tag); w.tag = tag;
       w.coneM = keep(new THREE.MeshBasicMaterial({ color: d.id === 'mom' ? 0xfff2a0 : 0xd8d0ff, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending })); w.coneC = w.coneM.color.clone();
       const cone = new THREE.Mesh(keep(new THREE.CircleGeometry(d.coneR, 20, -d.coneA, d.coneA * 2)), w.coneM); cone.rotation.x = -PI / 2; w.coneG = new THREE.Group(); w.coneG.add(cone); w.coneG.position.y = 0.04 + wi * 0.005; scene.add(w.coneG);
       return w;
@@ -163,14 +165,14 @@ export default {
       const g = mergeGeometries(parts); parts.forEach(x => x.dispose()); return keep(g); })();
     { const g = new THREE.Mesh(glassG, glassM); g.visible = false; scene.add(g); } // (a hidden glass in the room from the start, so its shader is made as the game comes up, not at the first drink)
     const Cs = players.map((seat, i) => {
-      const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(0.95);
-      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.6 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
+      const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(1.3);
+      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.35 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
       const q = ctx.nameTag('?', '#FFD23A', { scale: 1.7 }); q.position.y = ch.height + 1.05; q.visible = false; ch.root.add(q);
       const ex = ctx.nameTag('!', '#FF3050', { scale: 2.2 }); ex.position.y = ch.height + 1.1; ex.visible = false; ch.root.add(ex);
       const ring = new THREE.Mesh(ringG, keep(new THREE.MeshBasicMaterial({ color: ctx.color(seat), vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }))); ring.rotation.x = -PI / 2; ring.position.y = 0.05; ch.root.add(ring);
       const glass = new THREE.Mesh(glassG, glassM);
       scene.add(ch.root);
-      return { seat, i, ch, tag, tag0: tag.scale.clone(), q, ex, ring, glass, x: 0, z: 0, h: PI / 2, vx: 0, vz: 0, sus: 0, carry: false, stun: 0, blend: false, score: 0, drinks: 0, pour: 0, bouquets: 0, caught: 0, spotted: 0, bot: { blendT: 0, lane: (i % 4) - 1.5, wob: rnd() * 6 } };
+      return { seat, i, ch, tag, tag0: tag.scale.clone(), q, ex, ring, glass, x: 0, z: 0, h: PI / 2, vx: 0, vz: 0, sus: 0, carry: false, stun: 0, idle: 0, blend: false, score: 0, drinks: 0, pour: 0, bouquets: 0, caught: 0, spotted: 0, bot: { blendT: 0, lane: (i % 4) - 1.5, wob: rnd() * 6 } };
     });
     function toDoor(c, k = c.i) { c.x = DOOR.x + (k % 3) * 0.6 - 0.4; c.z = DOOR.z - 0.6 + Math.floor(k / 3) * 0.6; c.vx = c.vz = 0; c.h = PI / 2; }
     Cs.forEach(c => toDoor(c));
@@ -190,7 +192,7 @@ export default {
     let T = 0, phase = 'intro', pt = ctx.test ? 1 : 3, beat = 0, beatT = 0, total = 0;
     const toast = { st: 'off', t: 0, next: 0 };
     let bqDone = !ctx.opt('wcbq', 1);
-    const cam = { x: -14, z: 6, k: 0.8 };
+    const shot = framer(camera, { pitch: 1, side: 0.86, top: 0.74, bottom: 0.8, out: 3.2, into: 1.2, pan: 2.2 });
     const G = { scene, camera, done: false, results: [], headline: '', Cs, W, mom, planner: W[1] || null, bq, toastS: toast, LEN, GOAL, get phase() { return phase; }, get T() { return T; }, get total() { return total; } };
 
     const screen = c => ctx.screen(c.seat, { kind: 'stick', hint: c.carry ? 'Take it out the side door' : 'Sneak to the bar', buttons: [{ label: 'BLEND IN', sub: 'hold: act natural' }] });
@@ -202,7 +204,7 @@ export default {
       const dx = c.x - w.x, dz = c.z - w.z, d = Math.hypot(dx, dz); if (d > w.coneR || d < 0.01) return 0;
       let da = Math.atan2(dx, dz) - w.look; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > w.coneA && d > 1.2) return 0;
       if (inDoor(c.x, c.z)) return 0;
-      for (const [tx, tz] of TABLES) { const ux = dx / d, uz = dz / d, px = tx - w.x, pz = tz - w.z, t = px * ux + pz * uz; if (t > 0 && t < d) { const ox = px - ux * t, oz = pz - uz * t; if (ox * ox + oz * oz < T_SIGHT * T_SIGHT) return 0; } }
+      for (let i = 0; i < NT; i++) { const tx = TX[i], tz = TZ[i], ux = dx / d, uz = dz / d, px = tx - w.x, pz = tz - w.z, t = px * ux + pz * uz; if (t > 0 && t < d) { const ox = px - ux * t, oz = pz - uz * t; if (ox * ox + oz * oz < T_SIGHT * T_SIGHT) return 0; } }
       return 1.35 - d / w.coneR;
     }
     function spot(c, why, w) {
@@ -232,8 +234,8 @@ export default {
     G.end = () => { if (phase === 'sneak') { T = LEN; } };
     function blocked(x, z, r) { for (const [tx, tz] of TABLES) if (Math.hypot(x - tx, z - tz) < T_R + r) return true; return false; }
     function pushOut(o, r) {
-      for (const [tx, tz] of TABLES) { const dx = o.x - tx, dz = o.z - tz, d = Math.hypot(dx, dz), m = T_R + r; if (d < m && d > 0.0001) { o.x = tx + dx / d * m; o.z = tz + dz / d * m; } }
-      for (const R of RECTS) if (o.x > R.x0 - r && o.x < R.x1 + r && o.z > R.z0 - r && o.z < R.z1 + r) o.z = R.z1 + r;
+      for (let i = 0; i < NT; i++) { const tx = TX[i], tz = TZ[i], dx = o.x - tx, dz = o.z - tz, d = Math.sqrt(dx * dx + dz * dz), m = T_R + r; if (d < m && d > 0.0001) { o.x = tx + dx / d * m; o.z = tz + dz / d * m; } }
+      for (let i = 0; i < RECTS.length; i++) { const R = RECTS[i]; if (o.x > R.x0 - r && o.x < R.x1 + r && o.z > R.z0 - r && o.z < R.z1 + r) o.z = R.z1 + r; }
       o.x = Math.max(BX0, Math.min(o.z > -4 && o.z < 6.6 ? 18 : BX1, o.x)); o.z = Math.max(BZ0, Math.min(BZ1, o.z)); // (the gift table and the DJ)
     }
     function finish() {
@@ -258,7 +260,7 @@ export default {
     function steer(c, gx, gz) {
       let dx = gx - c.x, dz = gz - c.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
       const gx0 = dx, gz0 = dz;
-      for (const [tx, tz] of TABLES) { const ox = tx - c.x, oz = tz - c.z, od = Math.hypot(ox, oz) || 1; if (od < T_R + 1.3 && ox * gx0 + oz * gz0 > 0) { const w = (T_R + 1.3 - od) / 1.3; let px = -oz / od, pz = ox / od; if (px * gx0 + pz * gz0 < 0) { px = -px; pz = -pz; } dx += px * w * 1.6 - ox / od * w * 0.5; dz += pz * w * 1.6 - oz / od * w * 0.5; } }
+      for (let i = 0; i < NT; i++) { const ox = TX[i] - c.x, oz = TZ[i] - c.z, od = Math.sqrt(ox * ox + oz * oz) || 1; if (od < T_R + 1.3 && ox * gx0 + oz * gz0 > 0) { const w = (T_R + 1.3 - od) / 1.3; let px = -oz / od, pz = ox / od; if (px * gx0 + pz * gz0 < 0) { px = -px; pz = -pz; } dx += px * w * 1.6 - ox / od * w * 0.5; dz += pz * w * 1.6 - oz / od * w * 0.5; } }
       dx += Math.sin(T * 0.9 + c.bot.wob) * 0.15; const m = Math.hypot(dx, dz) || 1, s = Math.min(1, d / 0.6);
       return { x: dx / m * s, y: -dz / m * s, hold: false };
     }
@@ -268,7 +270,7 @@ export default {
       beatT -= dt; if (beatT <= 0) { beatT = 0.42; beat++; paintFloor(beat); spill.material.opacity = beat % 2 ? 0.8 : 1; }
       strings.userData.twinkle(T, 0.45, 2.6);
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
-      if (phase === 'intro' && pt <= 0) { phase = 'sneak'; ctx.banner('GO', '', 0.7); }
+      if (phase === 'intro' && pt <= 0) { phase = 'sneak'; ctx.banner('GO', '', 0.7); hud.querySelector('.prog').classList.add('away'); }
       else if (phase === 'over' && pt <= 0 && !G.done) G.done = true;
       const live = phase === 'sneak', left = Math.max(0, LEN - T); el.clock.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; el.clock.parentElement.classList.toggle('late', left < 20);
       if (live && T >= LEN) finish();
@@ -340,7 +342,7 @@ export default {
         st.classList.toggle('hot', w.st === 'chase');
       }
       // draw the crashers, and the roster's suspicion bars
-      const zs = Math.max(1, cam.k * 0.85); // the crane pulled back over the whole hall: pucks and names grow so each crasher still reads
+      const zs = Math.max(1, shot.cam.d / 26); // the crane pulled back over the whole hall: pucks and names grow so each crasher still reads
       for (const c of Cs) {
         c.ch.root.position.set(c.x, 0, c.z); c.ch.root.rotation.y = c.h; c.ch.update(T, dt);
         c.ring.material.opacity = chaser(c) ? 0.5 + Math.abs(Math.sin(T * 8)) * 0.5 : 0.85; c.ring.scale.setScalar((c.pour > 0 ? 1 + c.pour / POUR * 0.9 : 1) * zs);
@@ -350,15 +352,11 @@ export default {
       if ((T * 4 | 0) !== ((T - dt) * 4 | 0)) roster();
       barPad.material.opacity = 0.22 + Math.sin(T * 4) * 0.08; doorPad.material.opacity = Cs.some(c => c.carry) ? 0.34 + Math.sin(T * 6) * 0.12 : 0.18;
       // the camera: a wedding videographer on a crane that keeps every crasher (and whoever is chasing one) in the shot
-      let x0 = 99, x1 = -99, z0 = 99, z1 = -99;
-      const pts = Cs.map(c => [c.x, c.z]); for (const w of W) if (w.tgt) pts.push([w.x, w.z]);
-      for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-      const asp = Math.max(0.6, camera.aspect), wide = Math.min(asp, 1.78) / 1.78, wantK = Math.max(0.62, Math.min(1.9, (x1 - x0 + 9) / (23 * wide), (z1 - z0 + 7) / 15));
-      const ease = Math.min(1, dt * 1.5); cam.k += (wantK - cam.k) * ease;
-      const hx = Math.max(0, 20 - 11.5 * cam.k * wide), hz = Math.max(0, 11.5 - 7.4 * cam.k);
-      cam.x += (Math.max(-hx, Math.min(hx, (x0 + x1) / 2)) - cam.x) * ease; cam.z += (Math.max(-hz, Math.min(hz, (z0 + z1) / 2)) - cam.z) * ease;
-      const back = cam.k * Math.max(1, 1.75 / asp);
-      camera.position.set(cam.x, 21.5 * back, cam.z + 13.2 * back + 0.6); camera.lookAt(cam.x, 0, cam.z + 0.6);
+      // Somebody who has stood in the doorway for a while (a phone put down) is let out of the picture until they move.
+      let some = false; shot.clear(); for (const c of Cs) { c.idle = live && inDoor(c.x, c.z) && Math.abs(c.vx) + Math.abs(c.vz) < 0.3 ? c.idle + dt : 0; if (c.idle < 4) some = true; }
+      for (const c of Cs) if (!some || c.idle < 4) { shot.add(c.x - 1.2, 0, c.z + 1); shot.add(c.x + 1.2, 3, c.z); }
+      for (const w of W) if (w.tgt) { shot.add(w.x, 0, w.z); shot.add(w.x, 3.6, w.z); }
+      shot.aim(dt, { near: 15, far: 46, cx: 13, cz0: -7, cz1: 5.5 });
       // the mom's and the planner's labels: at the top of the hall they would slide under the clock and the panels, so they drop down to stay in view
       camera.updateMatrixWorld();
       for (const w of W) { const t = w.tag; t.getWorldPosition(tv1); tv2.copy(tv1); tv2.y += t.scale.y * 1.2; tv1.project(camera); tv2.project(camera); const y = (0.5 - tv1.y * 0.5) * innerHeight, hp = Math.max(1, Math.abs(tv2.y - tv1.y) * 0.5 * innerHeight), top = innerHeight * 0.16; t.center.y = y < top ? 0.5 + (top - y) / hp : 0.5; }

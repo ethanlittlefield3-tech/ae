@@ -9,6 +9,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { P, Gp, bake } from '../chars.js';
 import { glowTex, halos, pools, motes } from '../dress.js';
 import { rng } from '../rng.js';
+import { framer } from '../shot.js';
 
 const AX = 11.4, AZ = 7.2, RAD = 0.5, PI = Math.PI; // the clearing is an oval, as wide as the screen
 const NAP = 1.25, DIVE = 0.36, FLY = 0.95; // seconds: sat down by a shove, a dive, the flight of somebody the bear threw
@@ -192,7 +193,7 @@ export default {
     const roster = () => el.roster.forEach((e, i) => { const c = Cs[i]; e.classList.toggle('out', c.out); e.querySelector('b').textContent = (c.out ? ' 🦝' : '') + (c.wins ? ' ' + '★'.repeat(c.wins) : ''); });
 
     let T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, firstOut = null, shake = 0, beatT = 0, growlT = 0, slow = 0, stamp = -1;
-    const cam = { x: 0, z: 0, d: 34 }, RED = new THREE.Color(0xff2a2a), EYE = new THREE.Color(0xfff27a), RAGE = new THREE.Color(0xff3020);
+    const RED = new THREE.Color(0xff2a2a), EYE = new THREE.Color(0xfff27a), RAGE = new THREE.Color(0xff3020);
     const G = { scene, camera, done: false, results: [], headline: '', Cs, bear, tents, get phase() { return phase; }, get round() { return round; } };
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), dist = (ax, az, bx, bz) => { const x = ax - bx, z = az - bz; return Math.sqrt(x * x + z * z); };
     const roar = (v = 1) => { ctx.sfx(ctx.hasSound('bc-roar') ? 'bc-roar' : 'thud', v, 0.6); ctx.tone({ type: 'sawtooth', f0: 125, f1: 52, dur: 0.8, vol: 0.18 * v }); ctx.noise({ dur: 0.6, vol: 0.12 * v, f: 420 }); };
@@ -317,19 +318,12 @@ export default {
     }
 
     // The camera looks down at 50 degrees and stands as close as it can with everybody still in, and the bear, in the picture.
-    const PITCH = 0.9, CS = Math.cos(PITCH), SN = Math.sin(PITCH), pts = new Float32Array(3 * 20); let np = 0;
-    const point = (x, y, z) => { pts[np++] = x; pts[np++] = y; pts[np++] = z; };
-    function film(dt, snap) {
-      np = 0; const over = phase === 'over'; let any = false;
-      for (const c of Cs) if (!c.out) { point(c.x, 0, c.z); point(c.x, 2.9, c.z); any = true; } else if (c.fly > 0 && !over) point(c.fx + (c.tx - c.fx) * (1 - c.fly / FLY), 1, c.fz + (c.tz - c.fz) * (1 - c.fly / FLY));
-      if (!over || !any) { const q = Math.max(1, Math.sqrt((bear.x / (AX + 1)) ** 2 + (bear.z / (AZ + 1)) ** 2)); point(bear.x / q, 0, bear.z / q); point(bear.x / q, 2.6 + bear.up * 2, bear.z / q); }
-      const tv = Math.tan(camera.fov * PI / 360), th = tv * camera.aspect, mx = 0.78 * th, mt = 0.76 * tv, mb = 0.84 * tv; let d = 13.5, fx = cam.x, fz = cam.z;
-      let x0 = 99, x1 = -99, u0 = 99, u1 = -99; for (let i = 0; i < np; i += 3) { const x = pts[i], u = pts[i + 1] * CS - pts[i + 2] * SN; if (x < x0) x0 = x; if (x > x1) x1 = x; if (u < u0) u0 = u; if (u > u1) u1 = u; }
-      fx = (x0 + x1) / 2; fz = -((u0 + u1) / 2) / SN; if (!over) { fx = clamp(fx, -5, 5); fz = clamp(fz, -3.2, 2.4); }
-      for (let i = 0; i < np; i += 3) { const x = pts[i] - fx, y = pts[i + 1], z = pts[i + 2] - fz, u = y * CS - z * SN, f = -y * SN - z * CS; d = Math.max(d, Math.abs(x) / mx - f, (u > 0 ? u / mt : -u / mb) - f); } // (f: how much further off than the middle of the picture)
-      d = Math.min(d, over ? 20 : 30); const e = snap ? 1 : Math.min(1, dt * (d > cam.d ? 5 : 1.5)), e2 = snap ? 1 : Math.min(1, dt * 3.4); cam.d += (d - cam.d) * e; cam.x += (fx - cam.x) * e2; cam.z += (fz - cam.z) * e2;
-      shake = Math.max(0, shake - dt * 2); const k = shake * shake * 0.5, qx = (Math.random() - 0.5) * k, qz = (Math.random() - 0.5) * k;
-      camera.position.set(cam.x + qx, cam.d * SN, cam.z + cam.d * CS + qz); camera.lookAt(cam.x + qx, 0, cam.z + qz);
+    const shot = framer(camera, { pitch: 0.9, side: 0.78, top: 0.76, bottom: 0.84, out: 5, into: 1.5, pan: 3.4 });
+    function film(dt) {
+      shot.clear(); const over = phase === 'over';
+      for (const c of Cs) if (!c.out) { shot.add(c.x, 0, c.z); shot.add(c.x, 2.9, c.z); } else if (c.fly > 0 && !over) { const u = 1 - c.fly / FLY; shot.add(c.fx + (c.tx - c.fx) * u, 1, c.fz + (c.tz - c.fz) * u); }
+      if (!over || !shot.count) { const q = Math.max(1, Math.sqrt((bear.x / (AX + 1)) ** 2 + (bear.z / (AZ + 1)) ** 2)); shot.add(bear.x / q, 0, bear.z / q); shot.add(bear.x / q, 2.6 + bear.up * 2, bear.z / q); }
+      shake = Math.max(0, shake - dt * 2); if (over) shot.aim(dt, { near: 13.5, far: 20, shake }); else shot.aim(dt, { near: 13.5, far: 30, cx: 5, cz0: -3.2, cz1: 2.4, shake });
     }
 
     G.update = dt0 => {
@@ -366,7 +360,7 @@ export default {
       film(dt0);
     };
     G.dispose = () => { dead = true; for (const c of Cs) c.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); for (const m of [beams, rings, puffs]) m.dispose(); parts.clear(); };
-    startRound(); film(0, true); cam.d += 7; // the first picture: everybody round the fire, from a little further off
+    startRound(); film(0); shot.cam.d += 7; // the first picture: everybody round the fire, from a little further off
     return G;
   },
 };
