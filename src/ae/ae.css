@@ -188,7 +188,7 @@ body.nomouse, body.nomouse * { cursor: none !important; } /* the mouse rests: no
 .hud-bluelights .led { width: 1.1vw; height: 1.1vw; min-width: 10px; min-height: 10px; border-radius: 50%; background: #FF3B3B; animation: blink .5s infinite; box-shadow: 0 0 12px #FF3B3B; }
 .hud-bluelights .msg { flex: 1; font: 700 clamp(13px, 1.5vw, 24px)/1.1 var(--font); letter-spacing: .12em; color: #FFB37A; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-bluelights .run { font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); letter-spacing: .14em; color: var(--ember); }
-.hud-bluelights .mph { font: 800 clamp(16px, 2vw, 32px)/1 var(--font); color: var(--ink); min-width: 5.2em; text-align: right; } .hud-bluelights .mph small { font-size: .5em; color: var(--dim); letter-spacing: .16em; margin-left: .3em; }
+.hud-bluelights .mph { font: 800 clamp(16px, 2vw, 32px)/1 var(--font); color: var(--ink); min-width: 5.2em; text-align: right; } .hud-bluelights .mph small { font-size: max(13px, .5em); color: var(--dim); letter-spacing: .16em; margin-left: .3em; }
 .hud-bluelights .perps { position: absolute; left: 2.4vw; right: 2.4vw; top: 10.5vh; display: flex; gap: .7vw; flex-wrap: wrap; }
 .hud-bluelights .perps span { font: 800 clamp(13px, 1.1vw, 18px)/1 var(--font); letter-spacing: .08em; padding: .45em .7em; border-radius: 8px; background: #0E1512e6; border: 3px solid var(--pc); color: var(--ink); }
 .hud-bluelights .perps span.out { opacity: .55; text-decoration: line-through; border-style: dashed; } .hud-bluelights .perps span.out::after { content: " BUSTED"; color: #FF4F5E; }
@@ -617,7 +617,7 @@ body:has(.hud-sobriety) #ae-kb { top: 12vh; bottom: auto; }
 @keyframes pb-roll { to { background-position: 0 300px; } }
 .hud-pallbearers .pb-card { position: absolute; left: 3vw; top: 3.4vh; padding: .5em .9em .6em; background: var(--pb-ink); color: var(--pb-dark); border: 3px double var(--pb-dark); box-shadow: 5px 5px 0 #000a; transform: rotate(-2deg); text-align: center; font: 800 clamp(13px, 1.1vw, 18px)/1.15 var(--font); letter-spacing: .14em; }
 .hud-pallbearers .pb-card b { display: block; font-size: 1.6em; letter-spacing: .06em; }
-.hud-pallbearers .pb-card i { display: block; font: italic 600 .8em/1.2 Georgia, serif; letter-spacing: .02em; margin-top: .2em; }
+.hud-pallbearers .pb-card i { display: block; font: italic 600 max(13px, .8em)/1.2 Georgia, serif; letter-spacing: .02em; margin-top: .2em; }
 .hud-pallbearers .pb-clock { position: absolute; right: 3vw; top: 3vh; display: grid; place-items: center; width: clamp(80px, 8.6vw, 140px); aspect-ratio: 1; align-content: center; border-radius: 50%; border: 5px double var(--pb-ink); background: #000a; color: var(--pb-ink); font: 800 clamp(20px, 2.4vw, 39px)/1 var(--font); }
 .hud-pallbearers .pb-clock small { display: block; width: 6.4em; font-size: .43em; line-height: 1.05; letter-spacing: .06em; margin-top: .25em; text-align: center; }
 .hud-pallbearers .pb-clock.late { border-color: #FF3B30; color: #FF3B30; animation: blink .5s steps(1) infinite; }
@@ -1712,6 +1712,7 @@ body:has(.hud-godseye) #ae-kb { left: auto; right: 12px; top: 22vh; bottom: auto
 .hud-basement .w-code.bad span { border-color: var(--bd); animation: bd-shake .08s linear 3; }
 .hud-basement .w-code.ok span { background: #3DFF8A; color: #062014; }
 .hud-basement .w-hack { width: 100%; font: 800 clamp(14px, 2.6cqh, 14px)/1 var(--font); letter-spacing: .16em; color: #3DFF8A; }
+.hud-basement .w-hack small, .hud-basement .bd-top .pw small { font-size: max(13px, 1em); } /* (a small tag is smaller by itself: HACK and POWER were 11 px) */
 .hud-basement .w-hack i { display: block; position: relative; height: 1.8cqh; min-height: 4px; margin-top: .4em; border: 1px solid #3DFF8A; overflow: hidden; }
 .hud-basement .w-hack em { position: absolute; inset: 0; background: #3DFF8A; transform-origin: left; transform: scaleX(0); }
 .hud-basement .w-bal { position: relative; width: 36cqh; height: 5cqh; border: 3px solid #d8d0c0; border-radius: 3cqh; background: #1a1820; }
@@ -2353,7 +2354,7 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-snowglobe .sg-frost { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 50%, #0000 70%, #dff4ff22 86%, #eef9ffaa 100%); }
 .hud-snowglobe .sg-tag { position: absolute; left: 2.6vw; top: 3vh; padding: .55em 1.1em .55em 2.2em; background: #FBF5E6; color: #3a2214; clip-path: polygon(14% 0, 100% 0, 100% 100%, 14% 100%, 0 50%); transform: rotate(-4deg); box-shadow: 0 6px 0 #0006; font: 800 clamp(12px, 1.3vw, 22px)/1.1 var(--font); letter-spacing: .12em; }
 .hud-snowglobe .sg-tag i { position: absolute; left: 1.1em; top: 50%; width: .6em; height: .6em; margin-top: -.3em; border-radius: 50%; background: #2a1a10; }
-.hud-snowglobe .sg-tag small { display: block; font-size: .7em; color: var(--sgr); letter-spacing: .25em; }
+.hud-snowglobe .sg-tag small { display: block; font-size: max(13px, .7em); color: var(--sgr); letter-spacing: .25em; }
 .hud-snowglobe .sg-tag b { display: block; font-size: 1.5em; -webkit-text-stroke: 1px #3a2214; }
 .hud-snowglobe .sg-round { position: absolute; left: 50%; top: 2.6vh; transform: translateX(-50%); padding: .35em 1.2em; border-radius: 99px; color: #fff; background: repeating-linear-gradient(-45deg, var(--sgr) 0 14px, #fff 14px 28px); font: 900 clamp(12px, 1.3vw, 22px)/1 var(--font); letter-spacing: .2em; text-shadow: 0 0 3px #000, 2px 2px 0 #7a1010; border: 3px solid #fff; box-shadow: 0 4px 0 #0006; }
 .hud-snowglobe .sg-clock { position: absolute; right: 3vw; top: 2.2vh; width: clamp(70px, 8vw, 130px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a8a, var(--sgr) 45%, #6a1010); display: grid; place-items: center; box-shadow: 0 6px 0 #0006, inset 0 -6px 12px #0005; }
@@ -2704,7 +2705,7 @@ body:has(.hud-elevator) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 .hud-badtrip .bt-v .nm b { color: var(--pc); } .hud-badtrip .bt-v .nm span { margin-left: .6em; font-size: .62em; color: #ffb0c8; }
 .hud-badtrip .bt-v .ms { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); font: 900 clamp(13px, 9cqh, 60px)/1 var(--font); letter-spacing: .12em; color: #fff; text-shadow: 0 0 12px var(--pc), 3px 3px 0 #000; white-space: nowrap; }
 .hud-badtrip .bt-v .ok { position: absolute; inset: auto 0 8cqh; display: none; text-align: center; font: 900 clamp(14px, 13cqh, 80px)/1 var(--font); letter-spacing: .16em; color: #7dff9a; text-shadow: 3px 3px 0 #000; }
-.hud-badtrip .bt-v .ok small { display: block; margin-top: .3em; font-size: .28em; letter-spacing: .14em; color: #fff; }
+.hud-badtrip .bt-v .ok small { display: block; margin-top: .3em; font-size: max(13px, .28em); letter-spacing: .14em; color: #fff; }
 .hud-badtrip .bt-v.out .ok { display: block; } .hud-badtrip .bt-v.out::after { border-color: #7dff9a; }
 .hud-badtrip .bt-v.fell { background: #ff20402a; } .hud-badtrip .bt-v.fell .ms { color: #ff5a7a; }
 .hud-badtrip .bt-v.truth::after { border-color: #fff; opacity: 1; box-shadow: inset 0 0 30px #fff8; }

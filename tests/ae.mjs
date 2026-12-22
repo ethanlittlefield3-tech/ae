@@ -57,11 +57,17 @@ const smallText = (min = 13) => tv$(min => {
   const out = [], hud = document.getElementById('ae-hud'), tw = document.createTreeWalker(hud, NodeFilter.SHOW_TEXT), k720 = 720 / innerHeight;
   while (tw.nextNode()) {
     const t = tw.currentNode, s = t.textContent.replace(/\s+/g, ' ').trim(); if (!s) continue; const el = t.parentElement;
+    const fs = parseFloat(getComputedStyle(el).fontSize) * k720, cls = typeof el.className === 'string' ? el.className.split(' ')[0] : '';
     let o = 1, gone = false; for (let e = el; e && e !== document.body; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden') { gone = true; break; } o *= +c.opacity; }
-    if (gone || o < 0.3) continue; const b = el.getBoundingClientRect(); if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) continue;
-    // (how much a transform shrinks it: the smaller of the two ratios, since a tilted box is taller than the words in it)
-    const k = el.offsetHeight && el.offsetWidth ? Math.min(b.height / el.offsetHeight, b.width / el.offsetWidth) : 1, px = parseFloat(getComputedStyle(el).fontSize) * k * k720;
-    if (px < min) out.push([+px.toFixed(1), s.slice(0, 30), typeof el.className === 'string' ? el.className.split(' ')[0] : '']);
+    const b = el.getBoundingClientRect();
+    // words not on the screen at this moment will be at another (a speech bubble, a pop-up): their own size counts, since
+    // GitHub's slow TV is caught at other moments than a quick one (RUSSIAN's and STANDOFF's narrators passed here and failed there)
+    if (gone || o < 0.3 || b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) { if (+fs.toFixed(1) < min) out.push([+fs.toFixed(1), s.slice(0, 30), cls, 'not shown now']); continue; }
+    // (how much a transform shrinks it, from the transforms themselves: the box's size against offsetHeight, a whole number,
+    // read 13 px words as 12.9 and turned a tilt into a shrink)
+    let k = 1; for (let e = el; e && e !== document.body; e = e.parentElement) { const c = getComputedStyle(e); if (c.transform && c.transform !== 'none') { const m = new DOMMatrixReadOnly(c.transform); k *= Math.min(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)); } if (c.scale && c.scale !== 'none') k *= Math.min(...c.scale.split(' ').map(Number)); }
+    const px = +(fs * k).toFixed(1); // (to a tenth: a tilt's matrix makes 13 px into 12.9999)
+    if (px < min) out.push([px, s.slice(0, 30), cls]);
   }
   return out;
 }, min);
@@ -275,6 +281,7 @@ try {
   ok('Picking a game shows its story card', await waitFor(tv, () => AE.state === 'story' && document.getElementById('ae-title').textContent === 'BLUE LIGHTS'));
   await tv.screenshot({ path: 'tests/out/tv-story.png' }); await tapOpt(phones[0], 'go');
   ok('BLUE LIGHTS starts with all seven running', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'bluelights' && AE.game.R.length === 7 && AE.game.phase === 'run'));
+  { const sm = await smallText(); ok("BLUE LIGHTS's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   // (a comment slipped into the middle of the line that starts a run and cut the rest of it off: the first fence stood on the start line and hit the back four in the first half second)
   ok('The first fence stands well down the street, not on the start line', await waitFor(tv, () => AE.game.obs.length > 0, null, 5000) && await tv$(() => Math.min(...AE.game.obs.map(o => o.x), ...AE.game.items.map(o => o.x)) >= 23.9), await tv$(() => 'first fence at ' + Math.min(...AE.game.obs.map(o => o.x)).toFixed(1) + ' m'));
   ok('Every phone gets a stick and a JUMP button', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && /JUMP/.test(document.querySelector('.bigb').textContent))))).every(Boolean));
@@ -705,6 +712,7 @@ try {
   await play('pallbearers');
   ok('PALLBEARERS starts: seven pallbearers lift the coffin, physics loaded', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'pallbearers' && AE.game.F.length === 7 && AE.game.phase === 'climb' && AE.game.ready, null, 20000));
   ok('Every phone gets a stick and DIG IN', (await Promise.all(phones.map(p => waitFor(p, () => /DIG IN/.test(document.querySelector('.bigb')?.textContent || ''))))).every(Boolean));
+  { const sm = await smallText(); ok("PALLBEARERS's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   { const za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, lat0 = await tv$(() => AE.game.lat);
     await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 45, ay - 45, { steps: 4 });
     ok('Pushing the stick up makes the crew climb harder', await waitFor(tv, () => AE.game.push > 0.05 || AE.game.phase !== 'climb', null, 6000));
@@ -1552,6 +1560,7 @@ try {
   await tally();
   await play('basement');
   ok('HEY BUDDY starts: seven jobs in seven rooms, nine views on the TV, the night begins', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'basement' && AE.game.SS.filter(S => S.job).length === 7 && new Set(AE.game.SS.map(S => S.room.id)).size === 7 && AE.game.views.length === 9 && AE.game.phase === 'night', null, 20000), await tv$(() => AE.game && AE.game.phase));
+  { const sm = await smallText(); ok("HEY BUDDY's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   { const ph = await tv$(() => Object.fromEntries(AE.game.SS.map((S, i) => [S.job, { i, p: AE.seats.list.indexOf(S.seat), btn: AE.game.JOBS[S.job].btn }])));
     ok('Every phone gets its job\'s button and LIGHT', (await Promise.all(Object.values(ph).map(j => waitFor(phones[j.p], b => document.getElementById('scr').textContent.includes(b) && /LIGHT/.test(document.getElementById('scr').textContent), j.btn)))).every(Boolean), JSON.stringify(Object.fromEntries(Object.entries(ph).map(([k, j]) => [k, j.p]))));
     const press = async (p, i, id) => { await phones[p].locator(`.bigb[data-i="${i}"]`).dispatchEvent('pointerdown', { pointerId: id, pointerType: 'touch', bubbles: true }); };
@@ -1935,6 +1944,7 @@ try {
   await tally();
   await play('snowglobe');
   ok('SNOW GLOBE starts: six tiny people in the town and one kid with the mittens on', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'snowglobe' && AE.game.kid >= 0 && AE.game.F.filter(f => f.role === 'in').length === 6 && AE.game.phase === 'live', null, 20000));
+  { const sm = await smallText(); ok("SNOW GLOBE's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   // the town is where the game is: its disc used to be a third of the TV's width, everyone in it a few pixels tall
   ok('The town in the glass fills close to half the TV\'s width (a third before)', await waitFor(tv, () => { const c = AE.game.camera, V = c.position.constructor, a = new V(-6, 0, 0).project(c), b = new V(6, 0, 0).project(c); return (b.x - a.x) / 2 >= 0.45; }, null, 4000),
     await tv$(() => { const c = AE.game.camera, V = c.position.constructor, a = new V(-6, 0, 0).project(c), b = new V(6, 0, 0).project(c); return Math.round((b.x - a.x) * 50); }));
@@ -2438,6 +2448,7 @@ try {
   await tally();
   await play('badtrip');
   ok('BAD TRIP starts: one sober sitter, six friends each in their own view of the hallway', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'badtrip' && AE.game.phase === 'play' && AE.game.sitter >= 0 && AE.game.crew.length === 6 && AE.game.views === 6 && document.querySelectorAll('.hud-badtrip .bt-v').length === 6, null, 20000));
+  { const sm = await smallText(); ok("BAD TRIP's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   { const S = await tv$(() => AE.game.sitter), C = await tv$(() => AE.game.crew);
     ok('The sitter\'s phone shows the truth as a map, with FLASH and HOLD IT', await waitFor(phones[S], () => /🏁/.test(document.getElementById('scr').textContent) && !!document.querySelector('.opts button[data-id="flash"]:not([disabled])') && !!document.querySelector('.opts button[data-id="hold"]:not([disabled])'), null, 8000));
     ok('Everyone else gets a stick and TIPTOE', (await Promise.all(C.map(i => waitFor(phones[i], () => !!document.getElementById('zl') && /TIPTOE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
