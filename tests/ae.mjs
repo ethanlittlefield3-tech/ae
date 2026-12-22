@@ -468,6 +468,8 @@ try {
     await waitFor(tv, () => AE.game.C[0].lit && AE.game.C[0].held > 0.6, null, 8000); await tv$(() => AE.game.park(0)); // the warden waits right under phone 1's arrow
     await b0.dispatchEvent('pointerup', { pointerId: 40, pointerType: 'touch', bubbles: true });
     ok('A stick thrown into the warden\'s boat spins him out and counts as a hit', await waitFor(tv, () => AE.state !== 'game' || AE.game.C[0].hits >= 1 && AE.game.W.hits >= 1, null, 10000), await tv$(() => AE.game && JSON.stringify({ hits: AE.game.C[0].hits, lit: AE.game.C[0].lit, fly: AE.game.C[0].fly && AE.game.C[0].fly.state }))); }
+  // (the hat came back on a little bigger after every hit: by the end of a chase it filled the screen)
+  ok('The warden puts his spare hat on, and it is no bigger than the last one', await waitFor(tv, () => AE.state !== 'game' || AE.game.W.hatT >= 1.8 && Math.abs(AE.game.W.hat.scale.x - 1) < 0.02, null, 8000), await tv$(() => AE.game && AE.game.W && AE.game.W.hat.scale.x));
   await tv.screenshot({ path: 'tests/out/tv-fishing-chase.png' });
   ok('The chase draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => AE.game.sandbar());
