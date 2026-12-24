@@ -37,8 +37,8 @@ export default {
   story: 'A wall with a hole in it is coming at you. Make the shape of the hole.',
   how: ['Look at the hole in your lane.', 'Tap the pose that fits: REACH, STAR, SQUAT or PLANE. The colors match.', 'Wrong pose and the wall pushes you into the pool.', 'The walls get faster.'],
   phone: 'Four buttons, four poses\nTap the one that fits your hole',
-  drinks: 'First in the pool: drink 1. The last one dry hands out 2.',
-  wins: 'Be the last one dry.',
+  drinks: 'First in the pool each round: drink 1. Most rounds won hands out 2.',
+  wins: 'Be the last one dry in the most rounds.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();
@@ -159,8 +159,8 @@ export default {
     const roster = () => el.roster.forEach((e, i) => { const c = C[i]; e.classList.toggle('out', c.st !== 'dry'); e.querySelector('b').textContent = `${c.cleared}${c.wins ? ' ' + '★'.repeat(c.wins) : ''}${c.st !== 'dry' ? ' 💦' : ''}`; });
 
     // ----- phones -----
-    const poseScreen = c => ctx.screen(c.seat, { kind: 'pick', title: 'STRIKE A POSE', body: 'Match the hole in your lane. Its rim is the colour of the pose.', cols: 2, sel: c.pose >= 0 ? POSES[c.pose].id : undefined, options: POSES.map(p => ({ id: p.id, label: p.label, sub: p.sub, color: p.color })) });
-    const poolScreen = c => ctx.screen(c.seat, { kind: 'pick', title: 'SPLASH!', body: 'You are in the pool. Soak the ones still dry.', keep: true, options: [{ id: 'splash', label: 'SPLASH', sub: 'it changes nothing. it feels great.', color: '#3FD8FF' }] });
+    const poseScreen = c => ctx.screen(c.seat, { kind: 'pick', title: 'TAP THE POSE THAT FITS', body: 'Look at the hole in your lane. Same shape, same color.', cols: 2, sel: c.pose >= 0 ? POSES[c.pose].id : undefined, options: POSES.map(p => ({ id: p.id, label: p.label, sub: p.sub, color: p.color })) });
+    const poolScreen = c => ctx.screen(c.seat, { kind: 'pick', title: 'SPLASH!', body: 'You are out this round.', keep: true, options: [{ id: 'splash', label: 'SPLASH', sub: 'just for fun', color: '#3FD8FF' }] });
     function setPose(c, p) { if (c.st !== 'dry' || p === c.pose || p < 0 || p >= POSES.length) return; c.pose = p; c.held = 0; c.ch.st.squash = 0.35; if (!c.seat.bot) ctx.tone({ type: 'square', f0: 380 + p * 140, f1: 520 + p * 140, dur: 0.06, vol: 0.035 }); }
     function splash(c) {
       if (c.st !== 'pool' || c.cd > 0) return; c.cd = 1.6; const dry = C.filter(o => o.st === 'dry'); if (!dry.length) return; const t = dry[Math.floor(Math.random() * dry.length)];
@@ -174,9 +174,9 @@ export default {
     function startRound() {
       round++; k = 0; plan = planRound(round, n, seed); phase = 'intro'; pt = INTRO; set = null; firstFell = null;
       for (const w of walls) dropWall(w); walls = [];
-      for (const c of C) { Object.assign(c, { x: laneX(c.i), y: 0, z: 0, vy: 0, vz: 0, pose: -1, held: 0, st: 'dry', wall: null, roll: null, rollW: null }); c.ch.st.move = 'stand'; c.ch.st.spin = 0; poseScreen(c); ctx.status(c.seat, { msg: `ROUND ${round} OF ${ROUNDS}` }); }
+      for (const c of C) { Object.assign(c, { x: laneX(c.i), y: 0, z: 0, vy: 0, vz: 0, pose: -1, held: 0, st: 'dry', wall: null, roll: null, rollW: null }); c.ch.st.move = 'stand'; c.ch.st.spin = 0; poseScreen(c); ctx.status(c.seat, { msg: 'LOOK AT YOUR LANE' }); }
       roster(); el.round.textContent = `ROUND ${round} / ${ROUNDS}`; el.wall.textContent = 'GET READY';
-      ctx.banner(`ROUND ${round}`, round === 1 ? 'strike a pose on your phone' : 'everybody out of the pool', TEST ? 0.8 : 2.4);
+      ctx.banner(`ROUND ${round}`, round === 1 ? 'Tap the pose that fits your lane' : 'Everybody back in', TEST ? 0.8 : 2.4);
     }
     function spawnSet(custom) {
       const p = custom || plan[Math.min(k, plan.length - 1)], v = custom ? custom.v : speedOf(round, k, MUL), z = custom ? custom.z : -Z0;
@@ -192,7 +192,7 @@ export default {
       for (const c of C) {
         if (c.st !== 'dry') continue;
         if (fits(c.pose, w.poses[c.i], c.held)) { c.cleared++; passed++; spark(c.x, 2.2, 0.2, 0, 2, 1, POSES[c.pose].color, 0.6); }
-        else { c.st = 'swept'; c.wall = w; c.falls++; fell.push(c); set.fell.push(c); ctx.vibrate(c.seat, 400); poolScreen(c); ctx.status(c.seat, { msg: 'IN THE POOL' }); }
+        else { c.st = 'swept'; c.wall = w; c.falls++; fell.push(c); set.fell.push(c); ctx.vibrate(c.seat, 400); poolScreen(c); ctx.status(c.seat, { msg: 'YOU ARE IN THE POOL' }); }
       }
       if (fell.length) { shake = 0.5; snd('su-thud', 'thud', 0.8); say(fell.length === 1 ? pickOf(SAY.fell(fell[0].seat.name)) : pickOf(SAY.many(fell.length))); }
       if (passed) { cheer = 1; flash = 0.25; snd('su-ding', 'ding', 0.5); if (!fell.length) say(pickOf(SAY.clean)); ctx.noise({ dur: 0.6, vol: 0.05, f: 2600 }); }
@@ -211,9 +211,9 @@ export default {
       for (const c of won) { c.wins++; if (c.st === 'dry') c.ch.st.move = 'cheer'; confetti(c.x, c.z); }
       for (const c of C) if (c.st === 'dry') { c.pose = -1; }
       const firstNames = (firstFell || []).map(c => c.seat.name);
-      ctx.banner(won.length ? `${won.map(c => c.seat.name).join(' & ')} ${won.some(c => c.st === 'dry') ? 'STAYED DRY' : 'LASTED LONGEST'}` : 'EVERYBODY SWAM', firstNames.length && n > 1 ? (firstNames.length <= 2 ? `${firstNames.join(' & ')} hit the water first: drink` : `${firstNames.length} hit the water first: they drink`) : '', OVER);
+      ctx.banner(won.length ? `${won.map(c => c.seat.name).join(' & ')} ${won.some(c => c.st === 'dry') ? 'STAYED DRY' : 'LASTED LONGEST'}` : 'EVERYBODY SWAM', firstNames.length && n > 1 ? (firstNames.length <= 2 ? `${firstNames.join(' & ')} fell first: drink 1` : `${firstNames.length} fell first: they drink 1`) : '', OVER);
       snd('su-win', 'ding', 0.8); cheer = 1.6; roster();
-      for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: won.includes(c) ? 'LAST ONE DRY' : c.st === 'dry' ? 'Still dry' : 'Soaked', body: (firstFell || []).includes(c) && n > 1 ? 'First in the pool. Drink.' : won.includes(c) ? 'Take a bow.' : 'Towel off.' });
+      for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: won.includes(c) ? 'LAST ONE DRY' : c.st === 'dry' ? 'Still dry' : 'You fell in', body: (firstFell || []).includes(c) && n > 1 ? 'First in the pool. Drink 1.' : won.includes(c) ? 'You won this round.' : 'No drink for you.' });
     }
     function finish() {
       const ids = C.map(c => c.seat.uid), t = tally(ids, rounds, Object.fromEntries(C.map(c => [c.seat.uid, c.cleared])));

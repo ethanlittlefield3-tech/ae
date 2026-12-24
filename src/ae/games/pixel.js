@@ -18,7 +18,7 @@ export const MK = [
   { name: 'LANCE', hp: 190, sp: 5.6, sc: 1.68, gun: { rate: 6.4, dmg: 9, n: 2 }, rocket: { every: 2, n: 2, dmg: 17 }, lance: { every: 1.5, dmg: 34, len: 18 } },
   { name: 'TITAN', hp: 280, sp: 5.1, sc: 1.9, gun: { rate: 5, dmg: 10, n: 2 }, rocket: { every: 2.2, n: 3, dmg: 17 }, orb: { every: 1.1, dmg: 30, r: 2.3 } },
 ];
-const PICKS = { fix: { c: 0x3dff8a, word: 'REPAIR' }, shield: { c: 0x3ad8ff, word: 'SHIELD' }, over: { c: 0xffd23a, word: 'OVERCLOCK' } };
+const PICKS = { fix: { c: 0x3dff8a, word: 'REPAIR' }, shield: { c: 0x3ad8ff, word: 'SHIELD' }, over: { c: 0xffd23a, word: 'FASTER' } };
 const VERBS = ['DELETED', 'FORMATTED', 'UNINSTALLED', 'BLUESCREENED', 'RECYCLED', 'DEFRAGGED', 'CTRL+ALT+DELETED', 'UNPLUGGED', 'FACTORY RESET', 'ZIPPED'];
 // a quarter of the arena (col = |x|, row = |z|), mirrored four ways so every corner is the same. # breaks, P never does
 const LAYOUTS = [
@@ -128,11 +128,11 @@ export default {
   id: 'pixel', title: 'PIXEL', color: '#2BF5FF', phoneBg: '#05060F', music: 'pixel', musicVol: 0.42,
   tagline: 'Pixel mechs. One grid. Every kill is an upgrade.',
   tags: ['Mech brawl', 'Everyone for themselves', 'Win with a TITAN'],
-  story: 'You are all pixel robots. Every kill makes your robot better.',
-  how: ['Walk with the left stick, aim with the right. You shoot by yourself.', 'Every kill is an upgrade. The last one makes you a TITAN.', 'Get one kill as a TITAN and you win.', 'Green cube: repair. Blue: shield. Yellow: faster. Red floor: move!'],
+  story: 'You are all pixel robots. Kills make your robot better.',
+  how: ['Walk with the left stick, aim with the right. You shoot by yourself.', 'Kills upgrade your robot. The last upgrade makes you a TITAN.', 'One more kill as a TITAN wins.', 'Green cube: repair. Blue: shield. Yellow: faster. Red floor: move!'],
   phone: 'Left stick: walk\nRight stick: aim\nIt shoots by itself',
   drinks: 'Blown up: drink 1 (3 at most). The winner hands out 3.',
-  wins: 'Get a kill as a TITAN first.',
+  wins: 'Be first to get a kill as a TITAN. Time up: most kills wins.',
 
   create(ctx) {
     const { players, hud, renderer } = ctx, TEST = ctx.test, L = ctx.quality.L();
@@ -341,8 +341,8 @@ export default {
       for (const o of enemies(m)) { const d = Math.hypot(o.x - m.x, o.z - m.z) * (o.k === 4 && m.k < 4 ? 0.7 : 1); if (d >= bd) continue; if (cone != null && angDiff(dir, Math.atan2(o.x - m.x, o.z - m.z)) > cone) continue; bd = d; best = o; }
       return best;
     }
-    const screenTwo = m => m.seat && ctx.screen(m.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim (fires by itself)' });
-    const status = m => m.seat && ctx.status(m.seat, { msg: m.k === 4 ? `TITAN · ONE KILL WINS` : `MK ${ROMAN[m.k]} ${MK[m.k].name} · ${NEED[m.k + 1] - m.kills} TO MK ${ROMAN[m.k + 1]}` });
+    const screenTwo = m => m.seat && ctx.screen(m.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim (auto shoot)' });
+    const status = m => m.seat && ctx.status(m.seat, { msg: m.k === 4 ? 'TITAN! ONE MORE KILL WINS' : `${NEED[m.k + 1] - m.kills} MORE KILL${NEED[m.k + 1] - m.kills === 1 ? '' : 'S'} TO UPGRADE` });
     function spawnSpot(m) {
       let best = SPAWNS[0], bd = -1;
       for (const s of SPAWNS) { if (cellAt(s[0], s[1])) continue; let d = 99; for (const o of M) if (o !== m && (o.alive || o.drop > 0)) d = Math.min(d, Math.hypot(o.x - s[0], o.z - s[1])); d += rnd() * 3; if (d > bd) { bd = d; best = s; } }
@@ -374,7 +374,7 @@ export default {
       const sc = MK[m.k].sc, bits = Math.round((26 + m.k * 8) * Math.max(0.6, L.draw));
       for (let i = 0; i < bits; i++) { const a = rnd() * PI * 2, sp = 3 + rnd() * 6; bit(true, m.x + (rnd() - 0.5) * 0.6 * sc, 0.4 + rnd() * 1.4 * sc, m.z + (rnd() - 0.5) * 0.6 * sc, Math.cos(a) * sp, 4 + rnd() * 7, Math.sin(a) * sp, (0.14 + rnd() * 0.16) * sc, 1.4 + rnd() * 1.2, rnd() < 0.55 ? m.col : rnd() < 0.5 ? 0x3a4152 : 0x14161d, 18); }
       boom(m.x, m.z, 1.6 * sc, m.col, true); if (phase === 'fight') stopT = 0.07; snd(rnd() < 0.5 ? 'px-boom' : 'px-boom2', 0.9, 0.9 + rnd() * 0.2); snd('px-glitch', 0.35); flashK = Math.max(flashK, 0.22);
-      if (m.seat && phase !== 'over') { ctx.vibrate(m.seat, 400); ctx.screen(m.seat, { kind: 'wait', title: 'REBOOTING…', body: by ? `${by.name} ${pickOf(VERBS)} you.` : how || 'The grid ate you.', sub: 'Back in a few seconds. No upgrade lost.' }); }
+      if (m.seat && phase !== 'over') { ctx.vibrate(m.seat, 400); ctx.screen(m.seat, { kind: 'wait', title: 'REBOOTING…', body: by ? `${by.name} ${pickOf(VERBS)} you.` : how || 'The grid ate you.', sub: 'Back in 3 seconds. You keep your upgrades.' }); }
       const killer = by; // (a dead killer still gets the kill: a rocket in the air)
       if (killer) {
         const wasTitan = killer.k === 4, slay = m.k === 4;
@@ -396,22 +396,22 @@ export default {
       for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2; bit(false, m.x + Math.cos(a) * 0.9, 0.1, m.z + Math.sin(a) * 0.9, 0, 3 + rnd() * 3, 0, 0.12, 0.6, m.col, 0); }
       ripple(m.x, m.z, 0.9); snd(k === 4 ? 'px-titan' : 'px-up', 0.75); if (m.seat) ctx.vibrate(m.seat, 160);
       floatText(m, [[slay ? 'TITAN SLAYER! ' : 'UPGRADE ', '#FFD23A'], ['MK ' + ROMAN[k] + ' ' + MK[k].name, '#FFFFFF']]);
-      if (k === 4) { shout(`${m.name} IS A TITAN`, 'ONE MORE KILL WINS · TAKE THEM DOWN', 2.6, '#FF4AD8'); glitchK = Math.max(glitchK, 0.8); }
+      if (k === 4) { shout(`${m.name} IS A TITAN`, 'ONE MORE KILL WINS. STOP THEM', 4, '#FF4AD8'); glitchK = Math.max(glitchK, 0.8); }
       paintTag(m); status(m);
     }
     function win(m) {
       champ = m; phase = 'over'; hud.classList.add('px-over'); pt = TEST ? 1.6 : 5.5; shots.length = 0; for (const b of beams) b.life = Math.min(b.life, 0.05); for (const h of hazards) h.t = 99;
       shout(`${m.name} WINS`, 'CHAMPION OF THE MOTHERBOARD', 4.5, m.hex); snd('px-win', 0.9); glitchK = 1; flashK = 0.5; m.inv = 99; m.over = 99;
       if (m.seat) ctx.vibrate(m.seat, 500);
-      for (const o of M) if (o.seat) ctx.screen(o.seat, { kind: 'wait', title: o === m ? 'CHAMPION' : 'GAME OVER', body: o === m ? 'Champion of the motherboard.' : `${m.name} won with a TITAN.` });
+      for (const o of M) if (o.seat) ctx.screen(o.seat, { kind: 'wait', title: o === m ? 'CHAMPION' : 'GAME OVER', body: o === m ? 'You win. Hand out 3.' : `${m.name} got a kill as a TITAN.` });
       paintTag(m); chain = M.filter(o => o !== m && o.alive).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z)); chainT = 0.6;
     }
     let chain = [], chainT = 0;
     function timeUp() {
       const best = Math.max(...M.map(m => m.kills)), top = M.filter(m => m.kills === best), fewest = Math.min(...top.map(m => m.deaths)), w = top.filter(m => m.deaths === fewest);
       champ = w.length === 1 && best > 0 ? w[0] : null; phase = 'over'; pt = TEST ? 1.6 : 5; shots.length = 0;
-      shout('TIME', champ ? `${champ.name} HAS THE MOST KILLS` : 'NOBODY WINS THE GRID', 4, '#FFD23A'); snd('px-win', 0.7); glitchK = 0.7;
-      for (const o of M) if (o.seat) ctx.screen(o.seat, { kind: 'wait', title: 'TIME', body: champ ? (o === champ ? 'Most kills. You win.' : `${champ.name} had the most kills.`) : 'A tie. Nobody wins.' });
+      shout('TIME', champ ? `${champ.name} HAS THE MOST KILLS` : 'A TIE. NOBODY WINS', 4, '#FFD23A'); snd('px-win', 0.7); glitchK = 0.7;
+      for (const o of M) if (o.seat) ctx.screen(o.seat, { kind: 'wait', title: 'TIME', body: champ ? (o === champ ? 'Most kills. You win. Hand out 3.' : `${champ.name} had the most kills.`) : 'A tie. Nobody wins.' });
       if (champ) paintTag(champ); hud.classList.add('px-over');
     }
     function finish() {
@@ -567,7 +567,7 @@ export default {
       if (m.flash > 0) m.mat.emissive.copy(m.col).lerp(WHITE, 0.4).multiplyScalar(0.2); else if (m.over > 0) m.mat.emissive.copy(m.col).multiplyScalar(0.25 + Math.sin(T * 20) * 0.15); else m.mat.emissive.setScalar(0);
     }
 
-    function startFight() { phase = 'fight'; shout('FIGHT', 'EVERY KILL IS AN UPGRADE', 1.3, '#FFD23A', true); snd('px-glitch', 0.5); glitchK = 0.6; for (const m of M) status(m); }
+    function startFight() { phase = 'fight'; shout('FIGHT', '', 1.3, '#FFD23A', true); snd('px-glitch', 0.5); glitchK = 0.6; for (const m of M) status(m); }
     // ----- the frame -----
     const tmpV = new THREE.Vector3();
     G.update = dt0 => {
@@ -581,7 +581,7 @@ export default {
         if (pt <= 0) startFight();
       } else if (phase === 'fight') {
         left -= dt; clock(left);
-        if (!finale && left <= 45) { finale = true; shout('OVERCLOCK', 'FINAL 45 SECONDS · EVERYTHING IS FASTER', 2.2, '#FF4A3D'); glitchK = 0.7; snd('px-glitch', 0.6); hud.classList.add('px-hot'); }
+        if (!finale && left <= 45) { finale = true; shout('LAST 45 SECONDS', 'EVERYTHING IS FASTER', 3.2, '#FF4A3D'); glitchK = 0.7; snd('px-glitch', 0.6); hud.classList.add('px-hot'); }
         if ((hazT -= dt) <= 0) { hazT = (finale ? 2.4 : 5.5) + rnd() * 3; glitchZone(); if (finale && rnd() < 0.5) glitchZone(); }
         if ((pickT -= dt) <= 0) { pickT = 7 + rnd() * 5; if (picks.length < 3) spawnPick(); }
         if (left <= 0) timeUp();
@@ -659,8 +659,8 @@ export default {
     G.breakBlock = i => { const b = blocks[i]; if (b) hitBlock(b, 999, b.x, b.z); return b; };
 
     fit(W, H); clock(left); board();
-    shout('PIXEL', 'BOOTING MECHS...', TEST ? 1 : 3, '#2BF5FF', true);
-    for (const m of M) if (m.seat) { screenTwo(m); ctx.status(m.seat, { msg: 'MK I SPARK' }); }
+    shout('PIXEL', 'KILLS UPGRADE YOUR ROBOT', TEST ? 1 : 3.4, '#2BF5FF', true);
+    for (const m of M) if (m.seat) { screenTwo(m); ctx.status(m.seat, { msg: 'KILLS UPGRADE YOUR ROBOT' }); }
     return G;
   },
 };

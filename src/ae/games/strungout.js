@@ -24,9 +24,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const GOLD = { r: 1, g: 0.8, b: 0.2 }, BLUE = { r: 0.35, g: 0.85, b: 1 };
 const ord = p => ['1st', '2nd', '3rd'][p - 1] || p + 'th';
 const LEGS = [
-  { name: 'DOWNTOWN', bar: 'THE DRUNK TANK', trouble: 'THE COPS ARE UP', ...TOWNS[0], sky: ['#120a2e', '#3b1650', '#b8406a'], wall: [0x3a3550, 0x4a3a3a, 0x2e3a4a, 0x4b4458], water: false, hz: 'cops' },
-  { name: 'THE DOCKS', bar: 'THE RUSTY ANCHOR', trouble: 'MIND THE SEAGULLS', ...TOWNS[1], sky: ['#04121f', '#0c3346', '#2fa3a0'], wall: [0x4a3a2c, 0x5a2c2c, 0x2c4a52, 0x3a4a3a], water: true, hz: 'gulls' },
-  { name: 'UPTOWN', bar: 'LAST CALL LOUNGE', trouble: 'WINDY UP HERE', ...TOWNS[2], sky: ['#08081a', '#251a4e', '#8a4ab8'], wall: [0x2a2f45, 0x3c3c48, 0x24384a, 0x48405a], water: false, hz: 'wind' },
+  { name: 'DOWNTOWN', bar: 'THE DRUNK TANK', trouble: 'Stay out of the searchlight.', ...TOWNS[0], sky: ['#120a2e', '#3b1650', '#b8406a'], wall: [0x3a3550, 0x4a3a3a, 0x2e3a4a, 0x4b4458], water: false, hz: 'cops' },
+  { name: 'THE DOCKS', bar: 'THE RUSTY ANCHOR', trouble: 'Dodge the seagulls.', ...TOWNS[1], sky: ['#04121f', '#0c3346', '#2fa3a0'], wall: [0x4a3a2c, 0x5a2c2c, 0x2c4a52, 0x3a4a3a], water: true, hz: 'gulls' },
+  { name: 'UPTOWN', bar: 'LAST CALL LOUNGE', trouble: 'The wind pushes you.', ...TOWNS[2], sky: ['#08081a', '#251a4e', '#8a4ab8'], wall: [0x2a2f45, 0x3c3c48, 0x24384a, 0x48405a], water: false, hz: 'wind' },
 ];
 // the billboards: made-up ads, nobody real
 const ADS = [['CALL A CAB', 'NOBODY WILL ANSWER', '#ffd23a', '#1a1a1a'], ['HANGOVER?', 'DRINK MORE. SOLVED.', '#ff4fd8', '#1b0820'], ['BAIL BONDS', 'WE MISSED YOU', '#5ad8ff', '#071a24'], ['KEBAB 24/7', 'DO NOT ASK WHAT MEAT', '#ff6a2b', '#1f0d05']];
@@ -39,7 +39,7 @@ const SAY = {
   can: n => [`${n} GRABBED A COLD ONE`, `${n} FOUND A BEER`, `SHOTGUN, ${n}`],
   bolt: n => [`${n} IS ON THE BOLT`, `${n} CAN SEE SOUNDS NOW`, `${n} IS VIBRATING`],
   first: n => [`${n} MADE IT. LAST CALL!`, `${n} IS AT THE BAR. LAST CALL!`],
-  light: n => [`THE CHOPPER IS ON ${n}`, `SPOTLIGHT ON ${n}. KEEP MOVING`, `${n}, YOU ARE BEING FILMED`],
+  light: n => [`SEARCHLIGHT ON ${n}. MOVE!`, `${n}, GET OUT OF THE LIGHT`],
   bust: n => [`${n} GOT BUSTED`, `THE COPS TOOK ${n}'S STRING`, `${n}, HANDS WHERE WE CAN SEE THEM`],
   gull: n => [`A GULL TOOK OUT ${n}`, `${n} VS SEAGULL: SEAGULL WINS`, `${n} GOT GULLED`],
   wind: d => d < 0 ? ['HEADWIND', 'THE WIND SAYS GO HOME', 'HOLD ON TO SOMETHING'] : ['TAILWIND! FLY!', 'THE WIND IS ON YOUR SIDE'],
@@ -53,7 +53,7 @@ export default {
   story: 'Swing across town like a spider, on party string. The bar closes at 2.',
   how: ['HOLD the button to swing. LET GO to fly.', 'Let go when the string turns GOLD. That is the fast one.', 'Do not touch the street. Stay out of the searchlight.', 'Grab beers for points and blue bolts for speed.'],
   phone: 'HOLD: swing\nLET GO: fly\nLet go when it turns GOLD',
-  drinks: 'Fall or get busted: drink 1 (3 at most). Last to the bar drinks 1. Most points hands out 3.',
+  drinks: 'Fall or get busted: drink 1 (3 at most). Last to the bar: drink 1. Most points hands out 3.',
   wins: 'Most points. Be first to the bar, grab beers and let go on GOLD.',
 
   create(ctx) {
@@ -284,18 +284,18 @@ export default {
     let T = 0, phase = 'intro', pt = 0, pt0 = 1, leg = clamp(Math.round(ctx.opt('ssleg', 1)), 1, 3) - 1, legs = 0, tL = 0, callT = -1, nFin = 0, statusT = 0;
     const cam = { x: 0, y: 12, w: 40, v: 0 }, fly = { x0: 0, y0: 0, x1: 0, y1: 0 };
     const G = { scene, camera, done: false, results: [], headline: '', Cs, HZ, chop, gullL, cam, get W() { return W; }, get phase() { return phase; }, get leg() { return leg; }, get legs() { return legs; }, get callT() { return callT; }, get fireLive() { return fireLive; } };
-    const phoneScreen = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'STRING', sub: 'HOLD, THEN LET GO' } });
+    const phoneScreen = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'STRING', sub: 'HOLD: SWING. LET GO: FLY' } });
 
     function place(c, x, y) { putRacer(c, x, y); Object.assign(c, { safe: 1, flip: 0, down: 0 }); c.ch.st.spin = 0; c.ch.root.rotation.z = 0; for (const p of c.tr) { p.x = x; p.y = y + 1.3; } }
     function startLeg() {
-      buildLeg(leg); legs++; phase = 'intro'; pt = pt0 = ctx.test ? 1 : 5; tL = 0; callT = -1; nFin = 0;
+      buildLeg(leg); legs++; phase = 'intro'; pt = pt0 = ctx.test ? 1 : 7; tL = 0; callT = -1; nFin = 0;
       const b = W.blds[0];
       Cs.forEach((c, i) => { place(c, b.x1 - 3 - (n - 1 - i) * 2.2, b.top); Object.assign(c, { fin: 0, place: 0, legPts: 0, bolt: 0, lit: 0, bustImm: 0 }); c.ch.st.move = 'stand'; c.ch.root.visible = c.tag.visible = true;
-        ctx.screen(c.seat, { kind: 'wait', title: `Leg ${legs}: ${W.D.name}`, body: `To ${W.D.bar}. ${W.D.trouble}. HOLD to swing, LET GO to fly. Let go when your string glows gold.` }); ctx.status(c.seat, { msg: `LEG ${legs}: ${W.D.name}` }); });
+        ctx.screen(c.seat, { kind: 'wait', title: 'Swing to the bar', body: `${HAZ ? W.D.trouble + '\n\n' : ''}HOLD: swing\nLET GO: fly\nLet go when it turns GOLD` }); ctx.status(c.seat, { msg: `LEG ${legs}: ${W.D.name}` }); });
       // the flyover: from the bar back to the start roof
       Object.assign(fly, { x0: W.END + 8, y0: 18, x1: b.x1 - 8, y1: b.top + 4 }); cam.x = fly.x0; cam.y = fly.y0; cam.w = 48; cam.v = 0;
       el.leg.innerHTML = `LEG ${legs}/${NLEGS} · <b>${W.D.name}</b>`; el.clock.classList.remove('call'); el.card.classList.remove('on'); el.wind.className = 'so-wind';
-      ctx.banner(`LEG ${legs}: ${W.D.name}`, `to ${W.D.bar} · ${HAZ ? W.D.trouble : 'no trouble'}`, ctx.test ? 0.8 : 3); board();
+      ctx.banner(`LEG ${legs}: ${W.D.name}`, `Swing to the bar. ${HAZ ? W.D.trouble : ''}`, ctx.test ? 0.8 : 3); board();
     }
     function endLeg() {
       phase = 'over'; pt = ctx.test ? 1.2 : 5;
@@ -303,12 +303,12 @@ export default {
       const losers = notIn.length ? notIn : n > 1 && lastIn ? [lastIn] : [];
       for (const c of losers) c.lasts++;
       HZ.wOn = 0; el.wind.className = 'so-wind'; el.count.className = 'so-count'; hud.classList.remove('so-call'); tickS = -1; crown.visible = false;
-      for (const c of Cs) { c.att = null; c.ch.st.move = c.fin ? 'cheer' : 'sulk'; ctx.screen(c.seat, { kind: 'wait', title: c.fin ? `In ${ord(c.place)}` : 'Missed last call', body: losers.includes(c) ? 'Last in. Drink 1.' : c.place === 1 ? 'First in. +5. The bartender likes you.' : `Nice swinging. +${c.legPts}` }); }
-      const foot = losers.length ? `${losers.map(c => c.seat.name).join(' & ')} ${notIn.length ? 'MISSED' : 'WAS LAST FOR'} LAST CALL · THAT IS A SIP` : 'EVERYBODY MADE IT · NOBODY DRINKS';
+      for (const c of Cs) { c.att = null; c.ch.st.move = c.fin ? 'cheer' : 'sulk'; ctx.screen(c.seat, { kind: 'wait', title: c.fin ? `You were ${ord(c.place)}` : 'You missed last call', body: losers.includes(c) ? 'Drink 1.' : `${c.legPts} point${c.legPts === 1 ? '' : 's'} this leg.` }); }
+      const foot = losers.length ? `${losers.map(c => c.seat.name).join(' & ')} ${notIn.length ? 'MISSED LAST CALL' : 'CAME LAST'} · DRINK 1` : 'EVERYBODY MADE IT · NOBODY DRINKS';
       sfx('so-win', 0.8, 'ding'); board(); el.say.classList.remove('pop'); sayT = 0;
       // the leg's result card
       const rows = Cs.slice().sort((a, b) => (a.place || 99) - (b.place || 99) || b.x - a.x);
-      el.card.innerHTML = `<h3>${W.D.bar}</h3>${rows.map(c => `<div style="--pc:${ctx.color(c.seat)}"><i>${c.place ? ord(c.place) : 'DNF'}</i><span>${esc(c.seat.name)}</span><em>${losers.includes(c) ? 'SIP' : ''}</em><b>+${c.legPts}</b></div>`).join('')}<p>${esc(foot)}</p>`;
+      el.card.innerHTML = `<h3>${W.D.bar}</h3>${rows.map(c => `<div style="--pc:${ctx.color(c.seat)}"><i>${c.place ? ord(c.place) : 'LATE'}</i><span>${esc(c.seat.name)}</span><em>${losers.includes(c) ? 'DRINK 1' : ''}</em><b>+${c.legPts}</b></div>`).join('')}<p>${esc(foot)}</p>`;
       el.card.classList.add('on');
     }
     function finish() {
@@ -323,7 +323,7 @@ export default {
       if (c.down > 0 || c.fin) return; c.down = 1.3; c.fell = why !== 'left'; if (!c.fell) c.behind++; else c.splats++; c.att = null; c.vx = c.vy = 0; c.chain = 0; c.bolt = 0; c.lit = 0; c.ch.st.move = 'sit'; c.ch.st.squash = 1; c.ch.st.spin = 0; c.ch.root.rotation.z = 0;
       say(pickOf(why === 'left' ? SAY.left(c.seat.name) : W.D.water ? SAY.splash(c.seat.name) : SAY.splat(c.seat.name)));
       if (why !== 'left') { kick(0.6); if (W.D.water) dust(c.x, 0.2, 12, { col: 0xbfefff, sp: 2.5, up: 10, size: 0.45, life: 0.8, z: 0.6 }); else dust(c.x, 0.3, 12, { sp: 6, up: 2.5, size: 0.75, life: 0.7, z: 0.6 }); pop(c.x, 2.4, W.D.water ? 'SPLOOSH!' : 'SPLAT!', W.D.water ? '#5ad8ff' : '#ffd23a', true); sfx(W.D.water ? 'so-splash' : 'so-splat', 0.9); if (!W.D.water) ctx.tone({ type: 'square', f0: 520, f1: 470, dur: 0.35, vol: 0.06 }); }
-      ctx.vibrate(c.seat, 300); ctx.status(c.seat, { msg: why === 'left' ? 'CATCH UP' : `SPLAT ×${c.splats}` });
+      ctx.vibrate(c.seat, 300); ctx.status(c.seat, { msg: why === 'left' ? 'TOO SLOW · CATCH UP' : c.splats + c.busts > 3 ? 'YOU FELL' : 'YOU FELL · DRINK 1' });
     }
     function respawn(c) { // a fall goes on from the next roof; left behind, from a roof a bit in from the left edge of the picture
       const from = Math.max(c.fell ? c.x : -1e9, cam.x - cam.w * 0.3), b = W.blds.find(b => b.x1 > from + 7 && b.kind !== 'bar') || W.blds[0];
@@ -332,7 +332,7 @@ export default {
     function arrive(c) {
       c.fin = T; nFin++; c.place = nFin; const p = [5, 3, 2][nFin - 1] || 1; c.pts += p; c.legPts += p; c.att = null; c.vx = c.vy = 0; c.bolt = 0; c.lit = 0;
       const bar = W.bar; c.x = bar.x0 + 2 + nFin * 1.8; c.y = bar.top; c.ch.st.move = 'drink'; c.ch.st.spin = 0; c.ch.root.rotation.z = 0;
-      ctx.screen(c.seat, { kind: 'wait', title: nFin === 1 ? 'FIRST IN!' : `In ${ord(nFin)}`, body: 'You made it to the bar. Watch the others.' }); ctx.vibrate(c.seat, 200); ctx.status(c.seat, { msg: `${ord(nFin)} IN · +${p}` });
+      ctx.screen(c.seat, { kind: 'wait', title: nFin === 1 ? 'FIRST IN!' : `You are ${ord(nFin)}`, body: `${p} point${p === 1 ? '' : 's'}. You are at the bar. Watch the others.` }); ctx.vibrate(c.seat, 200); ctx.status(c.seat, { msg: `${ord(nFin)} IN · +${p}` });
       burst(c.x, bar.top + 9, c.col, nFin === 1 ? 110 : 60); pop(c.x, bar.top + 4, `+${p}`, ctx.color(c.seat), true);
       if (nFin === 1 && !ctx.test) { slowT = 0.9; el.flash.classList.remove('on'); void el.flash.offsetWidth; el.flash.classList.add('on'); kick(0.5); }
       if (nFin === 1 && n > 1) { callT = CALL; el.clock.classList.add('call'); hud.classList.add('so-call'); say(pickOf(SAY.first(c.seat.name))); ctx.tone({ type: 'triangle', f0: 880, f1: 1320, dur: 0.4, vol: 0.12 }); }
@@ -341,7 +341,7 @@ export default {
     }
     function bust(c) {
       cut(c); c.cool = 0.8; c.busts++; c.lit = 0; c.bustImm = 4; c.vy = Math.min(c.vy, 2);
-      pop(c.x, c.y + 3.2, 'BUSTED!', '#5ad8ff', true); kick(0.45); burst(c.x, c.y + 1.5, BLUE, 16, 3, 5, 0.45, 1); say(pickOf(SAY.bust(c.seat.name))); ctx.vibrate(c.seat, 400); ctx.status(c.seat, { msg: 'BUSTED · a sip' });
+      pop(c.x, c.y + 3.2, 'BUSTED!', '#5ad8ff', true); kick(0.45); burst(c.x, c.y + 1.5, BLUE, 16, 3, 5, 0.45, 1); say(pickOf(SAY.bust(c.seat.name))); ctx.vibrate(c.seat, 400); ctx.status(c.seat, { msg: c.splats + c.busts > 3 ? 'BUSTED' : 'BUSTED · DRINK 1' });
       ctx.tone({ type: 'square', f0: 960, f1: 720, dur: 0.18, vol: 0.08 }); ctx.tone({ type: 'square', f0: 720, f1: 960, dur: 0.18, vol: 0.08, at: 0.2 });
     }
 
@@ -554,7 +554,7 @@ export default {
       // the track along the top, and each phone's place once a second
       const span = W.END - W.blds[0].x1 + 3;
       el.dots.forEach((d, i) => { const c = Cs[i]; d.style.left = (clamp((c.x - W.blds[0].x1 + 3) / span, 0, 1) * 100).toFixed(1) + '%'; d.classList.toggle('fin', !!c.fin); d.classList.toggle('down', c.down > 0); d.classList.toggle('lit', c.lit > 0); });
-      if (racing && (statusT -= dt) <= 0) { statusT = 1; const order = Cs.filter(c => !c.fin).sort((a, b) => b.x - a.x); order.forEach((c, k) => { if (c.down <= 0) ctx.status(c.seat, { msg: `${ord(nFin + k + 1)} OF ${n}${c.chain >= 2 ? ` · ${c.chain} GOLD IN A ROW` : ''}${c.bolt > 0 ? ' · BOLT' : ''}${c.lit > 0 || chop.lock === Cs.indexOf(c) && chop.g.visible ? ' · SPOTLIGHT, MOVE!' : ''}` }); }); }
+      if (racing && (statusT -= dt) <= 0) { statusT = 1; const order = Cs.filter(c => !c.fin).sort((a, b) => b.x - a.x); order.forEach((c, k) => { if (c.down <= 0) ctx.status(c.seat, { msg: c.lit > 0 || chop.lock === Cs.indexOf(c) && chop.g.visible ? 'SEARCHLIGHT ON YOU! MOVE!' : `${ord(nFin + k + 1)} OF ${n}${c.bolt > 0 ? ' · BOLT' : c.chain >= 2 ? ` · ${c.chain} GOLD` : ''}` }); }); }
     };
     G.resize = (w, h) => { camera.aspect = w / h; camera.updateProjectionMatrix(); };
     G.dispose = () => { if (W) dropLeg(); for (const c of Cs) { c.ch.dispose(); c.tag.material.map.dispose(); c.tag.material.dispose(); } chop.g.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); };
