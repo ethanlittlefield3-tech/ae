@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 84, alley: 40, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 115, van: 22, robot: 52, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 40, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, mower: 22, dronestrike: 18, chasecam: 27, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 84, alley: 40, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 115, van: 22, robot: 52, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 40, basement: 36, nightshift: 45, sub: 47, moonheist: 36, grampa: 72, trainjob: 57, snowglobe: 21, mower: 22, dronestrike: 18, chasecam: 27, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -1780,69 +1780,73 @@ try {
   await tally();
   await play('moonheist');
   ok('MOON HEIST starts by the pool: seven crooks, seven different jobs', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'moonheist' && AE.game.sc === 'pitch' && AE.game.C.length === 7 && new Set(AE.game.C.map(c => c.role)).size === 7, null, 20000));
-  ok('Each phone tells its crook which job they have', (await Promise.all(phones.map(p => waitFor(p, () => /YOU ARE THE/.test(document.getElementById('scr').textContent), null, 15000)))).every(Boolean));
+  // a scene's card waits for READY on every phone (in a test 0.6 s at most, unless readMax says otherwise)
+  await tv$(() => { AE.game.readMax = 600; AE.game.goto('pitch'); });
+  ok('The plan is on a card, and each phone tells its crook which job they have', await tv$(() => document.querySelector('.hud-moonheist .card').classList.contains('on')) && (await Promise.all(phones.map(p => waitFor(p, () => /YOU ARE THE/.test(document.getElementById('scr').textContent) && !!document.querySelector('.opts button'), null, 15000)))).every(Boolean));
+  { const t0 = await tv$(() => AE.game.card.t); await waitFor(tv, t => AE.game.card && AE.game.card.t > t + 1.5, t0, 20000);
+    for (const p of phones.slice(0, 3)) await tapOpt(p, '_rdy');
+    ok('The card waits: three of seven are ready and nothing has started', await waitFor(tv, () => AE.game.card && AE.game.card.ready.size === 3 && document.querySelectorAll('.hud-moonheist .rdy .on').length === 3, null, 8000) && await tv$(() => AE.game.st === 0), await tv$(() => [AE.game.st, AE.game.card && AE.game.card.ready.size].join()));
+    for (const p of phones.slice(3)) await tapOpt(p, '_rdy');
+    ok('...and goes once everyone has pressed READY', await waitFor(tv, () => !AE.game.card && !document.querySelector('.hud-moonheist .card').classList.contains('on'), null, 8000)); }
+  await tv$(() => { AE.game.readMax = 0.6; });
   ok('Then every phone gets three crew names to pick from', (await Promise.all(phones.map(p => waitFor(p, () => document.querySelectorAll('.opts button').length === 3, null, 12000)))).every(Boolean));
   for (const p of phones) await p.locator('.opts button').first().click({ timeout: 8000 }).catch(() => { });
-  ok('The crew gets a name, and the water-heater rocket launches (scene 2)', await waitFor(tv, () => AE.game.sc === 'launch' && AE.game.crew !== 'THE CREW', null, 25000), await tv$(() => AE.game.crew));
-  const MP = await tv$(() => AE.game.who('pilot')), MH = await tv$(() => AE.game.who('hacker')), MM = await tv$(() => AE.game.who('muscle')), MR = await tv$(() => AE.game.who('roller')), ME = await tv$(() => AE.game.who('engineer')), MB = await tv$(() => AE.game.who('bagman'));
-  const MX = [0, 1, 2, 3, 4, 5, 6].find(i => i !== MP);
-  ok('LIFTOFF: the pilot steers and BARREL ROLLs, everyone else holds BURN', await waitFor(phones[MP], () => /BARREL ROLL/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000) && await waitFor(phones[MX], () => /BURN/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
-  await waitFor(tv, () => AE.game.S.ph === 'fly', null, 8000);
+  ok('The crew gets a name, and the water-heater rocket is next (scene 2)', await waitFor(tv, () => AE.game.sc === 'launch' && AE.game.crew !== 'THE CREW', null, 25000), await tv$(() => AE.game.crew));
+  const MP = await tv$(() => AE.game.who('pilot')), MH = await tv$(() => AE.game.who('hacker')), MR = await tv$(() => AE.game.who('roller')), MB = await tv$(() => AE.game.who('bagman'));
+  const MX = [0, 1, 2, 3, 4, 5, 6].find(i => i !== MP && i !== MR);
+  const mhBtn = (p, re, i = 0) => waitFor(p, ([src, k]) => new RegExp(src).test(document.querySelector(`.bigb[data-i="${k}"]`)?.textContent || ''), [re, i], 10000);
+  const mhPush = async (p, dx, fn, arg) => { const za = await p.locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2; await p.mouse.move(ax, ay); await p.mouse.down(); await p.mouse.move(ax + dx, ay, { steps: 4 }); const r = await waitFor(tv, fn, arg, 8000); await p.mouse.up(); return r; };
+  ok('LIFTOFF: the pilot steers, everyone else has one button, BURN', await waitFor(phones[MP], () => !!document.getElementById('zl') && /HONK/.test(document.querySelector('.bigb')?.textContent || ''), null, 10000) && await mhBtn(phones[MX], 'BURN'));
+  await waitFor(tv, () => AE.game.S.ph === 'fly', null, 12000);
   { const b = phones[MX].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 90, pointerType: 'touch', bubbles: true });
-    ok('Holding BURN opens the throttle', await waitFor(tv, i => AE.game.C[i].I.d0 && AE.game.S.u > 0.05, MX, 5000), JSON.stringify(await tv$(() => [AE.game.S.ph, AE.game.S.u])));
-    await b.dispatchEvent('pointerup', { pointerId: 90, pointerType: 'touch', bubbles: true }); }
+    ok('Holding BURN lights that crook\'s burner', await waitFor(tv, i => AE.game.C[i].I.d0, MX, 6000));
+    await b.dispatchEvent('pointerup', { pointerId: 90, pointerType: 'touch', bubbles: true });
+    ok('...and the pilot\'s stick moves the rocket', await mhPush(phones[MP], 70, () => AE.game.S.rvx > 1)); }
   await tv$(() => AE.game.goto('landing'));
-  ok('TOUCHDOWN: the burners get BURN again to slow the lander down', await waitFor(phones[MX], () => /BURN/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000) && await waitFor(phones[MP], () => !!document.getElementById('zl'), null, 6000));
-  { const b = phones[MX].locator('.bigb[data-i="0"]'), f0 = await tv$(() => AE.game.S.fuel); await b.dispatchEvent('pointerdown', { pointerId: 91, pointerType: 'touch', bubbles: true });
-    ok('...and burning uses fuel', await waitFor(tv, f => AE.game.S.fuel < f - 1, f0, 5000), JSON.stringify(await tv$(() => [AE.game.S.fuel, AE.game.S.u])));
-    await b.dispatchEvent('pointerup', { pointerId: 91, pointerType: 'touch', bubbles: true }); }
+  ok('TOUCHDOWN: BURN again, now to slow down', await mhBtn(phones[MX], 'BURN') && await waitFor(tv, () => !AE.game.card, null, 8000));
+  { for (let i = 0; i < 7; i++) if (i !== MP) await phones[i].locator('.bigb[data-i="0"]').dispatchEvent('pointerdown', { pointerId: 91, pointerType: 'touch', bubbles: true });
+    ok('...the whole crew on BURN and the lander nearly hangs still', await waitFor(tv, () => !AE.game.S.landed && AE.game.S.vy > -0.9, null, 9000), await tv$(() => AE.game.S.vy));
+    for (let i = 0; i < 7; i++) if (i !== MP) await phones[i].locator('.bigb[data-i="0"]').dispatchEvent('pointerup', { pointerId: 91, pointerType: 'touch', bubbles: true }).catch(() => { }); }
   await tv$(() => AE.game.goto('casino'));
-  ok('LUNA ROYALE: everyone gets ACT CASUAL, the high roller also gets BIG BET', await waitFor(phones[MX === MR ? MP : MX], () => /ACT CASUAL|PLAY SLOTS/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000) && await waitFor(phones[MR], () => /BIG BET/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
-  await tapB(phones[MR], 1, 92);
-  ok('...and BIG BET pulls the robots over to the table', await waitFor(tv, () => AE.game.S.cd.bet > AE.game.st, null, 5000));
+  ok('SNEAK IN: everyone gets ACT CASUAL, the high roller also gets DISTRACT', await mhBtn(phones[MX], 'ACT CASUAL') && await mhBtn(phones[MR], 'DISTRACT', 1));
+  await waitFor(tv, () => !AE.game.card, null, 8000); await tapB(phones[MR], 1, 92);
+  ok('...and DISTRACT pulls the robots away', await waitFor(tv, () => AE.game.S.looks > AE.game.st, null, 6000));
   { const t0 = await tv$(() => AE.game.take); await tv$(i => { const c = AE.game.C[i]; c.x = 10.6; c.z = -7.3; }, 0);
-    ok('Reaching the SERVICE AIRLOCK gets you in (money for a clean entry)', await waitFor(tv, t => AE.game.C[0].st === 'in' && AE.game.take > t, t0, 5000)); }
-  await tv$(() => AE.game.goto('moonwalk'));
-  ok('MOONWALK: every phone gets a stick and JUMP', await waitFor(phones[1], () => !!document.getElementById('zl') && /JUMP/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
-  await holdB(phones[1], 0, 93);
-  ok('...and JUMP floats you up in the low gravity', await waitFor(tv, () => AE.game.C[1].y > 0.2, null, 4000), await tv$(() => AE.game.C[1].y));
+    ok('Reaching the STAFF DOOR gets you in', await waitFor(tv, t => AE.game.C[0].st === 'in' && AE.game.take > t, t0, 6000)); }
   await tv$(() => AE.game.goto('vault'));
-  ok('ZERO G: the hacker gets GRAVITY OFF', await waitFor(phones[MH], () => /GRAVITY OFF/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
+  ok('THE VAULT: the hacker gets GRAVITY OFF', await mhBtn(phones[MH], 'GRAVITY OFF')); await waitFor(tv, () => !AE.game.card, null, 8000);
   await tapB(phones[MH], 0, 94);
-  ok('...and the vault goes weightless: every phone gets GRAB and THROW', await waitFor(tv, () => AE.game.S.ph === 'float', null, 6000) && await waitFor(phones[MB], () => /THROW/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
-  { const grab = async id => { await tv$(i => { const G = AE.game, c = G.C[i], it = G.S.items.find(t => !t.gone && !t.by && !t.th); c.x = it.x; c.y = it.y - 0.9; c.z = it.z; c.vx = c.vy = 0; it.vx = it.vy = it.vz = 0; G.S.sent.forEach(s => { s.ph += 3; }); }, MB); await tapB(phones[MB], 0, id); };
-    await grab(95); if (!await waitFor(tv, i => AE.game.C[i].carry.length > 0, MB, 2500)) await grab(96);
-    ok('...GRAB picks up the loot floating next to you', await waitFor(tv, i => AE.game.C[i].carry.length > 0, MB, 4000));
-    const t0 = await tv$(() => AE.game.take); await tapB(phones[MB], 1, 97);
-    ok('...and THROW sends it into the bag: the take goes up', await waitFor(tv, t => AE.game.take > t, t0, 6000)); }
+  ok('...and everything floats: every phone gets a stick and THROW', await waitFor(tv, () => AE.game.S.ph === 'float', null, 8000) && await mhBtn(phones[MB], 'THROW'));
+  { const touch = () => tv$(i => { const G = AE.game, c = G.C[i], it = G.S.items.find(t => !t.gone && !t.by && !t.th); c.x = it.x; c.y = it.y - 0.9; c.z = it.z; c.vx = c.vy = 0; }, MB);
+    let got = false; for (let k = 0; k < 4 && !got; k++) { await touch(); got = await waitFor(tv, i => AE.game.C[i].carry.length > 0, MB, 2500); }
+    ok('...touching the money picks it up', got);
+    const t0 = await tv$(() => AE.game.take); await tapB(phones[MB], 0, 97);
+    ok('...and THROW sends it into the bag: the take goes up', await waitFor(tv, t => AE.game.take > t, t0, 8000)); }
   await tv$(() => AE.game.goto('diamond'));
-  ok('THE MOON DIAMOND: the engineer gets CUT, the hacker CLICK, the rest STAND ON the scale', await waitFor(phones[ME], () => /CUT/.test(document.getElementById('scr').textContent), null, 6000) && await waitFor(phones[MH], () => /CLICK/.test(document.getElementById('scr').textContent), null, 6000) && await waitFor(phones[MM], () => /STAND ON/.test(document.getElementById('scr').textContent), null, 6000));
-  { const b = phones[ME].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 98, pointerType: 'touch', bubbles: true });
-    ok('Holding CUT heats the cutter and cuts the glass', await waitFor(tv, () => AE.game.S.temp > 30 && AE.game.S.cut > 0, null, 6000), JSON.stringify(await tv$(() => [AE.game.S.temp, AE.game.S.cut])));
-    await b.dispatchEvent('pointerup', { pointerId: 98, pointerType: 'touch', bubbles: true }); }
+  ok('THE MOON DIAMOND, step 1: everybody gets CUT', (await Promise.all(phones.map(p => mhBtn(p, 'CUT')))).every(Boolean)); await waitFor(tv, () => !AE.game.card, null, 8000);
+  { for (const p of phones) await p.locator('.bigb[data-i="0"]').dispatchEvent('pointerdown', { pointerId: 98, pointerType: 'touch', bubbles: true });
+    ok('Holding CUT heats the laser and cuts the glass', await waitFor(tv, () => AE.game.S.cut > 0, null, 8000), await tv$(() => [AE.game.S.u, AE.game.S.cut].join()));
+    for (const p of phones) await p.locator('.bigb[data-i="0"]').dispatchEvent('pointerup', { pointerId: 98, pointerType: 'touch', bubbles: true }).catch(() => { }); }
   await tv.screenshot({ path: 'tests/out/tv-moonheist.png' });
   ok('MOON HEIST draws in under 150 draw calls', (await draws()) < 150, await draws());
-  await tv$(() => AE.game.goto('flip'));
-  { await waitFor(phones[6], () => /CHIP SHOT/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000);
-    const za = await phones[6].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, h0 = await tv$(() => AE.game.C[6].hx);
-    await phones[6].mouse.move(ax, ay); await phones[6].mouse.down(); await phones[6].mouse.move(ax + 60, ay, { steps: 4 });
-    ok('GRAVITY FLIP: on the ceiling your stick moves your crosshair', await waitFor(tv, h => AE.game.C[6].hx > h + 40, h0, 6000)); await phones[6].mouse.up(); }
+  await tv$(() => { AE.game.S.cut = 2; AE.game.S.u = 0.6; });
+  ok('Step 2: one phone at a time gets TAP! for its lock, the rest see whose turn it is', await waitFor(tv, () => AE.game.S.ph === 'lock', null, 8000) && await mhBtn(phones[MH], 'TAP') && await waitFor(phones[MP], () => /TURN/.test(document.getElementById('scr').textContent), null, 8000));
+  await tv$(() => { AE.game.S.spd = [0, 0, 0]; AE.game.S.ang[0] = Math.PI / 2 + 0.35; }); await waitFor(tv, () => AE.game.S.pt > 0.8, null, 8000); await tapB(phones[MH], 0, 99);
+  ok('...a tap with the gap at the top opens it, and the next crook is up', await waitFor(tv, () => AE.game.S.ring === 1, null, 8000));
+  await tv$(() => { AE.game.S.ring = 2; AE.game.S.pt = 99; });
+  ok('Step 3: everybody gets LIFT!', (await Promise.all(phones.map(p => mhBtn(p, 'LIFT')))).every(Boolean));
+  await tv$(() => { AE.game.S.lift = 0.99; }); await tapB(phones[2], 0, 100);
+  ok('...and the diamond is ours', await waitFor(tv, () => AE.game.diamond, null, 16000));
   await tv$(() => AE.game.goto('buggy'));
-  { await waitFor(phones[MP], () => /BOOST/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000);
-    const za = await phones[MP].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
-    await phones[MP].mouse.move(ax, ay); await phones[MP].mouse.down(); await phones[MP].mouse.move(ax + 70, ay, { steps: 4 });
-    ok('THE MOON BUGGY: the pilot steers the buggy', await waitFor(tv, () => AE.game.S.vx > 1, null, 6000), await tv$(() => AE.game.S.vx)); await phones[MP].mouse.up(); }
-  await tv$(() => AE.game.goto('pods'));
-  { await waitFor(phones[2], () => /BOOST/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000);
-    const za = await phones[2].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, x0 = await tv$(() => AE.game.C[2].x);
-    await phones[2].mouse.move(ax, ay); await phones[2].mouse.down(); await phones[2].mouse.move(ax + 70, ay, { steps: 4 });
-    ok('ESCAPE PODS: everybody flies their own pod', await waitFor(tv, x => AE.game.C[2].x > x + 0.8, x0, 6000)); await phones[2].mouse.up(); }
-  await tv$(() => AE.game.goto('reentry'));
-  await waitFor(phones[3], () => /SCREAM/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000);
-  await tv$(() => { AE.game.S.chAt = AE.game.st + 0.3; });
-  ok('RE-ENTRY: when the chutes are due every phone gets PULL CHUTE', await waitFor(tv, () => AE.game.S.ph === 'chute', null, 6000) && await waitFor(phones[3], () => /PULL CHUTE/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
-  await tapB(phones[3], 0, 99);
-  ok('...and PULL CHUTE opens it', await waitFor(tv, () => AE.game.C[3].k.pull >= 0, null, 5000));
+  ok('GETAWAY: the pilot drives, everyone else gets a stick and THROW', await waitFor(phones[MP], () => /HONK/.test(document.querySelector('.bigb')?.textContent || ''), null, 10000) && await mhBtn(phones[MX], 'THROW')); await waitFor(tv, () => !AE.game.card, null, 8000);
+  ok('...the pilot\'s stick steers the buggy', await mhPush(phones[MP], 70, () => AE.game.S.vx > 1));
+  { const h0 = await tv$(i => AE.game.C[i].hx, MX); ok('...and the others\' sticks move their crosshairs', await mhPush(phones[MX], 70, ([i, h]) => AE.game.C[i].hx > h + 40, [MX, h0])); }
+  await tv$(() => AE.game.goto('pods')); await mhBtn(phones[2], 'DASH'); await waitFor(tv, () => !AE.game.card, null, 8000);
+  { const x0 = await tv$(() => AE.game.C[2].x); ok('FLY HOME: everybody flies their own pod', await mhPush(phones[2], 70, x => AE.game.C[2].x > x + 0.8, x0)); }
+  await tv$(() => AE.game.goto('chute'));
+  ok('SPLASHDOWN: every phone has one button, PULL', (await Promise.all(phones.map(p => mhBtn(p, 'PULL')))).every(Boolean)); await waitFor(tv, () => !AE.game.card, null, 8000);
+  await tapB(phones[3], 0, 101);
+  ok('...and PULL opens that parachute', await waitFor(tv, () => AE.game.C[3].k.pull >= 0, null, 6000));
   await tv$(() => AE.game.goto('split'));
   ok('THE SPLIT: the phones turn into a vote on who talked', await waitFor(tv, () => AE.game.S.ph === 'rat', null, 20000) && (await Promise.all(phones.map(p => waitFor(p, () => document.querySelectorAll('.opts button').length === 6, null, 8000)))).every(Boolean));
   for (let i = 0; i < 7; i++) await tapOpt(phones[i], i === 0 ? 'v1' : 'v0').catch(() => { });
