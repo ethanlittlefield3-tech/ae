@@ -180,6 +180,44 @@ try {
   ok('...and nothing is sent to the TV', await tv$(() => AE.state === 'lobby' && AE.seats.list.every(s => s.ready)));
   await phones[1].screenshot({ path: 'tests/out/phone-invite.png' });
 
+  // ----- the stick stands still: one middle, wherever the thumb lands -----
+  const ring = p => p.evaluate(() => { const r = document.getElementById('sl').getBoundingClientRect(), z = document.getElementById('zl').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, d: r.width, zx: z.x + z.width / 2, zy: z.y + z.height / 2 }; });
+  const push = async (p, dx, dy) => { const c = await ring(p); await p.mouse.move(c.x + dx, c.y + dy); await p.mouse.down(); const v = await p.evaluate(() => [PAD.S.mx, PAD.S.my]), after = await ring(p); await p.mouse.move(c.x + dx * 6, c.y + dy * 6, { steps: 3 }); const end = await ring(p); await p.mouse.up(); return { v, still: [after, end].every(r => Math.abs(r.x - c.x) < 1 && Math.abs(r.y - c.y) < 1), rest: await p.evaluate(() => PAD.S.mx === 0 && PAD.S.my === 0) }; };
+  for (const [k, how] of [[0, 'sideways'], [1, 'upright']]) {
+    const p = phones[k]; await waitFor(p, () => !!document.getElementById('zl'), null, 8000);
+    const r = await ring(p), a = await push(p, 40, 0), b = await push(p, 0, -40);
+    ok(`Held ${how}, the stick is big (170 px or more across) and stands in the middle of its half`, r.d >= 170 && Math.abs(r.x - r.zx) < 1 && Math.abs(r.y - r.zy) < 1, Math.round(r.d) + ' px');
+    ok('...a thumb that lands right of its middle already steers right, one above it forward, and the stick never moves', a.v[0] > 0.4 && a.v[0] < 0.8 && Math.abs(a.v[1]) < 0.05 && b.v[1] > 0.4 && Math.abs(b.v[0]) < 0.05 && a.still && b.still && a.rest && b.rest, JSON.stringify([a, b]));
+  }
+
+  // ----- sideways on a phone whose rotation is locked -----
+  { const p = phones[1]; await p.locator('#pside').click();
+    ok('TURN draws the page a quarter turned on a phone whose rotation is locked: wide, with nothing off the glass', await waitFor(p, () => { const q = document.getElementById('pp'), r = q.getBoundingClientRect(); return PAD.side && q.offsetWidth === innerHeight && q.offsetHeight === innerWidth && Math.abs(r.x) < 1 && Math.abs(r.y) < 1 && [...document.querySelectorAll('#zl,.bigb,#pbar')].every(e => { const b = e.getBoundingClientRect(); return b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1; }); }, null, 4000));
+    const f = await push(p, 40, 0), r = await push(p, 0, 40); // (the glass's right is the page's up, the glass's down its right)
+    ok('...and the stick turns with it: up is up for whoever holds it', f.v[1] > 0.4 && Math.abs(f.v[0]) < 0.05 && r.v[0] > 0.4 && Math.abs(r.v[1]) < 0.05 && f.still && r.still, JSON.stringify([f.v, r.v]));
+    await p.screenshot({ path: 'tests/out/phone-turned.png' }); const n0 = await p.evaluate(() => PAD.S.c[0]); await p.locator('.bigb[data-i="0"]').click();
+    ok('...its buttons work where they are drawn', await waitFor(p, n => ((PAD.S.c[0] - n) & 255) === 1, n0, 3000));
+    await p.locator('#pside').click(); ok('...and UPRIGHT turns it back', await waitFor(p, () => !PAD.side && document.getElementById('pp').offsetWidth === innerWidth, null, 3000)); }
+
+  // ----- the controller as an app on the Home Screen -----
+  { const man = await (await fetch(`http://127.0.0.1:${PORT}/pad.webmanifest`)).json(), icons = await Promise.all(man.icons.map(async i => (await fetch(`http://127.0.0.1:${PORT}/${i.src}`)).status === 200));
+    ok('Android can install the controller: a manifest with a start, a full screen and icons that are there', man.start_url === 'pad.html' && man.scope === 'pad.html' && man.display === 'fullscreen' && ['192x192', '512x512'].every(z => man.icons.some(i => i.sizes === z)) && icons.every(Boolean) && await phones[0].evaluate(() => !!document.querySelector('link[rel=manifest]')));
+    const p = phones[1], url0 = p.url(); await p.locator('.opts.links [data-app]').click();
+    ok('GET THE APP on an iPhone says how, step by step, and gives it no manifest (it must keep the address of the moment)', await waitFor(p, () => /Add to Home Screen/.test(document.getElementById('papp').textContent) && getComputedStyle(document.getElementById('papp')).display !== 'none' && !document.querySelector('link[rel=manifest]'), null, 3000));
+    await p.screenshot({ path: 'tests/out/phone-get-app.png' });
+    const saved = p.url(), uid = await p.evaluate(() => PAD.uid); await p.locator('#papp [data-x]').click();
+    ok('...the address it is added from says who this phone is, and only while that sheet is up', /[?&]me=/.test(saved) && p.url() === url0 && !/me=/.test(await p.evaluate(() => PAD.joinLink())));
+    const app = await open('app', saved + '&nosplash=1&nofs=1&asapp=1', devices['iPhone 13']); // the app: a storage of its own, the address it was added from
+    ok('Opened from the Home Screen it takes over the same seat, name and all, and lies sideways by itself', await playing(app) && await waitFor(tv, u => AE.seats.list.length === 7 && AE.seats.list[1].uid === u && AE.seats.list[1].name === 'BO' && AE.seats.list[1].on, uid, 8000) && await waitFor(app, () => PAD.app && PAD.side && !document.querySelector('[data-app]'), null, 6000));
+    await app.screenshot({ path: 'tests/out/phone-app.png' });
+    ok('...and the page in the browser steps back', await waitFor(p, () => document.body.classList.contains('lost'), null, 6000));
+    await app.evaluate(() => localStorage.setItem('nk-room', JSON.stringify({ c: 'OLDRM', t: Date.now() - 86400e3 }))); await app.reload();
+    ok('Opened on another night it asks for the code instead of looking for a room that is gone', await waitFor(app, () => !document.body.classList.contains('playing') && document.getElementById('pjcode').value === '' && !document.getElementById('pjgo').disabled, null, 5000));
+    await app.locator('#pjcode').fill(CODE); await app.locator('#pjgo').click(); ok('...and the code on the TV lets it in', await playing(app));
+    const other = await open('other', saved.replace(/room=[^&]*/, 'room=') + '&nosplash=1', devices['iPhone 13']);
+    ok('That address opened in somebody else\'s browser does not make them this phone', await other.evaluate(u => PAD.uid !== u, uid)); await other.context().close();
+    await p.locator('#prejoin').click(); await playing(p); await app.context().close(); await waitFor(tv, () => AE.seats.list.length === 7 && AE.seats.list[1].on, null, 8000); await tv$(() => { __gone.length = __back.length = 0; }); }
+
   // ----- the same phone opens the link again while the house is full -----
   const again = await phones[2].context().newPage(); await again.goto(phoneUrl);
   ok('The same phone opening the link again gets straight in, full house or not (it used to be told "Full house")', await playing(again), await again.evaluate(() => document.getElementById('pjerr').textContent));
@@ -286,6 +324,19 @@ try {
   await tv.keyboard.press('KeyQ');
   ok('Q again stops it: back to the menu, no drinks card', await waitFor(tv, () => AE.state === 'menu' && !AE.game && !!AE.picker, null, 6000));
   ok('...and the phones are back on the menu too', await waitFor(phones[0], () => /Pick the game/.test(document.getElementById('scr').textContent), null, 6000) && await waitFor(phones[1], () => /is picking/.test(document.getElementById('scr').textContent), null, 6000));
+  // ----- Esc on the host computer -----
+  await tv$(() => AE.go('bluelights')); await waitFor(tv, () => AE.state === 'game' && AE.game && AE.game.phase === 'run', null, 20000);
+  await tv.keyboard.press('Escape');
+  ok('Esc on the computer pauses the game and asks: keep playing, or exit to the menu', await waitFor(tv, () => AE.asking && getComputedStyle(document.getElementById('ae-exit')).display !== 'none' && /KEEP PLAYING/.test(document.getElementById('ae-exit').textContent) && document.activeElement.textContent === 'EXIT TO MENU', null, 3000));
+  { const x1 = await tv$(() => AE.game.camX); await sleep(1200); ok('...the game stands still and every phone says PAUSED', (await tv$(() => AE.game.camX)) === x1 && await waitFor(phones[0], () => document.body.classList.contains('held') && /Esc/.test(document.getElementById('pholdwhy').textContent), null, 4000));
+    await tv.setViewportSize({ width: 1200, height: 700 }); await sleep(400); await tv.screenshot({ path: 'tests/out/tv-exit.png' }); await tv.setViewportSize({ width: 1280, height: 720 });
+    await tv.keyboard.press('Escape'); ok('Esc again goes on where it was', await waitFor(tv, x => !AE.asking && AE.state === 'game' && AE.game.camX > x + 0.5, x1, 8000) && await waitFor(phones[0], () => !document.body.classList.contains('held'), null, 4000)); }
+  await tv.keyboard.press('Escape'); await waitFor(tv, () => AE.asking, null, 3000); await tv.keyboard.press('ArrowLeft'); const stay = await tv$(() => document.activeElement.textContent); await tv.keyboard.press('ArrowRight'); await tv.keyboard.press('Enter');
+  ok('The arrows and Enter pick, and EXIT TO MENU leaves the game: the menu, no drinks card', stay === 'KEEP PLAYING' && await waitFor(tv, () => AE.state === 'menu' && !AE.game && !AE.asking && !!AE.picker, null, 6000), stay);
+  await tv$(() => AE.gauntlet(['mower', 'orbit'])); await waitFor(tv, () => AE.state === 'story', null, 15000); await tv.keyboard.press('Escape');
+  await tv.locator('#ae-exit [data-x=skip]').click(); ok('In a gauntlet the card can also skip one game', await waitFor(tv, () => AE.state === 'story' && AE.gaunt && AE.gaunt.i === 1, null, 15000));
+  await tv.keyboard.press('Escape'); await tv.locator('#ae-exit [data-x=out]').click(); ok('...and EXIT TO MENU ends the whole run', await waitFor(tv, () => AE.state === 'menu' && !AE.gaunt, null, 6000));
+  await tv.keyboard.press('Escape'); await tv.locator('#ae-exit [data-x=stay]').click(); ok('In the menu Esc asks about the line-up, and STAY stays', await tv$(() => AE.state === 'menu' && !AE.asking));
   await tv.keyboard.press('KeyG');
   ok('G on the TV steps through the graphics settings', await waitFor(tv, () => /Graphics: <b>(AUTO|LOW|MEDIUM|HIGH)<\/b>/.test(document.getElementById('ae-toast').innerHTML), null, 3000), await tv$(() => KIT.quality.pick));
 

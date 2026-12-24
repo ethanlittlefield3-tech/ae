@@ -24,10 +24,14 @@ export async function build() {
       tag = '<script>' + r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script') + '</script>';
     }
     // replace with functions so "$&" and friends inside the bundle stay as they are
-    const html = readFileSync(shell, 'utf8').replace('/*TITLE*/', () => title).replace('/*CSS*/', () => out === 'pad.html' ? padCss : css).replace('<script>/*GAME*/</script>', () => tag);
+    const html = readFileSync(shell, 'utf8').replaceAll('/*TITLE*/', () => title).replace('/*CSS*/', () => out === 'pad.html' ? padCss : css).replace('<script>/*GAME*/</script>', () => tag);
     writeFileSync('dist/' + out, html); if (!main) main = html.length + readFileSync('dist/js/main.js').length;
   }
   writeFileSync('dist/.nojekyll', '');
+  // the phone controller as an app on the Home Screen (Android; an iPhone goes by the page's own tags: see src/pad.js). Its
+  // scope is the controller alone, so the TV's page never opens inside it.
+  writeFileSync('dist/pad.webmanifest', JSON.stringify({ id: 'pad.html', name: title + ' controller', short_name: title, start_url: 'pad.html', scope: 'pad.html', display: 'fullscreen', orientation: 'any', background_color: '#0E1512', theme_color: '#0E1512',
+    icons: [192, 512].flatMap(n => ['any', 'maskable'].map(purpose => ({ src: `assets/icons/pad-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) }));
   if (existsSync('assets')) cpSync('assets', 'dist/assets', { recursive: true, filter: s => !s.endsWith('.md') });
   return main;
 }
