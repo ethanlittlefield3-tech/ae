@@ -527,7 +527,7 @@ try {
   { const zr = await phones[1].locator('#zr').boundingBox(), ax = zr.x + zr.width / 2, ay = zr.y + zr.height / 2;
     await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 70, ay, { steps: 4 });
     ok('The right stick reaches the TV as aim', await waitFor(tv, () => (AE.seats.ctl(AE.game.F[1].seat).ax || 0) > 0.5, null, 6000)); await phones[1].mouse.up(); }
-  ok('The weapons fire by themselves and stop shoppers', await waitFor(tv, () => AE.state !== 'game' || AE.game.F.reduce((a, f) => a + f.ko, 0) >= 5, null, 30000));
+  ok('The weapons fire by themselves and stop shoppers', await waitFor(tv, () => { if (AE.state !== 'game') return true; for (const f of AE.game.F) f.idle = 0; return AE.game.F.reduce((a, f) => a + f.ko, 0) >= 5; }, null, 30000)); // (idle: nobody touches these phones, and a weapon rests after 12 s of that)
   await tv$(() => { const f = AE.game.F[0]; if (AE.game.phase === 'play') AE.game.spawnCrate('drink', f.x + 0.3, f.z); });
   ok('Walking over a crate gives its power-up (energy drink)', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.F[0].boost > 0, null, 6000));
   await tv$(() => { const g = AE.game; if (g.phase !== 'play') return; const a = g.F[1], b = g.F[2]; a.hp = -1; b.x = a.x + 0.5; b.z = a.z; b.down = false; b.hp = 100; b.inv = 9; });
@@ -543,17 +543,21 @@ try {
   ok('Standing on a door pad rolls its shutter down and blocks the door', await waitFor(tv, () => { const g = AE.game; if (AE.state !== 'game' || g.phase !== 'play') return true; const f = g.F[3]; f.x = 0; f.z = -9.2; f.vx = f.vz = 0; f.inv = 5; f.down = false; f.hp = 100; return g.shutters[1].t > 0 && g.blocked(0, -10.75); }, null, 8000));
   await tv$(() => { const f = AE.game.F[3]; f.z = 2; f.inv = 1; });
   await tv$(() => { const f = AE.game.F[0]; f.ko = Math.max(f.ko, 19); });
-  ok('Stopping 20 shoppers gets you promoted', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.F[0].rank >= 1, null, 12000));
+  ok('Stopping 20 shoppers gets you promoted', await waitFor(tv, () => { if (AE.state !== 'game' || AE.game.phase !== 'play') return true; AE.game.F[0].idle = 0; return AE.game.F[0].rank >= 1; }, null, 12000));
+  await tv$(() => { AE.game.F[4].idle = 99; });
+  ok('A phone nobody touches goes on break: its weapon rests, so sleeping does not win the night', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || (AE.game.F[4].off === true && !AE.game.F[4].tg && !!document.querySelectorAll('.hud-blackfriday .crew div')[4].classList.contains('rest')), null, 6000));
   ok('The night moves on to 1 AM', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.hour >= 1, null, 12000));
   // the boss wave: THE BIG SPENDER (the test URL holds her back with bfboss=999, so she comes when called)
   await tv$(() => { const g = AE.game; if (AE.state === 'game' && g.phase === 'play') { g.more(25); g.callBoss(); } });
   ok('BOSS WAVE: THE BIG SPENDER rolls in on her scooter, with her own health bar on the TV', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || (!!AE.game.boss && AE.game.boss.on && !!document.querySelector('.hud-blackfriday .boss.on')), null, 6000));
   { const h0 = await tv$(() => AE.game.boss ? AE.game.boss.hp : 0);
-    ok('The crew\'s weapons wear her down', await waitFor(tv, h0 => { const g = AE.game, b = g.boss; if (AE.state !== 'game' || g.phase !== 'play' || !b || !b.on || b.fall) return true; const f = g.F[0]; b.x = Math.max(-14, Math.min(14, f.x + 2.6)); b.z = Math.max(-8, Math.min(8, f.z)); b.stun = 1; b.vx = b.vz = 0; return b.hp < h0; }, h0, 15000), h0); }
+    ok('The crew\'s weapons wear her down', await waitFor(tv, h0 => { const g = AE.game, b = g.boss; if (AE.state !== 'game' || g.phase !== 'play' || !b || !b.on || b.fall) return true; const f = g.F[0]; f.idle = 0; b.x = Math.max(-14, Math.min(14, f.x + 2.6)); b.z = Math.max(-8, Math.min(8, f.z)); b.stun = 1; b.vx = b.vz = 0; return b.hp < h0; }, h0, 15000), h0); }
   await tv$(() => { const g = AE.game; if (AE.state === 'game' && g.phase === 'play') { const f = g.F[2]; f.inv = 0; f.hp = -1; } });
   await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || AE.game.F[2].down, null, 3000);
   await tv$(() => { if (AE.state === 'game' && AE.game.phase === 'play') AE.game.bossHit(99999); });
   ok('Knock her over and the whole crew is back on its feet', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'play' || (AE.game.bossOut === 1 && AE.game.F.every(f => !f.down && f.hp > 0)), null, 5000));
+  { const back = await tv$(() => AE.game.boss ? AE.game.boss.i : -1);
+    ok('After she is gone her place in the crowd goes to a plain shopper', back < 0 || await waitFor(tv, i => { const g = AE.game; if (AE.state !== 'game' || g.phase !== 'play') return true; const s = g.S[i]; if (!s.on) { g.spawn('coupon', 0, 'staff'); return false; } return !s.fall && !s.boss; }, back, 9000)); }
   await tv.screenshot({ path: 'tests/out/tv-blackfriday.png' });
   ok('BLACK FRIDAY draws in under 200 draw calls', (await draws()) < 200, await draws());
   ok('The store closes and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 90000));

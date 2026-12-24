@@ -327,15 +327,17 @@ body:has(.hud-alley) #ae-kb { bottom: auto; top: 11vh; } /* keep the keyboard se
 .hud-blackfriday .pa { position: absolute; left: 50%; top: 14vh; transform: translateX(-50%); white-space: nowrap; background: #3AA8FF; color: #0E1512; padding: .5vh 1.4vw; border-radius: 6px; font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); letter-spacing: .14em; opacity: 0; transition: opacity .2s; }
 .hud-blackfriday .pa.on { opacity: 1; animation: blink .5s steps(1) 4; }
 .hud-blackfriday .crew { position: absolute; left: 50%; bottom: 1.6vh; transform: translateX(-50%); display: flex; gap: .8vw; }
-.hud-blackfriday .crew div { position: relative; width: 11.5vw; min-width: 110px; background: #F6F1E3; border: 3px solid #0E1512; border-left: 1.1vw solid var(--pc); border-radius: 6px 6px 6px 18px; padding: .6vh .6vw .7vh; box-shadow: 4px 4px 0 #0009; font-family: var(--font); color: #0E1512; }
+.hud-blackfriday .crew div { position: relative; width: 12.6vw; min-width: 110px; background: #F6F1E3; border: 3px solid #0E1512; border-left: 1.1vw solid var(--pc); border-radius: 6px 6px 6px 18px; padding: .6vh .6vw .7vh; box-shadow: 4px 4px 0 #0009; font-family: var(--font); color: #0E1512; }
 .hud-blackfriday .crew span { display: block; font: 800 clamp(13px, 1.15vw, 18px)/1 var(--font); letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 2.2em; }
 .hud-blackfriday .crew i { display: block; height: .8vh; min-height: 5px; background: #0E151233; border-radius: 3px; margin: .5vh 0 .4vh; overflow: hidden; } .hud-blackfriday .crew i b { display: block; height: 100%; background: #2FB34A; transform-origin: left; }
-.hud-blackfriday .crew em { display: block; font: 700 clamp(13px, .8vw, 15px)/1 var(--font); letter-spacing: .12em; font-style: normal; color: #C8231C; }
+.hud-blackfriday .crew div.rest { opacity: .55; } .hud-blackfriday .crew div.rest em { font-size: 0; } .hud-blackfriday .crew div.rest em::before { content: 'ON BREAK'; font-size: clamp(13px, .8vw, 15px); }
+.hud-blackfriday .crew em { white-space: nowrap; display: block; font: 700 clamp(13px, .8vw, 15px)/1 var(--font); letter-spacing: .06em; font-style: normal; color: #C8231C; }
 .hud-blackfriday .crew u { position: absolute; right: .5vw; top: .5vh; text-decoration: none; font: 800 clamp(13px, 1.4vw, 22px)/1 var(--font); color: #C8231C; }
 .hud-blackfriday .crew div.down { background: #C8231C; color: #fff; animation: blink .5s steps(1) infinite; } .hud-blackfriday .crew div.down em, .hud-blackfriday .crew div.down u { color: #FFD23A; }
 .hud-blackfriday .crew div.pow { box-shadow: 0 0 0 3px #39FF6A, 4px 4px 0 #0009; }
 .hud-blackfriday .title { --tilt: -3deg; position: absolute; left: 50%; top: 19vh; transform: translateX(-50%); text-align: center; white-space: nowrap; font: 800 clamp(20px, 2.8vw, 46px)/1.05 var(--font); color: #FFD23A; letter-spacing: .06em; text-shadow: 3px 3px 0 #C8231C, 6px 6px 0 #000; opacity: 0; transition: opacity .25s; }
 .hud-blackfriday .title.on { opacity: 1; }
+.hud-blackfriday .title:not(.big) { top: auto; bottom: 12vh; font-size: clamp(16px, 1.75vw, 30px); text-shadow: 2px 2px 0 #C8231C, 4px 4px 0 #000; } .hud-blackfriday .title:not(.big) small { display: inline; font-size: max(13px, .62em); letter-spacing: .12em; margin: 0 0 0 1em; }
 .hud-blackfriday .title small { display: block; font-size: max(13px, .45em); letter-spacing: .22em; color: #fff; text-shadow: 2px 2px 0 #000; margin-top: .3em; }
 .hud-blackfriday .sign em { display: block; font-style: normal; font-size: max(13px, .3em); letter-spacing: .2em; color: #0E1512; margin-top: .3em; white-space: nowrap; }
 .hud-blackfriday .stock { position: absolute; left: 2.4vw; top: 13vh; min-width: 8.5vw; background: #15151A; color: #fff; border: 3px solid #3AA8FF; border-radius: 8px; padding: .6vh 1vw .7vh; font: 800 clamp(22px, 2.9vw, 46px)/1 var(--font); text-align: center; box-shadow: 4px 4px 0 #0008; transform: rotate(1.5deg); }
@@ -345,7 +347,7 @@ body:has(.hud-alley) #ae-kb { bottom: auto; top: 11vh; } /* keep the keyboard se
 .hud-blackfriday .stock.hit { animation: bfhit .35s ease-out; } .hud-blackfriday .stock.save { animation: bfsave .45s ease-out; }
 @keyframes bfhit { 0% { transform: rotate(1.5deg) scale(1.18); background: #C8231C; } 100% { transform: rotate(1.5deg) scale(1); } }
 @keyframes bfsave { 0% { transform: rotate(1.5deg) scale(1.15); background: #1F8A3A; } 100% { transform: rotate(1.5deg) scale(1); } }
-.hud-blackfriday .crew em s { text-decoration: none; color: #E8A400; margin-left: .35em; letter-spacing: 0; }
+.hud-blackfriday .crew em s { text-decoration: none; color: #B87A00; margin-left: .35em; letter-spacing: 0; float: right; }
 .hud-blackfriday .crew div.promo { animation: bfpromo .7s ease-out; }
 @keyframes bfpromo { 0% { transform: translateY(-1.4vh) scale(1.08); box-shadow: 0 0 0 4px #FFD23A, 4px 4px 0 #0009; } 100% { transform: none; } }
 .hud-blackfriday .ae-banner { color: #FFD23A; }
