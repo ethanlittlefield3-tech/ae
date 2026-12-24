@@ -680,7 +680,7 @@ try {
   await tv$(() => { const [a, b] = AE.game.R; b.van.d = a.van.d + 60; });
   ok('One van far ahead: the TV splits, and each crew still sees its own van', await waitFor(tv, () => AE.game.split && AE.game.seen().join() === 'true,true', null, 6000));
   { // a yellow sign for each van, on its own half (only the van in front had one, in the middle of both pictures)
-    await tv$(() => { for (const k of AE.game.R) k.van.v = 0; const g = AE.game, e = g.events.find(e => e.k === 'block' && !e.hit) || g.events.find(e => !e.hit); if (e) { g.R[0].van.d = e.d - 30; g.R[1].van.d = e.d + 30; } });
+    await tv$(() => { for (const k of AE.game.R) k.van.v = 0; const g = AE.game, e = g.events.find(e => e.k === 'block' && !e.hit) || g.events.find(e => !e.hit) || g.events[0]; if (e) { e.hit = e.warned = false; /* (the van sent 60 m ahead may have landed in the only one) */ g.R[0].van.d = e.d - 30; g.R[1].van.d = e.d + 30; } });
     ok('Split: the van at the back gets its own warning, on its own half', await waitFor(tv, () => AE.game.split && !!document.querySelector('.hud-van .warn.on.h0'), null, 6000), await tv$(() => [AE.game.split, AE.game.R.map(k => k.van.d.toFixed(0)), AE.game.events.map(e => e.k + ' ' + e.d.toFixed(0) + (e.hit ? ' hit' : '')), [...document.querySelectorAll('.hud-van .warn')].map(e => e.className)].join(' | '))); }
   { const sm = await smallText(); ok("GETAWAY VAN's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   { // a car the van hits is knocked onto the shoulder and stays there (it used to roll on, upside down, and the van drove through it)
