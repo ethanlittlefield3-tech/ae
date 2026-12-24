@@ -4,7 +4,7 @@
 # The test is npm test, cut into seven parts that run side by side, each on its own machine: the logic tests with the
 # connection going wrong (tests/net.mjs), and six sixths of the night (tests/ae.mjs with AE_SHARD=k/6: a headless TV
 # and 7 phones on a local broker). One long night took 35 to 60 minutes here; a sixth takes a fraction of that, and a
-# part that fails is tried once more by itself instead of the whole night being played again.
+# part that fails plays the games that failed once more (tests/out/again.txt), not the whole night.
 # One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
 name: Test and deploy
 on:
@@ -37,7 +37,7 @@ jobs:
         env: { TEST_SLOW: 3 }
       - name: a sixth of the night (one retry, since 7 software-drawn players on a 4-core runner is tight)
         if: matrix.part != 'connection'
-        run: node tests/ae.mjs || node tests/ae.mjs
+        run: node tests/ae.mjs || AE_ONLY="$(cat tests/out/again.txt)" node tests/ae.mjs
         env: { TEST_SLOW: 3, AE_SHARD: "${{ matrix.part }}/6" }
       - if: always()
         uses: actions/upload-artifact@v4

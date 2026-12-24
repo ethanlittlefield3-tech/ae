@@ -3,7 +3,7 @@
 // pad link, build their bodies and play. Usage: npm test (or node tests/ae.mjs after npm run build).
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { serve } from '../tools/serve.mjs';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = await import('playwright'); }
@@ -27,13 +27,14 @@ const mine = (() => {
   return id => ONLY.length ? ONLY.includes(id) : at[id] === SHARD;
 })();
 let secId = null, secT = Date.now();
-const lap = () => { if (secId) console.log(`      [${secId}: ${Math.round((Date.now() - secT) / 1000)} s]`); secId = null; secT = Date.now(); };
+const failedIn = new Set(), done = new Set(); // (sections with a failed check, sections played to their end)
+const lap = () => { if (secId) done.add(secId); if (secId) console.log(`      [${secId}: ${Math.round((Date.now() - secT) / 1000)} s]`); secId = null; secT = Date.now(); };
 const section = id => { lap(); if (!(id in COST)) throw new Error('tests/ae.mjs: section ' + id + ' has no line in COST'); if (mine(id)) secId = id; return !!secId; };
 const peer = spawn(process.execPath, ['tools/peerserver.cjs'], { stdio: 'ignore', env: { ...process.env, PORT: String(PEER) } });
 const http = serve(process.env.AE_DIST || 'dist', PORT); // (AE_DIST: a copy of the build, so that a long run is not disturbed by the next build)
 await new Promise(r => setTimeout(r, 800));
 
-const results = []; const ok = (name, pass, info = '') => { results.push(!!pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  (' + info + ')' : ''}`); };
+const results = []; const ok = (name, pass, info = '') => { results.push(!!pass); if (!pass) failedIn.add(secId || ''); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  (' + info + ')' : ''}`); };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errors = [];
 async function open(name, url, ctxOpts = {}, ctx = null) {
@@ -3135,4 +3136,8 @@ try {
 finally { await browser.close(); http.close(); peer.kill(); }
 const pass = results.filter(Boolean).length;
 console.log(`\n${pass}/${results.length} AE checks passed`);
+// What a second try has to play: the sections with a failed check and the ones a crash kept from being played. A failure
+// outside any section (the seats, an error on a page) leaves the list empty: everything is played again.
+{ const again = failedIn.has('') && done.size === Object.keys(COST).filter(mine).length ? [] : Object.keys(COST).filter(id => mine(id) && (failedIn.has(id) || !done.has(id)));
+  writeFileSync('tests/out/again.txt', again.join(',')); if (pass !== results.length) console.log(`to play again: ${again.join(', ') || 'everything'}`); }
 process.exit(pass === results.length ? 0 : 1);
