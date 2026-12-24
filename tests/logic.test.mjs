@@ -588,20 +588,31 @@ test('LAST PARACHUTE drinks: the lander drinks nothing that jump, everyone else 
 });
 
 // ----- SHAPE UP: walls, poses, rounds and drinks -----
-import { POSES as SU_POSES, POSE_T as SU_T, MAXW as SU_MAXW, speedOf as suSpeed, gapOf as suGap, planRound as suPlan, fits as suFits, roundOver as suOver, botRoll as suRoll, botPose as suBot, tally as suTally, holeOf as suHole } from '../src/ae/games/shapeup-logic.js';
+import { POSES as SU_POSES, POSE_T as SU_T, MAXW as SU_MAXW, VMAX as SU_VMAX, Z0 as SU_Z0, speedOf as suSpeed, gapOf as suGap, openOf as suOpen, planRound as suPlan, fits as suFits, roundOver as suOver, botRoll as suRoll, botPose as suBot, tally as suTally, holeOf as suHole, iconOf as suIcon } from '../src/ae/games/shapeup-logic.js';
 test('SHAPE UP: four poses; the walls speed up; the first two walls of round 1 are one pose for everyone, later lanes differ and pairs come', () => {
   assert.equal(SU_POSES.length, 4);
-  for (let k = 1; k < SU_MAXW; k++) assert.ok(suSpeed(1, k) > suSpeed(1, k - 1) || suSpeed(1, k) === 10.5);
-  assert.ok(suSpeed(2, 0) > suSpeed(1, 0), 'round 2 starts faster');
-  for (let v = 2; v < 12; v++) assert.ok(suGap(v) / v >= 0.7 || suGap(v) >= 2.4, 'at least 0.7 s between the two walls of a pair');
+  for (let k = 1; k < SU_MAXW; k++) assert.ok(suSpeed(1, k) > suSpeed(1, k - 1) || suSpeed(1, k) === SU_VMAX);
+  assert.ok(suSpeed(2, 0) > suSpeed(1, 0), 'round 2 starts faster'); assert.ok(SU_Z0 / suSpeed(1, 0) < 5.5, 'the first wall is there within 5.5 s');
+  for (const r of [1, 2, 3, 4]) for (let k = 0; k < SU_MAXW; k++) {
+    const v = suSpeed(r, k), g = suGap(v, k) / v; assert.ok(g >= 0.62 - 1e-9 && g - SU_T > 0.45, `round ${r} wall ${k + 1}: ${g} s between the two walls of a pair`); assert.ok(suGap(v, k) > 1.2, 'the halves of a pair never touch');
+    assert.ok(suOpen(r, k) >= 1.1 && suOpen(r, k) < SU_Z0 / v, `round ${r} wall ${k + 1}: shutters open on the way, not before it`);
+  }
   let mixed = 0, pairs = 0;
   for (let s = 1; s <= 80; s++) {
     const p = suPlan(1, 7, s), q = suPlan(1, 7, s); assert.deepEqual(p, q, 'the same seed plans the same walls');
     for (const k of [0, 1]) { assert.equal(new Set(p[k].a).size, 1, 'walls 1 and 2 are one pose for all'); assert.equal(p[k].b, null); }
-    for (let k = 5; k < SU_MAXW; k++) assert.ok(p[k].b, 'from wall 6 every wall is a pair');
+    for (let k = 5; k < SU_MAXW; k++) assert.ok(p[k].b, 'from wall 6 every wall of round 1 is a pair');
+    assert.ok(p.every(w => w.kind === '' || w.kind === 'pair'), 'round 1 is only walls and pairs');
     for (const w of p) { if (new Set(w.a).size > 1) mixed++; if (w.b) { pairs++; w.a.forEach((x, i) => assert.notEqual(x, w.b[i], 'the second wall of a pair always needs a new pose')); } }
   }
   assert.ok(mixed > 400 && pairs > 400, `${mixed} mixed walls, ${pairs} pairs`);
+});
+test('SHAPE UP: round 2 brings shutters and round 3 walls with no colours, each new thing as the second wall; only a pair has two halves', () => {
+  for (let s = 1; s <= 60; s++) for (const [r, first] of [[2, 'shut'], [3, 'white'], [4, 'white']]) {
+    const p = suPlan(r, 5, s); assert.equal(p[0].kind, ''); assert.equal(p[1].kind, first);
+    for (const w of p) assert.equal(!!w.b, w.kind === 'pair'); assert.ok(p.slice(4).every(w => w.kind), 'from wall 5 there is always something');
+    if (r === 2) assert.ok(p.every(w => w.kind !== 'white'));
+  }
 });
 test('SHAPE UP: only the right pose, held long enough, goes through; no pose never does', () => {
   assert.ok(suFits(1, 1, 0.5)); assert.ok(!suFits(2, 1, 0.5)); assert.ok(!suFits(-1, 0, 9)); assert.ok(!suFits(1, 1, SU_T / 2), 'struck at the last moment: still moving');
@@ -611,12 +622,18 @@ test('SHAPE UP: the round ends when one is left dry; if the last ones go in toge
   assert.deepEqual(suOver({ dry: [], fell: ['b', 'c'], n: 3, k: 2 }), { over: true, won: ['b', 'c'] });
   assert.equal(suOver({ dry: ['a', 'b'], fell: [], n: 3, k: 2 }).over, false);
   assert.deepEqual(suOver({ dry: ['a', 'b'], fell: [], n: 3, k: SU_MAXW - 1 }), { over: true, won: ['a', 'b'] });
+  assert.equal(suOver({ dry: ['a', 'b'], fell: [], n: 3, k: SU_MAXW - 1, last: false }).over, false, 'the second half of the last pair still counts');
+  assert.deepEqual(suOver({ dry: ['a'], fell: ['b'], n: 2, k: 4, last: false }), { over: true, won: ['a'] }, 'the first half of a pair can decide it');
   assert.equal(suOver({ dry: ['a'], fell: [], n: 1, k: 3 }).over, false); assert.deepEqual(suOver({ dry: [], fell: ['a'], n: 1, k: 3 }), { over: true, won: [] });
+});
+test('SHAPE UP: a phone nobody touches wins nothing: going in last counts only for who got through a wall that round', () => {
+  assert.deepEqual(suOver({ dry: [], fell: ['a', 'b'], n: 2, k: 0, been: [] }), { over: true, won: [] });
+  assert.deepEqual(suOver({ dry: [], fell: ['a', 'b'], n: 2, k: 3, been: ['b'] }), { over: true, won: ['b'] });
 });
 test('SHAPE UP bots: react before the wall arrives, fumble more as the walls speed up', () => {
   const r = { react: 0.6, miss: false }; assert.equal(suBot(2, 1.2, r), -1); assert.equal(suBot(2, 0.5, r), 2); assert.notEqual(suBot(2, 0.5, { react: 0.6, miss: true }), 2);
   let early = 0, late = 0; const rnd = (() => { let a = 1; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
-  for (let i = 0; i < 4000; i++) { const e = suRoll(0, false, rnd), l = suRoll(10, true, rnd); early += e.miss; late += l.miss; assert.ok(e.react > 0.15 && l.react > 0.15, 'a bot always leaves itself time to settle'); }
+  for (let i = 0; i < 4000; i++) { const e = suRoll(0, false, rnd), l = suRoll(10, true, rnd); early += e.miss; late += l.miss; assert.ok(e.react > SU_T && l.react > SU_T, 'a bot always leaves itself time to settle'); }
   assert.ok(late > early * 3, `${early} early misses, ${late} late`);
 });
 test('SHAPE UP drinks: the first in the pool each round drinks 1, most rounds dry hands out 2', () => {
@@ -624,12 +641,13 @@ test('SHAPE UP drinks: the first in the pool each round drinks 1, most rounds dr
   assert.deepEqual(['a', 'b', 'c'].map(id => [t[id].take, t[id].give, t[id].win]), [[1, 2, true], [1, 0, false], [2, 0, false]]);
   const none = suTally(['a'], [{ first: ['a'], won: [] }]); assert.equal(none.a.give, 0);
 });
-test('SHAPE UP holes stay inside their lane, start at the floor, and the REACH hole is the tallest', () => {
+test('SHAPE UP holes stay inside their lane, start at the floor, the REACH hole is the tallest, and each has a picture for the phone', () => {
   for (const hip of [0.34, 0.5, 1.05]) for (const arm of [0.2, 0.5, 0.64]) {
-    const H = [0, 1, 2, 3].map(p => suHole(p, { hip, arm, s: 0.85, half: 1 }));
-    for (const h of H) { assert.ok(h.every(([x, y]) => Math.abs(x) <= 0.9 + 1e-9 && y >= 0)); assert.ok(h.some(([, y]) => y === 0)); }
+    const H = [0, 1, 2, 3].map(p => suHole(p, { hip, arm, s: 0.92, half: 1 }));
+    for (const h of H) { assert.ok(h.every(([x, y]) => Math.abs(x) <= 0.92 + 1e-9 && y >= 0 && y < 2.9)); assert.ok(h.some(([, y]) => y === 0)); }
     const top = h => Math.max(...h.map(([, y]) => y)); assert.ok(top(H[0]) >= Math.max(top(H[1]), top(H[3])) && top(H[2]) < top(H[3]), 'squat is the lowest');
   }
+  for (let p = 0; p < 4; p++) { const d = suIcon(p); assert.match(d, /^M[0-9 .L-]{10,1400}Z$/, 'what the phone page lets through'); assert.ok(d.match(/-?[0-9.]+/g).every(v => +v >= 0 && +v <= 100), d); }
 });
 
 // ----- BAD TRIP: the hallway, the lie the TV tells, the sitter's map and the score of a trip -----
