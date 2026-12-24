@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 84, alley: 40, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 115, van: 22, robot: 52, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 40, basement: 36, nightshift: 45, sub: 47, moonheist: 36, grampa: 72, trainjob: 57, snowglobe: 21, mower: 22, dronestrike: 18, chasecam: 27, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 84, alley: 40, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 115, van: 22, robot: 52, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, abduction: 30, surgeon: 26, wedding: 28, godseye: 14, mech: 40, basement: 36, nightshift: 45, sub: 47, moonheist: 36, grampa: 72, trainjob: 57, snowglobe: 21, mower: 22, dronestrike: 18, chasecam: 27, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -1477,7 +1477,8 @@ try {
   await tv$(() => AE.game.place(0, -18.3, 10));
   ok('Carrying it out the side door smuggles it out', await waitFor(tv, () => AE.game.Cs[0].score === 1 && AE.game.total === 1 && !AE.game.Cs[0].carry, null, 6000));
   await tv.screenshot({ path: 'tests/out/tv-wedding.png' });
-  ok('WEDDING CRASHERS draws in under 200 draw calls', (await draws()) < 200, await draws());
+  ok('WEDDING CRASHERS draws in under 150 draw calls', (await draws()) < 150, await draws());
+  ok('...and no words on the TV are under 13 px', !(await smallText()).length, JSON.stringify(await smallText()));
   await waitFor(tv, () => !AE.game.mom.tgt && AE.game.mom.pause <= 0, null, 12000);
   await tv$(() => { const G = AE.game, m = G.mom; G.place(1, m.x + Math.sin(m.look) * 1.6, m.z + Math.cos(m.look) * 1.6); G.spot(1); });
   ok('Spotted: the bride\'s mom charges and throws the crasher out', await waitFor(tv, () => AE.game.Cs[1].caught === 1 && !AE.game.W.some(w => w.tgt === AE.game.Cs[1]), null, 12000) && await waitFor(tv, () => { const c = AE.game.Cs[1]; return c.x < -17 && c.z > 8.5; }, null, 3000));
@@ -1491,11 +1492,18 @@ try {
   await tv$(() => AE.game.toast());
   ok('Somebody taps a glass: THE TOAST, everybody freezes', await waitFor(tv, () => AE.game.toastS.st === 'freeze' && /NOBODY MOVE/.test(document.querySelector('.hud-wedding .toast').textContent), null, 8000));
   await tv$(() => AE.game.place(3, -8.2, -2));
+  { // stand somebody still right in front of a watcher who is not chasing: during the toast that is what a guest does
+    const s = await tv$(() => { const G = AE.game, w = G.W.find(w => !w.tgt); if (!w || G.toastS.st !== 'freeze') return null; const c = G.Cs[5]; G.toastS.t = 3; c.sus = 0.1; for (let i = 0, a = w.look; i < 5; i++) G.place(5, w.x + Math.sin(a) * 2.4, w.z + Math.cos(a) * 2.4); const t0 = G.toastS.t; return { t0, spotted: c.spotted }; });
+    ok('Standing still for the toast is safe, even right in front of her', !!s && await waitFor(tv, t0 => AE.game.toastS.st !== 'freeze' || AE.game.toastS.t < t0 - 0.8, s.t0, 8000) && await tv$(n => AE.game.Cs[5].spotted === n && AE.game.Cs[5].sus <= 0.1, s.spotted), JSON.stringify(s));
+    await tv$(() => { AE.game.place(5, -18.3, 10); AE.game.toastS.t = 2; }); }
   ok('Moving during the toast gets you spotted', await waitFor(tv, () => { const G = AE.game, c = G.Cs[3]; if (G.toastS.st === 'freeze') c.vx = 4; return c.spotted > 0 || c.sus >= 0.85; }, null, 8000));
   await tv$(() => AE.game.bouquet());
   await waitFor(tv, () => AE.game.bq.fly <= 0, null, 6000);
   await tv$(() => { const G = AE.game; G.place(4, G.bq.x, G.bq.z); });
   ok('The bride throws the bouquet, and catching it is worth 2', await waitFor(tv, () => AE.game.Cs[4].bouquets === 1 && AE.game.Cs[4].score === 2, null, 6000));
+  await tv$(() => { const G = AE.game; if (!G.doubles) G.double(); G.W.forEach(w => { w.pause = 30; w.tgt = null; w.st = 'patrol'; }); G.place(6, 12, -10); });
+  ok('Last round: the bartender pours a double', await waitFor(tv, () => AE.game.Cs[6].carry && AE.game.Cs[6].load === 2, null, 8000));
+  { const had = await tv$(() => { const v = AE.game.Cs[6].score; AE.game.place(6, -18.3, 10); return v; }); ok('...and it counts twice out of the door', await waitFor(tv, v => AE.game.Cs[6].score === v + 2, had, 6000)); }
   await tv$(() => AE.game.end());
   ok('Last call: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Thrown out is a sip; the best smuggler hands out 2', r.length === 7 && r[1][0] >= 1 && r[4][2] && r.every(x => x[2] ? x[1] === 2 : x[1] === 0) && r.every(x => x[0] <= 3), JSON.stringify(r)); }

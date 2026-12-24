@@ -1468,20 +1468,22 @@ body:has(.hud-surgeon) #ae-kb { top: 12vh; bottom: auto; right: 2vw; left: auto;
 .hud-wedding .clock { left: 50%; transform: translateX(-50%); } .hud-wedding .haul { right: 1.8vw; }
 .hud-wedding .clock small, .hud-wedding .haul small { display: block; font: 700 clamp(13px, 1.05vw, 18px)/1 var(--font); letter-spacing: .2em; color: #FF8FB8; }
 .hud-wedding .clock b, .hud-wedding .haul b { font: 800 clamp(20px, 2.6vw, 44px)/1.05 var(--font); color: #FFF7EE; } .hud-wedding .haul i { font: 700 clamp(12px, 1.3vw, 22px)/1 var(--font); font-style: normal; color: #C9A0B0; margin-left: .2em; }
+.hud-wedding .clock.dbl { border-color: #FFD23A; } .hud-wedding .clock.dbl small { color: #FFD23A; }
 .hud-wedding .clock.late { border-color: #FF3050; } .hud-wedding .clock.late b { color: #FF3050; animation: blink .6s steps(1) infinite; }
 .hud-wedding .haul.done { border-color: #FFD23A; } .hud-wedding .haul.done b { color: #FFD23A; }
 .hud-wedding .mom { position: absolute; right: 1.8vw; top: 13vh; display: flex; flex-direction: column; align-items: flex-end; gap: .2em; }
+.hud-wedding .mom div { display: flex; flex-direction: column; align-items: flex-end; gap: .2em; transition: opacity .3s; } .hud-wedding .mom div.idle { opacity: 0; }
 .hud-wedding .mom span { font: 700 clamp(13px, 1.05vw, 18px)/1 var(--font); letter-spacing: .2em; color: var(--wc, #FF8FB8); margin-top: .3em; text-shadow: 0 0 6px #000; }
 .hud-wedding .mom b { font: 800 clamp(13px, 1.4vw, 24px)/1 var(--font); letter-spacing: .08em; color: #FFF7EE; background: #E85A8A; border-radius: 6px; padding: .25em .5em; box-shadow: 3px 3px 0 #0008; }
 .hud-wedding .mom b.hot { background: #FF3050; animation: pin .3s ease-out both; --tilt: 2deg; }
 .hud-wedding .roster { position: absolute; left: 2vw; right: 2vw; bottom: 2vh; display: flex; justify-content: center; gap: .9vw; }
 .hud-wedding .roster span { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 12.6vw; padding: .7vh .7vw; background: #1A0C12DD; border: 2px solid var(--pc); border-radius: 8px; font: 800 clamp(14px, 1.35vw, 24px)/1 var(--font); letter-spacing: .06em; }
 .hud-wedding .roster em { max-width: 6.4em; font-style: normal; color: var(--pc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hud-wedding .roster u { display: block; order: 3; width: 100%; height: .8vh; min-height: 5px; margin-top: .6vh; border-radius: 99px; background: #3A2430; overflow: hidden; } .hud-wedding .roster u i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #FFD23A, #FF3050); }
+.hud-wedding .roster u { display: block; order: 3; width: 100%; height: .8vh; min-height: 5px; margin-top: .6vh; border-radius: 99px; background: #3A2430; overflow: hidden; } .hud-wedding .roster u i { display: block; height: 100%; transform: scaleX(0); transform-origin: 0 50%; background: linear-gradient(90deg, #FFD23A, #FF3050); }
 .hud-wedding .roster span.hot em { animation: blink .4s steps(1) infinite; } .hud-wedding .roster b { text-align: right; color: #FFD23A; } .hud-wedding .roster span.carry b::after { content: '+'; color: #FF8FB8; }
 .hud-wedding .say { --tilt: -2deg; position: absolute; left: 14vw; right: 14vw; top: 12vh; text-align: center; font: 800 clamp(14px, 1.8vw, 30px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .08em; color: #FFF7EE; text-shadow: 3px 3px 0 #E85A8A, 5px 5px 0 #000; opacity: 0; transition: opacity .3s; }
 .hud-wedding .say.pop { opacity: 1; animation: pin .3s ease-out both; }
-.hud-wedding .toast { --tilt: 2deg; position: absolute; left: 50%; top: 40vh; transform: translate(-50%, -50%); text-align: center; font: 800 clamp(22px, 3.6vw, 60px)/1 var(--font); letter-spacing: .08em; color: #FFF7EE; background: #E85A8AEE; border: 5px solid #FFF7EE; border-radius: 14px; padding: .4em .9em; opacity: 0; pointer-events: none; }
+.hud-wedding .toast { --tilt: 2deg; position: absolute; left: 50%; top: 27vh; transform: translate(-50%, -50%); text-align: center; font: 800 clamp(20px, 2.8vw, 48px)/1 var(--font); letter-spacing: .08em; color: #FFF7EE; background: #E85A8AEE; border: 5px solid #FFF7EE; border-radius: 14px; padding: .4em .9em; opacity: 0; pointer-events: none; }
 .hud-wedding .toast b { display: block; font-size: .45em; letter-spacing: .3em; color: #FFD23A; margin-bottom: .3em; }
 .hud-wedding .toast.on { opacity: 1; animation: blink 1s steps(1) 2; }
 .hud-wedding .ae-banner { color: #FF8FB8; }
