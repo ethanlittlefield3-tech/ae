@@ -1449,22 +1449,33 @@ try {
       ok('THE BREAKER BOX: FLIP with the needle in the green puts power back', got, JSON.stringify(await tv$(() => AE.game.power))); }
     { const w = ph.washer;
       await tv$(i => { AE.game.buddyAt(i, 'creep'); }, w.i);
+      ok('...and the phone turns red and says which button', await waitFor(phones[w.p], () => /LIGHT!/.test(document.getElementById('scr').textContent) && /at your door/.test(document.getElementById('scr').textContent), null, 6000));
       ok('BUDDY in your doorway: the panel goes red', await waitFor(tv, i => AE.game.views[i].p.classList.contains('danger'), w.i, 4000));
       await press(w.p, 1, 97);
       ok('Hold LIGHT: you turn round, shine it on BUDDY, and it backs off', await waitFor(tv, i => AE.game.SS[i].repels >= 1 && AE.game.B[0].st === 'flee', w.i, 8000), JSON.stringify(await tv$(i => [AE.game.SS[i].look, AE.game.SS[i].light, AE.game.B[0].st, AE.game.B[0].glare], w.i)));
       await release(w.p, 97);
       ok('...and the flashlight battery ran down a bit', await tv$(i => AE.game.SS[i].batt < 1, w.i)); }
     { const c = ph.cams, v = ph.keg;
-      await tv$(([ci, vi]) => { const G = AE.game; G.buddyAt(vi, 'creep'); const t = G.st(ci); t.c = 0; t.cd = 0; }, [c.i, v.i]);
-      let got = false; for (let a = 0; a < 3 && !got; a++) { await holdB(phones[c.p], 0, 98 + a); got = await waitFor(tv, i => AE.game.SS[i].saves >= 1, c.i, 3000); }
-      ok('THE CAMERAS: LURE on a hall camera pulls BUDDY off a friend (a save)', got && await tv$(() => ['lure', 'look'].includes(AE.game.B[0].st)), JSON.stringify(await tv$(() => [AE.game.B[0].st, AE.game.SS.map(S => S.saves).join('')]))); }
+      // the map: the stick steps from the west hall to the row of rooms, and along it
+      const at = () => tv$(i => AE.game.CAMS[AE.game.st(i).c].id, c.i), from = await tv$(i => { const t = AE.game.st(i); t.c = AE.game.camOf('hallW'); t.gx = 0; t.armed = true; return t.c; }, c.i);
+      const za = await phones[c.p].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await phones[c.p].evaluate(([x, y]) => { const e = document.querySelector('#zl'), o = (t, y) => new PointerEvent(t, { pointerId: 66, pointerType: 'touch', bubbles: true, clientX: x, clientY: y }); e.dispatchEvent(o('pointerdown', y)); e.dispatchEvent(o('pointermove', y - 70)); dispatchEvent(o('pointermove', y - 70)); }, [ax, ay]); const up = await waitFor(tv, ([i, f]) => AE.game.st(i).c !== f, [c.i, from], 5000), top = await at(); await letGo(phones[c.p], 66);
+      ok('THE CAMERAS: the stick moves over the map of the house (up from the west hall is the storage)', up && top === 'storage', top);
+      await tv$(([ci, vi]) => { const G = AE.game; G.buddyAt(vi, 'creep'); const t = G.st(ci); t.c = G.camOf('stairs'); t.cd = 0; }, [c.i, v.i]);
+      await holdB(phones[c.p], 0, 97);
+      ok('LURE on a camera BUDDY is not on does nothing', await tv$(i => AE.game.SS[i].saves === 0 && AE.game.B[0].st === 'creep', c.i));
+      let got = false; for (let a = 0; a < 3 && !got; a++) { await tv$(([ci, vi]) => { const G = AE.game, t = G.st(ci); t.c = G.camOf(G.SS[vi].room.id); t.cd = 0; }, [c.i, v.i]); await holdB(phones[c.p], 0, 98 + a); got = await waitFor(tv, i => AE.game.SS[i].saves >= 1, c.i, 3000); }
+      ok('Find BUDDY at a friend\'s door and LURE sends it off down the hall (a save)', got && await tv$(() => ['lure', 'look'].includes(AE.game.B[0].st)), JSON.stringify(await tv$(() => [AE.game.B[0].st, AE.game.SS.map(S => S.saves).join('')]))); }
     await tv$(() => AE.game.hunt(true));
     ok('Let loose, BUDDY leaves its charger and turns up in somebody\'s doorway by itself', await waitFor(tv, () => AE.game.B.some(B => B.st === 'peek' || B.st === 'creep'), null, 30000), JSON.stringify(await tv$(() => AE.game.B.map(B => [B.st, +B.x.toFixed(1), +B.z.toFixed(1)]))));
     await tv$(() => AE.game.hunt(false));
     { const d = ph.furnace; await tv$(() => { AE.game.clock = 100; });
       await tv$(i => AE.game.grab(i), d.i);
       ok('Caught: the jump scare, SERVED, and the clocks go back 20 minutes', await waitFor(tv, i => AE.game.SS[i].servedN === 1 && AE.game.views[i].p.classList.contains('scared'), d.i, 3000) && await tv$(() => AE.game.clock < 90), JSON.stringify(await tv$(() => AE.game.clock)));
-      ok('...the phone says SERVED', await waitFor(phones[d.p], () => /SERVED/.test(document.getElementById('scr').textContent), null, 5000));
+      ok('...the phone says SERVED, and one big CHUG gets you up', await waitFor(phones[d.p], () => /SERVED/.test(document.getElementById('scr').textContent) && /CHUG/.test(document.getElementById('scr').textContent), null, 5000));
+      { const sum = () => tv$(i => AE.game.SS[i].served + AE.game.T, d.i); await tv$(i => { AE.game.SS[i].scare = 0; AE.game.SS[i].served = 60; }, d.i); await tv.waitForTimeout(200); const was = await sum(); let got = false; // (time alone leaves this sum where it is)
+        for (let a = 0; a < 4 && !got; a++) { await holdB(phones[d.p], 0, 70 + a); got = await waitFor(tv, ([i, w]) => AE.game.SS[i].served + AE.game.T < w - 0.3, [d.i, was], 2500); }
+        ok('...a CHUG takes time off', got, JSON.stringify([was, await sum()])); await tv$(i => { AE.game.SS[i].served = 0.1; }, d.i); }
       ok('...and a moment later the job is back on the phone', await waitFor(phones[d.p], () => /VENT/.test(document.getElementById('scr').textContent) && /LIGHT/.test(document.getElementById('scr').textContent), null, 10000));
       await tv.waitForTimeout(300); await tv.screenshot({ path: 'tests/out/tv-basement.png' });
       ok('Nine views draw in under 150 draw calls', (await draws()) < 150, await draws());
