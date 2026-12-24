@@ -289,10 +289,13 @@ body.nomouse:not(.asking), body.nomouse:not(.asking) * { cursor: none !important
 .hud-fishing .board { position: absolute; right: 2.4vw; bottom: 3vh; display: flex; flex-direction: column; gap: .5vh; background: #1d2a22; border: 6px solid #8a6a48; border-radius: 8px; padding: 1vh .9vw; min-width: 15vw; box-shadow: 6px 6px 0 #14181c66; }
 .hud-fishing .board div { display: flex; align-items: baseline; gap: .5em; font: 700 clamp(13px, 1.15vw, 19px)/1.1 var(--font); color: #EDF3EA; }
 .hud-fishing .board span { flex: 1; color: var(--pc); letter-spacing: .08em; } .hud-fishing .board b { font-size: 1.15em; } .hud-fishing .board i { font-style: normal; color: var(--dim); font-size: max(13px, .8em); }
-.hud-fishing .pop { position: absolute; left: 0; right: 0; top: 16vh; text-align: center; font: 800 clamp(20px, 3vw, 50px)/1.05 var(--font); color: #FF6A2B; text-shadow: 3px 3px 0 #14181c; opacity: 0; transition: opacity .3s; }
-.hud-fishing .pop small { display: block; font-size: .5em; color: #14181c; text-shadow: none; letter-spacing: .08em; margin-top: .3em; }
-.hud-fishing .pop.on { opacity: 1; animation: pin .3s ease-out both; }
-.hud-fishing .ae-banner { color: #FF6A2B; }
+.hud-fishing .pop { position: absolute; left: 50%; bottom: 3.6vh; transform: translateX(-50%); max-width: 48vw; text-align: center; font: 800 clamp(20px, 2.3vw, 40px)/1.05 var(--font); color: #D8482A; background: #FFF6DC; border: 4px solid #14181c; border-radius: 10px; padding: .4em .9em .45em; box-shadow: 6px 6px 0 #14181c66; opacity: 0; transition: opacity .3s; }
+.hud-fishing .pop small { display: block; font-size: max(15px, .58em); font-weight: 700; color: #14181c; letter-spacing: .04em; margin-top: .25em; }
+.hud-fishing .pop.on { opacity: 1; animation: fishpop .3s ease-out both; }
+@keyframes fishpop { 0% { scale: .7; } 70% { scale: 1.06; } 100% { scale: 1; } }
+.hud-fishing .ae-banner { color: #FF6A2B; top: calc(56% - .6em); }
+.hud-fishing .board .up b { animation: fishup .7s ease-out; } .hud-fishing .board .down b { animation: fishdown .9s ease-out; }
+@keyframes fishup { 0%, 60% { color: #7CFF6B; scale: 1.35; } } @keyframes fishdown { 0%, 60% { color: #FF5A4A; scale: 1.35; } }
 .hud-fishing .gain { position: absolute; transform: translate(-50%, -100%); font: 800 clamp(14px, 1.7vw, 28px)/1 var(--font); letter-spacing: .06em; color: #0E1512; background: var(--pc); border: 3px solid #14181c; border-radius: 10px; padding: .25em .5em; box-shadow: 4px 4px 0 #14181c66; white-space: nowrap; animation: fishgain 1.6s ease-out both; pointer-events: none; }
 .hud-fishing .gain.big { font-size: clamp(20px, 2.6vw, 44px); }
 @keyframes fishgain { 0% { opacity: 0; margin-top: 2vh; scale: .6; } 12% { opacity: 1; margin-top: 0; scale: 1.15; } 25% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; margin-top: -5vh; } }
@@ -306,7 +309,7 @@ body.nomouse:not(.asking), body.nomouse:not(.asking) * { cursor: none !important
 .hud-fishing .meg::after { content: ''; position: absolute; left: 30%; bottom: -12px; border: 10px solid transparent; border-top-color: #14181c; border-bottom: 0; }
 .hud-fishing .meg.on { opacity: 1; animation: pin .25s ease-out both; --tilt: 2deg; }
 .hud-fishing .siren { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s; box-shadow: inset 0 0 6vw #ff2a2a; }
-.hud-fishing .siren.on { opacity: .55; animation: siren .5s steps(1) infinite; } .hud-fishing .siren.hot { opacity: 1; animation: siren .25s steps(1) infinite; }
+.hud-fishing .siren.on { opacity: .55; animation: siren .5s steps(1) infinite; } .hud-fishing .siren.hot { opacity: .85; animation: siren .4s steps(1) infinite; }
 @keyframes siren { 0% { box-shadow: inset 0 0 6vw #ff2a2a; } 50% { box-shadow: inset 0 0 6vw #2a6aff; } }
 @media (prefers-reduced-motion: reduce) { .hud-fishing .siren.on, .hud-fishing .siren.hot { animation: none; } .hud-fishing .run .wd { animation: none; } }
 .hud-fishing .fade { position: absolute; inset: 0; background: #050806; opacity: 0; transition: opacity .22s; pointer-events: none; } .hud-fishing .fade.on { opacity: 1; }

@@ -476,6 +476,8 @@ try {
   await play('fishing');
   ok('DYNAMITE FISHING starts with fish in the lake', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'fishing' && AE.game.fish.length > 10 && AE.game.phase === 'cast'));
   ok('Every phone gets one big HOLD button', (await Promise.all(phones.map(p => waitFor(p, () => /HOLD/.test(document.querySelector('.bigb')?.textContent || ''))))).every(Boolean));
+  { const f = await tv$(() => { const G = AE.game, L = G.fish.filter(f => !f.dead), hit = f => { for (let h = 0; h <= 3; h += 0.05) { const [x, y, r] = G.ring(h); if (Math.hypot(f.x - x, (f.y - y) * 1.2) < r) return true; } return false; }; return [L.filter(hit).length, L.length]; });
+    ok('Nearly every fish off the dock is one that some throw can reach', f[0] >= f[1] * 0.85, f.join(' of ')); } // (big ones used to swim far out and deep, where no stick ever went off)
   { const b0 = phones[0].locator('.bigb'), b1 = phones[1].locator('.bigb');
     await b0.dispatchEvent('pointerdown', { pointerId: 30, pointerType: 'touch', bubbles: true }); await b1.dispatchEvent('pointerdown', { pointerId: 31, pointerType: 'touch', bubbles: true });
     ok('Holding lights the fuse', await waitFor(tv, () => AE.game.C[0].lit && AE.game.C[1].lit));
@@ -488,6 +490,7 @@ try {
   // ----- after the last cast: the game warden, Uncle Dale's pontoon, the chase to the county line -----
   ok('After the last cast the game warden comes and the crew runs in Uncle Dale\'s boat', await waitFor(tv, () => AE.state === 'game' && AE.game.phase === 'chase' && AE.game.W.on, null, 60000), await tv$(() => AE.game && AE.game.phase));
   ok('Every phone turns into a throw-it-at-the-warden button', (await Promise.all(phones.map(p => waitFor(p, () => /HOLD/.test(document.querySelector('.bigb')?.textContent || '') && /warden/i.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
+  await phones[1].locator('.bigb').dispatchEvent('pointerdown', { pointerId: 41, pointerType: 'touch', bubbles: true }); // (phone 2 holds on, and on: see below)
   { const b0 = phones[0].locator('.bigb');
     await b0.dispatchEvent('pointerdown', { pointerId: 40, pointerType: 'touch', bubbles: true });
     await waitFor(tv, () => AE.game.C[0].lit && AE.game.C[0].held > 0.6, null, 8000); await tv$(() => AE.game.park(0)); // the warden waits right under phone 1's arrow
@@ -495,6 +498,12 @@ try {
     ok('A stick thrown into the warden\'s boat spins him out and counts as a hit', await waitFor(tv, () => AE.state !== 'game' || AE.game.C[0].hits >= 1 && AE.game.W.hits >= 1, null, 10000), await tv$(() => AE.game && JSON.stringify({ hits: AE.game.C[0].hits, lit: AE.game.C[0].lit, fly: AE.game.C[0].fly && AE.game.C[0].fly.state }))); }
   // (the hat came back on a little bigger after every hit: by the end of a chase it filled the screen)
   ok('The warden puts his spare hat on, and it is no bigger than the last one', await waitFor(tv, () => AE.state !== 'game' || AE.game.W.hatT >= 1.8 && Math.abs(AE.game.W.hat.scale.x - 1) < 0.02, null, 8000), await tv$(() => AE.game && AE.game.W && AE.game.W.hat.scale.x));
+  // (a thumb that stayed down after the bang lit the next stick by itself, and the next)
+  ok('Held too long on the boat, it goes off once: the next one waits until the button is let go', await waitFor(tv, () => AE.state !== 'game' || AE.game.C[1].selfs === 2 && AE.game.C[1].stun <= 0, null, 15000) && (await tv.waitForTimeout(500 * SLOW), await tv$(() => AE.state !== 'game' || AE.game.C[1].selfs === 2 && !AE.game.C[1].lit)), await tv$(() => AE.game && JSON.stringify({ selfs: AE.game.C[1].selfs, stun: AE.game.C[1].stun, lit: AE.game.C[1].lit })));
+  await phones[1].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 41, pointerType: 'touch', bubbles: true })));
+  // (three keeps the first place of a batch: the far bank's trees, the weeds and the rocks were gone a few seconds into the chase)
+  ok('The trees and the weeds stay with the boat all the way', await tv$(() => { const L = []; AE.game.scene.traverseVisible(o => { if (o.isInstancedMesh) L.push(o.frustumCulled); }); return L.length > 5 && !L.includes(true); }));
+  { const sm = await smallText(); ok("DYNAMITE FISHING's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   await tv.screenshot({ path: 'tests/out/tv-fishing-chase.png' });
   ok('The chase draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => AE.game.sandbar());
