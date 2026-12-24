@@ -720,10 +720,17 @@ try {
     await phones[1].mouse.up(); }
   { const sv = await tv$(() => AE.game.F[2].saves); await tv$(() => AE.game.slip(2)); await tapB(phones[2], 0, 41);
     ok('A slip buzzes the phone, and DIG IN in time saves it', await waitFor(tv, n => AE.game.F[2].saves > n || AE.game.phase !== 'climb', sv, 5000)); }
-  { const sl = await tv$(() => AE.game.F[3].slips); await tv$(() => { const f = AE.game.F[3]; f.plant = 0; f.fallT = 0; f.slipT = 0; AE.game.slip(3); });
+  { const sl = await tv$(() => AE.game.F[3].slips); await tv$(() => { const f = AE.game.F[3]; f.plant = f.brace = f.rockT = 0; f.fallT = 0; f.slipT = 0; AE.game.slip(3); });
     ok('Missing DIG IN is a slip (a sip), and the coffin tips', await waitFor(tv, n => AE.game.F[3].slips > n || AE.game.phase !== 'climb', sl, 5000)); }
   { const z0 = await tv$(() => { const k = AE.game.rock(AE.game.lat, AE.game.s + 8, 0.6); return k ? k.body.translation().z : null; });
     ok('Rocks roll down the mountain (Rapier)', z0 !== null && await waitFor(tv, z => AE.game.rocks.some(k => k.body.translation().z > z + 1.5) || AE.game.F.some(f => f.hits > 0), z0, 6000), z0); }
+  // (a rock straight at a carrier: their phone turns red, since an iPhone cannot buzz, and DIG IN in time makes it bounce off)
+  { let red = false, ok1 = false; for (let i = 0; i < 4 && !ok1; i++) {
+      const [sv, w] = await tv$(() => { const G = AE.game, w = G.F.indexOf([...G.F].sort((a, b) => a.pz - b.pz)[0]), f = G.F[w]; for (const x of G.F) x.slipT = x.fallT = x.hitCd = 0; if (G.phase === 'climb') G.rock(f.px, -f.pz + 11, 0.5); return [f.saves, w]; });
+      red = await waitFor(phones[w], () => /NOW/.test(document.querySelector('.bigb')?.textContent || ''), null, 5000) || red; await tapB(phones[w], 0, 41);
+      ok1 = await waitFor(tv, ([n, w]) => AE.game.F[w].saves > n, [sv, w], 4000); await waitFor(tv, () => AE.game.phase === 'climb', null, 8000); }
+    ok('A rock on its way turns that phone red, and DIG IN in time makes it bounce off', red && ok1, JSON.stringify([red, ok1])); }
+  ok('...and the phones go back to normal', (await Promise.all(phones.map(p => waitFor(p, () => !/NOW/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
   await tv.screenshot({ path: 'tests/out/tv-pallbearers.png' });
   ok('PALLBEARERS draws in under 200 draw calls', (await draws()) < 200, await draws());
   { const c0 = await tv$(() => { const c = AE.game.clock; AE.game.s = AE.game.CP[1] + 0.5; return c; });
