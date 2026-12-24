@@ -18,8 +18,11 @@ const WAIST = 2.7, SHOULDER = 1.25, SH_X = 1.6, EYE = 2.45, VMIN = 1.0, VMAX = 4
 const G_ = { box: (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl: (a, b, h, s = 12) => new THREE.CylinderGeometry(a, b, h, s), sph: (r, w = 12, h = 9) => new THREE.SphereGeometry(r, w, h), cone: (r, h, s = 10) => new THREE.ConeGeometry(r, h, s), cap: (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10) };
 const LABEL = { lleg: 'LEFT LEG', rleg: 'RIGHT LEG', legs: 'LEGS', larm: 'LEFT ARM', rarm: 'RIGHT ARM', arms: 'ARMS', head: 'HEAD', waist: 'WAIST', horn: 'HORN' };
 const VERB = { lleg: 'STOMP', rleg: 'STOMP', legs: 'STOMP', larm: 'GRAB', rarm: 'GRAB', arms: 'GRAB', head: 'LASER', waist: 'DANCE', horn: 'HONK' };
-const HINT = { lleg: 'Push up: step', rleg: 'Push up: step', legs: 'Walk · turn', larm: 'Slide your claw', rarm: 'Slide your claw', arms: 'Slide the claws', head: 'Look around', waist: 'Twist · bend', horn: 'Pitch' };
-const SUB = { lleg: 'scare stuff', rleg: 'scare stuff', legs: 'scare stuff', larm: 'drop the claw', rarm: 'drop the claw', arms: 'drop the claws', head: 'eye beams', waist: 'bust a move', horn: 'beep beep' };
+const HINT = { lleg: 'Push up: step', rleg: 'Push up: step', legs: 'Walk and turn', larm: 'Move your claw', rarm: 'Move your claw', arms: 'Move both claws', head: 'Look around', waist: 'Twist and bend', horn: 'Change the sound' };
+const SUB = { lleg: 'scare things', rleg: 'scare things', legs: 'scare things', larm: 'pick up', rarm: 'pick up', arms: 'pick up', head: 'shoot it', waist: 'the dog likes it', horn: 'beep beep' };
+// what each part reads before the first job: its stick, then its button
+const STICK = { lleg: 'push up to step. The other leg must step too', rleg: 'push up to step. The other leg must step too', legs: 'walk and turn', larm: 'move your claw', rarm: 'move your claw', arms: 'move both claws', head: 'look around. The TV shows what you see', waist: 'twist and bend the body', horn: 'change the sound' };
+const BTN = { lleg: 'scare things away', rleg: 'scare things away', legs: 'scare things away', larm: 'pick up. Press again to let go', rarm: 'pick up. Press again to let go', arms: 'pick up. Press again to let go', head: 'shoot what you look at', waist: 'the dog likes it', horn: 'scare pigeons, call the dog, slow the bus' };
 // who runs what: [stick part, button part] for each player, by how many play
 const ROLES = {
   1: [['legs', 'arms']],
@@ -31,15 +34,15 @@ const ROLES = {
   7: [['lleg', 'lleg'], ['rleg', 'rleg'], ['larm', 'larm'], ['rarm', 'rarm'], ['head', 'head'], ['waist', 'waist'], ['horn', 'horn']],
 };
 const JOBS = [
-  { id: 'sandwich', name: 'MAKE A SANDWICH', say: 'Both slices of bread and three of anything on the plate.', win: 'SANDWICH MADE', start: [0, 5, 0], area: [-17, 17, -17, 13] },
-  { id: 'dog', name: 'PET A DOG', say: 'Slide an open claw over the good boy. Gently. HONK and he comes running.', win: 'GOOD BOY', start: [60, 9, 0], area: [46, 74, -14, 13] },
-  { id: 'bus', name: 'CATCH THE BUS', say: 'Get to the stop and grab the bus with a claw. It will not wait long.', win: 'BUS CAUGHT', start: [-6, -45, 0], area: [-34, 34, -65, -38] },
+  { id: 'sandwich', name: 'MAKE A SANDWICH', say: 'Put 2 slices of bread and 3 fillings on the plate.', win: 'SANDWICH MADE', start: [0, 5, 0], area: [-17, 17, -17, 13] },
+  { id: 'dog', name: 'PET A DOG', say: 'Move an open claw over the dog. Do not GRAB him. HONK calls him.', win: 'GOOD BOY', start: [60, 9, 0], area: [46, 74, -14, 13] },
+  { id: 'bus', name: 'CATCH THE BUS', say: 'Walk to the bus stop. GRAB the bus with a claw when it stops.', win: 'BUS CAUGHT', start: [-6, -45, 0], area: [-34, 34, -65, -38] },
 ];
 const GLITCHES = [
-  { k: 'REVERSED', say: 'stick is BACKWARDS' },
-  { k: 'JAMMED', say: 'button is JAMMED' },
-  { k: 'WOBBLY', say: 'is having a SPASM' },
-  { k: 'SLUGGISH', say: 'is running on FUMES' },
+  { k: 'REVERSED', say: 'stick is BACKWARDS', you: 'Your stick is BACKWARDS' },
+  { k: 'JAMMED', say: 'button is JAMMED', you: 'Your button is JAMMED' },
+  { k: 'WOBBLY', say: 'is SHAKING', you: 'Your part is SHAKING' },
+  { k: 'SLUGGISH', say: 'is SLOW', you: 'Your part is SLOW' },
 ];
 const COST = { car: 12000, hydrant: 3000, person: 25000, lamp: 4000 };
 const ROAD = -60, NEAR = -57.8, FAR = -62.2, STOP_X = 8, BUS_L = 7.2;
@@ -254,9 +257,12 @@ export default {
       if (J.id === 'bus') Object.assign(bus, { x: -48, v: 8, st: 'drive', t: 0, held: 0, slow: 0, stun: 0, stopped: false });
     }
     function brief(j) {
-      job = j; phase = 'brief'; pt = ctx.test ? 1 : 4; left = JOBT; place(j); const J = JOBS[j];
+      const booted = phase === 'boot';
+      job = j; phase = 'brief'; pt = ctx.test ? 1 : j ? 6 : 3.5; left = JOBT; place(j); const J = JOBS[j];
       card(`<small>JOB ${j + 1} OF 3</small><h2>${J.name}</h2><p>${J.say}</p><i class="cd"></i>`, 'brief'); cdN = 9; el.n.textContent = `JOB ${j + 1}/3`; el.t.textContent = J.name; snd('r-servo', 0.6);
-      for (const c of C) ctx.status(c.seat, { msg: `${c.name} · ${J.name}` });
+      for (const c of C) ctx.status(c.seat, { msg: `${c.name}: ${J.name}` });
+      // every part is new before the first job (the parts stay the same after that, and the card on the TV has the next job)
+      if (!j && booted) ctx.brief({ title: J.name, text: J.say, each: s => { const c = C.find(o => o.seat === s), r = c.role; return { title: `YOU ARE THE ${c.name}`, body: `Stick: ${STICK[r.s]}\n${VERB[r.b]}: ${BTN[r.b]}\n\nTalk to each other. You are one robot.` }; } });
     }
     const bootT = ctx.test ? 0.6 : 5.5;
     function boot() {
@@ -371,7 +377,7 @@ export default {
       if (w.k === 'item') { const it = w.it; it.by = h; it.last = h.i; it.on = false; it.body.setBodyType(ph.RAPIER.RigidBodyType.KinematicPositionBased, true); it.col.setSensor(true); credit(h.i ? 'rarm' : 'larm', it.d.junk ? 0.5 : 2, 'grabs'); if (it.d.junk && Math.random() < 0.6) alert('x', `Grabbed: ${it.d.name.toLowerCase()}. Bold choice.`); }
       else if (w.k === 'dog') { dog.by = h; dog.st = 'held'; dog.pet = Math.max(0, dog.pet - 12); alert('slap'); ctx.tone({ type: 'square', f0: 900, f1: 1400, dur: 0.18, vol: 0.06 }); }
       else if (w.k === 'car') { w.c.by = h; w.c.v = 0; alert('x', 'Free car!'); }
-      else if (w.k === 'bus') { credit(h.i ? 'rarm' : 'larm', 6, 'bus'); alert('x', 'HOLD THAT BUS'); }
+      else if (w.k === 'bus') { credit(h.i ? 'rarm' : 'larm', 6, 'bus'); alert('x', 'HOLD THE BUS'); }
       else if (w.k === 'ball') { ball.by = h; ball.thrown = false; alert('x', 'Ball! Now THROW it (let go while moving)'); }
     }
     function release(h, toss = true) {
@@ -519,9 +525,9 @@ export default {
     function startGlitch(force, kind) {
       const who = C.filter(c => !c.seat.bot); if (!force && !who.length) return; const c = force || who[Math.floor(Math.random() * who.length)], g = GLITCHES.find(x => x.k === kind) || GLITCHES[Math.floor(Math.random() * GLITCHES.length)];
       glitch = { c, k: g.k, t: 6 }; rep.glitches++; el.glitch.innerHTML = `<b>⚠ MALFUNCTION</b>${c.name} ${g.say}`; el.glitch.classList.add('on'); el.slots[seatsInOrder.indexOf(c)].classList.add('bad');
-      ctx.status(c.seat, { msg: `GLITCH! ${c.name} ${g.say}` }); ctx.vibrate(c.seat, 400); snd('r-servo', 0.8, 0.6); ctx.tone({ type: 'sawtooth', f0: 180, f1: 90, dur: 0.5, vol: 0.06 }); R.shake = Math.max(R.shake, 0.3);
+      ctx.status(c.seat, { msg: `GLITCH! ${g.you}` }); ctx.vibrate(c.seat, 400); snd('r-servo', 0.8, 0.6); ctx.tone({ type: 'sawtooth', f0: 180, f1: 90, dur: 0.5, vol: 0.06 }); R.shake = Math.max(R.shake, 0.3);
     }
-    function endGlitch() { if (!glitch) return; el.slots[seatsInOrder.indexOf(glitch.c)].classList.remove('bad'); el.glitch.classList.remove('on'); ctx.status(glitch.c.seat, { msg: `${glitch.c.name} · back to normal` }); glitch = null; }
+    function endGlitch() { if (!glitch) return; el.slots[seatsInOrder.indexOf(glitch.c)].classList.remove('bad'); el.glitch.classList.remove('on'); ctx.status(glitch.c.seat, { msg: 'Working again' }); glitch = null; }
     function warp(c, k) { // a glitched pilot's controls
       if (!glitch || glitch.c !== c) return k; const g = glitch.k, w = Math.sin(T * 9) * 0.9;
       if (g === 'REVERSED') return { x: -k.x, y: -k.y, pressed: k.pressed };
@@ -735,7 +741,7 @@ export default {
       const $ = '$' + rep.damage.toLocaleString('en-US'); if (el.bill.textContent !== $) el.bill.textContent = $;
       const J = phase === 'boot' ? '' : JOBS[job]?.id; let g = '';
       if (J === 'sandwich') { const q = goal(); g = `<span class="${q.br >= 2 ? 'ok' : ''}">BREAD ${Math.min(2, q.br)}/2</span><span class="${q.fill >= 3 ? 'ok' : ''}">FILLING ${Math.min(3, q.fill)}/3</span>${q.on.filter(it => it.d.junk).map(it => `<em>+ ${it.d.name}</em>`).join('')}`; }
-      else if (J === 'dog') g = `${ball.thrown || ball.by === 'dog' ? '<em>FETCH!</em>' : ''}<span class="bar"><i style="transform:scaleX(${(dog.pet / 100).toFixed(3)})"></i></span><span>${dog.st === 'held' ? 'PUT HIM DOWN' : dog.petting > 0 ? 'GOOD BOY' : 'PETS'} ${Math.floor(dog.pet)}%</span>`;
+      else if (J === 'dog') g = `${ball.thrown || ball.by === 'dog' ? '<em>FETCH!</em>' : ''}<span class="bar"><i style="transform:scaleX(${(dog.pet / 100).toFixed(3)})"></i></span><span>${dog.st === 'held' ? 'LET GO OF HIM' : dog.petting > 0 ? 'GOOD BOY' : 'PETS'} ${Math.floor(dog.pet)}%</span>`;
       else if (J === 'bus') g = bus.held > 0 ? `<span class="ok">HOLDING THE BUS</span>` : bus.st === 'gone' ? `<span>NEXT BUS ${Math.ceil(bus.t + 10)}s</span>` : bus.st === 'stop' ? `<span class="ok">BUS AT THE STOP!</span>` : `<span>BUS COMING</span>`;
       if (g !== lastGoal) { el.goal.innerHTML = g; lastGoal = g; }
       // the arrow to whatever the job is about, when it is off screen
