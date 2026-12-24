@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rng } from '../src/ae/rng.js';
-import { makeBomb, makeStage, solve, deal, evalCond, resolve, scrapText, COLORS } from '../src/ae/games/redone-logic.js';
+import { makeBomb, makeStage, solve, trueScraps, deal, evalCond, resolve, scrapText, COLORS } from '../src/ae/games/redone-logic.js';
 import { openCard, give, finish, totals, nextPicker } from '../src/ae/drinks.js';
 
 test('a bomb has the wires, serial, light, batteries and sticker the manual talks about', () => {
@@ -14,6 +14,7 @@ test('a bomb has the wires, serial, light, batteries and sticker the manual talk
     assert.match(b.serial, /^[A-Z][0-9][A-Z][0-9]$/);
     assert.ok(b.batteries >= 1 && b.batteries <= 3);
     assert.ok(b.light && b.sticker);
+    assert.ok(!/[BIOQSZ]/.test(b.serial), `no letter that reads as a number from the couch: ${b.serial}`);
   }
 });
 
@@ -29,6 +30,8 @@ test('every stage of the manual names exactly one wire, and it is the safe one',
       const named = solve(st, b, live);
       assert.deepEqual(named, [st.safe], `seed ${s} level ${level} k ${k} cut ${cut}: the scraps name ${named}, the safe wire is ${st.safe}`);
       for (const sc of st.scraps) assert.ok(scrapText(sc).length > 12);
+      const t = trueScraps(st, b, live), end = t[t.length - 1]; // (what the TV shows after a BANG)
+      assert.equal(live[resolve(end.target, live.map(i => b.wires[i]))], st.safe, 'the scraps shown after a BANG name the safe wire');
       live = live.filter(i => i !== st.safe); n++;
     }
   }

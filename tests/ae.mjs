@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 22, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 45, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 84, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 22, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 45, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -409,6 +409,15 @@ try {
     await tv$(() => AE.game.jolt());
     ok('A jolt knocks the cutters off their wire', await waitFor(tv, () => AE.game.aim === -1 && AE.game.jolts === 1 && AE.game.phase === 'live', null, 5000));
   }
+  { // phones that fall asleep in the middle of a bomb: the scraps and the cutters go to friends who are awake
+    const all = await tv$(() => AE.game.stage.scraps.map(s => s.n).sort().join());
+    const a = await tv$(() => { const w = AE.game.W.find(w => w !== AE.game.cutter && w.scraps.length); w.seat.on = false; return AE.seats.list.indexOf(w.seat); });
+    ok('A reader\'s phone falls asleep: its scraps go to friends who are awake', await waitFor(tv, ([i, all]) => { const s = AE.seats.list[i], hold = AE.game.W.filter(w => w.scraps.length); return AE.game.phase === 'live' && hold.every(w => w.seat !== s) && hold.flatMap(w => w.scraps.map(s => s.n)).sort().join() === all; }, [a, all], 8000));
+    await tv$(i => { AE.seats.list[i].on = true; }, a);
+    const c = await tv$(() => { AE.game.cutter.seat.on = false; return AE.seats.list.indexOf(AE.game.cutter.seat); });
+    ok('The cutter\'s phone falls asleep: the next friend gets the cutters, the wires and no scrap', await waitFor(tv, c => AE.game.phase === 'live' && AE.seats.list.indexOf(AE.game.cutter.seat) === (c + 1) % 7 && !AE.game.cutter.scraps.length && AE.game.stage.scraps.length === AE.game.W.reduce((n, w) => n + w.scraps.length, 0), c, 15000) && await waitFor(phones[(c + 1) % 7], () => document.querySelectorAll('.opts button[data-id^="w"]').length > 0));
+    await tv$(i => { AE.seats.list[i].on = true; }, c);
+  }
   const b2 = await tv$(() => ({ cutter: AE.seats.list.indexOf(AE.game.cutter.seat), safe: AE.game.stage.safe, live: AE.game.live.slice(), kinds: AE.game.stage.scraps.map(s => s.kind) }));
   ok('From bomb 2 the true rule is split over two scraps', b2.kinds.includes('pointer') && b2.kinds.filter(k => k === 'marked').length >= 2, b2.kinds.join());
   await waitFor(phones[b2.cutter], n => document.querySelectorAll('.opts button[data-id^="w"]').length === n, b2.live.length);
@@ -418,6 +427,7 @@ try {
   await waitFor(phones[b2.cutter], n => document.querySelectorAll('.opts button[data-id^="w"]').length === n, b2.live.length - 1);
   await tapOpt(phones[b2.cutter], 'w' + wrong); await waitFor(tv, s => AE.game.aim === s, wrong); await waitFor(phones[b2.cutter], () => /AGAIN/i.test(document.getElementById('scr').textContent)); await tapOpt(phones[b2.cutter], 'w' + wrong);
   ok('The wrong wire: BANG', await waitFor(tv, () => AE.game && AE.game.phase === 'boom'));
+  ok('After a BANG the TV shows the scrap that was right and the wire it meant', await tv$(() => { const g = AE.game, t = document.querySelector('.hud-redone.boom .truth'); return !!t && t.textContent.includes(`It was wire ${g.live.indexOf(g.stage.safe) + 1}, ${g.bomb.wires[g.stage.safe].toUpperCase()}`) && g.stage.scraps.some(s => t.textContent.includes(s.text)); }).catch(() => false), await tv$(() => (document.querySelector('.truth') || {}).textContent));
   await tv.waitForTimeout(250); await tv.screenshot({ path: 'tests/out/tv-bang.png' });
   ok('After the last bomb the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 20000));
   const c3 = await tv$(() => AE.card.rows.map(r => [r.take, r.give]));
