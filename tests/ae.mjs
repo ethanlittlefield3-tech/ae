@@ -1936,6 +1936,19 @@ try {
     { const hp0 = await tv$(i => { const G = AE.game; G.place(i, 10.6, 2.3); return G.covers.find(c => c.name === 'THE PLAYHOUSE').hp; }, HK);
       await waitFor(tv, i => !!AE.game.Cs[i].hid, HK, 3000); await tv$(() => AE.game.drop(10.6, 2.3));
       ok('A balloon on a cover hurts the cover, not whoever is under it', await waitFor(tv, h => AE.game.covers.find(c => c.name === 'THE PLAYHOUSE').hp < h, hp0, 5000) && await tv$(i => !AE.game.Cs[i].out, HK)); }
+    // (treetops and roofs were drawn up to 2.3 m from the place they hid you, and the drone up to 4 m from the ring it bombs)
+    { const off = await tv$(() => { const G = AE.game, cam = G.camera, V = cam.position.constructor; cam.updateMatrixWorld();
+        const ground = v => { const d = v.project(cam).unproject(cam).sub(cam.position).normalize(); return cam.position.clone().addScaledVector(d, -cam.position.y / d.y); };
+        return Math.max(...G.covers.filter(c => !c.wrecked).map(c => { const g = ground(new V().setFromMatrixPosition(c.top.matrixWorld)); return Math.hypot(g.x - c.x, g.z - c.z); })); });
+      ok('Every cover is drawn over the very place it hides you', off < 0.35, off.toFixed(2)); }
+    { await tv$(i => { const G = AE.game, c = G.covers.find(c => c.name === 'THE UMBRELLA'); c.hp = 1; G.place(i, c.x, c.z); }, HK);
+      await waitFor(tv, i => !!AE.game.Cs[i].hid && AE.game.Cs[i].hid.name === 'THE UMBRELLA', HK, 3000); await tv$(() => AE.game.drop(5.6, 2));
+      ok('The balloon that breaks a cover leaves whoever was under it dry', await waitFor(tv, () => AE.game.covers.find(c => c.name === 'THE UMBRELLA').wrecked, null, 5000) && await tv$(i => !AE.game.Cs[i].out && !AE.game.Cs[i].hid, HK)); }
+    { let hit = false; for (let k = 0; k < 4 && !hit; k++) { await tv$(i => { const G = AE.game; G.Cs[i].heck = 0; Object.assign(G.drone, { x: 0, z: 3, vx: 0, vz: 0, stun: 0, grace: 0 }); }, HI); await tapB(phones[HI], 0, 150 + k); hit = await waitFor(tv, () => AE.game.drone.stun > 0, null, 2500); }
+      ok('HECKLE throws a flip-flop that knocks the drone about', hit); }
+    { const s0 = await tv$(() => { const G = AE.game; G.pilot.idle = 1e10; return G.pilot.score; });
+      ok('A pilot who has fallen asleep: the drone flies itself, and says so', await waitFor(tv, () => AE.game.drone.auto && Math.hypot(AE.game.drone.vx, AE.game.drone.vz) > 1 && /AUTOPILOT/.test(document.querySelector('.hud-dronestrike .pil').textContent), null, 6000) && await tv$(s => AE.game.pilot.score === s, s0));
+      await tv$(() => { AE.game.pilot.idle = 0; }); }
     await tv$(() => { AE.game.drone.scanCd = 0; });
     await tapB(phones[PI], 1, 113);
     if (!await waitFor(tv, () => AE.game.drone.scanT > 0, null, 2500)) await tapB(phones[PI], 1, 114);
