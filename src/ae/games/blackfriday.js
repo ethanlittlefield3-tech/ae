@@ -45,6 +45,7 @@ const WEAPONS = [
   { k: 'rocket', does: 'Slow, but big explosions far away.', name: 'CLEARANCE FIREWORKS', cd: 1.1, range: 11 },
   { k: 'cart', does: 'Rolls a cart through the crowd.', name: 'CART RETURN', cd: 0.9, range: 8 },
 ];
+const verb = w => w.k === 'mop' ? 'swings' : w.k === 'blower' ? 'blows' : 'shoots';
 const RANKS = [{ name: 'TRAINEE', ko: 0 }, { name: 'CLERK', ko: 20 }, { name: 'SUPERVISOR', ko: 50 }, { name: 'ASSISTANT MANAGER', ko: 100 }];
 const UPS = { gun: 'shoots more tags', cannon: 'bigger T-shirt blasts', mop: 'longer reach, hits harder', blower: 'blows harder and farther', scanner: 'shoots faster, hits harder', rocket: 'bigger fireworks', cart: 'carts come faster and hit harder' };
 const HOURS = [
@@ -457,7 +458,7 @@ export default {
       callBoss: () => callBoss(), bossHit: d => { if (boss && boss.on && !boss.fall) hurt(boss, d, F[0]); }, more: s => { CLOSE += s; }, get boss() { return boss; }, get bossOut() { return bossOut; },
       get stock() { return stock; }, get stolen() { return stolen; }, get carried() { return carried; }, get grabbed() { return grabbed; }, get saved() { return saved; },
     };
-    for (const f of F) { ctx.screen(f.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim' }); ctx.status(f.seat, { msg: `${f.w.name} shoots by itself` }); }
+    for (const f of F) { ctx.screen(f.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim' }); ctx.status(f.seat, { msg: `${f.w.name}: ${verb(f.w)} by itself` }); }
     title('The doors open at midnight', 'get ready', ctx.test ? 1 : 1.6);
     // the line outside before midnight
     for (let d = 0; d < 3; d++) for (let k = 0; k < 8; k++) { const s = spawn(TYPES[k % 3 === 2 ? 1 : k % 4 === 3 ? 2 : 0], d); if (!s) break; s.hold = true; s.x = DOORS[d] + (k % 2 ? 0.45 : -0.45) + (Math.random() - 0.5) * 0.15; s.z = -11.7 - ((k / 2) | 0) * 0.7; s.face = 0; }
@@ -518,7 +519,7 @@ export default {
     aim(0); G.resize = () => aim(0);
     let told = false; // everyone gets a different weapon: each phone says what its own does, before the doors open
     G.update = dt => {
-      if (!told) { told = true; ctx.brief({ title: 'STOP THE SHOPPERS', text: 'Keep the TVs in the store until it closes.', each: s => { const w = F.find(f => f.seat === s).w; return { title: w.name, body: `${w.does}\n\nLeft stick: walk\nRight stick: aim\nIt shoots by itself.` }; } }); }
+      if (!told) { told = true; ctx.brief({ title: 'STOP THE SHOPPERS', text: 'Keep the TVs in the store until it closes.', each: s => { const w = F.find(f => f.seat === s).w; return { title: `YOU HAVE THE ${w.name}`, body: `${w.does}\n\nLeft stick: walk\nRight stick: aim\nIt ${verb(w)} by itself.` }; } }); }
       T += dt; if ((titleT -= dt) <= 0) el.title.classList.remove('on');
       const play = phase === 'play';
       if (phase === 'intro') {
