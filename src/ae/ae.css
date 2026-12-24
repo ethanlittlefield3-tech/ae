@@ -2593,8 +2593,9 @@ body:has(.hud-hostage) #ae-kb { left: 12px; right: auto; top: auto; bottom: 12px
 .hud-orbit .or-top b { letter-spacing: .1em; }
 .hud-orbit .or-clock { color: var(--or); font-size: 1.5em; min-width: 3.2em; text-align: center; } .hud-orbit .or-clock.low { color: #FF5A4A; animation: blink .5s steps(1) infinite; }
 .hud-orbit .or-roster { position: absolute; left: 2.4vw; bottom: 3.6vh; display: flex; flex-direction: column; gap: .55vh; }
-.hud-orbit .or-roster span { display: flex; gap: .7em; align-items: baseline; font: 800 clamp(11px, 1.2vw, 19px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 2px 2px 0 #000; }
-.hud-orbit .or-roster span b { color: var(--or); } .hud-orbit .or-roster span.moon em::after { content: ' ☾'; color: var(--or); } .hud-orbit .or-roster span.flat { opacity: .6; }
+.hud-orbit .or-roster span { display: flex; gap: .7em; align-items: baseline; font: 800 clamp(13px, 1.25vw, 20px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 2px 2px 0 #000; }
+.hud-orbit .or-roster span b { color: var(--or); } .hud-orbit .or-roster span.moon em::after { content: ' ☾'; color: var(--or); } .hud-orbit .or-roster span.out { opacity: .5; } .hud-orbit .or-roster span u { text-decoration: none; font-size: .86em; color: #C9D3FF; }
+.hud-orbit .or-left { position: absolute; right: 2.4vw; top: 9vh; font: 800 clamp(15px, 1.7vw, 27px)/1 var(--font); letter-spacing: .14em; color: #C9D3FF; text-shadow: 2px 2px 0 #000; } .hud-orbit .or-left b { font-size: 2em; color: var(--or); }
 .hud-orbit .or-pins i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: block; }
 .hud-orbit .or-pins i::before { content: ''; position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 0 3px #000a, 0 0 12px var(--pc); }
 .hud-orbit .or-pins i b { position: absolute; left: 14px; top: -.55em; font: 800 clamp(12px, 1.1vw, 18px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 2px 2px 0 #000; white-space: nowrap; transform-origin: -14px 50%; }
