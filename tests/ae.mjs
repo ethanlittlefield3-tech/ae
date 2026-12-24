@@ -2449,8 +2449,10 @@ try {
   // round 1: two shots at CAZ drop her, BO's shot at EDIE grazes, DEX ducks the one shot at him, GUS freezes
   await tapOpt(phones[0], 's2'); await tapOpt(phones[1], 's2'); await tapOpt(phones[3], 'duck'); await tapOpt(phones[4], 's3'); await tapOpt(phones[5], 's0'); await tapOpt(phones[2], 's1');
   ok('A pick tapped on a phone locks in on the TV, and the poster says LOCKED IN without saying who', await waitFor(tv, () => { const G = AE.game, P = [...document.querySelectorAll('.so-posters .p')]; return G.Cs[0].pick === 2 && G.Cs[1].pick === 2 && G.Cs[3].pick === 'duck' && G.Cs[4].pick === 3 && G.Cs[5].pick === 0 && G.Cs[2].pick === 1 && /LOCKED IN/.test(P[0].textContent) && !/CAZ/.test(P[0].querySelector('.st').textContent); }, null, 8000), JSON.stringify(await tv$(() => AE.game.Cs.map(c => c.pick))));
+  await phones[6].evaluate(() => { document.querySelector('.opts').dataset.mark = 'talk'; });
   await tv$(() => AE.game.skip());
   ok('After the talk: DRAW!', await waitFor(tv, () => AE.game.phase === 'draw' && /DRAW/.test(document.querySelector('.so-phase .what').textContent), null, 8000));
+  ok("...and it is told in a phone's top bar: its choices stay the ones a thumb is already on its way to (a new screen drops that tap)", await waitFor(phones[6], () => /DRAW/.test(document.getElementById('pmsg').textContent) && document.querySelector('.opts')?.dataset.mark === 'talk', null, 8000));
   await tv.screenshot({ path: 'tests/out/tv-standoff-draw.png' });
   await tv$(() => AE.game.say('Nobody blinks. I measure everybody anyway.')); await tv.waitForTimeout(900); // (his bubble is checked while he talks, as RUSSIAN's Boris is)
   { const sm = await smallText(); ok("STANDOFF's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
@@ -2460,6 +2462,8 @@ try {
   { const r = await tv$(() => { const G = AE.game, L = G.last; return { graze: G.Cs[0].grazes, ducks: G.Cs[3].ducks, miss: L.shots.find(s => s.from === 4).hit, froze: G.Cs[6].miss, drops: [G.Cs[0].drops, G.Cs[1].drops], hour: G.hour, out: G.Cs.filter(c => c.out).length }; });
     ok('One shot only grazes, a duck makes the shot at you miss, no pick is a freeze, and the clock stays put', r.graze === 1 && r.ducks === 1 && r.miss === false && r.froze === 1 && r.drops[0] === 1 && r.drops[1] === 1 && r.hour === 10 && r.out === 1, JSON.stringify(r)); }
   ok('The TV shows who shot whom on the posters', await waitFor(tv, () => /➜ CAZ/.test(document.querySelectorAll('.so-posters .p')[0].textContent) && /DUCKED/.test(document.querySelectorAll('.so-posters .p')[3].textContent), null, 4000));
+  ok('Everybody in the round is in the picture, between the clock and the posters', await waitFor(tv, () => { const G = AE.game, V = G.camera.position.constructor, top = document.querySelector('.so-posters').getBoundingClientRect().top / innerHeight; G.camera.updateMatrixWorld(); return G.Cs.every(c => [0.1, c.ch.height].every(y => { const p = new V(c.home.x, y, c.home.z).project(G.camera), h = 0.5 - p.y / 2; return Math.abs(p.x) < 1 && h > 0.08 && h < top; })); }, null, 6000), JSON.stringify(await tv$(() => AE.game.camera.position.toArray().map(x => +x.toFixed(1)))));
+  ok("The one who dropped reads on their phone who did it", await waitFor(phones[2], () => /Shot by .+ & .+/.test(document.getElementById('scr').textContent), null, 8000), await phones[2].evaluate(() => document.getElementById('scr').textContent));
   await tv.screenshot({ path: 'tests/out/tv-standoff-bang.png' });
   ok("The grazed one's phone says so", await waitFor(phones[0], () => /Grazed/i.test(document.getElementById('scr').textContent), null, 6000));
   await tv$(() => AE.game.skip());
