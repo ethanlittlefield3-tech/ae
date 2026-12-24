@@ -101,8 +101,8 @@ export default {
   tagline: 'Wrong field. Wrong century. Take the hill.',
   tags: ['Top-down war', 'Whole squad together', '3 pushes'],
   story: 'The boys went looking for the paintball place and walked into fog. When it cleared they had helmets, rifles and a sergeant screaming at them. Then the sergeant caught one. Somebody has to finish his war: three pushes, one big gun, a lot of mud.',
-  how: ['Left stick walks. Your gun fires BY ITSELF at the closest enemy. The right stick aims it.', 'Everyone has a job: rifle, machine gun, medic, grenades, wire cutters, radio, sniper.', 'Red rings on the mud are shells coming in: get out. Craters, trenches and sandbags save you. Stand in the wire to cut it.', 'Down? A friend stands next to you. Nobody comes? You come back from the rear, while the reinforcements last.'],
-  phone: 'Left stick: walk.\nRight stick: aim (it fires by itself).\nRed rings are shells: move!',
+  how: ['The stick walks. Your gun fires BY ITSELF at the closest enemy. Walk toward one to aim at it.', 'Everyone has a job with its own move on the second button. It comes back after a few seconds.', 'Red rings on the mud are shells coming in: DIVE out. Craters, trenches and sandbags save you. Stand in the wire to cut it.', 'Down? A friend stands next to you. Nobody comes? You come back from the rear, while the reinforcements last.'],
+  phone: 'Stick: walk. Your gun fires by itself.\nDIVE: dodge. The other button is your job\'s move.\nRed rings are shells: move!',
   drinks: 'Every time you go down, drink 1 (max 3). Lose the battle: everybody drinks 1 more. The hero of the squad hands out 3 if you take the hill (1 if you don\'t).',
   wins: 'Take the hill together. The hero (most kills and objectives) wins.',
 

@@ -41,10 +41,10 @@ export default {
   tagline: 'One of you has a flying saucer. The rest of you are cows. Badly.',
   tags: ['One vs the rest', 'Hide in the herd', '3 passes'],
   story: 'Something is hovering over the Hendersons\' field, and it wants a person. Luckily you are all wearing cow costumes. Unluckily, so is nobody else: the rest of the herd is real. Walk slow. Eat grass. Do not look up.',
-  how: ['One friend flies the SAUCER: the stick moves the beam, BEAM pulls up whatever is under it.', 'Everyone else is a cow in the herd. Your phone says which cow you are and what you are near.', 'Act like a cow: walk slow, stop, GRAZE. Push the stick all the way and you trot: the saucer\'s motion sensor pings anything that runs. Real cows only run when something scares them.', 'Beamed up? Mash WRIGGLE to fall out. Caught? You come back as BAIT: make the pilot waste beams.'],
-  phone: 'Cows: stick walks (all the way = trot), GRAZE puts your head down.\nPilot: stick flies, BEAM pulls up what is under it.',
+  how: ['One friend flies the SAUCER: the stick moves the beam, BEAM pulls up whatever is under it.', 'Everyone else is a cow in the herd. Your phone says which cow you are and what you are near.', 'Act like a cow: walk, stop, GRAZE. Four mouthfuls fill your belly for a point, but the TV shows every belly. RUN is fast, and the saucer\'s sensor pings anything that runs.', 'Beamed up? Mash WRIGGLE to fall out. Caught? You come back as BAIT: make the pilot waste beams.'],
+  phone: 'Cows: stick walks, GRAZE eats, RUN gets you seen.\nPilot: stick flies, BEAM pulls up what is under it.',
   drinks: 'Every friend beamed up drinks 1. The pilot drinks 1 for every real cow taken (bait counts as a cow).',
-  wins: 'Most points: a point for every pass you were never caught, every friend you beamed up, and every beam your bait wasted.',
+  wins: 'Most points: a point for every pass you were never caught, every full belly, every friend you beamed up, and every beam your bait wasted.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test, LIFT = TEST ? 2.6 : LIFT_T;

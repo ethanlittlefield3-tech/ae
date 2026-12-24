@@ -107,7 +107,7 @@ export const HEADS = [
     return { g, p };
   } },
   { name: 'Eyeball', make() {
-    const eye = Gp(P(G.sph(0.33, 22, 16), 0xf7f7f2, null), P(G.sph(0.17, 14, 10), 0x2a7fff, [0, 0, 0.2], { s: [1, 1, 0.55] }), P(G.sph(0.085, 10, 8), 0x0a0a0a, [0, 0, 0.28], { s: [1, 1, 0.5] }));
+    const eye = Gp(P(G.sph(0.33, 22, 16), 0xf7f7f2, null), P(G.sph(0.17, 14, 10), 0x2a7fff, [0, 0, 0.22], { s: [1, 1, 0.75] }), P(G.sph(0.085, 10, 8), 0x0a0a0a, [0, 0, 0.31], { s: [1, 1, 0.5] }));
     eye.position.y = 0.33; const g = Gp(eye);
     return { g, p: null, movers: [eye], tick(t) { eye.rotation.y = Math.sin(t * 1.3) * 0.32; eye.rotation.x = Math.sin(t * 0.9) * 0.16; } };
   } },
