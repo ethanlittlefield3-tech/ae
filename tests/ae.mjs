@@ -2323,6 +2323,8 @@ try {
       await tv$(([s, z]) => { const G = AE.game; G.place(s, 4.2, 0.5, -Math.PI / 2); G.Cs[s].cd = 0; G.place(z, 3.1, 0.5); G.Cs[z].stun = 0; }, [S, Z]); await tv.waitForTimeout(100);
       await tapB(phones[S], 0, 160 + k); await waitFor(tv, z => AE.game.Cs[z].stun > 0, Z, 2000); }
     ok('SHOVE knocks a zombie over', await tv$(([s, z]) => AE.game.Cs[z].stun > 0 && AE.game.Cs[s].shoves >= 1 && !AE.game.Cs[s].z_, [S, Z]), JSON.stringify(await tv$(([s, z]) => { const G = AE.game, a = G.Cs[s], b = G.Cs[z]; return [a.x, a.z, a.h, a.cd, a.shoves, a.z_, b.x, b.z, b.stun]; }, [S, Z])));
+    // ...but not again the moment it is up: one friend used to keep a zombie on the floor all round
+    ok('Once up again it cannot be shoved over for a moment', await waitFor(tv, z => AE.game.Cs[z].stun <= 0 && AE.game.Cs[z].tough > 0.3, Z, 6000) && await tv$(([s, z]) => { const G = AE.game, c = G.Cs[s]; G.place(z, 3.1, 0.5); G.place(s, 4.2, 0.5, -Math.PI / 2); G.Cs[z].tough = 1; c.cd = 0; const n = c.shoves; G.act(s, 0, 0, true); const hit = c.shoves === n + 1 && G.Cs[z].stun <= 0; G.Cs[z].tough = 0; return hit; }, [S, Z]));
     await tv$(([s, z]) => { const G = AE.game; G.place(s, 4, 6); G.place(z, 0, -1); }, [S, Z]);
     // hiding: walk into the photo booth, hidden from the TV; a BITE at the door after the first two seconds pulls you out
     const Hd = H[4];
@@ -2340,16 +2342,32 @@ try {
       await phones[Bo].mouse.move(ax, ay); await phones[Bo].mouse.down(); await phones[Bo].mouse.move(ax, ay + 60, { steps: 3 });
       ok('Bursting out of a hiding place knocks over the zombie at the door', await waitFor(tv, ([z, i]) => !AE.game.Cs[i].hid && !AE.game.Cs[i].z_ && AE.game.Cs[z].stun > 0 && AE.game.Cs[i].bursts >= 1, [Z, Bo], 6000)); await phones[Bo].mouse.up(); }
     await tv$(([z, i]) => { const G = AE.game; G.place(i, 8, -1); G.place(z, 0, -1); }, [Z, Bo]);
+    // the thumb that walked you in is still down: it must not walk you straight out again (it did, a fifth of a second later)
+    { const za = await phones[Bo].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+      await tv$(i => { const G = AE.game, s = G.hides[2]; s.lock = 0; G.place(i, s.x - 1.6, s.z, Math.PI / 2); }, Bo);
+      await phones[Bo].mouse.move(ax, ay); await phones[Bo].mouse.down(); await phones[Bo].mouse.move(ax + 60, ay, { steps: 3 });
+      ok('Walking into a hiding place and holding the stick keeps you hidden', await waitFor(tv, i => AE.game.Cs[i].hid === AE.game.hides[2] && AE.game.Cs[i].hideT < 5.2, Bo, 8000));
+      ok('...and the button on that phone now says BURST OUT', await waitFor(phones[Bo], () => /BURST OUT/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000));
+      await phones[Bo].mouse.up(); await tapB(phones[Bo], 0, 180);
+      ok('BURST OUT gets you out, and the button is SHOVE again', await waitFor(tv, i => !AE.game.Cs[i].hid, Bo, 6000) && await waitFor(phones[Bo], () => /SHOVE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000)); }
+    await tv$(i => AE.game.place(i, 8, -1), Bo);
     // the prom crown
     const K = H[0];
     await tv$(i => { const G = AE.game, [x, z] = G.dropCrown(); G.place(i, x, z); }, K);
     ok('The PROM CROWN drops, and a human who walks over it wears it', await waitFor(tv, i => AE.game.Cs[i].crown && AE.game.crown.who === AE.game.Cs[i], K, 6000));
     await tv.screenshot({ path: 'tests/out/tv-zombieprom.png' }); await phones[Z].screenshot({ path: 'tests/out/phone-zombieprom.png' });
     ok('ZOMBIE PROM draws in under 150 draw calls', (await draws()) < 150, await draws());
+    // a shove knocks the crown off; walking over it puts it back on
+    ok('A SHOVE knocks the crown off its wearer', await tv$(([s, k]) => { const G = AE.game; G.place(k, 0, 5); G.Cs[k].tough = 0; G.place(s, -1, 5, Math.PI / 2); G.Cs[s].cd = 0; G.act(s, 0, 0, true); return !G.Cs[k].crown && !G.crown.who && G.crown.on; }, [S, K]));
+    await tv$(([s, k]) => { const G = AE.game; G.place(s, 4, 6); G.crown.wait = 0; G.place(k, G.crown.x, G.crown.z); }, [S, K]);
+    await waitFor(tv, i => AE.game.Cs[i].crown, K, 6000);
     const pts = await tv$(i => AE.game.Cs[i].pts, K);
     await tv$(() => AE.game.skip());
     ok('The bell: a human still wearing the crown scores double (6)', await waitFor(tv, ([i, p]) => AE.game.phase === 'over' && AE.game.Cs[i].pts === p + 6, [K, pts], 6000));
     ok('Round 2 starts with a different first zombie', await waitFor(tv, z => AE.game.round === 2 && AE.game.phase === 'play' && AE.game.firstZ.i !== z && AE.game.Cs.filter(c => c.z_).length === 1, Z, 15000));
+    { const p0 = await tv$(() => { const G = AE.game, z = G.firstZ; G.auto = 0.5; return [z.i, z.x, z.z, z.pts]; });
+      ok('A first zombie whose phone is asleep shambles after somebody by itself', await waitFor(tv, ([i, x, z]) => AE.game.Cs[i].auto && Math.hypot(AE.game.Cs[i].x - x, AE.game.Cs[i].z - z) > 1, p0, 10000));
+      await tv$(() => { AE.game.auto = 1e6; }); }
     await tv$(() => AE.game.skip());
     ok('After the last round: the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
