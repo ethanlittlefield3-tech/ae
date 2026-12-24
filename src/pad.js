@@ -140,9 +140,9 @@ function paint() {
       scr.classList.add('haslinks'); linkStrip();
     }
     zone($('zl'), $('sl'), (x, y) => { S.mx = x; S.my = y; });
-    if (ui.kind === 'two') zone($('zr'), $('sr'), (x, y) => { S.lx = x; S.ly = y; }); else buttons($('zr'));
+    if (ui.kind === 'two') zone($('zr'), $('sr'), (x, y) => { S.lx = x; S.ly = y; });
   } else if (ui.kind === 'one') {
-    scr.innerHTML = `<div class="bigb" data-i="0">${label(ui.label || ui.buttons && ui.buttons[0] || 'GO')}</div>`; buttons(scr);
+    scr.innerHTML = `<div class="bigb" data-i="0">${label(ui.label || ui.buttons && ui.buttons[0] || 'GO')}</div>`;
   } else if (ui.kind === 'pick') {
     const opts = (ui.options || []).filter(o => !(o.app && APP)), old = scr.querySelector('.sheet'), y0 = ui.stay && old ? old.scrollTop : 0; // stay: a list tapped again and again keeps its scroll
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}
@@ -209,12 +209,12 @@ function zone(el, knob, out) {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
 }
 // buttons: held state plus a press count each, so a quick tap is never lost between packets
-function buttons(root) {
-  root.addEventListener('pointerdown', e => {
-    const b = e.target.closest('.bigb'); if (!b) return; e.preventDefault(); const i = +b.dataset.i;
-    held.set(e.pointerId, i); b.classList.add('on'); S.c[i] = (S.c[i] + 1) & 255; send(); if (navigator.vibrate) navigator.vibrate(8);
-  });
-}
+// the big buttons: one listener for the whole page, whatever the screen shows (one was added with every screen that is a
+// single button, and after a few of those a tap counted two, three, four times)
+$('scr').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.bigb'); if (!b) return; e.preventDefault(); const i = +b.dataset.i;
+  held.set(e.pointerId, i); b.classList.add('on'); S.c[i] = (S.c[i] + 1) & 255; send(); if (navigator.vibrate) navigator.vibrate(8);
+});
 const release = e => { const i = held.get(e.pointerId); if (i == null) return; held.delete(e.pointerId); if (![...held.values()].includes(i)) document.querySelectorAll(`.bigb[data-i="${i}"]`).forEach(b => b.classList.remove('on')); send(); };
 addEventListener('pointerup', release); addEventListener('pointercancel', release);
 

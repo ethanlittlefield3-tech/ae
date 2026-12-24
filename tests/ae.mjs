@@ -970,11 +970,13 @@ try {
   { await tv$(() => { const G = AE.game, k = G.W.bolts.find(k => !k.got); G.place(6, k.x, k.y - 1.3); });
     ok('Swinging through a BOLT can is turbo', await waitFor(tv, () => AE.game.Cs[6].bolt > 0 && AE.game.Cs[6].boltN === 1, null, 5000)); }
   // the police chopper: hang in its searchlight and it takes your string (held in the air right under it)
-  ok('Hanging in the police searchlight gets you BUSTED', await waitFor(tv, () => { const G = AE.game, c = G.Cs[5]; if (c.busts > 0) return true; G.place(5, G.chop.x + 0.8, G.chop.y - 4); G.track(5); return false; }, null, 12000), JSON.stringify(await tv$(() => { const G = AE.game, c = G.Cs[5]; return [c.lit, c.busts, G.chop.x, G.chop.y, G.chop.ang, G.chop.g.visible]; })));
+  // (stepped by hand: on a slow machine a racer falls out of the light between two pictures)
+  { const r = await tv$(() => { const G = AE.game, c = G.Cs[5]; G.track(5); for (let k = 0; k < 400 && !c.busts && !G.done; k++) { G.place(5, G.chop.x + 0.8, G.chop.y - 4); G.update(1 / 60); } return [c.busts, c.lit, G.chop.x, G.chop.y, G.chop.ang, G.chop.g.visible]; });
+    ok('Hanging in the police searchlight gets you BUSTED', r[0] > 0, JSON.stringify(r)); }
   await tv$(() => AE.game.track(-1));
   { // a seagull flying into somebody in the air knocks them off their string
-    await tv$(() => { const G = AE.game; G.place(2, G.cam.x, G.cam.y + 2); G.gullAt(2); });
-    ok('A seagull flying into you knocks you off your string', await waitFor(tv, () => { const G = AE.game; if (G.Cs[2].gulled > 0) return true; G.place(2, G.cam.x, G.cam.y + 2); if (!G.gullL.length) G.gullAt(2); return false; }, null, 6000)); } // (a gull that a slow machine let pass is followed by another)
+    const g = await tv$(() => { const G = AE.game, c = G.Cs[2]; for (let k = 0; k < 400 && !(c.gulled > 0); k++) { G.place(2, G.cam.x, G.cam.y + 2); if (!G.gullL.length) G.gullAt(2); G.update(1 / 60); } return [c.gulled, G.gullL.length]; }).catch(e => [0, String(e)]);
+    ok('A seagull flying into you knocks you off your string', g[0] > 0, JSON.stringify(g)); }
   await tv.screenshot({ path: 'tests/out/tv-strungout.png' });
   ok('STRUNG OUT draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => { const G = AE.game; G.place(0, G.W.END - 1.5, G.W.bar.top + 1.5); G.Cs[0].vx = 6; });
