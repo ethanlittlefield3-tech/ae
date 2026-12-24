@@ -299,6 +299,14 @@ try {
   await tv$(() => { window.__air = 0; const p = AE.game.R[2]; const t = setInterval(() => { if (!AE.game || AE.game.def.id !== 'bluelights') return clearInterval(t); window.__air = Math.max(window.__air, p.ch.st.y); if (window.__busted == null) { const i = AE.game.R.findIndex(r => r.out); if (i >= 0) window.__busted = i; } if (AE.game.taser.on) window.__tased = true; }, 16); });
   await phones[2].locator('.bigb[data-i="0"]').dispatchEvent('pointerdown', { pointerId: 5, pointerType: 'touch', bubbles: true }); await phones[2].locator('.bigb[data-i="0"]').dispatchEvent('pointerup', { pointerId: 5, pointerType: 'touch', bubbles: true });
   ok('A quick tap on JUMP jumps', await waitFor(tv, () => window.__air > 0.3), await tv$(() => window.__air.toFixed(2)));
+  { // a jump pressed just before the feet are down still counts, and DUCK in the air drops you into a duck that lasts a moment (stepped by hand, between two of the TV's own frames)
+    const r = await tv$(() => { const G = AE.game, p = G.R[4], S = AE.seats, old = S.ctl, st = p.ch.st, clear = () => { p.stun = 0; p.safe = 1; p.px = 0; p.out = false; }, out = {}; let press = [0, 0]; S.ctl = s => s === p.seat ? { x: 0, y: 0, rx: 0, ry: 0, down: () => false, pressed: i => !!press[i] } : old(s);
+      const step = (a = 0, b = 0) => { press = [a, b]; clear(); G.update(1 / 60); };
+      try { for (let i = 0; i < 80 && st.y > 0; i++) step(); step(); step(1); step(); for (let i = 0; i < 90 && !(st.vy < 0 && st.y < 0.4); i++) step(); step(1); let again = false; for (let i = 0; i < 14; i++) { step(); if (st.vy > 3) again = true; } out.again = again;
+        for (let i = 0; i < 90 && st.vy > 1; i++) step(); out.high = st.y; let n = 1; step(0, 1); while (st.y > 0 && n < 60) { step(); n++; } out.fall = n; step(); out.duck = p.duck; for (let i = 0; i < 24; i++) step(); out.up = !p.duck; }
+      finally { S.ctl = old; } return out; });
+    ok('A jump pressed just before landing still jumps', r.again, JSON.stringify(r));
+    ok('DUCK in the air drops the runner fast, into a duck that lasts a moment and ends by itself', r.high > 0.8 && r.fall <= 8 && r.duck && r.up, JSON.stringify(r)); }
   ok('Every phone also gets a DUCK button', await waitFor(phones[4], () => /DUCK/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || '')));
   // phone 4 flicks the stick up: one lane further back
   { const l0 = await tv$(() => AE.game.R[3].lane), z4 = await phones[3].locator('#zl').boundingBox(), x4 = z4.x + z4.width / 2, y4 = z4.y + z4.height / 2;
@@ -311,9 +319,13 @@ try {
   ok('Nobody jumping means somebody gets busted', await waitFor(tv, () => AE.game.R.some(p => p.out), null, 60000));
   const bustedI = await tv$(() => window.__busted != null ? window.__busted : AE.game.R.findIndex(p => p.out));
   ok('A busted player\'s phone turns into the dog button', await waitFor(phones[bustedI], () => /SIC/.test(document.getElementById('scr').textContent)));
+  { // the stick moves a busted player's arrow over a lane, and the dog runs down that lane (stepped by hand; null: the run was over already)
+    const r = await tv$(i => { const G = AE.game, S = AE.seats, old = S.ctl; if (!G || G.phase !== 'run' || !G.R[i].out) return null; const p = G.R[i]; let y = 0, b = 0; S.ctl = s => s === p.seat ? { x: 0, y, rx: 0, ry: y, down: () => false, pressed: k => k === 0 && !!b } : old(s);
+      try { for (const d of G.dogs) { d.on = false; d.cool = 0; } G.update(1 / 60); G.update(1 / 60); const a0 = p.aim, up = a0 < 6 ? 1 : -1; y = up; G.update(1 / 60); y = 0; G.update(1 / 60); const a1 = p.aim; b = 1; G.update(1 / 60); const d = G.dogs.find(d => d.on && d.by === p), out = { moved: a1 - a0 === up, aim: a1, lane: d ? d.lane : null }; for (const d of G.dogs) { d.on = false; d.g.visible = false; d.cool = 0; } return out; } finally { S.ctl = old; } }, bustedI);
+    ok('A busted player picks a lane with the stick, and the dog runs down it', !r || r.moved && r.lane === r.aim, JSON.stringify(r)); }
   await tv.screenshot({ path: 'tests/out/tv-bluelights.png' }); await phones[1].screenshot({ path: 'tests/out/phone-stick.png' });
   ok('BLUE LIGHTS draws in under 200 draw calls', (await draws()) < 200, await draws());
-  await tv$(() => { if (AE.game && AE.game.dog) AE.game.dog.cool = 0; });
+  await tv$(() => { if (AE.game && AE.game.dogs) for (const d of AE.game.dogs) d.cool = 0; });
   // the run may already be over by now (then the phone has moved on to the drinks card)
   try { const b = phones[bustedI].locator('.bigb').first(); await b.dispatchEvent('pointerdown', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); await b.dispatchEvent('pointerup', { pointerId: 6, pointerType: 'touch', bubbles: true }, { timeout: 3000 }); } catch { }
   ok('The dog button sends the police dog after a runner', await waitFor(tv, () => AE.state !== 'game' || !AE.game || (AE.game.dog && AE.game.dog.on) || AE.game.R.filter(p => !p.out).length < 2));
