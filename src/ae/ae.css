@@ -355,18 +355,22 @@ body:has(.hud-blackfriday) #ae-kb { top: 14vh; bottom: auto; }
 .hud-blackfriday .boss em { display: block; font: 700 clamp(13px, .85vw, 15px)/1 var(--font); font-style: normal; letter-spacing: .14em; color: #B48CFF; }
 
 /* ---------- THE FLOOR IS QUESO: dripping cheese lettering and a measuring stick ---------- */
-.hud-queso .drip { position: absolute; left: 50%; top: 2.2vh; transform: translateX(-50%); text-align: center; }
-.hud-queso .drip b { display: block; font: 800 clamp(20px, 2.6vw, 42px)/1 var(--font); letter-spacing: .06em; color: #FFF3D6; text-shadow: 3px 3px 0 #7A3A00; }
+.hud-queso .drip { position: absolute; left: 2vw; top: 2.6vh; display: flex; align-items: flex-start; gap: 1.2vw; } /* in the corner: the top of the picture is where the leaders are */
+.hud-queso .drip b { display: block; font: 800 clamp(17px, 1.9vw, 32px)/1 var(--font); letter-spacing: .06em; color: #FFF3D6; text-shadow: 3px 3px 0 #7A3A00; }
 .hud-queso .drip b em { font-style: normal; color: #FFB020; text-shadow: 0 .14em 0 #FF8A00, 0 .26em 0 #E06A00, 3px .3em 0 #7A3A00; }
-.hud-queso .drip .climb { display: inline-block; margin-top: 1.4vh; font: 800 clamp(11px, 1.1vw, 17px)/1 var(--font); letter-spacing: .2em; color: #1E1306; background: #FFB020; border-radius: 0 0 14px 14px; padding: .35em .9em .55em; }
-.hud-queso .stick { position: absolute; left: 2vw; top: 12vh; bottom: 8vh; width: 1.4vw; min-width: 14px; background: #0E1512cc; border: 3px solid #FFF3D6; border-radius: 8px; }
-.hud-queso .stick .fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#FFC04A, #FF8A00); border-radius: 0 0 5px 5px; box-shadow: 0 0 14px #FF8A00; }
-.hud-queso .stick label { position: absolute; left: 2.2vw; transform: translateY(50%); font: 800 clamp(12px, 1.07vw, 18px)/1 var(--font); letter-spacing: .14em; color: #FFF3D6; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
-.hud-queso .stick i { position: absolute; left: 50%; width: 1.1vw; height: 1.1vw; min-width: 11px; min-height: 11px; transform: translate(-50%, 50%); border-radius: 50%; background: var(--pc); border: 2px solid #0E1512; transition: bottom .15s linear; }
-.hud-queso .stick i.in { opacity: .45; border-color: #FF8A00; }
+.hud-queso .drip .climb { font: 800 clamp(13px, 1.1vw, 18px)/1 var(--font); letter-spacing: .16em; color: #1E1306; background: #FFB020; border-radius: 0 0 14px 14px; padding: .4em .9em .55em; }
+.hud-queso .drip .climb:empty { display: none; }
+.hud-queso .stick { position: absolute; left: 2vw; top: 12vh; bottom: 8vh; width: 1.6vw; min-width: 16px; background: #0E1512cc; border: 3px solid #FFF3D6; border-radius: 8px; }
+.hud-queso .stick .tube { position: absolute; inset: 0; overflow: hidden; border-radius: 5px; }
+.hud-queso .stick .fill { position: absolute; inset: 0; background: linear-gradient(#FFC04A, #FF8A00); transform: scaleY(0); transform-origin: 50% 100%; }
+.hud-queso .stick label { position: absolute; left: 2.9vw; transform: translateY(50%); font: 800 clamp(13px, 1.07vw, 18px)/1 var(--font); letter-spacing: .14em; color: #FFF3D6; text-shadow: 2px 2px 0 #000, 0 0 6px #000; white-space: nowrap; }
+.hud-queso .stick label.wet { color: #FFB020; }
+.hud-queso .stick i { position: absolute; left: 50%; top: 0; bottom: 0; width: 0; transform: translateY(0); } /* as tall as the stick, moved by its own height: no layout */
+.hud-queso .stick i b { position: absolute; left: calc(var(--k) * .3vw); bottom: 0; width: 1.05vw; height: 1.05vw; min-width: 11px; min-height: 11px; transform: translate(-50%, 50%); border-radius: 50%; background: var(--pc); border: 2px solid #0E1512; box-sizing: border-box; }
+.hud-queso .stick i.in { opacity: .5; } .hud-queso .stick i.in b { border-color: #FF8A00; }
 .hud-queso .dry { position: absolute; right: 2.4vw; top: 3vh; font: 800 clamp(16px, 2vw, 32px)/1 var(--font); color: #FFB020; letter-spacing: .1em; text-shadow: 3px 3px 0 #000; }
 .hud-queso .title { --tilt: -2deg; position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); text-align: center; white-space: nowrap; font: 800 clamp(20px, 2.7vw, 44px)/1.05 var(--font); color: #FFF3D6; letter-spacing: .05em; text-shadow: 3px 3px 0 #E06A00, 6px 6px 0 #000; opacity: 0; transition: opacity .25s; }
-.hud-queso .title.on { opacity: 1; } .hud-queso .title small { display: block; font-size: .45em; letter-spacing: .22em; color: #FFB020; text-shadow: 2px 2px 0 #000; margin-top: .3em; }
+.hud-queso .title.on { opacity: 1; } .hud-queso .title small { display: block; font-size: .5em; letter-spacing: .16em; color: #FFF3D6; text-shadow: 2px 2px 0 #000, 0 0 8px #000; margin-top: .3em; }
 .hud-queso .ae-banner { color: #FFB020; }
 body:has(.hud-queso) #ae-kb { left: auto; right: 12px; bottom: 12px; }
 

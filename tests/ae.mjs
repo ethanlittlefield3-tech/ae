@@ -565,7 +565,11 @@ try {
   await tv$(() => { const g = AE.game, f = g.F[2]; f.x = 5.5; f.z = 0.3; f.y = 0; f.kx = 0; g.F[3].x = 5.0; g.F[3].z = 0.3; g.F[3].y = 0; g.F[3].vx = 14; g.F[3].shoveCd = 0; });
   // keep the runner's speed up until it lands: one long frame on a busy machine would otherwise snap it back to the idle stick
   ok('Running into someone shoves them', await waitFor(tv, () => { const g = AE.game; if (g.F[2].kx > 1 || g.F[2].x > 6.2 || g.phase !== 'play') return true; if (g.F[3].x < g.F[2].x) g.F[3].vx = 14; return false; }, null, 6000));
+  { // one thumb pushed right: through the doorway and up the stairs from wherever you stand
+    await tv$(() => { const g = AE.game, f = g.F[4], seat = f.seat, was = AE.seats.ctl; Object.assign(f, { x: -0.6, y: 0, z: -0.8, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, ground: true }); AE.seats.ctl = s => s === seat ? { ...was(s), x: 1, y: 0 } : was(s); window.__qOff = () => { AE.seats.ctl = was; }; });
+    ok('Pushing only RIGHT finds the doorway and climbs the stairs', await waitFor(tv, () => AE.game.F[4].y > 2.9 || AE.game.phase !== 'play', null, 15000) && await tv$(() => AE.game.phase === 'play'), await tv$(() => { const f = AE.game.F[4]; __qOff(); return [f.x, f.y, f.z].map(v => v.toFixed(1)).join(' '); })); }
   await tv.screenshot({ path: 'tests/out/tv-queso.png' });
+  ok('Every dry climber is inside the picture', await waitFor(tv, () => { const g = AE.game, V = g.camera.position.clone(); return g.F.filter(f => !f.in).every(f => { V.set(f.x, f.y + f.head, f.z).project(g.camera); return Math.abs(V.x) < 1 && Math.abs(V.y) < 1; }); }, null, 6000));
   { const sm = await smallText(); ok("THE FLOOR IS QUESO's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   ok('THE FLOOR IS QUESO draws in under 200 draw calls', (await draws()) < 200, await draws());
   ok('The cheese rises and turns someone into a bubble, with a POP button', await waitFor(tv, () => AE.state !== 'game' || AE.game.F.some(f => f.in), null, 60000) && await (async () => { const i = await tv$(() => AE.state === 'game' ? AE.game.F.findIndex(f => f.in) : -1); return i < 0 || await waitFor(phones[i], () => /POP/.test(document.getElementById('scr').textContent), null, 5000); })());
