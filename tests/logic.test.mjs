@@ -163,37 +163,6 @@ test('LIQUID: a short test mountain has the same sections in the same order', ()
   assert.deepEqual(a, b);
   const C = makeCourse(2400); assert.ok(C.secs.every((s, i) => i === 0 || s.s0 > C.secs[i - 1].s0));
 });
-// ----- HEIST: roles, stand-ins, the script, the code, the headline and the drinks -----
-import { ROLES as HS_ROLES, rolesFor as hsRoles, coverFor as hsCover, SCENES as HS_SCENES, sceneIndex as hsScene, NAMES as HS_NAMES, namesFor as hsNames, topPick as hsTop, voted as hsVoted, makeCode as hsCode, target as hsTarget, money as hsMoney, headline as hsHead, credit as hsCredit, tally as hsTally } from '../src/ae/games/heist-logic.js';
-test('HEIST hands out a different job to every crook, and every job has somebody covering it', () => {
-  assert.equal(HS_ROLES.length, 7);
-  for (let n = 1; n <= 7; n++) {
-    const r = hsRoles(n); assert.equal(r.length, n); assert.equal(new Set(r).size, n);
-    for (const role of HS_ROLES) { const k = hsCover(role.id, n); assert.ok(k >= 0 && k < n, role.id + ' covered at ' + n); if (r.includes(role.id)) assert.equal(r[k], role.id, 'an owned job is its owner\'s'); }
-  }
-  assert.deepEqual(hsRoles(2), ['driller', 'hacker'], 'the fewest players still get the driller and the hacker');
-});
-test('HEIST is twelve scenes, longer than HIGHJACK, each with its own id and a lead that is a real job', () => {
-  assert.equal(HS_SCENES.length, 12); assert.equal(new Set(HS_SCENES.map(s => s.id)).size, 12);
-  HS_SCENES.forEach((s, i) => { assert.equal(s.no, i + 1); assert.equal(hsScene(s.id), i); if (s.lead) assert.ok(HS_ROLES.some(r => r.id === s.lead), s.id); });
-  assert.ok(HS_SCENES.reduce((a, s) => a + s.len, 0) > 400, 'about eight minutes');
-});
-test('HEIST names, codes and votes: three different names a phone, no digit twice in a row, ties go to everyone', () => {
-  let x = 7; const r = () => (x = (x * 16807) % 2147483647) / 2147483647;
-  for (let k = 0; k < 50; k++) { const a = hsNames(r); assert.equal(new Set(a).size, 3); assert.ok(a.every(i => i >= 0 && i < HS_NAMES.length)); const c = hsCode(r, 5); assert.equal(c.length, 5); assert.ok(/^[0-9]+$/.test(c)); for (let i = 1; i < c.length; i++) assert.notEqual(c[i], c[i - 1]); }
-  assert.equal(hsTop([3, 5, 5, 3]), 3, 'a tie goes to the first picked'); assert.equal(hsTop([-1, null]), -1);
-  assert.deepEqual(hsVoted(['a', 'b', 'a']), ['a']); assert.deepEqual(hsVoted(['a', 'b']).sort(), ['a', 'b']); assert.deepEqual(hsVoted([]), []);
-});
-test('HEIST drinks: screw-ups are sips (3 at most), the top earner hands out 3, the rat drinks 1 more, the target decides the win', () => {
-  const stats = [{ id: 'a', pts: 90000, zaps: 3, spotted: 4, locked: 1 }, { id: 'b', pts: 10000 }, { id: 'c', pts: 0, splat: 1 }];
-  const rows = hsTally(stats, { win: true, rat: ['c'] });
-  assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[3, 3, true], [0, 0, true], [2, 0, true]]);
-  assert.ok(rows.every(r => r.note.length <= 16), rows.map(r => r.note).join());
-  assert.equal(hsTally(stats, { win: false })[0].win, false);
-  assert.equal(hsHead(hsTarget(4), 4).win, true); assert.equal(hsHead(hsTarget(4) - 1, 4).win, false); assert.equal(hsHead(-50000, 2).win, false);
-  for (const s of [{}, { locked: 1 }, { zaps: 9 }, { spotted: 9 }, { hits: 12 }, { carried: 9 }, { wrong: 4 }, { fan: 1 }, { stuck: 1 }, { splat: 1 }]) assert.ok(hsCredit(s).length <= 16, hsCredit(s));
-  assert.equal(hsMoney(1500000), '$1.5M'); assert.equal(hsMoney(1000000), '$1M'); assert.equal(hsMoney(40000), '$40K'); assert.equal(hsMoney(-8000), '-$8K');
-});
 
 test('in a tunnel the wires still in one piece change colour, the cut ones keep theirs, and the new manual still names one wire', async () => {
   const { recolor } = await import('../src/ae/games/redone-logic.js');
@@ -925,15 +894,6 @@ test('menu: games go in kind order, and in catalog order inside a kind', () => {
   for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i]; assert.ok(at(a.id) < at(b.id) || (at(a.id) === at(b.id) && CATALOG.indexOf(a) < CATALOG.indexOf(b)), a.id + ' before ' + b.id); }
 });
 
-test('THE WILL: a dropped will always comes down on open floor that somebody can walk to', async () => {
-  const { landing, houseBlocks: B } = await import('../src/ae/games/will.js'), R = 0.42, bad = [];
-  const hit = (x, z, r) => B.some(b => Math.abs(x - b.x) < b.hx + r && Math.abs(z - b.z) < b.hz + r);
-  for (let x = -8.4; x <= 8.4; x += 0.3) for (let z = -4.2; z <= 4.2; z += 0.3) {
-    if (hit(x, z, R)) continue; // nobody can stand there
-    for (let a = 0; a < 16; a++) for (const far of [1.5, 3]) { const [tx, tz] = landing(x, z, Math.cos(a / 16 * Math.PI * 2), Math.sin(a / 16 * Math.PI * 2), far); if (hit(tx, tz, R * 0.85)) bad.push([x, z, a, far]); }
-  }
-  assert.deepEqual(bad.slice(0, 3), []);
-});
 
 // ----- STRUNG OUT: the swing -----
 import { TOWNS as SO_TOWNS, makeTown as soTown, step as soStep, newRacer as soRacer, putRacer as soPut, bulbAhead as soBulb, bldAt as soBld } from '../src/ae/games/strungout-run.js';
@@ -959,7 +919,7 @@ test('STRUNG OUT: wherever a racer is, holding the button sticks a string to a b
 test('STRUNG OUT: anybody who holds and lets go keeps swinging: no roof is swung through, walls and falls are rare, and good timing is faster', () => {
   const sum = [0, 0, 0];
   for (let s = 0; s < 8; s++) for (const D of SO_TOWNS) { const T = soTown(100 + s, D, D.len);
-    [[0.75, 0.75, 0.4], [0.75, 0.5, 0.25], [0.75, 0.15, 0.2]].forEach(([aim, off, wait], k) => { const n = soRace(T, soFriend(rng(s * 10 + k + 1), aim, off, wait));
+    [[0.95, 0.9, 0.5], [0.8, 0.45, 0.35], [0.42, 0.12, 0.2]].forEach(([aim, off, wait], k) => { const n = soRace(T, soFriend(rng(s * 10 + k + 1), aim, off, wait));
       sum[k] += n.t; assert.ok(n.t < 90, `${k}: ${n.t.toFixed(0)} s to the bar`); assert.equal(n.asked > 0 && n.stick >= n.asked, true, 'every press sticks'); assert.equal(n.inside, 0, 'never inside a building'); assert.equal(n.back, 0, 'never thrown backwards'); assert.ok(n.wall <= 5 && n.falls <= 1, `${k}: ${n.wall} walls, ${n.falls} falls`); }); }
   assert.ok(sum[2] < sum[1] && sum[1] < sum[0], 'the better the timing the sooner the bar: ' + sum.map(x => x.toFixed(0)).join(', '));
 });

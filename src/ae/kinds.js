@@ -14,12 +14,12 @@ export const KINDS = [
 ];
 
 export const KIND = {
-  bluelights: 'all', will: 'all', alley: 'all', bear: 'all', fishing: 'all', queso: 'all', strungout: 'all', liquid: 'all', pixel: 'all', barfight: 'all',
-  bodycam: 'all', mower: 'all', chasecam: 'all', minigolf: 'all', parachute: 'all', shapeup: 'all', badtrip: 'all', zombieprom: 'all',
+  bluelights: 'all', alley: 'all', bear: 'all', fishing: 'all', queso: 'all', strungout: 'all', liquid: 'all', pixel: 'all',
+  mower: 'all', chasecam: 'all', minigolf: 'all', parachute: 'all', shapeup: 'all', badtrip: 'all', zombieprom: 'all',
   sobriety: 'one', gorilla: 'one', prophunt: 'one', buzzkill: 'one', abduction: 'one', godseye: 'one', mech: 'one', snowglobe: 'one', dronestrike: 'one',
   orbit: 'one', kaiju: 'one', babysitter: 'one', nobody: 'one',
-  redone: 'crew', blackfriday: 'crew', robot: 'crew', pallbearers: 'crew', trench: 'crew', surgeon: 'crew', wedding: 'crew', basement: 'crew', nightshift: 'crew', hostage: 'crew',
-  highjack: 'movie', heist: 'movie', sub: 'movie', moonheist: 'movie', grampa: 'movie', trainjob: 'movie',
+  redone: 'crew', blackfriday: 'crew', robot: 'crew', pallbearers: 'crew', trench: 'crew', surgeon: 'crew', wedding: 'crew', basement: 'crew', nightshift: 'crew',
+  highjack: 'movie', sub: 'movie', moonheist: 'movie', grampa: 'movie', trainjob: 'movie',
   van: 'team', battle: 'team',
   narc: 'talk', russian: 'talk', standoff: 'talk',
 };
@@ -27,10 +27,10 @@ export const KIND = {
 // About how many minutes a game runs at its normal length (six bots played every game through on Dec 21; where bots end a
 // game far sooner than friends would, the figure is what its clock allows).
 export const MINS = {
-  bluelights: 4, will: 2, redone: 3, alley: 3, bear: 2.5, fishing: 1.5, blackfriday: 4, queso: 1.5, sobriety: 3, van: 3.5, robot: 2, pallbearers: 3,
-  highjack: 4, narc: 4, strungout: 3, russian: 2.5, gorilla: 4.5, battle: 2.5, prophunt: 5, liquid: 3, trench: 2.5, pixel: 2.5, buzzkill: 2.5, heist: 5,
-  abduction: 2.5, surgeon: 2, wedding: 3, godseye: 4, mech: 2, barfight: 2.5, basement: 4, nightshift: 5, sub: 4.5, moonheist: 7, grampa: 3, trainjob: 4.5,
-  snowglobe: 3, bodycam: 3, mower: 1.5, dronestrike: 4.5, chasecam: 3, hostage: 3, orbit: 3.5, minigolf: 1.5, parachute: 2.5, shapeup: 2,
+  bluelights: 4, redone: 3, alley: 3, bear: 2.5, fishing: 1.5, blackfriday: 4, queso: 1.5, sobriety: 3, van: 3.5, robot: 2, pallbearers: 3,
+  highjack: 4, narc: 4, strungout: 3, russian: 2.5, gorilla: 4.5, battle: 2.5, prophunt: 5, liquid: 3, trench: 2.5, pixel: 2.5, buzzkill: 2.5,
+  abduction: 2.5, surgeon: 2, wedding: 3, godseye: 4, mech: 2.5, basement: 4, nightshift: 5, sub: 4.5, moonheist: 7, grampa: 3, trainjob: 4.5,
+  snowglobe: 3, mower: 1.5, dronestrike: 4.5, chasecam: 3, orbit: 3.5, minigolf: 1.5, parachute: 2.5, shapeup: 2,
   badtrip: 3, standoff: 2, kaiju: 4, zombieprom: 3.5, babysitter: 3.5, nobody: 4,
 };
 
@@ -41,7 +41,6 @@ const K = { normal: 1, short: 0.65, long: 1.5 }; // roughly what SHORT and LONG 
 
 export const LEN = {
   bluelights: { short: { runs: 2 }, long: { runs: 5 } },
-  will: { short: { willrounds: 2 }, long: { willrounds: 4 } },
   redone: { short: { bombs: 2 }, long: { bombs: 5 } },
   alley: { short: { wins: 2 }, long: { wins: 4 } },
   bear: { short: { rounds: 2 }, long: { rounds: 5 } },
@@ -61,13 +60,11 @@ export const LEN = {
   liquid: { short: { liqlen: 1600, liqtime: 230 }, long: { liqlen: 3400, liqtime: 460 } },
   pixel: { short: { pxt: 160 }, long: { pxt: 330 } },
   buzzkill: { short: { bzr: 2, bzt: 60 }, long: { bzr: 5, bzt: 90 } },
-  heist: { short: { hslen: 0.65 }, long: { hslen: 1.4 } },
   abduction: { short: { abr: 2, abt: 45 }, long: { abr: 5, abt: 75 } },
   surgeon: { short: { surcases: 2 } },
   wedding: { short: { wclen: 120 }, long: { wclen: 260 } },
   godseye: { short: { ger: 2, get: 60 }, long: { ger: 5, get: 90 } },
-  mech: { short: { smt: 160 }, long: { smt: 330 } },
-  barfight: { short: { bfrounds: 2 }, long: { bfrounds: 5 } },
+  mech: { short: { smt: 140 }, long: { smt: 290 } },
   basement: { short: { bnights: 2 }, long: { bnights: 4 } },
   nightshift: { short: { nslen: 200 }, long: { nslen: 420 } },
   sub: { short: { sblen: 0.65 }, long: { sblen: 1.4 } },
@@ -75,11 +72,9 @@ export const LEN = {
   grampa: { short: { grlen: 0.65 }, long: { grlen: 1.4 } },
   trainjob: { short: { tjlen: 0.65 }, long: { tjlen: 1.4 } },
   snowglobe: { short: { sgr: 2 }, long: { sgr: 5 } },
-  bodycam: { short: { bct: 120 }, long: { bct: 260 } },
   mower: { short: { mwt: 60 }, long: { mwt: 140 } },
   dronestrike: { short: { dsr: 2, dst: 45 }, long: { dsr: 6, dst: 75 } },
   chasecam: { short: { ccscenes: 2 }, long: { cclen: 520 } },
-  hostage: { short: { hgt: 130 }, long: { hgt: 260 } },
   orbit: { short: { orr: 2 }, long: { orr: 5 } },
   minigolf: { short: { mgholes: 2 } },
   parachute: { short: { lpj: 2 }, long: { lpj: 5 } },
