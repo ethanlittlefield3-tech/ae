@@ -28,7 +28,7 @@ const TESTS = {
 // so TOUCH and BLOW are judged by what the TV showed over that time: a press that looked right counts)
 const KEYS = Object.keys(TESTS);
 // how long the talking lasts (seconds): long enough to read the TV, look at the phone and look back
-const WAIT = { intro: 5, pull: 5.5, choose: 14, count: 7.5, how: 5, verdict: 4.2, booked: 5.5, over: 5 }, FAST = { intro: 1, pull: 1.2, choose: 6, count: 1, how: 0.5, verdict: 1, booked: 1.2, over: 1.2 };
+const WAIT = { intro: 5, pull: 5.5, choose: 14, count: 9, how: 5, verdict: 4.2, booked: 5.5, over: 5 }, FAST = { intro: 1, pull: 1.2, choose: 6, count: 1, how: 0.5, verdict: 1, booked: 1.2, over: 1.2 };
 const EXCUSES = ['I only had two', 'These are NEW shoes', 'The line is crooked', 'I am the designated driver', 'Is this being recorded?', 'My cousin is a cop', 'It was mostly ice', 'I have an inner ear thing', 'Do you know who I am', 'Officer I can explain', 'That is not my car', 'I was driving them home'];
 const CARS = ['sedan', 'hatchback-sports', 'suv', 'taxi'], CAR_COL = [0x7a2a2a, 0x2a4a7a, 0x4a6a2a, 0x7a6a2a];
 
@@ -188,7 +188,7 @@ export default {
     }
     function startChoose() {
       const left = KEYS.filter(k => !used.includes(k)); offered = left.sort(() => Math.random() - 0.5).slice(0, 3); key = null;
-      phase = 'choose'; pt = HOLD.choose; lineG.visible = false; pen.visible = false;
+      phase = 'choose'; pt = HOLD.choose; ticks = 0; lineG.visible = false; pen.visible = false;
       el.test.innerHTML = `${cop ? 'OFFICER ' + cop.seat.name.toUpperCase() : 'THE SERGEANT'} IS CHOOSING<small>stop ${stop + 1} of ${STOPS} · test ${done + 1} of ${PER}</small>`;
       el.cards.innerHTML = offered.map(k => `<div class="card" data-k="${k}"><b>${TESTS[k].name}</b><small>${TESTS[k].sub}</small></div>`).join(''); el.cards.classList.add('on');
       allScreens(); aim.bot = TEST ? 0.6 : 3 + Math.random();
@@ -228,11 +228,13 @@ export default {
 
     // ----- each test: setup, then a step per suspect, then what happens when the clock runs out -----
     const clamp = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));
+    // each stop is a little quicker than the one before: the light, the finger and the needle (never the balance tests)
+    const pace = () => 1 + 0.14 * Math.min(3, Math.max(0, stop));
     function setup(k) {
       for (const f of sus) {
         const m = f.m; m.box.className = 'mt mt-' + k; tally(m, ''); m.hot = false; m.dot.classList.remove('hot');
-        if (k === 'nose') Object.assign(f.k, { ph: Math.random() * 6, sp: (2 + Math.random() * 0.7) * f.drunk * HARD, seen: [], got: '', tries: 0, hits: 0, win: 0, touch: 0 });
-        if (k === 'blow') Object.assign(f.k, { fill: 0, tries: 0, lo: 0.6 - 0.04 * (f.drunk - 1), hi: 0.76 - 0.06 * (f.drunk - 1), rate: 0.3 + Math.random() * 0.1, seen: [], blowing: false });
+        if (k === 'nose') Object.assign(f.k, { ph: Math.random() * 6, sp: (2 + Math.random() * 0.7) * f.drunk * HARD * pace(), seen: [], got: '', tries: 0, hits: 0, win: 0, touch: 0 });
+        if (k === 'blow') Object.assign(f.k, { fill: 0, tries: 0, lo: 0.6 - 0.04 * (f.drunk - 1), hi: 0.76 - 0.06 * (f.drunk - 1), rate: (0.3 + Math.random() * 0.1) * pace(), seen: [], blowing: false });
         if (k === 'eyes') Object.assign(f.k, { g: 0, lostT: 0 });
         if (k === 'leg') Object.assign(f.k, { down: 0, grace: 1.2 });
         if (k === 'blow') { m.band.style.left = (f.k.lo * 100) + '%'; m.band.style.width = ((f.k.hi - f.k.lo) * 100) + '%'; }
@@ -260,11 +262,12 @@ export default {
       const lean = bot ? botLean(f, dt) : clamp(c.x) * (0.55 + 0.45 * Math.abs(clamp(c.x))), // (a small push is a small lean)
         b0 = bot ? null : c.down(0), p0 = !bot && c.pressed(0), m = f.m;
       if (key === 'line') {
+        if (bot || Math.abs(c.x) > 0.1) f.k.steered = true;
         if (pendulum(f, dt, lean, 1)) return fail(f, 'FELL OVER');
         f.x += f.th * 1.5 * dt; f.d = Math.min(LEN, f.d + dt * (0.95 - Math.min(0.5, Math.abs(f.th))));
         const offNow = Math.abs(f.x) > OFF; if (offNow && !f.off) { f.miss++; warn(f, `OFF THE LINE ${f.miss}/3`); } f.off = offNow;
         tilt(f); tally(m, marks(f));
-        if (f.miss >= 3) fail(f, 'OFF THE LINE'); else if (f.d >= LEN) pass(f);
+        if (f.miss >= 3) fail(f, 'OFF THE LINE'); else if (f.d >= LEN) { if (f.k.steered) pass(f); else fail(f, 'SLEEPWALKING'); } // (a phone nobody touched got there by luck once in a while)
       } else if (key === 'leg') {
         const K = f.k, up = bot ? (f.k.botUp = (f.k.botUp ?? true) ? Math.random() > dt * 0.25 : Math.random() < dt * 3) : b0;
         if (pendulum(f, dt, lean, 1.15)) return fail(f, 'FELL OVER');
@@ -301,7 +304,7 @@ export default {
     }
     function timeUp(f) {
       if (f.state !== 'walk') return;
-      if (key === 'line') return f.d > LEN * 0.6 ? pass(f) : fail(f, 'TOO SLOW');
+      if (key === 'line') return f.d > LEN * 0.6 && f.k.steered ? pass(f) : fail(f, 'TOO SLOW');
       if (key === 'nose') return f.k.hits >= 2 ? pass(f) : fail(f, 'MISSED THE NOSE');
       if (key === 'blow') return fail(f, 'WOULD NOT BLOW');
       pass(f); // ONE LEG and the light: still standing at the end is a pass
@@ -323,7 +326,8 @@ export default {
       if (phase === 'intro') { if ((pt -= dt) <= 0) startStop(); else if (carT < 0 && pt < ROLL) carFor(0); }
       else if (phase === 'pull') { if ((pt -= dt) <= 0) startChoose(); }
       else if (phase === 'choose') {
-        pt -= dt; if (!cop && (aim.bot -= dt) <= 0) choose(offered[(Math.random() * offered.length) | 0]);
+        pt -= dt; const left = Math.ceil(pt); if (cop && left <= 5 && left > 0 && left !== ticks) { ticks = left; el.test.querySelector('small').textContent = `picks itself in ${left}`; ctx.tone({ type: 'triangle', f0: 440, f1: 440, dur: 0.08, vol: 0.04 }); } // (nobody waits on a cop who can't decide without seeing the end of it)
+        if (!cop && (aim.bot -= dt) <= 0) choose(offered[(Math.random() * offered.length) | 0]);
         if (pt <= 0 && phase === 'choose') choose(offered[(Math.random() * offered.length) | 0]);
       } else if (phase === 'count') {
         pt -= dt; const t = TESTS[key]; // the officer's line, then how the test is done (it stays up while the test runs), then three, two, one
@@ -341,13 +345,13 @@ export default {
       // the cop's hands: the flashlight (and the penlight), and HEY!
       const cc = cop && ctx.ctl(cop.seat), copBot = !cop || cop.seat.bot || !cop.seat.on; // (a cop whose phone dropped is covered for)
       let ax = 0; const reach = Math.max(1.5, sus.length ? Math.abs(sus[0].lane) + 0.5 : 3.5); // (full stick is just past the end of the row)
-      if (copBot) { if ((aim.botT = (aim.botT || 0) - dt) <= 0 || !aim.tgt) { aim.botT = 1.2 + Math.random() * 1.6; aim.tgt = sus[(Math.random() * sus.length) | 0]; } ax = key === 'eyes' ? Math.sin(T * 0.9) * 0.8 + Math.sin(T * 2.1) * 0.2 : clamp((aim.tgt ? aim.tgt.px : 0) / reach); if (phase === 'go' && Math.random() < dt * 0.5) hey(); }
+      if (copBot) { if ((aim.botT = (aim.botT || 0) - dt) <= 0 || !aim.tgt) { aim.botT = 1.2 + Math.random() * 1.6; aim.tgt = sus[(Math.random() * sus.length) | 0]; } ax = key === 'eyes' ? Math.sin(T * 0.9 * pace()) * 0.8 + Math.sin(T * 2.1) * 0.2 : clamp((aim.tgt ? aim.tgt.px : 0) / reach); if (phase === 'go' && Math.random() < dt * 0.5) hey(); }
       else {
         ax = clamp(cc.x); if (cc.pressed(0)) { cop.acted = true; hey(); } if (Math.abs(ax) > 0.3) cop.acted = true;
         // a penlight nobody moves wanders off by itself, or standing still would pass FOLLOW THE LIGHT
-        if (key === 'eyes' && phase === 'go') { aim.rest = Math.abs(ax) > 0.15 ? 0 : aim.rest + dt; if (aim.rest > 1) { aim.drift += dt; ax = Math.sin(aim.drift * 0.9) * 0.85; } else aim.drift = 0; }
+        if (key === 'eyes' && phase === 'go') { aim.rest = Math.abs(ax) > 0.15 ? 0 : aim.rest + dt; if (aim.rest > 1) { aim.drift += dt; ax = Math.sin(aim.drift * 0.9 * pace()) * 0.85; } else aim.drift = 0; }
       }
-      const vmax = key === 'eyes' ? 0.95 : 2.6; aim.x += clamp((ax - aim.x) * Math.min(1, dt * 9), -vmax * dt, vmax * dt); // (the beam eases onto its spot)
+      const vmax = key === 'eyes' ? 1.05 * pace() : 2.6; aim.x += clamp((ax - aim.x) * Math.min(1, dt * 9), -vmax * dt, vmax * dt); // (the beam eases onto its spot)
       torch.position.set(0.5, 1.6, 2.1 + view.z); torch.target.position.set(aim.x * reach + Math.sin(T * 0.4) * 0.1, 0.8, key === 'line' && phase !== 'choose' ? Math.min(-2.6, -3.4 + view.z) : -2.8);
       pen.position.set(aim.x * view.half * 0.42, 1.45, ROW_Z + 2);
       if (phase === 'go' && key && !TEST && Math.floor(tt) !== Math.floor(tt - dt) && key === 'leg' && tt < 10) ctx.tone({ type: 'triangle', f0: 330 + tt * 20, f1: 330 + tt * 20, dur: 0.08, vol: 0.03 });
