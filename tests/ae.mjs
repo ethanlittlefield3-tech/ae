@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 84, alley: 40, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 115, van: 22, robot: 52, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, abduction: 30, surgeon: 26, wedding: 28, godseye: 14, mech: 40, basement: 36, nightshift: 45, sub: 47, moonheist: 36, grampa: 72, trainjob: 57, snowglobe: 21, mower: 22, dronestrike: 18, chasecam: 27, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 84, alley: 40, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 115, van: 22, robot: 52, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, abduction: 30, surgeon: 26, wedding: 28, godseye: 14, mech: 40, basement: 36, nightshift: 45, sub: 47, moonheist: 36, grampa: 72, trainjob: 57, snowglobe: 21, mower: 22, dronestrike: 18, chasecam: 27, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 36, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -2680,7 +2680,7 @@ try {
     await tv$(i => { const G = AE.game; G.unfreeze(); G.place(i, 0.5, 2.6); G.placeSitter(0.5, 2.0); G.grab(); }, HI); // (the pen's front edge is at z 1.55: a sitter this close drops the baby in)
     ok('Carried to the playpen, the baby goes in and the sitter scores', await waitFor(tv, i => AE.game.Cs[i].pen && AE.game.sitter.penned === 1, HI, 6000), JSON.stringify(await tv$(i => [AE.game.Cs[i].pen, AE.game.Cs[i].held, AE.game.sitter.penned, AE.game.sit.x, AE.game.sit.z], HI)));
     ok('...and the baby\'s phone gets CLIMB', await waitFor(phones[HI], () => /CLIMB/.test(document.getElementById('scr').textContent), null, 6000));
-    await tv$(() => AE.game.placeSitter(-7, -4.5));
+    await tv$(() => { AE.game.placeSitter(-7, -4.5); AE.game.odds.climb = 9; });
     for (let k = 0; k < 60 && await tv$(i => AE.game.Cs[i].pen, HI); k++) { const c0 = await tv$(i => AE.game.Cs[i].climb, HI); await tapB(phones[HI], 0, 160 + k); await waitFor(tv, ([i, c]) => !AE.game.Cs[i].pen || AE.game.Cs[i].climb > c, [HI, c0], 1500); }
     ok('Mashing CLIMB gets a baby out of the playpen', await tv$(i => !AE.game.Cs[i].pen && AE.game.Cs[i].jailbreaks === 1, HI), await tv$(i => [AE.game.Cs[i].pen, AE.game.Cs[i].climb, AE.game.Cs[i].jailbreaks], HI));
     ok('...and it has a moment before it can be grabbed again', await tv$(i => { const G = AE.game, c = G.Cs[i]; if (c.pen) return false; G.unfreeze(); G.place(i, 5, 3); G.placeSitter(5.8, 3); c.safe = 1; G.grab(); const kept = !G.carry; c.safe = 0; G.grab(); return kept && G.carry === c; }, HI));
@@ -2698,7 +2698,20 @@ try {
     { const p0 = await tv$(() => { const G = AE.game, t = G.things[0]; G.unfreeze(); G.placeSitter(t.x + 1, t.z + 0.6); return t.p; });
       await tv.waitForTimeout(1200);
       ok('...and the sitter standing guard stops it filling', await tv$(p => { const t = AE.game.things[0]; return t.guard && t.p <= p; }, p0), await tv$(p => [p, AE.game.things[0].p, AE.game.things[0].guard], p0)); }
+    ok('The ring on the floor that shows how far they are can be seen from above', await tv$(() => { const t = AE.game.things[0]; t.p = Math.max(t.p, 0.3); AE.game.update(1 / 60); const g = t.fill.geometry, i = g.index.array, p = g.attributes.position, [a, b, c] = i, up = (p.getX(b) - p.getX(a)) * (p.getY(c) - p.getY(a)) - (p.getY(b) - p.getY(a)) * (p.getX(c) - p.getX(a)) > 0; return t.fill.visible && g.drawRange.count > 0 && (up || t.fillM.side === 2); }));
     await tv.screenshot({ path: 'tests/out/tv-babysitter.png' });
+    // a scream nobody would hear is kept
+    ok('A baby too far away to be heard keeps its scream', await tv$(i => { const G = AE.game, c = G.Cs[i]; G.unfreeze(); G.place(i, -8, 1); G.placeSitter(6, 1); c.screams = 2; const h = G.scream(i); return !h && c.screams === 2 && G.freeze === 0; }, HI));
+    // a friend at the bars pulls: the one inside does not press at all
+    { const sc = await tv$(([i, j]) => { const G = AE.game; G.odds.climb = 6; G.placeSitter(-8, -4); G.penUp(i); G.place(j, 0, 2.15); return G.Cs[j].score; }, [HI, HJ]);
+      ok('A friend standing at the bars pulls a baby out of the playpen, for a point', await waitFor(tv, ([i, j, sc]) => !AE.game.Cs[i].pen && AE.game.Cs[j].score === sc + 1 && AE.game.Cs[j].saves === 1, [HI, HJ, sc], 9000), JSON.stringify(await tv$(([i, j]) => [AE.game.Cs[i].pen, AE.game.Cs[i].climb, AE.game.Cs[j].score, AE.game.Cs[j].saves], [HI, HJ]))); }
+    ok('A baby whose phone is asleep earns nothing at the bars or at a thing', await tv$(([i, j]) => { const G = AE.game, c = G.Cs[j], s0 = c.score, t = G.things[1], p0 = t.p; G.odds.climb = 30; G.penUp(i); c.helped.clear(); c.seat.on = false; G.place(j, 0, 2.15); for (let k = 0; k < 30; k++) G.update(1 / 60); const bars = G.Cs[i].climb < 1; G.place(j, t.x, t.z + 0.8); G.placeSitter(-8, -4); for (let k = 0; k < 30; k++) G.update(1 / 60); const idle = t.p <= p0; c.seat.on = true; G.place(j, 5, 2); G.place(i, 5, 3); return bars && idle && c.score === s0; }, [HI, HJ]));
+    // what each thing does to the round
+    ok('THE OUTLET cuts the power, THE LIQUOR CABINET makes the babies tipsy', await tv$(j => { const G = AE.game; G.calm(); G.fill('outlet', j); G.fill('liquor', j); return G.power > 0 && G.tipsy > 0 && G.phase === 'play'; }, HJ) && await waitFor(tv, () => document.getElementById('ae-hud').classList.contains('dark') && /POWER CUT.*TIPSY/.test(document.querySelector('.hud-babysitter .fx, #ae-hud .fx').textContent), null, 6000));
+    ok('THE STAIRS spring the playpen open, THE TOILET floods the floor', await tv$(([i, j]) => { const G = AE.game; G.calm(); G.penUp(i); G.fill('stairs', j); G.fill('toilet', j); return !G.Cs[i].pen && G.latch && G.flood > 0 && G.phase === 'play'; }, [HI, HJ]));
+    await tv$(([i, j]) => { const G = AE.game; G.calm(); G.unfreeze(); G.clock = 60; G.place(i, 5, 2.6); G.placeSitter(5.6, 2.6); G.grab(); G.fill('dog', j); }, [HI, HJ]);
+    ok('THE DOG BOWL wakes the dog: it licks the sitter, who drops the baby', await waitFor(tv, () => AE.game.lick > 0 && !AE.game.carry, null, 12000), JSON.stringify(await tv$(() => [AE.game.dog.t, AE.game.dog.x, AE.game.dog.z, AE.game.lick, !!AE.game.carry])));
+    await tv$(() => { AE.game.calm(); AE.game.unfreeze(); });
     ok('BABYSITTER draws in under 150 draw calls', (await draws()) < 150, await draws());
     await tv$(j => { const G = AE.game; G.fill('outlet', j); G.fill('liquor', j); G.fill('dog'); }, HJ);
     ok('Into three of the five: the babies win the round (bsr=1) and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
