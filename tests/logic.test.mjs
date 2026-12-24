@@ -200,6 +200,24 @@ test('in a tunnel the wires still in one piece change colour, the cut ones keep 
   }
 });
 
+test('CUT THE RED ONE: a manual lives long enough to be read and shouted, in a small room and in a full one, and so does the bomb', async () => {
+  const { PLAN, LAST, scrapsFor, longest, shiftOf, secsOf } = await import('../src/ae/games/redone-logic.js');
+  const words = t => t.split(/\s+/).length, facts = c => !c ? 0 : c.k === 'and' ? 2 : 1; // reading 3.5 words a second, 1.8 s to look up a fact on the bomb, 2.7 words a second out loud
+  for (const p of PLAN) for (let readers = 1; readers <= 6; readers++) {
+    const hand = longest(p, readers), r = rng(readers * 31 + p.wires), need = [];
+    for (let k = 0; k < 400; k++) {
+      const b = makeBomb(p.wires, r), live = b.wires.map((_, i) => i), st = makeStage(b, live, { scraps: scrapsFor(p, readers), level: p.level, rnd: r }), hands = deal(st.scraps, readers, r);
+      assert.equal(Math.max(...hands.map(h => h.length)), hand);
+      const read = Math.max(...hands.map(h => h.reduce((t, s) => t + words(s.text) / 3.5 + facts(s.cond) * 1.8, 0)));
+      need.push(1.5 + read + trueScraps(st, b, live).reduce((t, s) => t + words(s.text) / 2.7, 0) + 3.2); // then find the wire, tap, tap
+    }
+    need.sort((x, y) => x - y); const slow = need[360], mean = need.reduce((x, y) => x + y) / 400;
+    assert.ok(slow < shiftOf(p, hand), `${p.wires} wires, ${readers} readers: nine manuals in ten take up to ${slow.toFixed(1)} s, the tunnel comes after ${shiftOf(p, hand)}`);
+    assert.ok(mean * p.cuts * 1.3 < secsOf(p, hand), `${p.wires} wires, ${readers} readers: ${p.cuts} cuts at ${mean.toFixed(1)} s do not fit in ${secsOf(p, hand)}`);
+  }
+  assert.ok(LAST - 3 - 2.6 > 12, 'the last tunnel leaves time for one more manual');
+});
+
 import { SCENES as SB_SCENES, sceneIndex as sbScene, SEQUELS as SB_SEQ, BLAME as SB_BLAME, picksFor as sbPicks, topPick as sbTop, voted as sbVoted, steer as sbSteer, noiseOf as sbNoise, needleAt as sbNeedle, inGreen as sbGreen, blowLift as sbLift, target as sbTarget, review as sbReview, money as sbMoney, credit as sbCredit, goofs as sbGoofs, tally as sbTally } from '../src/ae/games/sub-logic.js';
 test('SUBMARINE is ten scenes in order, about six minutes, from the dive to the surface', () => {
   assert.equal(SB_SCENES.length, 10); assert.deepEqual(SB_SCENES.map(s => s.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -247,7 +265,7 @@ test('SUBMARINE drinks: screw-ups are sips (3 at most), the MVP hands out 3, the
   for (const r of sbTally([{ id: 'x', pts: 9, catches: 9 }, { id: 'y', pts: 9, kos: 9 }], { pick: ['y'] })) assert.ok(r.note.length <= 15, r.note);
 });
 
-import { ROLES as MH_ROLES, rolesFor as mhRoles, coverFor as mhCover, SCENES as MH_SCENES, sceneIndex as mhScene, NAMES as MH_NAMES, namesFor as mhNames, topPick as mhTop, voted as mhVoted, touchdown as mhTouch, SAFE_VY as MH_SAFE, PAD_HALF as MH_PAD, inBand as mhIn, scaleBand as mhBand, CHUTE as MH_CHUTE, chuteGrade as mhChute, target as mhTarget, money as mhMoney, headline as mhHead, credit as mhCredit, tally as mhTally } from '../src/ae/games/moonheist-logic.js';
+import { ROLES as MH_ROLES, rolesFor as mhRoles, coverFor as mhCover, SCENES as MH_SCENES, sceneIndex as mhScene, NAMES as MH_NAMES, namesFor as mhNames, topPick as mhTop, voted as mhVoted, touchdown as mhTouch, SAFE_VY as MH_SAFE, PAD_HALF as MH_PAD, howFor as mhHow, READ as MH_READ, cardDone as mhCard, readTime as mhRead, needle as mhNeedle, burnBand as mhBurn, lockTurns as mhLocks, inBand as mhIn, CHUTE as MH_CHUTE, chuteGrade as mhChute, target as mhTarget, money as mhMoney, headline as mhHead, credit as mhCredit, tally as mhTally } from '../src/ae/games/moonheist-logic.js';
 test('MOON HEIST hands out a different job to every crook, and every job has somebody covering it', () => {
   assert.equal(MH_ROLES.length, 7); assert.equal(new Set(MH_ROLES.map(r => r.id)).size, 7);
   for (let n = 1; n <= 7; n++) {
@@ -256,11 +274,33 @@ test('MOON HEIST hands out a different job to every crook, and every job has som
   }
   assert.deepEqual(mhRoles(1), ['pilot'], 'one player is the pilot first');
 });
-test('MOON HEIST is twelve scenes from the launch to the split, each lead is a real job', () => {
-  assert.equal(MH_SCENES.length, 12); assert.equal(new Set(MH_SCENES.map(s => s.id)).size, 12);
-  assert.equal(MH_SCENES[0].id, 'pitch'); assert.equal(MH_SCENES[1].id, 'launch'); assert.equal(MH_SCENES[11].id, 'split');
-  MH_SCENES.forEach((s, i) => { assert.equal(s.no, i + 1); assert.equal(mhScene(s.id), i); assert.ok(s.name && s.obj, s.id); if (s.lead) assert.ok(MH_ROLES.some(r => r.id === s.lead), s.id); });
-  assert.ok(MH_SCENES.reduce((a, s) => a + s.len, 0) > 420, 'a long movie, about eight minutes');
+test('MOON HEIST is ten scenes from the plan to the split, each lead is a real job', () => {
+  assert.equal(MH_SCENES.length, 10); assert.equal(new Set(MH_SCENES.map(s => s.id)).size, 10);
+  assert.equal(MH_SCENES[0].id, 'pitch'); assert.equal(MH_SCENES[1].id, 'launch'); assert.equal(MH_SCENES[9].id, 'split');
+  MH_SCENES.forEach((s, i) => { assert.equal(s.no, i + 1); assert.equal(mhScene(s.id), i); assert.ok(s.name && s.obj && s.story, s.id); if (s.lead) assert.ok(MH_ROLES.some(r => r.id === s.lead), s.id); });
+  const play = MH_SCENES.reduce((a, s) => a + s.len, 0); assert.ok(play > 300 && play < 480, 'five to eight minutes of play: ' + play);
+});
+test('MOON HEIST cards: short words, and every phone in every crew gets something to do in every scene', () => {
+  for (const s of MH_SCENES) {
+    if (s.id === 'split') { assert.ok(!s.how, 'the split explains itself'); continue; }
+    assert.ok(s.story.split(' ').length <= 12, s.id + ' story'); assert.ok(s.id === 'pitch' || s.how.length <= 3, s.id + ' lines');
+    for (const [who, words] of s.how) { assert.ok(words.split(' ').length <= 16, words); assert.ok(['ALL', 'ELSE'].includes(who) || /^\d$/.test(who) || MH_ROLES.some(r => r.id === who), who); }
+    for (let n = 1; n <= 7; n++) for (let i = 0; i < n; i++) { const jobs = MH_ROLES.filter(r => mhCover(r.id, n) === i).map(r => r.id); assert.ok(mhHow(s, jobs, n <= 2).length, `${s.id}, crew of ${n}, crook ${i}`); }
+  }
+  const launch = MH_SCENES[1]; assert.equal(mhHow(launch, ['pilot']).length, 1); assert.equal(mhHow(launch, ['hacker']).length, 1); assert.notEqual(mhHow(launch, ['pilot'])[0], mhHow(launch, ['hacker'])[0]);
+  assert.equal(mhHow(launch, ['pilot'], true).length, 2, 'in a crew of two the pilot also burns');
+});
+test('MOON HEIST cards wait for READY: all ready goes at once, most ready gives the rest six seconds, nobody is waited for longer than the most', () => {
+  assert.equal(mhCard({ ready: 3, of: 7, t: 15 }), false); assert.equal(mhCard({ ready: 7, of: 7, t: 0.2 }), false); assert.equal(mhCard({ ready: 7, of: 7, t: MH_READ.min }), true);
+  assert.equal(mhCard({ ready: 4, of: 7, t: 8, half: 3 }), false); assert.equal(mhCard({ ready: 4, of: 7, t: 3 + MH_READ.tail, half: 3 }), true);
+  assert.equal(mhCard({ ready: 0, of: 7, t: MH_READ.max }), true); assert.equal(mhCard({ ready: 0, of: 0, t: 1, max: 5 }), false); assert.equal(mhCard({ ready: 0, of: 0, t: 5, max: 5 }), true);
+  assert.ok(mhRead('one two three four five six seven eight') >= 4, 'a line stays long enough to read it out loud');
+});
+test('MOON HEIST needle: climbs while most hold, sinks while most let go, stays inside 0 and 1; the green band stays on the meter', () => {
+  let u = 0.5; for (let k = 0; k < 60; k++) u = mhNeedle(u, 1, 1 / 60); assert.ok(u > 0.8); for (let k = 0; k < 600; k++) u = mhNeedle(u, 1, 1 / 60); assert.equal(u, 1); for (let k = 0; k < 600; k++) u = mhNeedle(u, 0, 1 / 60); assert.equal(u, 0);
+  assert.ok(Math.abs(mhNeedle(0.5, 0.5, 1) - 0.5) < 0.05, 'half the crew holding keeps it about where it is');
+  for (let t = 0; t < 120; t += 0.37) { const b = mhBurn(t); assert.ok(b[0] >= 0 && b[1] <= 1 && b[1] - b[0] > 0.3, 'band at ' + t); assert.ok(mhIn((b[0] + b[1]) / 2, b)); }
+  assert.deepEqual(mhLocks(1, 7), [1, 2, 3]); assert.deepEqual(mhLocks(6, 7), [6, 0, 1]); assert.deepEqual(mhLocks(0, 1), [0, 0, 0]);
 });
 test('MOON HEIST landing: slow on the pad is perfect, too fast is a crash, off the pad is never perfect', () => {
   assert.equal(mhTouch(-1, 0).grade, 'perfect'); assert.equal(mhTouch(-1, MH_PAD + 0.5).grade, 'soft');
@@ -268,10 +308,9 @@ test('MOON HEIST landing: slow on the pad is perfect, too fast is a crash, off t
   assert.ok(mhTouch(-MH_SAFE * 2, 0).crash); assert.ok(mhTouch(-MH_SAFE * 2, 0).on);
   assert.equal(mhTouch(2, 0).grade, 'perfect', 'going up counts as not falling');
 });
-test('MOON HEIST chute and scale: the chute grades by altitude, the scale band stays inside the meter', () => {
+test('MOON HEIST chute: graded by the height it opens at', () => {
   assert.equal(mhChute(0.9), 'early'); assert.equal(mhChute(MH_CHUTE[1] + 0.1), 'bit early'); assert.equal(mhChute((MH_CHUTE[0] + MH_CHUTE[1]) / 2), 'perfect');
   assert.equal(mhChute(0.1), 'late'); assert.equal(mhChute(0.01), 'splat');
-  for (let t = 0; t < 120; t += 0.37) { const b = mhBand(t); assert.ok(b[0] >= 0 && b[1] <= 1 && b[1] - b[0] > 0.2, 'band at ' + t); assert.ok(mhIn((b[0] + b[1]) / 2, b)); }
 });
 test('MOON HEIST names, votes, money and drinks', () => {
   let x = 11; const r = () => (x = (x * 16807) % 2147483647) / 2147483647;
@@ -279,11 +318,11 @@ test('MOON HEIST names, votes, money and drinks', () => {
   assert.equal(mhTop([2, 4, 4, 2]), 2); assert.equal(mhTop([-1, null]), -1); assert.deepEqual(mhVoted(['a', 'b', 'a']), ['a']); assert.deepEqual(mhVoted([]), []);
   assert.equal(mhMoney(2500000), '$2.5M'); assert.equal(mhMoney(1000000), '$1M'); assert.equal(mhMoney(45000), '$45K'); assert.equal(mhMoney(-30000), '-$30K');
   assert.ok(mhTarget(7) > mhTarget(2)); assert.equal(mhHead(mhTarget(5), 5).win, true); assert.equal(mhHead(mhTarget(5) - 1, 5).win, false); assert.equal(mhHead(-1, 3).win, false);
-  const stats = [{ id: 'a', pts: 800000, crash: 1, burnt: 3, zaps: 2 }, { id: 'b', pts: 20000 }, { id: 'c', pts: 0, splat: 1 }];
+  const stats = [{ id: 'a', pts: 800000, crash: 1, zaps: 2 }, { id: 'b', pts: 20000 }, { id: 'c', pts: 0, splat: 1 }];
   const rows = mhTally(stats, { win: true, rat: ['c'] });
   assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[3, 3, true], [0, 0, true], [2, 0, true]]);
   assert.ok(rows.every(r => r.note.length <= 15), rows.map(r => r.note).join());
-  for (const s of [{}, { crash: 1 }, { splat: 1 }, { burnt: 4 }, { zaps: 9 }, { spotted: 9 }, { singed: 1 }, { gasp: 1 }, { dents: 9 }, { hits: 12 }, { carried: 14 }, { wrong: 5 }]) assert.ok(mhCredit(s).length <= 15, mhCredit(s));
+  for (const s of [{}, { crash: 1 }, { splat: 1 }, { zaps: 9 }, { spotted: 9 }, { dents: 9 }, { hits: 12 }, { carried: 14 }, { wrong: 5 }]) assert.ok(mhCredit(s).length <= 15, mhCredit(s));
 });
 
 test('INSIDE GRAMPA: eight scenes in order, everybody flies before anyone flies twice, and nobody flies two in a row', async () => {
@@ -628,6 +667,16 @@ test('LAST PARACHUTE: a grab takes the chute only up close, once the wearer\'s g
   assert.ok(LP.canSteal(1.2, 1.7, 0, 0)); assert.ok(!LP.canSteal(2.0, 1.7, 0, 0), 'too far');
   assert.ok(!LP.canSteal(1.0, 1.7, 0.4, 0), 'the new wearer\'s grace'); assert.ok(!LP.canSteal(1.0, 1.7, 0, 0.2), 'stunned');
 });
+test('LAST PARACHUTE: GRAB goes where the stick points, bends onto a chute that is close and that way, and finds it by itself with the stick at rest', () => {
+  const near = (a, b) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9, `${a} is not ${b}`);
+  near(LP.aimGrab(1, 0, 0, null), [1, 0]); near(LP.aimGrab(0, 0, 0, null), [0, -1]); near(LP.aimGrab(0.6, 0, 0, null), [1, 0]);
+  near(LP.aimGrab(1, 0, 0, [3, 1.5]), [2 / Math.sqrt(5), 1 / Math.sqrt(5)]); near(LP.aimGrab(-1, 0, 0, [3, 1.5]), [-1, 0]); near(LP.aimGrab(1, 0, 0, [9, 3]), [1, 0]);
+  near(LP.aimGrab(0, 0, 0, [0, 4]), [0, 1]); near(LP.aimGrab(0, 0, 0, [0, 0]), [0, -1]);
+});
+test('LAST PARACHUTE: under 3,000 feet grabs and kicks come back faster and a new wearer is safe for less long', () => {
+  const a = LP.pace(3001), b = LP.pace(3000); for (const k of ['grab', 'grace', 'kick']) assert.ok(b[k] < a[k], k);
+  assert.ok(LP.pace(12000).grace > LP.pace(12000).grab, 'one lunge at a new wearer never lands');
+});
 test('LAST PARACHUTE drinks: the lander drinks nothing that jump, everyone else 1; nobody pulled, everyone drinks', () => {
   assert.deepEqual(LP.jumpSips(4, 2), [1, 1, 0, 1]); assert.deepEqual(LP.jumpSips(3, -1), [1, 1, 1]);
   const rows = LP.tally([{ id: 'a', landed: 2, missed: 1, held: 30, steals: 3 }, { id: 'b', landed: 1, missed: 2, held: 50 }, { id: 'c', landed: 0, missed: 3, held: 0, birds: 1 }]);
@@ -941,7 +990,7 @@ test('menu: minutes follow the length (a game with no SHORT keeps its own), and 
 });
 test('menu: a game has run far past its time at four times its minutes, and never sooner than fifteen (the TV stops it then)', () => {
   assert.equal(capOf('mower'), 15); assert.equal(capOf('van'), 15); // 1.5 and 3.5 minutes: the fifteen at least
-  assert.equal(capOf('moonheist'), 28); assert.equal(capOf('moonheist', 'long'), 4 * minsOf('moonheist', 'long'));
+  assert.equal(capOf('moonheist'), 24); assert.equal(capOf('moonheist', 'long'), 4 * minsOf('moonheist', 'long'));
   for (const id of CATALOG.map(g => g.id)) assert.ok(capOf(id) >= 15 && capOf(id, 'short') <= capOf(id) && capOf(id, 'long') >= capOf(id), id);
 });
 test('menu: games go in kind order, and in catalog order inside a kind', () => {
