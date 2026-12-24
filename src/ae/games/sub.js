@@ -135,11 +135,11 @@ export default {
   id: 'sub', title: 'SUBMARINE', color: '#6C7BFF', phoneBg: '#04161A', music: 'abduction', musicVol: 0.4,
   tagline: 'One rusty sub. A gold one with torpedoes. And something big down there.',
   tags: ['Co-op movie', 'Everyone together', '10 scenes'],
-  story: "The S.S. RUSTBUCKET was bought at a police auction this morning, and this afternoon it's the only boat close enough to answer a distress call from the deepest trench on the map. Seven of you, one periscope, zero training. Down there: a destroyer that hates noise, a billionaire in a gold submarine, a lot of leaks, and something with too many arms. It's a six minute disaster movie and you are the crew.",
-  how: ['Your phone is a stick and one button. The button changes every scene and says what it does.', 'Tiptoe, patch leaks, outrun the flood, blow the tanks, punch tentacles.', 'When the whole crew steers the sub, it goes where everyone\'s sticks point on average. Agree, or crash.', 'Mess up and the movie keeps rolling. It just gets wetter.'],
-  phone: 'Watch the big screen.\nYour button changes every scene.',
-  drinks: 'Every screw-up is a sip (3 at most). The MVP hands out 3. The Skipper blames one of you, who drinks one more.',
-  wins: 'A FRESH review (60% or more) and the whole crew wins.',
+  story: 'An old submarine and no training. Go down, save people and get back up.',
+  how: ['You have a stick and one button.', 'Every scene is different. Your phone says what the button does.', 'Steering together? The sub goes where most of you point.', 'Mess up and the movie goes on, but your score drops.'],
+  phone: 'Stick and one button\nThe button changes in every scene',
+  drinks: 'Mess up: drink 1 (3 at most). The best player hands out 3. The Skipper picks someone to drink.',
+  wins: 'Get a score of 60% or more. You all win together.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L0 = ctx.quality.L(), test = !!ctx.test;

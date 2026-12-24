@@ -44,11 +44,11 @@ export default {
   id: 'babysitter', title: 'BABYSITTER', color: '#FF9AC8', phoneBg: '#1A0E16', music: 'queso', musicVol: 0.4,
   tagline: 'One sitter. Six babies. Five things they really should not touch.',
   tags: ['Top-down', 'One sitter vs the babies', 'A sitter each round'],
-  story: 'The parents left a phone number and a list of rules. The babies read the list too, and it is a list of five places: the outlet, the liquor cabinet, the toilet, the dog bowl and the stairs. One of you is the babysitter. Everyone else is wearing a diaper.',
-  how: ['Babies crawl with the stick. Sit at one of the five forbidden things until its bar fills and you got into it.', 'Get into three of the five before the clock runs out and the babies win the round.', 'The sitter GRABs babies and walks them to the playpen. In the pen, mash CLIMB to get out.', 'Every baby has three SCREAMs: if the sitter is close enough to hear, they freeze and drop whoever they are holding. A new sitter every round.'],
-  phone: 'Baby: stick crawls, SCREAM freezes the sitter (3 a round), in the pen mash CLIMB.\nSitter: stick walks, GRAB a baby, walk them to the pen.',
-  drinks: 'Babies get into three things: the sitter drinks 3. Babies still in the playpen at the end drink 1. The top score hands out 2.',
-  wins: 'Most points wins: forbidden things and screams for babies, every different baby penned and rounds held for sitters.',
+  story: 'The babies want to touch everything they should not. One of you has to stop them.',
+  how: ['BABIES: crawl to a forbidden thing and stay until its bar is full.', 'Babies win if they get into enough of them before time runs out.', 'THE SITTER: GRAB a baby and carry it to the playpen.', 'Sitter close? SCREAM to freeze them. In the pen? Mash CLIMB to get out.'],
+  phone: 'BABY\nStick: crawl\nSCREAM: freeze the sitter (3 a round)\nCLIMB: mash it to leave the pen\n\nSITTER\nStick: walk\nGRAB: pick up a baby',
+  drinks: 'Babies win: the sitter drinks 3. Still in the pen at the end: drink 1. Most points hands out 2.',
+  wins: 'Most points. Babies score for forbidden things, sitters for babies in the pen.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = ctx.test;

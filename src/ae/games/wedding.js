@@ -45,11 +45,11 @@ export default {
   id: 'wedding', title: 'WEDDING CRASHERS', color: '#FF8FB8', phoneBg: '#1A0C12', music: 'queso', musicVol: 0.38,
   tagline: 'Open bar. Closed guest list. The bride\'s mom has eyes.',
   tags: ['Sneak', 'Everyone together', 'One reception'],
-  story: 'Somebody you have never met is getting married in a very big ballroom, and the bar is free. Get in through the side door, grab drinks, and smuggle them back out to the parking lot. The bride\'s mother knows every single guest by name, and the wedding planner has a clipboard. You are not on it.',
-  how: ['Move with the stick. Wait at the bar while the bartender pours, then carry the drink out the side door.', 'Moving where the bride\'s mom or the planner can see you makes them suspicious. Full suspicion and they charge.', 'Hold BLEND IN to act natural. On the dance floor it makes you invisible, even while they are chasing you.', 'When someone taps a glass for THE TOAST: freeze. Grab the bouquet when it flies.'],
-  phone: 'Stick: sneak.\nHold the button: BLEND IN.',
-  drinks: 'Every time you get thrown out, drink 1 (up to 3). The best smuggler hands out 2.',
-  wins: 'Most drinks smuggled out wins.',
+  story: 'Sneak into a wedding and steal drinks from the open bar.',
+  how: ['Wait at the bar for a drink. Carry it out the side door.', 'Do not move when the bride\'s mom or the planner is looking at you.', 'Hold BLEND IN to look normal. It works best on the dance floor.', 'Someone makes a TOAST? Stand still.'],
+  phone: 'Stick: walk\nBLEND IN: hold to look normal',
+  drinks: 'Thrown out: drink 1 (3 at most). The best thief hands out 2.',
+  wins: 'Carry out the most drinks.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), LEN = Math.max(20, ctx.opt('wclen', 180)), TOASTS = ctx.opt('wctoast', 1) ? [0.36, 0.74] : [];

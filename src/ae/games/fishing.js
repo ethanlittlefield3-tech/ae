@@ -48,11 +48,11 @@ export default {
   id: 'fishing', title: 'DYNAMITE FISHING', color: '#3FC6FF', phoneBg: '#06141C', music: 'fishing', musicVol: 0.45,
   tagline: 'Hold. Let go. Outrun the warden.',
   tags: ['Side view', 'Everyone at once', '3 casts + a boat chase'],
-  story: 'Uncle Dale says this is how fishing was done in his day, and Uncle Dale is not allowed at the lake anymore. Light it, throw it, scoop up whatever floats: big ones live far out. Then the siren. The game warden knows Dale\'s boat. Everybody in, throw everything you have got out the back, and make for the county line.',
-  how: ['HOLD the button to light the fuse. LET GO to throw. Hold longer, throw further: further out means bigger fish.', 'Hold it past the end of the fuse and it blows up in your hand: you lose your biggest fish.', 'Three casts off the dock. Then the game warden shows up and everyone jumps in Uncle Dale\'s boat.', 'Throw back at the warden. A hit spins him out and spills his evidence cooler to you. If he catches the boat, he takes the heaviest fish aboard.', 'Sandbar: everybody HOLD to push. Reach the county line and you are free. Heaviest total wins.'],
-  phone: 'One button: HOLD to light the fuse, LET GO to throw. On the sandbar, HOLD to push.',
-  drinks: 'Heaviest catch hands out 2. Lightest drinks 2. Blowing yourself up, or losing a fish to the warden, is a sip. Every hit on the law hands out 1 (up to 2).',
-  wins: 'Heaviest catch at the county line wins.',
+  story: 'Uncle Dale is teaching you to fish with dynamite. The game warden is not happy.',
+  how: ['HOLD to light it. LET GO to throw. Longer hold, bigger fish.', 'Hold too long and it blows up in your hand.', 'Then the warden chases your boat. Throw dynamite at him.', 'Stuck on a sandbar? Everyone HOLD to push.'],
+  phone: 'HOLD: light it\nLET GO: throw it\nOn the sandbar: HOLD to push',
+  drinks: 'Lightest catch drinks 2, heaviest hands out 2. Blow yourself up: drink 1.',
+  wins: 'Have the heaviest fish at the end.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, CASTS = Math.max(1, ctx.opt('casts', 3)), WIN = ctx.test ? 5 : 8, L = ctx.quality.L();

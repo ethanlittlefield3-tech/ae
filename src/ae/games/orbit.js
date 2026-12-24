@@ -39,11 +39,11 @@ export default {
   id: 'orbit', title: 'ORBIT', color: '#FFD95A', phoneBg: '#090A1C', music: 'moonheist', musicVol: 0.4,
   tagline: 'One of you is the moon. The moon is throwing rocks.',
   tags: ['Tiny planet', 'Last one standing', '3 rounds'],
-  story: 'Your whole neighbourhood fits on one tiny planet: four houses, a windmill and a barbecue. Tonight the moon has a face, and it has a friend\'s voice, and it is dropping rocks. One hit and you are off the planet. There is only room for one of you down there.',
-  how: ['One friend is the MOON: the stick flies it round the planet, DROP throws one big meteor at the spot under it, SHOWER throws a handful.', 'Everyone else runs and DIVEs. A red ring shows where a meteor lands. One hit and you are off the planet: the LAST ONE STANDING wins the round.', 'Meteors leave glowing MOON ROCKS. Four of them make a SHIELD, and a shield takes one hit for you.', 'Knocked off? Aim your ring and throw PEBBLES at whoever is left. When time runs out the FULL MOON pulls everyone to its side and rains rocks until one is left.'],
-  phone: 'Planet: stick runs, DIVE dashes.\nMoon: stick flies, DROP and SHOWER.\nKnocked off: aim and throw PEBBLES.',
-  drinks: 'Knocked off the planet: drink 1. A moon that hits nobody drinks 2. Most points hands out 2.',
-  wins: 'Most points: 3 for being the last one standing in a round. The moon gets 1 for each friend it knocks off, 3 a round at most.',
+  story: 'You live on a tiny planet. One of you is the moon, and it throws rocks.',
+  how: ['THE MOON: fly around and DROP a big rock, or a SHOWER of small ones.', 'EVERYONE ELSE: a red ring shows where a rock will land. Run or DIVE.', 'One hit and you are out. Pick up 4 glowing rocks for a SHIELD.', 'Out? Throw PEBBLES at whoever is left.'],
+  phone: 'PLANET\nStick: run\nDIVE: dodge\n\nMOON\nStick: fly\nDROP and SHOWER\n\nOUT\nAim and throw PEBBLES',
+  drinks: 'Knocked off: drink 1. A moon that hits nobody drinks 2. Most points hands out 2.',
+  wins: 'Most points. Be the last one standing, or hit friends as the moon.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();
@@ -184,7 +184,8 @@ export default {
       if (moonF) { moonF.ch.root.visible = false; moonF.out = false; moonF.roundHits = 0; moonF.asleep = 0; moonScreen(); }
       for (let i = 0; i < 6; i++) { offsetOn(mp, 2 + rnd() * 5, rnd, _a); spawnRock(_a); }
       el.round.textContent = `ROUND ${round} / ${ROUNDS}`; el.moon.innerHTML = moonF ? `THE MOON: <b style="color:${ctx.color(moonF.seat)}">${esc(moonF.seat.name)}</b>` : 'THE MOON: <b>ITSELF</b>'; el.full.classList.remove('on'); hud.classList.remove('or-fullmoon'); el.clock.classList.remove('low');
-      ctx.banner(`ROUND ${round}`, moonF ? `${moonF.seat.name} is the moon · everyone else: be the last one standing` : 'the moon is on its own · stay on the planet', TEST ? 0.8 : INTRO); dirty = true;
+      ctx.banner(`ROUND ${round}`, moonF ? `${moonF.seat.name} is the moon` : 'the moon flies itself', TEST ? 0.8 : INTRO); dirty = true;
+      ctx.brief({ title: moonF ? `${moonF.seat.name} IS THE MOON` : 'THE MOON FLIES ITSELF', text: 'Everyone else: do not get hit. Be the last one on the planet.', each: s => moonF && s === moonF.seat ? { title: 'YOU ARE THE MOON', body: 'Hit your friends with rocks.\n\nStick: fly\nDROP: one big rock\nSHOWER: a few small rocks' } : { title: 'YOU ARE ON THE PLANET', body: 'Red ring: a rock lands there. Move.\n\nStick: run\nDIVE: dodge\n4 glowing rocks: a SHIELD' } });
     }
     // one is left (or, with one runner, they outlasted the full moon): the round is over
     function endRound(who) {

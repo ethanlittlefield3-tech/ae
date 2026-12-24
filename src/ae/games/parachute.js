@@ -64,11 +64,11 @@ export default {
   id: 'parachute', title: 'LAST PARACHUTE', color: '#4FC3FF', phoneBg: '#0B2A44', music: 'highjack', musicVol: 0.4,
   tagline: 'Seven friends. One plane. One parachute.',
   tags: ['Skydive', 'Everyone for themselves', '3 jumps'],
-  story: 'The pilot said the plane was fine. The pilot was wrong. There is one parachute on board and seven of you, and the door is already open. It is a long way down. Whoever is wearing it at 1,000 feet gets to pull.',
-  how: ['Everyone falls together, seen from above. The stick flies you around the sky.', 'No chute? GRAB rips it off whoever wears it: get close first. Wearing it? You are heavier, and KICK shoves everyone near you away.', 'Clouds hide whoever is inside them. Geese knock the chute loose: then it flutters free, and the first to touch it has it.', 'Whoever wears the chute at 1,000 feet pulls and lands. Three jumps.'],
-  phone: 'Stick flies. No chute: GRAB rips it off them.\nWearing it: KICK shoves them off.',
-  drinks: 'Whoever wears it at 1,000 feet lands and hands out 2. Everyone else drinks 1 for every jump.',
-  wins: 'Most landings wins; on a tie, the longest time wearing the chute.',
+  story: 'You all jumped out of a plane. There is only one parachute.',
+  how: ['Fly to whoever has the parachute and GRAB it.', 'Got it? KICK everyone away.', 'Clouds hide you. Geese knock the parachute loose.', 'Whoever wears it at 1,000 feet wins the jump.'],
+  phone: 'Stick: fly\nGRAB: take the parachute\nWearing it: KICK friends away',
+  drinks: 'Wear it at the end: hand out 2. Everyone else drinks 1.',
+  wins: 'Land with the parachute the most times.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();

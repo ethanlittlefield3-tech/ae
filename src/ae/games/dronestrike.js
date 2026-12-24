@@ -38,11 +38,11 @@ export default {
   id: 'dronestrike', title: 'DRONE STRIKE', color: '#4FE3FF', phoneBg: '#06121A', music: 'buzzkill', musicVol: 0.4,
   tagline: 'One drone. Forty water balloons. Nowhere good to hide.',
   tags: ['Top-down', 'One pilot vs everyone', 'A pilot each round'],
-  story: 'Somebody brought a drone to the barbecue and taped a bucket of water balloons under it. The yard has a gazebo, two trees, a trampoline and a couple of tables. That is not enough places to hide. Also, all the beer is out on the grass.',
-  how: ['The pilot flies the drone with the stick, DROPs balloons on anyone out in the open, and can SCAN once in a while: thermal shows everyone, even under cover.', 'Everyone else hides. Under a table or a tree the drone cannot see you, but running under there shakes it. Push the stick a little to creep.', 'Beers on the grass are points. DIVE out of a balloon\'s shadow.', 'Balloons break covers. A new pilot every round.'],
-  phone: 'Pilot: stick flies, DROP a balloon, SCAN in thermal.\nEveryone else: stick runs (a little = creep), DIVE.',
-  drinks: 'Every time you get soaked: 1 sip. A pilot who soaks nobody drinks 2. The top score hands out 2.',
-  wins: 'Most points wins: beers and surviving a round for hiders, soaks for pilots.',
+  story: 'One of you flies a drone full of water balloons. Everyone else hides.',
+  how: ['THE PILOT: fly over people and DROP balloons. SCAN shows who is hiding.', 'EVERYONE ELSE: hide under trees and tables. Move slowly, or they shake.', 'Grab the beers on the grass for points.', 'Balloon shadow on you? DIVE.'],
+  phone: 'PILOT\nStick: fly\nDROP: a balloon\nSCAN: see who is hiding\n\nHIDING\nStick: run (a little: creep)\nDIVE: jump out of the way',
+  drinks: 'Soaked: drink 1. Pilot who soaks nobody: drink 2. Most points hands out 2.',
+  wins: 'Most points. Grab beers and stay dry. Pilots score by soaking friends.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = ctx.test;

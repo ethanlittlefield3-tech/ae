@@ -66,11 +66,11 @@ export default {
   id: 'basement', title: 'HEY BUDDY', color: '#FF2E4D', phoneBg: '#0B0A0F', music: 'basement', musicVol: 0.36,
   tagline: 'Somebody bought a party robot for the basement. It locked the door.',
   tags: ['Basement horror', 'A job each', '3 nights'],
-  story: 'Somebody ordered a party robot off a very cheap website and set it up in the basement. It calls itself BUDDY. It locked the door upstairs, it killed the lights, and it says the party ends at 6 AM. Everyone has a job down here. Keep the basement running, keep your flashlight handy, and do not let BUDDY serve you.',
-  how: ['Everyone gets a job in their own room. The big button does it (some jobs use the stick). Work makes the night go faster.', 'BUDDY rolls the hall. When it shows up in your doorway, HOLD LIGHT: you turn round and shine your flashlight on it until it backs off. The battery runs out.', 'If BUDDY reaches you it serves you (a sip) and turns every clock back 20 minutes.', 'Get to 6 AM. Three nights, a new job each night, more BUDDY each night.'],
-  phone: 'Big button: your job (some jobs use the stick).\nLIGHT (hold): turn round and shine your flashlight at the door.',
-  drinks: 'Every time BUDDY serves you, a sip (4 at most). Lose a night and everyone drinks 1 more. The hardest worker hands out 2. Never served? Hand out 1.',
-  wins: 'Most points wins: 1 per job done, 3 for every time you send BUDDY away, 3 for a save on the cameras, minus 3 every time BUDDY serves you.',
+  story: 'A cheap party robot named BUDDY locked you in the basement. Last until 6 AM.',
+  how: ['Everyone has a job. Your phone shows it. Working makes the night go faster.', 'BUDDY in your doorway? Hold LIGHT until it leaves.', 'Your battery runs out, so let go of LIGHT when BUDDY is gone.', 'If BUDDY gets you, you drink and the clock goes back.'],
+  phone: 'Big button: do your job\nLIGHT: hold it to scare BUDDY away',
+  drinks: 'BUDDY gets you: drink 1. Lose a night: everyone drinks 1. The best worker hands out 2.',
+  wins: 'Most points. Do your job and scare BUDDY away.',
 
   create(ctx) {
     const { players, hud, renderer } = ctx, n = players.length;

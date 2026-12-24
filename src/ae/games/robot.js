@@ -49,11 +49,11 @@ export default {
   id: 'robot', title: 'BIG DUMB ROBOT', color: '#FFC93C', phoneBg: '#12171F', music: 'robot', musicVol: 0.38,
   tagline: 'One robot. Seven pilots. Zero brains.',
   tags: ['Co-op', 'One body', '3 jobs'],
-  story: 'You built a giant robot to do your chores, and none of you read the manual. Everyone runs one part. The legs walk, the arms grab, the head looks, the waist bends, the horn honks. Three jobs before lunch: make a sandwich, pet a dog, catch the bus.',
-  how: ['Your phone runs ONE part of the robot. The TV says which.', 'ARMS: slide your claw, press to drop it and grab, press again to let go.', 'LEGS walk the whole robot. The HEAD is the camera: look where the arms are working.', 'Three jobs, 90 seconds each. Fail one and everyone drinks.'],
-  phone: 'Stick: move your part.\nButton: use it (grab, stomp, laser, dance, honk).',
-  drinks: 'Every failed job: everyone drinks 1. Finish all three and the weakest part drinks 2, alone.',
-  wins: 'Finish all three jobs.',
+  story: 'You are all driving one giant robot. Each of you has one part.',
+  how: ['Your phone moves ONE part: a leg, an arm, the head. It says which.', 'ARMS: press to grab, press again to let go.', 'HEAD: you are the camera. Look where the arms are working.', 'Talk to each other. Do every job before time runs out.'],
+  phone: 'Stick: move your part\nButton: use your part',
+  drinks: 'Job failed: everyone drinks 1. All jobs done: the worst part drinks 2.',
+  wins: 'Do every job. You all win together.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), JOBT = Math.max(8, ctx.opt('jobt', 90)), rich = !ctx.test;

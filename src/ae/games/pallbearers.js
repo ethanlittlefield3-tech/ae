@@ -52,11 +52,11 @@ export default {
   id: 'pallbearers', title: 'PALLBEARERS', color: '#D9D4C7', phoneBg: '#121212', music: 'pallbearers', musicVol: 0.42,
   tagline: 'Grampa wants the top of the mountain. Carry him.',
   tags: ['3D climb', 'Whole crew together', '4 minutes'],
-  story: 'Grampa left one last wish: to be buried at the top of the mountain. Nobody read the small print. Three legs: muddy foothills, a goat pass with a rope bridge, and an icy summit. The mountain throws rocks, goats and weather at you, and grampa keeps shifting in the box. Drop him, and he goes back down without you.',
-  how: ['Everyone carries. Push the stick UP to climb faster. Lean left and right TOGETHER to steer round rocks.', 'When your phone buzzes, your feet are slipping: hit DIG IN fast. Miss it and the coffin tips.', 'When the lid rattles, grampa is about to roll: lean the OTHER way. Lean into the wind. Let goats pass.', 'Tip the GRAMPA-O-METER too far and he slides back to the last rest stop. Four minutes to the grave.'],
-  phone: 'Stick: UP to climb, left and right to lean.\nButton: DIG IN, the moment your phone buzzes.',
-  drinks: 'Every slip is a sip. Drop grandpa and everyone drinks 1. Reach the top and everyone toasts him (1), and the steadiest pallbearer hands out 2. Run out of time: everyone drinks 2.',
-  wins: 'Reach the grave: everyone wins.',
+  story: 'Grampa wants to be buried on top of the mountain. Carry the coffin up together.',
+  how: ['Everyone pushes UP to climb. Lean the same way to steer around rocks.', 'Phone buzzes? You are slipping. Hit DIG IN fast.', 'Coffin tipping? Lean the other way.', 'Tip too far and Grampa slides back down.'],
+  phone: 'Stick up: climb\nStick left and right: lean\nDIG IN: when your phone buzzes',
+  drinks: 'Slip: drink 1. Drop Grampa: everyone drinks 1. Out of time: everyone drinks 2.',
+  wins: 'Reach the top in time. You all win together.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), rich = !ctx.test;

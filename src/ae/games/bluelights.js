@@ -31,11 +31,11 @@ export default {
   id: 'bluelights', title: 'BLUE LIGHTS', color: '#3FA0FF', phoneBg: '#081020', music: 'bluelights', musicVol: 0.42,
   tagline: 'The party got loud. The cops got called. Run.',
   tags: ['Side-scroller', 'Last one running', '3 runs'],
-  story: 'Somebody set off fireworks indoors, and now the whole street is flashing red and blue. Cut through the backyards in the dark. Every run brings more cops: a helicopter, sprinklers, and an officer who really wants to use his taser. The last one not in handcuffs wins the run.',
-  how: ['You run by yourself. Stick UP and DOWN to change lanes, LEFT and RIGHT to drop back or push ahead.', 'JUMP fences, hedges, pools and gnomes. DUCK under the clotheslines.', 'Grab stuff in your lane: a TRAMPOLINE launches you, a DONUT buys off one hit, an ENERGY DRINK sends you flying ahead.', 'Run 2 brings the helicopter (its light slows you) and sprinklers. Run 3 brings the taser: when your lane glows red, JUMP.', 'Every hit throws you back toward the flashlights. Reach them and you are busted. Busted? You get the police dog.'],
-  phone: 'Stick: left and right to drop back or push ahead, up and down to change lanes.\nButtons: JUMP and DUCK.',
-  drinks: 'Busted in a run: 1 sip. Whoever gets away the most hands out 2.',
-  wins: 'Whoever gets away the most wins.',
+  story: 'The cops are here. Run through the backyards and do not get caught.',
+  how: ['You run by yourself. Move up and down to change lanes.', 'JUMP over fences and pools. DUCK under clotheslines.', 'Every hit slows you down. Fall back to the cops and you are busted.', 'Lane glows red? That is the taser. JUMP.'],
+  phone: 'Stick up and down: change lanes\nStick left and right: slow down, speed up\nJUMP and DUCK',
+  drinks: 'Busted: drink 1. Whoever gets away the most hands out 2.',
+  wins: 'Be the last one running.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, RUNS = Math.max(1, ctx.opt('runs', 3)), rich = !ctx.test;

@@ -29,11 +29,11 @@ export default {
   id: 'bear', title: 'BEAR CAMP', color: '#7BD389', phoneBg: '#07120B', music: 'bear', musicVol: 0.45,
   tagline: 'There is a bear. Be faster than one friend.',
   tags: ['Top-down', 'Last camper standing', '3 rounds'],
-  story: 'Somebody left the hot dogs out, and now there is a bear in the campsite. You do not have to outrun the bear. You only have to outrun your friends, and the forest is very, very dark.',
-  how: ['Move with the stick. The bear goes for whoever is closest, and it gets faster.', 'When it REARS UP it is about to charge in a straight line. Get off the red strip.', 'The button SHOVES the friend in front of you onto their backside. Nobody there? You DIVE.', 'Eaten? You come back as a RACCOON. Run into people and press TRIP.', 'The last camper standing wins the round. Three rounds.'],
-  phone: 'Stick: run.\nButton: SHOVE a friend, or DIVE (as a raccoon: TRIP).',
-  drinks: 'The first one eaten each round drinks 1. Whoever wins the most rounds hands out 2.',
-  wins: 'Most rounds survived wins.',
+  story: 'There is a bear in the camp. Do not be the slowest.',
+  how: ['The bear chases whoever is closest.', 'When it stands up, it is about to charge. Get off the red strip.', 'SHOVE a friend to knock them down. Nobody close? You DIVE.', 'Eaten? Come back as a raccoon and TRIP people.'],
+  phone: 'Stick: run\nButton: SHOVE or DIVE\nAs a raccoon: TRIP',
+  drinks: 'First one eaten: drink 1. Most rounds won hands out 2.',
+  wins: 'Be the last one the bear has not eaten.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, ROUNDS = Math.max(1, ctx.opt('rounds', 3)), LIMIT = Math.max(10, ctx.opt('round', 90)), L = ctx.quality.L();

@@ -142,11 +142,11 @@ export default {
   id: 'narc', title: 'THE NARC', color: '#B07CFF', phoneBg: '#120B1A', music: 'narc', musicVol: 0.4,
   tagline: 'Everyone came as a bedsheet. One of them is a cop.',
   tags: ['Who did it', 'Narcs vs guests', '5 minutes'],
-  story: 'Costume party. Everybody came as a bedsheet ghost because nobody tried. Somewhere under one of those sheets is a NARC: an undercover cop who wants this party shut down. The nosy neighbour came over to sniff around. The drunk uncle just wants to go in the pool. The house is full of sheets, and most of them are randoms. Finish the chores before sunrise, and find the narc before the narc finds you.',
-  how: ['Your phone tells you who you are: GUEST, NOSY NEIGHBOUR, DRUNK UNCLE or NARC. Keep it to yourself.', 'Every sheet looks the same, and most are randoms. Your phone says which room you are in.', 'Guests hold USE at chores (two-stop chores: you carry the stuff, and everyone sees it). Narcs tap USE by a sheet to BUST it, ALARM to sabotage the room they stand in, ALARM at a dog door to crawl through.', 'ALARM by a body (or at the kitchen table, once each): PARTY MEETING. Read what the house heard, argue, vote. The loser goes in the pool.'],
-  phone: 'Stick: walk (you are a sheet. Find yourself).\nUSE: hold at a chore (narc: tap by a sheet to BUST).\nALARM: by a body or at the table: PARTY MEETING. Narc: sabotage this room, or crawl through a dog door. Nosy: sniff a sheet.',
-  drinks: 'Narcs win: every guest drinks 2. Narc caught: each narc drinks 3. The drunk uncle in the pool hands out 3 (dry uncle drinks 1). Voting out an innocent: 1 sip. First one busted: 1. The best party animal hands out 2.',
-  wins: 'Guests win by finishing the chores or catching every narc. Narcs win by thinning the herd, the cops, a kitchen fire, or sunrise. The drunk uncle wins by getting thrown in the pool.',
+  story: 'A party where everyone is a bedsheet ghost. One of you is secretly a cop: the NARC.',
+  how: ['Your phone tells you who you are. Keep it secret.', 'GUESTS: walk to a chore and hold USE. Finish them all to win.', 'THE NARC: tap USE next to a ghost to bust them. Do not get seen.', 'Found a body? Press ALARM. Talk, then vote someone out.'],
+  phone: 'Stick: walk\nUSE: hold at a chore. Narc: tap to bust someone\nALARM: by a body, call a meeting. Narc: break something in this room',
+  drinks: 'Narc wins: guests drink 2. Narc caught: the narc drinks 3. Wrong vote: drink 1.',
+  wins: 'Guests: finish the chores or catch the narc. Narc: do not get caught.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = !!ctx.test, SPD = TEST ? 3 : 1;

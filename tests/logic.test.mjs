@@ -99,6 +99,17 @@ test('Every catalog line matches its game file (id, title, colour, tagline, tags
   }
 });
 
+// ----- the rules on a story card are few and short (the owner: simpler and more concise) -----
+const wordsOf = s => s.split(/\s+/).filter(w => /[a-z0-9]/i.test(w)).length;
+const WORDS_WAITING = ['moonheist', 'barfight', 'buzzkill', 'heist', 'bodycam', 'hostage', 'will']; // (being rebuilt or taken out: a game leaves this list with its new words)
+test('Every story card is short: a line or two of story, at most four rules of 20 words, one line on winning and one on drinks', async () => {
+  for (const c of CATALOG) {
+    if (WORDS_WAITING.includes(c.id)) continue; const g = (await c.load()).default, max = (t, n, k) => assert.ok(wordsOf(t) <= n, `${c.id}.${k}: ${wordsOf(t)} words, ${n} at most: ${t}`);
+    max(g.story, 20, 'story'); assert.ok(g.how.length >= 3 && g.how.length <= 4, `${c.id}.how: ${g.how.length} lines`); for (const h of g.how) max(h, 20, 'how'); max(g.wins, 20, 'wins'); max(g.drinks, 22, 'drinks');
+    max([g.story, g.how, g.wins, g.drinks].flat().join(' '), 100, 'the whole card'); assert.ok(g.phone.split('\n').every(l => l.length <= 70), `${c.id}.phone: a line is too long`);
+  }
+});
+
 // ----- HIGHJACK: the script, the questions, the review and the drinks -----
 import { SCENES, sceneIndex, ASKS, PREZ, asksFor, topAsk, voted, review, credit, goofs, tally } from '../src/ae/games/highjack-logic.js';
 test('HIGHJACK is ten scenes in order, about five minutes long', () => {

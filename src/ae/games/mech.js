@@ -49,11 +49,11 @@ export default {
   id: 'mech', title: 'SUPER MECH', color: '#FF3B6B', phoneBg: '#14070C', music: 'battle', musicVol: 0.42,
   tagline: 'One of you built a giant mech in the garage. The rest of you have propane.',
   tags: ['Boss fight', 'One mech vs everyone', 'Until it drops'],
-  story: 'Somebody\'s cousin spent a whole summer in the garage and came out with a forty-foot robot. It has a boxing glove on a spring, a rocket arm, and a hot tub where the cockpit should be. Tonight it got loose in the scrapyard behind the bar. One of you is in the hot tub. Everyone else found the propane.',
-  how: ['One friend drives the SUPER MECH: SMASH punches people and cars. The other button is its weapon, and it gets a new one every time it loses a piece.', 'Everyone else: grab propane, get close, THROW. From behind counts double. Fill the KNOCKDOWN bar and it drops.', 'Or grab the TOW HOOK and run one lap round its legs: it trips at once.', 'When it is down, CLIMB on and mash RIP. When your phone says HOLD ON, hold on. Rip three pieces off before the clock runs out.'],
-  phone: 'Crew: stick runs, THROW lobs a tank, DIVE rolls. On the mech: mash RIP, hold HOLD ON.\nPilot: stick walks, SMASH punches, the other button is your weapon.',
-  drinks: 'Crew: a sip every time you get flattened (4 at most). Mech in pieces: the pilot drinks 3 and the best wrecker hands out 3. Clock runs out: the pilot hands out 3 and the whole crew drinks 1.',
-  wins: 'The crew wins if it rips off all three pieces before the clock runs out. Otherwise the pilot wins.',
+  story: 'One of you drives a giant robot. Everyone else has to take it apart.',
+  how: ['THE PILOT: SMASH people. Your second button is a weapon, and it changes.', 'EVERYONE ELSE: grab propane and THROW it at the robot. Its back is best.', 'Or grab the TOW HOOK and run around its legs to trip it.', 'Robot down? CLIMB on and mash RIP. Rip off three pieces to win.'],
+  phone: 'EVERYONE ELSE\nStick: run\nTHROW and DIVE\nOn the robot: mash RIP, hold HOLD ON\n\nPILOT\nStick: walk\nSMASH, and your weapon',
+  drinks: 'Flattened: drink 1. Robot in pieces: the pilot drinks 3. Time runs out: everyone else drinks 1.',
+  wins: 'Rip off three pieces before time runs out. If you can not, the pilot wins.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test;

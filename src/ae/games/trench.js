@@ -87,11 +87,11 @@ export default {
   id: 'trench', title: 'TRENCH', color: '#C9A050', phoneBg: '#15120C', music: 'trench', musicVol: 0.42,
   tagline: 'Wrong field. Wrong century. Take the hill.',
   tags: ['Top-down war', 'Whole squad together', '3 pushes'],
-  story: 'The boys went looking for the paintball place and walked into fog. When it cleared they had helmets, rifles and a sergeant screaming at them. Then the sergeant caught one. Somebody has to finish his war: three pushes, one big gun, a lot of mud.',
-  how: ['Left stick walks. Your gun fires BY ITSELF at the closest enemy. The right stick aims it.', 'Everyone has a job: rifle, machine gun, medic, grenades, wire cutters, radio, sniper.', 'Red rings on the mud are shells coming in: get out. Craters, trenches and sandbags save you. Stand in the wire to cut it.', 'Down? A friend stands next to you. Nobody comes? You come back from the rear, while the reinforcements last.'],
-  phone: 'Left stick: walk.\nRight stick: aim (it fires by itself).\nRed rings are shells: move!',
-  drinks: 'Every time you go down, drink 1 (max 3). Lose the battle: everybody drinks 1 more. The hero of the squad hands out 3 if you take the hill (1 if you don\'t).',
-  wins: 'Take the hill together. The hero (most kills and objectives) wins.',
+  story: 'You are soldiers now. Take the hill together.',
+  how: ['Walk forward. Your gun shoots by itself at whoever is closest.', 'Red rings mean a bomb is coming. Move.', 'Hide in holes and behind sandbags. Stand at the wire to cut it.', 'Friend down? Stand next to them to get them up.'],
+  phone: 'Left stick: walk\nRight stick: aim\nIt shoots by itself',
+  drinks: 'You go down: drink 1 (3 at most). Lose: everyone drinks 1. The hero hands out 3.',
+  wins: 'Take the hill together. The best soldier is the hero.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), rich = !ctx.test;

@@ -35,11 +35,11 @@ export default {
   id: 'chasecam', title: 'CHASE CAM', color: '#FF3D5A', phoneBg: '#14060A', music: 'strungout', musicVol: 0.42,
   tagline: 'The camera only follows the star. Fall out of the shot and you are cut.',
   tags: ['Over the shoulder', 'Last one in the shot', '3 scenes'],
-  story: 'You are the stunt runners in the big chase of a very expensive action movie. There is one camera, on the back of a motorbike, and the director only films the star: whoever is out in front. Everyone else has to stay in the shot. Over the rooftops, through the market, down into the subway. Fall out of frame and you are cut from the movie.',
-  how: ['You run by yourself. Stick LEFT and RIGHT to steer, push it UP to sprint (watch the bar), pull it DOWN to ease off.', 'JUMP clears crates and the gaps between roofs. SLIDE gets under signs and pipes, and sliding into someone trips them.', 'The camera rides behind whoever is in front. Drop behind it, run wide out of the frame, or take the other side of a wall and you have a second and a half to get back in. The bike never slows down, so even the star can be cut.', 'Cut? You join the stunt crew: drop crates in front of the star. Last one in the shot, or first to the end, is the star of the scene.'],
-  phone: 'Stick: steer. Up to sprint.\nJUMP and SLIDE.\nCut? DROP A CRATE in front of the star.',
-  drinks: 'Every cut is a sip (falling off a roof is two). The biggest star hands out 3.',
-  wins: 'Star of a scene 3 points, still in the shot at the end 1, a crate that trips someone 1. Most points wins.',
+  story: 'You are in a movie chase. The camera follows whoever is in front. Stay in the picture.',
+  how: ['You run by yourself. Steer, and push UP to sprint.', 'JUMP over gaps and crates. SLIDE under signs and pipes.', 'Out of the picture? You have a second to get back, or you are cut.', 'Cut? Drop crates in front of the leader.'],
+  phone: 'Stick left and right: steer\nStick up: sprint\nJUMP and SLIDE\nCut: DROP A CRATE',
+  drinks: 'Cut: drink 1. Fell off a roof: drink 2. The winner hands out 3.',
+  wins: 'Most points. Be the last one in the picture, or first to the end.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L();

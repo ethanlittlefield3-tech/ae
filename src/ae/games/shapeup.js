@@ -34,11 +34,11 @@ export default {
   id: 'shapeup', title: 'SHAPE UP', color: '#FF4FD8', phoneBg: '#12051F', music: 'pixel', musicVol: 0.42,
   tagline: 'A wall with a hole in it is coming. Be the shape of the hole.',
   tags: ['Game show', 'Last one dry', '3 rounds'],
-  story: 'Live from a studio that smells like chlorine: it is SHAPE UP, the only game show where the walls move and the contestants do not. A wall with a hole in it slides down the stage. Be the shape of the hole, or go for a swim in front of a studio audience.',
-  how: ['Your phone has four poses: REACH, STAR, SQUAT and PLANE. Tap one and you hold it.', 'Every wall has a hole in your lane. Its glowing rim is the colour of the pose that fits.', 'Strike the right pose before the wall gets to you. Wrong shape and you are swept into the pool.', 'The walls speed up, every lane gets its own hole, and later walls come two in a row. Last one dry wins the round. Three rounds.'],
-  phone: 'Four buttons, four poses.\nMatch the hole in your lane.',
-  drinks: 'The first one in the pool each round drinks. The last one dry hands out 2.',
-  wins: 'Most rounds as the last one dry wins.',
+  story: 'A wall with a hole in it is coming at you. Make the shape of the hole.',
+  how: ['Look at the hole in your lane.', 'Tap the pose that fits: REACH, STAR, SQUAT or PLANE. The colors match.', 'Wrong pose and the wall pushes you into the pool.', 'The walls get faster.'],
+  phone: 'Four buttons, four poses\nTap the one that fits your hole',
+  drinks: 'First in the pool: drink 1. The last one dry hands out 2.',
+  wins: 'Be the last one dry.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();

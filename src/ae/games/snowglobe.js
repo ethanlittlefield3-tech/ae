@@ -36,11 +36,11 @@ export default {
   id: 'snowglobe', title: 'SNOW GLOBE', color: '#8FE3FF', phoneBg: '#071722', music: 'moonheist', musicVol: 0.4,
   tagline: 'A tiny town in a snow globe. One of you has the mittens on.',
   tags: ['One vs the rest', 'Last one standing', 'Everyone gets the mittens'],
-  story: 'Grandma\'s snow globe from the gift shop: one tiny town, one tavern, one very unlucky snowman. You are all two inches tall and living in it. Somebody\'s cousin just found it on the coffee table, and the cousin has their mittens on.',
-  how: ['One friend is THE KID: the stick tilts the globe, SHAKE throws everyone into the water, SPIN turns the town.', 'Everyone else lives in the town. Run uphill. The edge of the town drops into the gutter: fall in and you are out.', 'HOLD ON grabs the tree, the lamp, the snowman or the sign. Your grip runs out. The pond is ice.', 'Fell in? Blow BUBBLES up under whoever is near the edge.'],
-  phone: 'The kid: stick tilts, SHAKE, SPIN.\nIn the town: stick runs, HOLD ON grabs the nearest thing, HOP hops.\nIn the gutter: stick swims round, BUBBLE.',
-  drinks: 'Fall in the gutter: drink 1. If half the town is still standing when the clock runs out, the kid drinks 1. The winner hands out 2.',
-  wins: 'Most points: 2 for every round you are still standing, 1 for everyone you tip into the gutter as the kid, 1 for every friend your bubbles send over.',
+  story: 'You live in a snow globe. One of you is the kid who shakes it.',
+  how: ['THE KID: tilt, SHAKE and SPIN the globe to throw everyone off.', 'EVERYONE ELSE: run uphill. Fall off the edge and you are out.', 'HOLD ON to a tree or a lamp. Your grip does not last long.', 'Fell in? Blow BUBBLES under your friends.'],
+  phone: 'THE KID\nStick: tilt\nSHAKE and SPIN\n\nIN TOWN\nStick: run\nHOLD ON and HOP\n\nFELL IN\nStick: swim\nBUBBLE',
+  drinks: 'Fall in: drink 1. If half of you are still up, the kid drinks 1. The winner hands out 2.',
+  wins: 'Most points. Stay in town, or throw friends off as the kid.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();

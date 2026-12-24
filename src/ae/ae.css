@@ -127,14 +127,23 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 
 /* ----- the story card before a game ----- */
 #ae-story { background: radial-gradient(ellipse at 50% 20%, color-mix(in srgb, var(--kc, #FF6A2B) 22%, transparent), transparent 62%), #0B110Eee; }
-#ae-story .card { position: absolute; left: 7vw; right: 7vw; top: 7vh; bottom: calc(5.6vh + clamp(11px, 1.05vw, 17px) * 1.64 + 4px + 1.6vh); display: grid; grid-template-columns: 1.25fr 1fr; gap: 3vw; align-items: center; animation: slidein .4s ease-out both; }
-#ae-story .kick { font: 800 calc(clamp(12px, 1.3vw, 21px) * var(--sl, 1))/1 var(--font); letter-spacing: .34em; color: var(--dim); }
+#ae-story .card { position: absolute; left: 7vw; right: 7vw; top: 7vh; bottom: calc(5.6vh + clamp(11px, 1.05vw, 17px) * 1.64 + 4px + 1.6vh); display: grid; grid-template-columns: 1.1fr 1fr; gap: 3vw; align-items: center; animation: slidein .4s ease-out both; }
+#ae-story .kick { font: 800 calc(clamp(12px, 1.3vw, 21px) * var(--sl, 1))/1.3 var(--font); letter-spacing: .2em; color: var(--dim); }
 #ae-story h1 { margin: .12em 0 .2em; font: 800 calc(clamp(44px, 7.4vw, 124px) * var(--sl, 1))/.9 var(--font); letter-spacing: .03em; color: var(--kc, var(--ember)); -webkit-text-stroke: 3px #0E1512; paint-order: stroke fill; text-shadow: 7px 7px 0 #050806; transform: rotate(-2deg); transform-origin: left; }
-#ae-story .tale { font: 600 calc(clamp(16px, 1.95vw, 31px) * var(--sl, 1))/1.35 var(--font); color: var(--ink); max-width: 30em; }
+#ae-story .tale { font: 600 calc(clamp(18px, 2.3vw, 37px) * var(--sl, 1))/1.35 var(--font); color: var(--ink); max-width: 30em; }
 #ae-story .how { background: #121C17; border: 4px solid #0E1512; outline: 3px solid var(--kc, var(--ember)); border-radius: 24px; padding: 2.4vh 1.8vw; box-shadow: var(--pop); transform: rotate(1.4deg); }
 #ae-story .how h3 { margin: 0 0 .5em; font: 800 calc(clamp(14px, 1.5vw, 24px) * var(--sh, 1))/1 var(--font); letter-spacing: .24em; color: var(--kc, var(--ember)); }
-#ae-story .how li { font: 600 calc(clamp(14px, 1.5vw, 24px) * var(--sh, 1))/1.3 var(--font); margin: 0 0 .55em; } #ae-story .how ul { margin: 0; padding-left: 1.1em; }
-#ae-story .how .dr { margin-top: .8em; padding-top: .7em; border-top: 2px dashed var(--line); font: 700 calc(clamp(13px, 1.35vw, 22px) * var(--sh, 1))/1.3 var(--font); color: #FFD23A; }
+#ae-story .how li { font: 600 calc(clamp(15px, 1.72vw, 28px) * var(--sh, 1))/1.3 var(--font); margin: 0 0 .55em; } #ae-story .how ul { margin: 0; padding-left: 1.1em; }
+#ae-story .how .dr { margin-top: .8em; padding-top: .7em; border-top: 2px dashed var(--line); font: 700 calc(clamp(14px, 1.5vw, 24px) * var(--sh, 1))/1.3 var(--font); color: #FFD23A; }
+#ae-story .how .dr b { display: inline-block; margin-right: .5em; letter-spacing: .12em; color: var(--kc, var(--ember)); } #ae-story .how .dr.hide { display: none; } #ae-story .how .dr + .dr { margin-top: .5em; padding-top: 0; border-top: 0; }
+/* a brief: the game holds still and says what is new (ctx.brief) */
+#ae-brief { display: none; position: absolute; inset: 0; z-index: 30; background: rgba(5, 8, 6, .62); align-items: center; justify-content: center; } body.st-game.briefing #ae-brief { display: flex; }
+body.briefing #ae-hud, body.briefing #ae-hud * { animation-play-state: paused !important; }
+#ae-brief .box { box-sizing: border-box; width: min(76vw, 1150px); max-height: 92vh; padding: 4vh 3.4vw 3vh; background: #121C17; border: 4px solid #0E1512; outline: 4px solid var(--kc, var(--ember)); border-radius: 26px; box-shadow: var(--pop); animation: slidein .3s ease-out both; }
+#ae-brief h2 { margin: 0 0 .3em; font: 800 clamp(30px, 4.4vw, 76px)/1 var(--font); letter-spacing: .03em; color: var(--kc, var(--ember)); } #ae-brief p { margin: 0; font: 600 clamp(19px, 2.3vw, 38px)/1.35 var(--font); color: var(--ink); white-space: pre-line; }
+#ae-brief .foot { display: flex; align-items: center; justify-content: space-between; gap: 2vw; margin-top: 3vh; font: 700 clamp(13px, 1.2vw, 20px) var(--font); color: var(--dim); } #ae-brief .foot > span { flex: none; }
+#ae-brief .ae-rdy { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .45em; }
+#ae-brief .bar { margin-top: 1.6vh; height: 8px; background: #1A2620; border-radius: 99px; overflow: hidden; } #ae-brief .bar i { display: block; height: 100%; background: var(--kc, var(--ember)); transform-origin: left; }
 #ae-story .bar { position: absolute; left: 7vw; right: 7vw; bottom: 3.4vh; height: 10px; background: #1A2620; border-radius: 99px; overflow: hidden; }
 #ae-story .bar i { display: block; height: 100%; background: var(--kc, var(--ember)); transform-origin: left; }
 #ae-story .go { position: absolute; left: 7vw; bottom: 5.6vh; font: 700 clamp(12px, 1.2vw, 19px) var(--font); letter-spacing: .14em; color: var(--dim); }

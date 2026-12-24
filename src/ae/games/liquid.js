@@ -41,11 +41,11 @@ export default {
   id: 'liquid', title: 'LIQUID', color: '#5CF2E0', phoneBg: '#04161A', music: 'liquid', musicVol: 0.42,
   tagline: 'Somebody spiked the punch. Now you are the punch.',
   tags: ['Downhill race', 'Everyone for themselves', 'One big mountain'],
-  story: 'Somebody spiked the punch at the summit lodge, and the boys turned into it. Seven puddles, one very big mountain, and a punch bowl at the bottom. Flow, freeze, splat and evaporate your way down. Any route counts. First one back in the bowl wins.',
-  how: ['You are liquid: gravity does the work. Steer with the stick, push UP to flow faster.', 'Hold FREEZE to be an ice cube: much faster on snow and ice, but you barely steer, and a hard knock or a long fall shatters you.', 'Water grips, rides the creek and fits down storm drains (big shortcuts). Hot rocks boil it, goats drink it. Tap HOP over dams and rocks.', 'Fall off a cliff onto rock and you SPLAT. Land in the creek and you are fine. Any route down counts.'],
-  phone: 'Stick: steer, UP to flow faster.\nFREEZE (hold): turn into ice.\nHOP: a little jump.',
-  drinks: 'Every splat, shatter or evaporation is a sip (3 at most). Fall too far behind and the sky drops you back in: a sip. Last into the bowl drinks 1, anyone who never gets there drinks 2. First into the bowl hands out 3.',
-  wins: 'First into the punch bowl at the bottom wins.',
+  story: 'You are spilled punch. Race down the mountain to the bowl.',
+  how: ['You flow downhill by yourself. Steer, and push UP to go faster.', 'Hold FREEZE to turn into ice: very fast on snow, but hard to steer.', 'Follow the water. Drains are shortcuts.', 'Stay off hot rocks, and do not fall off cliffs.'],
+  phone: 'Stick: steer (up: faster)\nFREEZE: hold to turn into ice\nHOP: a small jump',
+  drinks: 'Splat: drink 1 (3 at most). Last one drinks 1. The winner hands out 3.',
+  wins: 'Be first in the bowl.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, rich = !ctx.test;

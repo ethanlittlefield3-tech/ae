@@ -30,11 +30,11 @@ export default {
   id: 'mower', title: 'MOWER', color: '#8BE04E', phoneBg: '#0d1f0b', music: 'fishing', musicVol: 0.45,
   tagline: 'A planet the size of a back yard. Mow the most of it.',
   tags: ['Everyone for themselves', 'Steal their stripes', 'Tiny planet'],
-  story: 'Dad said whoever mows the lawn gets the car this weekend. Dad did not say the lawn is an entire planet. Dad did not say there are seven of you and seven mowers. Dad has gone to the store.',
-  how: ['Point the stick where you want to go. Every blade you cut turns your colour. Most lawn at the buzzer wins.', 'Drive over someone else\'s stripes and they are yours now.', 'TURBO into someone and their engine dies: PULL the cord to start it again.', 'Gnomes kill your engine. The dog gets out and goes after whoever is winning.', 'The mirror in the corner shows the far side of the planet.'],
-  phone: 'Stick: point it where you want to go. Let go and you roll straight on.\nTURBO: a burst. Turbo into someone to kill their engine.\nEngine dead? Tap PULL! to start it.',
-  drinks: 'Your engine dies (gnome, dog or a ram): drink 1. Last place drinks 2 more. Most lawn hands out 2.',
-  wins: 'Most lawn at the buzzer.',
+  story: 'Whoever mows the most lawn gets Dad\'s car. The lawn is a whole planet.',
+  how: ['Point the stick where you want to go. The grass you cut is yours.', 'Drive over a friend\'s grass to steal it.', 'TURBO into a friend to kill their engine.', 'Do not hit gnomes. Watch out for the dog.'],
+  phone: 'Stick: point where you want to go\nTURBO: go fast, ram a friend\nEngine dead: tap PULL!',
+  drinks: 'Engine dies: drink 1. Last place drinks 2. The winner hands out 2.',
+  wins: 'Have the most lawn when time runs out.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test;

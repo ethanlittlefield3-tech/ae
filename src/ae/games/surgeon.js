@@ -100,11 +100,11 @@ export default {
   id: 'surgeon', title: 'DRUNK SURGEON', color: '#2EE6C8', phoneBg: '#062220', music: 'surgeon', musicVol: 0.36,
   tagline: 'One patient. Seven surgeons. Nobody is sober.',
   tags: ['Co-op', 'One patient each time', '3 patients'],
-  story: 'The real surgeons are at the bar. You are the night shift. Three patients are on the way in, each with something inside them that should not be, and the only thing steadier than your hands is the heart monitor. For now.',
-  how: ['Your phone moves your hand. You hold ONE tool: scalpel, tongs, sponge, stapler, paddles or the syringe.', 'The orders on the left say what the patient needs and whose tool does it.', 'Your hand sways. Every sip tonight makes it sway more. Cut off the dotted line and he bleeds.', 'Keep him asleep (syringe), keep his heart going (paddles: hands off when they ZAP), staple him shut. Three patients.'],
-  phone: 'Stick: move your hand.\nBig button: use your tool (hold it).\nSWAP: trade for a tool nobody is holding.',
-  drinks: 'Drink 1 for every blunder you make (nick, yank an organ, zap a friend), up to 3. Drink 1 for every patient the crew loses. Save every one and everyone hands out 1. The MVP hands out 2 more.',
-  wins: 'Save at least two of the three patients.',
+  story: 'You are the doctors tonight. Your hands shake. Good luck.',
+  how: ['You each hold ONE tool. The TV says which tool the patient needs.', 'Your turn? Move your hand there and hold the button.', 'Go slow. Your hand shakes, and cutting off the line is bad.', 'Need another tool? SWAP takes one nobody is holding.'],
+  phone: 'Stick: move your hand\nBig button: hold to use your tool\nSWAP: change tools',
+  drinks: 'Hurt the patient: drink 1. Lose a patient: everyone drinks 1. The best doctor hands out 2.',
+  wins: 'Save most of the patients. You all win together.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), NCASE = clamp(ctx.opt('surcases', 3) | 0, 1, 3), WOB = ctx.opt('surwob', 1);

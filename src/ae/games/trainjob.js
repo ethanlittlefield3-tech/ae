@@ -30,11 +30,11 @@ export default {
   id: 'trainjob', title: 'WILD WEST TRAIN JOB', color: '#E2724E', phoneBg: '#1E100A', music: 'trainjob', musicVol: 0.45,
   tagline: 'Horses. A gold train. A bridge full of dynamite. High noon.',
   tags: ['Co-op movie', 'Everyone together', '10 scenes'],
-  story: "The Iron Duchess hauls a whole mine's worth of gold across the desert every Tuesday, and today is Tuesday. Your gang has horses, a plan, and a worrying amount of dynamite. Ride the train down, fight your way along the roof, blow the safe, lose the posse, blow the bridge, and settle it with the Sheriff of Dry Gulch at high noon. Then split the gold. Fairly. Probably.",
-  how: ['Your phone is a stick and a button. The button changes every scene and says what it does.', 'Catch the train on horseback, punch the guards off the roof, blow the safe, shoot the posse\'s hats off.', 'Duck under the low bridges. Never draw before the TV says DRAW.', 'At the end you split the gold, or take it all. Everyone picks in secret.'],
-  phone: 'Watch the big screen.\nYour button changes every scene.',
-  drinks: 'Every screw-up is a sip (3 at most). The Most Wanted hands out 3. A lone thief hands out 2 and everyone else drinks 1; caught in a standoff, every thief drinks 2.',
-  wins: 'A LEGEND ending (60% or more) and the whole gang wins. A lone thief always wins.',
+  story: 'Rob a train full of gold, scene by scene, like in a cowboy movie.',
+  how: ['You have a stick and one button.', 'Every scene is different. Your phone says what the button does.', 'Mess up and the movie goes on, but your score drops.', 'At the end, secretly choose: share the gold, or take it all.'],
+  phone: 'Stick and one button\nThe button changes in every scene',
+  drinks: 'Mess up: drink 1 (3 at most). The best player hands out 3. Thieves who get caught drink 2.',
+  wins: 'Get a score of 60% or more together. Or be the only one who steals the gold.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L0 = ctx.quality.L(), test = !!ctx.test;

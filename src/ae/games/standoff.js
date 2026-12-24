@@ -33,11 +33,11 @@ export default {
   id: 'standoff', title: 'STANDOFF', color: SUN, phoneBg: '#1E0F08', music: 'trainjob', musicVol: 0.35,
   tagline: 'Everybody has a finger gun. Nobody has a plan.',
   tags: ['Talk it out', 'Last two standing', 'Shoot in secret'],
-  story: 'A one-street town. The sun is going down. Somebody owes somebody money, somebody kissed somebody\'s cousin, and now all of you are standing in a circle in the dust with a finger gun. Mortimer the undertaker has a tape measure out. He would love to sell a box or two. Talk your way out, make a deal, then break it. Two shots and you are down. Last two standing walk away.',
-  how: ['Fifteen seconds: make deals OUT LOUD. "I\'ll shoot BO if you shoot BO."', 'Then, in secret on your phone, pick one friend to shoot. Or DUCK (twice a game).', 'Two shots and you are down. One shot only takes your hat. A duck makes every shot at you miss.', 'A round where nobody drops moves the clock toward noon. At HIGH NOON one shot drops you.', 'The TV shows who shot whom. Last two standing win.'],
-  phone: 'Pick a friend to shoot, or DUCK.\nKnocked out: guess who drops next.',
-  drinks: 'Dropped: 2 (first one down: 3). Every graze is a sip. The last two standing hand out 3, the best shot hands out 2, and a right guess from the undertaker\'s bench hands out a sip.',
-  wins: 'The last two standing win.',
+  story: 'You are standing in a circle, pointing finger guns. Make a deal. Or break it.',
+  how: ['First, talk OUT LOUD. Make a deal, or lie.', 'Then secretly pick who to shoot, or DUCK. You can duck twice a game.', 'Two shots and you are out.', 'The TV shows who shot who.'],
+  phone: 'Pick a friend to shoot, or DUCK\nOut? Guess who is next',
+  drinks: 'Out: drink 2 (first one out: 3). Hit once: drink 1. The last two standing hand out 3.',
+  wins: 'Be one of the last two standing.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L();

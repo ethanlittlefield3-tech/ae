@@ -36,11 +36,11 @@ export default {
   id: 'godseye', title: "GOD'S EYE", color: '#FF3D7F', phoneBg: '#12050A', music: 'abduction', musicVol: 0.4,
   tagline: 'One of you just became the city\'s super computer. The rest of you are on its list.',
   tags: ['One vs the rest', 'Survive the clock', 'Everyone gets a turn'],
-  story: 'Somebody plugged their phone into the city\'s brand new super computer to charge it, and now they ARE the super computer. It runs the traffic, the satellites, the bollards and every delivery drone downtown, and it has decided the rest of you are a problem. The police are on their way. Last that long.',
-  how: ['One friend is GOD\'S EYE: the stick flies the targeting eye, USE fires the power it shows, NEXT swaps power.', 'Four powers, each on its own timer: LASER from orbit, a hacked CAR down a road, a CAGE of bollards, a hunter DRONE.', 'Everyone else: run with the stick, DASH out of trouble. Red on the ground means move.', 'Hit? You are DOWN. Stand next to a downed friend to REBOOT them. Anyone still up when the clock hits zero wins the round.'],
-  phone: 'Runners: stick runs, DASH dodges. Stand by a downed friend to reboot them.\nGOD\'S EYE: stick aims, USE fires, NEXT swaps power.',
-  drinks: 'Every hit is a sip (2 a round at most). GOD\'S EYE drinks 1 for every friend still standing at the end (3 at most).',
-  wins: 'Most points: 2 for every round you finish standing, 1 for every reboot, and as GOD\'S EYE 1 for every hit and 3 for taking out everyone.',
+  story: 'One of you is a super computer that runs the city, and wants the rest of you gone.',
+  how: ['THE COMPUTER: move the eye and press USE to fire. NEXT changes the weapon.', 'EVERYONE ELSE: run. Red on the ground means move. DASH to dodge.', 'Friend down? Stand next to them to get them up.', 'Still standing when the time is up? You win the round.'],
+  phone: 'RUNNER\nStick: run\nDASH: dodge\n\nCOMPUTER\nStick: aim\nUSE: fire\nNEXT: change weapon',
+  drinks: 'Hit: drink 1. The computer drinks 1 for every friend still standing.',
+  wins: 'Most points. Stay on your feet, help friends up, and hit people as the computer.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test;

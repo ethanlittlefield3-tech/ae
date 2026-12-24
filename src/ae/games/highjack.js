@@ -104,11 +104,11 @@ export default {
   id: 'highjack', title: 'HIGHJACK', color: '#9F7AFF', phoneBg: '#140F26', music: 'highjack', musicVol: 0.42,
   tagline: 'Jump out of one plane. Take over another. Save the President.',
   tags: ['Co-op movie', 'Everyone together', '10 scenes'],
-  story: "Somebody hijacked the President's jet, and the only team close enough is the seven of you: tactical vests bought this morning, a cargo plane borrowed this afternoon. The plan is simple. Jump out of your plane, land on theirs, blow the hatch, punch everything, save the President. It's a five minute action movie and you are the stars.",
-  how: ['Your phone is a stick and one button. The button changes every scene and says what it does.', 'Skydive onto the jet, crawl the roof, punch goons, dodge cargo, shoot up the aisle, beat the General.', 'Mess up and the movie keeps rolling. It just gets dumber.', 'At the end the President takes one question. Make it a stupid one.'],
-  phone: 'Watch the big screen.\nYour button changes every scene.',
-  drinks: 'Every screw-up is a sip (3 at most). The MVP hands out 3. The President picks one of you to drink.',
-  wins: 'A FRESH review (60% or more) and the whole crew wins.',
+  story: 'Bad guys took the President\'s plane. Jump onto it and save the President.',
+  how: ['You have a stick and one button.', 'Every scene is different. Your phone says what the button does.', 'Mess up and the movie goes on, but your score drops.'],
+  phone: 'Stick and one button\nThe button changes in every scene',
+  drinks: 'Mess up: drink 1 (3 at most). The best player hands out 3. The President picks someone to drink.',
+  wins: 'Get a score of 60% or more. You all win together.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L0 = ctx.quality.L(), test = !!ctx.test;

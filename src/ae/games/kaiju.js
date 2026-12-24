@@ -50,11 +50,11 @@ export default {
   id: 'kaiju', title: 'KAIJU NIGHT', color: '#FF5E3A', phoneBg: '#120818', music: 'robot', musicVol: 0.42,
   tagline: 'One of you is two hundred feet tall. The rest of you are looking up.',
   tags: ['First person', 'One giant vs everyone', '3 reels'],
-  story: 'The drive-in is showing a monster movie tonight, and the monster looks a lot like one of your friends. Same head. Same arms. Two hundred feet taller. Every screen on the TV is somebody\'s eyes: you are down on the pavement, and it fills the sky. The alleys are too narrow for its feet. Probably.',
-  how: ['Every screen is somebody\'s eyes. One friend is THE GIANT (the big screen): stick UP walks, LEFT and RIGHT turn. STOMP leaps a stride ahead onto the ring. ROAR blows everyone near off their feet.', 'Everyone else is tiny, down in the street: stick UP runs, LEFT and RIGHT turn. DIVE rolls you out from under a foot. Hide for 75 seconds.', 'A foot is wider than an alley. Near a building it lands on the ROOF (grey ring) and knocks the building down (big ones take more). In the open street the ring is RED.', 'Three reels, a new giant each time. The last 20 seconds of a reel are a RAMPAGE.'],
-  phone: 'Stick UP moves, LEFT and RIGHT turn.\nTiny: DIVE. Giant: STOMP and ROAR.',
-  drinks: 'Every time the giant stomps you, drink 1. If more than half of the tiny friends survive a reel without a stomp, the giant drinks 3. Most points hands out 2.',
-  wins: 'Most points: 3 for every reel you get through without a stomp, 1 for every friend you stomp as the giant.',
+  story: 'One of you is a giant monster. Everyone else is tiny and has to hide.',
+  how: ['THE GIANT: walk, and STOMP on the ring in front of you. ROAR knocks people over.', 'TINY: run into the alleys. The giant\'s foot does not fit.', 'Red ring on you? DIVE.', 'The giant can knock buildings down, so keep moving.'],
+  phone: 'Stick up: walk\nStick left and right: turn\n\nTINY: DIVE\nGIANT: STOMP and ROAR',
+  drinks: 'Stomped: drink 1. If most of you survive, the giant drinks 3. Most points hands out 2.',
+  wins: 'Most points. Do not get stomped. The giant scores by stomping.',
 
   create(ctx) {
     const { players, hud, renderer } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();

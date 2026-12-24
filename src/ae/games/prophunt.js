@@ -279,11 +279,11 @@ export default {
   id: 'prophunt', title: 'PROP HUNT', color: '#FF8A1F', phoneBg: '#1A110A', music: 'prophunt', musicVol: 0.35,
   tagline: 'Hold still. Uncle Dale has a scope.',
   tags: ['Hide and shoot', 'Everyone gets the rifle', 'A round each'],
-  story: "Uncle Dale's hunting cabin. Somebody found Dale's special moonshine, and now all of you are stuff on his wall. Dale knows every single thing on that wall, and he keeps a rifle by the door. Each round one of you is Dale. Everybody else: hold. Very. Still.",
-  how: ['Each round one of you gets the rifle and turns their back on the TV.', 'HIDE (30 s): steer your thing with the stick. SWAP to be something else. LOCK IN when you blend in.', 'HUNT (30 s): the hunter scopes the wall with the stick and FIRES. Few bullets. A miss smashes Uncle Dale\'s stuff.', 'Still hidden: creep slowly, or TAUNT for points. Shot: you are a ghost. HAUNT rattles stuff near the scope to waste a bullet.'],
-  phone: 'Hiding: stick moves your thing, SWAP changes it, LOCK IN.\nHunter: turn your back, then the stick aims the scope. FIRE.\nShot: HAUNT rattles things near the scope.',
-  drinks: 'Every time you get shot: 1 sip. A hunter who hits nobody: 2. The top score hands out 3.',
-  wins: 'Most points once everyone has had the rifle. A hit 3, clearing the wall 4, surviving 4, a taunt 2.',
+  story: 'You are all things on Uncle Dale\'s wall. One of you is Dale, with a rifle.',
+  how: ['THE HUNTER: turn away from the TV while the others hide.', 'HIDING: move next to things that look like you. SWAP to change. Then LOCK IN.', 'Then the hunter looks for you. Only a few bullets.', 'Shot? You are a ghost. HAUNT shakes things to fool the hunter.'],
+  phone: 'HIDING\nStick: move\nSWAP: be something else\nLOCK IN: stay there\n\nHUNTER\nStick: aim\nFIRE',
+  drinks: 'Shot: drink 1. Hunter who hits nobody: drink 2. Most points hands out 3.',
+  wins: 'Most points. Stay hidden, and hit friends as the hunter.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L();

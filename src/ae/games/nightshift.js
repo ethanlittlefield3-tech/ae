@@ -161,11 +161,11 @@ export default {
   id: 'nightshift', title: 'NIGHT SHIFT', color: '#8CFFC1', phoneBg: '#061410', music: 'bear', musicVol: 0.3,
   tagline: 'A gas station at 3 AM. Keep the customers happy. Spot the one that is not human.',
   tags: ['Horror', 'Whole crew together', '1 AM to 6 AM'],
-  story: 'You are the night shift at the only gas station on Route 9. The fog is in, the radio is weird, and the customers keep coming: coffee, hot dogs, smokes, gas on pump 3. Keep them happy or the review tanks. But some of them are not people. They are wearing people. The cat knows. The cameras know. If you serve one, the lights go out.',
-  how: ['Move with the stick. USE grabs things (coffee, hot dogs, smokes, ice, the key) and hands them over. Gas and lotto: USE at the register.', 'Hold KICK OUT on a customer to throw them out. Throw out a real person and the review drops.', 'Not human: the cat hisses, no shadow, weird money, the head turns all the way round. Stand at the camera desk: the cams show what they really are.', 'Serve one, or let one wait, and it hunts. Taken into the fog? Mash BANG to come back. Power out? The breaker is outside.'],
-  phone: 'Stick: move.\nUSE: grab, hand over, ring up.\nHold KICK OUT: throw a customer out.',
-  drinks: 'Throw out a real customer: drink 1. Get taken: drink 2. Serve something that is not human: drink 1. Employee of the Month hands out 2.',
-  wins: 'Most points at 6 AM is Employee of the Month (if the store is still open).',
+  story: 'You work nights at a gas station. Some customers are not human.',
+  how: ['Bring customers what they ask for. USE picks things up and hands them over.', 'Not human? Hold KICK OUT to throw them out.', 'How to tell: the cat hisses, no shadow, a spinning head. The cameras show it too.', 'Serve one and it hunts you. Taken? Mash BANG to get back.'],
+  phone: 'Stick: walk\nUSE: pick up, hand over, ring up\nKICK OUT: hold to throw a customer out',
+  drinks: 'Throw out a real person or serve a fake one: drink 1. Taken: drink 2. Best worker hands out 2.',
+  wins: 'Most points at 6 AM. Keep the store open.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), LEN = Math.max(30, ctx.opt('nslen', 300)), AUTO = !!ctx.opt('nsauto', 1), BANGS = Math.max(1, ctx.opt('nsbang', 10));

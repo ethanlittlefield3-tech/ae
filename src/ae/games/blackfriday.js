@@ -77,11 +77,11 @@ export default {
   id: 'blackfriday', title: 'BLACK FRIDAY', color: '#FFD23A', phoneBg: '#1A0E0C', music: 'blackfriday', musicVol: 0.38,
   tagline: 'The doors open at midnight. Hold the store.',
   tags: ['Horde defence', 'Everyone together', 'Until closing'],
-  story: 'Corporate put the whole crew on the night shift. At midnight the doors open and a few hundred shoppers want the same twenty-four TVs. Nobody gets past the registers, nobody walks out with a TV, and nobody touches the manager.',
-  how: ['Left stick walks. Your weapon fires BY ITSELF at the closest shopper (TV thieves first). The right stick aims it.', 'Seven different weapons, from a price-tag gun to clearance fireworks. Stop shoppers to get promoted: every promotion makes your weapon better.', 'Door-crashers and resellers grab the doorbuster TVs and run for the doors. Stop them and the TV goes back on the pallet. Lose every TV and the night is over.', 'Stand on the yellow pad by a door to roll its shutter down for a while. Walk over crates for power-ups. Stand next to a friend who is down to get them back up.'],
-  phone: 'Left stick: walk.\nRight stick: aim (it fires by itself).\nStand on a yellow door pad: shutter.\nWalk over crates to grab them.',
-  drinks: 'Every time you go down, drink 1 (up to 3). Every 8 TVs that walk out the doors, the whole crew drinks 1. The best shopper-stopper hands out 1, or 3 if the crew lasts until closing or beats its best time.',
-  wins: 'Most shoppers stopped wins. Last until closing for a bonus.',
+  story: 'The doors open at midnight. Hundreds of shoppers want your TVs. Hold the store together.',
+  how: ['Walk around. Your weapon shoots by itself at whoever is closest.', 'Shoppers steal TVs and run for the doors. Stop them. No TVs left, game over.', 'Stand on a yellow pad to shut that door for a while.', 'Grab crates for power-ups. Stand by a friend who is down to get them up.'],
+  phone: 'Left stick: walk\nRight stick: aim (or let it aim by itself)',
+  drinks: 'You go down: drink 1. Every 8 TVs lost: everyone drinks 1. The best worker hands out drinks.',
+  wins: 'Stop the most shoppers. Last until closing for a bonus.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L0 = Math.max(10, ctx.opt('close', 240)), L = ctx.quality.L(), rich = !ctx.test;

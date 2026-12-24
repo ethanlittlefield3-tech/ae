@@ -38,11 +38,11 @@ export default {
   id: 'gorilla', title: 'GORILLA WARFARE', color: '#A6FF3B', phoneBg: '#120A06', music: 'gorilla', musicVol: 0.42,
   tagline: 'One of you is forty storeys of gorilla. The rest of you live here.',
   tags: ['City smash', 'One gorilla vs everyone', 'Everyone gets a turn'],
-  story: 'Something very big climbed out of the harbour at rush hour, and it is wearing your friend\'s bandana. The news chopper is live over downtown. One of you is the gorilla. The rest of you are commuters with somewhere to be. Every round somebody new gets to be the gorilla.',
-  how: ['Each round one player is the GORILLA. Stomp with the stick. SMASH brings both fists down: buildings crack, then fall on whoever is near.', 'GORILLA: GRAB a little guy in front of you, then THROW them across town. Flattening people runs up the damage bill.', 'LITTLE GUYS: run the streets and slip down the alleys. DIVE rolls you out from under a fist. Grabbed? Mash WRIGGLE.', 'Crates of fireworks lie around. Run over one, then press ROCKET. A few rockets in quick succession and the gorilla is DAZED.'],
-  phone: 'Gorilla: stick stomps, SMASH, GRAB / THROW.\nLittle guys: stick runs, DIVE, ROCKET (find a crate first).',
-  drinks: 'Every time you get flattened, drink 1 (4 at most). The gorilla with the biggest damage bill hands out 3, and anyone never flattened hands out 1.',
-  wins: 'The gorilla with the biggest damage bill wins.',
+  story: 'One of you is a giant gorilla. Everyone else is in the city it is smashing.',
+  how: ['THE GORILLA: SMASH buildings and flatten people. GRAB someone and THROW them.', 'EVERYONE ELSE: run, hide in the alleys and DIVE away from its fists.', 'Grabbed? Mash WRIGGLE.', 'Pick up a crate and fire the ROCKET. A few hits make the gorilla dizzy.'],
+  phone: 'GORILLA\nStick: walk\nSMASH\nGRAB, then THROW\n\nLITTLE GUY\nStick: run\nDIVE\nROCKET: find a crate first',
+  drinks: 'Flattened: drink 1. Best gorilla hands out 3. Never flattened: hand out 1.',
+  wins: 'Do the most damage when you are the gorilla.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = ctx.test;

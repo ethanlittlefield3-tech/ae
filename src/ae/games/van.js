@@ -78,11 +78,11 @@ export default {
   id: 'van', title: 'GETAWAY VAN', color: '#F2B33D', phoneBg: '#2A1A10', music: 'van', musicVol: 0.42,
   tagline: 'Two vans. One boat. Lots of cops.',
   tags: ['Two crews', 'One job each', 'Race to the boat'],
-  story: 'Two crews hit the same bank on the same night. Now two vans with no roofs are tearing out of town with a million dollars each in the back, every one of you working one pedal, and there is room on the boat for exactly one crew. Across the city through the roadblocks, down the highway under a police helicopter, out to the docks where somebody keeps dropping shipping containers, and onto a boat that will wait for exactly nobody.',
-  how: ['Two crews, two vans, one boat: the first van to the boat wins. Lean into the other van, brake-check it, leave it your cops. Fill the heat meter and the cops box you in: $200,000 out of the bag buys you out, an empty bag means busted.', 'Your phone runs one part of your van: STEER, GAS, BRAKE, HORN or throwing CASH out the back. Your phone tells you what to do right now.', 'Bends are tight: the yellow sign means slow down, or you slide into the wall. Roadblocks have one gap; spike strips cover half the road.', 'Cops that drive over cash stop to pick it up. Brake hard with a cop on your bumper and he eats the back doors (not the SWAT truck). HONK at a biker and he falls off.', 'A dye pack in the bag? Throw it out before it pops. Lose the helicopter under a bridge. Watch the red rings at the docks. If the heat meter fills, you are busted.'],
-  phone: 'Your phone shows your job, and a hint for it.\nIt changes at every leg.',
-  drinks: 'First van to the boat: its MVP hands out 3 and the other crew drinks 1 each. A busted crew all drink, the driver 2.',
-  wins: 'The crew whose van reaches the boat first wins.',
+  story: 'Two teams robbed the same bank. There is one boat. First van there gets it.',
+  how: ['You each do one job in the van: steer, gas, brake, horn or cash. Your phone says which.', 'Slow down for turns. Go through the gap in roadblocks.', 'Throw CASH and the cops stop to pick it up. HONK at bikers.', 'Heat bar full? The cops stop you.'],
+  phone: 'Your phone shows your job and how to do it\nJobs change along the way',
+  drinks: 'Losing van: drink 1 each. The best player in the winning van hands out 3.',
+  wins: 'Get your van to the boat first.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), NLEGS = Math.max(1, Math.min(3, ctx.opt('vanlegs', 3))), LENK = Math.max(0.15, ctx.opt('vanlen', 1));

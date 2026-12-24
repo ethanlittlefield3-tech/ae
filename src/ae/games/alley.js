@@ -53,11 +53,11 @@ export default {
   id: 'alley', title: 'CRACK HEAD ALLEY', color: '#FFB21F', phoneBg: '#1A1206', music: 'alley', musicVol: 0.42,
   tagline: 'Junk cars. Four bad parts of town. Live on Sky 6.',
   tags: ['Race', 'Everyone for themselves', 'First to 3'],
-  story: 'Sky 6 is live over the bad side of town, where the neighbourhood crack heads are racing cars built out of shopping carts, bathtubs and one very brave fridge. Every sprint is a different part of town: the back alleys, the train yard, under the bridge, the building site. Somebody has been leaving baggies, pills, ramps and oil all over the road. Anyone who falls off the back of the shot explodes on live television.',
-  how: ['Your car drives itself, flat out. Stick LEFT and RIGHT to steer, pull it BACK to brake.', 'Yellow arrows and baggies are speed. Pills make you numb: nothing slows you down. Sit right behind a car to slingshot past it.', 'Oil slides you, fire slows you, red barrels blow up. HOP over junk. Brake for trains.', 'Fall off the bottom of the screen and you explode. Last car left, first to the end, or the leader when the clock runs out wins the sprint.'],
-  phone: 'Stick: steer left and right. Pull back to brake.\nButton: HOP over the junk.',
-  drinks: 'Every explosion is a sip (a train is two). The winner hands out 3.',
-  wins: 'First to 3 sprints wins.',
+  story: 'A junk car race on live TV. Fall behind and you explode.',
+  how: ['Your car drives itself. You steer, brake and HOP over junk.', 'Yellow arrows and baggies make you faster. Oil, fire and red barrels are bad.', 'Brake for trains.', 'Fall off the bottom of the screen and you are out. Last car left wins the sprint.'],
+  phone: 'Stick left and right: steer\nStick back: brake\nHOP: jump over junk',
+  drinks: 'Explode: drink 1. Hit by a train: drink 2. The winner hands out 3.',
+  wins: 'Win the most sprints.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TARGET = Math.max(1, ctx.opt('wins', 3)), MAXS = Math.max(TARGET, ctx.opt('sprints', 7)), LEN = Math.max(80, ctx.opt('len', 330)), CAP = Math.max(5, ctx.opt('time', players.length === 1 ? 27 : 50)), L = ctx.quality.L();

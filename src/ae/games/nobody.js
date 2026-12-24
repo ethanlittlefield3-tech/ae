@@ -87,11 +87,11 @@ export default {
   id: 'nobody', title: 'DR. NOBODY', color: '#3FE6D0', phoneBg: '#04201E', music: 'grampa', musicVol: 0.34,
   tagline: 'One of you swallowed five things. The rest of you are the doctor now.',
   tags: ['Steady hands', 'Surgeons vs the patient', '4 minutes'],
-  story: 'Somebody at the party swallowed five things they should not have. The hospital is shut, and the doctor on call is Dr. Nobody, on speakerphone, from a boat. So the crew operates, live on the kitchen table. One of you is the patient, wide awake and very ticklish. Everyone else gets one tool from the drawer.',
-  how: ['One friend is the PATIENT. Everyone else is a surgeon with one tool: TWEEZERS, MAGNET or PLUNGER.', 'Each thing in a hole says which tool lifts it. Hold GRAB on it, then carry it along its hole to the green way out.', 'Touch the side and BZZT: it drops back to the bottom and the heart monitor takes a hit. Too many and he flatlines.', 'The patient squirms with the stick and has three TWITCHES. The big thing in the gut takes two surgeons at once.'],
-  phone: 'Surgeons: stick moves your tool, hold GRAB to carry, let go to put it down.\nPatient: stick squirms, TWITCH (3 a game), GROAN.',
-  drinks: 'All five out: the patient drinks 2, and the surgeon who pulled the most hands out 2. A flatline: every surgeon drinks 1 (the last buzz drinks 2) and the patient hands out 2. Out of time: every surgeon drinks 1, the patient hands out 1.',
-  wins: 'Surgeons: all five out before the clock. Patient: a flatline, or the clock.',
+  story: 'One of you swallowed five things. Everyone else has to get them out.',
+  how: ['SURGEONS: each thing says which tool lifts it. Hold GRAB on it.', 'Carry it slowly to the green end. Touch the side and it drops.', 'Too many touches and the patient\'s heart stops.', 'THE PATIENT: squirm and TWITCH to make them miss.'],
+  phone: 'SURGEON\nStick: move your tool\nGRAB: hold to carry\n\nPATIENT\nStick: squirm\nTWITCH (3 a game) and GROAN',
+  drinks: 'All five out: the patient drinks 2. If not, the surgeons drink 1.',
+  wins: 'Surgeons: get all five out in time. Patient: stop them.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), LIMIT = Math.max(20, ctx.opt('nbt', 240)), R = rng(ctx.opt('seed', (Math.random() * 1e9) | 0) | 0);

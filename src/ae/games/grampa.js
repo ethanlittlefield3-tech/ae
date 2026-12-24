@@ -27,11 +27,11 @@ export default {
   id: 'grampa', title: 'INSIDE GRAMPA', color: '#FF5A7A', phoneBg: '#26070f', music: 'grampa', musicVol: 0.4,
   tagline: "Grampa's heart is quitting. You're going in.",
   tags: ['Co-op movie', 'One tiny sub', '8 scenes'],
-  story: "It is grampa's 90th birthday and his heart has picked tonight to quit. Nobody could afford a doctor, so somebody called the vet. The vet has a shrink ray. You are about to be the smallest crew in history, in a submarine the size of a vitamin, and you are going in through the prune juice.",
-  how: ['Every scene one of you flies the pill. Everyone else aims a laser at whatever is in the way.', 'Your button changes as you go: FIRE, BOOST, DRILL, RAM, BEAT, ZAP, HOLD ON. Do what it says.', "Grampa's heart drains the whole way. Laser his insides and he feels it. Three flatlines and he is gone.", 'At the heart, the crew is his pacemaker: everyone taps BEAT on the beat.'],
-  phone: 'Stick: fly the pill, or aim your laser.\nBig button: whatever it says. It changes every scene.',
-  drinks: 'Every screw-up is a sip, 3 at most: crash the pill, let go in a cough, take the wrong turn, laser grampa a lot. He lives: the MVP hands out 3 and everyone else 1. He dies: everyone drinks 2, for grampa.',
-  wins: 'Get grampa out the other side alive: fewer than three flatlines.',
+  story: 'Grampa\'s heart is stopping. You are tiny, in a tiny submarine, going in to fix it.',
+  how: ['One of you steers. Everyone else shoots lasers at whatever is in the way.', 'Your button changes in every scene. Your phone says what it does.', 'Do not shoot Grampa. It hurts his heart.', 'At the heart, everyone taps BEAT on the beat.'],
+  phone: 'Stick: steer or aim\nBig button: does what it says\nIt changes in every scene',
+  drinks: 'Mess up: drink 1 (3 at most). Grampa dies: everyone drinks 2. He lives: everyone hands out.',
+  wins: 'Get out before his heart stops three times. You all win together.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test;

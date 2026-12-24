@@ -33,11 +33,11 @@ export default {
   id: 'queso', title: 'THE FLOOR IS QUESO', color: '#FFB020', phoneBg: '#1E1306', music: 'queso', musicVol: 0.4,
   tagline: 'The basement flooded with nacho cheese. Climb.',
   tags: ['Climb race', 'Everyone for themselves', 'Two climbs'],
-  story: 'Somebody left the cheese fountain on in the basement and it did not stop. Now the whole house is filling up with hot nacho cheese. Every staircase and every doorway fits exactly one person. Good luck, family.',
-  how: ['Climb the house floor by floor. The cheese never stops rising.', 'Stairs and doorways fit ONE body. Run into someone to shove them out of the way.', 'Jump over the furniture, or onto it.', 'In the cheese? You are a bubble: float under the others and POP to shake them off their feet. Two climbs.'],
-  phone: 'Stick: run.\nButton: JUMP. When you are a cheese bubble it POPS and shakes whoever is above you.',
-  drinks: 'Caught by the cheese: drink 1. The last one dry each climb hands out 2.',
-  wins: 'Last one dry wins the climb.',
+  story: 'The house is filling up with hot cheese. Climb.',
+  how: ['Run up the stairs, floor by floor. The cheese never stops.', 'Stairs and doors fit one person. Push past your friends.', 'JUMP over the furniture.', 'Caught by the cheese? POP under your friends to knock them down.'],
+  phone: 'Stick: run\nJUMP\nIn the cheese: POP',
+  drinks: 'Caught by the cheese: drink 1. The last one out of it hands out 2.',
+  wins: 'Be the last one the cheese catches.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, CLIMBS = Math.max(1, ctx.opt('climbs', 2)), RISE = ctx.opt('rise', 1), L = ctx.quality.L();

@@ -32,11 +32,11 @@ export default {
   id: 'russian', title: 'RUSSIAN', color: RED, phoneBg: '#170B0B', music: 'russian', musicVol: 0.4,
   tagline: 'One table. One revolver. One flag that says BANG.',
   tags: ['Round the table', 'Last one sitting', 'Bets on every pull'],
-  story: 'Boris runs the back room of a bar that does not exist. Tonight the house game is roulette: one big cartoon revolver, six chambers, and somewhere in there a spring-loaded flag that says BANG. It does not hurt. It is just very, very embarrassing. Whoever is still in their chair at the end owns the room.',
-  how: ['The gun goes round the table. Your turn: PULL, SPIN first (a sip), or AIM AT A FRIEND (once a game).', 'Click: you score a point. BANG: you are out of your chair and on the floor.', 'Everyone else BETS on every pull, even from the floor. BANG pays 3, CLICK pays 1.', 'Aim at a friend and it clicks? The gun turns round. You pull again.', 'Last one sitting wins.'],
-  phone: 'Your turn: PULL, SPIN or AIM.\nNot your turn: bet BANG or CLICK.',
-  drinks: 'Knocked out of your chair: 2 (first one out: 3). Every SPIN is a sip. The last one sitting hands out 3, the best bookie hands out 2.',
-  wins: 'The last one sitting wins.',
+  story: 'One toy gun goes round the table. Somewhere in it is a flag that says BANG.',
+  how: ['Your turn: PULL the trigger. BANG and you are out.', 'Scared? SPIN it first, for a sip. Or AIM at a friend, once a game.', 'Aim and it clicks? Now you have to pull it on yourself.', 'Not your turn: bet on BANG or CLICK.'],
+  phone: 'Your turn: PULL, SPIN or AIM\nNot your turn: bet BANG or CLICK',
+  drinks: 'Out: drink 2. SPIN: drink 1. The winner hands out 3, the best better hands out 2.',
+  wins: 'Be the last one at the table.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L();

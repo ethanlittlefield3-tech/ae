@@ -52,11 +52,11 @@ export default {
   id: 'battle', title: 'BATTLE', color: '#5AE0FF', phoneBg: '#050A14', music: 'battle', musicVol: 0.42,
   tagline: 'Two navies. One keg. Every admiral is drunk.',
   tags: ['Space battle', 'Team vs team', 'Blow up their station'],
-  story: 'Somewhere past the moon there is one keg left in the whole galaxy, and two navies of idiots want it. Split into the RED EYES and the BLUE MOONS. Every admiral gets a different fleet: a dreadnought with a mega beam, a carrier full of angry little fighters, a pack of fast destroyers with torpedoes. Hold the keg and it fires itself at their station. Blow their station up and the keg is yours.',
-  how: ['Two teams. Each admiral commands a different fleet. Your ships shoot by themselves: you steer.', 'Stick: fly your fleet (big ships turn slow). SPECIAL: your fleet\'s big move. BOOST: burn the engines.', 'Park more ships by the keg than they do: it fills, then the KEG CANNON fires down the middle into their station.', 'Fleet sunk? It is rebuilt at your station in a few seconds. Ships next to your own station get fixed.', 'Blow up their station to win. If time runs out, the healthier station wins.'],
-  phone: 'Stick: fly your fleet.\nSPECIAL: your fleet\'s big move.\nBOOST: go fast for a moment.',
-  drinks: 'The losing team drinks 2 each. Every time your fleet is sunk, 1 more (2 at most). Winners hand out 1 each; whoever did the most damage hands out 3.',
-  wins: 'The team that blows up the other station wins (or has the healthier station when time runs out).',
+  story: 'Two space navies are fighting over the last keg in the galaxy.',
+  how: ['Two teams. You fly your own ships. They shoot by themselves.', 'Get more ships next to the KEG than the other team. When it is full, it blasts their station.', 'SPECIAL is your big move. BOOST makes you faster.', 'Ships sunk? You get new ones in a few seconds.'],
+  phone: 'Stick: fly your ships\nSPECIAL: your big move\nBOOST: go faster',
+  drinks: 'Losing team: drink 2 each. Ships sunk: drink 1. Winners hand out 1 each.',
+  wins: 'Blow up the other team\'s station.',
 
   create(ctx) {
     const { players, hud, THREE: _T } = ctx; void _T;

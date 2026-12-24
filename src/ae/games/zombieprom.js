@@ -34,11 +34,11 @@ export default {
   id: 'zombieprom', title: 'ZOMBIE PROM', color: '#B6FF3B', phoneBg: '#120A1E', music: 'prom', musicVol: 0.42,
   tagline: 'One friend came to prom dead. It is catching.',
   tags: ['Top-down', 'Zombie tag', '3 rounds'],
-  story: 'The gym has a disco ball, a punch bowl and a banner that says A NIGHT TO REMEMBER. Somebody spiked the punch with something that was not alcohol, and one of your friends is now slow, green and very interested in your neck. Every friend they bite joins them. The DJ will not stop the music.',
-  how: ['One friend starts as the ZOMBIE: slow, but BITE lunges. Anyone a zombie touches turns into a zombie too.', 'Humans run. SHOVE knocks a zombie over, or knocks a friend down in front of one.', 'Walk into the photo booth, under the punch table, under the bleachers or into the mascot suit to HIDE. One at a time, and only for a few seconds. After your first two seconds in there, a zombie who BITES at the door pulls you out. Burst out first and you knock over whoever is waiting.', 'Halfway through, the PROM CROWN drops. A human still wearing it at the bell scores double. Three rounds, a new first zombie each time.'],
-  phone: 'Human: stick runs, SHOVE.\nZombie: stick shambles, BITE lunges.',
-  drinks: 'The first one bitten each round drinks 1. If nobody survives a round, the first zombie hands out 2.',
-  wins: 'Most points: 3 for surviving a round (6 with the crown on), 1 for every friend you bite.',
+  story: 'One of you came to prom as a zombie. Do not get bitten.',
+  how: ['ZOMBIES: BITE to jump at people. Everyone you touch turns into a zombie.', 'HUMANS: run. SHOVE knocks zombies and friends over.', 'You can hide in some places, but only for a few seconds.', 'Grab the PROM CROWN and survive for double points.'],
+  phone: 'HUMAN\nStick: run\nSHOVE\n\nZOMBIE\nStick: walk\nBITE: jump at someone',
+  drinks: 'First one bitten: drink 1. Nobody survives: the first zombie hands out 2.',
+  wins: 'Most points. Survive the round, or bite friends as a zombie.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();

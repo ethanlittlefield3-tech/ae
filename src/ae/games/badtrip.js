@@ -39,11 +39,11 @@ export default {
   id: 'badtrip', title: 'BAD TRIP', color: '#C77DFF', phoneBg: '#160B22', music: 'surgeon', musicVol: 0.4,
   tagline: 'The TV is lying to you. One friend is sober. Listen to them.',
   tags: ['First person', 'One sober sitter', 'A new universe each trip'],
-  story: 'Somebody spiked the punch. Everybody drank it except one friend, who is now the TRIP SITTER. The hallway out of this party breathes, the floor has holes that are not there and floor where there are holes, and all your friends are lizards. The sitter\'s phone shows what is real. Do what the sitter says.',
-  how: ['Everyone but the TRIP SITTER walks the hallway in their own first-person view. Find the real door at the end.', 'The TV lies: floor can be a hole, a hole can be floor, a door can be painted on, a wall can be the way through.', 'The sitter\'s phone shows the truth. Sitter: talk them through it. FLASH shows the truth on the TV for a moment, HOLD IT freezes everybody.', 'Hold TIPTOE to walk slowly: you cannot fall, but the clock keeps going. Every trip is a new universe and a new sitter.'],
-  phone: 'Tripping: stick walks (up is forward), hold TIPTOE to creep.\nSitter: the real map, FLASH and HOLD IT. Talk!',
-  drinks: 'The worst friend of every trip drinks 1, and so does everyone who never got out. A sitter who gets the whole crew out hands out 1; one who gets nobody out drinks 1. Most points hands out 2.',
-  wins: 'Most points: out is 3, first out 2 more, second out 1 more. The sitter gets a point for every friend they get out.',
+  story: 'Everyone drank the spiked punch but one friend. The TV lies. Only the sober phone is right.',
+  how: ['TRIPPING: walk down the hallway and find the real door.', 'Floors, holes, walls and doors on the TV can all be fake.', 'THE SITTER: your phone shows the real map. Tell your friends where to go.', 'Not sure? Hold TIPTOE. It is slow, but you can not fall.'],
+  phone: 'TRIPPING\nStick: walk and turn\nTIPTOE: hold to walk safely\n\nSITTER\nRead the map and talk\nFLASH: show the truth on the TV\nHOLD IT: freeze everyone',
+  drinks: 'Did not get out: drink 1. Sitter who saves nobody: drink 1. Most points hands out 2.',
+  wins: 'Most points. Get out early, or get your friends out as the sitter.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test;

@@ -50,11 +50,11 @@ export default {
   id: 'strungout', title: 'STRUNG OUT', color: '#FF4FD8', phoneBg: '#12061A', music: 'strungout', musicVol: 0.42,
   tagline: 'Two cans of party string. One bar across town. Last call is at 2.',
   tags: ['Swing race', 'Everyone for themselves', '3 legs'],
-  story: 'The party ran out of beer at 1:57 AM. The only bar still pouring is across town, the cabs are gone, and somebody bought industrial party string in bulk. The lights are still up all over town: shoot a string at them, swing, let go, fly. Downtown there is a police chopper, the docks belong to the seagulls, and uptown the wind wants you dead. Do not touch the street.',
-  how: ['Your whole phone is ONE BUTTON. HOLD it: your string sticks to the lights and you swing. LET GO: you fly.', 'Let go when the string glows GOLD, on the way up: that is the fast one. Gold after gold makes you faster and faster.', 'Every 4 gold ones in a row is a point. Fresh off a gold one, hit somebody in the air and they lose their string.', 'Do not fall in the street. Stay out of the searchlight. Beer is a point, the blue BOLT is turbo. First into the bar calls LAST CALL.'],
-  phone: 'One button.\nHOLD to swing, LET GO to fly.\nLet go when your string glows GOLD.',
-  drinks: 'Every fall in the street and every bust by the police chopper is a sip (3 at most). Last into the bar each leg drinks 1. Most points hands out 3; the longest row of gold swings hands out 1.',
-  wins: 'Most points wins: 5 for first in, 3 for second, 2 for third, 1 for making it, 1 a beer, 1 for every 4 gold swings in a row.',
+  story: 'Swing across town like a spider, on party string. The bar closes at 2.',
+  how: ['HOLD the button to swing. LET GO to fly.', 'Let go when the string turns GOLD. That is the fast one.', 'Do not touch the street. Stay out of the searchlight.', 'Grab beers for points and blue bolts for speed.'],
+  phone: 'HOLD: swing\nLET GO: fly\nLet go when it turns GOLD',
+  drinks: 'Fall or get busted: drink 1 (3 at most). Last to the bar drinks 1. Most points hands out 3.',
+  wins: 'Most points. Be first to the bar, grab beers and let go on GOLD.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length;

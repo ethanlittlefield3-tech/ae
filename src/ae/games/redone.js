@@ -42,11 +42,11 @@ export default {
   id: 'redone', title: 'CUT THE RED ONE', color: '#FF4A3D', phoneBg: '#1A0707', music: 'redone', musicVol: 0.45,
   tagline: 'A bomb on a moving train. One of you has the cutters. The wires keep changing colour.',
   tags: ['First person', 'Co-op', 'Train', '3 bombs'],
-  story: 'There is a bomb in the baggage car of the 9:15 express. One of you holds the cutters and is not allowed to read. Everyone else has a scrap of the manual, and only one scrap is telling the truth. Every tunnel, the wires change colour. Shout louder.',
-  how: ['The CUTTER sees wires on their phone. Tap a wire to aim, tap it again to cut.', 'Everyone else reads their scrap OUT LOUD. Check it against the bomb on the TV.', 'TUNNEL: the lights go out, the wires change colour and everybody gets a new scrap. Cut before the next one.', 'HOLD ON: a jolt knocks the cutters off their wire. Aim again.', 'Wrong wire or out of time: BANG. Three bombs, a new cutter each time.'],
-  phone: 'The cutter gets the wires: tap to aim, tap again to cut.\nEveryone else gets a scrap of the manual to read out loud.\nIn every tunnel the wires change colour and the manual changes too.',
-  drinks: 'BANG: everyone drinks 1, the cutter 2. Defuse it and you hand out 1. Fastest hands out 2 more.',
-  wins: 'Defuse your bomb to win.',
+  story: 'There is a bomb on the train. One of you cuts the wires. The others know which one.',
+  how: ['THE CUTTER: the wires are on your phone. Tap one to aim, tap again to cut.', 'EVERYONE ELSE: read your note OUT LOUD. Only one note is right.', 'Look at the bomb on the TV to see which note is right.', 'In a tunnel, the wires and the notes all change.'],
+  phone: 'CUTTER\nTap a wire to aim\nTap it again to cut\n\nEVERYONE ELSE\nRead your note out loud',
+  drinks: 'BANG: everyone drinks 1, the cutter 2. Stop the bomb: hand out 1.',
+  wins: 'Cut the right wire before time runs out.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, BOMBS = Math.max(1, Math.min(9, ctx.opt('bombs', 3))), FUSE = ctx.opt('fuse', 0), L = ctx.quality.L(), rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));

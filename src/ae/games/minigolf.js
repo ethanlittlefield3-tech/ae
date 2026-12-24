@@ -23,11 +23,11 @@ export default {
   id: 'minigolf', title: 'MINI GOLF CHAOS', color: '#5BE37D', phoneBg: '#0B1A10', music: 'fishing', musicVol: 0.4,
   tagline: 'Three holes. Seven balls. Nobody waits their turn.',
   tags: ['Mini golf', 'Everyone at once', '3 holes'],
-  story: 'Somebody booked the crazy golf place for an hour and the guy at the desk gave up on turns after the first hole. A windmill, a volcano and a gator. Every ball goes at once, and the course is very, very small.',
-  how: ['Point the stick to aim. Hold PUTT to wind up (the arrow grows, then shrinks again), let go to hit.', 'Nobody takes turns. Hit whenever your ball has stopped.', 'Balls knock each other. Water and lava cost a stroke and send you back. The windmill whacks you away; the gator eats you if its mouth is shut.', 'Lowest total after three holes wins. Eight strokes is the most a hole can cost.'],
-  phone: 'Stick: aim.\nHold PUTT, let go to hit.',
-  drinks: 'Worst score on each hole drinks 1. Knock a friend into the water, the lava, the windmill or the gator: hand out 1. Hole in one: hand out 3. Lowest total hands out 2.',
-  wins: 'Lowest total after three holes wins.',
+  story: 'Mini golf, but everyone plays at the same time.',
+  how: ['Aim with the stick. Hold PUTT for more power. Let go to hit.', 'No turns. Hit again as soon as your ball stops.', 'Knock your friends\' balls into the water, the lava or the gator.', 'Stay out of them yourself: each one costs you a stroke.'],
+  phone: 'Stick: aim\nPUTT: hold, then let go to hit',
+  drinks: 'Worst on a hole: drink 1. Knock a friend into trouble: hand out 1. Hole in one: hand out 3.',
+  wins: 'Use the fewest strokes.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L0 = ctx.quality.L();

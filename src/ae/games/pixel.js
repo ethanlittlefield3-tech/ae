@@ -128,11 +128,11 @@ export default {
   id: 'pixel', title: 'PIXEL', color: '#2BF5FF', phoneBg: '#05060F', music: 'pixel', musicVol: 0.42,
   tagline: 'Pixel mechs. One grid. Every kill is an upgrade.',
   tags: ['Mech brawl', 'Everyone for themselves', 'Win with a TITAN'],
-  story: 'Somebody plugged the group chat into the mainframe and now you are all battle mechs made of pixels. Every kill installs an upgrade: twin guns, rockets, a laser lance, and at the top the TITAN. Land one kill as a TITAN and you are the champion of the motherboard.',
-  how: ['Left stick walks. Right stick aims. The guns fire by themselves; let go of the right stick and they aim at the closest mech.', 'Every kill upgrades your mech, MK I up to MK V. Getting blown up costs nothing but a few seconds.', 'Land a kill as a MK V TITAN to win. Killing a TITAN is worth two upgrades.', 'Cubes on the pads: green repairs, blue shields, yellow overclocks. Red squares on the floor glitch a moment later: move.'],
-  phone: 'Left stick: walk.\nRight stick: aim. It fires by itself.',
-  drinks: 'Every time your mech blows up, drink 1 (3 at most). The champion hands out 3.',
-  wins: 'First to land a kill as a MK V TITAN wins.',
+  story: 'You are all pixel robots. Every kill makes your robot better.',
+  how: ['Walk with the left stick, aim with the right. You shoot by yourself.', 'Every kill is an upgrade. The last one makes you a TITAN.', 'Get one kill as a TITAN and you win.', 'Green cube: repair. Blue: shield. Yellow: faster. Red floor: move!'],
+  phone: 'Left stick: walk\nRight stick: aim\nIt shoots by itself',
+  drinks: 'Blown up: drink 1 (3 at most). The winner hands out 3.',
+  wins: 'Get a kill as a TITAN first.',
 
   create(ctx) {
     const { players, hud, renderer } = ctx, TEST = ctx.test, L = ctx.quality.L();

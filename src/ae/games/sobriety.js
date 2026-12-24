@@ -34,11 +34,11 @@ export default {
   id: 'sobriety', title: 'FIELD SOBRIETY', color: '#EDF3EA', phoneBg: '#0B0F14', music: 'sobriety', musicVol: 0.32,
   tagline: 'One of you has the badge. Everybody out of the car.',
   tags: ['Traffic stop', 'One cop', 'Everyone else blows'],
-  story: 'The chase is over and the whole car got pulled over. Tonight one of you has the badge, the flashlight and the bodycam, and gets to pick the tests. Then the badge moves on, and the cop climbs out of the next car with everybody else.',
-  how: ['Every stop a different player is the COP. The TV is their bodycam.', 'The cop picks each test on their phone, aims the flashlight with the stick and yells HEY! to startle whoever is lit up.', 'Everybody else does the test: lean against the lean, keep your eyes on the light, touch your nose, blow in the green.', 'Fail every test at a stop and you are BOOKED.'],
-  phone: 'Suspect: stick and the test button (it changes each test). EXCUSE does nothing.\nCop: pick the tests, stick aims the flashlight, HEY! startles.',
-  drinks: 'Drink 1 for every test you fail. The cop hands out 1 for everyone booked at their stop (3 at most); book nobody and the cop drinks 1. The more you have had tonight, the wobblier you are.',
-  wins: 'Fail nothing as a suspect, or book the most as the cop.',
+  story: 'The whole car got pulled over. One of you is the cop.',
+  how: ['THE COP: pick a test. Then shine your light on people and yell HEY! to scare them.', 'EVERYONE ELSE: do the test. The TV shows you how.', 'Fail every test and you are arrested.', 'A new cop every stop.'],
+  phone: 'SUSPECT\nStick and button: do the test\n\nCOP\nPick a test\nStick: aim your light\nHEY!: scare someone',
+  drinks: 'Fail a test: drink 1. The cop hands out 1 for every arrest, or drinks 1 for none.',
+  wins: 'Pass your tests, or arrest the most as the cop.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), HARD = ctx.opt('wobble', 1), TEST = ctx.test, HOLD = TEST ? FAST : WAIT;

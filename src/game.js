@@ -48,7 +48,11 @@ export function createGame({ renderer, net, couch, quality }) {
   // has pressed it the night moves on, instead of waiting for the picker's START or NEXT or for the clock (rdy: their
   // uids; rdyAll: everyone is, the card is on its way out). played: how often each game was finished tonight; a game
   // the crew has played already gets a short story card.
+  // How long a card with rules stays is worked out from its words (readFor): slow enough for somebody reading them out to a
+  // loud room. Nobody has to sit it out: START, everyone's READY, or Enter on the host computer ends it at once.
   let rdy = new Set(), rdyAll = false, storyT0 = 16; const played = new Map();
+  const wordsIn = (...a) => a.flat(9).join(' ').split(/\s+/).filter(w => /[a-z0-9]/i.test(w)).length;
+  const readFor = (n, base, least, most) => Math.max(least, Math.min(most, base + n / 2.4));
 
   // ================= the stage: a curtain, a floor, and everyone in a row =================
   const stage = new THREE.Scene(); stage.background = new THREE.Color(0x0b110e); stage.fog = new THREE.Fog(0x0b110e, 14, 30);
@@ -151,7 +155,7 @@ export function createGame({ renderer, net, couch, quality }) {
     ${GAMES.length > 9 ? '' : `<div class="ae-soon"><b>STILL BREWING</b>${SOON.map(n => `<span>${n}</span>`).join('')}</div>`}
     <div class="ae-flag hide" id="ae-dry">NO-DRINKS MODE: PLAYING FOR WINS</div><div class="ae-flag len hide" id="ae-len"></div><div class="ae-room">JOIN ANY TIME · ROOM <b id="ae-code2"></b></div></section>
   <section id="ae-story"><div class="card"><div><div class="kick"><span id="ae-kick"></span><span class="again hide" id="ae-again"></span></div><h1 id="ae-title"></h1><div class="tale" id="ae-tale"></div></div>
-      <div class="how"><h3>HOW IT WORKS</h3><ul id="ae-how"></ul><div class="dr" id="ae-dr"></div></div></div>
+      <div class="how"><h3>HOW TO PLAY</h3><ul id="ae-how"></ul><div class="dr" id="ae-win"></div><div class="dr" id="ae-dr"></div></div></div>
     <div class="sfoot"><div class="go" id="ae-go"></div><div class="ae-rdy" id="ae-rdy"></div></div><div class="bar"><i id="ae-bar"></i></div></section>
   <section id="ae-drinks"><div class="ae-gboard hide" id="ae-gboard"></div><div class="head"><h1 class="ae-h1" id="ae-dh">Bottoms <em>up</em></h1><div class="line" id="ae-dline"></div></div><div class="foot" id="ae-dfoot"></div></section>`;
   // the menu: three big cards, rows of three for a few more, a dense wall of tiles once the pack is big (the full list is on the picker's phone).
@@ -192,7 +196,7 @@ export function createGame({ renderer, net, couch, quality }) {
   // ================= states =================
   // who picks the next game: the thirstiest player. While the table is dry it is the captain. A bot picks only when nobody else can.
   function whoPicks() { const live = seats.list.filter(s => s.on && !s.late), people = live.filter(s => !s.bot), from = people.length ? people : live; return from.some(s => s.sips > 0) ? seats.byUid(nextPicker(from)) : (seats.captain && seats.captain.on ? seats.captain : from[0]) || null; }
-  function set(s) { if (state === 'lobby' && s !== 'lobby' && pg) { pg.reset(); pg.show(false); } for (const c of [...document.body.classList]) if (c.startsWith('st-')) document.body.classList.remove(c); document.body.classList.add('st-' + s); state = s; rdy = new Set(); rdyAll = false; leaving(false); }
+  function set(s) { endBrief(true); if (state === 'lobby' && s !== 'lobby' && pg) { pg.reset(); pg.show(false); } for (const c of [...document.body.classList]) if (c.startsWith('st-')) document.body.classList.remove(c); document.body.classList.add('st-' + s); state = s; rdy = new Set(); rdyAll = false; leaving(false); }
   const NAMEROWS = [{ id: 'head', label: 'Head', options: HEADS.map(h => h.name) }, { id: 'arms', label: 'Arms', options: ARMS.map(h => h.name) }, { id: 'legs', label: 'Legs', options: LEGS.map(h => h.name) }];
   function lobbyScreen(s, fresh) {
     seats.status(s, { name: s.name, color: seats.color(s), msg: '' });
@@ -287,6 +291,7 @@ export function createGame({ renderer, net, couch, quality }) {
   const crew = () => voters().filter(s => s !== picker);
   const tallying = () => state === 'drinks' && !!card && card.phase === 'tally';
   function readyCheck() { // somebody pressed it, or a phone came or went
+    if (brief) { briefCheck(); return; }
     if (state !== 'story' && !tallying()) return;
     const c = crew(), all = c.length > 0 && c.every(s => rdy.has(s.uid));
     const el = state === 'story' ? $('ae-rdy') : $('ae-dfoot').querySelector('.ae-rdy');
@@ -322,11 +327,11 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function goStory(g) {
     const k = played.get(g.id) || 0; // a game the crew has played tonight already: they know it, so its card is short
-    def = g; set('story'); storyT0 = storyT = TEST ? 8 : k ? 9 : 16; music(MUSIC('menu'), 0.25);
+    def = g; set('story'); storyT0 = storyT = TEST ? 8 : k ? 12 : readFor(wordsIn(g.story, g.how, g.wins, drinksOn ? g.drinks : ''), 6, 22, 45); music(MUSIC('menu'), 0.25);
     ui.style.setProperty('--kc', g.color); $('ae-kick').textContent = (!gaunt ? '' : gaunt.random ? `RANDOM · GAME ${gaunt.played + 1} · ` : `GAUNTLET · GAME ${gaunt.i + 1} OF ${gaunt.ids.length} · `) + g.tags.join(' · ').toUpperCase() + (length !== 'normal' && hasLength(g.id, length) ? ` · ${LENGTH_NAME[length]} VERSION` : ''); $('ae-title').textContent = g.title; $('ae-tale').textContent = g.story;
     const n = k + 1, nth = ['', '', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH', 'SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH', 'TENTH'][n] || n + ((n % 100 > 10 && n % 100 < 14) ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH');
     $('ae-again').textContent = k ? `${nth} TIME TONIGHT` : ''; $('ae-again').classList.toggle('hide', !k);
-    $('ae-how').innerHTML = g.how.map(h => `<li>${esc(h)}</li>`).join(''); $('ae-dr').textContent = (drinksOn ? 'DRINKS: ' : 'WINS: ') + (drinksOn ? g.drinks : g.wins || g.drinks);
+    $('ae-how').innerHTML = g.how.map(h => `<li>${esc(h)}</li>`).join(''); $('ae-win').innerHTML = `<b>TO WIN</b> ${esc(g.wins)}`; $('ae-dr').innerHTML = `<b>DRINKS</b> ${esc(g.drinks)}`; $('ae-dr').classList.toggle('hide', !drinksOn);
     fitStory(); storyScreens(); sfx('ding', 0.6);
   }
   // The longest rules must fit a 1280x720 window too (a laptop at 150% on a TV): each column's words shrink a step at a
@@ -341,7 +346,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function storyScreens() {
     const rnd = !!gaunt && !!gaunt.random;
-    $('ae-go').innerHTML = rnd ? `It starts by itself · ${voteLine()}` : picker ? `<b>${esc(picker.name)}</b>: press START on your phone` : '';
+    $('ae-go').innerHTML = rnd ? `It starts by itself · ${voteLine()}` : picker ? `<b>${esc(picker.name)}</b>: press START when everyone gets it (or Enter here)` : '';
     for (const s of seats.list) storyScreen(s);
     readyCheck();
   }
@@ -349,20 +354,55 @@ export function createGame({ renderer, net, couch, quality }) {
   // random run every phone has the vote too; before its first game the picker can still back out (a slip of the thumb).
   function storyScreen(s) {
     if (s.late) return; const g = def, rnd = !!gaunt && !!gaunt.random, mine = s === picker, ok = rdy.has(s.uid);
-    const ready = [{ id: '_ready', label: ok ? 'READY ✓' : 'I\'M READY', sub: ok ? 'waiting for the others' : 'it starts once everyone is', color: g.color }];
-    const options = rnd ? [...(mine ? [{ id: 'go', label: 'START' }, { id: '_skip', label: 'SKIP THIS ONE' }] : ready), voteOpt(s), ...(mine && !gaunt.played ? [{ id: '_back', label: 'BACK', sub: 'to the menu' }] : [])]
-      : !mine ? ready : gaunt ? [{ id: 'go', label: 'START' }, { id: '_skip', label: 'SKIP THIS ONE' }, { id: '_gend', label: 'END THE GAUNTLET', sub: 'crown whoever leads' }] : [{ id: 'go', label: 'START' }, { id: '_back', label: 'BACK' }];
-    const sub = mine ? 'Everyone else taps READY. Once they all have, it starts.' : picker && !picker.bot ? `${picker.name} can start it now, or it starts by itself.` : 'It starts by itself in a moment.';
-    seats.screen(s, { kind: 'pick', title: g.title, body: g.phone, sub, options, keep: true, sel: ok ? '_ready' : '' });
+    const ready = [{ id: '_ready', label: ok ? 'READY ✓' : 'I\'M READY', sub: ok ? 'waiting for the others' : 'skips the wait once everyone is', color: g.color }];
+    const options = rnd ? [...(mine ? [{ id: 'go', label: 'START', sub: 'skips the wait' }, { id: '_skip', label: 'SKIP THIS ONE' }] : ready), voteOpt(s), ...(mine && !gaunt.played ? [{ id: '_back', label: 'BACK', sub: 'to the menu' }] : [])]
+      : !mine ? ready : gaunt ? [{ id: 'go', label: 'START', sub: 'skips the wait' }, { id: '_skip', label: 'SKIP THIS ONE' }, { id: '_gend', label: 'END THE GAUNTLET', sub: 'crown whoever leads' }] : [{ id: 'go', label: 'START', sub: 'skips the wait' }, { id: '_back', label: 'BACK' }];
+    const sub = mine ? 'It also starts once everyone else is READY.' : picker && !picker.bot ? `${picker.name} can start it too. If nobody does, it starts by itself.` : 'If nobody taps, it starts by itself.';
+    seats.screen(s, { kind: 'pick', card: true, title: g.title, body: g.phone, sub, options, keep: true, sel: ok ? '_ready' : '' });
   }
   // A model a game loads while it plays (a car pulling in, the buildings, the furniture) is handed over once its shaders are
   // made, on the side where the browser can: made on the frame it first showed, they held the picture up.
   const readied = m => { const g = game; if (!g || !g.scene || !g.camera) return m; try { return renderer.compileAsync(m, g.camera, g.scene).then(() => m, () => m); } catch (e) { return m; } };
+  function banner(text, small, secs) { hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); const b = document.createElement('div'); b.className = 'ae-banner'; b.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); hud.appendChild(b); const w = hud.clientWidth * 0.94, sw = b.scrollWidth; if (w > 0 && sw > w) b.style.fontSize = Math.max(18, parseFloat(getComputedStyle(b).fontSize) * w / sw) + 'px'; setTimeout(() => b.remove(), secs * 1000); lastBanner = { a: [text, small, secs], at: performance.now() }; } // long names shrink to fit the screen instead of running off it
+  // ----- a brief: a game that hands out a new job, a new role or a new button stops and says so first -----
+  //   ctx.brief({ title, text, each: p => ({ title, body }) })
+  // title and text stand on the TV; each says what one player's own phone reads (body: a line a control, 'Stick: run').
+  // The game holds still (its update is not called) for as long as the words take to read, 14 s at most, or until every
+  // phone that is awake has tapped READY, or Enter on the host computer. What the game sends to a phone meanwhile waits and
+  // comes up after. Call it anywhere in the game's own code; that update still ends, so the scene behind the card is set.
+  // The night test does not stop for them (?brief=1 there does, or AE.brief(true)).
+  let brief = null, lastBanner = null, briefs = !TEST || QS.get('brief') === '1';
+  function goBrief({ title = '', text = '', each = null } = {}, players = []) {
+    if (!briefs || state !== 'game') return;
+    const say = new Map(); let most = 0; for (const p of players) { let e = null; try { e = each && each(p); } catch (x) { console.warn('brief', x); } e = e || {}; const m = { title: e.title || title, body: e.body || text }; say.set(p, m); most = Math.max(most, wordsIn(m.title, m.body)); }
+    const secs = readFor(Math.max(most, wordsIn(title, text)), 4, 6, 14), want = brief ? brief.want : new Map();
+    const b = lastBanner && performance.now() - lastBanner.at < 250 ? lastBanner.a : null; if (b) hud.querySelectorAll('.ae-banner').forEach(x => x.remove());
+    for (const p of players) if (!want.has(p)) want.set(p, p.ui);
+    brief = { t: secs, t0: secs, say, want, players, wait: 1, banner: b, all: false }; rdy = new Set();
+    let el = $('ae-brief'); if (!el) { el = document.createElement('div'); el.id = 'ae-brief'; ui.appendChild(el); }
+    el.style.setProperty('--kc', def.color); el.innerHTML = `<div class="box"><h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}<div class="foot"><span>Tap READY on your phone, or press Enter here, to skip the wait</span><div class="ae-rdy"></div></div><div class="bar"><i></i></div></div>`;
+    document.body.classList.add('briefing'); for (const p of players) briefScreen(p); briefCheck(); sfx('ding', 0.4);
+  }
+  function briefScreen(s) {
+    if (!brief || !brief.say.has(s)) return; const m = brief.say.get(s), ok = rdy.has(s.uid);
+    seats.screen(s, { kind: 'pick', card: true, title: m.title, body: m.body, options: [{ id: '_ready', label: ok ? 'READY ✓' : 'I\'M READY', sub: ok ? 'waiting for the others' : 'skips the wait once everyone is' }], keep: true, sel: ok ? '_ready' : '', theme: { acc: def.color, bg: def.phoneBg || '#0E1512' } });
+  }
+  function briefCheck() {
+    if (!brief) return; const c = brief.players.filter(s => s.on && !s.bot && !s.late), all = c.every(s => rdy.has(s.uid)); // (bots alone wait for nobody)
+    const el = $('ae-brief').querySelector('.ae-rdy'); el.innerHTML = c.map(s => `<span class="${rdy.has(s.uid) ? 'on' : ''}" style="--pc:${seats.color(s)}">${esc(s.name)}</span>`).join('');
+    if (all && !brief.all) { brief.all = true; brief.t = Math.min(brief.t, 0.5); }
+  }
+  function endBrief(over) { // over: the game is being put away, so nothing it wanted on the phones matters any more
+    if (!brief) return; const b = brief; brief = null; rdy = new Set(); document.body.classList.remove('briefing'); lastBanner = null; if (over) return;
+    for (const [s, u] of b.want) if (u && seats.list.includes(s) && !s.late) seats.screen(s, u);
+    if (b.banner) banner(...b.banner);
+  }
   const ctxFor = (g, players) => ({
     THREE, renderer, canvas, hud, players, seats, test: TEST, quality, drinksOn,
-    ctl: s => seats.ctl(s), screen: (s, u) => seats.screen(s, { ...u, theme: { acc: g.color, bg: g.phoneBg || '#0E1512', ...(u.theme || {}) } }), status: (s, st) => seats.status(s, st), vibrate: (s, ms) => seats.vibrate(s, ms),
+    ctl: s => seats.ctl(s), screen: (s, u) => { u = { ...u, theme: { acc: g.color, bg: g.phoneBg || '#0E1512', ...(u.theme || {}) } }; if (brief && brief.say.has(s)) brief.want.set(s, u); else seats.screen(s, u); }, status: (s, st) => seats.status(s, st), vibrate: (s, ms) => seats.vibrate(s, ms),
     opt: (k, d) => { if (QS.get(k) != null && isFinite(+QS.get(k))) return +QS.get(k); const v = lenOpt(g.id, length, k, players.length); return v !== undefined ? v : d; }, // the TV's address wins, then SHORT or LONG (src/ae/kinds.js), then the game's own
-    banner(text, small = '', secs = 1.8) { hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); const b = document.createElement('div'); b.className = 'ae-banner'; b.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); hud.appendChild(b); const w = hud.clientWidth * 0.94, sw = b.scrollWidth; if (w > 0 && sw > w) b.style.fontSize = Math.max(18, parseFloat(getComputedStyle(b).fontSize) * w / sw) + 'px'; setTimeout(() => b.remove(), secs * 1000); }, // long names shrink to fit the screen instead of running off it
+    banner(text, small = '', secs = 1.8) { if (!TEST) secs = Math.max(secs, Math.min(4.5, 0.6 + wordsIn(text, small) / 3)); if (brief) brief.banner = [text, small, secs]; else banner(text, small, secs); }, // (never gone before it can be read; one called while a brief is up shows when the game goes on)
+    brief: o => goBrief(o, players),
     // Something a game builds ahead to show later (the next scene's set in a movie game): its shaders, shadows too, made now,
     // on the side where the browser can. And a scene the game also draws another way (into a texture: a scope, a security
     // camera; or under other fog: a helmet cam) has that way made as the game comes up.
@@ -469,6 +509,7 @@ export function createGame({ renderer, net, couch, quality }) {
     finally { sc.fog = fog; renderer.setRenderTarget(rt, face, mip); }
   }
   function closeGame() {
+    endBrief(true);
     const sc = game.scene; try { game.dispose(); } catch (e) { console.warn(e); }
     freeDrawn(sc); for (const m of shadowKeep.splice(0)) m.dispose(); game = null; tagList = []; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); // (tagList: the old game's name tags held its whole scene until the next game began)
     for (const s of seats.list) if (s.st && s.st.msg) seats.status(s, { name: s.name, color: seats.color(s), msg: '' }); // the top of each phone said what the game said last, all through the drinks card, the menu and the next story card
@@ -606,6 +647,8 @@ export function createGame({ renderer, net, couch, quality }) {
   seats.on('pick', (s, id) => {
     if (s.late && state !== 'lobby') { if (id === '_edit') { s.ready = false; lateScreen(s); } return; }
     if (id === '_stop') { if (voting() && s.on && !s.bot) { if (!gaunt.votes.delete(s.uid)) gaunt.votes.add(s.uid); sfx('click', 0.6); counted(); } return; }
+    if (id === '_ready' && brief) { if (brief.say.has(s) && s.on && !rdy.has(s.uid)) { rdy.add(s.uid); sfx('click', 0.5); briefScreen(s); briefCheck(); } return; }
+    if (brief) return; // (a tap for the game that was still on its way)
     if (id === '_ready') { if ((state === 'story' || tallying()) && s !== picker && s.on && !s.bot && !rdy.has(s.uid)) { rdy.add(s.uid); sfx('click', 0.5); if (state === 'story') storyScreen(s); else tallyScreen(s); readyCheck(); } return; } // (only this phone's screen changes: a new screen for everyone would drop the taps on their way in)
     if (state === 'lobby') { if (id === '_edit') { s.ready = false; lobbyScreen(s, true); who(); } else if (id === 'start' && s === seats.captain && s.ready) goMenu(); }
     else if (state === 'menu' && s === picker) {
@@ -639,7 +682,8 @@ export function createGame({ renderer, net, couch, quality }) {
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => $('ae-quiet').classList.add('hide'), { once: true }); // a browser plays no sound until its own page is touched
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.repeat) return;
-    if (e.code === 'KeyF') { fullScreen(!document.fullscreenElement); }
+    if (e.code === 'Enter' && !asking && (brief || state === 'story')) { if (brief) brief.t = 0; else startGame(def); }
+    else if (e.code === 'KeyF') { fullScreen(!document.fullscreenElement); }
     else if (state === 'lobby' && e.code === 'KeyK') seats.addKeyboard();
     else if (state === 'lobby' && e.code === 'KeyB') seats.addBot();
     else if (state === 'lobby' && e.code === 'KeyN') { const b = [...seats.list].reverse().find(s => s.bot); if (b) seats.remove(b); }
@@ -730,6 +774,8 @@ export function createGame({ renderer, net, couch, quality }) {
     t += dt; seats.update(dt); saveNight(performance.now());
     if (state === 'game' && game) {
       if (dark) return;
+      if (brief && !asking && !brief.wait) { brief.t -= dt; const i = $('ae-brief').querySelector('.bar i'); i.style.transform = `scaleX(${Math.max(0, brief.t / brief.t0)})`; if (brief.t > 0) { if (repaint && draw) { repaint = false; try { renderer.render(game.scene, game.camera); } catch (e) { failed(e, 'frame'); } } return; } endBrief(); }
+      if (brief && brief.wait) brief.wait--; // (one more step, so the picture behind the card is the new scene's)
       if (asking) { if (!repaint) return; repaint = false; dt = 1e-4; } // Esc: the last picture stands (drawn once more after the window changed size, which wipes it)
       let done = false;
       try { game.update(dt); if ((onePassT -= dt) <= 0) { onePassT = 1; for (const sc of [game.scene, game.world]) if (sc && sc.isObject3D) onePass(sc); } if (draw) { declutter(dt); renderer.render(game.scene, game.camera); } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
@@ -765,7 +811,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   const G = {
     start, frame, resize, onQuality, setDark, get dark() { return dark; }, get darks() { return darks; }, passLink, running: true, seats, GAMES,
-    get state() { return state; }, get asking() { return asking; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; }, get gaunt() { return gaunt; }, get build() { return build; }, gauntlet: ids => startGauntlet(ids || shuffle(GAMES.map(g => g.id))),
+    get state() { return state; }, get asking() { return asking; }, get brief() { return brief && { t: brief.t, ready: rdy.size }; }, set briefs(v) { briefs = !!v; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; }, get gaunt() { return gaunt; }, get build() { return build; }, gauntlet: ids => startGauntlet(ids || shuffle(GAMES.map(g => g.id))),
     parts: { heads: HEADS.length, arms: ARMS.length, legs: LEGS.length, face: FACE_HEAD }, // (for the tests)
     kinds: KINDS, kindOf: KIND, get shown() { return shown().map(g => g.id); }, get pool() { return pool(); }, get quick() { return quick; }, get length() { return length; }, get hidden() { return [...hidden]; },
     mins: id => minsOf(id, length), optOf: (id, k, d) => ctxFor(GAMES.find(g => g.id === id), seats.list.slice()).opt(k, d), hideTap: id => hideTap(id), // (the menu's settings, for the tests)
