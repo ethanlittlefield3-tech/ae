@@ -959,7 +959,7 @@ test('STRUNG OUT: wherever a racer is, holding the button sticks a string to a b
 test('STRUNG OUT: anybody who holds and lets go keeps swinging: no roof is swung through, walls and falls are rare, and good timing is faster', () => {
   const sum = [0, 0, 0];
   for (let s = 0; s < 8; s++) for (const D of SO_TOWNS) { const T = soTown(100 + s, D, D.len);
-    [[0.75, 0.75, 0.4], [0.75, 0.5, 0.25], [0.75, 0.15, 0.2]].forEach(([aim, off, wait], k) => { const n = soRace(T, soFriend(rng(s * 10 + k + 1), aim, off, wait));
+    [[0.95, 0.9, 0.5], [0.8, 0.45, 0.35], [0.42, 0.12, 0.2]].forEach(([aim, off, wait], k) => { const n = soRace(T, soFriend(rng(s * 10 + k + 1), aim, off, wait));
       sum[k] += n.t; assert.ok(n.t < 90, `${k}: ${n.t.toFixed(0)} s to the bar`); assert.equal(n.asked > 0 && n.stick >= n.asked, true, 'every press sticks'); assert.equal(n.inside, 0, 'never inside a building'); assert.equal(n.back, 0, 'never thrown backwards'); assert.ok(n.wall <= 5 && n.falls <= 1, `${k}: ${n.wall} walls, ${n.falls} falls`); }); }
   assert.ok(sum[2] < sum[1] && sum[1] < sum[0], 'the better the timing the sooner the bar: ' + sum.map(x => x.toFixed(0)).join(', '));
 });
