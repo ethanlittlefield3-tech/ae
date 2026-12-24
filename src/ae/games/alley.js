@@ -10,7 +10,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake, SKIN } from '../chars.js';
 import { rng } from '../rng.js';
 
-const SEG = 0.5, HW = 3.6, VMAX = 13, LATV = 7.5, BEHIND = 13, CR = 0.6, GRAV = 22, PI = Math.PI;
+const SEG = 0.5, HW = 3.6, VMAX = 13, LATV = 5, BEHIND = 13, CR = 0.6, GRAV = 22, PI = Math.PI;
+const PITCH = 50 * PI / 180, SEE = 15.5; // the chopper looks down at this angle, and always shows this much road past the leader (over a second of it, flat out)
 const TRAIN_V = 19, TL = 38, WARN = 2.6, NUMB = 3.5, DRAFT = 1.0;
 // each kind of junk: how quickly it answers the stick, how heavy it is in a shove, and a hair of top speed
 const JUNK = [
@@ -482,13 +483,14 @@ export default {
           continue;
         }
         const k = ctx.ctl(c.seat), b = racing && c.seat.bot ? bot(c, dt) : null, J = JUNK[c.kind];
-        const sx = b ? b.x : Math.abs(k.x) > 0.12 ? k.x : 0, br = b ? (b.brake ? 1 : 0) : Math.max(0, Math.min(1, (-k.y - 0.3) / 0.45));
+        const sx = b ? b.x : Math.abs(k.x) > 0.12 ? Math.sign(k.x) * Math.pow(Math.min(1, Math.abs(k.x)), 1.5) : 0, br = b ? (b.brake ? 1 : 0) : Math.max(0, Math.min(1, (-k.y - 0.3) / 0.45));
         c.brake += (br - c.brake) * Math.min(1, dt * 10);
         if (racing) {
           if ((b ? b.jump : k.pressed(0)) && T > c.hopT && hop(c, 6.2)) { c.hopT = T + 0.9; ctx.tone({ type: 'square', f0: 260, f1: 520, dur: 0.12, vol: 0.05 }); }
           // steering: the stick sets how fast you slide sideways; junk answers at its own pace, oil makes it mush
           const air = c.y > 0.05, grip = air ? 1.2 : c.slip > 0 ? 1.4 : J.grip;
-          { const want = sx * LATV * (air ? 0.5 : 1), turn = !air && c.slip <= 0 && Math.abs(sx) > 0.2 && (want - c.lv) * sx > 0; c.lv += (want - c.lv) * Math.min(1, dt * grip * (turn ? 2 : 1)); } // turning in bites at once; letting go still slides, each junk its own way
+          // A small push of the stick is a small change of line, and letting go straightens up before it slides across the road.
+          { const want = sx * LATV * (air ? 0.5 : 1), firm = !air && c.slip <= 0; c.lv += (want - c.lv) * Math.min(1, dt * grip * (firm ? (Math.abs(want) < Math.abs(c.lv) || want * c.lv < 0 ? 1.9 : 1.4) : 1)); }
           if (c.slip > 0) { c.slip -= dt; c.lv += Math.sin(T * 7 + c.botT * 5) * 9 * dt; }
           // drafting: right behind another car you go a touch faster, and after a second you slingshot
           let tow = null; for (const o of live) if (o !== c && o.d - c.d > 0.9 && o.d - c.d < 4.4 && Math.abs(o.lat - c.lat) < 0.95 && o.y < 0.5) tow = o;
@@ -585,16 +587,19 @@ export default {
       padM.color.setHSL(0.13, 1, 0.5 + Math.sin(T * 10) * 0.12);
       if (fireMesh) { flameM.color.setHSL(0.07 + Math.sin(T * 17) * 0.02, 1, 0.55 + Math.sin(T * 23) * 0.08); fireMesh.scale.y = 1 + Math.sin(T * 13) * 0.03; }
       // the chopper flies behind the pack, so the road always runs up the screen
-      if (live.length) { let back = 1e9, front = -1e9; for (const c of live) { back = Math.min(back, c.d); front = Math.max(front, c.d); } // from the last car (over the news ticker) to a good stretch of road past the first; a tight pack is seen from closer
-        const z = Math.max(0.66, Math.min(1.05, (front - back + 6.8) / 19.8)), k = phase === 'intro' ? 1 : Math.min(1, dt * 2); zoom += (z - zoom) * k; const tgt = back - 1.5 + 6.65 * zoom; camD += (racing && lead ? lead.v * dt : 0); camD += (tgt - camD) * (phase === 'intro' ? 1 : Math.min(1, dt * 4)); }
+      // It stands low enough to see what is coming: from the last car (over the news ticker) to SEE past the first. A tight pack is seen from closer.
+      const cut = phase === 'intro';
+      if (live.length) { let back = 1e9, front = -1e9; for (const c of live) { back = Math.min(back, c.d); front = Math.max(front, c.d); }
+        const z = Math.max(12.5, Math.min(19, (front - back + SEE) / 1.5)); high += (z - high) * (cut ? 1 : Math.min(1, dt * 2));
+        const tgt = back - 1 + high * 0.4; camD += racing && lead ? lead.v * dt : 0; camD += (tgt - camD) * (cut ? 1 : Math.min(1, dt * 4)); } // camD: the spot on the road the picture is aimed at
       const p = at(camD, _p), wa = Math.atan2(p.tz, p.tx); let da = wa - camA; da = Math.atan2(Math.sin(da), Math.cos(da)); camA += da * Math.min(1, dt * 2.2);
-      const fx = Math.cos(camA), fz = Math.sin(camA); shake = Math.max(0, shake - dt * 1.5);
-      camera.position.set(p.x - fx * 10 * zoom + (Math.random() - 0.5) * shake, 19 * zoom, p.z - fz * 10 * zoom + (Math.random() - 0.5) * shake); camera.lookAt(p.x, 0, p.z);
+      const fx = Math.cos(camA), fz = Math.sin(camA), off = high / Math.tan(PITCH); shake = Math.max(0, shake - dt * 1.5);
+      camera.position.set(p.x - fx * off + (Math.random() - 0.5) * shake, high, p.z - fz * off + (Math.random() - 0.5) * shake); camera.lookAt(p.x, 0, p.z);
       sun.position.set(p.x - 8, 26, p.z + 10); sun.target.position.set(p.x + fx * 4, 0, p.z + fz * 4);
       spot.visible = !!D.night && !!lead; if (spot.visible) { spot.position.set(lead.root.position.x + Math.sin(T * 1.3) * 0.6, 0.07, lead.root.position.z + Math.cos(T * 1.1) * 0.6); spot.material.opacity = 0.5 + Math.sin(T * 3) * 0.05; }
       shade.visible = !D.night; if (shade.visible) { shade.position.set(p.x - fx * 4 + Math.sin(T * 0.7) * 3, 0.06, p.z - fz * 4 + Math.cos(T * 0.5) * 2); shade.rotation.y = -camA + Math.sin(T) * 0.2; }
     };
-    const _o = new THREE.Object3D(), _p = {}; let zoom = 0.75;
+    const _o = new THREE.Object3D(), _p = {}; let high = 14;
     function blowBarrel(f, who) {
       f.live = false; barrelI.setMatrixAt(f.bar, HIDE); barrelI.instanceMatrix.needsUpdate = true;
       const q = at(f.d); boomAt(q.x + q.nx * f.lat, q.z + q.nz * f.lat, 0.9); snd('al-boom2', 0.7, 'buzz');

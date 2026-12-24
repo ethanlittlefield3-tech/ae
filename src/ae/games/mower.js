@@ -1,7 +1,7 @@
 // ---------- MOWER: a whole back yard wrapped round a planet the size of a house, and everyone has a riding mower ----------
 // Tiny planet view: the yard is a ball, the camera floats outside it and follows the crowd, and the grass curves away
 // under you. Every blade you cut turns your colour. Running over someone else's stripes STEALS them. Most lawn at the
-// buzzer wins. The stick steers (left/right turns, up is gas, down slows); TURBO is a burst, and turbo into someone
+// buzzer wins. The stick points where you want to go on the TV and the mower swings round to it; TURBO is a burst, and turbo into someone
 // kills their engine: they have to PULL the cord to start it again. Garden gnomes kill your engine too (and fly).
 // The neighbour's dog gets out after a while and chases whoever owns the most lawn.
 // A mirror in the corner shows THE FAR SIDE of the planet. No physics engine: everything is a point on a sphere.
@@ -12,7 +12,7 @@ import { rng } from '../rng.js';
 
 const PI = Math.PI;
 const R = 7, CELLS = 6500, HS = 0.7;                        // the planet, the grass tufts on it, the bucket size of the tuft lookup
-const CRUISE = 2.5, FAST = 3.5, SLOW = 0.9, TURN = 2.6, ACC = 7;
+const CRUISE = 2.5, FAST = 3.5, TURN = 2.6, SWING = 4.2, ACC = 6;   // (TURN: how fast a bot turns; SWING: a player's mower coming round to their stick)
 const TURBO_V = 6.3, TURBO_T = 1.1, TURBO_CD = 4.5, DECK = 0.42, BIG = 1.75, BIG_T = 8, MOW_R = 0.55;
 const PULLS = 4, AUTO_PULL = 6, SAFE_T = 1.6, DOG_V = 2.75, DOG_NAP = 5, CAN_EVERY = 13, GNOME_BACK = 8;
 const TALL = [0x4caf3a, 0x58bd42, 0x43a034, 0x52b03c], LAWN = new THREE.Color(0x9ad97a);
@@ -31,8 +31,8 @@ export default {
   tagline: 'A planet the size of a back yard. Mow the most of it.',
   tags: ['Everyone for themselves', 'Steal their stripes', 'Tiny planet'],
   story: 'Dad said whoever mows the lawn gets the car this weekend. Dad did not say the lawn is an entire planet. Dad did not say there are seven of you and seven mowers. Dad has gone to the store.',
-  how: ['Every blade you cut turns your colour. Most lawn at the buzzer wins.', 'Drive over someone else\'s stripes and they are yours now.', 'TURBO into someone and their engine dies: PULL the cord to start it again.', 'Gnomes kill your engine. The dog gets out and goes after whoever is winning.', 'The mirror in the corner shows the far side of the planet.'],
-  phone: 'Stick: left and right steer, up is gas, down slows.\nTURBO: a burst. Turbo into someone to kill their engine.\nEngine dead? Tap PULL! to start it.',
+  how: ['Point the stick where you want to go. Every blade you cut turns your colour. Most lawn at the buzzer wins.', 'Drive over someone else\'s stripes and they are yours now.', 'TURBO into someone and their engine dies: PULL the cord to start it again.', 'Gnomes kill your engine. The dog gets out and goes after whoever is winning.', 'The mirror in the corner shows the far side of the planet.'],
+  phone: 'Stick: point it where you want to go. Let go and you roll straight on.\nTURBO: a burst. Turbo into someone to kill their engine.\nEngine dead? Tap PULL! to start it.',
   drinks: 'Your engine dies (gnome, dog or a ram): drink 1. Last place drinks 2 more. Most lawn hands out 2.',
   wins: 'Most lawn at the buzzer.',
 
@@ -160,7 +160,7 @@ export default {
       const tag = ctx.nameTag(seat.name, col, { scale: 1.1 }); tag.position.y = 1.35; mower.add(tag);
       ch.root.traverse(o => o.layers.set(1)); tag.layers.set(1);
       const a = i / n * PI * 2, p = new THREE.Vector3(Math.cos(a) * 0.32, Math.sin(a) * 0.32, 1).normalize(), h = new THREE.Vector3(Math.cos(a), Math.sin(a), 0); h.sub(p.clone().multiplyScalar(h.dot(p))).normalize();
-      return { seat, i, mower, body, ch, tag, col, cut: new THREE.Color(col).lerp(LAWN, 0.3), p, h, v: 0, steer: 0, turbo: 0, turboCD: TEST ? 0 : 1, stall: false, pulls: 0, stallT: 0, safe: 0, big: 0,
+      return { seat, i, mower, body, ch, tag, col, cut: new THREE.Color(col).lerp(LAWN, 0.3), p, h, v: 0, steer: 0, wall: new THREE.Vector3(), wallT: 0, turbo: 0, turboCD: TEST ? 0 : 1, stall: false, pulls: 0, stallT: 0, safe: 0, big: 0,
         cells: 0, best: 0, stalls: 0, rams: 0, stolen: 0, lost: 0, gnomesHit: 0, bites: 0, take: 0, pinch: {}, shown: '', msg: '', botT: rnd(), aim: null, botTurbo: 0, botPull: 0 };
     });
 
@@ -210,7 +210,7 @@ export default {
     };
 
     // ----- phones -----
-    const mainScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Steer · up is gas', buttons: [{ label: 'TURBO', sub: f.turboCD > 0 ? 'wait…' : 'ready' }] }); f.shown = f.turboCD > 0 ? 'w' : 'r'; };
+    const mainScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Point where you want to go', buttons: [{ label: 'TURBO', sub: f.turboCD > 0 ? 'wait…' : 'ready' }] }); f.shown = f.turboCD > 0 ? 'w' : 'r'; };
     const pullScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Your engine died', buttons: [{ label: 'PULL!', sub: `${Math.max(1, PULLS - f.pulls)} more` }] }); f.shown = 'p' + f.pulls; };
     const screenKey = f => f.stall ? 'p' + f.pulls : f.turboCD > 0 ? 'w' : 'r';
 
@@ -229,6 +229,7 @@ export default {
       stall: i => stallOut(F[i], null, 'test'), skip() { tR = LIMIT; }, dogOut: () => letDogOut(), spawnCan(i) { spawnCan(F[i].p.clone()); },
       gnomeAt(k, i, ahead = 1.2) { const f = F[i], g = gnomes[k]; g.p.copy(f.p).addScaledVector(f.h, ahead / R).normalize(); g.h = anyTan(g.p); g.fly = 0; g.gone = 0; g.m.visible = true; onSphere(g.m, g.p, g.h); },
       get back() { return back; },
+      point: (i, x, y) => aimAt(F[i], x, y, new THREE.Vector3()).toArray(), // which way on the planet mower i's stick is pointing
       // a direction with nothing (house, tree, gnome) within 4 units and no mower within 3: for tests that need room
       // (a spot next to the mowers an earlier check left there let one of them reach the test's gnome first)
       openSpot() { for (const far of [3, 0]) for (let k = 0; k < 400; k++) { const d = randDir(); if (solids.every(s => s.p.distanceTo(d) * R > s.r + 4) && gnomes.every(g => g.p.distanceTo(d) * R > 4) && F.every(f => f.p.distanceTo(d) * R > far)) return [d.x, d.y, d.z]; } return [1, 0, 0]; },
@@ -281,6 +282,16 @@ export default {
       const d = p.distanceTo(o) * R; if (d >= r || d < 1e-5) return false;
       _v.subVectors(p, o).normalize(); p.addScaledVector(_v, (r - d) / R).normalize(); h.addScaledVector(p, -h.dot(p)).normalize(); return true;
     }
+    // where a stick points, for a mower anywhere on the planet: the picture's right and up, carried over the curve from the
+    // middle of the picture to the mower. Holding a direction drives over the horizon without the steering flipping
+    const _r = new THREE.Vector3(), _t = new THREE.Quaternion();
+    const aimAt = (f, x, y, out) => { _r.crossVectors(camUp, camDir).normalize(); _t.setFromUnitVectors(camDir, f.p); out.copy(_r).multiplyScalar(x).addScaledVector(camUp, y).applyQuaternion(_t); return out.addScaledVector(f.p, -out.dot(f.p)).normalize(); };
+    const want = new THREE.Vector3();
+    function swing(f, x, y) { // how far round (radians, right is +) the mower has to come to face where its stick points
+      aimAt(f, x, y, want);
+      if (f.wallT > 0) { const into = want.dot(f.wall); if (into < 0) { want.addScaledVector(f.wall, -into); if (want.lengthSq() < 0.03) want.crossVectors(f.p, f.wall).multiplyScalar(_w.crossVectors(f.p, f.wall).dot(f.h) < 0 ? -1 : 1); want.normalize(); } } // up against the house or a tree: go round it
+      const a = Math.atan2(-_w.crossVectors(f.h, want).dot(f.p), f.h.dot(want)); return Math.abs(a) > 2.7 && Math.abs(f.steer) > 0.1 ? Math.abs(a) * Math.sign(f.steer) : a; // (turning right round: finish the way it started)
+    }
     // steer toward a direction on the sphere: answers -1..1 like a stick's x (right is +)
     const steerTo = (p, h, t) => { _v.copy(t).addScaledVector(p, -t.dot(p)); if (_v.lengthSq() < 1e-8) return 0; _v.normalize(); const s = _w.crossVectors(h, _v).dot(p), c = h.dot(_v); return clamp(-(c < 0 ? Math.sign(s || 1) : s * 3), -1, 1); };
 
@@ -312,7 +323,8 @@ export default {
     // ----- the camera: outside the planet, turned toward where the crowd is; the mirror looks at the back -----
     function fitCam(dt) {
       _v.set(0, 0, 0); for (const f of F) _v.add(f.p);
-      if (_v.length() > 0.8) { _v.normalize(); const a = Math.min(1, dt * (phase === 'intro' ? 4 : 0.9)); camDir.lerp(_v, a).normalize(); }
+      const together = clamp(_v.length() / n * 2, 0.15, 1); // a crowd spread all round the planet has no middle to speak of: the picture turns slowly then, so the sticks keep their directions
+      if (_v.length() > 0.8) { _v.normalize(); const a = Math.min(1, dt * (phase === 'intro' ? 4 : 0.8 * together)); camDir.lerp(_v, a).normalize(); }
       camUp.addScaledVector(camDir, -camUp.dot(camDir)).normalize();
       const aspect = W / H, fitH = 8.9 / Math.tan(19 * PI / 180), dist = aspect >= 1 ? fitH : fitH / aspect;
       camera.aspect = aspect; camera.updateProjectionMatrix();
@@ -382,15 +394,18 @@ export default {
           if (rnd() < dt * 4) spray(f.p, f.h, SMOKE, 1, 0.9, 0.3);
         } else if (going) {
           if (b && f.turboCD <= 0) { f.turbo = TURBO_T; f.turboCD = TURBO_CD; ctx.tone({ type: 'sawtooth', f0: 120, f1: 320, dur: 0.4, vol: 0.05 }); }
-          const want = f.turbo > 0 ? TURBO_V : sy >= 0 ? CRUISE + (FAST - CRUISE) * sy : CRUISE + (CRUISE - SLOW) * sy;
-          f.v += (want - f.v) * Math.min(1, dt * (f.turbo > 0 ? 8 : ACC));
-          f.steer += (clamp(sx, -1, 1) - f.steer) * Math.min(1, dt * 18);
-          f.h.applyAxisAngle(f.p, -f.steer * TURN * dt * (f.turbo > 0 ? 0.6 : 1));
+          const tilt = Math.min(1, Math.hypot(sx, sy)); let go = CRUISE, turn = 0, rate = TURN; f.wallT -= dt;
+          if (f.seat.bot) { turn = clamp(sx, -1, 1); go += (FAST - CRUISE) * sy; }
+          else if (tilt > 0.12) { const a = swing(f, sx, sy); rate = SWING * (0.5 + 0.5 * tilt); turn = clamp(a * 5 / rate, -1, 1); go = (CRUISE + (FAST - CRUISE) * tilt) * (1 - 0.45 * clamp((Math.abs(a) - 0.5) / 2, 0, 1)); } // it slows down to come right round
+          if (f.turbo > 0) go = TURBO_V;
+          f.v += (go - f.v) * Math.min(1, dt * (f.turbo > 0 ? 8 : ACC));
+          f.steer += (turn - f.steer) * Math.min(1, dt * 14);
+          f.h.applyAxisAngle(f.p, -f.steer * rate * dt * (f.turbo > 0 ? 0.6 : 1));
           slide(f.p, f.h, f.v, dt);
           mow(f);
         } else f.v *= Math.exp(-dt * 3);
         // the yard is solid; gnomes are not, but they kill your engine
-        for (const s of solids) pushOff(f.p, f.h, s.p, s.r + MOW_R);
+        for (const s of solids) if (pushOff(f.p, f.h, s.p, s.r + MOW_R)) { f.wall.subVectors(f.p, s.p); f.wall.addScaledVector(f.p, -f.wall.dot(f.p)).normalize(); f.wallT = 0.15; }
         if (going) for (const g of gnomes) if (!g.fly && !g.gone && g.p.distanceTo(f.p) * R < 0.26 + MOW_R) { g.fly = 0.01; g.vel.copy(g.p).multiplyScalar(5).addScaledVector(f.h, 4 + f.v); spray(g.p, f.h, new THREE.Color(0xd8433a), 6, 2, 2); stallOut(f, null, 'gnome') || (f.v *= 0.4); }
         if (going && CAN.on && CAN.p.distanceTo(f.p) * R < 0.75) { CAN.on = false; can.visible = false; f.big = BIG_T; say(pickOf(SAY.can(f.seat.name)), false, 1); S('mw-can', 'ding', 0.7); if (!f.seat.bot) ctx.vibrate(f.seat, 120); }
         if (going && f.shown !== screenKey(f)) f.stall ? pullScreen(f) : mainScreen(f);
@@ -428,7 +443,7 @@ export default {
       for (const f of F) {
         onSphere(f.mower, f.p, f.h, 0.01);
         const sc = f.big > 0 ? 2.1 : 1.6; f.mower.scale.setScalar(sc);
-        f.body.rotation.z = f.stall ? Math.sin(T * 30) * 0.02 : f.v > 0.5 ? Math.sin(T * 40 + f.i) * 0.012 : 0; f.body.position.y = f.v > 0.5 ? Math.abs(Math.sin(T * 23 + f.i)) * 0.015 : 0;
+        f.body.rotation.z = f.stall ? Math.sin(T * 30) * 0.02 : f.v > 0.5 ? Math.sin(T * 40 + f.i) * 0.012 + f.steer * 0.07 : 0; f.body.position.y = f.v > 0.5 ? Math.abs(Math.sin(T * 23 + f.i)) * 0.015 : 0;
         f.ch.st.move = phase === 'over' ? f.ch.st.move : f.stall ? 'tug' : 'drive'; f.ch.st.steer = -f.steer; f.ch.update(T, dt);
         f.tag.visible = f.p.dot(camDir) > 0.1;
       }
@@ -460,7 +475,7 @@ export default {
     };
     W = ctx.canvas.clientWidth || innerWidth; H = ctx.canvas.clientHeight || innerHeight; placeMirror();
     paintBar(); fitCam(1);
-    for (const f of F) { onSphere(f.mower, f.p, f.h, 0.01); ctx.screen(f.seat, { kind: 'wait', title: 'Start your engines', body: 'Stick steers, up is gas. TURBO into people.' }); }
+    for (const f of F) { onSphere(f.mower, f.p, f.h, 0.01); ctx.screen(f.seat, { kind: 'wait', title: 'Start your engines', body: 'Point the stick where you want to go. TURBO into people.' }); }
     ctx.banner('MOWER', 'mow the most lawn before Dad gets home', TEST ? 0.8 : 2.8);
     return G;
   },
