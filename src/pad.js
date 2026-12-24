@@ -107,6 +107,7 @@ function got(m) {
     if (m.name != null) { $('pname').textContent = m.name; }
     if (m.hp != null) { $('php').style.display = 'block'; $('php').firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, m.hp))})`; } else if (m.hp === null) $('php').style.display = 'none';
     if (m.color != null) setColor(m.color);
+    if (Array.isArray(m.dots)) { S.dots = m.dots; paintMap(); }
     if (m.vib && navigator.vibrate) navigator.vibrate(m.vib); // Android buzzes; iPhone browsers have no vibration
   }
 }
@@ -148,12 +149,31 @@ function paint() {
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}
       <div class="opts" style="--cols:${ui.cols || (opts.length > 4 ? 2 : opts.length > 1 && opts.every(o => String(o.label).length < 9) ? 2 : 1)}${ui.wide ? `;--colsw:${ui.wide | 0}` : ''}">${opts.map(o => o.head ? `<div class="ohead" data-h="${esc(o.id)}"${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>` /* a heading in a long list (the menu's kinds) */ : `<button data-id="${esc(o.id)}"${o.share ? ' data-share' : ''}${o.app ? ' data-app' : ''}${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}${o.off ? ' disabled' : ''} class="${o.id === ui.sel || (ui.sels || []).includes(o.id) ? 'sel' : ''}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>
       ${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
+    if (mapOf(ui)) { const sh = scr.querySelector('.sheet'), d = document.createElement('div'); d.className = 'pmap'; d.appendChild(document.createElement('canvas')); sh.classList.add('hasmap'); sh.prepend(d); } else S.dots = null;
     if (y0) scr.querySelector('.sheet').scrollTop = y0;
     scr.querySelector('.opts').onclick = e => { const b = e.target.closest('button[data-id]'); if (!b || b.disabled) return; if (navigator.vibrate) navigator.vibrate(10); if (b.dataset.app != null) { appSheet(true); return; } if (b.dataset.share != null) { invite(b); return; } if (!ui.keep) { scr.querySelectorAll('.opts button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } ev('pick', { id: b.dataset.id, v: S.v }); };
   } else if (ui.kind === 'text') {
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
   } else if (ui.kind === 'form') form(ui, scr);
   else scr.innerHTML = `<div class="sheet center"><h2>${esc(ui.title || 'Watch the big screen')}</h2>${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
+}
+// A pick screen may carry a map: { rows: ['..#', ...] (top row first, a letter a square), pal: { letter: [colour, word, the
+// word's colour] }, top: 'ABC' (over the columns), side: ['3', '2', ...] (beside the rows) }. It is one canvas that always fits
+// whole, beside the buttons or above them. What moves on it comes with the top bar's words (status dots: [[column, row,
+// colour, letter], ...], in squares), so a dot that moves never draws the screen again under a thumb.
+const mapOf = ui => { const M = ui && ui.map, R = M && M.rows; return M && M.pal && Array.isArray(R) && R.length > 0 && R.length <= 40 && R.every(r => typeof r === 'string' && r.length === R[0].length) && R[0].length > 0 && R[0].length <= 40 ? M : null; };
+function paintMap() {
+  const box = document.querySelector('#scr .pmap'), M = mapOf(S.ui); if (!box || !M) return;
+  const cv = box.firstChild, R = M.rows, nc = R[0].length, nr = R.length, W = box.clientWidth, H = box.clientHeight, ax = Array.isArray(M.side) ? 0.62 : 0, ay = M.top ? 0.62 : 0; if (W < 20 || H < 20) return;
+  const ch = Math.min(H / (nr + ay), W / (nc + ax)), cw = Math.min(W / (nc + ax), ch * 1.5), w = Math.floor(cw * (nc + ax)), h = Math.floor(ch * (nr + ay)), k = Math.min(3, devicePixelRatio || 1), g = cv.getContext('2d'), F = getComputedStyle(document.body).fontFamily;
+  if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const x0 = ax * cw, y0 = ay * ch, word = (t, x, y, px, c, mw) => { g.font = `800 ${px}px ${F}`; const tw = g.measureText(t).width; if (tw > mw) g.font = `800 ${px * mw / tw}px ${F}`; g.fillStyle = c; g.fillText(t, x, y); };
+  R.forEach((row, r) => [...row].forEach((t, c) => { const p = M.pal[t]; if (!p) return; const x = x0 + c * cw, y = y0 + r * ch;
+    g.fillStyle = p[0]; g.fillRect(x + 1, y + 1, cw - 2, ch - 2); if (p[1]) word(p[1], x + cw / 2, y + ch / 2 + 1, ch * 0.62, p[2] || '#fff', cw * 0.84); }));
+  if (M.top) [...String(M.top)].slice(0, nc).forEach((t, c) => word(t, x0 + (c + 0.5) * cw, y0 / 2, ch * 0.5, '#EDF3EA', cw));
+  if (ax) M.side.slice(0, nr).forEach((t, r) => word(t, x0 / 2, y0 + (r + 0.5) * ch + 1, ch * 0.5, '#EDF3EA', x0 * 0.9));
+  for (const [c, r, col, t] of S.dots || []) { const q = ch * 0.44, x = Math.min(w - q - 2, Math.max(x0 + q, x0 + (c + 0.5) * cw)), y = Math.min(h - q - 2, Math.max(y0 + q, y0 + (r + 0.5) * ch)); g.beginPath(); g.arc(x, y, q, 0, Math.PI * 2); g.fillStyle = hexOf(col); g.fill(); g.lineWidth = Math.max(2, ch * 0.09); g.strokeStyle = '#0E1512'; g.stroke(); if (t) word(t, x, y + 1, ch * 0.56, '#0E1512', q * 1.6); }
 }
 // the strip the links sit in is as tall as they are (they wrap to two rows on a narrow phone)
 function linkStrip() { const l = document.querySelector('#scr .opts.links'); if (l) $('scr').style.setProperty('--linksh', (l.offsetHeight + 12) + 'px'); }
@@ -180,7 +200,7 @@ function layout() {
   const b = document.body, r = document.documentElement.style; side = can && sideways;
   r.setProperty('--vw', W + 'px'); r.setProperty('--vh', H + 'px');
   b.classList.toggle('side', side); b.classList.toggle('land', side || !up); b.classList.toggle('canside', can);
-  $('pside').innerHTML = TURN + (side ? 'UPRIGHT' : 'TURN'); linkStrip(); fitSticks();
+  $('pside').innerHTML = TURN + (side ? 'UPRIGHT' : 'TURN'); linkStrip(); fitSticks(); paintMap();
 }
 $('pside').onclick = () => { sideways = !side; mem('nk-side', sideways ? '1' : '0'); letGo(); send(); draw(); };
 addEventListener('resize', layout); if (matchMedia) matchMedia('(orientation: portrait)').addEventListener('change', layout);
