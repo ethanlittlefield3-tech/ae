@@ -302,6 +302,9 @@ body.nomouse:not(.asking), body.nomouse:not(.asking) * { cursor: none !important
 .hud-bear .roster span { font: 800 clamp(14px, 1.5vw, 26px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 0 0 6px #000; } .hud-bear .roster span.out { opacity: .55; text-decoration: line-through; } .hud-bear .roster span b { color: #FFD23A; text-decoration: none; }
 .hud-bear .say { --tilt: -2deg; position: absolute; left: 12vw; right: 12vw; top: 4.4vh; text-align: center; font: 800 clamp(15px, 1.9vw, 30px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .1em; color: #FFD23A; text-shadow: 3px 3px 0 #000; opacity: 0; transition: opacity .3s; }
 .hud-bear .say.pop { opacity: 1; animation: pin .3s ease-out both; }
+.hud-bear .roster span.hot { color: #FF5A4A; }
+.hud-bear .claw { position: absolute; inset: 0; pointer-events: none; opacity: 0; } .hud-bear .claw i { position: absolute; left: 34%; top: 12%; width: 2.2vw; height: 78vh; background: linear-gradient(#f3ead6, #FF3B30); clip-path: polygon(50% 0, 100% 46%, 56% 100%, 30% 52%); transform: rotate(24deg); } .hud-bear .claw i:nth-child(2) { left: 48%; top: 8%; height: 84vh; } .hud-bear .claw i:nth-child(3) { left: 62%; }
+.hud-bear .claw.on { animation: bearclaw .5s ease-out; } @keyframes bearclaw { 0% { opacity: 0; transform: translate(3%, -5%); } 18% { opacity: .85; transform: none; } 45% { opacity: .7; } 100% { opacity: 0; } }
 .hud-bear .ae-banner { color: #7BD389; }
 
 /* ---------- DYNAMITE FISHING: a lake postcard with a chalk weigh-in board ---------- */
