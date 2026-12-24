@@ -84,7 +84,7 @@ const tagPx = () => tv$(() => {
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=600&orr=1&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2&bttrips=2&bttime=150&sotalk=30&sodraw=30&kjr=1&kjt=150&zpr=2&zpt=600&zpcrown=999&bsr=1&bst=90&nbpat=6&nbt=200`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=600&orr=1&ort=240&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2&bttrips=2&bttime=150&sotalk=30&sodraw=30&kjr=1&kjt=150&zpr=2&zpt=600&zpcrown=999&bsr=1&bst=90&nbpat=6&nbt=200`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -966,15 +966,15 @@ try {
   if (section('gorilla')) {
   await tally();
   await play('gorilla');
-  ok('GORILLA WARFARE starts: one of the seven is the gorilla, the town is standing', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'gorilla' && AE.game.Cs.length === 7 && AE.game.phase === 'play' && AE.game.apeIndex >= 0 && AE.game.B.length > 20 && AE.game.B.every(b => b.st === 0), null, 20000));
+  ok('GORILLA WARFARE starts: one of the seven is the gorilla, the town is standing', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'gorilla' && AE.game.Cs.length === 7 && AE.game.phase === 'play' && AE.game.apeIndex >= 0 && AE.game.B.length > 28 && AE.game.B.every(b => b.st === 0), null, 20000));
   { const AP = await tv$(() => AE.game.apeIndex), LI = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== AP), apeP = phones[AP];
     ok('The gorilla\'s phone gets SMASH and GRAB; everyone else gets DIVE and ROCKET', await waitFor(apeP, () => /SMASH/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /GRAB/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || '')) && (await Promise.all(LI.map(i => waitFor(phones[i], () => /DIVE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /ROCKET/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''))))).every(Boolean));
     // park everyone far away on the edge so they stay out of the way
-    await tv$(li => li.forEach((i, k) => AE.game.place(i, -22.5, -13 + k * 1.2)), LI);
+    await tv$(li => li.forEach((i, k) => AE.game.place(i, -31.5, -13 + k * 1.2)), LI);
     { await tv$(i => AE.game.place(i, 4.5, 4.5, 0), AP); const x0 = await tv$(() => AE.game.ape.x), za = await apeP.locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await apeP.mouse.move(ax, ay); await apeP.mouse.down(); await apeP.mouse.move(ax + 60, ay, { steps: 4 });
       ok('The stick stomps the gorilla along the street', await waitFor(tv, a => AE.game.ape.x > a + 1, x0, 8000)); await apeP.mouse.up(); }
-    { const bi = await tv$(i => { const G = AE.game, b = G.B.find(b => { const bx = [-18, -9, 0, 9, 18].reduce((a, x) => Math.abs(x - b.x) < Math.abs(a - b.x) ? x : a); return bx > -18 && Math.abs((b.x - b.w / 2) - (bx - 2.5)) < 0.1 && b.st === 0; }); b.hp = 1; G.place(i, b.x - b.w / 2 - 2.2, b.z, Math.PI / 2); return b.i; }, AP);
+    { const bi = await tv$(i => { const G = AE.game, b = G.B.find(b => { const bx = [-27, -18, -9, 0, 9, 18, 27].reduce((a, x) => Math.abs(x - b.x) < Math.abs(a - b.x) ? x : a); return bx > -27 && Math.abs((b.x - b.w / 2) - (bx - 2.5)) < 0.1 && b.st === 0; }); b.hp = 1; G.place(i, b.x - b.w / 2 - 2.2, b.z, Math.PI / 2); return b.i; }, AP);
       await tv.waitForTimeout(300); await holdB(apeP, 0, 70);
       ok('SMASH next to a building brings it down and runs up the damage bill', await waitFor(tv, i => AE.game.B[i].st >= 1 && AE.game.bill > 0, bi, 6000), JSON.stringify(await tv$(i => [AE.game.B[i].st, AE.game.B[i].hp, AE.game.bill, AE.game.ape.x, AE.game.ape.act], bi)));
       ok('...and it falls into rubble', await waitFor(tv, i => AE.game.B[i].st === 2, bi, 6000)); }
@@ -2264,16 +2264,25 @@ try {
     { const s0 = await tv$(() => { const s = AE.game.moon.sub; return [s.x, s.y, s.z]; }), za = await phones[M].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await phones[M].mouse.move(ax, ay); await phones[M].mouse.down(); await phones[M].mouse.move(ax - 60, ay, { steps: 4 });
       ok('The moon\'s stick flies the moon round the planet', await waitFor(tv, s => { const m = AE.game.moon.sub; return m.x * s[0] + m.y * s[1] + m.z * s[2] < 0.97; }, s0, 8000)); await phones[M].mouse.up(); }
-    // DROP over a runner who stands still: the meteor lands on them, they are flattened, and it leaves moon rocks
+    // DROP over a runner who stands still: the meteor lands on them, they are off the planet, and it leaves moon rocks
     const h1 = H[1];
-    for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].flat > 0, h1)); k++) {
-      await tv$(i => { const G = AE.game; G.F[i].safe = 0; G.aimAt(i); G.moon.cd = 0; }, h1); await tv.waitForTimeout(150);
-      await tapB(phones[M], 0, 110 + k); await waitFor(tv, i => AE.game.meteors.length > 0 || AE.game.F[i].flat > 0, h1, 3000);
-      await waitFor(tv, i => AE.game.F[i].flat > 0, h1, 4000); }
-    ok('DROP throws a meteor at the spot under the moon, and it flattens the friend standing there', await tv$(i => AE.game.F[i].flat === 1, h1), JSON.stringify(await tv$(i => [AE.game.F[i].flat, AE.game.meteors.length, AE.game.moon.cd], h1)));
+    for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].out, h1)); k++) {
+      await tv$(i => { const G = AE.game; G.F[i].safe = 0; G.F[i].shield = false; G.aimAt(i); G.moon.cd = 0; }, h1); await tv.waitForTimeout(150);
+      await tapB(phones[M], 0, 110 + k); await waitFor(tv, i => AE.game.meteors.length > 0 || AE.game.F[i].out, h1, 3000);
+      await waitFor(tv, i => AE.game.F[i].out, h1, 4000); }
+    ok('DROP throws a meteor at the spot under the moon, and it knocks the friend standing there off the planet', await tv$(i => AE.game.F[i].out && AE.game.F[i].outs === 1 && AE.game.standing.length === 5, h1), JSON.stringify(await tv$(i => [AE.game.F[i].out, AE.game.meteors.length, AE.game.moon.cd], h1)));
     ok('...the moon scores the hit, and the crater leaves glowing moon rocks', await waitFor(tv, m => AE.game.F[m].hits >= 1 && AE.game.rocks.length > 0, M, 5000));
     { const h = H[2]; await tv$(i => AE.game.rockAt(i), h);
-      ok('Running over a moon rock grabs it, and the phone counts it', await waitFor(tv, i => AE.game.F[i].rocks >= 1, h, 5000) && await waitFor(phones[h], () => /[1-9] MOON ROCKS/.test(document.getElementById('pmsg').textContent), null, 6000)); }
+      ok('Running over a moon rock grabs it, and the phone counts it', await waitFor(tv, i => AE.game.F[i].rocks >= 1, h, 5000) && await waitFor(phones[h], () => /ROCKS [1-4]/.test(document.getElementById('pmsg').textContent), null, 6000));
+      for (let k = 0; k < 8 && !(await tv$(i => AE.game.F[i].shield, h)); k++) { const r0 = await tv$(i => { AE.game.rockAt(i); return AE.game.F[i].rocks; }, h); await waitFor(tv, ([i, r]) => AE.game.F[i].shield || AE.game.F[i].rocks > r, [h, r0], 2500); }
+      ok('Four rocks make a SHIELD, and the phone says so', await tv$(i => AE.game.F[i].shield, h) && await waitFor(phones[h], () => /SHIELD UP/.test(document.getElementById('pmsg').textContent), null, 6000));
+      await tv.screenshot({ path: 'tests/out/tv-orbit-shield.png' });
+      await tv$(i => { AE.game.F[i].safe = 0; AE.game.dropOn(i); }, h);
+      ok('A hit pops the shield and its friend stays on the planet', await waitFor(tv, i => !AE.game.F[i].shield && !AE.game.F[i].out, h, 5000), JSON.stringify(await tv$(i => [AE.game.F[i].shield, AE.game.F[i].out], h))); }
+    // off the planet there is still something to do: aim the ring, throw pebbles
+    { const v = H[4]; ok('Knocked off, the phone gets PEBBLE', await waitFor(phones[h1], () => /PEBBLE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000));
+      for (let k = 0; k < 4 && !(await tv$(i => AE.game.F[i].out, v)); k++) { await tv$(([a, b]) => { const G = AE.game; G.F[b].safe = 0; G.F[b].shield = false; G.aimAt(b); G.moon.cd = 9; G.aimPebble(a, b); }, [h1, v]); await tv.waitForTimeout(100); await tapB(phones[h1], 0, 130 + k); await waitFor(tv, i => AE.game.F[i].out, v, 3500); }
+      ok('...and a PEBBLE knocks another friend off', await tv$(i => AE.game.F[i].out, v), JSON.stringify(await tv$(([a, b]) => [AE.game.F[a].pcd, AE.game.F[b].out], [h1, v]))); }
     { const h = H[3]; await tv$(i => { AE.game.F[i].dcd = 0; AE.game.F[i].stun = 0; }, h);
       for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].dcd > 0, h)); k++) { await tapB(phones[h], 0, 120 + k); await waitFor(tv, i => AE.game.F[i].dcd > 0, h, 2000); }
       ok('DIVE dashes', await tv$(i => AE.game.F[i].dcd > 0, h)); }
@@ -2283,9 +2292,14 @@ try {
     await tv$(() => { AE.game.moon.scd = 0; });
     for (let k = 0; k < 3 && (await tv$(() => AE.game.meteors.length)) < 4; k++) { await tapB(phones[M], 1, 125 + k); await waitFor(tv, () => AE.game.meteors.length >= 4, null, 2000); }
     ok('SHOWER throws a handful of small meteors', (await tv$(() => AE.game.meteors.length)) >= 4 || (await tv$(() => AE.game.moon.scd > 0)));
-    await tv$(() => AE.game.skip());
-    ok('The buzzer ends the round, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
-    { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The flattened friend drinks, and somebody wins', r[h1][0] >= 1 && r.some(x => x[2]), JSON.stringify(r)); } }
+    // out of time it is a FULL MOON: no more rocks to grab, and it rains until one is left
+    const st = await tv$(() => { const G = AE.game; G.rockAt(G.standing[0]); G.toFull(); return [...G.standing]; });
+    ok('When the clock runs out it is a FULL MOON, and the moon rocks are gone', await waitFor(tv, () => AE.game.full && AE.game.rocks.length === 0 && document.querySelector('.or-full.on'), null, 6000));
+    ok('...and rocks rain out of the sky by themselves', await waitFor(tv, () => AE.game.meteors.length > 0 || AE.game.standing.length <= 1 || AE.game.phase !== 'play', null, 8000));
+    await tv$(() => { const G = AE.game; while (G.phase === 'play' && G.standing.length > 1) G.knock(G.standing[G.standing.length - 1]); });
+    ok('One left standing: the round is over, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
+    { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])), up = H.filter(i => r[i][0] === 0);
+      ok('Everyone knocked off drinks 1; the last one standing drinks nothing and wins', r[h1][0] === 1 && up.length === 1 && st.includes(up[0]) && r[up[0]][2] && r[up[0]][1] === 2, JSON.stringify(r)); } }
   }
   // ================= MINI GOLF CHAOS =================
   if (section('minigolf')) {
@@ -2344,6 +2358,9 @@ try {
   { const x0 = await tv$(() => AE.game.F[0].x), za = await phones[0].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
     await phones[0].mouse.move(ax, ay); await phones[0].mouse.down(); await phones[0].mouse.move(ax + 60, ay, { steps: 4 });
     ok('The stick flies a flyer across the sky', await waitFor(tv, x0 => AE.game.F[0].x > x0 + 1.5, x0, 8000), await tv$(() => AE.game.F[0].x)); await phones[0].mouse.up(); }
+  // the sky is as wide as the TV shows it, corners too
+  { const inView = await tv$(() => { const G = AE.game; G.place(6, 16, 8); G.update(1 / 60); const f = G.F[6]; return [f.x, f.z]; });
+    ok('There is sky to fly in out to the corners', inView[0] > 14.5 && inView[1] > 7, JSON.stringify(inView)); }
   // the first to touch the loose chute wears it, and their phone's button turns to KICK
   await tv$(() => { const G = AE.game; G.F.forEach((f, i) => G.place(i, -10.8 + i * 3.6, 3)); G.loose(-10.8, 3); });
   ok('Touching the loose chute puts it on: the phone says KICK', await waitFor(tv, () => AE.game.who === 0, null, 5000) && await waitFor(phones[0], () => /KICK/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000), await tv$(() => AE.game.who));
@@ -2529,7 +2546,12 @@ try {
       ok('In an alley the foot lands on a roof (grey ring), and the tiny friend lives', await waitFor(tv, r => AE.game.roofs > r, r0, 4000) && await tv$(i => AE.game.F[i].stomped === 0, h), JSON.stringify(await tv$(i => [AE.game.roofs, AE.game.F[i].stomped], h))); }
     { const h = H[3]; await tv$(i => { AE.game.F[i].dcd = 0; AE.game.F[i].shake = 0; }, h);
       for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].dcd > 0, h)); k++) { await tapB(phones[h], 0, 120 + k); await waitFor(tv, i => AE.game.F[i].dcd > 0, h, 2000); }
-      ok('DIVE rolls', await tv$(i => AE.game.F[i].dcd > 0, h)); }
+      ok('DIVE rolls', await tv$(i => AE.game.F[i].dcd > 0, h));
+      // the picture itself must not: the owner got sick of a view that spun round with the dive. Watched on every frame of a dive, a footfall and a roar
+      await tv$(i => { const G = AE.game, up = G.update, m = window.__roll = { frames: 0, roll: 0, low: 9, i }; const v = G.views.find(v => v.who === G.F[i]); G.update = dt => { up(dt); m.frames++; for (const w of G.views) m.roll = Math.max(m.roll, Math.abs(w.cam.rotation.z)); m.low = Math.min(m.low, v.cam.position.y); if (G.F[i].dcd <= 0) m.ready = true; }; }, h);
+      await waitFor(tv, () => window.__roll.ready, null, 8000);
+      for (let k = 0; k < 3 && (await tv$(() => window.__roll.low)) > 1.2; k++) { await tv$(i => { const f = AE.game.F[i]; f.dcd = 0; f.quake = 1; }, h); await tapB(phones[h], 0, 135 + k); await waitFor(tv, () => window.__roll.low < 1.2, null, 2500); }
+      ok('...and the view ducks with it and never tips or spins, in any of the seven pictures', await tv$(() => window.__roll.low < 1.2 && window.__roll.roll === 0 && window.__roll.frames > 5), JSON.stringify(await tv$(() => window.__roll))); }
     { const h = H[4];
       for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].shake > 0, h)); k++) {
         await tv$(i => { const G = AE.game, f = G.F[i]; G.giantTo(f.x + 6, f.z); G.gi.rcd = 0; f.flat = 0; f.safe = 0; }, h); await tv.waitForTimeout(100);
@@ -2632,6 +2654,16 @@ try {
     await tv$(() => AE.game.placeSitter(-7, -4.5));
     for (let k = 0; k < 60 && await tv$(i => AE.game.Cs[i].pen, HI); k++) { const c0 = await tv$(i => AE.game.Cs[i].climb, HI); await tapB(phones[HI], 0, 160 + k); await waitFor(tv, ([i, c]) => !AE.game.Cs[i].pen || AE.game.Cs[i].climb > c, [HI, c0], 1500); }
     ok('Mashing CLIMB gets a baby out of the playpen', await tv$(i => !AE.game.Cs[i].pen && AE.game.Cs[i].jailbreaks === 1, HI), await tv$(i => [AE.game.Cs[i].pen, AE.game.Cs[i].climb, AE.game.Cs[i].jailbreaks], HI));
+    ok('...and it has a moment before it can be grabbed again', await tv$(i => { const G = AE.game, c = G.Cs[i]; if (c.pen) return false; G.unfreeze(); G.place(i, 5, 3); G.placeSitter(5.8, 3); c.safe = 1; G.grab(); const kept = !G.carry; c.safe = 0; G.grab(); return kept && G.carry === c; }, HI));
+    // the sitter has just been screamed at and hears nothing: a scream would be wasted, so the button wiggles instead
+    { const s0 = await tv$(i => { const G = AE.game, c = G.Cs[i]; G.deafen(30); c.wig = 0; return c.screams; }, HI);
+      const says = await waitFor(phones[HI], () => /WIGGLE/.test(document.getElementById('scr').textContent), null, 6000);
+      for (let k = 0; k < 3 && !(await tv$(i => AE.game.Cs[i].wig > 0 || !AE.game.Cs[i].held, HI)); k++) { await tv$(i => { const G = AE.game; if (!G.carry) { G.place(i, 5, 3); G.placeSitter(5.8, 3); G.grab(); } }, HI); await tapB(phones[HI], 0, 230 + k); await waitFor(tv, i => AE.game.Cs[i].wig > 0, HI, 2500); }
+      ok('A baby held by a sitter who cannot hear yet wiggles, and keeps its scream', says && await tv$(([i, s]) => AE.game.Cs[i].wig > 0 && AE.game.Cs[i].screams === s, [HI, s0]), JSON.stringify([says, s0, await tv$(i => [AE.game.Cs[i].wig, AE.game.Cs[i].screams, AE.game.Cs[i].held], HI)])); }
+    { const p0 = await tv$(i => { const G = AE.game; G.place(i, 0.5, 2.6); G.placeSitter(0.5, 2.0); G.unfreeze(); const p = [G.sitter.penned, G.sitter.score]; G.grab(); return p; }, HI);
+      ok('The same baby in the pen a second time is no second point', await waitFor(tv, ([i, p]) => AE.game.Cs[i].pen && AE.game.sitter.penned === p[0] + 1 && AE.game.sitter.score === p[1], [HI, p0], 6000), JSON.stringify([p0, await tv$(() => [AE.game.sitter.penned, AE.game.sitter.score])])); }
+    { const b = await tv$(i => { const G = AE.game, c = G.Cs[i]; G.placeSitter(0, 5); return [[5.6, -5.4], [-7.6, 3.9], [8.5, -0.6]].map(([x, z]) => { G.place(i, x + 0.05, z + 0.05); G.update(1 / 60); G.update(1 / 60); return +Math.hypot(c.x - x, c.z - z).toFixed(2); }); }, HI);
+      ok('A baby cannot crawl inside the liquor cabinet, the toilet or the dog bowl', b.every(d => d > 0.5), JSON.stringify(b)); await tv$(i => { AE.game.place(i, 5, 3); }, HI); }
     await tv$(i => { const G = AE.game, t = G.things[0]; G.placeSitter(6, 3); G.place(i, t.x, t.z + 0.4); }, HJ);
     ok('A baby sitting at THE OUTLET fills its bar', await waitFor(tv, () => AE.game.things[0].p > 0.06, null, 6000), await tv$(() => AE.game.things[0].p));
     { const p0 = await tv$(() => { const G = AE.game, t = G.things[0]; G.unfreeze(); G.placeSitter(t.x + 1, t.z + 0.6); return t.p; });
