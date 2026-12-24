@@ -1764,20 +1764,25 @@ try {
     ok('FIRE! sends a torpedo from your own tube', await sbTry(() => { }, phones[3], 0, 102, () => AE.game.TP.some(t => !t.foe) || AE.game.C[3].k.cd > 0));
     { const za = await phones[4].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await phones[4].mouse.move(ax, ay); await phones[4].mouse.down(); await phones[4].mouse.move(ax + 60, ay, { steps: 4 });
-      ok('One stick pushing right moves the whole boat right (the room\'s average)', await waitFor(tv, () => AE.game.S.sx > 0.6, null, 8000), await tv$(() => AE.game.S.sx)); await phones[4].mouse.up(); }
+      ok('One stick pushing right moves the whole boat right (the average of those who push)', await waitFor(tv, () => AE.game.S.sx > 0.6, null, 8000), await tv$(() => AE.game.S.sx)); await phones[4].mouse.up(); }
     await tv.screenshot({ path: 'tests/out/tv-sub-duel.png' });
     ok('SUBMARINE (outside) draws in under 150 draw calls', (await draws()) < 150, await draws());
     await tv$(() => AE.game.goto('flood'));
-    await tv$(() => { const G = AE.game; G.S.v = 0; G.C.forEach((c, k) => { c.x = G.BULK[1] + 1.6 + k * 0.4; c.z = 0.2; c.vx = c.vz = 0; }); G.C[4].x = G.BULK[1] + 0.7; });
-    ok('Flooding: past a door with everyone through, the button says SEAL IT!', await waitFor(phones[4], () => /SEAL IT/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
-    for (let k = 0; k < 6 && (await tv$(() => AE.game.DOOR[1].k)) < 1; k++) { const n0 = await tv$(() => AE.game.S.sealN[1]); await tapB(phones[4], 0, 110 + k); await waitFor(tv, n => AE.game.S.sealN[1] > n, n0, 3000); }
-    ok('...and mashing it shuts the door on the sea', await waitFor(tv, () => AE.game.DOOR[1].k >= 1 && AE.game.C[4].s.sealed > 0, null, 4000), await tv$(() => [AE.game.DOOR[1].k, AE.game.S.sealN[1]]));
+    // the sea held still, everybody at the first door: it is rusted shut, and hands on the button crank it open
+    await tv$(() => { const G = AE.game; G.S.v = 0; G.C.forEach((c, k) => { c.x = G.BULK[0] - 1.8 - k * 0.3; c.z = 0.2; c.vx = c.vz = 0; }); G.C[3].x = G.BULK[0] - 0.7; });
+    ok('Flooding: at a shut door the button says CRANK IT!', await waitFor(phones[3], () => /CRANK IT/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
+    for (let k = 0; k < 8 && (await tv$(() => AE.game.S.ds[0])) === 'shut'; k++) { const n0 = await tv$(() => AE.game.S.crankN[0]); await tapB(phones[3], 0, 100 + k); await waitFor(tv, n => AE.game.S.ds[0] !== 'shut' || AE.game.S.crankN[0] > n, n0, 3000); }
+    ok('...and mashing it opens the door', await waitFor(tv, () => AE.game.S.ds[0] === 'open' && AE.game.DOOR[0].k === 0, null, 4000), await tv$(() => [AE.game.S.ds[0], AE.game.S.crankN[0]]));
+    await tv$(() => { const G = AE.game; G.S.ds[1] = 'open'; G.DOOR[1].k = 0; G.C.forEach((c, k) => { c.x = G.BULK[1] + 1.6 + k * 0.4; c.z = 0.2; c.vx = c.vz = 0; }); G.C[4].x = G.BULK[1] + 0.7; });
+    ok('Past an open door with everyone through, the button says SEAL IT!', await waitFor(phones[4], () => /SEAL IT/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
+    for (let k = 0; k < 6 && (await tv$(() => AE.game.S.ds[1])) !== 'sealed'; k++) { const n0 = await tv$(() => AE.game.S.sealN[1]); await tapB(phones[4], 0, 110 + k); await waitFor(tv, n => AE.game.S.sealN[1] > n, n0, 3000); }
+    ok('...and mashing it shuts the door on the sea', await waitFor(tv, () => AE.game.S.ds[1] === 'sealed' && AE.game.DOOR[1].k >= 1 && AE.game.C[4].s.sealed > 0, null, 4000), await tv$(() => [AE.game.DOOR[1].k, AE.game.S.sealN[1]]));
     await tv$(() => AE.game.goto('crush'));
     const gaugeUp = await waitFor(tv, () => document.querySelector('.hud-sub .gauge').classList.contains('on'), null, 6000); // the HUD catches up on the TV's next frame
     ok('Crush depth: every phone gets BLOW! and the depth gauge is up', gaugeUp && (await Promise.all(phones.map(p => waitFor(p, () => /BLOW/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
     { let got = false; for (let k = 0; k < 8 && !got; k++) {
         await tv$(() => { const G = AE.game, c = G.C[5], v = G.VALVES[2]; c.x = v.x; c.z = -0.5; c.vx = c.vz = 0; c.stun = 0; G.S.depth = 330; });
-        await waitFor(tv, () => { const u = (AE.game.st / 1.6) % 2; return u > 0.41 && u < 0.47; }, null, 4500); await tapB(phones[5], 0, 120 + k);
+        await waitFor(tv, () => AE.game.greenIn(0.15), null, 6000); await tapB(phones[5], 0, 120 + k); // (the green moves: the game says when there is time left in it)
         got = await waitFor(tv, () => AE.game.C[5].s.blows > 0, null, 1500); }
       ok('BLOW! on the green at a red wheel lifts the boat', got, await tv$(() => [AE.game.C[5].s.blows, AE.game.C[5].s.wrong])); }
     await tv.screenshot({ path: 'tests/out/tv-sub-crush.png' });
