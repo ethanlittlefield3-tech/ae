@@ -2374,6 +2374,7 @@ try {
   ok('A ball in the cup: the phone says so', await waitFor(phones[5], () => /In with|HOLE IN ONE/.test(document.getElementById('pmsg').textContent), null, 8000));
   ok('...and its button turns to GUST: one blow at the friends still out there', await waitFor(phones[5], () => /GUST/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000));
   await tv$(() => { const G = AE.game; G.place(6, -6, -3.5); G.Cs[5].ang = 0; });
+  await waitFor(tv, () => !AE.game.Cs[5].held, null, 8000); // (the TV has to see the thumb of the last putt come up before a press counts: a frame or two)
   await holdB(phones[5], 0, 141);
   ok('GUST blows a ball that was lying still, once, and the phone goes back to watching', await waitFor(tv, () => AE.game.S.balls[6].x > -5 && AE.game.Cs[5].gust === 0, null, 8000) && await waitFor(phones[5], () => /Watch the chaos/.test(document.getElementById('scr').textContent), null, 8000), await tv$(() => [AE.game.S.balls[6].x, AE.game.Cs[5].gust]));
   { const par = await tv$(() => AE.game.S.H.par), was = await tv$(() => AE.game.S.balls.map(b => !!b.in));
