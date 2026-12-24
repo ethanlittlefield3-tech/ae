@@ -53,7 +53,7 @@ export const LEN = {
   robot: { short: { jobt: 60 }, long: { jobt: 130 } },
   pallbearers: { short: { hill: 100, clock: 170 }, long: { hill: 200, clock: 330 } },
   highjack: { short: { hjlen: 0.65 }, long: { hjlen: 1.4 } },
-  narc: { short: { narct: 200 }, long: { narct: 420 } },
+  narc: { short: { narct: 200, nctasks: 4 }, long: { narct: 420, nctasks: 8 } },
   strungout: { short: { sslegs: 2 }, long: { sslen: 1.4 } },
   gorilla: { short: { apet: n => n <= 3 ? 40 : n <= 5 ? 34 : 28 }, long: { apet: n => n <= 3 ? 85 : n <= 5 ? 70 : 56 } },
   battle: { short: { btt: 160 }, long: { btt: 330 } },

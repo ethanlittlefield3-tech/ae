@@ -784,12 +784,14 @@ body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
 
 /* ----- THE NARC: a photocopied party flyer in grape and gold, taped on the TV; the alarm flashes red and blue ----- */
 .hud-narc { --nc-ink: #FFF4DE; --nc-gold: #FFD23A; --nc-grape: #B07CFF; font-family: var(--font); }
-.hud-narc .nc-meter { position: absolute; left: 2.6vw; top: 3.4vh; width: 25vw; padding: .7vw 1vw .9vw; background: #1A1024; border: 3px solid var(--nc-ink); border-radius: 10px; transform: rotate(-2deg); box-shadow: 5px 5px 0 #000a; }
+.hud-narc .nc-meter { position: absolute; left: 1.8vw; top: 2.4vh; width: 21vw; padding: .6vw .9vw .7vw; background: #1A1024; border: 3px solid var(--nc-ink); border-radius: 10px; transform: rotate(-2deg); box-shadow: 5px 5px 0 #000a; }
 .hud-narc .nc-meter span { display: block; font: 800 clamp(13px, 1.15vw, 18px)/1 var(--font); letter-spacing: .2em; color: var(--nc-gold); margin-bottom: .5vh; }
 .hud-narc .nc-meter b { display: block; height: clamp(10px, 1.5vh, 18px); background: #ffffff1c; border-radius: 99px; overflow: hidden; }
 .hud-narc .nc-meter i { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--nc-gold) 0 12px, #FF9A3A 12px 24px); transform-origin: left; transform: scaleX(0); transition: transform .4s; }
 .hud-narc .nc-meter em { position: absolute; right: 1vw; top: .65vw; font: 800 clamp(13px, 1.15vw, 18px)/1 var(--font); font-style: normal; color: var(--nc-ink); }
-.hud-narc .nc-clock { position: absolute; right: 2.6vw; top: 3.4vh; text-align: right; padding: .6vw 1vw; background: var(--nc-grape); color: #120B1A; border: 3px solid #120B1A; border-radius: 10px; transform: rotate(2deg); box-shadow: 5px 5px 0 #000a; }
+.hud-narc .nc-meter small, .hud-narc .nc-clock small { display: block; margin-top: .7vh; font: 700 clamp(13px, 1.02vw, 17px)/1 var(--font); letter-spacing: .03em; }
+.hud-narc .nc-meter small { color: #cfe9c4; }
+.hud-narc .nc-clock { position: absolute; right: 1.8vw; top: 2.4vh; text-align: right; padding: .5vw .9vw .6vw; background: var(--nc-grape); color: #120B1A; border: 3px solid #120B1A; border-radius: 10px; transform: rotate(2deg); box-shadow: 5px 5px 0 #000a; }
 .hud-narc .nc-clock span { display: block; font: 800 clamp(13px, .9vw, 15px)/1 var(--font); letter-spacing: .22em; }
 .hud-narc .nc-clock b { font: 800 clamp(22px, 3vw, 48px)/1 var(--font); letter-spacing: .04em; }
 .hud-narc .nc-clock.late { background: #FF5A4A; animation: blink .8s steps(1) infinite; }
@@ -810,12 +812,12 @@ body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
 @keyframes nc-fw { 33% { background: #3AA8FF; } 66% { background: #57D26B; } }
 @keyframes nc-siren { 50% { background: #7a0f0f; } }
 @keyframes nc-cops { 50% { background: #1E4BC8; } }
-.hud-narc .nc-dark { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, #0000 30%, #000d 100%); }
+.hud-narc .nc-dark { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, #0000 40%, #000a 100%); }
 .hud-narc .nc-meet { position: absolute; left: 50%; bottom: 2.6vh; width: min(94vw, 1240px); transform: translateX(-50%); padding: 1vh 1.4vw 1.2vh; background: #120B1Aee; border: 4px solid var(--nc-gold); border-radius: 16px; box-shadow: 8px 8px 0 #000b; text-align: center; color: var(--nc-ink); }
 .hud-narc .nc-meet h2 { margin: 0; font: 800 clamp(20px, 2.6vw, 44px)/1 var(--font); letter-spacing: .1em; color: var(--nc-gold); transform: rotate(-1.5deg); text-shadow: 4px 4px 0 #000; }
 .hud-narc .nc-why { margin: .4vh 0 .9vh; font: 600 clamp(13px, 1.3vw, 20px)/1.2 var(--font); color: #d9cfe6; }
-.hud-narc .nc-cards { display: flex; gap: .8vw; justify-content: center; flex-wrap: wrap; }
-.hud-narc .nc-card { min-width: 6.6vw; padding: .45vw .6vw; border: 3px solid var(--pc, #888); border-radius: 10px; background: #1f1530; }
+.hud-narc .nc-cards { display: flex; gap: .55vw; justify-content: center; flex-wrap: wrap; }
+.hud-narc .nc-card { min-width: 5.9vw; padding: .45vw .45vw; border: 3px solid var(--pc, #888); border-radius: 10px; background: #1f1530; }
 .hud-narc .nc-card b { display: block; font: 800 clamp(13px, 1.4vw, 22px)/1 var(--font); color: var(--pc, #fff); letter-spacing: .06em; }
 .hud-narc .nc-card small { display: block; margin-top: .3em; font: 700 clamp(13px, .9vw, 15px)/1 var(--font); letter-spacing: .14em; color: #a99bbd; }
 .hud-narc .nc-card i { display: block; margin-top: .3em; font-style: normal; color: #FF5A4A; letter-spacing: .1em; font-size: clamp(13px, 1.3vw, 20px); min-height: 1em; }
@@ -825,6 +827,9 @@ body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
 .hud-narc .nc-foot em { font-style: normal; color: #57D26B; } .hud-narc .nc-foot u { text-decoration: none; color: #FF5A4A; }
 .hud-narc .hide { display: none; }
 .hud-narc .ae-banner { color: var(--nc-grape); }
+.hud-narc.nc-low .ae-banner { top: 74vh; } /* over the road, the lawn: never over the numbers or the faces */
+.hud-narc.nc-low .nc-roster, .hud-narc.nc-in .nc-say, .hud-narc.nc-over .nc-roster em { display: none; }
+.hud-narc.nc-in .ae-banner { top: 5vh; font-size: clamp(34px, 5.6vw, 100px); }
 body:has(.hud-narc) #ae-kb { top: 16vh; bottom: auto; }
 .hud-narc.nc-in .nc-roster { display: none; }
 .hud-narc .nc-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 70% 35%, #fff9 0%, #FF6FB544 40%, #0000 72%); }
@@ -836,6 +841,14 @@ body:has(.hud-narc) #ae-kb { top: 16vh; bottom: auto; }
 .hud-narc .nc-flyer p { margin: .8vh 0; font: 700 clamp(13px, 1.2vw, 19px)/1.3 var(--font); }
 .hud-narc .nc-flyer em { display: inline-block; margin-top: .6vh; padding: .25em .8em; font: 800 clamp(13px, 1.5vw, 24px)/1 var(--font); font-style: normal; letter-spacing: .14em; color: #fff; background: #C81E1E; transform: rotate(3deg); border: 3px solid #120B1A; }
 @keyframes nc-fly { from { transform: translateY(40vh) rotate(18deg) scale(.6); opacity: 0; } }
+.hud-narc .nc-roster em { font: 800 clamp(13px, 1.1vw, 17px)/1 var(--font); font-style: normal; letter-spacing: .06em; color: #fff; background: #C81E1E; padding: .45em .7em; border-radius: 6px; }
+/* the room reads along while the phones show who is who: who is in the house, and how each of them wins */
+.hud-narc .nc-brief { position: absolute; left: 50%; bottom: 2.4vh; width: min(94vw, 1500px); transform: translateX(-50%); padding: 1.4vh 1.4vw 1.3vh; background: #120B1Af2; border: 4px solid var(--nc-gold); border-radius: 16px; box-shadow: 8px 8px 0 #000b; color: var(--nc-ink); }
+.hud-narc .nc-brief .rows { display: flex; gap: 1.6vw; }
+.hud-narc .nc-brief .rows div { flex: 1; padding-left: .8vw; border-left: 5px solid var(--rc); font: 600 clamp(14px, 1.45vw, 26px)/1.25 var(--font); }
+.hud-narc .nc-brief b { display: block; font: 800 clamp(15px, 1.6vw, 29px)/1.1 var(--font); letter-spacing: .04em; color: var(--rc); margin-bottom: .3em; }
+.hud-narc .nc-brief p { margin: 1.3vh 0 0; padding-top: 1vh; border-top: 2px solid #ffffff22; text-align: center; font: 700 clamp(14px, 1.5vw, 27px)/1.2 var(--font); color: var(--nc-gold); }
+.hud-narc:has(.nc-brief:not(.hide)) .nc-roster { display: none; }
 .hud-narc .nc-row { display: flex; gap: 1.4vw; align-items: stretch; }
 .hud-narc .nc-row .nc-cards { flex: 1.5; align-content: flex-start; }
 .hud-narc .nc-log { flex: 1; min-width: 0; padding: .6vw .9vw; text-align: left; background: #0b0712; border: 2px dashed #a99bbd66; border-radius: 10px; }
