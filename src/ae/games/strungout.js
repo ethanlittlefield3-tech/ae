@@ -1,30 +1,32 @@
 // ---------- STRUNG OUT: swing across town on party string to make last call ----------
 // Side view of a night city, like a comic panel that scrolls. Everyone races left to right over the rooftops.
-// HOLD the button: a string shoots up to the best thing above and ahead (a cable over the street, a flagpole, a sign,
-// a billboard, a balloon bunch, a crane, the blimp) and you swing. LET GO and you fly. Lean the stick to pump.
-// Hit a wall? Push into it and you climb it. On a roof you run, and a press with nothing to grab is a hop.
-// Fall in the street (or the harbour): a sip, and you are put back on a roof. Left behind by the camera: put back, no sip.
+// The whole phone is one button. A string of party lights hangs over the town: HOLD and your string sticks to the next
+// bulb and you swing, LET GO and you fly. On a roof you run by yourself. The rules of the swing are in strungout-run.js:
+// there is always a bulb in reach, the string never drags you through a roof, and a wall is run up.
+// Skill is when you let go: the string glows gold on the way up, and that is the fast moment. Gold after gold makes you
+// faster and louder, every fourth in a row is a point, and for a moment after a gold one you are a cannonball: whoever
+// you hit loses their string. Fall in the street (or the harbour): a sip, and you go on from the next roof.
+// Left behind by the camera: put back with the pack, no sip.
 // Three legs, each with its own trouble: DOWNTOWN has a police chopper whose searchlight takes your string (and is a
-// sip), THE DOCKS has seagulls that fly through the pack, UPTOWN has wind gusts and a blimp you can swing from.
-// Style: swings chained without touching a roof score (every third link is a point); the BOLT energy drink is a few
-// seconds of turbo. Each leg ends at a bar: the first one in calls LAST CALL, 20 seconds for the rest.
-// No physics engine: a few 2D sums (gravity, a rope that only pulls, boxes for buildings), stepped at 120 Hz.
+// sip), THE DOCKS has seagulls that fly through the pack, UPTOWN has wind gusts. The BOLT energy drink is a few seconds
+// of turbo. Each leg ends at a bar: the first one in calls LAST CALL, 20 seconds for the rest.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, bake } from '../chars.js';
 import { rng } from '../rng.js';
+import { TOWNS, makeTown, step, newRacer, putRacer, bulbAhead, lineAt, LINE, GOLD0, GOLD1 } from './strungout-run.js';
 
-const PI = Math.PI, GRAV = 30, HW = 0.45, BODY = 2.7, SC = 1.45, RUN = 9, AIR = 7, PUMP = 15, VMAX = 34, REACH = 19;
+const PI = Math.PI, SC = 1.45;
 const TRAIL = 14, FIRE = 360, STREAK = 90, PUFF = 72;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const BLUE = { r: 0.35, g: 0.85, b: 1 };
+const GOLD = { r: 1, g: 0.8, b: 0.2 }, BLUE = { r: 0.35, g: 0.85, b: 1 };
 const ord = p => ['1st', '2nd', '3rd'][p - 1] || p + 'th';
 const LEGS = [
-  { name: 'DOWNTOWN', bar: 'THE DRUNK TANK', trouble: 'THE COPS ARE UP', hMin: 11, hMax: 27, gMin: 5, gMax: 11, wMin: 8, wMax: 18, len: 560, sky: ['#120a2e', '#3b1650', '#b8406a'], wall: [0x3a3550, 0x4a3a3a, 0x2e3a4a, 0x4b4458], water: false, hz: 'cops' },
-  { name: 'THE DOCKS', bar: 'THE RUSTY ANCHOR', trouble: 'MIND THE SEAGULLS', hMin: 6, hMax: 13, gMin: 8, gMax: 15, wMin: 9, wMax: 20, len: 560, sky: ['#04121f', '#0c3346', '#2fa3a0'], wall: [0x4a3a2c, 0x5a2c2c, 0x2c4a52, 0x3a4a3a], water: true, hz: 'gulls' },
-  { name: 'UPTOWN', bar: 'LAST CALL LOUNGE', trouble: 'WINDY UP HERE', hMin: 20, hMax: 40, gMin: 8, gMax: 14, wMin: 9, wMax: 17, len: 600, sky: ['#08081a', '#251a4e', '#8a4ab8'], wall: [0x2a2f45, 0x3c3c48, 0x24384a, 0x48405a], water: false, hz: 'wind' },
+  { name: 'DOWNTOWN', bar: 'THE DRUNK TANK', trouble: 'THE COPS ARE UP', ...TOWNS[0], sky: ['#120a2e', '#3b1650', '#b8406a'], wall: [0x3a3550, 0x4a3a3a, 0x2e3a4a, 0x4b4458], water: false, hz: 'cops' },
+  { name: 'THE DOCKS', bar: 'THE RUSTY ANCHOR', trouble: 'MIND THE SEAGULLS', ...TOWNS[1], sky: ['#04121f', '#0c3346', '#2fa3a0'], wall: [0x4a3a2c, 0x5a2c2c, 0x2c4a52, 0x3a4a3a], water: true, hz: 'gulls' },
+  { name: 'UPTOWN', bar: 'LAST CALL LOUNGE', trouble: 'WINDY UP HERE', ...TOWNS[2], sky: ['#08081a', '#251a4e', '#8a4ab8'], wall: [0x2a2f45, 0x3c3c48, 0x24384a, 0x48405a], water: false, hz: 'wind' },
 ];
 // the billboards: made-up ads, nobody real
 const ADS = [['CALL A CAB', 'NOBODY WILL ANSWER', '#ffd23a', '#1a1a1a'], ['HANGOVER?', 'DRINK MORE. SOLVED.', '#ff4fd8', '#1b0820'], ['BAIL BONDS', 'WE MISSED YOU', '#5ad8ff', '#071a24'], ['KEBAB 24/7', 'DO NOT ASK WHAT MEAT', '#ff6a2b', '#1f0d05']];
@@ -41,18 +43,18 @@ const SAY = {
   bust: n => [`${n} GOT BUSTED`, `THE COPS TOOK ${n}'S STRING`, `${n}, HANDS WHERE WE CAN SEE THEM`],
   gull: n => [`A GULL TOOK OUT ${n}`, `${n} VS SEAGULL: SEAGULL WINS`, `${n} GOT GULLED`],
   wind: d => d < 0 ? ['HEADWIND', 'THE WIND SAYS GO HOME', 'HOLD ON TO SOMETHING'] : ['TAILWIND! FLY!', 'THE WIND IS ON YOUR SIDE'],
-  style: (n, k) => [`${n}: ${k} IN A ROW`, `${n} IS SHOWING OFF`, `${n} NEVER TOUCHES A ROOF`],
+  style: (n, k) => [`${n}: ${k} GOLD ONES IN A ROW`, `${n} IS SHOWING OFF`, `${n} HAS DONE THIS BEFORE`],
 };
 
 export default {
   id: 'strungout', title: 'STRUNG OUT', color: '#FF4FD8', phoneBg: '#12061A', music: 'strungout', musicVol: 0.42,
   tagline: 'Two cans of party string. One bar across town. Last call is at 2.',
   tags: ['Swing race', 'Everyone for themselves', '3 legs'],
-  story: 'The party ran out of beer at 1:57 AM. The only bar still pouring is across town, the cabs are gone, and somebody bought industrial party string in bulk. Shoot it at anything up high, swing, let go, fly. Downtown there is a police chopper, the docks belong to the seagulls, and uptown the wind wants you dead. Do not touch the street.',
-  how: ['HOLD the button: your string sticks to the thing with the ring on it, and you swing. LET GO to fly.', 'Lean the stick to pump the swing, up and down to reel in and out. Push into a wall to climb it.', 'Chain swings without touching a roof for STYLE points. Grab beer for points and the blue BOLT for turbo.', 'Stay out of the police searchlight, dodge the gulls, ride the wind. First into the bar calls LAST CALL.'],
-  phone: 'Button: HOLD to swing, let go to fly.\nStick: lean to pump, up/down to reel, push into walls to climb.',
-  drinks: 'Every fall in the street and every bust by the police chopper is a sip (3 at most). Last into the bar each leg drinks 1. Most points hands out 3; the longest swing chain hands out 1.',
-  wins: 'Most points wins: 5 for first in, 3 for second, 2 for third, 1 for making it, 1 a beer, 1 for every 3 swings in a row.',
+  story: 'The party ran out of beer at 1:57 AM. The only bar still pouring is across town, the cabs are gone, and somebody bought industrial party string in bulk. The lights are still up all over town: shoot a string at them, swing, let go, fly. Downtown there is a police chopper, the docks belong to the seagulls, and uptown the wind wants you dead. Do not touch the street.',
+  how: ['Your whole phone is ONE BUTTON. HOLD it: your string sticks to the lights and you swing. LET GO: you fly.', 'Let go when the string glows GOLD, on the way up: that is the fast one. Gold after gold makes you faster and faster.', 'Every 4 gold ones in a row is a point. Fresh off a gold one, hit somebody in the air and they lose their string.', 'Do not fall in the street. Stay out of the searchlight. Beer is a point, the blue BOLT is turbo. First into the bar calls LAST CALL.'],
+  phone: 'One button.\nHOLD to swing, LET GO to fly.\nLet go when your string glows GOLD.',
+  drinks: 'Every fall in the street and every bust by the police chopper is a sip (3 at most). Last into the bar each leg drinks 1. Most points hands out 3; the longest row of gold swings hands out 1.',
+  wins: 'Most points wins: 5 for first in, 3 for second, 2 for third, 1 for making it, 1 a beer, 1 for every 4 gold swings in a row.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length;
@@ -152,13 +154,14 @@ export default {
     const skyBeams = new THREE.Mesh(skyG, keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, fog: false }))); skyBeams.frustumCulled = false; scene.add(skyBeams);
 
     // ----- the world of one leg: rebuilt at the start of each leg -----
-    let W = null, W_extra = []; // { blds, anchors, mov, cans, bolts, END, bar, meshes[] }
+    let W = null, W_extra = []; // { T: the town (strungout-run.js), blds, cans, bolts, END, bar, meshes[] }
     const dropLeg = () => { for (const m of W.meshes) { scene.remove(m); m.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); } W_extra.forEach(o => o.dispose()); W_extra = []; };
     function buildLeg(k) {
       const D = LEGS[k], r = rng(seed * 7 + k * 101 + 3), LEN = Math.round(D.len * LEN_K);
       if (W) dropLeg();
       paintSky(D.sky); scene.fog = new THREE.Fog(new THREE.Color(D.sky[2]).lerp(new THREE.Color(D.sky[1]), 0.55), 38, 150);
-      const blds = [], anchors = [], canAt = [], boltAt = [], walls = [], ads = [], vents = [], props = new THREE.Group(), glow = new THREE.Group();
+      const T = makeTown(seed * 7 + k * 101 + 3, D, LEN), { blds, END, bar } = T;
+      const canAt = [], boltAt = [], walls = [], ads = [], vents = [], props = new THREE.Group(), glow = new THREE.Group();
       const rr = (a, b) => a + r() * (b - a), pick = a => a[Math.floor(r() * a.length)], tint = () => new THREE.Color(pick(D.wall)).multiplyScalar(0.8 + r() * 0.45);
       // a box of wall with windows: uv scaled so the windows stay the same size whatever the building
       const wallBox = (x0, x1, y0, y1, z0, z1, col, wo = 0) => {
@@ -168,53 +171,45 @@ export default {
         const cl = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < cl.length; i += 3) { const top = g.attributes.position.getY(i / 3) > y1 - 0.01 && g.attributes.normal.getY(i / 3) > 0.5, s = top ? 0.55 : 1; cl[i] = col.r * s; cl[i + 1] = col.g * s; cl[i + 2] = col.b * s; }
         g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); walls.push(g);
       };
-      const anchor = (x, y, kind) => anchors.push({ x, y, kind });
-      const addB = (x0, x1, top, kind = '') => { const b = { x0, x1, top, kind }; blds.push(b); wallBox(x0, x1, 0, top, -4, 1.6, tint().multiplyScalar(2));
-        props.add(P(new THREE.BoxGeometry(x1 - x0 + 0.3, 0.35, 5.9), 0x1c1824, [(x0 + x1) / 2, top + 0.17, -1.2])); // the roof lip
-        return b; };
+      for (const { x0, x1, top } of blds) { wallBox(x0, x1, 0, top, -4, 1.6, tint().multiplyScalar(2));
+        props.add(P(new THREE.BoxGeometry(x1 - x0 + 0.3, 0.35, 5.9), 0x1c1824, [(x0 + x1) / 2, top - 0.17, -1.2])); } // the roof lip
+      // the string of party lights over the town: masts, the wire, a bulb every two units (what every swing hangs from)
+      const BULB = [0xffd23a, 0xff4fd8, 0x5ad8ff, 0x7aff7a, 0xff8a3a], bulbG = new THREE.SphereGeometry(0.23, 6, 5);
+      for (const m of T.masts) { const h = m.y - m.b.top; props.add(P(new THREE.CylinderGeometry(0.07, 0.13, h + 0.5, 6), 0x5b5870, [m.x, m.b.top + h / 2 + 0.2, -0.7]), P(new THREE.BoxGeometry(0.12, 0.12, 0.8), 0x5b5870, [m.x, m.y + 0.35, -0.35]), P(new THREE.BoxGeometry(0.9, 0.3, 0.9), 0x2a2838, [m.x, m.b.top + 0.15, -0.7])); }
+      T.bulbs.forEach((b, i) => { glow.add(P(bulbG.clone(), BULB[i % 5], [b.x, b.y, 0]));
+        const c = T.bulbs[i + 1]; if (c) props.add(P(new THREE.BoxGeometry(Math.hypot(c.x - b.x, c.y - b.y) + 0.05, 0.07, 0.07), 0x3a3648, [(b.x + c.x) / 2, (b.y + c.y) / 2 + 0.26, 0], { r: [0, 0, Math.atan2(c.y - b.y, c.x - b.x)] })); });
+      bulbG.dispose();
       // a fire escape down the front of a wall by a gap: landings and stairs, only to look at
       const escape = (xe, top) => { for (let y = 4; y < top - 2; y += 3.2) props.add(P(new THREE.BoxGeometry(2.4, 0.12, 0.9), 0x15131a, [xe, y, 2.05]), P(new THREE.BoxGeometry(2.4, 0.5, 0.05), 0x15131a, [xe, y + 0.3, 2.5]), P(new THREE.BoxGeometry(0.1, 3.6, 0.1), 0x15131a, [xe + 0.4, y + 1.6, 2.2], { r: [0, 0, 0.62] })); };
-      // start roof, then buildings and gaps to the bar
-      let x = 8, prev = addB(-24, 8, 14, 'start');
-      while (x < LEN) {
-        const gap = rr(D.gMin, D.gMax), w = rr(D.wMin, D.wMax), x0 = x + gap, x1 = x0 + w;
-        const top = clamp(prev.top + rr(-8, 8), D.hMin, D.hMax);
-        const b = addB(x0, x1, top);
-        // the gap: a cable across the street with a couple of grab points, sometimes a flagpole or a sign sticking out
-        const ha = Math.min(prev.top, top) - rr(1.5, 4), a = prev.x1, g = x0 - a;
-        if (ha > 5) { props.add(P(new THREE.BoxGeometry(g, 0.08, 0.08), 0x111118, [a + g / 2, ha + 0.6, 0])); const k2 = g > 9 ? 2 : 1; for (let i = 0; i < k2; i++) { const ax = a + g * (k2 === 1 ? 0.5 : 0.33 + i * 0.34); anchor(ax, ha, 'cable'); glow.add(P(new THREE.SphereGeometry(0.22, 8, 6), [0xff4fd8, 0x5ad8ff, 0xffd23a][i % 3], [ax, ha + 0.45, 0.1])); } }
-        if (g > 6 && r() < 0.55) { const fy = prev.top - rr(2, 6), tip = a + 2.6; if (fy > 6) { props.add(P(new THREE.CylinderGeometry(0.07, 0.07, 2.8, 6), 0xd8d8d8, [a + 1.3, fy, 0], { r: [0, 0, PI / 2 - 0.15] }), P(new THREE.BoxGeometry(1.4, 0.9, 0.05), pick([0xd83a3a, 0x3a7ad8, 0x3ad87a]), [a + 1.9, fy - 0.3, 0])); anchor(tip, fy + 0.2, 'flag'); } }
-        if (g > 7 && r() < 0.45) { const sy = top - rr(3, 7); if (sy > 6) { glow.add(P(new THREE.BoxGeometry(0.6, 3.2, 0.5), pick([0xff4fd8, 0x5ad8ff, 0xffa23a, 0x7aff7a]), [x0 - 1.4, sy - 1.6, 0.8])); props.add(P(new THREE.BoxGeometry(1.4, 0.15, 0.15), 0x222228, [x0 - 0.7, sy, 0.8])); anchor(x0 - 1.7, sy, 'sign'); } }
-        // washing on a line across the gap, low down (only to look at)
-        if (g > 5 && ha > 9 && r() < 0.5) { const ly = ha - rr(3, 5); props.add(P(new THREE.BoxGeometry(g, 0.03, 0.03), 0xdddddd, [a + g / 2, ly, 0.6])); for (let cx = a + 1; cx < x0 - 0.8; cx += rr(1, 1.8)) props.add(P(new THREE.BoxGeometry(rr(0.5, 0.9), rr(0.6, 1.1), 0.04), pick([0xffffff, 0xff6a2b, 0x5ad8ff, 0xffd23a, 0xff4fd8, 0x7aff7a]), [cx, ly - 0.45, 0.6])); }
+      // every roof and the gap before it: only to look at, but for the beer and the BOLT
+      for (let i = 1; blds[i] !== bar; i++) {
+        const prev = blds[i - 1], { x0, x1, top } = blds[i], w = x1 - x0, a = prev.x1, g = x0 - a, low = Math.min(prev.top, top), street = g > 12;
+        if (r() < 0.45) { const fy = prev.top - rr(2, 5); if (fy > 5) props.add(P(new THREE.CylinderGeometry(0.07, 0.07, 2.8, 6), 0xd8d8d8, [a + 1.3, fy, -0.6], { r: [0, 0, PI / 2 - 0.15] }), P(new THREE.BoxGeometry(1.4, 0.9, 0.05), pick([0xd83a3a, 0x3a7ad8, 0x3ad87a]), [a + 1.9, fy - 0.3, -0.6])); }
+        if (r() < 0.4 && top > 9) { const sy = top - rr(2.5, 5); glow.add(P(new THREE.BoxGeometry(0.6, 3.2, 0.5), pick([0xff4fd8, 0x5ad8ff, 0xffa23a, 0x7aff7a]), [x0 - 1.1, sy - 1.6, -0.9])); props.add(P(new THREE.BoxGeometry(1.2, 0.15, 0.15), 0x222228, [x0 - 0.6, sy, -0.9])); }
+        // washing on a line across an alley, low down
+        if (!street && low > 9 && r() < 0.6) { const ly = low - rr(3, 5); props.add(P(new THREE.BoxGeometry(g, 0.03, 0.03), 0xdddddd, [a + g / 2, ly, -0.6])); for (let cx = a + 1; cx < x0 - 0.8; cx += rr(1, 1.8)) props.add(P(new THREE.BoxGeometry(rr(0.5, 0.9), rr(0.6, 1.1), 0.04), pick([0xffffff, 0xff6a2b, 0x5ad8ff, 0xffd23a, 0xff4fd8, 0x7aff7a]), [cx, ly - 0.45, -0.6])); }
         if (!D.water && r() < 0.45 && prev.top > 10) escape(a - 1.4, prev.top);
-        // the docks: a crane on every other warehouse, its arm out over the water, and stacks of containers
-        if (D.water && r() < 0.5) { const cx = x0 + 1.5, cy = top + 16; props.add(P(new THREE.BoxGeometry(0.8, 16, 0.8), 0xe0a020, [cx, top + 8, -1]), P(new THREE.BoxGeometry(16, 0.7, 0.7), 0xe0a020, [cx - 4, cy, -1]), P(new THREE.BoxGeometry(1.6, 1.4, 1.4), 0x333333, [cx + 3.5, cy, -1])); for (const dx of [-10, -6, -2]) { anchor(cx + dx, cy - 0.5, 'crane'); props.add(P(new THREE.BoxGeometry(0.06, 2.5, 0.06), 0x222222, [cx + dx, cy - 1.6, -0.6])); } }
-        if (D.water && r() < 0.6) for (let i = 0, cx = x0 + w - 3.4; i < 2; i++) props.add(P(new THREE.BoxGeometry(6, 2.4, 2.4), pick([0xc0392b, 0x2471a3, 0x1e8449, 0xd4ac0d]), [cx, top + 1.2 + i * 2.4, -2.5]));
-        // on the roof: a billboard, or a balloon bunch tied to the roof; antennas, water towers, AC boxes, beer, BOLT
-        if (w > 12 && r() < 0.42) { const bx = x0 + w * rr(0.35, 0.65), by = top + rr(5, 7), ad = Math.floor(r() * ADS.length), pg = new THREE.PlaneGeometry(8, 2.6), uv = pg.attributes.uv;
-          for (let i = 0; i < 4; i++) uv.setY(i, (3 - ad + uv.getY(i)) / 4); pg.translate(bx, by, -1.4); ads.push(pg);
-          props.add(P(new THREE.BoxGeometry(8.4, 3, 0.3), 0x18161e, [bx, by, -1.6]), P(new THREE.BoxGeometry(0.25, by - top, 0.25), 0x2a2830, [bx - 2.8, (by + top) / 2 - 0.7, -1.7]), P(new THREE.BoxGeometry(0.25, by - top, 0.25), 0x2a2830, [bx + 2.8, (by + top) / 2 - 0.7, -1.7]));
-          for (const dx of [-3.6, 3.6]) { anchor(bx + dx, by + 1.4, 'board'); glow.add(P(new THREE.SphereGeometry(0.18, 6, 5), 0xfff0b0, [bx + dx, by + 1.6, -1.3])); } }
-        else if (w > 10 || r() < 0.5) { const bx = x0 + w * rr(0.3, 0.7), by = top + rr(7, 11), cols = [0xff4fd8, 0xffd23a, 0x5ad8ff, 0x7aff7a, 0xff6a2b];
-          for (let i = 0; i < 4; i++) props.add(P(new THREE.SphereGeometry(0.55, 10, 8), cols[(i + Math.floor(r() * 5)) % 5], [bx + Math.cos(i * 1.7) * 0.6, by + 0.6 + Math.sin(i * 2.3) * 0.5, -0.2], { s: [1, 1.2, 1] }));
-          props.add(P(new THREE.BoxGeometry(0.04, by - top, 0.04), 0xeeeeee, [bx, (by + top) / 2, -0.2])); anchor(bx, by, 'balloon');
-          if (r() < 0.25 && boltAt.length < 4) boltAt.push({ x: bx + rr(3, 6), y: by + rr(0.5, 2.5) }); }
+        // the docks: a crane behind every other warehouse, and stacks of containers
+        if (D.water && r() < 0.5) { const cx = x0 + 1.5, cy = top + 18; props.add(P(new THREE.BoxGeometry(0.8, 18, 0.8), 0xb07c18, [cx, top + 9, -3.2]), P(new THREE.BoxGeometry(16, 0.7, 0.7), 0xb07c18, [cx - 4, cy, -3.2]), P(new THREE.BoxGeometry(1.6, 1.4, 1.4), 0x333333, [cx + 3.5, cy, -3.2])); for (const dx of [-10, -6]) props.add(P(new THREE.BoxGeometry(0.06, 3.5, 0.06), 0x222222, [cx + dx, cy - 2, -3.2])); }
+        if (D.water && r() < 0.6) for (let j = 0, cx = x0 + w - 4.4; j < 2; j++) props.add(P(new THREE.BoxGeometry(6, 2.4, 2.4), pick([0xc0392b, 0x2471a3, 0x1e8449, 0xd4ac0d]), [cx, top + 1.2 + j * 2.4, -2.7]));
+        // on the roof: a billboard, balloons tied to a mast; antennas, water towers, AC boxes
+        if (w > 14 && r() < 0.42) { const bx = x0 + w * rr(0.35, 0.65), by = top + rr(5, 6.5), ad = Math.floor(r() * ADS.length), pg = new THREE.PlaneGeometry(8, 2.6), uv = pg.attributes.uv;
+          for (let j = 0; j < 4; j++) uv.setY(j, (3 - ad + uv.getY(j)) / 4); pg.translate(bx, by, -1.4); ads.push(pg);
+          props.add(P(new THREE.BoxGeometry(8.4, 3, 0.3), 0x18161e, [bx, by, -1.6]), P(new THREE.BoxGeometry(0.25, by - top, 0.25), 0x2a2830, [bx - 2.8, (by + top) / 2 - 0.7, -1.7]), P(new THREE.BoxGeometry(0.25, by - top, 0.25), 0x2a2830, [bx + 2.8, (by + top) / 2 - 0.7, -1.7])); }
+        if (r() < 0.4) { const bx = r() < 0.5 ? x0 + 0.7 : x1 - 0.7, by = top + LINE + 1.6, cols = [0xff4fd8, 0xffd23a, 0x5ad8ff, 0x7aff7a, 0xff6a2b];
+          for (let j = 0; j < 4; j++) props.add(P(new THREE.SphereGeometry(0.55, 10, 8), cols[(j + Math.floor(r() * 5)) % 5], [bx + Math.cos(j * 1.7) * 0.6, by + 0.6 + Math.sin(j * 2.3) * 0.5, -0.9], { s: [1, 1.2, 1] })); }
         if (r() < 0.6) { const ax = x0 + w * rr(0.15, 0.85), h = rr(4, 7); props.add(P(new THREE.CylinderGeometry(0.06, 0.1, h, 6), 0x8a8a9a, [ax, top + h / 2, -2])); glow.add(P(new THREE.SphereGeometry(0.16, 6, 5), 0xff3030, [ax, top + h, -2])); }
         else if (r() < 0.5) { const tx = x0 + w * rr(0.2, 0.8); props.add(P(new THREE.CylinderGeometry(1.3, 1.3, 2.4, 10), 0x6a4a32, [tx, top + 3.6, -2.4]), P(new THREE.ConeGeometry(1.45, 1, 10), 0x4a3424, [tx, top + 5.3, -2.4]), P(new THREE.BoxGeometry(2.2, 2.4, 0.1), 0x3a3a3a, [tx, top + 1.2, -2.4])); }
-        for (let i = 0, nA = Math.floor(r() * 3); i < nA; i++) { const ax = x0 + 1 + r() * (w - 2); props.add(P(new THREE.BoxGeometry(1.2, 0.8, 1), 0x6a6e78, [ax, top + 0.4, -3]), P(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), 0x2a2a30, [ax, top + 0.83, -3])); vents.push({ x: ax, y: top + 1, z: -3 }); }
-        if (r() < 0.55) canAt.push({ x: a + g / 2, y: Math.max(4.5, ha - rr(4, 7)) }); else if (r() < 0.5) canAt.push({ x: x0 + w / 2, y: top + 3.2 });
-        prev = b; x = x1;
+        for (let j = 0, nA = Math.floor(r() * 3); j < nA; j++) { const ax = x0 + 1 + r() * (w - 2); props.add(P(new THREE.BoxGeometry(1.2, 0.8, 1), 0x6a6e78, [ax, top + 0.4, -3]), P(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), 0x2a2a30, [ax, top + 0.83, -3])); vents.push({ x: ax, y: top + 1, z: -3 }); }
+        // beer hangs where a swing goes: at the bottom of one over a street, or up where a good release flies
+        if (r() < 0.6) { const cx = street ? a + g * rr(0.35, 0.65) : x0 + w * rr(0.3, 0.7); canAt.push({ x: cx, y: lineAt(T, cx) - (street ? rr(8.5, 11) : rr(4, 9)) }); }
+        if (i > 2 && r() < 0.14 && boltAt.length < 4) { const cx = x0 + w * 0.5; boltAt.push({ x: cx, y: lineAt(T, cx) - rr(5, 8) }); }
       }
       // the bar: a low wide building with a big sign, neon edges and a door; the finish is its left wall
-      const gap = rr(D.gMin, D.gMax), END = x + gap, ha = Math.min(prev.top, 12) - 2;
-      anchor(x + gap * 0.5, Math.max(6, ha), 'cable'); props.add(P(new THREE.BoxGeometry(gap, 0.08, 0.08), 0x111118, [x + gap / 2, Math.max(6, ha) + 0.6, 0]));
-      const bar = addB(END, END + 26, 12, 'bar');
       props.add(P(new THREE.BoxGeometry(4, 3, 0.4), 0x2a1a10, [END + 6, 1.5, 1.7]), P(new THREE.BoxGeometry(5, 0.3, 1.4), 0x7a1030, [END + 6, 3.4, 2.2]));
       glow.add(P(new THREE.BoxGeometry(26, 0.25, 0.25), 0xff4fd8, [END + 13, 12.1, 1.75]), P(new THREE.BoxGeometry(0.25, 12, 0.25), 0x5ad8ff, [END + 0.1, 6, 1.75]));
-      for (let i = 0; i < 3; i++) { const ex = END + 30 + i * 18, et = rr(D.hMin, D.hMax); addB(ex, ex + 12, et); }
       // the far city: three rows of skyline behind, no rules, just windows
-      for (const [z, k2, hm] of [[-30, 1, 1.3], [-56, 1.5, 1.7], [-95, 2.2, 2.2]]) for (let fx = -60; fx < END + 120; fx += rr(5, 11) * k2) { const w = rr(7, 13) * k2, h = rr(D.hMin, D.hMax) * hm + rr(0, 14); wallBox(fx, fx + w, 0, h, z - 6 * k2, z, tint().multiplyScalar(0.5), 0.37); }
+      for (const [z, k2, hm] of [[-30, 1, 1.3], [-56, 1.5, 1.7], [-95, 2.2, 2.2]]) for (let fx = -60; fx < END + 120; fx += rr(5, 11) * k2) { const w = rr(7, 13) * k2, h = rr(D.h0, D.h1) * hm + rr(0, 14); wallBox(fx, fx + w, 0, h, z - 6 * k2, z, tint().multiplyScalar(0.5), 0.37); }
       // the street (or the harbour), a kerb, lamp posts
       props.add(P(new THREE.BoxGeometry(END + 260, 0.2, 14), D.water ? 0x0a2a3a : 0x1a1a20, [END / 2 + 40, -0.1, 4]));
       if (!D.water) { props.add(P(new THREE.BoxGeometry(END + 260, 0.25, 1.4), 0x4a4a52, [END / 2 + 40, 0.12, 2.3])); for (let lx = -20; lx < END + 120; lx += 22) { props.add(P(new THREE.CylinderGeometry(0.08, 0.1, 5, 6), 0x2a2a30, [lx, 2.5, 2.6])); glow.add(P(new THREE.SphereGeometry(0.28, 8, 6), 0xffe9a8, [lx, 5.1, 2.6])); } for (let lx = -40; lx < END + 120; lx += 6) props.add(P(new THREE.BoxGeometry(2.4, 0.03, 0.25), 0xd8c24a, [lx, 0.02, 4.8])); }
@@ -229,8 +224,8 @@ export default {
       const signT = new THREE.CanvasTexture(sc); signT.colorSpace = THREE.SRGBColorSpace;
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.4), new THREE.MeshBasicMaterial({ map: signT, transparent: true, toneMapped: false, depthWrite: false })); sign.position.set(END + 9, 12 + 3.4, 0.5);
       meshes.push(sign); W_extra = [signT, sign.material];
-      // uptown: the blimp drifts over the towers, and you can swing from its gondola
-      const mov = []; HZ.blimp = null;
+      // uptown: a blimp drifts over the towers
+      HZ.blimp = null;
       if (D.hz === 'wind') {
         const bg = new THREE.Group(), body = new THREE.Group();
         body.add(P(new THREE.SphereGeometry(4, 20, 12), 0xd8d8e0, [0, 0, 0], { s: [3, 1, 1] }), P(new THREE.BoxGeometry(2.6, 2.6, 0.2), 0x9a2a4a, [-10.5, 1.8, 0]), P(new THREE.BoxGeometry(2.6, 0.2, 2.6), 0x9a2a4a, [-10.5, 0, 0]), P(new THREE.BoxGeometry(3, 1.2, 1.4), 0x2a2a38, [0, -4.4, 0]));
@@ -238,31 +233,17 @@ export default {
         const bc = document.createElement('canvas'); bc.width = 512; bc.height = 96; const bx2 = bc.getContext('2d'); bx2.fillStyle = '#9a2a4a'; bx2.fillRect(0, 0, 512, 96); bx2.fillStyle = '#fff'; bx2.font = '900 44px Oxanium, system-ui, sans-serif'; bx2.textAlign = 'center'; bx2.fillText('TIP YOUR BARTENDER', 256, 64, 490);
         const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; const bm = new THREE.MeshBasicMaterial({ map: bt, toneMapped: false });
         const banner = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), bm); banner.position.set(0, -0.4, 4.05); bg.add(banner); W_extra.push(bt, bm);
-        HZ.blimp = { g: bg, a: { x: 70, y: 0, kind: 'blimp', mov: true }, v: 4, top: (x) => { let t = 0; for (const b of blds) if (b.x1 > x - 14 && b.x0 < x + 14 && b.top > t) t = b.top; return t + 6; } }; HZ.blimp.a.y = HZ.blimp.top(70);
-        mov.push(HZ.blimp.a); meshes.push(bg);
+        HZ.blimp = { g: bg, a: { x: 70, y: 0 }, v: 4, top: (x) => { let t = 0; for (const b of blds) if (b.x1 > x - 14 && b.x0 < x + 14 && b.top > t) t = b.top; return t + LINE + 5; } }; HZ.blimp.a.y = HZ.blimp.top(70);
+        meshes.push(bg);
       }
       scene.add(...meshes);
-      blds.sort((a, b) => a.x0 - b.x0); anchors.sort((a, b) => a.x - b.x);
-      if (!boltAt.length) { const a = anchors.find(a => a.kind === 'balloon' && a.x > 60) || anchors.find(a => a.x > 40); if (a) boltAt.push({ x: a.x + 4, y: a.y + 1.5 }); } // one BOLT a leg at least
-      W = { k, D, blds, anchors, vents, mov, cans: canAt.map(c => ({ ...c, got: null })), bolts: boltAt.map(c => ({ ...c, got: null })), END, bar, meshes, LEN };
+      if (!boltAt.length) { const b = blds[Math.min(3, blds.length - 5)], cx = (b.x0 + b.x1) / 2; boltAt.push({ x: cx, y: lineAt(T, cx) - 6 }); } // one BOLT a leg at least
+      W = { k, D, T, blds, vents, cans: canAt.map(c => ({ ...c, got: null })), bolts: boltAt.map(c => ({ ...c, got: null })), END, bar, meshes, LEN };
       cans.count = Math.min(24, W.cans.length); bolts.count = W.bolts.length;
       moonS.position.set(0, 70, -160);
       // the trouble's clocks
       Object.assign(HZ, { gT: 7, gWarn: -1, wT: 6, wWarn: -1, wOn: 0, wLeft: 0, wDir: 0 }); gullL.length = 0;
       chop.g.visible = HAZ && D.hz === 'cops'; chop.track = -1; chop.lock = -1; chop.t = 4; chop.x = END; chop.y = 40; streaks.visible = false;
-    }
-
-    // ----- the world's rules -----
-    const bldAt = x => { const B = W.blds; for (let i = 0; i < B.length; i++) { if (B[i].x0 > x) return null; if (x <= B[i].x1) return B[i]; } return null; };
-    const blocked = (x0, y0, x1, y1) => { for (let k = 1; k < 8; k++) { const t = k / 8, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, b = bldAt(x); if (b && y < b.top - 0.15) return true; } return false; };
-    // the best thing to stick to: above you, ahead of you, about 55 degrees up, not through a wall
-    const score = (a, hx, hy) => { const dx = a.x - hx, dy = a.y - hy, d = Math.hypot(dx, dy); if (dy < 2 || d > REACH || d < 3) return 1e9; return Math.abs(Math.atan2(dy, dx) * 180 / PI - 55) + Math.abs(d - 11) * 1.6 + (dx < 0 ? 40 : 0); };
-    function aim(c) {
-      const A = W.anchors, hx = c.x, hy = c.y + 2.2; let best = null, bs = 1e8;
-      let lo = 0, hi = A.length; while (lo < hi) { const m = (lo + hi) >> 1; if (A[m].x < hx - 6) lo = m + 1; else hi = m; }
-      for (let i = lo; i < A.length && A[i].x < hx + REACH; i++) { const s = score(A[i], hx, hy); if (s < bs && !blocked(hx, hy, A[i].x, A[i].y)) { bs = s; best = A[i]; } }
-      for (const a of W.mov) { const s = score(a, hx, hy) - 6; if (s < bs) { bs = s; best = a; } } // the blimp is a treat: it wins a close call
-      return best;
     }
 
     // ----- the racers -----
@@ -277,8 +258,8 @@ export default {
       for (let j = 0; j < 4; j++) ropeC.set([col.r, col.g, col.b], (i * 4 + j) * 3);
       rings.setColorAt(i, col);
       const tr = []; for (let j = 0; j < TRAIL; j++) tr.push({ x: 0, y: -50 });
-      return { i, seat, ch, tag, col, x: 0, y: 0, vx: 0, vy: 0, att: null, len: 0, ground: null, wall: 0, wallT: 0, face: 1, dn: false, cool: 0, down: 0, fin: 0, place: 0, pts: 0, legPts: 0, splats: 0, behind: 0, lasts: 0, beers: 0, bumps: 0, swings: 0, safe: 0, flip: 0, bumpT: 0, missT: 0,
-        chain: 0, best: 0, style: 0, bolt: 0, boltN: 0, lit: 0, busts: 0, bustImm: 0, gulled: 0, gullImm: 0, bonkT: 0, ringK: 0, niceT: 0, tr, trT: 0, botK: 0.35 + Math.random() * 0.35 };
+      return { ...newRacer(), i, seat, ch, tag, col, dn: false, down: 0, fin: 0, place: 0, pts: 0, legPts: 0, splats: 0, behind: 0, lasts: 0, beers: 0, bumps: 0, swings: 0, golds: 0, safe: 0, flip: 0, bumpT: 0, tipH: 3, tipG: 3, tipT: 0,
+        best: 0, style: 0, bolt: 0, boltN: 0, lit: 0, busts: 0, bustImm: 0, gulled: 0, gullImm: 0, ringK: 0, niceT: 0, tr, trT: 0, botS: 0.12 + Math.random() * 0.26, botA: 0.75, botW: 0 };
     });
     rings.instanceColor.needsUpdate = true;
 
@@ -301,18 +282,18 @@ export default {
 
     let shake = 0, slowT = 0, tickS = -1, adBuzz = 3; const kick = a => { shake = Math.max(shake, a); };
     let T = 0, phase = 'intro', pt = 0, pt0 = 1, leg = clamp(Math.round(ctx.opt('ssleg', 1)), 1, 3) - 1, legs = 0, tL = 0, callT = -1, nFin = 0, statusT = 0;
-    const cam = { x: 0, y: 12, w: 40 }, fly = { x0: 0, y0: 0, x1: 0, y1: 0 };
+    const cam = { x: 0, y: 12, w: 40, v: 0 }, fly = { x0: 0, y0: 0, x1: 0, y1: 0 };
     const G = { scene, camera, done: false, results: [], headline: '', Cs, HZ, chop, gullL, cam, get W() { return W; }, get phase() { return phase; }, get leg() { return leg; }, get legs() { return legs; }, get callT() { return callT; }, get fireLive() { return fireLive; } };
-    const phoneScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Lean to pump · up/down to reel · push into walls', buttons: [{ label: 'STRING', sub: 'hold to swing' }] });
+    const phoneScreen = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'STRING', sub: 'HOLD to swing · LET GO to fly' } });
 
-    function place(c, x, y) { Object.assign(c, { x, y, vx: 0, vy: 0, att: null, ground: null, wall: 0, safe: 1, flip: 0, chain: 0, down: 0 }); c.ch.st.spin = 0; c.ch.root.rotation.z = 0; for (const p of c.tr) { p.x = x; p.y = y + 1.3; } }
+    function place(c, x, y) { putRacer(c, x, y); Object.assign(c, { safe: 1, flip: 0, down: 0 }); c.ch.st.spin = 0; c.ch.root.rotation.z = 0; for (const p of c.tr) { p.x = x; p.y = y + 1.3; } }
     function startLeg() {
       buildLeg(leg); legs++; phase = 'intro'; pt = pt0 = ctx.test ? 1 : 5; tL = 0; callT = -1; nFin = 0;
       const b = W.blds[0];
       Cs.forEach((c, i) => { place(c, b.x1 - 3 - (n - 1 - i) * 2.2, b.top); Object.assign(c, { fin: 0, place: 0, legPts: 0, bolt: 0, lit: 0, bustImm: 0 }); c.ch.st.move = 'stand'; c.ch.root.visible = c.tag.visible = true;
-        ctx.screen(c.seat, { kind: 'wait', title: `Leg ${legs}: ${W.D.name}`, body: `To ${W.D.bar}. ${W.D.trouble}. Get ready to hold STRING.` }); ctx.status(c.seat, { msg: `LEG ${legs}: ${W.D.name}` }); });
+        ctx.screen(c.seat, { kind: 'wait', title: `Leg ${legs}: ${W.D.name}`, body: `To ${W.D.bar}. ${W.D.trouble}. HOLD to swing, LET GO to fly. Let go when your string glows gold.` }); ctx.status(c.seat, { msg: `LEG ${legs}: ${W.D.name}` }); });
       // the flyover: from the bar back to the start roof
-      Object.assign(fly, { x0: W.END + 8, y0: 18, x1: b.x1 - 8, y1: b.top + 4 }); cam.x = fly.x0; cam.y = fly.y0; cam.w = 44;
+      Object.assign(fly, { x0: W.END + 8, y0: 18, x1: b.x1 - 8, y1: b.top + 4 }); cam.x = fly.x0; cam.y = fly.y0; cam.w = 48; cam.v = 0;
       el.leg.innerHTML = `LEG ${legs}/${NLEGS} · <b>${W.D.name}</b>`; el.clock.classList.remove('call'); el.card.classList.remove('on'); el.wind.className = 'so-wind';
       ctx.banner(`LEG ${legs}: ${W.D.name}`, `to ${W.D.bar} · ${HAZ ? W.D.trouble : 'no trouble'}`, ctx.test ? 0.8 : 3); board();
     }
@@ -333,20 +314,20 @@ export default {
     function finish() {
       const best = Math.max(...Cs.map(c => c.pts)), top = Cs.filter(c => c.pts === best), bc = Math.max(...Cs.map(c => c.best)), chainer = bc >= 3 ? Cs.filter(c => c.best === bc) : [];
       G.results = Cs.map(c => ({ id: c.seat.uid, take: Math.min(4, Math.min(3, c.splats + c.busts) + c.lasts), give: (top.includes(c) ? 3 : 0) + (chainer.includes(c) ? 1 : 0), win: top.includes(c),
-        note: top.includes(c) ? `${c.pts} points` : chainer.includes(c) ? `${c.best} swings in a row` : c.splats ? `Hit the street ${c.splats}×` : c.busts ? `Busted ${c.busts}×` : `${c.pts} points` }));
+        note: top.includes(c) ? `${c.pts} points` : chainer.includes(c) ? `${c.best} gold swings in a row` : c.splats ? `Hit the street ${c.splats}×` : c.busts ? `Busted ${c.busts}×` : `${c.pts} points` }));
       G.headline = `${top.map(c => c.seat.name).join(' & ')} swung the hardest (${best} points)`;
       G.done = true;
     }
-    function cut(c) { c.att = null; c.cool = 0.6; c.chain = 0; }
+    function cut(c) { c.att = null; c.cool = 0.5; c.chain = 0; c.hot = 0; }
     function splat(c, why) {
-      if (c.down > 0 || c.fin) return; c.down = 1.3; if (why === 'left') c.behind++; else c.splats++; c.att = null; c.vx = c.vy = 0; c.chain = 0; c.bolt = 0; c.lit = 0; c.ch.st.move = 'sit'; c.ch.st.squash = 1; c.ch.st.spin = 0; c.ch.root.rotation.z = 0;
+      if (c.down > 0 || c.fin) return; c.down = 1.3; c.fell = why !== 'left'; if (!c.fell) c.behind++; else c.splats++; c.att = null; c.vx = c.vy = 0; c.chain = 0; c.bolt = 0; c.lit = 0; c.ch.st.move = 'sit'; c.ch.st.squash = 1; c.ch.st.spin = 0; c.ch.root.rotation.z = 0;
       say(pickOf(why === 'left' ? SAY.left(c.seat.name) : W.D.water ? SAY.splash(c.seat.name) : SAY.splat(c.seat.name)));
       if (why !== 'left') { kick(0.6); if (W.D.water) dust(c.x, 0.2, 12, { col: 0xbfefff, sp: 2.5, up: 10, size: 0.45, life: 0.8, z: 0.6 }); else dust(c.x, 0.3, 12, { sp: 6, up: 2.5, size: 0.75, life: 0.7, z: 0.6 }); pop(c.x, 2.4, W.D.water ? 'SPLOOSH!' : 'SPLAT!', W.D.water ? '#5ad8ff' : '#ffd23a', true); sfx(W.D.water ? 'so-splash' : 'so-splat', 0.9); if (!W.D.water) ctx.tone({ type: 'square', f0: 520, f1: 470, dur: 0.35, vol: 0.06 }); }
       ctx.vibrate(c.seat, 300); ctx.status(c.seat, { msg: why === 'left' ? 'CATCH UP' : `SPLAT ×${c.splats}` });
     }
-    function respawn(c) { // on a roof a bit in from the left edge of the picture
-      const want = cam.x - cam.w * 0.2; const b = W.blds.find(b => b.x1 > want + 2 && b.kind !== 'bar') || W.blds[0];
-      place(c, clamp(want, b.x0 + 1, b.x1 - 1), b.top); c.down = 0; c.ch.st.move = 'stand';
+    function respawn(c) { // a fall goes on from the next roof; left behind, from a roof a bit in from the left edge of the picture
+      const from = Math.max(c.fell ? c.x : -1e9, cam.x - cam.w * 0.3), b = W.blds.find(b => b.x1 > from + 7 && b.kind !== 'bar') || W.blds[0];
+      place(c, clamp(from, b.x0 + 1.5, b.x1 - 6), b.kind === 'past' ? W.bar.top : b.top); if (b.kind === 'past') c.x = W.END - 12; c.down = 0; c.vx = 8; c.ch.st.move = 'stand';
     }
     function arrive(c) {
       c.fin = T; nFin++; c.place = nFin; const p = [5, 3, 2][nFin - 1] || 1; c.pts += p; c.legPts += p; c.att = null; c.vx = c.vy = 0; c.bolt = 0; c.lit = 0;
@@ -359,62 +340,33 @@ export default {
       if (Cs.every(o => o.fin)) endLeg();
     }
     function bust(c) {
-      cut(c); c.cool = 1.4; c.busts++; c.lit = 0; c.bustImm = 4; c.vy = Math.min(c.vy, 2);
+      cut(c); c.cool = 0.8; c.busts++; c.lit = 0; c.bustImm = 4; c.vy = Math.min(c.vy, 2);
       pop(c.x, c.y + 3.2, 'BUSTED!', '#5ad8ff', true); kick(0.45); burst(c.x, c.y + 1.5, BLUE, 16, 3, 5, 0.45, 1); say(pickOf(SAY.bust(c.seat.name))); ctx.vibrate(c.seat, 400); ctx.status(c.seat, { msg: 'BUSTED · a sip' });
       ctx.tone({ type: 'square', f0: 960, f1: 720, dur: 0.18, vol: 0.08 }); ctx.tone({ type: 'square', f0: 720, f1: 960, dur: 0.18, vol: 0.08, at: 0.2 });
     }
 
-    // bots: hold to grab, pump forward, let go once past the bottom of the swing, climb walls they hit
-    function bot(c) {
-      if (c.ground) { const b = c.ground, edge = c.x > b.x1 - 2.2; return { x: 1, y: 0, hold: edge || (c.x > b.x0 + 3 && !!aim(c) && Math.random() < 0.02) }; }
-      if (c.wall) return { x: c.wall, y: 1, hold: false };
-      if (c.att) { const phi = Math.atan2(c.x - c.att.x, c.att.y - c.y); return { x: 1, y: c.y < 3 ? 1 : 0, hold: !(phi > c.botK && c.vx > 3 && c.vy > -2) }; }
-      return { x: 1, y: 0, hold: c.vy < 4 };
+    // bots: let go somewhere round the gold moment (some are better at it than others), hold again once they start to fall
+    function bot(c, dt) {
+      if (c.att) { if (c.th > c.botA) { c.botW = 0.05 + Math.random() * (c.botS + 0.1); return false; } return true; }
+      if (c.need || c.wall) return false;
+      if (c.vy < 3 || c.ground) c.botW -= dt;
+      if (c.botW > 0) return false; if (!c.dn) c.botA = 0.78 + (Math.random() + Math.random() - 1) * 2 * c.botS; return true;
     }
-
-    // one small step of one racer
-    function step(c, h, sx, sy, hold, press, boost) {
-      c.cool -= h;
-      if (hold && !c.att && c.cool <= 0) { const a = aim(c); if (a) {
-          if (!c.ground && !c.wall) { c.chain++; c.best = Math.max(c.best, c.chain); if (c.chain >= 3) { pop(c.x, c.y + 3.6, `×${c.chain}`, ctx.color(c.seat)); if (c.chain % 3 === 0) { c.pts++; c.legPts++; c.style++; pop(c.x + 1.5, c.y + 4.6, 'STYLE +1', '#ffd23a', true); if (c.chain === 6 || c.chain === 9) say(pickOf(SAY.style(c.seat.name, c.chain))); board(); } } }
-          c.att = a; c.len = Math.max(3, Math.hypot(a.x - c.x, a.y - c.y) * 0.95); c.ground = null; c.wall = 0; c.swings++; ctx.tone({ type: 'triangle', f0: 1600, f1: 700, dur: 0.07, vol: 0.05 });
-          { const go = Math.abs(sx) > 0.2 ? Math.sign(sx) : c.face; if (c.vx * go < 12) c.vx += go * 3; if (c.vy < 0) c.vy *= 0.8; } // the string tugs the moment it sticks
-          c.ringK = 1; burst(a.x, a.y, c.col, 8, 2, 4, 0.3, 0); if (!c.seat.bot) ctx.vibrate(c.seat, 15); // a little snap where it sticks
-        } else if (press) { c.cool = 0.25; if (c.ground) { c.vy = 13; c.ground = null; c.ch.st.squash = 0.5; } else { c.missT = 0.28; ctx.tone({ type: 'sine', f0: 300, f1: 180, dur: 0.08, vol: 0.04 }); } } }
-      if (!hold && c.att) { const good = c.vx > 9 && c.vy > 1.5; c.att = null; c.cool = 0.12; if (c.vy > -6) c.vy += 3.5; c.vx *= good ? 1.14 : 1.06; if (Math.hypot(c.vx, c.vy) > 17) c.flip = 1;
-        if (good && Math.hypot(c.vx, c.vy) > 16 && c.niceT < T) { c.niceT = T + 2.5; pop(c.x, c.y + 3, pickOf(['NICE', 'CLEAN', 'YEET', 'SEND IT']), ctx.color(c.seat)); ctx.tone({ type: 'triangle', f0: 700, f1: 1400, dur: 0.12, vol: 0.05 }); } } // let go on the way up: a little extra
-      const px = c.x, py = c.y, bo = c.bolt > 0 ? 1 : 0, vmax = VMAX + bo * 6;
-      if (c.ground) { // running on a roof
-        c.vx += (sx * RUN * (1 + bo * 0.4) - c.vx) * Math.min(1, h * 16); c.vy = 0;
-        if (Math.abs(sx) > 0.2) c.face = Math.sign(sx);
-      } else {
-        c.vy -= GRAV * h; c.vx += (sx * (c.att ? PUMP * (1 + bo * 0.8) * boost : AIR * (1 + bo * 0.6)) + HZ.wOn * HZ.wDir * 16) * h;
-        if (c.att) { if (sy > 0.5) c.len = Math.max(3, c.len - 7 * h); else if (sy < -0.5) c.len = Math.min(REACH, c.len + 7 * h); }
-        if (c.wall && !c.att) { // on a wall: push into it (or up) to climb, otherwise slide down slowly
-          const into = Math.sign(sx) === c.wall && Math.abs(sx) > 0.3; if (into || sy > 0.4) { c.vy = 8; c.vx = c.wall * 2; } else c.vy = Math.max(c.vy, -4);
-        }
-        c.vx *= 1 - h * 0.15;
+    // what a racer's step did (strungout-run.js), heard and seen
+    const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; // each gold one in a row rings a note higher
+    function did(c, what, a) {
+      const seat = c.seat, col = ctx.color(seat);
+      if (what === 'stick') { c.swings++; c.ringK = 1; burst(c.att.x, c.att.y, c.col, 8, 2, 4, 0.3, 0); ctx.tone({ type: 'triangle', f0: 1600, f1: 700, dur: 0.07, vol: 0.05 }); if (a) { c.ch.st.squash = 0.5; dust(c.x, c.y + 0.15, 3, { sp: 2 }); } if (!seat.bot) ctx.vibrate(seat, 15); }
+      else if (what === 'let' && a === 'gold') {
+        c.golds++; c.best = Math.max(c.best, c.chain); c.flip = 1; burst(c.x, c.y + 1.5, GOLD, 10, 2, 5, 0.35, 0); if (!seat.bot) ctx.vibrate(seat, 30);
+        const f = 440 * Math.pow(2, scale[Math.min(10, c.chain - 1)] / 12); ctx.tone({ type: 'triangle', f0: f, f1: f, dur: 0.14, vol: seat.bot ? 0.025 : 0.055 });
+        if (c.chain >= 3) pop(c.x, c.y + 3.6, `×${c.chain}`, '#ffd23a', c.chain >= 5); else if (c.niceT < T) { c.niceT = T + 2; pop(c.x, c.y + 3, pickOf(['NICE', 'CLEAN', 'YEET', 'SEND IT']), col); }
+        if (c.chain % 4 === 0) { c.pts++; c.legPts++; c.style++; pop(c.x + 1.5, c.y + 4.8, 'STYLE +1', '#ffd23a', true); if (c.chain === 8 || c.chain === 12) say(pickOf(SAY.style(seat.name, c.chain))); board(); }
       }
-      const sp = Math.hypot(c.vx, c.vy); if (sp > vmax) { c.vx *= vmax / sp; c.vy *= vmax / sp; }
-      c.x += c.vx * h; c.y += c.vy * h;
-      if (c.att) { // the string only pulls
-        const dx = c.x - c.att.x, dy = c.y - c.att.y, r = Math.hypot(dx, dy);
-        if (r > c.len) { const nx = dx / r, ny = dy / r; c.x = c.att.x + nx * c.len; c.y = c.att.y + ny * c.len; const vr = c.vx * nx + c.vy * ny; if (vr > 0) { c.vx -= nx * vr; c.vy -= ny * vr; } }
-      }
-      // buildings: land on roofs, stop at walls
-      c.wallT -= h; if (c.wallT <= 0) c.wall = 0;
-      const wasG = c.ground; c.ground = null;
-      for (const b of W.blds) {
-        if (b.x0 > c.x + HW + 1) break; if (c.x + HW <= b.x0 || c.x - HW >= b.x1) continue;
-        if (c.y >= b.top) { if (wasG === b && c.y < b.top + 0.05) { c.y = b.top; c.ground = b; } continue; }
-        if (py >= b.top - 0.02) { c.y = b.top; c.vy = Math.max(0, c.vy); c.ground = b; if (!wasG && sp > 6) { c.ch.st.squash = 0.6; dust(c.x, b.top + 0.15, sp > 15 ? 6 : 3, { sp: 1.5 + sp * 0.12 }); } if (c.att && c.att.y < b.top + 2) c.att = null; continue; }
-        if (c.y + BODY < 0) continue;
-        if (px < (b.x0 + b.x1) / 2) { c.x = b.x0 - HW; if (c.vx > 0) { if (c.vx > 14) { c.ch.st.squash = 1; sfx('so-thud', 0.5); dust(c.x + HW, c.y + 1.4, 4, { sp: 1.5, up: 1, z: 0.6 }); kick(0.25); if (c.bonkT < T) { c.bonkT = T + 3; pop(c.x, c.y + 2, 'BONK', '#fff'); } } c.vx = 0; } c.wall = 1; }
-        else { c.x = b.x1 + HW; if (c.vx < 0) c.vx = 0; c.wall = -1; }
-        c.wallT = 0.12; c.chain = 0;
-        if (c.y > b.top - 0.6 && c.vy > 0) { c.x += c.wall * (HW * 2 + 0.1); c.y = b.top; c.ground = b; c.wall = 0; }
-      }
-      if (c.ground) { c.vy = 0; c.flip = 0; c.chain = 0; }
+      else if (what === 'let' && a === 'snap') { pop(c.x, c.y + 3, 'TOO LONG', '#fff'); ctx.tone({ type: 'sine', f0: 300, f1: 180, dur: 0.08, vol: 0.04 }); }
+      else if (what === 'land' && a > 6) { c.ch.st.squash = 0.6; dust(c.x, c.y + 0.15, a > 15 ? 6 : 3, { sp: 1.5 + a * 0.12 }); }
+      else if (what === 'wall') { c.ch.st.squash = 0.5; dust(c.x + 0.4, c.y + 1.4, 3, { sp: 1.5, up: 1, z: 0.6 }); if (a > 14) sfx('so-thud', 0.35); }
+      else if (what === 'top') { c.ch.st.squash = 0.5; dust(c.x, c.y + 0.15, 3, { sp: 2 }); }
     }
 
     // the trouble, on the host's clock
@@ -423,7 +375,7 @@ export default {
       // the police chopper: hovers near the top of the picture, sweeps its light; 0.7 s in the light and your string is gone
       if (chop.g.visible) {
         const tx = cam.x + cam.w * 0.12 + Math.sin(T * 0.23) * cam.w * 0.28, ty = cam.y + hh - 4.4;
-        chop.x += (tx - chop.x) * Math.min(1, dt * 1.2); chop.y += (ty - chop.y) * Math.min(1, dt * 1.5);
+        chop.x += cam.v * dt + (tx - chop.x) * Math.min(1, dt * 1.2); chop.y += (ty - chop.y) * Math.min(1, dt * 1.5);
         chop.g.position.set(chop.x, chop.y, 3); chop.rotor.rotation.y += dt * 30; chop.body.rotation.z = Math.sin(T * 0.9) * 0.08;
         // it sweeps for a few seconds, then locks on somebody in the air (the leader more often than not) and follows them
         // slower than a good swing turns, so a racer who keeps moving gets away and one who dangles gets busted
@@ -434,12 +386,12 @@ export default {
         }
         const ti = chop.track >= 0 ? chop.track : chop.lock, tc = ti >= 0 && !Cs[ti].fin ? Cs[ti] : null; let want = Math.sin(T * 0.8) * 0.75;
         if (tc) want = Math.atan2(tc.x - chop.x - 0.8, -(tc.y + 1.2 - chop.y + 0.9));
-        if (chop.snap) { chop.ang = want; chop.snap = 0; }
+        want = clamp(want, -0.95, 0.95); if (chop.snap) { chop.ang = want; chop.snap = 0; }
         const turn = tc ? 1.05 : 1.6; chop.ang += clamp(want - chop.ang, -dt * turn, dt * turn); chop.pivot.rotation.z = chop.ang;
         if (racing && tL > 3) for (const c of Cs) {
           if (c.fin || c.down > 0) continue; c.bustImm -= dt;
           const dx = c.x - chop.x - 0.8, dy = c.y + 1.2 - chop.y + 0.9, a = Math.atan2(dx, -dy), inB = Math.abs(a - chop.ang) < chop.halfA && Math.hypot(dx, dy) < chop.Lb && c.bustImm <= 0 && !c.ground;
-          if (inB) { if (c.lit <= 0) ctx.vibrate(c.seat, 80); c.lit += dt; if (c.lit > 0.85) bust(c); } else c.lit = Math.max(0, c.lit - dt * 2);
+          if (inB) { if (c.lit <= 0) ctx.vibrate(c.seat, 80); c.lit += dt; if (c.lit > 0.95) bust(c); } else c.lit = Math.max(0, c.lit - dt * 2);
         }
       }
       // seagulls: a flock comes in from the right every few seconds, at the pack's height; touch one and it takes your string
@@ -449,7 +401,7 @@ export default {
         if (HZ.gWarn >= 0) { HZ.gWarn -= dt; if (HZ.gWarn < 0) { const k = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < k && gullL.length < 12; i++) gullL.push({ x: cam.x + cam.w * 0.55 + i * 1.6, y: HZ.gY + (i % 2 ? 1.2 : -1.2) * Math.ceil(i / 2), vx: -15 - Math.random() * 3, ph: Math.random() * 6 }); HZ.gT = 5 + Math.random() * 3; } }
       }
       for (let i = gullL.length - 1; i >= 0; i--) { const g = gullL[i]; g.x += g.vx * dt; g.y += Math.sin(T * 3 + g.ph) * dt * 1.5; if (g.x < cam.x - cam.w * 0.7) { gullL.splice(i, 1); continue; }
-        if (racing) for (const c of Cs) { if (c.fin || c.down > 0 || c.ground || c.gullImm > T) continue; if (Math.hypot(g.x - c.x, g.y - c.y - 1.3) < 1.4) { c.gullImm = T + 1.5; cut(c); kick(0.25); dust(c.x, c.y + 1.6, 7, { col: 0xffffff, sp: 4, up: 3, size: 0.28, life: 0.9, z: 0.7 }); c.vx = Math.min(c.vx, 0) - 6; c.vy = 5; c.flip = 1; c.gulled++; pop(c.x, c.y + 3, 'SKRAW!', '#fff'); say(pickOf(SAY.gull(c.seat.name))); ctx.vibrate(c.seat, 200); sfx('so-thud', 0.6); g.vx -= 6; g.y += 2; break; } } }
+        if (racing) for (const c of Cs) { if (c.fin || c.down > 0 || c.ground || c.gullImm > T) continue; if (Math.hypot(g.x - c.x, g.y - c.y - 1.3) < 1.4) { c.gullImm = T + 1.5; cut(c); kick(0.25); dust(c.x, c.y + 1.6, 7, { col: 0xffffff, sp: 4, up: 3, size: 0.28, life: 0.9, z: 0.7 }); c.vx = Math.max(5, c.vx * 0.35); c.vy = 6; c.flip = 1; c.gulled++; pop(c.x, c.y + 3, 'SKRAW!', '#fff'); say(pickOf(SAY.gull(c.seat.name))); ctx.vibrate(c.seat, 200); sfx('so-thud', 0.6); g.vx -= 6; g.y += 2; break; } } }
       // wind: a warning, then three seconds of push on everyone in the air
       if (HAZ && D.hz === 'wind' && racing) {
         if (HZ.wOn > 0) { HZ.wLeft -= dt; if (HZ.wLeft <= 0) { HZ.wOn = 0; el.wind.className = 'so-wind'; } }
@@ -459,21 +411,20 @@ export default {
       streaks.visible = HZ.wOn > 0;
       if (streaks.visible) { const span = hh * 2 + 4; for (let i = 0; i < STREAK; i++) { const s = streak[i]; s.x += HZ.wDir * 40 * dt; if (s.x > cam.w * 0.7) s.x -= cam.w * 1.4; if (s.x < -cam.w * 0.7) s.x += cam.w * 1.4; const X = cam.x + s.x, Y = cam.y - hh + (s.y % span), o = i * 6; streakP[o] = X; streakP[o + 1] = Y; streakP[o + 2] = 1.5; streakP[o + 3] = X - HZ.wDir * s.l; streakP[o + 4] = Y; streakP[o + 5] = 1.5; streakC.fill(0.5, o, o + 3); streakC.fill(0, o + 3, o + 6); }
         streakG.attributes.position.needsUpdate = true; streakG.attributes.color.needsUpdate = true; }
-      // the blimp drifts on, and pulls anyone on its string along with it
+      // the blimp drifts on over the skyline, and once the pack has left it behind it comes round again ahead of them
       if (HZ.blimp) { const B = HZ.blimp; if (B.a.x < W.END - 30) B.a.x += B.v * dt;
-        // it floats over the skyline, and once the pack has left it behind it comes round again ahead of them
-        if (B.a.x < cam.x - cam.w * 0.8 && racing && !Cs.some(c => c.att === B.a)) { B.a.x = Math.min(W.END - 30, cam.x + cam.w * (0.75 + Math.random() * 0.4)); B.a.y = B.top(B.a.x); }
-        B.a.y += (B.top(B.a.x) - B.a.y) * Math.min(1, dt * 0.6); B.g.position.set(B.a.x, B.a.y + 2.95 + Math.sin(T * 0.7) * 0.3, -2); }
+        if (B.a.x < cam.x - cam.w * 0.8 && racing) { B.a.x = Math.min(W.END - 30, cam.x + cam.w * (0.75 + Math.random() * 0.4)); B.a.y = B.top(B.a.x); }
+        B.a.y += (B.top(B.a.x) - B.a.y) * Math.min(1, dt * 0.6); B.g.position.set(B.a.x, B.a.y + 2.95 + Math.sin(T * 0.7) * 0.3, -8); }
     }
 
-    G.place = (i, x, y) => place(Cs[i], x, y); G.aim = i => aim(Cs[i]); G.skip = () => { if (phase === 'race') endLeg(); };
+    G.place = (i, x, y) => place(Cs[i], x, y); G.aim = i => bulbAhead(W.T, Cs[i]); G.skip = () => { if (phase === 'race') endLeg(); };
     G.track = i => { chop.track = i; chop.snap = 1; }; G.gullAt = i => { const c = Cs[i]; gullL.push({ x: c.x + 5, y: c.y + 1.3, vx: -15, ph: 0 }); };
     G.update = dt0 => {
       let dt = dt0; if (slowT > 0) { slowT -= dt0; dt = dt0 * 0.3; } // the photo finish: a moment of slow motion as the first one hits the bar
       T += dt; pt -= dt;
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
       if (phase === 'intro') {
-        const f = clamp(1 - pt / pt0, 0, 1), e = f < 0.25 ? 0 : (f - 0.25) / 0.75, s = e * e * (3 - 2 * e); cam.x = fly.x0 + (fly.x1 - fly.x0) * s; cam.y = fly.y0 + (fly.y1 - fly.y0) * s; cam.w = 44 + (36 - 44) * s;
+        const f = clamp(1 - pt / pt0, 0, 1), e = f < 0.25 ? 0 : (f - 0.25) / 0.75, s = e * e * (3 - 2 * e); cam.x = fly.x0 + (fly.x1 - fly.x0) * s; cam.y = fly.y0 + (fly.y1 - fly.y0) * s; cam.w = 48 + (42 - 48) * s;
         const cd = Math.ceil(pt), on = pt < 3 && !ctx.test; el.count.textContent = on ? cd : ''; el.count.className = on ? 'so-count on n' + cd : 'so-count';
         if (pt <= 0) { phase = 'race'; el.count.className = 'so-count'; ctx.banner('GO', '', 0.7); ctx.tone({ type: 'square', f0: 660, f1: 990, dur: 0.25, vol: 0.1 }); say(pickOf(SAY.start)); for (const c of Cs) { phoneScreen(c); ctx.vibrate(c.seat, 120); } }
       }
@@ -486,46 +437,52 @@ export default {
         ctx.tone({ type: 'square', f0: fin5 ? 1250 : 880, f1: fin5 ? 1250 : 880, dur: 0.05, vol: fin5 ? 0.08 : 0.035 });
         if (fin5) { el.count.textContent = sec; el.count.className = 'so-count'; void el.count.offsetWidth; el.count.className = 'so-count on last'; for (const c of Cs) if (!c.fin) ctx.vibrate(c.seat, 40); } } }
       const ls = Math.ceil(left); el.cb.textContent = `${Math.floor(ls / 60)}:${String(ls % 60).padStart(2, '0')}`; el.cs.textContent = nFin && n > 1 ? 'LAST CALL!' : 'LAST CALL IN';
-      // the racers; whoever is well behind the leader gets a little more pump (it keeps the pack together)
+      // the racers; whoever is well behind the leader swings a little faster (it keeps the pack together)
       const camL = cam.x - cam.w / 2; let lead = -1e9; for (const c of Cs) if (!c.fin && c.x > lead) lead = c.x;
       for (const c of Cs) {
-        const k = ctx.ctl(c.seat); let sx = k.x, sy = k.y, hold = k.down(0), press = k.pressed(0);
-        if (c.seat.bot) { const b = racing && !c.fin && c.down <= 0 ? bot(c) : { x: 0, y: 0, hold: false }; press = b.hold && !c.dn; sx = b.x; sy = b.y; hold = b.hold; }
-        c.dn = hold; c.safe -= dt; c.bumpT -= dt; if (c.bolt > 0 && (c.bolt -= dt) <= 0) board();
+        const k = ctx.ctl(c.seat), hold = c.seat.bot ? racing && !c.fin && c.down <= 0 && bot(c, dt) : k.down(0) || k.pressed(0); // (pressed: a tap shorter than a frame still counts)
+        c.dn = hold; c.safe -= dt; c.bumpT -= dt; c.tipT -= dt; if (c.bolt > 0 && (c.bolt -= dt) <= 0) board();
         if (c.fin) { c.ch.st.move = phase === 'race' ? 'drink' : c.ch.st.move; }
         else if (c.down > 0) { c.down -= dt; if (c.down <= 0) respawn(c); }
         else if (phase === 'race') {
-          const N = Math.ceil(dt / (1 / 120)), h = dt / N, boost = lead - c.x > 25 ? 1.25 : 1;
-          for (let s = 0; s < N; s++) { step(c, h, sx, sy, hold, press && s === 0, boost); if (c.x >= W.END - HW - 0.05 && c.y < W.bar.top + 30) { arrive(c); break; } if (c.y < 0.1) { splat(c, 'street'); break; } }
+          const N = Math.max(1, Math.ceil(dt * 120 - 0.01)), h = dt / N, o = { boost: 1 + clamp((lead - c.x - 8) / 70, 0, 0.32), v: c.bolt > 0 ? 1.3 : 1, wind: HZ.wOn * HZ.wDir * 11, still: !c.seat.on };
+          for (let s = 0; s < N; s++) { step(W.T, c, h, hold, o, (what, a) => did(c, what, a)); if (c.x >= W.END - 0.5 && c.y < W.bar.top + 30) { arrive(c); break; } if (c.y < 0.1) { splat(c, 'street'); break; } }
+          // the first few times somebody needs it, the word itself
+          if (!c.seat.bot && c.seat.on && !c.fin && c.down <= 0 && c.tipT <= 0) {
+            if (c.att && c.th > GOLD0 && c.th < GOLD1 && c.tipG > 0) { c.tipG--; c.tipT = 0.8; pop(c.x, c.y + 3.4, 'LET GO!', '#ffd23a', true); }
+            else if (!c.att && !c.ground && !c.wall && c.vy < -8 && c.tipH > 0 && !hold) { c.tipH--; c.tipT = 0.8; pop(c.x, c.y + 3.4, 'HOLD!', '#fff', true); }
+          }
           if (!c.fin && c.down <= 0 && c.x < camL + 0.5 && c.safe <= 0) splat(c, 'left');
           if (!c.fin && c.down <= 0) {
-            for (let j = 0; j < cans.count; j++) { const b = W.cans[j]; if (!b.got && Math.abs(b.x - c.x) < 1.1 && Math.abs(b.y - (c.y + 1.3)) < 1.6) { b.got = c; c.pts++; c.legPts++; c.beers++; c.vx += 5; pop(b.x, b.y + 1, '+1 🍺', '#ffd23a'); say(pickOf(SAY.can(c.seat.name))); sfx('so-can', 0.6, 'ding'); board(); } }
+            for (let j = 0; j < cans.count; j++) { const b = W.cans[j]; if (!b.got && Math.abs(b.x - c.x) < 1.1 && Math.abs(b.y - (c.y + 1.3)) < 1.6) { b.got = c; c.pts++; c.legPts++; c.beers++; c.vx += 3; pop(b.x, b.y + 1, '+1 🍺', '#ffd23a'); say(pickOf(SAY.can(c.seat.name))); sfx('so-can', 0.6, 'ding'); board(); } }
             for (let j = 0; j < bolts.count; j++) { const b = W.bolts[j]; if (!b.got && Math.abs(b.x - c.x) < 1.2 && Math.abs(b.y - (c.y + 1.3)) < 1.7) { b.got = c; c.bolt = 4.5; c.boltN++; c.vx += 6; pop(b.x, b.y + 1, 'BOLT!', '#5ad8ff', true); say(pickOf(SAY.bolt(c.seat.name))); ctx.tone({ type: 'sawtooth', f0: 220, f1: 1760, dur: 0.5, vol: 0.08 }); ctx.vibrate(c.seat, 250); board(); } }
           }
           // pose
           const st = c.ch.st; if (Math.abs(c.vx) > 0.5) c.face = Math.sign(c.vx);
-          if (c.att) { st.move = 'air'; } else if (c.ground) { st.move = Math.abs(c.vx) > 1 ? 'run' : 'stand'; st.rate = c.bolt > 0 ? 20 : 14; } else if (c.wall) st.move = 'cheer'; else st.move = c.vy < -10 ? 'tumble' : 'air';
+          if (c.att) { st.move = 'air'; } else if (c.ground) { st.move = Math.abs(c.vx) > 1 ? 'run' : 'stand'; st.rate = c.bolt > 0 || c.vx > 14 ? 20 : 15; } else if (c.wall) { st.move = 'run'; st.rate = 18; } else st.move = c.vy < -10 ? 'tumble' : 'air';
           if (c.flip > 0) { c.flip = Math.max(0, c.flip - dt * 1.7); st.spin = c.flip > 0 ? (1 - c.flip) * PI * 2 : 0; } else st.spin = 0;
         } else if (phase === 'intro') { c.ch.st.move = 'stand'; c.face = 1; }
       }
-      // two racers in the air meeting fast: the slower one loses their string
+      // fresh off a gold release (or on the BOLT) you are a cannonball: whoever you hit in the air loses their string
       if (phase === 'race') for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-        const a = Cs[i], b = Cs[j]; if (a.fin || b.fin || a.down > 0 || b.down > 0 || a.ground || b.ground || a.wall || b.wall || a.bumpT > 0 || b.bumpT > 0) continue;
-        const dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy > 1.1) continue;
-        const rv = Math.hypot(a.vx - b.vx, a.vy - b.vy); if (rv < 9) continue;
-        const [hit, by] = Math.hypot(a.vx, a.vy) > Math.hypot(b.vx, b.vy) ? [b, a] : [a, b];
-        cut(hit); hit.vy = 6; hit.vx = by.vx * 0.5; hit.flip = 1; by.bumps++; a.bumpT = b.bumpT = 0.8; kick(0.35); burst((a.x + b.x) / 2, (a.y + b.y) / 2 + 1.3, by.col, 14, 3, 6, 0.35, 0);
+        const a = Cs[i], b = Cs[j]; if (a.fin || b.fin || a.down > 0 || b.down > 0 || a.ground || b.ground || a.wall || b.wall || a.bumpT > 0 || b.bumpT > 0 || tL < 3) continue;
+        const dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy > 1.8) continue;
+        const ah = a.hot > 0 || a.bolt > 0, bh = b.hot > 0 || b.bolt > 0; if (ah === bh || Math.hypot(a.vx - b.vx, a.vy - b.vy) < 4) continue;
+        const [hit, by] = ah ? [b, a] : [a, b];
+        cut(hit); hit.vy = 7; hit.vx = Math.max(6, hit.vx * 0.5); hit.flip = 1; by.bumps++; by.bumpT = 0.8; hit.bumpT = 3; kick(0.35); burst((a.x + b.x) / 2, (a.y + b.y) / 2 + 1.3, by.col, 14, 3, 6, 0.35, 0);
         pop((a.x + b.x) / 2, (a.y + b.y) / 2 + 2.5, pickOf(['BAM!', 'OOF!', 'WHAM!']), ctx.color(by.seat), true);
         say(pickOf(SAY.bump(by.seat.name, hit.seat.name))); sfx('so-thud', 0.8); ctx.vibrate(hit.seat, 150);
       }
       // the camera: fit the pack, lean ahead (the flyover drives it during the intro)
       if (phase !== 'intro') {
-        let lo = 1e9, hi = -1e9, ylo = 1e9, yhi = -1e9, any = false;
-        for (const c of Cs) { if (c.fin || c.down > 0) continue; any = true; lo = Math.min(lo, c.x); hi = Math.max(hi, c.x); ylo = Math.min(ylo, c.y); yhi = Math.max(yhi, c.y); }
-        if (!any) for (const c of Cs) { lo = Math.min(lo, c.x); hi = Math.max(hi, c.x); ylo = Math.min(ylo, c.y); yhi = Math.max(yhi, c.y); }
-        const wantW = clamp(hi - lo + 16, 27, 56), wantX = (lo + hi) / 2 + wantW * 0.08;
-        cam.w += (wantW - cam.w) * Math.min(1, dt * 1.2); cam.x += (Math.max(wantX, cam.x - 6 * dt) - cam.x) * Math.min(1, dt * 2.5);
-        const hh = cam.w / camera.aspect / 2, wantY = Math.max(hh - 2.5, (ylo + yhi) / 2 + 2, yhi + 4 - hh); cam.y += (wantY - cam.y) * Math.min(1, dt * 2.5);
+        let lo = 1e9, hi = -1e9, ylo = 1e9, vx = 0, m = 0;
+        for (const all of [false, true]) { if (m) break; for (const c of Cs) if (all || !c.fin && c.down <= 0) { m++; lo = Math.min(lo, c.x); hi = Math.max(hi, c.x); ylo = Math.min(ylo, c.y); vx += c.fin || c.down > 0 ? 0 : c.vx; } }
+        // it rides along level with the lights, so the racers swing and the picture does not; a far spread keeps the leader in it
+        cam.v += (vx / m - cam.v) * Math.min(1, dt * 2);
+        const asp = camera.aspect, base = x => lineAt(W.T, x) - 5, yb = (base(cam.x - 8) + base(cam.x) + base(cam.x + 8) + base(cam.x + 16)) / 4;
+        const wantW = clamp(Math.max(hi - lo + 18, (yb + 9 - ylo) * asp), 40, 64), hx = cam.w / 2, wantX = Math.max((lo + hi) / 2 + cam.w * 0.07, hi + 7 - hx) + cam.v * 0.22;
+        cam.w += (wantW - cam.w) * Math.min(1, dt * 1.5); cam.x += (Math.max(wantX, cam.x - 6 * dt) - cam.x) * Math.min(1, dt * 4);
+        const hh = cam.w / asp / 2, wantY = Math.max(hh - 2.5, Math.min(yb, ylo + hh - 2)); cam.y += (wantY - cam.y) * Math.min(1, dt * 2);
       }
       const D = cam.w / 2 / Math.tan(camera.fov * PI / 360) / camera.aspect;
       const shx = shake ? (Math.random() - 0.5) * shake : 0, shy = shake ? (Math.random() - 0.5) * shake : 0; shake = shake > 0.01 ? shake * Math.exp(-dt0 * 9) : 0;
@@ -536,7 +493,7 @@ export default {
       for (const c of Cs) {
         const R = c.ch.root, vis = !(c.down > 0 && c.down < 0.5 && Math.floor(T * 12) % 2);
         R.visible = c.tag.visible = vis; R.position.set(c.x, c.y, 0); R.rotation.y = c.face * PI / 2;
-        const phi = c.att ? Math.atan2(c.x - c.att.x, c.att.y - c.y) : 0; R.rotation.z += (phi - R.rotation.z) * Math.min(1, dt * (c.att ? 14 : 6));
+        const phi = c.att ? clamp(c.th, -1.2, 1.3) : c.wall ? 1.25 : c.ground ? 0 : clamp(-c.vy * 0.012, -0.25, 0.25); R.rotation.z += (phi - R.rotation.z) * Math.min(1, dt * (c.att ? 14 : 6));
         R.scale.setScalar(SC * (c.bolt > 0 ? 1 + Math.sin(T * 30) * 0.04 : 1));
         c.ch.update(T, dt); c.tag.position.set(c.x, c.y + c.ch.height * SC + 0.8, 0.5);
         // poses the shared body doesn't have: hanging off the string (one arm up it, legs running on air), and flying flat out
@@ -547,25 +504,24 @@ export default {
             if (B[4].rotation.x || B[5].rotation.x) { B[4].rotation.set(-0.25 + 0.9 * s * k, 0, -0.12); B[5].rotation.set(-0.25 - 0.9 * s * k, 0, 0.12); } } // (wheels don't kick)
           else if (!c.ground && !c.wall && sp0 > 17 && c.flip <= 0) { B[2].rotation.set(-2.9, 0, -0.18); B[3].rotation.set(-2.9, 0, 0.18); if (B[4].rotation.x || B[5].rotation.x) { B[4].rotation.set(0.45, 0, -0.08); B[5].rotation.set(0.3, 0, 0.08); } }
         }
-        const o = c.i * 12;
-        if (c.att) { const hh = c.ch.height * SC + 0.1, hx = c.x - Math.sin(R.rotation.z) * hh, hy = c.y + Math.cos(R.rotation.z) * hh, dx = c.att.x - hx, dy = c.att.y - hy, l = Math.hypot(dx, dy) || 1, wd = 0.07 + c.ringK * 0.13, nx = -dy / l * wd, ny = dx / l * wd;
+        const o = c.i * 12, gold = c.att && c.th > GOLD0 && c.th < GOLD1; // the gold moment, for all to see: let go now
+        for (let j = 0; j < 4; j++) { const q = o + j * 3; ropeC[q] = gold ? 1 : c.col.r; ropeC[q + 1] = gold ? 0.85 : c.col.g; ropeC[q + 2] = gold ? 0.15 : c.col.b; }
+        if (c.att) { const hh = c.ch.height * SC + 0.1, hx = c.x - Math.sin(R.rotation.z) * hh, hy = c.y + Math.cos(R.rotation.z) * hh, dx = c.att.x - hx, dy = c.att.y - hy, l = Math.hypot(dx, dy) || 1, wd = (gold ? 0.17 : 0.07) + c.ringK * 0.13, nx = -dy / l * wd, ny = dx / l * wd;
           ropeP.set([hx - nx, hy - ny, 0.05, hx + nx, hy + ny, 0.05, c.att.x - nx, c.att.y - ny, 0.05, c.att.x + nx, c.att.y + ny, 0.05], o); }
-        else if (c.missT > 0) { // nothing up there to grab: the string shoots out, and falls short
-          c.missT -= dt; const u = Math.sin(Math.max(0, c.missT) / 0.28 * PI), hx = c.x + c.face * 0.3, hy = c.y + c.ch.height * SC, tx = hx + c.face * 5 * u, ty = hy + 7 * u; ropeP.set([hx - 0.06, hy + 0.04, 0.05, hx + 0.06, hy - 0.04, 0.05, tx - 0.06, ty + 0.04, 0.05, tx + 0.06, ty - 0.04, 0.05], o); }
         else ropeP.fill(0, o, o + 12);
-        const tg = c.fin || c.down > 0 || phase !== 'race' ? null : c.att || (c.seat.bot ? null : aim(c));
+        const tg = c.fin || c.down > 0 || phase !== 'race' ? null : c.att ? c.ringK > 0 && c.att : c.seat.bot || c.wall ? null : bulbAhead(W.T, c);
         if (c.ringK > 0) c.ringK = Math.max(0, c.ringK - dt * 5);
-        if (tg) { V.set(tg.x, tg.y, 0.2); M4.compose(V, Q.identity(), S1.setScalar(c.att ? 1 + c.ringK * 1.3 : 0.75 + Math.sin(T * 8) * 0.12)); } else M4.copy(Z0);
+        if (tg) { V.set(tg.x, tg.y, 0.3); M4.compose(V, Q.identity(), S1.setScalar(c.att ? 1 + c.ringK * 1.3 : 0.75 + Math.sin(T * 8) * 0.12)); } else M4.copy(Z0);
         rings.setMatrixAt(c.i, M4);
         // the trail: a fading ribbon of the last few places, bright when fast or on the BOLT
         c.trT -= dt; if (c.trT <= 0) { c.trT = 1 / 40; const p = c.tr.pop(); p.x = c.x; p.y = c.y + 1.3; c.tr.unshift(p); }
-        const sp = Math.hypot(c.vx, c.vy), glowK = c.down > 0 || c.fin || phase !== 'race' ? 0 : c.bolt > 0 ? 1 : clamp((sp - 15) / 12, 0, 0.8);
-        const cr = c.bolt > 0 ? 0.35 : c.col.r, cg = c.bolt > 0 ? 0.85 : c.col.g, cb = c.bolt > 0 ? 1 : c.col.b;
+        const sp = Math.hypot(c.vx, c.vy), glowK = c.down > 0 || c.fin || phase !== 'race' ? 0 : c.bolt > 0 ? 1 : Math.max(clamp((sp - 18) / 14, 0, 0.5), Math.min(0.9, c.flow * 0.14));
+        const hot = c.hot > 0, cr = c.bolt > 0 ? 0.35 : hot ? 1 : c.col.r, cg = c.bolt > 0 ? 0.85 : hot ? 0.8 : c.col.g, cb = c.bolt > 0 ? 1 : hot ? 0.2 : c.col.b;
         for (let j = 0; j < TRAIL; j++) { const px = j === 0 ? c.x : c.tr[j].x, py = j === 0 ? c.y + 1.3 : c.tr[j].y, w = 0.45 * (1 - j / TRAIL), v = (c.i * TRAIL + j) * 6, f = glowK * (1 - j / TRAIL);
           trailP[v] = px; trailP[v + 1] = py - w; trailP[v + 2] = -0.1; trailP[v + 3] = px; trailP[v + 4] = py + w; trailP[v + 5] = -0.1;
           trailC[v] = trailC[v + 3] = cr * f; trailC[v + 1] = trailC[v + 4] = cg * f; trailC[v + 2] = trailC[v + 5] = cb * f; }
       }
-      ropeG.attributes.position.needsUpdate = true; rings.instanceMatrix.needsUpdate = true; trailG.attributes.position.needsUpdate = true; trailG.attributes.color.needsUpdate = true;
+      ropeG.attributes.position.needsUpdate = ropeG.attributes.color.needsUpdate = true; rings.instanceMatrix.needsUpdate = true; trailG.attributes.position.needsUpdate = true; trailG.attributes.color.needsUpdate = true;
       for (let j = 0; j < cans.count; j++) { const b = W.cans[j]; if (b.got) M4.copy(Z0); else { V.set(b.x, b.y + Math.sin(T * 3 + j) * 0.2, 0); E.set(0.3, T * 3 + j, 0.2); M4.compose(V, Q.setFromEuler(E), S1.setScalar(1.25)); } cans.setMatrixAt(j, M4); }
       cans.instanceMatrix.needsUpdate = true;
       for (let j = 0; j < bolts.count; j++) { const b = W.bolts[j]; if (b.got) M4.copy(Z0); else { V.set(b.x, b.y + Math.sin(T * 4 + j) * 0.3, 0); E.set(0.5, T * 5 + j, -0.3); M4.compose(V, Q.setFromEuler(E), S1.setScalar(1.5 + Math.sin(T * 9) * 0.12)); } bolts.setMatrixAt(j, M4); }
@@ -598,7 +554,7 @@ export default {
       // the track along the top, and each phone's place once a second
       const span = W.END - W.blds[0].x1 + 3;
       el.dots.forEach((d, i) => { const c = Cs[i]; d.style.left = (clamp((c.x - W.blds[0].x1 + 3) / span, 0, 1) * 100).toFixed(1) + '%'; d.classList.toggle('fin', !!c.fin); d.classList.toggle('down', c.down > 0); d.classList.toggle('lit', c.lit > 0); });
-      if (racing && (statusT -= dt) <= 0) { statusT = 1; const order = Cs.filter(c => !c.fin).sort((a, b) => b.x - a.x); order.forEach((c, k) => { if (c.down <= 0) ctx.status(c.seat, { msg: `${ord(nFin + k + 1)} OF ${n}${c.chain >= 2 ? ` · ${c.chain} IN A ROW` : ''}${c.bolt > 0 ? ' · BOLT' : ''}${c.lit > 0 || chop.lock === Cs.indexOf(c) && chop.g.visible ? ' · SPOTLIGHT, MOVE!' : ''}` }); }); }
+      if (racing && (statusT -= dt) <= 0) { statusT = 1; const order = Cs.filter(c => !c.fin).sort((a, b) => b.x - a.x); order.forEach((c, k) => { if (c.down <= 0) ctx.status(c.seat, { msg: `${ord(nFin + k + 1)} OF ${n}${c.chain >= 2 ? ` · ${c.chain} GOLD IN A ROW` : ''}${c.bolt > 0 ? ' · BOLT' : ''}${c.lit > 0 || chop.lock === Cs.indexOf(c) && chop.g.visible ? ' · SPOTLIGHT, MOVE!' : ''}` }); }); }
     };
     G.resize = (w, h) => { camera.aspect = w / h; camera.updateProjectionMatrix(); };
     G.dispose = () => { if (W) dropLeg(); for (const c of Cs) { c.ch.dispose(); c.tag.material.map.dispose(); c.tag.material.dispose(); } chop.g.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); };
