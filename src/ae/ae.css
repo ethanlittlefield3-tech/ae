@@ -924,13 +924,13 @@ body:has(.hud-russian) #ae-kb { bottom: auto; top: 22vh; }
 .hud-gorilla .gw-rk i { width: clamp(10px, 1vw, 16px); aspect-ratio: 1; border-radius: 50%; border: 2px solid #FFD23A; }
 .hud-gorilla .gw-rk i.on { background: #FFD23A; box-shadow: 0 0 10px #FFD23A; }
 .hud-gorilla .gw-rk.daze { background: #FFD23A; color: var(--gw-navy); }
-.hud-gorilla .gw-rk.daze::after { content: "DAZED!"; font-weight: 900; }
-.hud-gorilla .gw-board { position: absolute; left: 2.4vw; top: 10vh; display: flex; flex-direction: column; gap: .25em; pointer-events: none; }
-.hud-gorilla .gw-board div { display: flex; gap: .7em; justify-content: space-between; min-width: 9em; padding: .2em .6em; border-left: 4px solid var(--pc); background: #0F1A3Ab8; color: var(--gw-ink); font: 800 clamp(13px, 1vw, 16px)/1.1 var(--font); letter-spacing: .08em; }
-.hud-gorilla .gw-board div b { color: var(--pc); }
+.hud-gorilla .gw-rk.daze::after { content: "DAZED!"; font-weight: 900; } .hud-gorilla .gw-rk.safe span { opacity: .3; } .hud-gorilla .gw-rk.safe::after { content: "HOLD FIRE"; color: #FFD23A; }
+.hud-gorilla .gw-board { position: absolute; left: 1vw; right: 1vw; bottom: 5.8vh; display: flex; justify-content: center; gap: .5vw; pointer-events: none; }
+.hud-gorilla .gw-board div { display: flex; gap: .7em; justify-content: space-between; flex: 0 1 15vw; min-width: 0; padding: .3em .6em; border-left: 4px solid var(--pc); background: #0F1A3Ae0; white-space: nowrap; color: var(--gw-ink); font: 800 clamp(13px, 1vw, 16px)/1.1 var(--font); letter-spacing: .08em; }
+@media (max-width: 1200px) { .hud-gorilla .gw-board div { gap: .3em; letter-spacing: 0; padding: .3em; } } .hud-gorilla .gw-board div span { min-width: 3em; overflow: hidden; text-overflow: ellipsis; } .hud-gorilla .gw-board div b { color: var(--pc); }
 .hud-gorilla .gw-board div.ape { background: #3a1408d0; border-left-width: 8px; }
 .hud-gorilla .gw-board div.flat { opacity: .45; }
-.hud-gorilla .gw-lower { position: absolute; left: 6vw; right: 6vw; bottom: 7.4vh; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; pointer-events: none; box-shadow: 0 5px 0 #0008; }
+.hud-gorilla .gw-lower { position: absolute; left: 2.4vw; max-width: 60vw; bottom: 10.6vh; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; pointer-events: none; box-shadow: 0 5px 0 #0008; }
 .hud-gorilla .gw-lower { transition: transform .5s ease, opacity .5s ease; }
 .hud-gorilla .gw-lower.hide { transform: translateY(160%); opacity: 0; }
 .hud-gorilla .gw-lower i { grid-row: 1 / 3; display: flex; align-items: center; padding: 0 .8em; background: var(--gw-red); color: #fff; font: 900 clamp(13px, 1.4vw, 24px)/1 var(--font); font-style: normal; letter-spacing: .12em; }
