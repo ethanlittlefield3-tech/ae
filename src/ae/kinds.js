@@ -31,7 +31,7 @@ export const MINS = {
   highjack: 4, narc: 4, strungout: 3, russian: 2.5, gorilla: 4.5, battle: 2.5, prophunt: 5, liquid: 3, trench: 2.5, pixel: 2.5, buzzkill: 2.5,
   abduction: 2.5, surgeon: 2, wedding: 3, godseye: 4, mech: 2.5, basement: 4, nightshift: 5, sub: 4.5, moonheist: 7, grampa: 3, trainjob: 4.5,
   snowglobe: 3, mower: 1.5, dronestrike: 4.5, chasecam: 3, orbit: 3.5, minigolf: 1.5, parachute: 2.5, shapeup: 2,
-  badtrip: 3, standoff: 2, kaiju: 4, zombieprom: 3.5, babysitter: 3.5, nobody: 4,
+  badtrip: 3, standoff: 2, kaiju: 4, zombieprom: 3.5, babysitter: 3.5, nobody: 3,
 };
 
 export const QUICK = 2.5; // a game this many minutes or less is a quick one
