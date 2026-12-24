@@ -454,6 +454,7 @@ try {
     await tv$(() => { if (AE.state !== 'game') return; const x = AE.game.crosses[1], c = AE.game.C.find(c => !c.out); if (c && x.st === 'train') { c.d = x.f.d; c.lat = Math.max(-3, Math.min(3, x.pos - 4)); c.y = 0; } });
     ok('A car on the tracks gets flattened', await waitFor(tv, () => AE.state !== 'game' || AE.game.C.some(c => c.trains > 0), null, 4000));
   }
+  ok('The TV shows the road well past the leader: over 12 units, a second at full speed', await waitFor(tv, () => { if (AE.state !== 'game') return true; const G = AE.game; if (G.phase !== 'race' || !G.lead) return false; const v = G.camera.position.clone(); for (let k = 1; k <= 12; k++) { const p = G.at(G.lead.d + k); v.set(p.x, 0, p.z).project(G.camera); if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return false; } return true; }, null, 15000));
   await tv.screenshot({ path: 'tests/out/tv-alley.png' });
   ok('CRACK HEAD ALLEY draws in under 200 draw calls', (await draws()) < 200, await draws());
   await waitFor(tv, () => AE.state !== 'game' || AE.game.phase === 'race', null, 20000); // (a slow run can reach here between sprints, and nobody was pushed back)
@@ -475,8 +476,12 @@ try {
   await tv$(() => { const G = AE.game, a = G.Cs.find(c => !c.out && !c.seat.bot); window.__bd = null; if (!a) return; a.stun = 0; a.cool = 0; a.x = 0; a.z = -4; a.vx = a.vz = 0; for (const c of G.Cs) if (c !== a) { c.x = Math.sign(c.x || 1) * 9; c.z = 3; } window.__bd = G.Cs.indexOf(a); });
   { const i = await tv$(() => window.__bd); if (i != null) { await tapB(phones[i], 0, 21); ok('With nobody in front the same button is a dive', await waitFor(tv, i => AE.state !== 'game' || AE.game.Cs[i].dive > 0 || Math.abs(AE.game.Cs[i].x) + Math.abs(AE.game.Cs[i].z + 4) > 0.6, i, 6000)); } }
   await tv.screenshot({ path: 'tests/out/tv-bear.png' });
+  ok('The bear walks round a rock between it and a camper, without pushing its head through', await tv$(async () => { const G = AE.game, b = G.bear, rock = { x: -6.6, z: 1.7 }, c = G.Cs.find(c => !c.out); if (!c || G.phase !== 'hunt') return true; let deep = 9;
+    for (const o of G.Cs) if (o !== c && !o.out) { o.x = 9.5; o.z = 1; o.stun = 30; } Object.assign(b, { x: -2.6, z: 1.5, h: -Math.PI / 2, v: 0, st: 'stalk', t: 0, tgt: c, hid: 0 });
+    for (const t = Date.now(); Date.now() - t < 15000;) { if (AE.state !== 'game' || G.phase !== 'hunt' || c.out || b.x < -6) break; b.next = 9; b.tgt = c; c.x = -9.6; c.z = 1.7; c.stun = 1; c.dive = 0; deep = Math.min(deep, Math.hypot(b.x + Math.sin(b.h) * 1.7 - rock.x, b.z + Math.cos(b.h) * 1.7 - rock.z)); await new Promise(r => setTimeout(r, 8)); }
+    b.next = 3; for (const o of G.Cs) o.stun = 0; return (c.out || b.x < -5 || G.phase !== 'hunt') && deep > 0.9; }));
   ok('The bear rears up before it charges in a straight line, and a rock stops it', await tv$(async () => { const G = AE.game, b = G.bear, until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (AE.state !== 'game' || G.phase !== 'hunt') return true; if (f()) return true; await new Promise(r => setTimeout(r, 8)); } return false; };
-    for (const c of G.Cs) if (!c.out) { c.x = -9.5; c.z = 1.7; c.stun = 30; } Object.assign(b, { x: -1.6, z: 1.7, h: -Math.PI / 2, v: 0, st: 'stalk', t: 0, next: 0, tgt: null });
+    for (const c of G.Cs) if (!c.out) { c.x = -9.5; c.z = 1.7; c.stun = 30; } Object.assign(b, { x: -1.6, z: 1.7, h: -Math.PI / 2, v: 0, st: 'stalk', t: 0, next: 0, tgt: G.Cs.find(c => !c.out), hid: 3 }); // (hid: they have kept that rock between them and it for a while)
     const r = await until(() => b.st === 'rear', 6000), d = r && await until(() => b.st === 'dizzy', 9000); for (const c of G.Cs) c.stun = 0; return r && d; }), await tv$(() => AE.game && AE.game.bear && AE.game.bear.st));
   ok('BEAR CAMP draws in under 200 draw calls', (await draws()) < 200, await draws());
   ok('The bear eats someone, and their phone turns into a raccoon', await waitFor(tv, () => AE.state !== 'game' || AE.game.Cs.some(c => c.out), null, 40000) && await (async () => { const i = await tv$(() => AE.state === 'game' ? AE.game.Cs.findIndex(c => c.out) : -1); return i < 0 || await waitFor(phones[i], () => /TRIP/.test(document.getElementById('scr').textContent), null, 5000); })());
@@ -601,6 +606,7 @@ try {
     ok('Suspects get a stick and EXCUSE, the cop gets HEY!', await waitFor(phones[si], () => /EXCUSE/.test(document.getElementById('scr').textContent)) && await waitFor(phones[ci], () => /HEY!/.test(document.getElementById('scr').textContent)));
     await tapB(phones[si], await tv$(() => AE.game.TESTS[AE.game.test].btn ? 1 : 0));
     ok('EXCUSE puts words in their mouth on the TV', await waitFor(tv, () => document.querySelectorAll('.hud-sobriety .exc.on').length > 0, null, 6000));
+    ok('Before the test starts the TV says how it is done', await waitFor(tv, k => document.querySelector('.hud-sobriety .say').textContent === AE.game.TESTS[k].how, pick, 6000));
     await waitFor(tv, () => AE.game.phase === 'go', null, 8000); await tapB(phones[ci], 0);
     ok("The cop's HEY! goes off on the TV", await waitFor(tv, () => AE.game.heys > 0 || AE.game.phase !== 'go', null, 5000) && await tv$(() => AE.game.heys > 0));
     ok('Doing nothing fails the test', await waitFor(tv, () => AE.state !== 'game' || AE.game.F.some(f => f.fails > 0), null, 30000));
@@ -2029,10 +2035,10 @@ try {
   ok('MOWER starts: seven mowers on a tiny planet, and they start cutting', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'mower' && AE.game.F.length === 7 && AE.game.phase === 'live' && AE.game.counts().some(c => c > 0), null, 20000));
   ok('Every phone gets a stick and TURBO', (await Promise.all(phones.map(p => waitFor(p, () => /TURBO/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000)))).every(Boolean));
   { const sp = await tv$(() => AE.game.openSpot());
-    await tv$(([x, y, z]) => AE.game.place(0, x, y, z, -y, x, 0.3), sp);
-    const h0 = await tv$(() => AE.game.F[0].h.toArray()), za = await phones[0].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await tv$(([x, y, z]) => { const G = AE.game; G.place(0, x, y, z); G.place(0, x, y, z, ...G.point(0, -1, 0.2)); }, sp); // facing the other way
+    const za = await phones[0].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
     await phones[0].mouse.move(ax, ay); await phones[0].mouse.down(); await phones[0].mouse.move(ax + 70, ay, { steps: 4 });
-    ok('The stick steers the mower round the planet', await waitFor(tv, h => { const f = AE.game.F[0]; return f.h.x * h[0] + f.h.y * h[1] + f.h.z * h[2] < 0.7; }, h0, 8000));
+    ok('The mower comes round to where the stick points on the TV', await waitFor(tv, () => { const G = AE.game, f = G.F[0], w = G.point(0, 1, 0); f.stall = false; f.safe = 1; return f.h.x * w[0] + f.h.y * w[1] + f.h.z * w[2] > 0.95; }, null, 8000));
     await phones[0].mouse.up();
     ok('Mowing turns the grass your colour', await tv$(() => { const G = AE.game; let k = 0; for (let i = 0; i < G.cellCount(); i++) if (G.owner(i) === 0) k++; return G.F[0].cells > 0 && k === G.F[0].cells; })); }
   // stealing: paint a patch round mower 0 in mower 2's colour, and let mower 0 drive over it
