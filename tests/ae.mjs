@@ -607,6 +607,10 @@ try {
     await waitFor(tv, () => AE.game.phase === 'go', null, 8000); await tapB(phones[ci], 0);
     ok("The cop's HEY! goes off on the TV", await waitFor(tv, () => AE.game.heys > 0 || AE.game.phase !== 'go', null, 5000) && await tv$(() => AE.game.heys > 0));
     ok('Doing nothing fails the test', await waitFor(tv, () => AE.state !== 'game' || AE.game.F.some(f => f.fails > 0), null, 30000));
+    ok('The stamp lies on the suspect it is for', await waitFor(tv, () => { const f = AE.game.F.find(f => f.state === 'fail'), s = f && document.querySelectorAll('.hud-sobriety .stamp')[f.i]; if (!s || !s.classList.contains('fail')) return false; const r = s.getBoundingClientRect(), v = f.pivot.position.clone().project(AE.game.camera); return Math.abs((r.left + r.right) / 2 - (v.x * 0.5 + 0.5) * innerWidth) < innerWidth * 0.02; }, null, 8000));
+    // the cop's phone lies still from here on: the penlight has to move by itself, or six idle phones pass
+    await waitFor(tv, () => AE.game.phase === 'choose', null, 40000); await tv$(() => { const g = AE.game; if (!g.offered.includes('eyes')) g.offered[0] = 'eyes'; g.choose('eyes'); });
+    ok('FOLLOW THE LIGHT cannot be passed by six phones that lie still, also when the cop is asleep', await waitFor(tv, () => AE.game.test === 'eyes' && AE.game.phase === 'verdict', null, 40000) && await tv$(() => AE.game.sus.every(f => f.state === 'fail')), await tv$(() => AE.game.F.map(f => f.state).join()));
     await tv.screenshot({ path: 'tests/out/tv-sobriety.png' });
     { const sm = await smallText(); ok("FIELD SOBRIETY's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
     ok('FIELD SOBRIETY draws in under 150 draw calls', (await draws()) < 150, await draws());
