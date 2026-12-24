@@ -1048,6 +1048,11 @@ try {
       await tv.waitForTimeout(800); await tapB(phones[H1], 0, 73);
       ok('A miss smashes whatever was really there', await waitFor(tv, i => AE.game.D[i].broken, d, 6000)); }
     await tv.waitForTimeout(250); await tv.screenshot({ path: 'tests/out/tv-prophunt-hunt.png' });
+    { const w = HI[3], a = await tv$(async i => { const G = AE.game, e = G.E[i], at = () => [e.x, e.dy, e.wob]; const p = at(); await new Promise(r => setTimeout(r, 900)); return [p, at()]; }, w);
+      ok('A hidden thing nobody touches holds perfectly still', a[0].join() === a[1].join() && a[0][2] === 0, JSON.stringify(a)); }
+    { const w = HI[3], b0 = await tv$(() => { const G = AE.game; G.dark(); return G.ammo; }), ran = await waitFor(phones[w], () => /RUN!/.test(document.getElementById('scr').textContent), null, 8000);
+      ok('LIGHTS OUT: the hidden phones say RUN!, and the rifle does not fire in the dark', ran && await tv$(b => AE.game.darkness <= 0 || (!AE.game.fire() && AE.game.ammo === b), b0));
+      ok('...and the lights come back on with the hunt still going', await waitFor(tv, () => AE.game.phase === 'hunt' && AE.game.darkness === 0, null, 12000)); }
     ok('PROP HUNT draws in under 150 draw calls (the scope too)', (await draws()) < 150, await draws());
     await tv$(() => AE.game.skip());
     ok('Round over: the survivors pop out, then the rifle goes to someone else', await waitFor(tv, () => AE.game.phase === 'reveal', null, 6000) && await waitFor(tv, h => AE.game.round === 2 && AE.game.phase === 'hide' && AE.game.E.indexOf(AE.game.hunter) !== h, H1, 15000));
