@@ -647,6 +647,13 @@ try {
   ok('GETAWAY VAN draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => { const [a, b] = AE.game.R; b.van.d = a.van.d + 60; });
   ok('One van far ahead: the TV splits, and each crew still sees its own van', await waitFor(tv, () => AE.game.split && AE.game.seen().join() === 'true,true', null, 6000));
+  { // a yellow sign for each van, on its own half (only the van in front had one, in the middle of both pictures)
+    await tv$(() => { for (const k of AE.game.R) k.van.v = 0; const g = AE.game, e = g.events.find(e => e.k === 'block' && !e.hit) || g.events.find(e => !e.hit); if (e) { g.R[0].van.d = e.d - 30; g.R[1].van.d = e.d + 30; } });
+    ok('Split: the van at the back gets its own warning, on its own half', await waitFor(tv, () => AE.game.split && !!document.querySelector('.hud-van .warn.on.h0'), null, 6000), await tv$(() => [AE.game.split, AE.game.R.map(k => k.van.d.toFixed(0)), AE.game.events.map(e => e.k + ' ' + e.d.toFixed(0) + (e.hit ? ' hit' : '')), [...document.querySelectorAll('.hud-van .warn')].map(e => e.className)].join(' | '))); }
+  { const sm = await smallText(); ok("GETAWAY VAN's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
+  { // a car the van hits is knocked onto the shoulder and stays there (it used to roll on, upside down, and the van drove through it)
+    const ok1 = await tv$(() => { const g = AE.game, v = g.R[0].van, t = g.traffic.find(t => !t.wreck); if (!t) return false; Object.assign(t, { d: v.d + 3, lat: v.lat + 0.6, want: v.lat + 0.6 }); window.__car = t; return true; });
+    ok('A car the van hits ends up on the shoulder, and stays', ok1 && await waitFor(tv, () => __car.wreck > 0 && __car.v === 0 && Math.abs(__car.lat) > AE.game.half + 0.5, null, 10000), await tv$(() => window.__car && JSON.stringify(__car))); }
   await tv$(() => { const [a, b] = AE.game.R; b.van.d = a.van.d + 6; });
   ok('...and back together they share one picture again', await waitFor(tv, () => !AE.game.split && AE.game.seen().join() === 'true,true', null, 6000));
   await tv$(() => { AE.game.R[1].van.d = 2; AE.game.R[0].van.d = 20; AE.game.endLeg(0); });
@@ -662,7 +669,7 @@ try {
     const sp = await tv$(() => { const g = AE.game, v = g.R[0].van, e = g.events.find(e => e.k === 'spikes' && !e.hit); if (!e) return false; v.d = e.d - 4; v.lat = (e.a + e.b) / 2; v.v = 10; return true; });
     if (sp) ok('Driving over a spike strip blows a tyre', await waitFor(tv, () => AE.game.R[0].van.flat > 0, null, 6000)); }
   { const l0 = await tv$(() => AE.game.crew(0).loot); await tv$(() => AE.game.bust(0));
-    ok('Heat full in a race: the cops box the van in', await waitFor(tv, () => AE.game.crew(0).box, null, 4000));
+    ok('Heat full in a race: the cops box the van in, and its phones say a tap pays faster', await waitFor(tv, () => AE.game.crew(0).box, null, 4000) && await tv$(() => AE.game.R[0].M.every(c => /TAP TO PAY/.test(c.msg)) || !AE.game.crew(0).box));
     ok('...and a $200,000 bribe gets it back out', await waitFor(tv, l0 => !AE.game.crew(0).box && !AE.game.crew(0).out && AE.game.crew(0).loot === l0 - 200000 && AE.game.phase === 'drive', l0, 10000), await tv$(() => JSON.stringify(AE.game.crew(0)))); }
   await tv$(() => AE.game.bust(1, true));
   ok('Busted with no way out: the green crew is out, the brown van races on', await waitFor(tv, () => AE.game.crew(1).out === 'busted' && AE.game.phase === 'drive', null, 5000) && (await Promise.all([1, 3, 5].map(i => waitFor(phones[i], () => /BUSTED/.test(document.body.textContent), null, 5000)))).every(Boolean));
