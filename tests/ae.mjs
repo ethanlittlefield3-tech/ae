@@ -282,6 +282,7 @@ try {
   ok('Picking a game shows its story card', await waitFor(tv, () => AE.state === 'story' && document.getElementById('ae-title').textContent === 'BLUE LIGHTS'));
   await tapOpt(phones[0], 'go'); // (no picture first: on a slow machine one took 15 seconds, and the card had started the run by itself)
   ok('BLUE LIGHTS starts with all seven running', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'bluelights' && AE.game.R.length === 7 && AE.game.phase === 'run'));
+  const blSafe = n => tv$(n => { if (AE.game && AE.game.R) for (const p of AE.game.R) p.safe = n; }, n); await blSafe(900); // (six phones lie still: nothing trips them until the checks that need a full pack are through)
   { const sm = await smallText(); ok("BLUE LIGHTS's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   // (a comment slipped into the middle of the line that starts a run and cut the rest of it off: the first fence stood on the start line and hit the back four in the first half second)
   ok('The first fence stands well down the street, not on the start line', await waitFor(tv, () => AE.game.obs.length > 0, null, 5000) && await tv$(() => Math.min(...AE.game.obs.map(o => o.x), ...AE.game.items.map(o => o.x)) >= 23.9), await tv$(() => 'first fence at ' + Math.min(...AE.game.obs.map(o => o.x)).toFixed(1) + ' m'));
@@ -308,6 +309,7 @@ try {
       finally { S.ctl = old; } return out; });
     ok('A jump pressed just before landing still jumps', r.again, JSON.stringify(r));
     ok('DUCK in the air drops the runner fast, into a duck that lasts a moment and ends by itself', r.high > 0.8 && r.fall <= 8 && r.duck && r.up, JSON.stringify(r)); }
+  await blSafe(900);
   ok('Every phone also gets a DUCK button', await waitFor(phones[4], () => /DUCK/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || '')));
   // phone 4 flicks the stick up: one lane further back
   { const l0 = await tv$(() => AE.game.R[3].lane), z4 = await phones[3].locator('#zl').boundingBox(), x4 = z4.x + z4.width / 2, y4 = z4.y + z4.height / 2;
@@ -317,6 +319,7 @@ try {
   ok('Trampolines, donuts and energy drinks lie in the lanes', await waitFor(tv, () => AE.game.items.length > 0));
   ok('The chase gets faster as it goes', await waitFor(tv, () => AE.game.speed > 6.6));
   ok('Fences and hedges come at the runners', await waitFor(tv, () => AE.game.obs.length > 0));
+  await blSafe(0);
   ok('Nobody jumping means somebody gets busted', await waitFor(tv, () => AE.game.R.some(p => p.out), null, 60000));
   const bustedI = await tv$(() => window.__busted != null ? window.__busted : AE.game.R.findIndex(p => p.out));
   ok('A busted player\'s phone turns into the dog button', await waitFor(phones[bustedI], () => /SIC/.test(document.getElementById('scr').textContent)));
