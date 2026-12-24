@@ -977,6 +977,10 @@ try {
       ok('...their phone says WRIGGLE and the gorilla\'s says THROW', await waitFor(phones[V], () => /WRIGGLE/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000) && await waitFor(apeP, () => /THROW/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 6000));
       await tv.waitForTimeout(700); await holdB(apeP, 1, 73);
       ok('THROW sends them across town, flat', await waitFor(tv, v => AE.game.Cs[v].flats === 1 && AE.game.Cs[v].st === 'flat', V, 6000), JSON.stringify(await tv$(v => [AE.game.Cs[v].st, AE.game.Cs[v].flats], V))); }
+    { // the gorilla's street is barely wider than the gorilla: walking into the end of a block takes it round the corner, not to a stop
+      const at = await tv$(i => { const G = AE.game, clear = (x, z) => !G.B.some(b => b.st < 2 && Math.abs(x - b.x) < b.w / 2 + 1.5 && Math.abs(z - b.z) < b.d / 2 + 1.5); const b = G.B.find(b => b.st === 0 && b.w >= 5 && b.x > -20 && b.x < 20 && b.z - b.d / 2 > -13 && clear(b.x - b.w / 2 - 1.6, b.z - b.d / 2 - 1) && [0, 1, 2, 3].every(k => clear(b.x - b.w / 2 - 1.6 + k * 2, b.z - b.d / 2 - 1.6))); if (!b) return null; G.place(i, b.x - b.w / 2 - 1.55, b.z - b.d / 2 - 0.4, 0); return { x: G.ape.x, z: G.ape.z }; }, AP);
+      const za = await apeP.locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2; await apeP.mouse.move(ax, ay); await apeP.mouse.down(); await apeP.mouse.move(ax + 60, ay, { steps: 4 });
+      ok('Pushed against the end of a block, the gorilla walks round the corner', !!at && await waitFor(tv, a => AE.game.ape.x > a.x + 2.5 && AE.game.ape.z < a.z - 0.4, at, 8000), JSON.stringify([at, await tv$(() => [AE.game.ape.x, AE.game.ape.z])])); await apeP.mouse.up(); }
     { const R = LI.slice(2, 5); await tv$(([a, r]) => { const G = AE.game; G.crates.forEach(k => { k.on = false; }); G.place(a, 4.5, -4.5, 0); G.ape.safe = 0; G.ape.hits = []; r.forEach((i, k) => { G.place(i, 13.5, -10 + k * 2.5); }); }, [AP, R]);
       for (const i of R) await tv$(i => { const c = AE.game.Cs[i]; AE.game.crate(c.x, c.z); }, i);
       ok('Running over a red crate gives a little guy a rocket', await waitFor(tv, r => r.every(i => AE.game.Cs[i].rocket), R, 6000));
@@ -984,13 +988,18 @@ try {
       const need = await tv$(() => AE.game.need);
       for (const [k, i] of R.slice(0, need).entries()) await holdB(phones[i], 1, 74 + k);
       ok('Enough rockets in quick succession and the gorilla is DAZED', await waitFor(tv, () => AE.game.ape.daze > 0, null, 8000), JSON.stringify(await tv$(r => [r.map(i => [AE.game.Cs[i].rocket, AE.game.Cs[i].landed]), AE.game.ape.hits.length, AE.game.rockets.length], R))); }
+    ok('A rocket that landed a while ago stops counting, and its light goes out', await tv$(async () => { const G = AE.game, u = G.update; G.ape.daze = 0; G.ape.hits.length = 0; const lit = () => document.querySelectorAll('.hud-gorilla .gw-rk i.on').length; G.ape.safe = -1; G.rockets.push({ m: new G.ape.root.constructor(), x: G.ape.x, y: 4, z: G.ape.z, by: G.Cs.find(c => !c.ape), t: 0, tr: 9 }); u(0.02); const on = lit(); for (let k = 0; k < 170; k++) u(0.05); return on === 1 && lit() === 0; }));
     await tv.screenshot({ path: 'tests/out/tv-gorilla.png' });
     ok('GORILLA WARFARE draws in under 200 draw calls', (await draws()) < 200, await draws());
     await tv$(() => { const t = AE.game.ape.tag, r = window.__apeTag = { map: false, mat: false }; t.material.map.addEventListener('dispose', () => { r.map = true; }); t.material.addEventListener('dispose', () => { r.mat = true; }); });
     await tv$(() => AE.game.skip());
     ok('Round two: somebody else is the gorilla', await waitFor(tv, a => AE.game.round === 2 && AE.game.phase === 'play' && AE.game.apeIndex !== a, AP, 20000));
     ok('The last gorilla\'s name tag is freed when the next one\'s goes up (one was left on the graphics card every round)', await tv$(() => window.__apeTag.map && window.__apeTag.mat), await tv$(() => JSON.stringify(window.__apeTag)));
+    // nobody touches the second gorilla: it wrecks the town by itself, and none of that wins its player anything
+    const A2 = await tv$(() => { AE.game.idle = 0.5; return AE.game.apeIndex; });
+    ok('A gorilla nobody is driving goes on a rampage by itself', await waitFor(tv, () => AE.game.ape.auto && AE.game.bill > 0, null, 30000), await tv$(() => JSON.stringify([AE.game.ape.auto, AE.game.bill])));
     await tv$(() => AE.game.skip());
+    ok('...and its bill is not counted for the player', await waitFor(tv, a => AE.game.phase === 'over' && AE.game.bill > 0 && AE.game.Cs[a].bill === 0, A2, 8000));
     ok('After the last gorilla the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The biggest damage bill hands out 3; flattened little guys drink', r[AP][1] >= 3 && r[AP][2] && r[LI[0]][0] >= 1 && r[LI[1]][0] >= 1, JSON.stringify(r)); } }
   }
