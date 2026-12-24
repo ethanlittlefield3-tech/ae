@@ -2260,7 +2260,7 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-snowglobe .sg-board b { display: block; text-align: center; font: 900 clamp(15px, 1.8vw, 30px)/1 var(--font); letter-spacing: .14em; color: var(--sgr); margin-bottom: .3em; }
 .hud-snowglobe .sg-board p { display: flex; justify-content: space-between; gap: 2em; margin: .15em 0; font: 800 clamp(12px, 1.35vw, 22px)/1.1 var(--font); color: #3a2214; border-left: 6px solid var(--pc); padding-left: .5em; }
 .hud-snowglobe .sg-board em { font-style: normal; color: var(--sgr); }
-.hud-snowglobe .sg-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, #ffffffcc, #dff4ff55 40%, #0000 75%); opacity: 0; }
+.hud-snowglobe .sg-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, #ffffff77, #dff4ff33 40%, #0000 75%); opacity: 0; }
 .hud-snowglobe .sg-flash.on { animation: sgflash .7s ease-out both; }
 .hud-snowglobe.sg-hot .sg-frost { animation: sgfrost 1s ease-in-out infinite; }
 .hud-snowglobe .ae-banner { color: #fff; -webkit-text-stroke: 3px #0b2a3a; paint-order: stroke fill; text-shadow: 6px 6px 0 var(--sgr); }

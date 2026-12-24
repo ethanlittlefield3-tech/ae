@@ -1917,7 +1917,14 @@ try {
       await tapB(phones[K], 0, 82);
       ok('SHAKE throws the others into the water...', await waitFor(tv, a => a.some(i => AE.game.F[i].y > 0.2), H.slice(2, 4), 6000));
       ok('...but whoever holds on stays down, and loses grip', await tv$(i => AE.game.F[i].y === 0 && AE.game.F[i].grip < 0.8, h));
+      // a grip that runs out lets go by itself (that frame used to throw), and HOLD ON from a little way off runs you to the thing
+      ok('A grip that runs out lets go, and nothing breaks', await tv$(i => { const f = AE.game.F[i]; f.grip = 0.001; try { AE.game.update(1 / 30); return !f.hold && f.grip < 0.05; } catch (e) { return String(e); } }, h) === true);
+      await tv$(i => { AE.game.place(i, 0, 1.7); AE.game.F[i].grip = 1; }, h);
+      ok('HOLD ON from a little way off runs you to the tree and grabs it', await waitFor(tv, i => !!AE.game.F[i].hold && AE.game.F[i].hold.n === 'THE TREE', h, 6000));
+      ok('The lamp, the snowman and the sign have room for one each, the tree for two', await tv$(a => { const G = AE.game, [i, j, k] = a; G.place(j, 0.3, 0.6); G.place(k, -0.4, 0.6); G.F[j].grip = G.F[k].grip = 1; return G.room(0) === 1 && G.hold(j) && G.room(0) === 0 && !G.hold(k); }, [h, H[2], H[3]]));
       await b.dispatchEvent('pointerup', { pointerId: 81, pointerType: 'touch', bubbles: true }); await phones[h].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 81, pointerType: 'touch', bubbles: true }))); }
+    // the kid holds the globe up: at full tilt every bit of its foot is over the table (the low side of the town used to sink through it)
+    ok('At full tilt the low side of the globe stays above the table', await waitFor(tv, () => { const G = AE.game; G.setTilt(0, 0.55); G.update(1 / 60); const g = G.F[0].ch.root.parent.parent, v = G.camera.position.clone(); let low = 9; for (let a = 0; a < 6.3; a += 0.2) low = Math.min(low, v.set(Math.cos(a) * 7.7, 0, Math.sin(a) * 7.7).applyMatrix4(g.matrixWorld).y); window.__low = low; return low > 0; }, null, 6000), await tv$(() => window.__low));
     await tv.screenshot({ path: 'tests/out/tv-snowglobe.png' });
     ok('SNOW GLOBE draws in under 150 draw calls', (await draws()) < 150, await draws());
     // over the edge: into the gutter, and the phone turns into BUBBLE
@@ -1926,6 +1933,9 @@ try {
     ok('...and your phone gets BUBBLE', await waitFor(phones[f1], () => /BUBBLE/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000));
     await tapB(phones[f1], 0, 83);
     ok('BUBBLE blows bubbles up from the gutter', await waitFor(tv, i => AE.game.F[i].bubCD > 0, f1, 6000));
+    { const h = H[0]; let hit = false; // the bubble goes for the nearest friend in front of the one who blew it (straight across, they all popped on the tree)
+      for (let k = 0; k < 3 && !hit; k++) { await tv$(a => { const G = AE.game, f = G.F[a[0]]; f.bubCD = 0; f.ga = 1.25; for (const o of G.F) if (o.role === 'in' && o.i !== a[0] && o.i !== a[1]) G.place(o.i, -3 - o.i * 0.1, -0.4); const c = Math.cos(f.ga), z = Math.sin(f.ga); G.place(a[1], c * 3.6, z * 3.6); G.bubble(a[0]); }, [f1, h]); hit = await waitFor(tv, a => AE.game.F[a[1]].hit === AE.game.F[a[0]], [f1, h], 3000); }
+      ok('A bubble rolls across the town and lifts the friend it meets', hit); }
     await phones[f1].screenshot({ path: 'tests/out/phone-snowglobe.png' });
     { const h = H[5]; await tv$(i => { const G = AE.game; G.trainAt(0); G.place(i, Math.cos(0.55) * 5.35, Math.sin(0.55) * 5.35); }, h);
       ok('The toy train going round bowls over whoever stands on the track', await waitFor(tv, i => AE.game.F[i].trainT > 0 || AE.game.F[i].out, h, 8000), JSON.stringify(await tv$(i => [AE.game.train, AE.game.F[i].x, AE.game.F[i].z], h))); }
@@ -1937,6 +1947,8 @@ try {
       const away = await waitFor(tv, () => { const paw = AE.game.scene.getObjectByName('paw'); return AE.game.cat === 'swipe' && paw.visible && paw.children[0].getWorldPosition(paw.position.clone()).x < paw.position.x - 5; }, null, 6000);
       ok('The cat swats the globe: eyes first, then the paw', await waitFor(tv, () => AE.game.cat === 'idle', null, 6000));
       ok('From the left the cat\'s arm leads away to the left, not through the globe', away); }
+    { await waitFor(tv, () => AE.game.F.some(f => f.role === 'in' && !f.out), null, 1000); await tv$(() => AE.game.nap());
+      ok('A kid nobody is steering: the globe goes on by itself, and they are not paid for it', await waitFor(tv, () => AE.game.auto && Math.hypot(AE.game.tilt.x, AE.game.tilt.z) > 0.2, null, 8000)); }
     await tv$(() => AE.game.skip());
     ok('Time up: the round ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Whoever fell in drinks; somebody wins', r[f1][0] >= 1 && r.some(x => x[2]), JSON.stringify(r)); } }
