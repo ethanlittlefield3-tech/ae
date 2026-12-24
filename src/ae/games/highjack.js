@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake, SKIN } from '../chars.js';
 import { rng } from '../rng.js';
-import { SCENES, sceneIndex, ASKS, PREZ, asksFor, topAsk, voted, review, tally } from './highjack-logic.js';
+import { SCENES, BRIEF, sceneIndex, ASKS, PREZ, asksFor, topAsk, voted, review, tally } from './highjack-logic.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
@@ -314,8 +314,9 @@ export default {
     const $ = s => hud.querySelector(s), el = { obj: $('.obj'), objI: $('.obj i'), objB: $('.obj b'), tm: $('.obj .tm u'), boxB: $('.box b'), pops: $('.box .pops'), card: $('.card'), mtr: $('.mtr'), mtrI: $('.mtr i'), mtrB: $('.mtr .bar b'), mtrU: $('.mtr .bar u'), mtrE: $('.mtr em'), sub: $('.sub'), tags: $('.tags'), pows: $('.pows'), xhs: $('.xhs'), flash: $('.flash'), big: $('.big'), fin: $('.fin') };
     for (const c of C) { c.el = document.createElement('div'); c.el.className = 'tg'; c.el.style.setProperty('--pc', c.col); c.el.innerHTML = `<i></i><b>${esc(c.seat.name)}</b><span class="pb"><u></u></span>`; el.tags.appendChild(c.el); c.elI = c.el.querySelector('i'); }
     let subT = 0, bigT = 0;
-    function say(who, text, hold = 2.6) { el.sub.innerHTML = (who ? `<b>${esc(who)}:</b> ` : '') + esc(text); el.sub.classList.remove('on'); void el.sub.offsetWidth; el.sub.classList.add('on'); subT = T + hold; }
-    function big(text, small = '', hold = 1.4, cls = '') { el.big.className = 'big ' + cls; el.big.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); void el.big.offsetWidth; el.big.classList.add('on'); bigT = T + hold; }
+    const readable = (hold, ...a) => (test ? hold : Math.max(hold, 1 + 0.35 * a.join(' ').split(' ').filter(Boolean).length)); // (nothing goes away before it can be read)
+    function say(who, text, hold = 2.6) { hold = readable(hold, text); el.sub.innerHTML = (who ? `<b>${esc(who)}:</b> ` : '') + esc(text); el.sub.classList.remove('on'); void el.sub.offsetWidth; el.sub.classList.add('on'); subT = T + hold; }
+    function big(text, small = '', hold = 1.4, cls = '') { if (small) hold = readable(hold, text, small); el.big.className = 'big ' + cls; el.big.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); void el.big.offsetWidth; el.big.classList.add('on'); bigT = T + hold; }
     function flash(a = 0.6) { el.flash.style.transition = 'none'; el.flash.style.opacity = a; void el.flash.offsetWidth; el.flash.style.transition = 'opacity .35s'; el.flash.style.opacity = 0; }
     // comic-book hit words where the hit is (a screen point from a world point)
     const POWS = ['POW!', 'BAM!', 'WHAM!', 'BONK!', 'SMACK!', 'THWACK!', 'KAPOW!', 'OOF!'];
@@ -452,8 +453,9 @@ export default {
       for (const c of C) { c.stun = 0; c.inv = 0; c.k = {}; c.ch.st.squash = 0; c.ch.root.scale.setScalar(1); c.ch.root.rotation.set(0, 0, 0); c.ch.root.visible = true; c.ch.body.rotation.z = 0; c.ch.st.spin = 0; c.lab = ''; c.labT = 0; c.ch.hold(null); }
       setsOn(S.sets); S.enter(); prep(i); snap(); if (!S.noPush) { const back = _p.copy(CAM.p).sub(CAM.t); CAM.p.addScaledVector(back, 0.22); CAM.p.y += 0.6; }
       card(m); flash(0.5); whoosh(0.18, 1400, 0.35); if (i > 0) snd('hj-sting', 'ding', 0.5); cutT = T + 0.5;
-      for (const c of C) { pad(c); status(c, `${String(m.no).padStart(2, '0')} · ${m.name}`); }
+      for (const c of C) { pad(c); status(c, m.obj.split('. ')[0]); }
       hud.className = 'hud-highjack cut sc-' + m.id;
+      const b = BRIEF[m.id]; if (b) ctx.brief({ title: m.name, text: b[0], each: () => ({ title: m.name, body: b[0] + '\n\n' + b[1] }) });
     }
     // the scene wraps up: after `delay` seconds the next one cuts in
     const wrap = (delay = 1.2) => { if (ending < 0) ending = st + delay; };
@@ -478,7 +480,7 @@ export default {
         if (!bootM) { const q = shapes(); q.add(cyl(0.18, 0.16, 1.3, 10), 0x56613b, [0, 0.75, 0]).add(box(0.42, 0.3, 0.7), 0x151515, [0, 0.1, 0.16]).add(box(0.44, 0.08, 0.74), 0x2a2a2a, [0, -0.06, 0.16]); bootM = q.mesh(SKIN, false); bootM.visible = false; sets.plane1.add(bootM); }
         say('SARGE', 'Red light. Nobody move. Nobody touch anything.', 2.6);
       },
-      pad(c) { return c.jumpT >= 0 ? { kind: 'wait', title: c.s.booted ? 'BOOTED' : 'GERONIMO', body: 'Watch the big screen.' } : { kind: 'one', label: { label: 'JUMP!', sub: S.lit === 'red' ? 'wait for the green light…' : 'GO GO GO' } }; },
+      pad(c) { return c.jumpT >= 0 ? { kind: 'wait', title: c.s.booted ? 'BOOTED' : 'GERONIMO', body: 'Watch the big screen.' } : { kind: 'one', label: { label: 'JUMP!', sub: S.lit === 'red' ? 'wait for the green light' : 'GO GO GO' } }; },
       bot(c) { if (c.k.at == null) c.k.at = S.green + 0.3 + Math.random() * (Math.random() < 0.12 ? 5 : 2.2); return { x: 0, y: 0, down: false, pressed: st >= c.k.at && c.jumpT < 0 }; },
       step(dt) {
         if (S.lit === 'red' && st >= S.green) { S.lit = 'green'; lamp.material.color.set(0x39ff6a); inLight.color.set(0x30ff60); say('SARGE', 'GREEN LIGHT! GO GO GO!', 2.2); big('GO GO GO', '', 1.1, 'go'); ctx.tone({ type: 'square', f0: 880, f1: 880, dur: 0.18, vol: 0.06 }); padAll(); }
@@ -542,7 +544,7 @@ export default {
       },
       pad(c) {
         if (c.land) return { kind: 'wait', title: c.land === 'miss' ? 'SNAGGED ON THE TAIL' : c.land === 'bull' ? 'BULLSEYE!' : 'TOUCHDOWN', body: 'Watch the big screen.' };
-        return { kind: 'stick', hint: 'Steer onto the jet', buttons: [c.chute ? { label: 'CHUTE OUT', sub: 'steer onto the red X' } : { label: 'PULL', sub: 'at the green line' }] };
+        return { kind: 'stick', hint: 'Steer onto the plane', buttons: [c.chute ? { label: 'CHUTE OUT', sub: 'steer to the red X' } : { label: 'PULL', sub: 'at the green line' }] };
       },
       bot(c) {
         if (c.land) return ZERO; const L = jetLocal(c.x, c.z), lead = c.chute ? 0.9 : 1.6; let tx = S.jx + Math.sin(S.jyaw) * MARK + S.jvx * lead + (c.k.ox ??= (Math.random() - 0.5) * 4), tz = S.jz - Math.cos(S.jyaw) * MARK + S.jvz * lead + (c.k.oz ??= (Math.random() - 0.5) * 3);
@@ -580,7 +582,7 @@ export default {
               if (c.land === 'bull') { earn(5, 'BULLSEYE', c); c.s.bull = 1; tag(c, 'BULLSEYE!', 2.5); snd('hj-win', 'ding', 0.5); }
               else { earn(on === 'roof' ? 3 : 2, on === 'roof' ? 'TOUCHDOWN' : 'ON THE WING', c); tag(c, on === 'roof' ? 'TOUCHDOWN' : 'WING WALKER', 2); }
               if (c.s.splat) { CAM.shake = Math.max(CAM.shake, 0.5); tag(c, 'SPLAT', 2.5); snd('hj-punch', 'thud', 0.7); }
-            } else if (!on && c.a < -3) { c.land = 'miss'; c.s.missed = 1; c.lx = -16; c.lz = 0; tag(c, 'MISSED THE JET', 2.5); pad(c); }
+            } else if (!on && c.a < -3) { c.land = 'miss'; c.s.missed = 1; c.lx = -16; c.lz = 0; tag(c, 'MISSED THE PLANE', 2.5); pad(c); }
           } else if (c.land === 'miss') { c.a -= 3 * dt; c.z += 14 * dt; }
           else { const p = jetLocal(c.x, c.z); c.x += S.jvx * dt; c.z += S.jvz * dt; void p; }
           // the body: face down and spread out while falling, upright under a canopy
@@ -589,7 +591,7 @@ export default {
           else if (!c.land || c.land === 'miss') { ch.st.move = 'cheer'; ch.st.spin = 0; ch.root.rotation.set(0.1 + c.vz * 0.03, PI, -c.vx * 0.05); }
           else { ch.st.move = c.s.splat ? 'sit' : 'cheer'; ch.root.rotation.set(0, PI, 0); }
           if (!c.land) { sumA += c.a; mx += c.x; mz += c.z; cnt++; }
-          if (c.chute && !c.land) status(c, 'CHUTE OUT · STEER ONTO THE X'); else if (!c.land) status(c, `${ft(c.a)} FT${c.a < FALL.zone[1] && c.a > FALL.zone[0] ? ' · PULL NOW!' : ''}`);
+          if (c.chute && !c.land) status(c, 'Steer to the red X'); else if (!c.land) status(c, `${ft(c.a)} FT${c.a < FALL.zone[1] && c.a > FALL.zone[0] ? ': PULL NOW!' : ''}`); else status(c, 'Landed');
         }
         canopies(dt);
         // the geese fly across
@@ -602,7 +604,7 @@ export default {
         aim(V(fx, sumA + 6 + low * 6, fz + 5 + low * 3), V(fx, sumA - 16, fz - 1.5), 5);
         const minA = Math.min(...C.map(c => c.land ? FALL.a0 : c.a));
         meter('ALTITUDE', clamp(minA / FALL.a0, 0, 1), { zone: [FALL.zone[0] / FALL.a0, FALL.zone[1] / FALL.a0], val: ft(Math.max(0, minA)) + ' FT', cls: 'alt' + (minA < FALL.zone[1] && minA > FALL.zone[0] ? ' go' : '') });
-        if (!S.pulled && minA < FALL.zone[1]) { S.pulled = 1; big('PULL!', 'on your phone', 1.2, 'go'); }
+        if (!S.pulled && minA < FALL.zone[1]) { S.pulled = 1; big('PULL!', '', 1.2, 'go'); }
         if (C.every(c => c.land)) wrap(1.6);
       },
       timeUp() { for (const c of C) if (!c.land) { c.land = 'miss'; c.s.missed = 1; c.lx = -16; } wrap(0.6); },
@@ -640,10 +642,10 @@ export default {
         say('CONTROL', 'Crawl to the hatch. Plant the charge. Try not to blow away.', 3);
       },
       pad(c) {
-        if (S.blown || c.st === 'in') return { kind: 'wait', title: 'BOOM', body: 'Into the plane!' };
-        if (c.st === 'dangle') return { kind: 'wait', title: 'HANGING OFF THE TAIL', body: 'Hang in there. Literally.' };
-        if (S.armed >= 0) return { kind: 'stick', hint: '◀ GET CLEAR', buttons: [{ label: 'HOLD ON', sub: 'hold it in the wind' }] };
-        if (c.atH) return { kind: 'stick', hint: 'You are at the hatch', buttons: [{ label: 'PLANT!', sub: 'mash it!' }] };
+        if (S.blown || c.st === 'in') return { kind: 'wait', title: 'BOOM', body: 'You are going into the plane.' };
+        if (c.st === 'dangle') return { kind: 'wait', title: 'BLOWN OFF', body: 'You are back on the roof in a moment.' };
+        if (S.armed >= 0) return { kind: 'stick', hint: '◀ Run back! It blows up', buttons: [{ label: 'HOLD ON', sub: 'hold it in a gust' }] };
+        if (c.atH) return { kind: 'stick', hint: 'Plant the bomb', buttons: [{ label: 'PLANT!', sub: 'mash it' }] };
         return { kind: 'stick', hint: 'Crawl ▶ to the hatch', buttons: [{ label: 'HOLD ON', sub: 'hold it in a gust' }] };
       },
       bot(c) {
@@ -657,7 +659,7 @@ export default {
       step(dt) {
         const g = S.gust;
         if (!S.blown && S.armed < 0) {
-          if (!g.warn && st >= g.at) { g.warn = st; big('GUST!', 'HOLD YOUR BUTTON', 1.3, 'bad'); whoosh(0.3, 380, 1.8); for (const c of C) if (c.st === 'crawl') status(c, 'GUST! HOLD ON!'); }
+          if (!g.warn && st >= g.at) { g.warn = st; big('GUST!', 'HOLD THE BUTTON', 1.3, 'bad'); whoosh(0.3, 380, 1.8); for (const c of C) if (c.st === 'crawl') status(c, 'GUST! HOLD ON!'); }
           if (g.warn && !g.on && st >= g.warn + 1.4) { g.on = st; winds([-26, 34, 0.5, 8, -8, 6], V(-130, 0, 0), 60); CAM.shake = Math.max(CAM.shake, 0.55); }
           if (g.on && st >= g.on + 1.7) { g.on = 0; g.warn = 0; g.at = st + 5.5 + rnd() * 2.5; S.gi++; windsCalm(); }
         }
@@ -707,7 +709,7 @@ export default {
       timeUp() { if (!S.blown) { if (S.armed < 0) say('SARGE', 'Forget it. Kick it in.', 1.6); blowHatch(); } },
       exit() { streaks.visible = false; if (bomb) bomb.visible = false; meter(null); },
     };
-    function arm() { S.armed = st; S.gust.on = 0; S.gust.warn = 0; windsCalm(); bomb.visible = true; earn(4, 'BOMB PLANTED'); big('ARMED', 'GET CLEAR!', 1.4, 'bad'); say('SARGE', 'Three seconds! MOVE!', 2); snd('hj-door', 'click', 0.6); for (const c of C) { c.atH = false; pad(c); } }
+    function arm() { S.armed = st; S.gust.on = 0; S.gust.warn = 0; windsCalm(); bomb.visible = true; earn(4, 'BOMB PLANTED'); big('BOMB PLANTED', 'RUN BACK!', 1.4, 'bad'); say('SARGE', 'Three seconds! MOVE!', 2); snd('hj-door', 'click', 0.6); for (const c of C) { c.atH = false; pad(c); } }
     function blowHatch() {
       S.blown = true; S.blownT = st; S.hv = { vy: 11 }; blast(HATCH, R + 0.7, 0, 3.6, 10, R + 0.06); snd('hj-boom', 'thud', 0.9); bomb.visible = false; jetHole.visible = true; meter(null);
       for (const c of C) if (c.st === 'crawl' || c.st === 'blown') { if (Math.abs(c.x - HATCH) < 3) { c.s.charred = 1; tag(c, 'CHARRED', 2.2); c.st = 'blown'; c.vx = -6; c.k.blT = 0.8; earn(-1, 'TOO CLOSE'); spray(c.x, R + 1, c.z, 8, [0x222222, 0x555555], { sp: 3, up: 4, s: 0.1 }); } else if (S.armed >= 0) earn(1, 'CLEAR', c); }
@@ -875,7 +877,7 @@ export default {
         C.forEach((c, k) => { c.x = -2 + ((k % 4) - 1.5) * 0.9; c.z = k > 3 ? 0.9 : -0.5; c.y = 7 + k * 1.3; c.vy = 0; c.vx = c.vz = 0; c.face = PI / 2; c.st = 'drop'; });
         holdCam(); say('SARGE', "We're in. Punch everything that isn't us.", 2.6);
       },
-      pad() { return { kind: 'stick', hint: 'Move', buttons: [{ label: 'PUNCH', sub: 'tap to punch' }] }; },
+      pad() { return { kind: 'stick', hint: 'Move', buttons: [{ label: 'PUNCH', sub: 'stand close and tap' }] }; },
       bot(c) { return c.st === 'fight' ? fightBot(c, avoidNades) : ZERO; },
       step(dt) {
         for (const c of C) {
@@ -934,7 +936,7 @@ export default {
         C.forEach((c, k) => { c.x = ((k % 4) - 1.5) * 1.6; c.z = k > 3 ? 1.5 : -0.8; c.vx = c.vz = 0; c.face = 0; c.st = 'fight'; c.k.flatT = 0; });
         holdCam(); CAM.wroll = S.dir * 0.18; say('CONTROL', 'They are banking hard to shake you loose!', 2.4);
       },
-      pad() { return { kind: 'stick', hint: 'Dodge', buttons: [{ label: 'JUMP', sub: 'over the low stuff' }] }; },
+      pad() { return { kind: 'stick', hint: 'Dodge', buttons: [{ label: 'JUMP', sub: 'over low things' }] }; },
       bot(c) {
         if (c.stun > 0) return ZERO;
         // each bot keeps its own spot on the floor, so the crew stays spread out
@@ -999,7 +1001,7 @@ export default {
         for (const c of C) c.el.classList.add('pbon');
         holdCam(); say('GOON', "Nobody move or I shoot the door!", 2.2);
       },
-      pad(c) { return c.st === 'out' ? { kind: 'wait', title: 'SUCKED OUT', body: 'You will be back. Somehow.' } : { kind: 'stick', hint: 'Crawl away from the hole', buttons: [{ label: 'HOLD ON!', sub: 'mash it!' }] }; },
+      pad(c) { return c.st === 'out' ? { kind: 'wait', title: 'SUCKED OUT', body: 'You are back in the next scene.' } : { kind: 'stick', hint: 'Crawl away from the hole', buttons: [{ label: 'HOLD ON!', sub: 'mash it' }] }; },
       bot(c) {
         if (c.st !== 'hold') return ZERO;
         const rate = c.k.rate ??= 0.11 + rnd() * 0.1, p = S.open >= 0 && st >= (c.k.nextP ?? 0); if (p) c.k.nextP = st + rate + (rnd() < 0.04 ? 0.7 : 0);
@@ -1009,7 +1011,7 @@ export default {
       step(dt) {
         const sh = S.shooter;
         if (S.open < 0 && st >= S.openAt) {
-          S.open = st; aim(V(-1.3, 12.6, 10.4), V(-1.5, 0, -1.5), 1.6); blast(HX, 1.5, -4.4, 2.2, 4); snd('hj-boom', 'thud', 0.9); snd('hj-door', 'thud', 0.6); big('HOLD ON!', 'MASH YOUR BUTTON', 1.4, 'bad'); say('', '(everything that is not bolted down leaves the plane)', 2.4);
+          S.open = st; aim(V(-1.3, 12.6, 10.4), V(-1.5, 0, -1.5), 1.6); blast(HX, 1.5, -4.4, 2.2, 4); snd('hj-boom', 'thud', 0.9); snd('hj-door', 'thud', 0.6); big('HOLD ON!', 'MASH THE BUTTON', 1.4, 'bad'); say('', '(everything that is not bolted down leaves the plane)', 2.4);
           for (const c of C) pad(c);
         }
         if (S.open >= 0) {
@@ -1104,7 +1106,7 @@ export default {
         this.cam(true);
       },
       cam(now) { const lx = S.lead + 2.9; aim(V(lx, 3.1, 10.8), V(lx, 0.9, -0.2), now ? 3 : 4); CAM.wfov = 43; lightAt(lx, 0, 0, 13, 50); },
-      pad() { return { kind: 'stick', hint: 'Aim your crosshair', buttons: [{ label: 'SHOOT', sub: 'tap tap tap' }] }; },
+      pad() { return { kind: 'stick', hint: 'Aim', buttons: [{ label: 'SHOOT', sub: 'tap it fast' }] }; },
       bot(c) {
         let best = null, bs = -1;
         for (const g of GN) { if (g.st !== 'aim' && g.st !== 'rise') continue; const s = (g.st === 'aim' ? 2 + g.t : 1) + (g.mark === c.i ? 1 : 0); if (s > bs) { bs = s; best = g; } }
@@ -1269,9 +1271,9 @@ export default {
         };
       },
       pad(c) {
-        if (S.qte && !S.qte.done) return { kind: 'one', label: { label: 'NOW!', sub: 'EVERYBODY AT ONCE' } };
+        if (S.qte && !S.qte.done) return { kind: 'one', label: { label: 'NOW!', sub: 'everybody press it together' } };
         if (S.won) return { kind: 'wait', title: 'NICE.', body: 'Watch the big screen.' };
-        return { kind: 'stick', hint: 'Move', buttons: [{ label: 'PUNCH', sub: 'hit the General' }] };
+        return { kind: 'stick', hint: 'Move', buttons: [{ label: 'PUNCH', sub: 'get behind him and tap' }] };
       },
       bot(c) {
         if (S.qte && !S.qte.done) { const p = st >= S.qte.t0 + (c.k.qr ??= 0.25 + rnd() * (rnd() < 0.08 ? 2 : 0.9)) && !S.qte.got.has(c); return { x: 0, y: 0, down: false, pressed: p }; }
@@ -1342,7 +1344,7 @@ export default {
     // the General is down: everybody presses at the same time for the super kick
     function beatGeneral() {
       const B = S.B; B.st = 'beat'; B.t = 0; S.qte = { t0: st, got: new Set(), done: false }; GN.forEach(g => { if (standing(g)) { g.st = 'down'; g.t = 0; g.tilt = -PI / 2; } }); NADE.length = 0; ringMs.forEach(m => m.visible = false); nadeMs.forEach(m => m.visible = false); spinRing.visible = false;
-      big('EVERYBODY NOW!', 'PRESS YOUR BUTTON', 1.8, 'gold'); say('SARGE', 'He is wobbling! All together!', 1.8); meter(null); for (const c of C) pad(c);
+      big('EVERYBODY NOW!', 'PRESS THE BUTTON', 1.8, 'gold'); say('SARGE', 'He is wobbling! All together!', 1.8); meter(null); for (const c of C) pad(c);
     }
     function stepQte() {
       const q = S.qte, B = S.B;
@@ -1439,14 +1441,14 @@ export default {
       // the two shots: outside, beside the jet; inside, from the back corner of the cockpit
       outside(now) { const hA = Math.max(S.A, 3); aim(V(-4, hA + 1.8, 27), V(4, hA - 3.2, 0), now ? 30 : 4); CAM.wfov = 42; if (now) { snap(); CAM.rate = 4; flash(0.25); } S.view = 'out'; },
       inside(now) { jet.updateMatrixWorld(true); const v = PULL_SHOTS[S.shot]; aim(jet.localToWorld(V(...v.p)), jet.localToWorld(V(...v.t)), 30); CAM.wfov = v.fov; snap(); if (now) { flash(0.25); S.shotAt = st + 2.8; } S.view = 'in'; },
-      pad(c) { return S.down ? { kind: 'wait', title: S.crash ? 'CRASH LANDING' : 'TOUCHDOWN', body: 'In a cornfield.' } : { kind: 'stick', hint: 'Pull the stick DOWN', buttons: [{ label: 'HEAVE!', sub: 'mash it' }] }; },
+      pad(c) { return S.down ? { kind: 'wait', title: S.crash ? 'CRASH LANDING' : 'TOUCHDOWN', body: 'In a cornfield.' } : { kind: 'stick', hint: 'Pull DOWN and hold', buttons: [{ label: 'HEAVE!', sub: 'mash it' }] }; },
       bot(c) {
         const r = c.k.r ??= 0.4 + rnd() * 1.2; if (st < r + (test ? 0 : 2.2) || S.down) return ZERO;
         const p = st >= (c.k.nextP ?? 0) && rnd() < 0.75; if (p) c.k.nextP = st + 0.14 + rnd() * 0.2;
         return { x: 0, y: -(c.k.str ??= 0.5 + rnd() * 0.5), down: false, pressed: p };
       },
       step(dt) {
-        if (!S.said && st > (test ? 0.4 : 2.2)) { S.said = 1; this.inside(true); say(C[(rnd() * n) | 0].seat.name, '...Nobody?', 1.6); big('PULL UP!', 'STICK DOWN · MASH HEAVE', 1.6, 'bad'); }
+        if (!S.said && st > (test ? 0.4 : 2.2)) { S.said = 1; this.inside(true); say(C[(rnd() * n) | 0].seat.name, '...Nobody?', 1.6); big('PULL UP!', 'STICK DOWN AND MASH HEAVE', 1.6, 'bad'); }
         let u = 0; for (const c of C) { c.k.heat = Math.max(0, c.k.heat - dt * 1.5); if (c.I.pressed) c.k.heat = Math.min(1, c.k.heat + 0.32); c.k.u = S.down ? 0 : Math.max(clamp(-c.I.y, 0, 1), c.k.heat); u += c.k.u; if (c.pu) c.pu.style.transform = `scaleX(${c.k.u.toFixed(2)})`; } S.u = u / n;
         if (!S.done) {
           if (S.said) S.p = clamp(S.p + (0.115 * S.u - 0.022) * dt, -0.62, 0.12);
@@ -1512,8 +1514,8 @@ export default {
         say('THE PRESIDENT', 'Gentlemen. You saved my life. Mostly.', 3);
       },
       pad(c) {
-        if (S.ph === 'ask') return { kind: 'pick', title: 'Ask the President', body: 'Pick one. The most popular one gets asked.', cols: 1, options: c.k.opts.map(i => ({ id: 'q' + i, label: ASKS[i].q })) };
-        if (S.ph === 'vote' && n > 1) return { kind: 'pick', title: S.q, body: 'Point at somebody.', cols: 2, options: C.filter(o => o !== c).map(o => ({ id: 'v' + o.i, label: o.seat.name, color: o.col })) };
+        if (S.ph === 'ask') return { kind: 'pick', title: 'Ask the President', body: 'Pick a question. The one picked most gets asked.', cols: 1, options: c.k.opts.map(i => ({ id: 'q' + i, label: ASKS[i].q })) };
+        if (S.ph === 'vote' && n > 1) return { kind: 'pick', title: S.q, body: ctx.drinksOn ? 'Pick a friend. Most votes drinks.' : 'Pick a friend.', cols: 2, options: C.filter(o => o !== c).map(o => ({ id: 'v' + o.i, label: o.seat.name, color: o.col })) };
         return { kind: 'wait', title: 'MR. PRESIDENT', body: 'Watch the big screen.' };
       },
       onPick(c, id) {
@@ -1533,7 +1535,7 @@ export default {
           else { P.rotation.y = PI; if (once('medal')) { m.ch.body.add(prez.medal); prez.medal.position.set(0, 0.45, 0.3); prez.medal.rotation.set(0, 0, 0); prez.medal.visible = true; tag(m, 'MVP', 6); say('THE PRESIDENT', `${m.seat.name}. A medal. I made it myself.`, 2.8); snd('hj-win', 'ding', 0.6); }
             if (S.pt > 6.2) { S.ph = 'ask'; S.pt = 0; } }
         } else if (ph === 'ask') {
-          if (once('ask')) { walkTo(S.spot.x, S.spot.z, 99); say('THE PRESIDENT', "I'll take ONE question.", 2.6); big('ASK HIM ANYTHING', 'pick on your phone', 1.8, 'gold'); padAll(); }
+          if (once('ask')) { walkTo(S.spot.x, S.spot.z, 99); say('THE PRESIDENT', "I'll take ONE question.", 2.6); big('ASK A QUESTION', 'PICK ONE ON YOUR PHONE', 1.8, 'gold'); padAll(); }
           walkTo(S.spot.x, S.spot.z); if (P.position.distanceTo(V(S.spot.x, 0, S.spot.z)) < 0.1) P.rotation.y = 0.9;
           const all = C.every(c => S.asks.has(c) || (!c.seat.bot && !c.seat.on));
           if ((all && S.pt > 2) || S.pt > (test ? 6 : 14)) { S.ph = 'answer'; S.pt = 0; padAll(); }

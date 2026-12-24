@@ -3,17 +3,29 @@
 
 // the movie, in order. len: seconds at full length (the TV page scales them with ?hjlen=)
 export const SCENES = [
-  { id: 'drop', no: 1, name: 'THE DROP', tag: '30,000 FEET. NO REFUNDS.', obj: 'JUMP ON GREEN', len: 12 },
-  { id: 'fall', no: 2, name: 'FREEFALL', tag: 'THE TARGET IS THE BIG WHITE PLANE.', obj: 'LAND ON THE JET · PULL ON GREEN', len: 27 },
-  { id: 'roof', no: 3, name: 'THE ROOF', tag: 'IT IS VERY WINDY UP HERE.', obj: 'CRAWL TO THE HATCH · PLANT THE BOMB', len: 34 },
-  { id: 'hold', no: 4, name: 'CARGO HOLD', tag: 'UNINVITED GUESTS.', obj: 'PUNCH OUT THE GOONS', len: 36 },
-  { id: 'bank', no: 5, name: 'HARD BANK', tag: 'PLEASE STOW YOUR PIANO.', obj: 'DODGE THE CARGO', len: 26 },
-  { id: 'door', no: 6, name: 'THE DOOR', tag: 'SOMEBODY SHOT THE DOOR.', obj: 'MASH TO HOLD ON', len: 16 },
-  { id: 'aisle', no: 7, name: 'THE AISLE', tag: 'CHICKEN OR FISH?', obj: 'SHOOT THE GOONS', len: 42 },
-  { id: 'boss', no: 8, name: 'THE GENERAL', tag: 'HE HAS THE PRESIDENT. AND A CIGAR.', obj: 'TAKE DOWN THE GENERAL', len: 46 },
-  { id: 'pull', no: 9, name: 'PULL UP', tag: 'NOBODY IS FLYING THE PLANE.', obj: 'EVERYBODY PULL BACK', len: 20 },
-  { id: 'end', no: 10, name: 'MR. PRESIDENT', tag: 'SOMEHOW, A HAPPY ENDING.', obj: 'ASK HIM ANYTHING', len: 34 },
+  { id: 'drop', no: 1, name: 'THE DROP', tag: '30,000 FEET. NO REFUNDS.', obj: 'JUMP WHEN THE LIGHT IS GREEN', len: 12 },
+  { id: 'fall', no: 2, name: 'FREEFALL', tag: 'THE TARGET IS THE BIG WHITE PLANE.', obj: 'LAND ON THE PLANE. PULL AT THE GREEN LINE', len: 27 },
+  { id: 'roof', no: 3, name: 'THE ROOF', tag: 'IT IS VERY WINDY UP HERE.', obj: 'CRAWL TO THE HATCH. PLANT THE BOMB', len: 34 },
+  { id: 'hold', no: 4, name: 'CARGO HOLD', tag: 'UNINVITED GUESTS.', obj: 'PUNCH THE BAD GUYS', len: 36 },
+  { id: 'bank', no: 5, name: 'HARD BANK', tag: 'PLEASE STOW YOUR PIANO.', obj: 'DODGE THE SLIDING CARGO', len: 26 },
+  { id: 'door', no: 6, name: 'THE DOOR', tag: 'SOMEBODY SHOT THE DOOR.', obj: 'MASH HOLD ON. CRAWL AWAY FROM THE HOLE', len: 16 },
+  { id: 'aisle', no: 7, name: 'THE AISLE', tag: 'CHICKEN OR FISH?', obj: 'SHOOT THE BAD GUYS', len: 42 },
+  { id: 'boss', no: 8, name: 'THE GENERAL', tag: 'HE HAS THE PRESIDENT. AND A CIGAR.', obj: 'HIT THE GENERAL FROM BEHIND', len: 46 },
+  { id: 'pull', no: 9, name: 'PULL UP', tag: 'NOBODY IS FLYING THE PLANE.', obj: 'STICK DOWN AND MASH HEAVE', len: 20 },
+  { id: 'end', no: 10, name: 'MR. PRESIDENT', tag: 'SOMEHOW, A HAPPY ENDING.', obj: 'ASK THE PRESIDENT A QUESTION', len: 34 },
 ];
+// what everyone reads as a scene with new buttons starts: the goal (also on the TV), then a line a control
+export const BRIEF = {
+  drop: ['Jump out when the light turns green.', 'JUMP: only on green. Too slow and you get kicked out.'],
+  fall: ['Land on the big white plane, on the red X.', 'Stick: steer\nPULL: open your parachute at the green line\nStay away from the geese.'],
+  roof: ['Crawl to the hatch and plant the bomb.', 'Stick right: crawl\nHOLD ON: hold it in a gust of wind\nPLANT: mash it at the hatch\nThen run back!'],
+  hold: ['Punch all the bad guys.', 'Stick: move\nPUNCH: stand close and tap\nRed ring: a grenade. Move!'],
+  bank: ['Do not get hit by the sliding cargo.', 'Stick: get out of its way\nJUMP: over low things'],
+  door: ['Do not get pulled out of the hole.', 'HOLD ON: mash it\nStick: crawl away from the hole'],
+  aisle: ['Shoot the bad guys. Shoot the food cart too.', 'Stick: aim\nSHOOT: tap it fast'],
+  boss: ['Knock out the General. He blocks the front, so hit him from behind.', 'Stick: move\nPUNCH: tap it'],
+  pull: ['The plane is falling. Everyone pull it up.', 'Stick: pull DOWN and hold\nHEAVE: mash it'],
+};
 export const sceneIndex = id => SCENES.findIndex(s => s.id === id);
 
 // what the crew asks the President, and what he says back
