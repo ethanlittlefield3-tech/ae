@@ -730,9 +730,9 @@ export function createGame({ renderer, net, couch, quality }) {
     t += dt; seats.update(dt); saveNight(performance.now());
     if (state === 'game' && game) {
       if (dark) return;
-      if (asking) { if (!repaint) return; repaint = false; dt = 1e-4; } // Esc: the last picture stands (drawn once more after the window changed size, which wipes it)
+      if (asking) { if (!repaint || !draw) return; dt = 1e-4; } // Esc: the last picture stands (drawn once more after the window changed size, which wipes it)
       let done = false;
-      try { game.update(dt); if ((onePassT -= dt) <= 0) { onePassT = 1; for (const sc of [game.scene, game.world]) if (sc && sc.isObject3D) onePass(sc); } if (draw) { declutter(dt); renderer.render(game.scene, game.camera); } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
+      try { game.update(dt); if ((onePassT -= dt) <= 0) { onePassT = 1; for (const sc of [game.scene, game.world]) if (sc && sc.isObject3D) onePass(sc); } if (draw) { declutter(dt); renderer.render(game.scene, game.camera); repaint = false; } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
       if (done) endGame();
       else if ((ran += dt) > (G.cap > 0 ? G.cap : limit)) overtime();
       return;

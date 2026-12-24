@@ -139,7 +139,7 @@ export default {
     for (const [x, z, s, m] of [[0, 0, 1.15, 0], [0.28, 0.12, 0.7, 0], [-0.26, 0.05, 0.75, 0], [0.02, 0.14, 0.85, 1], [-0.12, 0.2, 0.5, 1], [0.03, 0.26, 0.5, 2]]) { const f = new THREE.Mesh(flameG, flameMs[m]); f.position.set(x, 0.12, z); f.userData.s = s; flames.add(f); } scene.add(flames);
 
     // ----- the bear: fur in rough lumps, a hump, a long snout, legs that walk. It stands 2.4 on all fours, 4.5 reared up -----
-    const bear = { x: 0, z: -AZ - 3, h: 0, v: 0, tgt: null, eats: 0, on: false, st: 'stalk', t: 0, next: 4, dx: 0, dz: 1, run: 0, ph: 0, up: 0, open: 0, roll: 0, swipe: 0, lean: 0, g: new THREE.Group() };
+    const bear = { x: 0, z: -AZ - 3, h: 0, v: 0, tgt: null, eats: 0, on: false, st: 'stalk', t: 0, next: 4, hid: 0, dx: 0, dz: 1, run: 0, ph: 0, up: 0, open: 0, roll: 0, swipe: 0, lean: 0, g: new THREE.Group() };
     {
       const fur = (r, sx, sy, sz, amp = 0.05, d = 3) => { // a ball pushed about by its own place, so the outline is shaggy
         const o = new THREE.IcosahedronGeometry(r, d); o.deleteAttribute('uv'); o.deleteAttribute('normal'); const g = mergeVertices(o, 1e-4), p = g.attributes.position; o.dispose(); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = Math.sin(x * 41 + y * 23) * Math.sin(y * 37 + z * 29) * Math.sin(z * 43 + x * 17), k = 1 + q * amp / r * 1.6; p.setXYZ(i, x * k * sx, y * k * sy, z * k * sz); }
@@ -202,8 +202,8 @@ export default {
     function startRound() {
       round++; phase = 'intro'; pt = ctx.test ? 1 : 3; tR = 0; firstOut = null; lane.visible = false; slow = 0;
       Cs.forEach((c, i) => { const a = i / n * PI * 2 + 0.3; Object.assign(c, { x: Math.cos(a) * 4, z: Math.sin(a) * 3.3, h: a, vx: 0, vz: 0, out: false, stun: 0, cool: 0, want: 0, act: 0, dive: 0, fly: 0, hop: 0 }); c.ch.root.visible = true; c.coon.visible = false; c.ch.st.move = 'stand'; c.ch.st.spin = 0; c.warn.visible = false; humanScreen(c); ctx.status(c.seat, { msg: `ROUND ${round} OF ${ROUNDS}` }); });
-      for (const t of tents) { t.flat = false; t.up = 1; }
-      const s = rnd() < 0.5 ? -1 : 1; Object.assign(bear, { x: s * (AX + 3), z: (rnd() - 0.5) * 3, h: -s * PI / 2, v: 0, tgt: null, eats: 0, on: false, st: 'watch', t: 0, next: 4.5, up: 0, open: 0, roll: 0, swipe: 0, lean: 0 }); // it comes up one of the two trails
+      for (const t of tents) { t.flat = false; t.up = 1; } layStones(); way.t = 0;
+      const s = rnd() < 0.5 ? -1 : 1; Object.assign(bear, { x: s * (AX + 3), z: (rnd() - 0.5) * 3, h: -s * PI / 2, v: 0, tgt: null, eats: 0, on: false, st: 'watch', t: 0, next: 4.5, hid: 0, up: 0, open: 0, roll: 0, swipe: 0, lean: 0 }); // it comes up one of the two trails
       roster(); say(round === 1 ? 'SOMETHING IS IN THE TREES' : `ROUND ${round}. IT IS STILL HUNGRY.`); ctx.banner(`ROUND ${round}`, 'do not be the closest one', ctx.test ? 0.8 : 2.4);
     }
     function eat(c) { // a swipe, and they fly: they land across the camp as a raccoon
@@ -248,6 +248,31 @@ export default {
     const caught = (c, r) => { const hx = Math.sin(bear.h), hz = Math.cos(bear.h), dx = c.x - bear.x, dz = c.z - bear.z, k = clamp(dx * hx + dz * hz, 0, 1.9), ex = dx - hx * k, ez = dz - hz * k; return ex * ex + ez * ez < r * r; };
     const shoveAt = c => { const fx = Math.sin(c.h), fz = Math.cos(c.h); let v = null, vd = 1.6; for (const o of Cs) if (o !== c && !o.out) { const dx = o.x - c.x, dz = o.z - c.z, d = Math.sqrt(dx * dx + dz * dz); if (d < vd && dx * fx + dz * fz > 0) { v = o; vd = d; } } return v; };
 
+    // ----- the bear's way round what stands in the clearing: a ring of stepping stones round each thing, joined where it can walk
+    // straight from one to the next. It heads for the camper if the way is open, else for the first stone of the shortest way.
+    const BODY = 0.8, stones = []; let links = [], far = new Float32Array(0), seen = new Uint8Array(0);
+    function open(ax, az, bx, bz, pad, from = 0) { // nothing within `pad` of the straight line (from: it may be standing closer than that to something already)
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1e-6;
+      for (const t of blocks) {
+        if (t.low || t.flat) continue; let m = t.r + pad; if (from) { const d = dist(ax, az, t.x, t.z) - 0.03; if (d < m) m = d; }
+        const k = clamp(((t.x - ax) * dx + (t.z - az) * dz) / l2, 0, 1), ex = ax + dx * k - t.x, ez = az + dz * k - t.z; if (ex * ex + ez * ez < m * m) return false;
+      }
+      return true;
+    }
+    function layStones() { // (again when a tent goes down: there is a new way through)
+      stones.length = 0;
+      for (const t of blocks) if (!t.low && !t.flat) for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2, x = t.x + Math.sin(a) * (t.r + BODY + 0.35), z = t.z + Math.cos(a) * (t.r + BODY + 0.35); if (inOval(x, z, -0.1) && open(x, z, x, z, BODY + 0.05)) stones.push({ x, z }); }
+      links = stones.map((a, i) => stones.flatMap((b, j) => j !== i && open(a.x, a.z, b.x, b.z, BODY) ? [[j, dist(a.x, a.z, b.x, b.z)]] : [])); far = new Float32Array(stones.length); seen = new Uint8Array(stones.length);
+    }
+    const way = { x: 0, z: 0, t: 0, straight: true };
+    function findWay(c) {
+      const B = bear; way.x = c.x; way.z = c.z; way.straight = open(B.x, B.z, c.x, c.z, 0.45, 1); if (way.straight) return;
+      for (let i = 0; i < stones.length; i++) { const s = stones[i]; seen[i] = 0; far[i] = open(s.x, s.z, c.x, c.z, 0.45) ? dist(s.x, s.z, c.x, c.z) : 1e9; }
+      for (;;) { let at = -1, m = 1e9; for (let i = 0; i < stones.length; i++) if (!seen[i] && far[i] < m) { m = far[i]; at = i; } if (at < 0) break; seen[at] = 1; for (const [j, d] of links[at]) if (m + d < far[j]) far[j] = m + d; }
+      let best = null, bd = 1e9; for (let i = 0; i < stones.length; i++) { const s = stones[i], d = dist(B.x, B.z, s.x, s.z); if (d < 0.35 || far[i] + d >= bd) continue; const k = far[i] + d + Math.abs(wrap(Math.atan2(s.x - B.x, s.z - B.z) - B.h)) * 0.5; if (k < bd && open(B.x, B.z, s.x, s.z, BODY, 1)) { bd = k; best = s; } } // (turning round costs it something, so it does not dither between left and right)
+      if (best) { way.x = best.x; way.z = best.z; }
+    }
+
     function hunt(dt) { // the bear's turn: walk, rear up, charge, see stars, eat
       const B = bear; B.t -= dt; B.next -= dt;
       const top = Math.min(6.2, 2.3 + tR * 0.045 + B.eats * 0.22); // starts slower than a camper (4.6), catches up in under a minute
@@ -258,7 +283,7 @@ export default {
         for (let i = 0; i < k; i++) {
           B.x += B.dx * step / k; B.z += B.dz * step / k; const px = B.x, pz = B.z, hit = circleOut(B, 0.75, true);
           for (const c of Cs) if (!c.out && caught(c, c.dive > 0 ? 0.95 : 1.2)) { eat(c); return; }
-          if (hit && hit.tent) { hit.flat = true; shake = 0.7; puff(hit.x, 0.8, hit.z, 16, 4, 0.22, WHITE, 3, 5); say(pickOf(SAY.tent)); ctx.sfx('thud', 0.9); ctx.noise({ dur: 0.35, vol: 0.16, f: 900 }); }
+          if (hit && hit.tent) { hit.flat = true; layStones(); shake = 0.7; puff(hit.x, 0.8, hit.z, 16, 4, 0.22, WHITE, 3, 5); say(pickOf(SAY.tent)); ctx.sfx('thud', 0.9); ctx.noise({ dur: 0.35, vol: 0.16, f: 900 }); }
           else if (hit) { B.st = 'dizzy'; B.t = 1.7; B.v = 0; B.next = 3; shake = 1; puff(B.x + B.dx * 1.2, 0.9, B.z + B.dz * 1.2, 12, 3.6, 0.2, hit.fire ? ASH : DUST, 3, 5); say(pickOf(hit.fire ? SAY.fire : SAY.rock)); ctx.sfx(ctx.hasSound('bc-bonk') ? 'bc-bonk' : 'thud', 1, 0.7); ctx.tone({ type: 'triangle', f0: 520, f1: 180, dur: 0.5, vol: 0.12 }); return; }
           else if (dist(px, pz, B.x, B.z) > 0.02) B.run = RUNLEN; // the edge of the clearing: it skids
         }
@@ -267,17 +292,21 @@ export default {
       }
       // it goes for the closest camper (it is lazy, it sticks with a choice for a bit)
       if (!B.tgt || B.tgt.out || (B.st === 'stalk' && Math.random() < dt * 0.8)) {
-        const was = B.tgt; let bd = 1e9; B.tgt = null; for (const c of Cs) if (!c.out) { const d = dist(c.x, c.z, B.x, B.z) - (c === was ? 1.2 : 0); if (d < bd) { bd = d; B.tgt = c; } }
-        if (B.tgt && B.tgt !== was) { ctx.vibrate(B.tgt.seat, 60); if (was && growlT <= 0) { growlT = 1.2; ctx.tone({ type: 'sawtooth', f0: 98, f1: 66, dur: 0.38, vol: 0.07 }); } } // (a low growl when it picks somebody new)
+        const was = B.tgt; let bd = 1e9; B.tgt = null; for (const c of Cs) if (!c.out) { const d = dist(c.x, c.z, B.x, B.z) - (c === was ? (B.hid > 4 ? -4 : 1.2) : 0); if (d < bd) { bd = d; B.tgt = c; } }
+        if (B.tgt && B.tgt !== was) { B.hid = 0; way.t = 0; ctx.vibrate(B.tgt.seat, 60); if (was && growlT <= 0) { growlT = 1.2; ctx.tone({ type: 'sawtooth', f0: 98, f1: 66, dur: 0.38, vol: 0.07 }); } } // (a low growl when it picks somebody new)
       }
       const c = B.tgt; if (!c) return; const dx = c.x - B.x, dz = c.z - B.z, d = Math.sqrt(dx * dx + dz * dz) || 1, turn = wrap(Math.atan2(dx, dz) - B.h);
       if (B.st === 'rear') { // up on its hind legs: it keeps turning after you until just before it goes
         B.v = 0; if (B.t > LOCK) { B.h += clamp(turn, -dt * 4, dt * 4); B.dx = Math.sin(B.h); B.dz = Math.cos(B.h); }
         if (B.t <= 0) { B.st = 'charge'; B.v = 5; B.run = 0; B.next = Math.max(2.4, 5 - tR * 0.04); shake = Math.max(shake, 0.45); puff(B.x, 0.2, B.z, 8, 3, 0.28); ctx.noise({ dur: 0.3, vol: 0.16, f: 300 }); } return;
       }
-      if (B.next <= 0 && d > 2.6 && d < 10 && Math.abs(turn) < 0.6 && inOval(B.x, B.z, 0.1)) { B.st = 'rear'; B.t = REAR; B.dx = Math.sin(B.h); B.dz = Math.cos(B.h); shake = Math.max(shake, 0.35); roar(0.9); ctx.vibrate(c.seat, 220); return; }
-      B.h += clamp(turn, -dt * 3.2, dt * 3.2); B.v += (top - B.v) * Math.min(1, dt * 2.4); B.x += Math.sin(B.h) * B.v * dt; B.z += Math.cos(B.h) * B.v * dt;
-      if (inOval(B.x, B.z, 0.2)) { const hit = circleOut(B, 0.8, true); if (hit) { const s = (hit.x - B.x) * Math.cos(B.h) - (hit.z - B.z) * Math.sin(B.h) > 0 ? -1 : 1; B.x += Math.cos(B.h) * s * B.v * dt * 0.8; B.z -= Math.sin(B.h) * s * B.v * dt * 0.8; } } // it walks round what is in its way
+      // somebody who keeps a rock between them and it: it walks faster and faster, tries a charge anyway (the rock wins), and in the end takes whoever else is near
+      B.hid = way.straight ? Math.max(0, B.hid - dt * 2) : Math.min(6, B.hid + dt);
+      if (B.next <= 0 && d > 2.6 && d < 10 && Math.abs(turn) < (B.hid > 2 ? 2 : 0.6) && inOval(B.x, B.z, 0.1) && (B.hid > 2 || open(B.x, B.z, c.x, c.z, 0.5, 1))) { B.st = 'rear'; B.t = REAR; B.dx = Math.sin(B.h); B.dz = Math.cos(B.h); shake = Math.max(shake, 0.35); roar(0.9); ctx.vibrate(c.seat, 220); return; }
+      if ((way.t -= dt) <= 0) { way.t = 0.1; findWay(c); } else if (way.straight) { way.x = c.x; way.z = c.z; }
+      const veer = wrap(Math.atan2(way.x - B.x, way.z - B.z) - B.h), pace = (top + Math.min(2.4, Math.max(0, B.hid - 1) * 0.6)) * clamp(1.25 - Math.abs(veer) * 0.55, 0.4, 1); // it slows to turn sharply, so it comes round a rock instead of swinging wide
+      B.h += clamp(veer * 7, -4, 4) * dt; B.v += (pace - B.v) * Math.min(1, dt * (pace < B.v ? 6 : 2.8)); B.x += Math.sin(B.h) * B.v * dt; B.z += Math.cos(B.h) * B.v * dt;
+      if (inOval(B.x, B.z, 0.2)) circleOut(B, BODY, true);
       if (caught(c, 1)) eat(c); else for (const o of Cs) if (!o.out && caught(o, 0.95)) { eat(o); break; }
     }
     function poseBear(dt) {
