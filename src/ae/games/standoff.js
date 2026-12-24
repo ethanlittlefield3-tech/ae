@@ -34,9 +34,9 @@ export default {
   tagline: 'Everybody has a finger gun. Nobody has a plan.',
   tags: ['Talk it out', 'Last two standing', 'Shoot in secret'],
   story: 'You are standing in a circle, pointing finger guns. Make a deal. Or break it.',
-  how: ['First, talk OUT LOUD. Make a deal, or lie.', 'Then secretly pick who to shoot, or DUCK. You can duck twice a game.', 'Two shots and you are out.', 'The TV shows who shot who.'],
+  how: ['First, talk OUT LOUD. Make a deal, or lie.', 'Then secretly pick who to shoot, or DUCK. You can duck twice a game.', 'Two shots in one round and you are out. At HIGH NOON one shot is enough.', 'The TV shows who shot who.'],
   phone: 'Pick a friend to shoot, or DUCK\nOut? Guess who is next',
-  drinks: 'Out: drink 2 (first one out: 3). Hit once: drink 1. The last two standing hand out 3.',
+  drinks: 'Out: drink 2, first one out 3. Hit but not out: drink 1. Last two standing hand out 3, best shot 2.',
   wins: 'Be one of the last two standing.',
 
   create(ctx) {
@@ -169,7 +169,7 @@ export default {
     hud.innerHTML = `<div class="so-bars"><i></i><i></i></div>
       <div class="so-top"><div class="so-clock"><div class="dial"><i class="h"></i><i class="m"></i></div><div class="ct"><small>TOWN CLOCK</small><b></b></div></div>
         <div class="so-phase"><b class="what"></b><span class="sub"></span><div class="tm"><b></b></div></div>
-        <div class="so-rule"><small>DROPS YOU</small><b></b></div></div>
+        <div class="so-rule"><small>YOU ARE OUT AFTER</small><b></b></div></div>
       <div class="so-mort"><b>MORTIMER · UNDERTAKER</b><span></span></div>
       <div class="so-posters">${Cs.map(c => `<div class="p" style="--pc:${c.hex}"><small>WANTED</small><b class="nm">${c.name}</b><span class="dk"></span><span class="st"></span></div>`).join('')}</div>
       <div class="so-pop"></div><div class="so-flash"></div>`;
@@ -197,45 +197,45 @@ export default {
         e.querySelector('.dk').innerHTML = c.out ? '' : Array.from({ length: DUCKS }, (_, k) => `<i class="${k < c.ducks ? '' : 'used'}"></i>`).join('');
         let st = '';
         if (c.win) st = 'WALKS AWAY';
-        else if (c.out && !(r && r.down.includes(c.i))) st = c.slept ? 'ASLEEP' : 'DOWN';
-        else if (r) { const p = r.picks[c.i]; st = p === 'duck' ? 'DUCKED' : p == null ? 'FROZE' : `➜ ${Cs[p].name}`; }
+        else if (c.out && !(r && r.down.includes(c.i))) st = c.slept ? 'ASLEEP' : 'OUT';
+        else if (r) { const p = r.picks[c.i]; st = p === 'duck' ? 'DUCKED' : p == null ? 'NO PICK' : `➜ ${Cs[p].name}`; }
         else if (picking() && !c.out) st = c.pick != null ? 'LOCKED IN' : phase === 'draw' ? '…' : 'TALKING';
-        else if (c.out) st = 'DOWN';
+        else if (c.out) st = 'OUT';
         e.querySelector('.st').textContent = st;
       });
     }
     function screen(c) {
       if (!c.seat) return; const s = c.seat;
       if (s.bot) { ctx.screen(s, { kind: 'wait', title: 'bot' }); return; }
-      if (phase === 'over') { ctx.screen(s, { kind: 'wait', title: c.win ? 'You walk away' : c.out ? 'Down in the dust' : 'Still standing', body: c.win ? 'Last ones standing.' : '', sub: c.drops ? `You helped drop ${c.drops}.` : '' }); return; }
-      if (phase === 'intro') { ctx.screen(s, { kind: 'wait', title: 'Step into the circle', body: 'Hand by your hip. Look at your friends. Do not trust them.' }); return; }
+      if (phase === 'over') { ctx.screen(s, { kind: 'wait', title: c.win ? 'You win' : c.out ? 'You are out' : 'Still standing', body: c.win ? 'You are still standing.' : '', sub: c.drops ? `You helped knock out ${c.drops}.` : '' }); return; }
+      if (phase === 'intro') { ctx.screen(s, { kind: 'wait', title: 'Step into the circle', body: 'Look at your friends. Do not trust them.' }); return; }
       const others = alive().filter(o => o !== c);
       if (c.out) {
-        if (picking()) { ctx.screen(s, { kind: 'pick', title: 'Undertaker\'s bench', body: 'Who drops this round? A right guess hands out a sip.', cols: 2, keep: true, sel: c.call == null ? null : c.call === 'none' ? 'unone' : 'u' + c.call, options: [...alive().map(o => ({ id: 'u' + o.i, label: o.name, color: o.hex })), { id: 'unone', label: 'NOBODY' }] }); return; }
-        ctx.screen(s, { kind: 'wait', title: c.slept ? 'Asleep in the dust' : 'Down in the dust', body: 'You still guess who drops next.' }); return;
+        if (picking()) { ctx.screen(s, { kind: 'pick', title: 'You are out: guess', body: 'Who goes out this round? Guess right and hand out 1.', cols: 2, keep: true, sel: c.call == null ? null : c.call === 'none' ? 'unone' : 'u' + c.call, options: [...alive().map(o => ({ id: 'u' + o.i, label: o.name, color: o.hex })), { id: 'unone', label: 'NOBODY' }] }); return; }
+        ctx.screen(s, { kind: 'wait', title: 'You are out', body: c.slept ? 'You did not pick two times. You still guess who is next.' : 'You still guess who is next.' }); return;
       }
       if (picking()) {
         const tn = c.pick == null ? '' : c.pick === 'duck' ? 'You are DUCKING.' : `You are shooting ${Cs[c.pick].name}.`;
-        ctx.screen(s, { kind: 'pick', title: phase === 'talk' ? 'Make deals. Out loud.' : 'DRAW! Lock it in.', body: `${nd() === 1 ? 'ONE shot drops you now.' : 'Two shots drop you.'} ${tn || 'Pick one, in secret.'}${phase === 'talk' ? ' You can change it until the draw ends.' : ''}`, cols: others.length > 3 ? 2 : 1, keep: true, sel: pickId(c.pick),
+        ctx.screen(s, { kind: 'pick', title: phase === 'talk' ? 'Make a deal out loud' : 'DRAW! Pick now', body: `${nd() === 1 ? 'ONE shot and you are out.' : 'Two shots and you are out.'} ${tn || 'Pick in secret.'}${phase === 'talk' ? ' You can still change it.' : ''}`, cols: others.length > 3 ? 2 : 1, keep: true, sel: pickId(c.pick),
           options: [{ id: 'duck', label: 'DUCK', sub: c.ducks ? `${c.ducks} left` : 'none left', off: !c.ducks }, ...others.map(o => ({ id: 's' + o.i, label: o.name, color: o.hex }))] });
         return;
       }
-      if (phase === 'stare') { ctx.screen(s, { kind: 'wait', title: 'Steady…', body: c.pick === 'duck' ? 'Ducking.' : c.pick == null ? 'You froze. Hands up!' : `Aiming at ${Cs[c.pick].name}.` }); return; }
+      if (phase === 'stare') { ctx.screen(s, { kind: 'wait', title: 'Steady…', body: c.pick === 'duck' ? 'Ducking.' : c.pick == null ? (c.miss ? 'No pick again. You are out.' : 'You did not pick. Next time you are out.') : `Aiming at ${Cs[c.pick].name}.` }); return; }
       const r = last; const h = r ? r.hits[c.i] || 0 : 0;
-      ctx.screen(s, { kind: 'wait', title: h ? `Grazed! ${h > 1 ? `${h} shots` : 'Your hat is gone'}` : 'Still standing', body: r ? (r.by[c.i].length ? `Shot by ${r.by[c.i].map(i => Cs[i].name).join(' & ')}.` : r.picks[c.i] === 'duck' ? 'You ducked.' : 'Nobody hit you.') : '', sub: `Ducks left: ${c.ducks}` });
+      ctx.screen(s, { kind: 'wait', title: h ? 'Hit once. Drink 1' : 'Still standing', body: r ? (r.by[c.i].length ? `Shot by ${r.by[c.i].map(i => Cs[i].name).join(' & ')}.` : r.picks[c.i] === 'duck' ? 'You ducked.' : 'Nobody hit you.') : '', sub: `Ducks left: ${c.ducks}` });
     }
     const screens = () => { for (const c of Cs) screen(c); };
-    const status = c => c.seat && ctx.status(c.seat, { msg: c.win ? 'WALKS AWAY' : c.out ? 'DOWN' : `STANDING · ${c.ducks} DUCK${c.ducks === 1 ? '' : 'S'}` });
+    const status = c => c.seat && ctx.status(c.seat, { msg: c.win ? 'YOU WIN' : c.out ? 'OUT' : `STANDING · ${c.ducks} DUCK${c.ducks === 1 ? '' : 'S'}` });
 
     function startRound() {
       round++; phase = 'talk'; pt = TALK; last = last && { ...last, old: true };
       for (const c of Cs) { c.pick = null; c.call = null; c.ducking = 0; c.botT = 0.6 + rnd() * (TALK * 0.85 + DRAW * 0.4); c.streak.visible = false; c.shotAt = null; c.shotT = null; }
-      el.what.textContent = `ROUND ${round}: MAKE YOUR DEALS`; el.sub.textContent = 'OUT LOUD · THEN PICK IN SECRET';
+      el.what.textContent = `ROUND ${round}: MAKE A DEAL`; el.sub.textContent = 'TALK OUT LOUD, THEN PICK IN SECRET';
       say(pickOf(SAY.talk)); paintTop(); paintPosters(); screens();
-      ctx.banner(`ROUND ${round}`, nd() === 1 ? 'one shot drops you' : 'two shots drop you', ctx.test ? 0.6 : 1.8);
+      ctx.banner(`ROUND ${round}`, nd() === 1 ? 'one shot and you are out' : 'two shots and you are out', ctx.test ? 0.6 : 3);
     }
     function startDraw() {
-      phase = 'draw'; pt = DRAW; el.what.textContent = 'DRAW!'; el.sub.textContent = 'PICK ONE FRIEND · OR DUCK'; popText('DRAW!', 'draw'); say(pickOf(SAY.draw));
+      phase = 'draw'; pt = DRAW; el.what.textContent = 'DRAW!'; el.sub.textContent = 'SHOOT A FRIEND, OR DUCK'; popText('DRAW!', 'draw'); say(pickOf(SAY.draw));
       snd('so-draw', 'ding', 0.7); for (const c of Cs) if (c.seat && !c.out) ctx.vibrate(c.seat, 200);
       paintPosters(); screens();
     }
@@ -274,11 +274,11 @@ export default {
       clock.hour = tick(clock.hour, quiet);
       if (!line) line = pickOf(SAY.quiet);
       say(line);
-      if (noon() && !wasNoon) { wasNoon = true; setTimeoutless.push({ t: 1.4, f: () => { snd('so-bell', 'ding', 0.9); ctx.banner('HIGH NOON', 'one shot drops you now', ctx.test ? 0.8 : 2.4); say(pickOf(SAY.noon)); } }); }
+      if (noon() && !wasNoon) { wasNoon = true; setTimeoutless.push({ t: 1.4, f: () => { snd('so-bell', 'ding', 0.9); ctx.banner('HIGH NOON', 'now one shot and you are out', ctx.test ? 0.8 : 3.6); say(pickOf(SAY.noon)); } }); }
       const standing = alive().map(c => c.i), taken = Object.fromEntries(Cs.map(c => [c.i, c.taken]));
       over = settle({ standing, fell: r.down, n, round, maxRounds: MAXR, taken });
       phase = 'after'; pt = AFTER; el.root.classList.remove('stare');
-      el.what.textContent = r.down.length ? `${r.down.map(i => Cs[i].name).join(' & ')} DOWN` : sleepers.length ? 'ASLEEP ON THEIR FEET' : 'EVERYBODY STILL STANDING';
+      el.what.textContent = r.down.length ? `${r.down.map(i => Cs[i].name).join(' & ')} OUT` : sleepers.length ? 'NO PICK TWO TIMES: OUT' : 'EVERYBODY STILL STANDING';
       el.sub.textContent = 'WHO SHOT WHO'; paintTop(); paintPosters(); screens(); for (const c of Cs) status(c);
     }
     const setTimeoutless = []; // little delayed jobs, counted on the game's own clock (never a page timer)
@@ -295,9 +295,9 @@ export default {
       const winners = over.winners.map(i => Cs[i]).filter(c => !c.slept);
       for (const c of winners) c.win = true;
       const names = winners.map(c => c.name).join(' & ');
-      if (over.why === 'sheriff') { say(SAY.sheriff[0]); ctx.banner('THE SHERIFF RODE IN', winners.length ? `${names}: fewest holes` : 'nobody wins', pt); }
+      if (over.why === 'sheriff') { say(SAY.sheriff[0]); ctx.banner('THE SHERIFF RODE IN', winners.length ? `time is up. ${names}: hit the fewest times` : 'nobody wins', pt); }
       else if (over.draw) { say(SAY.draws[0]); ctx.banner('A DRAW IN THE DUST', names, pt); }
-      else { say(winners.length ? pickOf(SAY.win(names)) : 'THE HOUSE ALWAYS WINS. I AM THE HOUSE.'); ctx.banner(winners.length ? `${names} WALK${winners.length > 1 ? '' : 'S'} AWAY` : 'NOBODY WALKS AWAY', 'last ones standing', pt); }
+      else { say(winners.length ? pickOf(SAY.win(names)) : 'THE HOUSE ALWAYS WINS. I AM THE HOUSE.'); ctx.banner(winners.length ? `${names} WALK${winners.length > 1 ? '' : 'S'} AWAY` : 'NOBODY WALKS AWAY', winners.length ? 'last standing' : 'everybody is out', pt); }
       el.what.textContent = winners.length ? names : 'NOBODY'; el.sub.textContent = over.why === 'sheriff' ? 'THE SHERIFF RODE IN' : 'WALK AWAY';
       snd('so-win', 'ding', 0.8); paintPosters(); screens(); for (const c of Cs) status(c);
     }
@@ -436,7 +436,7 @@ export default {
     G.dropAllBut = keepI => { for (const c of Cs) if (!keepI.includes(c.i) && !c.out) knock(c); over = { over: true, winners: [...keepI], draw: false, why: 'last' }; finish(); };
 
     for (const c of Cs) { status(c); screen(c); }
-    say(pickOf(SAY.open)); ctx.banner('STANDOFF', 'last two standing', ctx.test ? 0.8 : 2.8);
+    say(pickOf(SAY.open)); ctx.banner('STANDOFF', TGT === 1 ? 'last one standing wins' : 'last two standing win', ctx.test ? 0.8 : 3.2);
     el.what.textContent = 'STEP INTO THE CIRCLE'; el.sub.textContent = ''; paintTop(); paintPosters();
     return G;
   },

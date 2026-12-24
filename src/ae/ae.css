@@ -923,7 +923,7 @@ body:has(.hud-strungout) #ae-kb { top: 12vh; bottom: auto; }
 .hud-russian .ru-board .c.tgt { outline: 4px dashed var(--ru-red); outline-offset: 3px; }
 .hud-russian .ru-board .c.won .bt { color: #1d8a3c; } .hud-russian .ru-board .c.lost .bt { color: var(--ru-red); }
 .hud-russian .ru-board .c.out { opacity: .55; background: #b8ab94; } .hud-russian .ru-board .c.out .nm { text-decoration: line-through; }
-.hud-russian .ru-board .c.out::after { content: 'ON THE FLOOR'; position: absolute; top: -1.2em; font: 800 clamp(12px, 1.07vw, 17px)/1 var(--font); letter-spacing: .14em; color: var(--ru-cream); text-shadow: 0 0 4px #000; }
+.hud-russian .ru-board .c.out::after { content: 'OUT'; position: absolute; top: -1.2em; font: 800 clamp(12px, 1.07vw, 17px)/1 var(--font); letter-spacing: .14em; color: var(--ru-cream); text-shadow: 0 0 4px #000; }
 .hud-russian .ru-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; } .hud-russian .ru-flash.on { animation: ru-flash .5s ease-out; }
 @keyframes ru-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
 .hud-russian .ru-pop { position: absolute; left: 0; right: 0; top: 36%; text-align: center; font: 900 clamp(60px, 12vw, 220px)/1 var(--font); letter-spacing: .02em; opacity: 0; pointer-events: none; }

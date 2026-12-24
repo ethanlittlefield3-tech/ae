@@ -54,7 +54,7 @@ export default {
   tagline: 'Junk cars. Four bad parts of town. Live on Sky 6.',
   tags: ['Race', 'Everyone for themselves', 'First to 3'],
   story: 'A junk car race on live TV. Fall behind and you explode.',
-  how: ['Your car drives itself. You steer, brake and HOP over junk.', 'Yellow arrows and baggies make you faster. Oil, fire and red barrels are bad.', 'Brake for trains.', 'Fall off the bottom of the screen and you explode. First to the finish or last car left wins the sprint.'],
+  how: ['Your car drives itself. You steer, brake and HOP over junk.', 'Yellow arrows and baggies make you faster. Oil, fire and red barrels are bad.', 'Brake for trains.', 'Fall off the bottom of the screen and you explode. First to finish or last car left wins the sprint.'],
   phone: 'Stick left and right: steer\nStick back: brake\nHOP: jump over junk\nExploded? THROW OIL at the leader',
   drinks: 'Explode: drink 1. Hit by a train: drink 2. The winner hands out 3.',
   wins: 'Win the most sprints.',

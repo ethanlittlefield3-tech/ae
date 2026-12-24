@@ -943,7 +943,7 @@ try {
     await waitFor(phones[RB], () => /SQUEEZE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000); await tapB(phones[RB], 0, 61);
     ok('A loaded chamber: BANG, out of the chair, and the BANG bet pays 3', await waitFor(tv, ([a, b]) => AE.game.Cs[a].out && AE.game.Cs[b].last && AE.game.Cs[b].last.gain === 3, [RB, RB2], 15000), JSON.stringify(await tv$(() => AE.game.Cs.map(c => [c.out, c.bet, c.last]))));
     await tv.waitForTimeout(500); await tv.screenshot({ path: 'tests/out/tv-russian-bang.png' });
-    ok('The one on the floor still bets from their phone', await waitFor(phones[RB], () => /from the floor/i.test(document.getElementById('scr').textContent), null, 15000));
+    ok('The one on the floor still bets from their phone', await waitFor(phones[RB], () => /out, but you still bet/i.test(document.getElementById('scr').textContent), null, 15000));
     ok('The gun skips the empty chair', await waitFor(tv, b => AE.game.turn && AE.game.turn.s.i === b && AE.game.phase === 'choose', RB2, 15000));
     await waitFor(phones[RB2], () => !!document.querySelector('.opts button[data-id="aim"]'), null, 6000); await tv$(() => AE.game.rig(false));
     await tapOpt(phones[RB2], 'aim');
@@ -2491,9 +2491,9 @@ try {
     ok('One shot only grazes, a duck makes the shot at you miss, no pick is a freeze, and the clock stays put', r.graze === 1 && r.ducks === 1 && r.miss === false && r.froze === 1 && r.drops[0] === 1 && r.drops[1] === 1 && r.hour === 10 && r.out === 1, JSON.stringify(r)); }
   ok('The TV shows who shot whom on the posters', await waitFor(tv, () => /➜ CAZ/.test(document.querySelectorAll('.so-posters .p')[0].textContent) && /DUCKED/.test(document.querySelectorAll('.so-posters .p')[3].textContent), null, 4000));
   await tv.screenshot({ path: 'tests/out/tv-standoff-bang.png' });
-  ok("The grazed one's phone says so", await waitFor(phones[0], () => /Grazed/i.test(document.getElementById('scr').textContent), null, 6000));
+  ok("The grazed one's phone says so", await waitFor(phones[0], () => /Hit once/i.test(document.getElementById('scr').textContent), null, 6000));
   await tv$(() => AE.game.skip());
-  ok('Round 2: the one who is down guesses who drops next', await waitFor(tv, () => AE.game.round === 2 && AE.game.phase === 'talk', null, 15000) && await waitFor(phones[2], () => /Undertaker/i.test(document.getElementById('scr').textContent) && !!document.querySelector('.opts button[data-id="unone"]'), null, 8000));
+  ok('Round 2: the one who is down guesses who drops next', await waitFor(tv, () => AE.game.round === 2 && AE.game.phase === 'talk', null, 15000) && await waitFor(phones[2], () => /You are out: guess/i.test(document.getElementById('scr').textContent) && !!document.querySelector('.opts button[data-id="unone"]'), null, 8000));
   await tapOpt(phones[2], 'unone');
   await tv$(() => { const G = AE.game; [[0, 1], [1, 3], [3, 4], [4, 5], [5, 0]].forEach(([a, b]) => G.pick(a, b)); G.skip(); });
   await waitFor(tv, () => AE.game.phase === 'draw', null, 6000); await tv$(() => AE.game.skip());
@@ -2502,7 +2502,7 @@ try {
   await tv$(() => { const G = AE.game; G.setHour(11); [[0, 1], [1, 3], [3, 4], [4, 5], [5, 0]].forEach(([a, b]) => G.pick(a, b)); G.skip(); });
   await waitFor(tv, () => AE.game.phase === 'draw', null, 6000); await tv$(() => AE.game.skip());
   ok('A round where nobody drops moves the clock to HIGH NOON: one shot drops you now', await waitFor(tv, () => AE.game.round === 3 && AE.game.phase === 'after' && AE.game.hour === 12 && AE.game.need() === 1 && /ONE SHOT/.test(document.querySelector('.so-rule').textContent), null, 10000), JSON.stringify(await tv$(() => [AE.game.phase, AE.game.hour, AE.game.Cs.map(c => c.out)])));
-  ok('...and the phones say so', await waitFor(phones[0], () => /ONE shot drops you/.test(document.getElementById('scr').textContent), null, 15000));
+  ok('...and the phones say so', await waitFor(phones[0], () => /ONE shot and you are out/.test(document.getElementById('scr').textContent), null, 15000));
   await tv$(() => AE.game.dropAllBut([0, 1]));
   ok('Last two standing: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
