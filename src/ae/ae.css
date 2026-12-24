@@ -193,8 +193,9 @@ body.nomouse:not(.asking), body.nomouse:not(.asking) * { cursor: none !important
 #ae-kb h4 { margin: 0 0 4px; font: 800 12px var(--font); letter-spacing: .16em; color: var(--ember); } #ae-kb p { margin: 2px 0; white-space: pre-line; } #ae-kb kbd { margin-right: 6px; } #ae-kb .pg { background: #f1e9d2; color: #22201a; border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
 
 /* ================= BLUE LIGHTS: a police scanner ================= */
-.hud-bluelights .speed { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: repeating-linear-gradient(176deg, transparent 0 46px, #bcd6ff22 46px 48px, transparent 48px 97px, #ffffff14 97px 98px); background-size: 600px 100%; animation: blspeed .35s linear infinite; mask-image: radial-gradient(ellipse at 55% 55%, transparent 38%, #000 78%); -webkit-mask-image: radial-gradient(ellipse at 55% 55%, transparent 38%, #000 78%); }
-@keyframes blspeed { to { background-position: -600px 0; } }
+.hud-bluelights .speed { position: absolute; inset: 0; pointer-events: none; opacity: 0; display: none; overflow: hidden; mask-image: radial-gradient(ellipse at 55% 55%, transparent 38%, #000 78%); -webkit-mask-image: radial-gradient(ellipse at 55% 55%, transparent 38%, #000 78%); }
+.hud-bluelights .speed i { position: absolute; inset: 0 -600px 0 0; background: repeating-linear-gradient(176deg, transparent 0 46px, #bcd6ff22 46px 48px, transparent 48px 97px, #ffffff14 97px 98px); background-size: 600px 100%; animation: blspeed .35s linear infinite; will-change: transform; } /* (moved, not repainted: a sliding background painted the whole screen again on every frame) */
+@keyframes blspeed { to { transform: translateX(-600px); } }
 .hud-bluelights .scan { position: absolute; left: 2.4vw; top: 2.6vh; right: 2.4vw; display: flex; align-items: center; gap: 1.4vw; background: #06090Ee6; border: 3px solid #1B2B3D; border-radius: 14px; padding: 1.1vh 1.4vw; box-shadow: 0 0 0 3px #000, 0 6px 0 #0008; }
 .hud-bluelights .led { width: 1.1vw; height: 1.1vw; min-width: 10px; min-height: 10px; border-radius: 50%; background: #FF3B3B; animation: blink .5s infinite; box-shadow: 0 0 12px #FF3B3B; }
 .hud-bluelights .msg { flex: 1; font: 700 clamp(13px, 1.5vw, 24px)/1.1 var(--font); letter-spacing: .12em; color: #FFB37A; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -204,7 +205,9 @@ body.nomouse:not(.asking), body.nomouse:not(.asking) * { cursor: none !important
 .hud-bluelights .perps span { font: 800 clamp(13px, 1.1vw, 18px)/1 var(--font); letter-spacing: .08em; padding: .45em .7em; border-radius: 8px; background: #0E1512e6; border: 3px solid var(--pc); color: var(--ink); }
 .hud-bluelights .perps span.out { opacity: .55; text-decoration: line-through; border-style: dashed; } .hud-bluelights .perps span.out::after { content: " BUSTED"; color: #FF4F5E; }
 .hud-bluelights .perps span b { color: #FFD23A; margin-left: .5em; }
-.hud-bluelights .cops { position: absolute; left: 0; top: 0; bottom: 0; width: 22vw; background: linear-gradient(90deg, var(--cop, #2F6BFF) 0, transparent 100%); opacity: .5; mix-blend-mode: screen; }
+.hud-bluelights .cops { position: absolute; left: 0; top: 0; bottom: 0; width: 22vw; background: linear-gradient(90deg, #2F6BFF 0, transparent 100%); opacity: 0; will-change: opacity; } .hud-bluelights .cops.r { background: linear-gradient(90deg, #FF2A2A 0, transparent 100%); }
+.hud-bluelights .perps span.near { background: #7A0F1C; animation: blnear .5s infinite; } .hud-bluelights .perps span.out { animation: none; background: #0E1512e6; } @keyframes blnear { 50% { transform: scale(1.1); } }
+.hud-bluelights .cue { position: absolute; right: 1.6vw; top: 47vh; font: 800 clamp(22px, 3.2vw, 56px)/1 var(--font); letter-spacing: .06em; padding: .3em .5em .3em .45em; border-radius: 12px; color: #0B1020; background: #FFD23A; opacity: 0; transform: translateX(30%); transition: transform .12s, opacity .12s; } .hud-bluelights .cue.on { opacity: 1; transform: none; } .hud-bluelights .cue.duck { background: #7FD0FF; }
 .hud-bluelights .ae-banner { color: #FFD23A; }
 
 /* ================= THE WILL: a silent film ================= */
