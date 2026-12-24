@@ -1492,6 +1492,12 @@ try {
     { const sm = await smallText(); ok("...and DOWN beside their name on the TV reads from the couch: no words under 13 px", !sm.length, JSON.stringify(sm)); }
     { const r = await tv$(([a, b]) => { const G = AE.game, F = G.F; F[a].ko = 0.9; F[a].air = null; F[a].y = 0; G.place(a, 11, 7); G.place(b, 11.4, 7); return F[b].saves; }, [C1, C2]);
       ok('A friend who runs over to them picks them up at once', await waitFor(tv, ([a, b, s]) => AE.game.F[a].ko <= 0 && AE.game.F[b].saves > s, [C1, C2, r], 6000)); }
+    { await tv$(c => { const f = AE.game.F[c]; f.ko = 60; f.air = null; f.y = 0; AE.game.place(c, 12, -7); }, C1); const asked = await btn(phones[C1], 0, 'GET UP'), k0 = await tv$(c => AE.game.F[c].ko, C1), t0 = await tv$(() => AE.game.tR);
+      let n = 0; for (; n < 8; n++) { const f0 = await tv$(() => KIT.renderer.info.render.frame); await holdB(phones[C1], n % 2, 200 + n); await waitFor(tv, f => KIT.renderer.info.render.frame > f + 1, f0, 4000); }
+      const r = await tv$(([c, k0, t0]) => (k0 - AE.game.F[c].ko) - (AE.game.tR - t0), [C1, k0, t0]); await tv$(c => { AE.game.F[c].ko = 0.01; }, C1);
+      ok('A flattened friend gets up sooner by mashing GET UP', asked && r > 0.8, JSON.stringify([asked, r])); }
+    await lineUp(8, 0, 0); await tv$(c => { const G = AE.game; G.clearTanks(); G.tank(-10, 0); G.place(c, -10, 0); }, C1); await waitFor(tv, c => AE.game.F[c].held === 'tank', C1, 6000);
+    { await holdB(phones[C1], 0, 220); await tv.waitForTimeout(600); const r = await tv$(c => [AE.game.F[c].held, AE.game.bombs.length], C1); ok('THROW from too far away keeps the tank in hand', r[0] === 'tank' && r[1] === 0, JSON.stringify(r)); await tv$(c => { AE.game.F[c].held = ''; }, C1); }
     await lineUp(0, -4, 0); await tv$(c => { const G = AE.game; G.clearCars(); G.car(0, -0.4); G.place(c, 0, 6.5); G.F[c].safe = 0; G.F[c].kos = 0; G.M.fistCd = 0; }, C2);
     await tv$(() => AE.game.smash());
     ok('A punched car slides off and flattens somebody standing far behind it', await waitFor(tv, c => AE.game.F[c].kos >= 1, C2, 6000), JSON.stringify(await tv$(c => [AE.game.cars.map(k => [k.x, k.z, k.vz]), AE.game.F[c].x, AE.game.F[c].z], C2)));
@@ -1499,6 +1505,9 @@ try {
     ok('ROCKETS put red rings under the crew', await waitFor(tv, () => AE.game.rockets.length > 0, null, 6000));
     await tv$(c => AE.game.place(c, 9, -5), C3); await holdB(phones[C3], 1, 84);
     ok('DIVE rolls', await waitFor(tv, c => AE.game.F[c].dive > 0 || AE.game.F[c].diveCd > 0, C3, 6000));
+    await lineUp(12, 3, 0); await tv$(c => { const G = AE.game; G.quiet(); G.hook(-9, -8); G.place(c, -9, -8); }, C3);
+    { const got = await waitFor(tv, c => AE.game.C.by === AE.game.F[c], C3, 6000), t0 = await tv$(() => AE.game.tR); await waitFor(tv, t => AE.game.tR > t + 0.6, t0, 6000);
+      ok('The tow hook can be taken however far away the mech is, and stays in hand', got && await tv$(c => AE.game.C.by === AE.game.F[c], C3)); await tv$(c => { const G = AE.game; G.F[c].held = ''; G.C.by = null; G.C.st = 'wait'; G.C.t = 1e9; }, C3); }
     // the cable: the test carries the runner round the mech in steps, as their thumb would
     await lineUp(0, 0, 0); await tv$(c => { const G = AE.game; G.quiet(); G.hook(5, 0); G.place(c, 5, 0); }, C4);
     ok('The tow hook is picked up by running over it, and the phone says to run round the legs', await waitFor(tv, c => AE.game.C.by === AE.game.F[c], C4, 6000) && await waitFor(phones[C4], () => /KEEP RUNNING/.test(document.getElementById('scr').textContent), null, 6000));
@@ -1521,6 +1530,8 @@ try {
     ok('The rocket arm comes off: the mech gets up and the pilot\'s second button is JUMP', await waitFor(tv, () => AE.game.M.stage === 1 && AE.game.M.down <= 0, null, 4000) && await btn(pp, 1, 'JUMP'));
     await waitFor(tv, () => AE.game.F.every(f => !f.air), null, 6000); await lineUp(0, -5, 0); await tv$(c => { const G = AE.game; G.place(c, 0, 4); G.F[c].safe = 0; G.F[c].kos = 0; G.power(); }, C2);
     ok('The jump jets land it on somebody', await waitFor(tv, c => AE.game.F[c].kos >= 1 && AE.game.M.z > 0, C2, 6000), JSON.stringify(await tv$(() => [AE.game.M.x, AE.game.M.z, AE.game.M.jump])));
+    { await lineUp(-9, 0, 0); const r = await tv$(c => { const G = AE.game, M = G.M; G.place(c, 9, 0); G.power(); M.jump.x1 = 9; M.jump.z1 = 0; M.jump.t = 0.6; M.jump.up = true; M.x = -7; M.y = 5; G.goDown(); return [M.x, M.y, M.down > 0]; }, C1);
+      ok('Knocked down in the middle of a jump it falls where it is, not where it was going', r[0] === -7 && r[1] === 5 && r[2] && await waitFor(tv, () => AE.game.M.y === 0 && Math.abs(AE.game.M.x + 7) < 0.1, null, 6000), JSON.stringify(r)); await tv$(() => { AE.game.M.down = 0; }); }
     { await lineUp(0, -6, 0); await tv$(([a, b]) => { const G = AE.game; G.setStage(2); G.car(0, 1); G.place(a, 0, 6); G.place(b, 0, -2.6); for (const c of [a, b]) { G.F[c].safe = 0; G.F[c].kos = 0; } G.power(); }, [C1, C2]);
       const lit = await waitFor(tv, c => AE.game.F[c].kos >= 1, C2, 6000), r = await tv$(c => AE.game.F[c].kos, C1); ok('The laser burns whoever stands in it, and a car in its way covers whoever is behind it', lit && r === 0, JSON.stringify([lit, r])); }
     await tv$(() => AE.game.finishOff());
