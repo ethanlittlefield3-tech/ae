@@ -189,7 +189,7 @@ export default {
       const diaper = diaperFor(ch), apron = apronFor(ch);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.7 }); ch.root.add(tag); const ring = ringMk(ctx.color(seat)); ch.root.add(ring);
       const wave = flat(waveG, 0xfff27a, 0.8, 0.4); wave.visible = false; scene.add(wave);
-      const prog = flat(new THREE.RingGeometry(0.62, 0.84, 40, 1, PI / 2, -PI * 2), 0xffffff, 0.95, 0.12); prog.visible = false; scene.add(prog); // how far out of the playpen, or out of the sitter's arms
+      const prog = flat(new THREE.RingGeometry(0.84, 1.08, 40, 1, PI / 2, -PI * 2), 0xff2f7e, 1, 0.14); prog.visible = false; scene.add(prog); // how far out of the playpen, or out of the sitter's arms
       scene.add(ch.root);
       return { seat, i, ch, tag, ring, diaper, apron, wave, prog, lastProg: -1, waveT: 0, at: null, helped: new Set(), warn: 0, gooT: 0, saves: 0, x: 0, z: 0, h: 0, vx: 0, vz: 0, sitter: false, held: false, pen: false, climb: 0, wig: 0, screams: SCREAMS, cool: 0, score: 0, take: 0, touch: 0, got: 0, yells: 0, yelled: 0, safe: 0, beenIn: false, penned: 0, jailed: 0, jailbreaks: 0, ui: '', botT: 0, botGoal: null, awake: 0 };
     });
@@ -226,7 +226,7 @@ export default {
     const babies = () => Cs.filter(c => !c.sitter);
     const stuck = () => freeze > 0 || lick > 0; // hands on their ears, or being licked by the dog
     const canHear = () => deaf <= 0 && !stuck();
-    const reachable = () => babies().filter(c => !c.pen && !c.held && c.safe <= 0 && Math.hypot(c.x - sit.x, c.z - sit.z) < GRAB_R).sort((a, b) => Math.hypot(a.x - sit.x, a.z - sit.z) - Math.hypot(b.x - sit.x, b.z - sit.z))[0] || null;
+    const reachable = () => babies().filter(c => !c.pen && !c.held && c.safe <= 0 && Math.hypot(c.x - sit.x, c.z - sit.z) < GRAB_R).sort((a, b) => here(b) - here(a) || Math.hypot(a.x - sit.x, a.z - sit.z) - Math.hypot(b.x - sit.x, b.z - sit.z))[0] || null; // (somebody awake before somebody asleep)
     const doneN = () => Th.filter(t => t.done).length;
 
     // ----- phone screens: sent again only when the words change -----
@@ -330,7 +330,7 @@ export default {
       if (ox > 0 && oz > 0) { if (ox < oz) o.x += Math.sign(dx || 1) * ox; else o.z += Math.sign(dz || 1) * oz; }
     }
     // hands on the bars: the free babies standing against the playpen from outside
-    const atBars = () => babies().filter(c => !c.pen && !c.held && Math.abs(c.x - PEN.x) < PEN.hw + 0.85 && Math.abs(c.z - PEN.z) < PEN.hd + 0.85);
+    const atBars = () => babies().filter(c => here(c) && !c.pen && !c.held && Math.abs(c.x - PEN.x) < PEN.hw + 0.85 && Math.abs(c.z - PEN.z) < PEN.hd + 0.85);
     const climbNeed = () => O.climb * (latch ? 0.5 : 1);
     function climbOut(c, by = []) {
       c.pen = false; c.climb = 0; c.safe = SLIP; c.jailbreaks++; const dx = c.x - PEN.x, dz = c.z - PEN.z;
@@ -512,7 +512,7 @@ export default {
       // the forbidden things fill while babies sit at them, and stop while the sitter stands guard
       if (playing) for (const t of Th) {
         if (t.done) continue;
-        const at = loose.filter(c => !c.pen && Math.hypot(c.x - t.x, c.z - t.z) < TOUCH_R);
+        const at = loose.filter(c => here(c) && !c.pen && Math.hypot(c.x - t.x, c.z - t.z) < TOUCH_R);
         t.n = at.length; for (const c of at) c.at = t;
         t.guard = Math.hypot(sit.x - t.x, sit.z - t.z) < GUARD_R && !stuck();
         if (at.length && !t.guard) { t.p = Math.min(1, t.p + dt / O.reach * Math.min(1.5, 1 + (at.length - 1) * 0.25)); for (const c of at) c.touch += dt; t.by = at; }
@@ -543,7 +543,7 @@ export default {
           ch.root.position.set(c.x, c.pen ? 0.08 : 0, c.z); ch.root.rotation.y = c.h; c.ring.visible = !(c.safe > 0 && Math.sin(T * 28) > 0); // (its ring blinks while it cannot be grabbed)
         }
         const q = !playing ? 0 : c.pen ? c.climb / climbNeed() : c.held ? c.wig / WIGGLE_N : 0; c.prog.visible = q > 0.01;
-        if (c.prog.visible) { const k = Math.min(40, Math.ceil(q * 40)); if (k !== c.lastProg) { c.lastProg = k; c.prog.geometry.setDrawRange(0, k * 6); } c.prog.position.set(ch.root.position.x, c.held ? 2.9 : 0.12, ch.root.position.z); }
+        if (c.prog.visible) { const k = Math.min(40, Math.ceil(q * 40)); if (k !== c.lastProg) { c.lastProg = k; c.prog.geometry.setDrawRange(0, k * 6); } c.prog.position.set(ch.root.position.x, c.held ? 2.9 : 0.14, ch.root.position.z); }
         if (c.waveT > 0) { c.waveT -= dt; const k = 1 - c.waveT / 0.8; c.wave.position.set(ch.root.position.x, 0.4, ch.root.position.z); c.wave.scale.setScalar(0.4 + k * 2.6); c.wave.material.opacity = 0.8 * (1 - k); c.wave.visible = c.waveT > 0; }
       }
 
