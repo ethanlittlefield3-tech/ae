@@ -1259,7 +1259,13 @@ try {
       await phones[h].mouse.move(ax, ay); await phones[h].mouse.down(); await phones[h].mouse.move(ax + 60, ay, { steps: 4 });
       ok('A cow\'s stick walks their cow (it turns, then plods)', await waitFor(tv, ([i, x0]) => AE.game.cowOf(i).x > x0 + 0.6, [h, c0[0]], 10000), JSON.stringify(await tv$(i => { const c = AE.game.cowOf(i); return [c.x, c.z, c.v, c.h]; }, h))); await phones[h].mouse.up();
       const b = phones[h].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 61, pointerType: 'touch', bubbles: true });
-      ok('Holding GRAZE puts its head down', await waitFor(tv, i => AE.game.cowOf(i).g > 0.5, h, 6000)); await b.dispatchEvent('pointerup', { pointerId: 61, pointerType: 'touch', bubbles: true }); }
+      ok('Holding GRAZE puts its head down', await waitFor(tv, i => AE.game.cowOf(i).g > 0.5, h, 6000));
+      ok('...a mouthful goes in its belly, and the phone sends it on to fresh grass', await waitFor(tv, i => AE.game.F[i].bites === 1, h, 8000) && await waitFor(phones[h], () => /fresh grass/i.test(document.querySelector('.bigb')?.textContent || ''), null, 6000)); await b.dispatchEvent('pointerup', { pointerId: 61, pointerType: 'touch', bubbles: true });
+      // the stick pushed all the way only walks: running is a button of its own
+      await tv$(i => { AE.game.place(i, -8, 0.5); AE.game.__top = 0; }, h); await phones[h].mouse.move(ax, ay); await phones[h].mouse.down(); await phones[h].mouse.move(ax + 70, ay, { steps: 3 });
+      const top = () => tv$(async i => { let m = 0; for (let k = 0; k < 12; k++) { m = Math.max(m, AE.game.cowOf(i).v); await new Promise(r => setTimeout(r, 100)); } return m; }, h), walk = await top();
+      await holdOn(phones[h], 1, 65); const ran = await waitFor(tv, i => AE.game.cowOf(i).v > 2.2, h, 6000); await letGo(phones[h], 65); await phones[h].mouse.up();
+      ok('A stick pushed all the way walks like a cow, and RUN runs', walk > 0.6 && walk < 1.6 && ran, `${walk} ${ran}`); }
     { const x0 = await tv$(() => { AE.game.aim(0, 0); return AE.game.ufo.x; }), za = await phones[PL].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await phones[PL].mouse.move(ax, ay); await phones[PL].mouse.down(); await phones[PL].mouse.move(ax - 60, ay, { steps: 4 });
       ok('The pilot\'s stick flies the saucer', await waitFor(tv, x => AE.game.ufo.x < x - 1, x0, 8000)); await phones[PL].mouse.up(); }
@@ -1284,8 +1290,10 @@ try {
     await tv$(() => { const c = AE.game.cows.find(o => !o.gone && !o.F); c.x = 9; c.z = -2; for (const o of AE.game.cows) if (o !== c && !o.gone && Math.hypot(o.x - 9, o.z + 2) < 2.6) { o.x = -9; o.z = -1; } c.freeze = 9; AE.game.aim(9, -2); });
     await tv.waitForTimeout(300); await tapB(phones[PL], 0, 64);
     ok('Beaming up a real cow says COW, and the pilot owes a drink', await waitFor(tv, p => AE.game.F[p].wasted === 1 && /COW/.test(document.querySelector('.ab-card')?.textContent || ''), PL, 10000));
-    await tv$(() => AE.game.skip());
-    ok('Time up: the pass ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
+    // a last beam that hits nothing ends the pass (it used to leave a saucer with no beams hanging there until the clock ran out)
+    await waitFor(tv, () => AE.game.ready, null, 8000); await tv$(() => { const G = AE.game; for (const c of G.cows) if (!c.gone && c.x > 6) c.x = -4; G.dropBeams(1); G.aim(13.5, 0); G.fire(); });
+    ok('A last beam that hits dirt ends the pass', await waitFor(tv, () => AE.game.phase === 'over' || AE.state === 'drinks', null, 8000));
+    ok('The pass over: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The beamed-up friend drinks; the pilot drinks for the real cow', r[h1][0] >= 1 && r[PL][0] >= 1 && r.some(x => x[2]), JSON.stringify(r)); } }
   }
   // ================= DRUNK SURGEON =================
