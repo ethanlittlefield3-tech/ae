@@ -1338,9 +1338,15 @@ try {
     { const x0 = await tv$(() => { AE.game.aim(0, 0); return AE.game.cur.x; }), za = await phones[OP].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await phones[OP].mouse.move(ax, ay); await phones[OP].mouse.down(); await phones[OP].mouse.move(ax - 60, ay, { steps: 4 });
       ok('The computer\'s stick flies the targeting eye', await waitFor(tv, x => AE.game.cur.x < x - 1, x0, 8000)); await phones[OP].mouse.up(); }
-    await tv$(() => AE.game.pick(0)); await phones[OP].waitForTimeout(300); // pick() sends the phone a fresh screen: let it land before tapping
+    await tv$(() => { const G = AE.game; G.hold = true; G.pick(0); G.cd.fill(0); }); await phones[OP].waitForTimeout(300); // (hold: the recharging stands still) pick() sends the phone a fresh screen: let it land before tapping
     { let nx = false; for (let t = 0; t < 3 && !nx; t++) { await tapB(phones[OP], 1, 80); nx = await waitFor(tv, () => AE.game.sel !== 0, null, 1500); } } // a tap on a screen being swapped can be lost: tap again only if nothing changed
     ok('NEXT swaps to the next power (and the phone says which)', await waitFor(tv, () => AE.game.sel === 1, null, 5000) && await waitFor(phones[OP], () => /CAR/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 5000));
+    ok('NEXT goes past the powers that are still charging', await tv$(() => { const G = AE.game; G.cd[2] = 5; G.pick(1); const a = G.nextSel(); G.cd[2] = 0; const b = G.nextSel(); G.pick(1); return a === 3 && b === 2; }));
+    // an operator who does nothing: the city drives itself until they touch the phone again
+    { await tv$(() => { AE.game.nap = 0.4; }); const on = await waitFor(tv, () => AE.game.auto, null, 6000); await tv$(() => { AE.game.nap = 1e9; }); let off = false;
+      for (let t = 0; t < 4 && !off; t++) { await tapB(phones[OP], 1, 82); off = await waitFor(tv, () => !AE.game.auto, null, 1500); }
+      ok('A computer nobody touches drives itself, and one tap takes it back', on && off, JSON.stringify([on, off])); }
+    await tv$(() => { AE.game.hold = false; });
     // the LASER, fired from the phone, on a runner standing still
     await park(); const h1 = R[1];
     await tv$(i => { const G = AE.game; G.place(i, 5.2, -1.6); G.aim(5.2, -1.6); G.cd[0] = 0; G.pick('laser'); }, h1);
@@ -1350,11 +1356,15 @@ try {
     ok('...and their phone says DOWN with a HELP! button', await waitFor(phones[h1], () => /HELP/.test(document.querySelector('.bigb')?.textContent || ''), null, 6000));
     const h2 = R[2]; await tv$(([i, j]) => { const G = AE.game, f = G.F[j]; G.place(i, f.x + 0.8, f.z); }, [h2, h1]);
     ok('A friend standing next to them reboots them', await waitFor(tv, ([i, j]) => !AE.game.F[j].down && AE.game.F[i].revives === 1, [h2, h1], 8000));
+    ok('...and the reboot is a point', await tv$(i => AE.game.F[i].pts >= 1, h2));
     // a hacked CAR down the road a runner is standing on
     await park(); const h3 = R[3]; await tv$(i => { AE.game.place(i, 0.5, 4.2); AE.game.use('car', 0, 4.2); }, h3);
     ok('A hacked CAR runs down a runner standing in its road', await waitFor(tv, i => AE.game.F[i].down, h3, 8000));
     await tv.screenshot({ path: 'tests/out/tv-godseye.png' }); await phones[OP].screenshot({ path: 'tests/out/phone-godseye.png' });
     ok('GOD\'S EYE draws in under 150 draw calls', (await draws()) < 150, await draws());
+    { const x0 = await tv$(i => { const f = AE.game.F[i]; AE.game.place(i, 0, 2.6); return f.x; }, h3), za = await phones[h3].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, c0 = await tv$(i => AE.game.F[i].x, h3);
+      await phones[h3].mouse.move(ax, ay); await phones[h3].mouse.down(); await phones[h3].mouse.move(ax - 60, ay, { steps: 4 });
+      ok('Somebody who is DOWN can crawl', await waitFor(tv, ([i, x]) => AE.game.F[i].down && AE.game.F[i].x < x - 0.4, [h3, c0], 8000), x0); await phones[h3].mouse.up(); }
     // a CAGE keeps whoever is inside it in
     await park(); const h4 = R[4]; await tv$(i => { AE.game.place(i, -5.2, 1.4); AE.game.use('cage', -5.2, 1.4); }, h4);
     await tv.waitForTimeout(300); await tv$(i => AE.game.place(i, -1.2, 1.4), h4); await tv.waitForTimeout(300);
@@ -1362,9 +1372,12 @@ try {
     // a hunter DRONE goes for the nearest runner
     await park(); const h5 = R[5]; await tv$(i => { AE.game.place(i, 5, 2.6); AE.game.use('drone', 3.4, 2.6); }, h5);
     ok('A hunter DRONE catches a runner who stands still', await waitFor(tv, i => AE.game.F[i].down, h5, 10000));
-    await tv$(() => AE.game.skip());
+    // a drone led into the computer's own laser
+    { const h6 = R[0]; await park(); const l0 = await tv$(i => { const G = AE.game; G.place(i, 9, -2.4); G.use('laser', 5.6, -2.4); G.use('drone', 5.6, -2.4); return G.F[i].lured; }, h6);
+      ok('A drone caught in the laser is gone, and a point for whoever it was after', await waitFor(tv, l => AE.game.F.reduce((s, f) => s + f.lured, 0) > l && !AE.game.DRONES.some(d => d.on), l0, 8000)); }
+    const end = await tv$(R => { const down = R.filter(i => AE.game.F[i].down); AE.game.skip(); return down; }, R);
     ok('Time up: the round ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
-    { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Every hit is a sip; the computer drinks for everyone still standing', r[h1][0] >= 1 && r[h3][0] >= 1 && r[OP][0] >= 1 && r.some(x => x[2]), JSON.stringify(r)); } }
+    { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Down at the end is a sip; the computer drinks one for every two still standing', R.every(i => r[i][0] === (end.includes(i) ? 1 : 0)) && end.length > 0 && r[OP][0] === Math.ceil((6 - end.length) / 2) && r.some(x => x[2]), JSON.stringify([end, r])); } }
   }
   // ================= SUPER MECH =================
   if (section('mech')) {
