@@ -158,6 +158,17 @@ test('LIQUID: a cliff is sheer on the ridges and rapids (or a waterfall) in the 
     assert.ok(creek < cl.d * 0.5, `the ${cl.name} at ${cl.s.toFixed(0)} is a wall in the creek too`);
   }
 });
+test('LIQUID: every ice lane is ice from end to end, clear of the creek, and never steps down like a cliff', () => {
+  for (const len of [1600, 2400, 3400]) {
+    const C = makeCourse(len); assert.equal(C.lanes.length, 3);
+    for (const l of C.lanes) for (let s = l.s0 + 9; s < l.s1 - 9; s += 1) {
+      const foot = s > C.cliffs[0].s + 10 && s < C.cliffs[0].s + 26; // (at the foot of the snowfield a chute may run out into the creek)
+      const x = l.x(s); assert.ok(foot || C.surf(x, s) === 1, `length ${len}: the lane is not ice at ${s.toFixed(0)}`);
+      assert.ok(foot || Math.abs(x - C.c(s)) > LQ_GW + 2, `length ${len}: the lane runs into the creek at ${s.toFixed(0)}`);
+      if (!C.ramps.some(k => Math.abs(s - k) < 3)) assert.ok(C.h(x, s) - C.h(x, s + 1) < 1.6, `length ${len}: the lane drops ${(C.h(x, s) - C.h(x, s + 1)).toFixed(1)} at ${s.toFixed(0)}`);
+    }
+  }
+});
 test('LIQUID: a short test mountain has the same sections in the same order', () => {
   const a = makeCourse(900).secs.map(s => s.id), b = makeCourse(2400).secs.map(s => s.id);
   assert.deepEqual(a, b);

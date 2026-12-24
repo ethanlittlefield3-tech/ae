@@ -1170,6 +1170,11 @@ try {
   { const ok1 = await tv$(() => { const G = AE.game, sc = G.CO.secs.find(x => x.id === 'hot'); for (let s = sc.s0 + 5; s < sc.s1 - 5; s += 1) for (let x = -44; x < 44; x += 1) if (G.CO.hot(x, s) && G.CO.hot(x, s + 2) && G.CO.hot(x + 1.5, s) && G.CO.hot(x - 1.5, s)) { G.place(5, x, s, { vol: 0.36 }); return true; } return false; });
     ok('Water on hot rock boils away into a cloud', ok1 && await waitFor(tv, () => AE.game.R[5].evaps > 0, null, 6000));
     ok('...and rains back down on the mountain', await waitFor(tv, () => AE.game.R[5].st === 'race', null, 8000)); }
+  { await tv$(() => { const G = AE.game, d = G.CO.dams[1]; G.place(1, G.CO.c(d.s), d.s - 6, { vs: 6 }); G.drive(1, { x: 0, y: 1 }); });
+    ok('Held against a beaver dam, a puddle leaks through it instead of standing there for good', await waitFor(tv, () => { const r = AE.game.R[1]; return r.s > AE.game.CO.dams[1].s + 2; }, null, 15000), JSON.stringify(await tv$(() => { const r = AE.game.R[1]; return [r.st, r.s, AE.game.CO.dams[1].s]; })));
+    await tv$(() => AE.game.drive(1, null)); }
+  { const n0 = await tv$(() => { const G = AE.game, p = G.plow, r = G.R[6]; p.x = -10; p.dir = 1; G.place(6, p.x + p.dir * 1, p.s - 0.6, { up: 1.2 }); r.vy = 4; return r.splats; });
+    ok('Landing on the plow throws you up and on, it does not flatten you', await waitFor(tv, () => AE.game.R[6].plowHops > 0, null, 4000) && await tv$(n => AE.game.R[6].splats === n, n0), JSON.stringify(await tv$(() => { const r = AE.game.R[6]; return [r.st, r.s, r.y, r.vs, r.splats, r.plowHops, r.lefts]; }))); }
   await tv.screenshot({ path: 'tests/out/tv-liquid.png' });
   ok('LIQUID draws in under 150 draw calls', (await draws()) < 150, await draws());
   await tv$(() => { const G = AE.game; G.place(0, 0, G.FIN - 1.5, { vs: 12 }); });
