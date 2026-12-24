@@ -289,12 +289,27 @@ test('INSIDE GRAMPA heart: taps are judged against the nearest beat with a littl
   for (let k = 0; k < 50; k++) { const g = G.beatGap(0, Math.random, k / 49); assert.ok(g >= 0.4 && g <= 1.15, g); }
   assert.ok(G.beatCount(1) >= 30 && G.beatCount(0.1) === 8);
 });
+test('INSIDE GRAMPA waves: more to shoot for a bigger crew, always inside the tube, always a way through', async () => {
+  const G = await import('../src/ae/games/grampa-logic.js');
+  for (let guns = 1; guns <= 7; guns++) for (let k = 0; k < 60; k++) {
+    const w = G.wave(k, guns), pts = w.spots.map(q => [Math.cos(q.a) * q.r, Math.sin(q.a) * q.r, q.dz]);
+    assert.ok(w.spots.length >= 3 && w.spots.length <= 7); assert.ok(w.spots.every(q => q.r >= 0 && q.r <= 1.65), 'inside the tube');
+    // somewhere across the tube the pill (half a unit wide) gets by whatever comes in the same length of tube
+    for (const [, , z] of pts) { const near = pts.filter(p => Math.abs(p[2] - z) < 0.7); let free = false; for (let x = -1.6; x <= 1.6 && !free; x += 0.2) for (let y = -1.6; y <= 1.6; y += 0.2) if (Math.hypot(x, y) < 1.6 && near.every(p => Math.hypot(p[0] - x, p[1] - y) > 1)) { free = true; break; } assert.ok(free, `${w.kind}, ${guns} guns`); }
+  }
+  assert.ok(G.wave(0, 7).spots.length > G.wave(0, 1).spots.length); assert.ok(G.tough(1, 6) > G.tough(1, 1));
+  // the pill at speed v meets the wave where it was meant to
+  const v = 5, fall = 1.6, x0 = G.waveStart(40, v, fall, 2), t = (40 - 2) / v; assert.ok(Math.abs(x0 + fall * t - 40) < 1e-6, String(x0));
+});
 test('INSIDE GRAMPA drinks: screw-ups are sips (3 at most), the MVP hands out 3, and if grampa dies everybody drinks 2 for him', async () => {
   const G = await import('../src/ae/games/grampa-logic.js');
   assert.equal(G.outcome(50, 0).lives, true); assert.equal(G.outcome(50, 3).lives, false); assert.ok(G.outcome(80, 0).age > 90); assert.equal(G.outcome(0, 3).age, 90);
   const stats = [{ id: 'a', pts: 40, crash: 2, thrown: 1, acid: 3 }, { id: 'b', pts: 10, burns: 30 }, { id: 'c', pts: 0 }];
   const live = G.tally(stats, { lives: true }); assert.deepEqual(live.map(r => [r.take, r.give, r.win]), [[3, 3, true], [1, 1, true], [0, 1, true]]);
   const dead = G.tally(stats, { lives: false }); assert.deepEqual(dead.map(r => [r.take, r.give, r.win]), [[5, 3, false], [3, 0, false], [2, 0, false]]);
+  const burners = G.tally([{ id: 'a', pts: 9 }, { id: 'b', burns: 25 }, { id: 'c', burns: 40 }], { lives: true });
+  assert.deepEqual(burners.map(r => r.take), [0, 0, 1], 'only the one who lasered grampa the most drinks for it'); assert.equal(burners[2].note, 'lasered grampa');
+  assert.deepEqual(G.tally([{ id: 'a', burns: G.BURNS - 1 }, { id: 'b' }], { lives: true }).map(r => r.take), [0, 0], 'and only if it was a lot');
   assert.equal(G.tally([{ id: 'x' }, { id: 'y' }], { lives: true }).filter(r => r.give === 3).length, 0, 'no points, no MVP');
   for (const s of [{}, { pts: 123456 }, { crash: 9 }, { wrong: 1 }, { thrown: 2 }, { burns: 40 }, { kills: 999 }, { beats: 99 }]) { assert.ok(G.credit(s, false).length <= 15, G.credit(s, false)); assert.ok(G.credit(s, true).length <= 15); }
   for (const k of Object.keys(G.LINES)) assert.ok(G.LINES[k].length > 0);
