@@ -2501,7 +2501,7 @@ try {
       for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].dcd > 0, h)); k++) { await tapB(phones[h], 0, 120 + k); await waitFor(tv, i => AE.game.F[i].dcd > 0, h, 2000); }
       ok('DIVE rolls', await tv$(i => AE.game.F[i].dcd > 0, h));
       // the picture itself must not: the owner got sick of a view that spun round with the dive. Watched on every frame of a dive, a footfall and a roar
-      await tv$(i => { const G = AE.game, up = G.update, m = window.__roll = { frames: 0, roll: 0, low: 9, i }; const v = G.views.find(v => v.who === G.F[i]); G.update = dt => { up(dt); m.frames++; for (const w of G.views) m.roll = Math.max(m.roll, Math.abs(w.cam.rotation.z)); m.low = Math.min(m.low, v.cam.position.y); if (G.F[i].dcd <= 0) m.ready = true; }; }, h);
+      await tv$(i => { const G = AE.game, up = G.update, m = window.__roll = { frames: 0, roll: 0, low: 9, i, big: [1e9, -1e9] }; const v = G.views.find(v => v.who === G.F[i]); G.update = dt => { up(dt); m.frames++; for (const w of G.views) m.roll = Math.max(m.roll, Math.abs(w.cam.rotation.z)); m.low = Math.min(m.low, v.cam.position.y); const y = G.views[0].cam.position.y; m.big = [Math.min(m.big[0], y), Math.max(m.big[1], y)]; if (G.F[i].dcd <= 0) m.ready = true; }; }, h);
       await waitFor(tv, () => window.__roll.ready, null, 8000);
       for (let k = 0; k < 3 && (await tv$(() => window.__roll.low)) > 1.2; k++) { await tv$(i => { const f = AE.game.F[i]; f.dcd = 0; f.quake = 1; }, h); await tapB(phones[h], 0, 135 + k); await waitFor(tv, () => window.__roll.low < 1.2, null, 2500); }
       ok('...and the view ducks with it and never tips or spins, in any of the seven pictures', await tv$(() => window.__roll.low < 1.2 && window.__roll.roll === 0 && window.__roll.frames > 5), JSON.stringify(await tv$(() => window.__roll))); }
@@ -2510,6 +2510,20 @@ try {
         await tv$(i => { const G = AE.game, f = G.F[i]; G.giantTo(f.x + 6, f.z); G.gi.rcd = 0; f.flat = 0; f.safe = 0; }, h); await tv.waitForTimeout(100);
         await tapB(phones[M], 1, 125 + k); await waitFor(tv, i => AE.game.F[i].shake > 0, h, 2000); }
       ok('ROAR shakes a tiny friend close by', await tv$(i => AE.game.gi.rcd > 0 && AE.game.gi.roarT < 3, h)); }
+    // the biggest picture on the TV went up and down with every leap and every roof the giant walked over: it stays at one height now
+    { const b = await tv$(() => { const G = AE.game; window.__roll.big = [1e9, -1e9]; const b = G.B.reduce((a, b) => b.alive && b.h > a.h ? b : a, { h: 0 }); G.ringOn(b.x, b.z); G.gi.daze = 0; G.stompNow(); return [b.h, G.lands]; });
+      ok('The giant leaps onto the tallest roof in town and its own picture stays at one height', await waitFor(tv, n => AE.game.lands > n && AE.game.gi.y > 6, b[1], 8000) && await tv$(() => window.__roll.big[1] - window.__roll.big[0] < 2.5), JSON.stringify([b, await tv$(() => [window.__roll.big, AE.game.gi.y])])); }
+    // a rocket crate brings people out of the alleys: the first to touch it fires at the giant
+    await park();
+    { const h = H[5], r0 = await tv$(i => { const G = AE.game, s = G.openSpot(); G.giantTo(-s.x || 30, -s.z || 20); G.dropCrate(s.x, s.z); G.crate.y = 0.1; return G.F[i].rk; }, h);
+      ok('A rocket crate lands, and every tiny friend\'s picture says where it is', await waitFor(tv, () => AE.game.crate.on && AE.game.crate.y === 0 && document.querySelectorAll('.kj-p.tiny .sup.on').length >= 5, null, 6000), await tv$(() => document.querySelectorAll('.kj-p.tiny .sup.on').length));
+      await tv$(i => { const G = AE.game; G.F[i].flat = 0; G.F[i].shake = 0; G.place(i, G.crate.x, G.crate.z); }, h);
+      ok('The first tiny friend to touch it fires the rocket: 2 points, and the giant stands there dazed', await waitFor(tv, ([i, r]) => AE.game.F[i].rk === r + 1 && AE.game.dazed && !AE.game.crate.on, [h, r0], 8000), JSON.stringify(await tv$(i => [AE.game.F[i].rk, AE.game.gi.daze, AE.game.flying], h))); }
+    // the giant's phone falls asleep: the giant is played for it, and earns it nothing
+    { const n0 = await tv$(m => { const G = AE.game; G.F[m].seat.on = false; G.gi.daze = 0; return [G.gi.x, G.gi.z, G.F[m].stomps]; }, M);
+      ok('A giant whose phone is asleep walks on by itself', await waitFor(tv, ([x, z]) => Math.hypot(AE.game.gi.x - x, AE.game.gi.z - z) > 3, n0, 10000));
+      await tv$(m => { AE.game.F[m].seat.on = true; }, M); }
+    { const sm = await smallText(); ok("KAIJU NIGHT's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
     await tv.screenshot({ path: 'tests/out/tv-kaiju.png' }); await phones[M].screenshot({ path: 'tests/out/phone-kaiju.png' });
     ok('KAIJU NIGHT draws its seven views in under 200 draw calls', (await draws()) < 200, await draws());
     await tv$(() => AE.game.skip());
