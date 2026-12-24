@@ -199,6 +199,25 @@ try {
     ok('...its buttons work where they are drawn', await waitFor(p, n => ((PAD.S.c[0] - n) & 255) === 1, n0, 3000));
     await p.locator('#pside').click(); ok('...and UPRIGHT turns it back', await waitFor(p, () => !PAD.side && document.getElementById('pp').offsetWidth === innerWidth, null, 3000)); }
 
+  // ----- a pick made in a hurry: buttons that fill the phone and are sent by the press -----
+  { const p = phones[1]; await tv$(() => { window.__pk = []; AE.seats.on('pick', (s, id) => { if (/^pd/.test(id)) __pk.push(id); }); window.__was = AE.seats.list[1].ui; });
+    const pads = ui => tv$(ui => AE.seats.screen(AE.seats.list[1], { kind: 'pick', pads: true, title: 'Quick', wide: 4, options: ['A', 'B', 'C', 'D'].map((l, i) => ({ id: 'pd' + l, label: l, color: '#4FF0FF', off: ui.off === l, icon: i ? 'M10 10L90 10L50 90Z' : '"><img src=x>' })) }), ui);
+    const boxes = () => p.evaluate(() => [...document.querySelectorAll('.padb')].map(b => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); })), at = async id => { const r = await p.locator(`.padb[data-id="${id}"]`).boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); };
+    const sent = () => tv$(() => __pk.splice(0).join()), quiet = async () => { await p.waitForTimeout(400); return sent(); };
+    await pads({ off: 'D' }); ok('Buttons that fill the phone: four of them take most of the glass, a picture that is not a path is left out', await waitFor(p, () => { const q = [...document.querySelectorAll('.padb')].map(b => b.getBoundingClientRect()); return q.length === 4 && q.every(r => r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight) && q.reduce((a, r) => a + r.width * r.height, 0) > innerWidth * innerHeight * 0.6 && document.querySelectorAll('.padb svg').length === 3 && !document.querySelector('.padb img'); }, null, 5000), JSON.stringify(await boxes()));
+    await at('pdB'); await p.mouse.down(); const early = await waitFor(tv, () => __pk.length === 1, null, 5000);
+    ok('...a press is sent while the finger is still down', early && await sent() === 'pdB');
+    await p.mouse.up(); ok('...and lifting it sends nothing more', await quiet() === '');
+    await at('pdA'); await p.mouse.down(); await waitFor(tv, () => __pk.length === 1, null, 5000); await tv$(() => AE.seats.screen(AE.seats.list[1], { kind: 'pick', cols: 1, options: ['X', 'Y', 'Z'].map(l => ({ id: 'pd' + l, label: l })) })); await waitFor(p, () => !!document.querySelector('[data-id="pdX"]'), null, 5000); { const r = await p.locator('[data-id="pdX"]').boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); } await p.mouse.up();
+    ok('...not even when another screen came up under the finger', await quiet() === 'pdA'); await p.locator('[data-id="pdY"]').click(); ok('...whose own buttons work', await quiet() === 'pdY');
+    await pads({ off: 'D' }); await waitFor(p, () => !!document.querySelector('.padb'), null, 5000); await at('pdD'); await p.mouse.down(); await p.mouse.up(); ok('...a button that is off sends nothing', await quiet() === '');
+    await p.locator('.padb[data-id="pdC"]').focus(); await p.keyboard.press('Enter'); ok('...Enter works too, once', await quiet() === 'pdC');
+    { const cdp = await p.context().newCDPSession(p), r = await p.locator('.padb[data-id="pdB"]').boundingBox(), pt = [{ x: r.x + r.width / 2, y: r.y + r.height / 2, id: 1 }]; for (let i = 0; i < 2; i++) { await touch(cdp, 'touchStart', pt); await touch(cdp, 'touchEnd', []); await p.waitForTimeout(60); } ok('...two quick taps of a finger are two presses, and no zoom', await quiet() === 'pdB,pdB' && await zoomOf(p) === 1); await cdp.detach(); }
+    await p.locator('#pside').click(); await waitFor(p, () => PAD.side, null, 3000); const T = await boxes();
+    ok('...with TURN they lie side by side (wide: 4), all on the glass', T.length === 4 && T.every(b => b[0] === T[0][0] && b[0] >= 0 && b[1] >= 0) && T.every((b, i) => !i || b[1] > T[i - 1][1]), JSON.stringify(T)); await p.screenshot({ path: 'tests/out/phone-pads-turned.png' });
+    await at('pdC'); await p.mouse.down(); await p.mouse.up(); ok('...and work where they are drawn', await quiet() === 'pdC');
+    await p.locator('#pside').click(); await waitFor(p, () => !PAD.side, null, 3000); await tv$(() => AE.seats.screen(AE.seats.list[1], __was)); await waitFor(p, () => !!document.getElementById('zl'), null, 5000); }
+
   // ----- the controller as an app on the Home Screen -----
   { const man = await (await fetch(`http://127.0.0.1:${PORT}/pad.webmanifest`)).json(), icons = await Promise.all(man.icons.map(async i => (await fetch(`http://127.0.0.1:${PORT}/${i.src}`)).status === 200));
     ok('Android can install the controller: a manifest with a start, a full screen and icons that are there', man.start_url === 'pad.html' && man.scope === 'pad.html' && man.display === 'fullscreen' && ['192x192', '512x512'].every(z => man.icons.some(i => i.sizes === z)) && icons.every(Boolean) && await phones[0].evaluate(() => !!document.querySelector('link[rel=manifest]')));
