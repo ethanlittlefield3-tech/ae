@@ -29,7 +29,7 @@ export const KIND = {
 export const MINS = {
   bluelights: 4, will: 2, redone: 3, alley: 3, bear: 2.5, fishing: 1.5, blackfriday: 4, queso: 1.5, sobriety: 2, van: 3.5, robot: 2, pallbearers: 3,
   highjack: 4, narc: 4, strungout: 3, russian: 2.5, gorilla: 4.5, battle: 2.5, prophunt: 5, liquid: 3, trench: 2.5, pixel: 2.5, buzzkill: 2.5, heist: 5,
-  abduction: 2.5, surgeon: 2, wedding: 3, godseye: 4, mech: 2, barfight: 2.5, basement: 4, nightshift: 5, sub: 4.5, moonheist: 7, grampa: 3, trainjob: 4.5,
+  abduction: 2.5, surgeon: 2, wedding: 3, godseye: 4, mech: 2.5, barfight: 2.5, basement: 4, nightshift: 5, sub: 4.5, moonheist: 7, grampa: 3, trainjob: 4.5,
   snowglobe: 3, bodycam: 3, mower: 1.5, dronestrike: 4.5, chasecam: 3, hostage: 3, orbit: 3.5, minigolf: 1.5, parachute: 2.5, shapeup: 2,
   badtrip: 3, standoff: 2, kaiju: 4, zombieprom: 3.5, babysitter: 3.5, nobody: 4,
 };
@@ -66,7 +66,7 @@ export const LEN = {
   surgeon: { short: { surcases: 2 } },
   wedding: { short: { wclen: 120 }, long: { wclen: 260 } },
   godseye: { short: { ger: 2, get: 60 }, long: { ger: 5, get: 90 } },
-  mech: { short: { smt: 160 }, long: { smt: 330 } },
+  mech: { short: { smt: 140 }, long: { smt: 290 } },
   barfight: { short: { bfrounds: 2 }, long: { bfrounds: 5 } },
   basement: { short: { bnights: 2 }, long: { bnights: 4 } },
   nightshift: { short: { nslen: 200 }, long: { nslen: 420 } },
