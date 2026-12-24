@@ -13,9 +13,10 @@ import { framer } from '../shot.js';
 const PI = Math.PI, X0 = -9.4, X1 = 9.4, Z0 = -6, Z1 = 5.4;
 const PEN = { x: 0, z: 0.2, hw: 1.55, hd: 1.35 }; // the playpen: centre and half sizes
 const B_RAD = 0.32, S_RAD = 0.45, CRAWL = 2.7, PEN_CRAWL = 1.4, WALK = 5.2, WALK_LOADED = 4.6;
-const GRAB_R = 1.05, GRAB_CD = 0.45, SCREAMS = 3, HEAR = 5.5, FREEZE = 1.7, DEAF = 2.2;
+const GRAB_R = 1.25, GRAB_CD = 0.45, SLIP = 1.3, SCREAMS = 3, HEAR = 5.5, FREEZE = 1.7, DEAF = 2.2;
 const CLIMB_N = 12, CLIMB_DECAY = 0.9, WIGGLE_N = 8, TOUCH_R = 1.25, GUARD_R = 1.7;
-const reachFor = babies => 4 + 2 * babies; // seconds one baby needs at a thing: more babies, more patience (one baby 6 s, six babies 16 s)
+const botPace = babies => Math.min(1, 0.4 + babies * 0.11); // a sitter nobody plays never dawdles or misjudges, so against few babies it is slower
+const reachFor = babies => 4 + 2.2 * babies; // seconds one baby needs at a thing: more babies, more patience (one baby 6 s, six babies 17 s)
 const THINGS = [
   { k: 'outlet', name: 'THE OUTLET', icon: '🔌', x: -6.2, z: -5.25, verb: 'licked THE OUTLET' },
   { k: 'liquor', name: 'THE LIQUOR CABINET', icon: '🥃', x: 5.6, z: -5.1, verb: 'got into THE LIQUOR CABINET' },
@@ -24,7 +25,10 @@ const THINGS = [
   { k: 'toilet', name: 'THE TOILET', icon: '🚽', x: -7.6, z: 3.9, verb: 'went swimming in THE TOILET' },
 ];
 // furniture that is in everyone's way: circles (x, z, r)
-const BLOCKS = [{ x: -8.3, z: -1.4, r: 0.85 }, { x: -2.6, z: -5.2, r: 0.9 }, { x: 2.2, z: 4.6, r: 0.7 }, { x: 4.6, z: 1.6, r: 0.55 }, { x: -4.4, z: 1.9, r: 0.5 }];
+const BLOCKS = [{ x: -8.3, z: -1.4, r: 0.85 }, { x: -2.6, z: -5.2, r: 0.9 }, { x: 2.2, z: 4.6, r: 0.7 }, { x: 4.6, z: 1.6, r: 0.55 }, { x: -4.4, z: 1.9, r: 0.5 },
+  { x: -7.6, z: 3.9, r: 0.36 }, { x: -7.6, z: 3.4, r: 0.4 }, { x: 8.5, z: -0.6, r: 0.3 }, { x: 8.75, z: -1.75, r: 0.55 }]; // (the toilet and its tank, the bowl, the dog: a baby used to crawl right through them)
+const FURN = [...BLOCKS, { x: 5.6, z: -5.4, r: 0.95 }];
+const CABINET = { x: 5.6, z: -5.4, hw: 0.9, hd: 0.42 }; // the liquor cabinet is a box: babies went inside it, where nobody could see them
 const SAY = {
   grab: (s, b) => [`${s} GRABBED ${b}`, `${b} IS GOING IN THE PEN`, `GOTCHA, ${b}`, `${s} SCOOPED UP ${b}`],
   pen: b => [`${b} IS IN BABY JAIL`, `${b}: TIME OUT`, `${b} IS BEHIND BARS`],
@@ -44,7 +48,7 @@ export default {
   how: ['Babies crawl with the stick. Sit at one of the five forbidden things until its bar fills and you got into it.', 'Get into three of the five before the clock runs out and the babies win the round.', 'The sitter GRABs babies and walks them to the playpen. In the pen, mash CLIMB to get out.', 'Every baby has three SCREAMs: if the sitter is close enough to hear, they freeze and drop whoever they are holding. A new sitter every round.'],
   phone: 'Baby: stick crawls, SCREAM freezes the sitter (3 a round), in the pen mash CLIMB.\nSitter: stick walks, GRAB a baby, walk them to the pen.',
   drinks: 'Babies get into three things: the sitter drinks 3. Babies still in the playpen at the end drink 1. The top score hands out 2.',
-  wins: 'Most points wins: forbidden things and screams for babies, babies penned and rounds held for sitters.',
+  wins: 'Most points wins: forbidden things and screams for babies, every different baby penned and rounds held for sitters.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = ctx.test;
@@ -128,7 +132,7 @@ export default {
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.7 }); ch.root.add(tag); const ring = ringMk(ctx.color(seat)); ch.root.add(ring);
       const wave = new THREE.Mesh(waveG, waveM); wave.rotation.x = -PI / 2; wave.visible = false; scene.add(wave);
       scene.add(ch.root);
-      return { seat, i, ch, tag, ring, diaper, pin, apron, wave, waveT: 0, x: 0, z: 0, h: 0, vx: 0, vz: 0, sitter: false, held: false, pen: false, climb: 0, wig: 0, screams: SCREAMS, cool: 0, score: 0, take: 0, touch: 0, got: 0, yells: 0, penned: 0, jailed: 0, jailbreaks: 0, ui: '', botT: 0, botGoal: null, awake: 0 };
+      return { seat, i, ch, tag, ring, diaper, pin, apron, wave, waveT: 0, x: 0, z: 0, h: 0, vx: 0, vz: 0, sitter: false, held: false, pen: false, climb: 0, wig: 0, screams: SCREAMS, cool: 0, score: 0, take: 0, touch: 0, got: 0, yells: 0, yelled: 0, safe: 0, beenIn: false, penned: 0, jailed: 0, jailbreaks: 0, ui: '', botT: 0, botGoal: null, awake: 0 };
     });
     const order = shuffle(Cs, rnd);
 
@@ -140,7 +144,7 @@ export default {
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 2.6; };
     const roster = () => el.roster.forEach((e, i) => { const c = Cs[i]; e.classList.toggle('is-sit', c.sitter); e.classList.toggle('pen', c.pen); e.querySelector('b').textContent = (c.sitter ? '🍼 ' : (c.pen ? '🔒 ' : '') + '🔊'.repeat(c.screams) + ' ') + c.score; });
 
-    let T = 0, phase = 'intro', pt = 0, round = 0, clock = CLOCK, sitter = null, need = 3, REACH = 8, freeze = 0, deaf = 0, carry = null, shake = 0, lastHud = '';
+    let T = 0, phase = 'intro', pt = 0, round = 0, clock = CLOCK, sitter = null, need = 3, REACH = 8, freeze = 0, deaf = 0, carry = null, wonBabies = false, shake = 0, lastHud = '';
     const house = n === 1; // one player: the house sitter (a bot) looks after them
     const sit = { x: 0, z: 4, h: PI, vx: 0, vz: 0, cool: 0, botT: 0, tgt: null, ch: null };
     let houseCh = null;
@@ -151,11 +155,11 @@ export default {
 
     // ----- phone screens: sent again only when the words change -----
     function babyScreen(c) {
-      const k = c.pen ? 'pen' : c.held ? (c.screams ? 'heldS' : 'heldW') : 'free', key = k + c.screams;
+      const k = c.pen ? 'pen' : c.held ? (c.screams && deaf <= 0 ? 'heldS' : 'heldW') : 'free', more = Math.max(1, Math.ceil(k === 'pen' ? CLIMB_N - c.climb : WIGGLE_N - c.wig)), key = k + c.screams + (k === 'pen' || k === 'heldW' ? '/' + more : '');
       if (c.ui === key) return; c.ui = key;
-      if (k === 'pen') ctx.screen(c.seat, { kind: 'stick', hint: 'You are in the playpen', buttons: [{ label: 'CLIMB', sub: 'mash it to get out' }] });
+      if (k === 'pen') ctx.screen(c.seat, { kind: 'stick', hint: 'You are in the playpen', buttons: [{ label: 'CLIMB', sub: `mash it: ${more} to go` }] });
       else if (k === 'heldS') ctx.screen(c.seat, { kind: 'stick', hint: 'You got picked up', buttons: [{ label: 'SCREAM', sub: `${c.screams} left: they drop you` }] });
-      else if (k === 'heldW') ctx.screen(c.seat, { kind: 'stick', hint: 'You got picked up', buttons: [{ label: 'WIGGLE', sub: 'mash it to slip out' }] });
+      else if (k === 'heldW') ctx.screen(c.seat, { kind: 'stick', hint: 'You got picked up', buttons: [{ label: 'WIGGLE', sub: `mash it: ${more} to go` }] });
       else ctx.screen(c.seat, { kind: 'stick', hint: 'Crawl', buttons: [{ label: 'SCREAM', sub: c.screams ? `${c.screams} left` : 'all screamed out' }] });
     }
     function sitterScreen(c) {
@@ -167,7 +171,7 @@ export default {
       round++; phase = 'intro'; pt = INTRO; clock = CLOCK; freeze = 0; deaf = 0; carry = null;
       sitter = house ? null : order[(round - 1) % n];
       const bs = Cs.filter(c => c !== sitter); need = bs.length >= 2 ? 3 : 2; REACH = reachFor(bs.length);
-      for (const c of Cs) Object.assign(c, { sitter: c === sitter, held: false, pen: false, climb: 0, wig: 0, screams: SCREAMS, cool: 0, vx: 0, vz: 0, ui: '', botGoal: null, botT: 0 });
+      for (const c of Cs) Object.assign(c, { sitter: c === sitter, held: false, pen: false, climb: 0, wig: 0, screams: SCREAMS, cool: 0, vx: 0, vz: 0, ui: '', botGoal: null, botT: 0, touch: 0, yelled: 0, safe: 0, beenIn: false }); // (touch and yelled count this round only: a baby who did nothing took its share of a win for what it did rounds ago)
       bs.forEach((c, k) => { const a = -PI / 2 + (k + 0.5) / bs.length * PI * 2, r = 3.2; c.x = PEN.x + Math.cos(a) * r * 1.3; c.z = PEN.z + Math.sin(a) * r * 0.85; c.h = Math.atan2(c.x - PEN.x, c.z - PEN.z); });
       Object.assign(sit, { x: 0, z: Z1 - 0.6, h: PI, vx: 0, vz: 0, cool: 0, botT: 0, tgt: null });
       for (const t of Th) { t.p = 0; t.done = false; t.by = null; fillTo(t); t.fillM.color.set(0xff6aa8); }
@@ -184,9 +188,9 @@ export default {
     }
     function go() { phase = 'play'; say(pickOf(SAY.start)); ctx.tone({ type: 'triangle', f0: 520, f1: 780, dur: 0.25, vol: 0.08 }); if (sitter) { sitterScreen(sitter); ctx.vibrate(sitter.seat, 200); } }
     function endRound(won) {
-      phase = 'over'; pt = TEST ? 1.2 : 3.6; dropCarry(false); freeze = 0;
+      phase = 'over'; wonBabies = won; pt = TEST ? 1.2 : 3.6; dropCarry(false); freeze = 0;
       const bs = babies();
-      if (won) { for (const c of bs) if (c.touch > 0.4 || c.yells) c.score += 3; if (sitter) sitter.take += 3; }
+      if (won) { for (const c of bs) if (c.touch > 0.4 || c.yelled) c.score += 3; if (sitter) sitter.take += 3; }
       else if (sitter && sitter.awake >= 0.5 * (CLOCK - clock)) sitter.score += 4; // held them off (not by being asleep the whole round)
       for (const c of bs) if (c.pen) { c.take += 1; c.jailed++; }
       for (const c of Cs) c.ch.st.move = c.sitter ? (won ? 'sulk' : 'cheer') : won ? 'cheer' : c.pen ? 'sulk' : 'stand';
@@ -206,8 +210,8 @@ export default {
     function grab() {
       if (phase !== 'play' || carry || freeze > 0 || sit.cool > 0) return false;
       sit.cool = GRAB_CD;
-      const b = babies().filter(c => !c.pen && !c.held && Math.hypot(c.x - sit.x, c.z - sit.z) < GRAB_R + (sitter ? 0 : 0)).sort((a, b) => Math.hypot(a.x - sit.x, a.z - sit.z) - Math.hypot(b.x - sit.x, b.z - sit.z))[0];
-      if (!b) return false;
+      const b = babies().filter(c => !c.pen && !c.held && c.safe <= 0 && Math.hypot(c.x - sit.x, c.z - sit.z) < GRAB_R).sort((a, b) => Math.hypot(a.x - sit.x, a.z - sit.z) - Math.hypot(b.x - sit.x, b.z - sit.z))[0];
+      if (!b) { ctx.tone({ type: 'sine', f0: 320, f1: 190, dur: 0.12, vol: 0.05 }); return false; }
       for (const t of Th) if (!t.done && Math.hypot(b.x - t.x, b.z - t.z) < TOUCH_R) t.p = Math.max(0, t.p - 0.3); // pulled off it: the sitter puts the lid back
       carry = b; b.held = true; b.wig = 0; b.vx = b.vz = 0; babyScreen(b); ctx.vibrate(b.seat, 250);
       snd('bs-grab', 'thud', 0.7); say(pickOf(SAY.grab(sitter ? sitter.seat.name : 'THE SITTER', b.seat.name)));
@@ -218,7 +222,7 @@ export default {
       const b = carry; if (!b) return; carry = null; b.held = false;
       if (toPen) {
         b.pen = true; b.climb = 0; b.x = PEN.x + Math.max(-PEN.hw + 0.5, Math.min(PEN.hw - 0.5, sit.x - PEN.x)); b.z = PEN.z + Math.max(-PEN.hd + 0.5, Math.min(PEN.hd - 0.5, sit.z - PEN.z));
-        if (sitter && sitterAwake()) { sitter.score += 1; sitter.penned++; }
+        if (sitter && sitterAwake()) { sitter.penned++; if (!b.beenIn) sitter.score += 1; } b.beenIn = true; // (a point for each different baby a round: the same baby in and out of the pen was worth 18 points a round, and only sitters ever won)
         snd('bs-pen', 'click', 0.7); say(pickOf(SAY.pen(b.seat.name))); ctx.status(b.seat, { msg: 'PLAYPEN' });
       } else { b.x = sit.x + Math.sin(sit.h) * 0.7; b.z = sit.z + Math.cos(sit.h) * 0.7; keepIn(b, B_RAD); }
       babyScreen(b); roster(); if (sitter && phase === 'play') sitterScreen(sitter);
@@ -229,7 +233,7 @@ export default {
       ctx.tone({ type: 'sawtooth', f0: 1300, f1: 1900, dur: 0.5, vol: 0.07 }); ctx.tone({ type: 'square', f0: 1700, f1: 1100, dur: 0.6, vol: 0.04 });
       const d = Math.hypot(c.x - sit.x, c.z - sit.z), heard = (c.held || d < HEAR) && deaf <= 0 && freeze <= 0;
       if (heard) {
-        freeze = FREEZE; c.yells++; c.score += 1; shake = 0.35; say(pickOf(SAY.scream(c.seat.name)));
+        freeze = FREEZE; c.yells++; c.yelled++; c.score += 1; if (sitter) ctx.status(sitter.seat, { msg: 'FROZEN' }); shake = 0.35; say(pickOf(SAY.scream(c.seat.name)));
         if (carry) dropCarry(false);
         if (sitter && !sitter.seat.bot) ctx.vibrate(sitter.seat, 400);
       } else say(deaf > 0 || freeze > 0 ? `${c.seat.name} SCREAMED. THE SITTER IS NOT LISTENING.` : `${c.seat.name} SCREAMED AT NOBODY`);
@@ -238,6 +242,7 @@ export default {
     }
     function keepIn(o, r) {
       for (const b of BLOCKS) { const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), m = b.r + r; if (d < m && d > 1e-4) { o.x = b.x + dx / d * m; o.z = b.z + dz / d * m; } }
+      { const dx = o.x - CABINET.x, dz = o.z - CABINET.z, ox = CABINET.hw + r - Math.abs(dx), oz = CABINET.hd + r - dz; if (ox > 0 && oz > 0) { if (ox < oz) o.x += Math.sign(dx || 1) * ox; else o.z += oz; } } // (out of the sides or the front: its back is the wall)
       o.x = Math.max(X0 + r, Math.min(X1 - r, o.x)); o.z = Math.max(Z0 + r, Math.min(Z1 - r, o.z));
     }
     // the pen's bars: inside stays inside, outside stays outside (push out along the shallow side)
@@ -247,7 +252,7 @@ export default {
       if (ox > 0 && oz > 0) { if (ox < oz) o.x += Math.sign(dx || 1) * ox; else o.z += Math.sign(dz || 1) * oz; }
     }
     function climbOut(c) {
-      c.pen = false; c.climb = 0; c.jailbreaks++; const dx = c.x - PEN.x, dz = c.z - PEN.z;
+      c.pen = false; c.climb = 0; c.safe = SLIP; c.jailbreaks++; const dx = c.x - PEN.x, dz = c.z - PEN.z;
       if (Math.abs(dx) / PEN.hw > Math.abs(dz) / PEN.hd) c.x = PEN.x + Math.sign(dx || 1) * (PEN.hw + 0.45); else c.z = PEN.z + Math.sign(dz || 1) * (PEN.hd + 0.45);
       c.ch.st.squash = 0.8; say(pickOf(SAY.out(c.seat.name))); ctx.status(c.seat, { msg: 'BABY' }); babyScreen(c); roster(); ctx.tone({ type: 'triangle', f0: 400, f1: 900, dur: 0.2, vol: 0.07 });
     }
@@ -260,7 +265,7 @@ export default {
     }
 
     // ----- test hooks -----
-    G.place = (i, x, z) => { const c = Cs[i]; if (c.sitter) { sit.x = x; sit.z = z; sit.vx = sit.vz = 0; } else { if (c.held) dropCarry(false); if (c.pen) { c.pen = false; babyScreen(c); } c.x = x; c.z = z; c.vx = c.vz = 0; } };
+    G.place = (i, x, z) => { const c = Cs[i]; if (c.sitter) { sit.x = x; sit.z = z; sit.vx = sit.vz = 0; } else { if (c.held) dropCarry(false); if (c.pen) { c.pen = false; babyScreen(c); } c.x = x; c.z = z; c.vx = c.vz = 0; c.safe = 0; } };
     G.placeSitter = (x, z) => { sit.x = x; sit.z = z; sit.vx = sit.vz = 0; };
     G.grab = () => { sit.cool = 0; return grab(); };
     G.scream = i => { Cs[i].cool = 0; return scream(Cs[i]); };
@@ -268,12 +273,13 @@ export default {
     G.fill = (k, i) => { const t = Th.find(t => t.k === k) || Th[k]; if (t && !t.done && phase === 'play') gotInto(t, i != null ? [Cs[i]] : []); };
     G.end = () => { if (phase === 'play') endRound(doneN() >= need); };
     G.unfreeze = () => { freeze = 0; deaf = 0; };
+    G.deafen = s => { freeze = 0; deaf = s; };
 
     // ----- bots -----
     function babyBot(c, dt) {
       if (c.pen) return { x: (Math.random() - 0.5) * 0.4, y: 0, press: Math.random() < dt * 4.5 };
       if (c.held) return { x: 0, y: 0, press: Math.random() < dt * (c.screams ? 1.4 : 5) };
-      const sd = Math.hypot(c.x - sit.x, c.z - sit.z), coming = freeze <= 0 && deaf <= 0 && !carry && sd < 1.9 && sit.tgt === c;
+      const sd = Math.hypot(c.x - sit.x, c.z - sit.z), coming = freeze <= 0 && deaf <= 0 && !carry && sd < 1.9 && (sit.tgt === c || !sit.tgt); // (a person is the sitter: no target to read, so any baby that close calls it)
       if (coming && c.screams && Math.random() < dt * 3) return { x: 0, y: 0, press: true };
       c.botT -= dt;
       if (c.botT <= 0 || !c.botGoal || c.botGoal.done) {
@@ -282,25 +288,49 @@ export default {
       }
       const g = c.botGoal; if (!g) return { x: 0, y: 0, press: false };
       let dx = g.x - c.x, dz = g.z - c.z; const d = Math.hypot(dx, dz);
-      if (d < 0.55) return { x: 0, y: 0, press: false };
+      if (d < 0.95) return { x: 0, y: 0, press: false };
       dx /= d; dz /= d;
-      // steer round the playpen: aim off to the side when it is between us and the goal
-      const px = PEN.x - c.x, pz = PEN.z - c.z, along = px * dx + pz * dz, off = Math.abs(px * dz - pz * dx);
-      if (along > 0 && along < d && off < PEN.hw + 0.8) { const s = (px * dz - pz * dx) > 0 ? -1 : 1; dx += -dz * s * 0.9; dz += dx * s * 0.9; const m = Math.hypot(dx, dz) || 1; dx /= m; dz /= m; }
+      [dx, dz] = around(c, dx, dz, d);
+      [dx, dz] = skirt(c, dx, dz, d);
       return { x: dx, y: -dz, press: false };
+    }
+    // past a piece of furniture in the way: on the side it sticks out least, or the room side when it stands at the wall
+    function skirt(o, dx, dz, d) {
+      for (const b of FURN) {
+        const bx = b.x - o.x, bz = b.z - o.z, on = bx * dx + bz * dz; if (on < 0 || on > d - 0.6 || on > b.r + 1.1) continue; // behind us, or it is where we are going
+        if (Math.abs(bx * dz - bz * dx) > b.r + B_RAD + 0.05) continue;
+        const s = b.z < -4.5 ? (dx < 0 ? 1 : -1) : bx * dz - bz * dx > 0 ? -1 : 1, x = dx * 0.35 + dz * s, z = dz * 0.35 - dx * s, l = Math.hypot(x, z); return [x / l, z / l];
+      }
+      return [dx, dz];
+    }
+    // steer round the playpen: when it is between us and the goal, make for the corner that starts the shortest way round
+    function around(o, dx, dz, d) {
+      const hw = PEN.hw + 0.6, hd = PEN.hd + 0.6;
+      const cut = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0); for (let q = 0.2; q < l; q += 0.2) if (Math.abs(x0 + (x1 - x0) * q / l - PEN.x) < hw - 0.1 && Math.abs(z0 + (z1 - z0) * q / l - PEN.z) < hd - 0.1) return true; return false; };
+      const gx = o.x + dx * d, gz = o.z + dz * d; if (!cut(o.x, o.z, gx, gz)) return [dx, dz];
+      const C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => ({ x: PEN.x + sx * (hw + 0.1), z: PEN.z + sz * (hd + 0.1) }));
+      const to = C.map(c => cut(c.x, c.z, gx, gz) ? 99 : Math.hypot(gx - c.x, gz - c.z)); // from each corner to the goal: straight, or along the bars to the next corner first
+      for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) for (const j of [(i + 1) % 4, (i + 3) % 4]) to[i] = Math.min(to[i], to[j] + Math.hypot(C[i].x - C[j].x, C[i].z - C[j].z));
+      let best = null, bl = 1e9; C.forEach((c, i) => { const l = Math.hypot(c.x - o.x, c.z - o.z); if (l < 0.25) return; const t = l + to[i] + (cut(o.x, o.z, c.x, c.z) ? 50 : 0); if (t < bl) { bl = t; best = [(c.x - o.x) / l, (c.z - o.z) / l]; } });
+      return best || [dx, dz];
     }
     function sitterBot(dt) {
       if (carry) { const dx = PEN.x - sit.x, dz = PEN.z - sit.z, d = Math.hypot(dx, dz) || 1; return { x: dx / d, y: -dz / d, press: false }; }
       sit.botT -= dt;
       if (sit.botT <= 0 || !sit.tgt || sit.tgt.pen || sit.tgt.held) {
         sit.botT = 1.2;
-        const free = babies().filter(c => !c.pen && !c.held);
+        const free = babies().filter(c => !c.pen && !c.held && c.safe <= 0.3);
         // the baby most worth stopping: close to a thing that is filling, and not too far away
         sit.tgt = free.sort((a, b) => worth(b) - worth(a))[0] || null;
       }
-      const t = sit.tgt; if (!t) return { x: 0, y: 0, press: false };
-      const dx = t.x - sit.x, dz = t.z - sit.z, d = Math.hypot(dx, dz) || 1;
-      return { x: dx / d * Math.min(1, d), y: -dz / d * Math.min(1, d), press: d < GRAB_R * 0.9 };
+      const t = sit.tgt;
+      if (!t) { // every baby is in the pen: a round of the room, like a tired sitter (it used to stand at the bars and take each one straight back)
+        if (sit.botT > 1.1 || !sit.walk) sit.walk = sit.walk && Math.hypot(sit.walk.x - sit.x, sit.walk.z - sit.z) > 1.8 ? sit.walk : Th[Math.floor(Math.random() * Th.length)];
+        const wx = sit.walk.x - sit.x, wz = sit.walk.z - sit.z, d = Math.hypot(wx, wz) || 1; if (d < 1.6) return { x: 0, y: 0, press: false };
+        const [dx, dz] = around(sit, wx / d, wz / d, d); return { x: dx * 0.55, y: -dz * 0.55, press: false };
+      }
+      const ax = t.x - sit.x, az = t.z - sit.z, d = Math.hypot(ax, az) || 1, [dx, dz] = around(sit, ax / d, az / d, d); // (it used to walk into the bars and stand there when the baby was behind the pen)
+      return { x: dx * Math.min(1, d), y: -dz * Math.min(1, d), press: d < GRAB_R * 0.9 };
     }
     const worth = c => { let best = 0; for (const t of Th) if (!t.done) { const d = Math.hypot(c.x - t.x, c.z - t.z); best = Math.max(best, (d < TOUCH_R ? 3 + t.p * 4 : 2 / (1 + d))); } return best - Math.hypot(c.x - sit.x, c.z - sit.z) * 0.15; };
 
@@ -313,17 +343,17 @@ export default {
       else if (phase === 'over') { if (pt <= 0) { if (round >= ROUNDS) finish(); else startRound(); } }
       if (G.done) return;
       const playing = phase === 'play';
-      if (freeze > 0) { freeze -= dt; if (freeze <= 0) { freeze = 0; deaf = DEAF; } } else if (deaf > 0) deaf = Math.max(0, deaf - dt);
+      if (freeze > 0) { freeze -= dt; if (freeze <= 0) { freeze = 0; deaf = DEAF; if (sitter) ctx.status(sitter.seat, { msg: 'SITTER' }); } } else if (deaf > 0) deaf = Math.max(0, deaf - dt);
 
       // the sitter
       if (playing) {
         if (sitter && sitterAwake()) sitter.awake += dt;
-        const human = sitter && !sitter.seat.bot && sitter.seat.on, k = human ? ctx.ctl(sitter.seat) : null, b = human ? null : sitterBot(dt);
+        const human = sitter && !sitter.seat.bot && sitter.seat.on, k = human ? ctx.ctl(sitter.seat) : null, b = human ? null : sitterBot(dt); if (human) sit.tgt = null;
         const sx = k ? k.x : b.x, sy = k ? k.y : b.y, press = k ? k.pressed(0) : b.press;
         sit.cool -= dt;
         if (freeze > 0) { sit.vx = sit.vz = 0; }
         else {
-          const sp = carry ? WALK_LOADED : WALK; sit.vx += (sx * sp - sit.vx) * Math.min(1, dt * 9); sit.vz += (-sy * sp - sit.vz) * Math.min(1, dt * 9);
+          const sp = (carry ? WALK_LOADED : WALK) * (human ? 1 : botPace(babies().length)); sit.vx += (sx * sp - sit.vx) * Math.min(1, dt * 9); sit.vz += (-sy * sp - sit.vz) * Math.min(1, dt * 9);
           if (Math.hypot(sx, sy) > 0.15) sit.h = Math.atan2(sx, -sy);
           if (press) grab();
         }
@@ -334,7 +364,7 @@ export default {
       const sch = sitter ? sitter.ch : houseCh;
       if (sch) {
         sch.root.position.set(sit.x, 0, sit.z); sch.root.rotation.y = sit.h;
-        sch.st.move = freeze > 0 ? 'panic' : carry ? 'carry' : Math.hypot(sit.vx, sit.vz) > 0.4 ? 'run' : 'stand'; sch.st.rate = 10; sch.update(T, dt);
+        sch.st.move = phase === 'over' ? (wonBabies ? 'sulk' : 'cheer') : freeze > 0 ? 'panic' : carry ? 'carry' : Math.hypot(sit.vx, sit.vz) > 0.4 ? 'run' : 'stand'; sch.st.rate = 10; sch.update(T, dt);
         if (freeze > 0) sch.root.rotation.y = sit.h + Math.sin(T * 30) * 0.12;
       }
 
@@ -342,10 +372,11 @@ export default {
       for (const c of Cs) {
         if (c.sitter) continue;
         const k = ctx.ctl(c.seat), b = c.seat.bot && playing ? babyBot(c, dt) : null, sx = b ? b.x : k.x, sy = b ? b.y : k.y, press = playing && (b ? b.press : k.pressed(0));
-        c.cool -= dt;
+        c.cool -= dt; c.safe -= dt;
         if (!playing) { c.vx = c.vz = 0; }
         else if (c.held) {
-          if (press) { if (c.screams) scream(c); else if (++c.wig >= WIGGLE_N) { say(pickOf(SAY.wiggle(c.seat.name))); dropCarry(false); } }
+          // (a scream the sitter cannot hear yet is not spent on it: the button is WIGGLE until they can)
+          if (press) { if (c.screams && deaf <= 0) scream(c); else if (++c.wig >= WIGGLE_N) { say(pickOf(SAY.wiggle(c.seat.name))); dropCarry(false); c.safe = SLIP; } }
         } else {
           if (press) { if (c.pen) { c.climb++; if (c.climb >= CLIMB_N) climbOut(c); } else scream(c); }
           if (c.pen) c.climb = Math.max(0, c.climb - CLIMB_DECAY * dt);
@@ -387,14 +418,14 @@ export default {
           ch.update(T, dt);
           if (ch.st.move === 'run' || ch.st.move === 'stand') { ch.body.rotation.x += 1.0; ch.body.position.y -= ch.hip * 0.5; ch.body.rotation.z = 0; } // on all fours
           else ch.body.rotation.z = 0;
-          ch.root.position.set(c.x, c.pen ? 0.08 : 0, c.z); ch.root.rotation.y = c.h;
+          ch.root.position.set(c.x, c.pen ? 0.08 : 0, c.z); ch.root.rotation.y = c.h; c.ring.visible = !(c.safe > 0 && Math.sin(T * 28) > 0); // (its ring blinks while it cannot be grabbed)
         }
         if (c.waveT > 0) { c.waveT -= dt; const k = 1 - c.waveT / 0.8; c.wave.position.set(ch.root.position.x, 0.4, ch.root.position.z); c.wave.scale.setScalar(0.4 + k * 2.6); c.wave.material.opacity = 0.8 * (1 - k); c.wave.visible = c.waveT > 0; }
       }
       waveM.opacity = 0.8; // (one material for every ring: the last one drawn decides, which is fine for a flash)
 
       // the HUD
-      const hk = Th.map(t => (t.done ? 'D' : t.guard ? 'G' : '') + Math.round(t.p * 20)).join() + '|' + Math.ceil(clock) + phase + freeze.toFixed(0);
+      const hk = Th.map(t => (t.done ? 'D' : t.guard ? 'G' : '') + Math.round(t.p * 20)).join() + '|' + Math.ceil(clock) + phase + (freeze > 0 ? 'F' : '');
       if (hk !== lastHud) {
         lastHud = hk;
         Th.forEach((t, i) => { const e = el.things[i]; e.classList.toggle('done', t.done); e.classList.toggle('guard', t.guard && !t.done); e.querySelector('u i').style.width = Math.round(t.p * 100) + '%'; });
@@ -405,8 +436,8 @@ export default {
       // the camera: as close as it can stand with the sitter and every baby in the picture
       shake = Math.max(0, shake - dt * 1.4); shot.clear();
       for (const t of Th) shot.add(t.x + Math.sign(t.x) * 0.9, 0, t.z + (t.z > 0 ? 1.2 : 0)); // (and all five forbidden things: that is what everybody steers by)
-      for (const c of Cs) { shot.add(c.x - 1, 0, c.z + 0.8); shot.add(c.x + 1, c.sitter ? 3 : 1.6, c.z); }
-      if (house) shot.add(sit.x, 3, sit.z);
+      for (const c of Cs) { shot.add(c.x - 1, 0, c.z + 0.8); shot.add(c.x + 1, c.sitter ? 3.7 : 1.6, c.z); }
+      if (house) shot.add(sit.x, 3.7, sit.z);
       shot.aim(dt, { near: 18.5, far: 40, cx: 1.2, cz0: -1, cz1: 1, shake });
     };
     G.dispose = () => { for (const c of Cs) c.ch.dispose(); if (houseCh) houseCh.dispose(); for (const t of Th) t.fill.geometry.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); };
