@@ -200,6 +200,24 @@ test('in a tunnel the wires still in one piece change colour, the cut ones keep 
   }
 });
 
+test('CUT THE RED ONE: a manual lives long enough to be read and shouted, in a small room and in a full one, and so does the bomb', async () => {
+  const { PLAN, LAST, scrapsFor, longest, shiftOf, secsOf } = await import('../src/ae/games/redone-logic.js');
+  const words = t => t.split(/\s+/).length, facts = c => !c ? 0 : c.k === 'and' ? 2 : 1; // reading 3.5 words a second, 1.8 s to look up a fact on the bomb, 2.7 words a second out loud
+  for (const p of PLAN) for (let readers = 1; readers <= 6; readers++) {
+    const hand = longest(p, readers), r = rng(readers * 31 + p.wires), need = [];
+    for (let k = 0; k < 400; k++) {
+      const b = makeBomb(p.wires, r), live = b.wires.map((_, i) => i), st = makeStage(b, live, { scraps: scrapsFor(p, readers), level: p.level, rnd: r }), hands = deal(st.scraps, readers, r);
+      assert.equal(Math.max(...hands.map(h => h.length)), hand);
+      const read = Math.max(...hands.map(h => h.reduce((t, s) => t + words(s.text) / 3.5 + facts(s.cond) * 1.8, 0)));
+      need.push(1.5 + read + trueScraps(st, b, live).reduce((t, s) => t + words(s.text) / 2.7, 0) + 3.2); // then find the wire, tap, tap
+    }
+    need.sort((x, y) => x - y); const slow = need[360], mean = need.reduce((x, y) => x + y) / 400;
+    assert.ok(slow < shiftOf(p, hand), `${p.wires} wires, ${readers} readers: nine manuals in ten take up to ${slow.toFixed(1)} s, the tunnel comes after ${shiftOf(p, hand)}`);
+    assert.ok(mean * p.cuts * 1.3 < secsOf(p, hand), `${p.wires} wires, ${readers} readers: ${p.cuts} cuts at ${mean.toFixed(1)} s do not fit in ${secsOf(p, hand)}`);
+  }
+  assert.ok(LAST - 3 - 2.6 > 12, 'the last tunnel leaves time for one more manual');
+});
+
 import { SCENES as SB_SCENES, sceneIndex as sbScene, SEQUELS as SB_SEQ, BLAME as SB_BLAME, picksFor as sbPicks, topPick as sbTop, voted as sbVoted, steer as sbSteer, noiseOf as sbNoise, needleAt as sbNeedle, inGreen as sbGreen, blowLift as sbLift, target as sbTarget, review as sbReview, money as sbMoney, credit as sbCredit, goofs as sbGoofs, tally as sbTally } from '../src/ae/games/sub-logic.js';
 test('SUBMARINE is ten scenes in order, about six minutes, from the dive to the surface', () => {
   assert.equal(SB_SCENES.length, 10); assert.deepEqual(SB_SCENES.map(s => s.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
