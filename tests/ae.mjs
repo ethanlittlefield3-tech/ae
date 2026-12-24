@@ -912,6 +912,9 @@ try {
     ok("The shooter's phone offers PULL, SPIN and AIM", await waitFor(phones[RS], () => ['pull', 'spin', 'aim'].every(id => document.querySelector(`.opts button[data-id="${id}"]`))));
     await phones[RS].screenshot({ path: 'tests/out/phone-russian-turn.png' }).catch(() => { }); await phones[RB].screenshot({ path: 'tests/out/phone-russian-bet.png' }).catch(() => { });
     ok('Everyone else gets BANG or CLICK to bet on', (await Promise.all(phones.map((p, i) => i === RS ? true : waitFor(p, () => !!document.querySelector('.opts button[data-id="bang"]') && !!document.querySelector('.opts button[data-id="click"]'))))).every(Boolean));
+    { const v0 = await phones[RB].evaluate(() => document.getElementById('scr').textContent);
+      await tapOpt(phones[RB], 'heckle');
+      ok("HECKLE yells over the player's card on the TV, places no bet and leaves their screen alone", await waitFor(tv, i => { const c = document.querySelectorAll('.hud-russian .ru-board .c')[i]; return c.classList.contains('yell') && c.querySelector('.yl').textContent.length > 3; }, RB, 6000) && await tv$(i => !AE.game.Cs[i].bet, RB) && await phones[RB].evaluate(v => document.getElementById('scr').textContent === v, v0)); }
     await tapOpt(phones[RB], 'click'); await tapOpt(phones[RB2], 'bang');
     ok('A bet tapped on a phone shows on the TV', await waitFor(tv, ([a, b]) => AE.game.Cs[a].bet === 'click' && AE.game.Cs[b].bet === 'bang', [RB, RB2], 6000));
     const p0 = await tv$(i => AE.game.Cs[i].pts, RS); await tv$(() => AE.game.rig(false));
@@ -922,11 +925,16 @@ try {
     ok('...and the gun slides to the next chair', await waitFor(tv, a => AE.game.turn && AE.game.turn.s.i === a && AE.game.phase === 'choose', RB, 15000));
     await waitFor(phones[RB2], () => !!document.querySelector('.opts button[data-id="bang"]'), null, 6000); await tapOpt(phones[RB2], 'bang');
     await waitFor(phones[RB], () => !!document.querySelector('.opts button[data-id="spin"]'), null, 6000); await tv$(() => AE.game.rig(true));
+    await tv$(i => { // what the TV shows from the trigger on, a frame at a time: the flag first, then the fall, and what the odds box says
+      const G = AE.game, c = G.Cs[i], up = G.update, f = window.__ruFall = { flagFirst: false, words: new Set() };
+      G.update = (dt, d) => { up(dt, d); if (c.out && c.fall < 0 && G.gunFlag.visible) f.flagFirst = true; if (c.out && G.phase === 'reveal') f.words.add(document.querySelector('.hud-russian .ru-odds b').textContent); };
+    }, RB);
     await tapOpt(phones[RB], 'spin');
     ok('SPIN spins the drum (and costs a sip)', await waitFor(tv, a => AE.game.Cs[a].spins === 1, RB, 6000));
     await waitFor(phones[RB], () => /SQUEEZE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000); await tapB(phones[RB], 0, 61);
     ok('A loaded chamber: BANG, out of the chair, and the BANG bet pays 3', await waitFor(tv, ([a, b]) => AE.game.Cs[a].out && AE.game.Cs[b].last && AE.game.Cs[b].last.gain === 3, [RB, RB2], 15000), JSON.stringify(await tv$(() => AE.game.Cs.map(c => [c.out, c.bet, c.last]))));
-    await tv.waitForTimeout(500); await tv.screenshot({ path: 'tests/out/tv-russian-bang.png' });
+    ok('The BANG flag springs out before the chair goes, and the odds box says FIRED, never CERTAIN', await waitFor(tv, i => AE.game.Cs[i].fall > 0.2, RB, 8000) && await tv$(() => __ruFall.flagFirst && [...__ruFall.words].join() === 'FIRED'), await tv$(() => JSON.stringify([__ruFall.flagFirst, [...__ruFall.words]])));
+    await tv.screenshot({ path: 'tests/out/tv-russian-bang.png' });
     ok('The one on the floor still bets from their phone', await waitFor(phones[RB], () => /from the floor/i.test(document.getElementById('scr').textContent), null, 15000));
     ok('The gun skips the empty chair', await waitFor(tv, b => AE.game.turn && AE.game.turn.s.i === b && AE.game.phase === 'choose', RB2, 15000));
     await waitFor(phones[RB2], () => !!document.querySelector('.opts button[data-id="aim"]'), null, 6000); await tv$(() => AE.game.rig(false));
@@ -936,6 +944,9 @@ try {
     await waitFor(phones[RB2], () => /SQUEEZE/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000); await tapB(phones[RB2], 0, 62);
     ok('Aimed, and it clicked: the gun turns round and the shooter pulls again', await waitFor(tv, b => AE.game.turn && AE.game.turn.s.i === b && AE.game.turn.forced, RB2, 15000));
     await tv.waitForTimeout(400); await tv.screenshot({ path: 'tests/out/tv-russian.png' });
+    { // a phone that is asleep: the table doesn't wait its 40 seconds out (the clock moved by hand)
+      const t = await tv$(async () => { const G = AE.game, s = () => G.turn.s.seat; let k = 0; for (; k < 900 && !(G.phase === 'choose' && !G.turn.choice); k++) { G.rig(false); G.update(1 / 30); if (G.phase === 'tension') G.turn.armed = true; } const c = G.turn.s, on = c.seat.on; c.seat.on = false; let t = 0; for (; t < 60 && !(G.phase === 'reveal' && G.turn.s === c); t += 1 / 30) { G.rig(false); G.update(1 / 30); } c.seat.on = on; return t; });
+      ok('A shooter whose phone is asleep holds the table up for under five seconds', t > 0.5 && t < 5, t.toFixed(1)); }
     await tv$(() => AE.game.say('THE GUN IS NOT LOADED. PROBABLY.')); await tv.waitForTimeout(900); // (his bubble is checked while he talks: GitHub once caught it up, a run here never had)
     { const sm = await smallText(); ok("RUSSIAN's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
     ok('RUSSIAN draws in under 150 draw calls', (await draws()) < 150, await draws());
