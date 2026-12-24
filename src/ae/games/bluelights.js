@@ -162,7 +162,7 @@ export default {
     const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
     heli.ring.rotation.x = -Math.PI / 2; scene.add(heli.g, heli.beam, heli.ring); heli.g.visible = heli.beam.visible = heli.ring.visible = false;
     // ----- the taser: a red line down one lane, then ZAP (run 3 on) -----
-    const taser = { on: false, lane: 0, t: 0, cool: 4 };
+    const taser = { on: false, lane: 0, t: 0, cool: 4, n: 0 }; // n: how often it has been out
     { // the lane it is aimed at glows from edge to edge of the lane; the bolt itself is a jagged strip
       const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64; const x = cv.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.18, 'rgba(255,255,255,.55)'); g.addColorStop(0.44, 'rgba(255,255,255,.55)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(0.56, 'rgba(255,255,255,.55)'); g.addColorStop(0.82, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 4, 64);
       taser.mesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, LANE_GAP * 1.05)), keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(cv)), color: 0xff2a2a, transparent: true, opacity: 0.5, depthWrite: false }))); taser.mesh.rotation.x = -Math.PI / 2;
@@ -317,7 +317,7 @@ export default {
         if (level >= 2 && tRun > (ctx.test ? 2 : 4)) {
           if (!taser.on && (taser.cool -= dt) <= 0) {
             const alive = R.filter(p => !p.out), tgt = alive[Math.floor(Math.random() * alive.length)];
-            if (tgt) { Object.assign(taser, { on: true, lane: tgt.lane, t: 1.25, zap: false }); taser.mesh.visible = true; taser.mesh.material.color.setHex(0xff2a2a); say(`TASER ON LANE ${tgt.lane + 1}. ${tgt.seat.name}, THIS IS PERSONAL.`); chat = 3; for (const p of alive) if (p.lane === tgt.lane) ctx.vibrate(p.seat, 120); ctx.tone({ type: 'sawtooth', f0: 900, f1: 1300, dur: 0.5, vol: 0.06 }); }
+            if (tgt) { taser.n++; Object.assign(taser, { on: true, lane: tgt.lane, t: 1.25, zap: false }); taser.mesh.visible = true; taser.mesh.material.color.setHex(0xff2a2a); say(`TASER ON LANE ${tgt.lane + 1}. ${tgt.seat.name}, THIS IS PERSONAL.`); chat = 3; for (const p of alive) if (p.lane === tgt.lane) ctx.vibrate(p.seat, 120); ctx.tone({ type: 'sawtooth', f0: 900, f1: 1300, dur: 0.5, vol: 0.06 }); }
           }
           if (taser.on) {
             taser.t -= dt; const z = laneZ(taser.lane), len = FRONT - COPS + 6;

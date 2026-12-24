@@ -26,6 +26,17 @@ export function makeBomb(nWires, rnd = Math.random) {
   return { wires, serial, light: pick(LIGHTS, rnd), batteries: 1 + Math.floor(rnd() * 3), sticker: pick(STICKERS, rnd) };
 }
 
+// ----- the clocks -----
+// shift: seconds from a new manual to the next tunnel. A manual has to live longer than it takes to read, or no cut is ever made:
+// a room of friends needs 15 to 25 seconds, the third bomb's long scraps the most (it had 16 once, and hardly anybody could win it).
+export const PLAN = [{ wires: 4, cuts: 1, secs: 60, level: 0, shift: 28 }, { wires: 5, cuts: 2, secs: 90, level: 1, shift: 28 }, { wires: 6, cuts: 3, secs: 125, level: 2, shift: 28 }];
+export const HAND = 7; // seconds more for every scrap past the first in the fullest hand: a small room reads them one after the other
+export const LAST = 20; // no tunnel starts its run-up with less than this on the clock: a new manual with a few seconds left could not be read
+export const scrapsFor = (plan, readers) => Math.max(plan.level >= 1 ? 4 : 3, Math.min(6, readers));
+export const longest = (plan, readers) => Math.ceil(scrapsFor(plan, readers) / Math.max(1, readers)); // the most scraps anybody holds
+export const shiftOf = (plan, hand) => plan.shift + HAND * (hand - 1);
+export const secsOf = (plan, hand) => plan.secs + HAND * (hand - 1) * plan.cuts;
+
 // ----- things a scrap can ask about the bomb. live: the wires still in one piece, left to right -----
 export function evalCond(c, bomb, live) {
   const view = live.map(i => bomb.wires[i]), last = +bomb.serial[bomb.serial.length - 1], count = col => view.filter(w => w === col).length;
