@@ -5,7 +5,7 @@
 // to the exit, out loud. The sitter can also FLASH the truth onto the TV for a moment, or yell HOLD IT, which stops
 // everybody where they stand. Every few seconds the walls move (a new lie), and every trip is another universe with a
 // new sitter. Friends look like lizards. Out is points; the worst friend of each trip drinks.
-// Each view is drawn by its own camera after the shell's (empty) scene, like BODYCAM. No physics engine: tiles.
+// Each view is drawn by its own camera after the shell's (empty) scene. No physics engine: tiles.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P as Part, Gp, bake } from '../chars.js';
