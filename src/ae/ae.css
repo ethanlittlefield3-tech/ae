@@ -868,7 +868,7 @@ body:has(.hud-narc) #ae-kb { top: 16vh; bottom: auto; }
 .hud-strungout .so-clock.call { border-color: #FFD23A; box-shadow: 0 0 22px #FFD23A, inset 0 0 12px #ffd23a88; animation: so-flick .6s steps(2) infinite; }
 .hud-strungout .so-clock.call b, .hud-strungout .so-clock.call small { color: #FFF3B0; text-shadow: 0 0 12px #FFD23A; }
 @keyframes so-flick { 50% { opacity: .72; } }
-.hud-strungout .so-track { position: absolute; left: 22vw; right: 22vw; top: 4.6vh; height: 6px; border-radius: 9px; background: #ffffff2a; box-shadow: 0 0 10px #ff4fd855; pointer-events: none; }
+.hud-strungout .so-track { position: absolute; left: 26vw; right: 22vw; top: 4.6vh; height: 6px; border-radius: 9px; background: #ffffff2a; box-shadow: 0 0 10px #ff4fd855; pointer-events: none; }
 .hud-strungout .so-track i { position: absolute; inset: 0; border-radius: 9px; background: repeating-linear-gradient(90deg, #ff4fd8aa 0 10px, transparent 10px 18px); }
 .hud-strungout .so-track span { position: absolute; top: 50%; width: clamp(13px, 1.1vw, 18px); aspect-ratio: 1; border-radius: 50%; background: var(--pc); border: 2px solid #12061A; transform: translate(-50%, -50%); box-shadow: 0 0 8px var(--pc); transition: left .15s linear; }
 .hud-strungout .so-track span.down { opacity: .35; }
