@@ -419,12 +419,12 @@ export default {
       for (const c of live) {
         const p = at(c.d); V.set(p.x + p.nx * c.lat, 0.9 + c.y, p.z + p.nz * c.lat);
         const vz = Q.copy(V).applyMatrix4(inv).z; V.project(camera);
-        const back = vz > -1 || V.y < -1.12, far = Math.abs(V.x) > 1.0; let off = back || far; c.why = back ? 'TOO FAR BACK: SPRINT' : 'TOO WIDE';
+        const back = vz > -1 || V.y < -1.12, far = Math.abs(V.x) > 1.0; let off = back || far; c.why = back ? 'SPRINT!' : 'TOO WIDE';
         // the other side of a fork from the camera
         if (!off) for (const f of feats) if (f.k === 'split' && f.side && camD > f.d - f.l / 2 - 3 && behindWall(c, f)) { off = true; c.why = 'BEHIND THE WALL'; break; }
         c.offV = V.x; c.offBehind = vz > -1;
         if (off && rt < GRACE) off = false; // (the shot settles first)
-        if (off) { if (c.offT > 0.2) tell(c, c.why); c.offT += dt; if (c.offT > 0.35 && T > c.warned) { c.warned = T + 4; if (!c.seat.bot) ctx.vibrate(c.seat, 90); if (Math.random() < 0.5) say(pickOf(YELL.warn(c.seat.name)), 1.5); } }
+        if (off) { if (c.offT > 0.2) tell(c, 'OUT OF THE SHOT: ' + c.why); c.offT += dt; if (c.offT > 0.35 && T > c.warned) { c.warned = T + 4; if (!c.seat.bot) ctx.vibrate(c.seat, 90); if (Math.random() < 0.5) say(pickOf(YELL.warn(c.seat.name)), 1.5); } }
         else { c.offT = Math.max(0, c.offT - dt * 2); if (!c.offT) tell(c, c === lead ? 'YOU ARE THE STAR' : 'IN THE SHOT'); }
       }
       const due = live.filter(c => c.offT >= OFF);
