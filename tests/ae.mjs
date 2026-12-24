@@ -1479,50 +1479,65 @@ try {
   if (section('mech')) {
   await tally();
   await play('mech');
-  ok('SUPER MECH starts: one of the seven drives the mech, the other six are the crew, all four armor plates on', await waitFor(tv, () => { const G = AE.game; return AE.state === 'game' && G.def.id === 'mech' && G.phase === 'fight' && G.pilotIndex >= 0 && G.crewIdx.length === 6 && G.M.plates.every(p => p > 0); }, null, 20000));
+  ok('SUPER MECH starts: one of the seven drives the mech, the other six are the crew, all three pieces are on, wrecked cars stand in the yard', await waitFor(tv, () => { const G = AE.game; return AE.state === 'game' && G.def.id === 'mech' && G.phase === 'fight' && G.pilotIndex >= 0 && G.crewIdx.length === 6 && G.M.stage === 0 && G.cars.length >= 5; }, null, 20000));
   { const PL = await tv$(() => AE.game.pilotIndex), CI = await tv$(() => AE.game.crewIdx), pp = phones[PL], btn = (p, i, re) => waitFor(p, ([i, re]) => new RegExp(re).test(document.querySelector(`.bigb[data-i="${i}"]`)?.textContent || ''), [i, re], 8000);
-    ok('The pilot\'s phone gets STOMP and ROCKETS; the crew get THROW and DIVE', await btn(pp, 0, 'STOMP') && await btn(pp, 1, 'ROCKETS') && (await Promise.all(CI.map(i => btn(phones[i], 0, 'THROW').then(a => a && btn(phones[i], 1, 'DIVE'))))).every(Boolean));
-    await tv$(([p, ci]) => { const G = AE.game; G.clearTanks(); G.place(p, -6, 0, Math.PI / 2); ci.forEach((i, k) => G.place(i, -13 + k * 1.2, 8.5)); }, [PL, CI]);
+    // everyone well out of the way along the front, the mech wherever the check wants it, and nobody flat on their back
+    const lineUp = (x, z, h) => tv$(([p, ci, x, z, h]) => { const G = AE.game; for (const f of G.F) { f.ko = 0; f.air = null; f.y = 0; f.climb = -1; } G.M.fist = G.M.jump = G.M.laser = null; G.M.y = 0; G.rockets.length = 0; G.place(p, x, z, h); ci.forEach((i, k) => G.place(i, -14 + k * 1.2, 9)); }, [PL, CI, x, z, h]);
+    ok('The pilot\'s phone gets SMASH and ROCKETS; the crew get THROW and DIVE', await btn(pp, 0, 'SMASH') && await btn(pp, 1, 'ROCKETS') && (await Promise.all(CI.map(i => btn(phones[i], 0, 'THROW').then(a => a && btn(phones[i], 1, 'DIVE'))))).every(Boolean));
+    await tv$(() => { AE.game.clearTanks(); AE.game.clearCars(); }); await lineUp(-6, 0, Math.PI / 2);
     { const x0 = await tv$(() => AE.game.M.x), za = await pp.locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await pp.mouse.move(ax, ay); await pp.mouse.down(); await pp.mouse.move(ax + 60, ay, { steps: 4 });
       ok('The stick walks the mech', await waitFor(tv, a => AE.game.M.x > a + 1, x0, 8000)); await pp.mouse.up(); }
-    const C0 = CI[0];
-    await tv$(([p, c]) => { const G = AE.game; G.place(p, 0, 0, 0); G.place(c, 7, 5); G.tank(7, 5); }, [PL, C0]);
-    ok('Running over a propane tank picks it up, and the phone says THROW it at the mech', await waitFor(tv, c => AE.game.F[c].held, C0, 6000) && await waitFor(phones[C0], () => /at the mech/i.test(document.getElementById('scr').textContent), null, 6000));
+    const [C0, C1, C2, C3, C4] = CI;
+    await lineUp(0, -2, 0); await tv$(c => { const G = AE.game; G.place(c, 5, 3); G.tank(5, 3); }, C0);
+    ok('Running over a propane tank picks it up, and the phone says THROW it at the mech', await waitFor(tv, c => AE.game.F[c].held === 'tank', C0, 6000) && await waitFor(phones[C0], () => /at the mech/i.test(document.getElementById('scr').textContent), null, 6000));
     await holdB(phones[C0], 0, 80);
-    if (!await waitFor(tv, () => AE.game.M.hits > 0, null, 4000)) { await tv$(c => { AE.game.F[c].held = true; }, C0); await holdB(phones[C0], 0, 81); }
-    ok('THROW lobs it onto the mech and dents a plate', await waitFor(tv, () => AE.game.M.hits > 0 && AE.game.M.plates.reduce((a, b) => a + b) < 12, null, 6000), JSON.stringify(await tv$(() => [AE.game.M.hits, AE.game.M.plates, AE.game.bombs.length])));
-    { const r = await tv$(c => { const G = AE.game; G.M.plates = [0, 0, 0, 0]; G.M.stag = 0; G.hit(2, c); const a = G.M.stag; G.hit(0, c); return [a, G.M.stag]; }, C0);
-      ok('With the armor off a hit shakes it, and a hit from behind counts double', r[0] === 2 && r[1] === 3, JSON.stringify(r)); }
-    const C1 = CI[1];
-    await tv$(([p, c]) => { const G = AE.game; G.place(p, 0, 0, 0); G.place(c, 0, 3.6); G.M.stompCd = 0; }, [PL, C1]); await tv.waitForTimeout(200);
+    if (!await waitFor(tv, () => AE.game.M.hits > 0, null, 4000)) { await tv$(c => { AE.game.F[c].held = 'tank'; }, C0); await holdB(phones[C0], 0, 81); }
+    ok('THROW lobs it onto the mech and the KNOCKDOWN bar fills', await waitFor(tv, () => AE.game.M.hits > 0 && AE.game.M.knock > 0, null, 6000), JSON.stringify(await tv$(() => [AE.game.M.hits, AE.game.M.knock, AE.game.bombs.length])));
+    { const r = await tv$(c => { const M = AE.game.M; M.knock = 0; AE.game.hit(2, c); const a = M.knock; AE.game.hit(0, c); return [a, M.knock]; }, C0);
+      ok('A hit from behind fills it twice as much as one from the front', r[0] === 2 && r[1] === 3, JSON.stringify(r)); }
+    await lineUp(0, -2, 0); await tv$(c => { AE.game.place(c, 0, 2.6); AE.game.M.fistCd = 0; }, C1); await tv.waitForTimeout(200);
     await holdB(pp, 0, 82);
-    ok('STOMP flattens a crew member close by', await waitFor(tv, c => AE.game.F[c].kos === 1, C1, 6000), JSON.stringify(await tv$(c => [AE.game.F[c].x, AE.game.F[c].z, AE.game.M.stomp, AE.game.M.stompCd], C1)));
+    ok('SMASH: the glove flies out and flattens whoever stands in front of the mech', await waitFor(tv, c => AE.game.F[c].kos >= 1, C1, 6000), JSON.stringify(await tv$(c => [AE.game.F[c].x, AE.game.F[c].z, AE.game.M.fist, AE.game.M.fistCd], C1)));
     ok('...and their phone says FLATTENED', await waitFor(phones[C1], () => /FLATTENED/.test(document.getElementById('scr').textContent), null, 6000));
-    { const sm = await smallText(); ok("...and the KO under their name on the TV reads from the couch: no words under 13 px", !sm.length, JSON.stringify(sm)); }
-    await tv$(() => { AE.game.M.rocketCd = 0; }); await holdB(pp, 1, 83);
+    { const sm = await smallText(); ok("...and DOWN beside their name on the TV reads from the couch: no words under 13 px", !sm.length, JSON.stringify(sm)); }
+    { const r = await tv$(([a, b]) => { const G = AE.game, F = G.F; F[a].ko = 0.9; F[a].air = null; F[a].y = 0; G.place(a, 11, 7); G.place(b, 11.4, 7); return F[b].saves; }, [C1, C2]);
+      ok('A friend who runs over to them picks them up at once', await waitFor(tv, ([a, b, s]) => AE.game.F[a].ko <= 0 && AE.game.F[b].saves > s, [C1, C2, r], 6000)); }
+    await lineUp(0, -4, 0); await tv$(c => { const G = AE.game; G.clearCars(); G.car(0, -0.4); G.place(c, 0, 6.5); G.F[c].safe = 0; G.F[c].kos = 0; G.M.fistCd = 0; }, C2);
+    await tv$(() => AE.game.smash());
+    ok('A punched car slides off and flattens somebody standing far behind it', await waitFor(tv, c => AE.game.F[c].kos >= 1, C2, 6000), JSON.stringify(await tv$(c => [AE.game.cars.map(k => [k.x, k.z, k.vz]), AE.game.F[c].x, AE.game.F[c].z], C2)));
+    await tv$(() => { AE.game.clearCars(); AE.game.M.powerCd = 0; }); await lineUp(0, -4, 0); await btn(pp, 1, 'rain'); await holdB(pp, 1, 83);
     ok('ROCKETS put red rings under the crew', await waitFor(tv, () => AE.game.rockets.length > 0, null, 6000));
-    const C2 = CI[2]; await tv$(c => AE.game.place(c, 9, -5), C2); await holdB(phones[C2], 1, 84);
-    ok('DIVE rolls', await waitFor(tv, c => AE.game.F[c].dive > 0 || AE.game.F[c].diveCd > 0, C2, 6000));
-    await waitFor(tv, () => AE.game.rockets.length === 0 && AE.game.F.every(f => f.ko <= 0 && f.fling <= 0), null, 10000);
-    await tv$(() => AE.game.goDown());
-    ok('Shaken enough, the mech goes DOWN: the crew\'s phones say CLIMB, the pilot\'s says SHAKE', await waitFor(tv, () => AE.game.M.down > 0, null, 4000) && await btn(phones[CI[3]], 0, 'CLIMB') && await btn(pp, 0, 'SHAKE'));
-    const C3 = CI[3]; await tv$(c => { const G = AE.game; G.place(c, G.M.x + 3.2, G.M.z); }, C3); await tv.waitForTimeout(200);
-    await holdB(phones[C3], 0, 85);
-    if (!await waitFor(tv, c => AE.game.F[c].climb >= 0, C3, 3000)) { await tv$(c => { const G = AE.game; G.place(c, G.M.x + 3.2, G.M.z); }, C3); await holdB(phones[C3], 0, 86); }
-    ok('CLIMB next to it puts you on the mech', await waitFor(tv, c => AE.game.F[c].climb >= 0, C3, 6000));
-    { const d0 = await tv$(c => AE.game.F[c].dmg, C3); await btn(phones[C3], 0, 'RIP'); await holdB(phones[C3], 0, 87);
-      ok('...and RIP tears into its core', await waitFor(tv, ([c, d]) => AE.game.F[c].dmg > d + 0.5 && AE.game.M.core < AE.game.M.maxCore, [C3, d0], 6000)); }
-    await waitFor(tv, () => AE.game.M.shakeCd <= 0, null, 3000); // going down sets a short SHAKE cooldown: a busy TV can still be inside it
-    { let off = false; for (let t = 0; t < 4 && !off; t++) { await holdB(pp, 0, 88); off = await waitFor(tv, c => AE.game.F[c].climb < 0, C3, 1500); } // mash: press again only if nobody came off
-      ok('The pilot mashing SHAKE throws a climber off', off || await waitFor(tv, c => AE.game.F[c].climb < 0, C3, 3000)); }
+    await tv$(c => AE.game.place(c, 9, -5), C3); await holdB(phones[C3], 1, 84);
+    ok('DIVE rolls', await waitFor(tv, c => AE.game.F[c].dive > 0 || AE.game.F[c].diveCd > 0, C3, 6000));
+    // the cable: the test carries the runner round the mech in steps, as their thumb would
+    await lineUp(0, 0, 0); await tv$(c => { const G = AE.game; G.quiet(); G.hook(5, 0); G.place(c, 5, 0); }, C4);
+    ok('The tow hook is picked up by running over it, and the phone says to run round the legs', await waitFor(tv, c => AE.game.C.by === AE.game.F[c], C4, 6000) && await waitFor(phones[C4], () => /KEEP RUNNING/.test(document.getElementById('scr').textContent), null, 6000));
+    for (let k = 1; k <= 8 && !(await tv$(() => AE.game.M.down > 0)); k++) { const a0 = await tv$(() => AE.game.C.acc); await tv$(([c, k]) => AE.game.place(c, Math.cos(k * 0.8) * 5, Math.sin(k * 0.8) * 5), [C4, k]); await waitFor(tv, a => AE.game.M.down > 0 || Math.abs(AE.game.C.acc - a) > 0.4, a0, 4000); }
+    ok('One lap round its legs trips it: the mech is DOWN, the crew\'s phones say CLIMB, the pilot\'s says BUCK', await tv$(c => AE.game.M.down > 0 && AE.game.F[c].trips === 1, C4) && await btn(phones[C3], 0, 'CLIMB') && await btn(pp, 0, 'BUCK'));
+    // two climb on by their own button; one of them holds on when it bucks
+    const climb = async (c, id) => { for (let t = 0; t < 3; t++) { await tv$(c => { const G = AE.game, f = G.F[c]; if (f.climb < 0) { f.ko = 0; f.air = null; G.place(c, G.M.x + 3.2, G.M.z); } }, c); await tv.waitForTimeout(150); await holdB(phones[c], 0, id + t); if (await waitFor(tv, c => AE.game.F[c].climb >= 0, c, 2500)) return true; } return false; };
+    ok('CLIMB next to it puts you on the mech', await climb(C3, 85) && await climb(C0, 90));
+    { const d0 = await tv$(c => AE.game.F[c].dmg, C3); await btn(phones[C3], 0, 'RIP'); await holdB(phones[C3], 0, 95);
+      ok('...and RIP tears at the piece', await waitFor(tv, ([c, d]) => AE.game.F[c].dmg > d + 0.3 && AE.game.M.seg < AE.game.SEG, [C3, d0], 6000)); }
     await tv.screenshot({ path: 'tests/out/tv-mech.png' });
+    { const hb = phones[C0].locator('.bigb[data-i="1"]'); await hb.dispatchEvent('pointerdown', { pointerId: 96, pointerType: 'touch', bubbles: true });
+      const held = await waitFor(tv, c => AE.game.F[c].hold, C0, 4000); await tv$(() => { AE.game.M.buckCd = 0; }); await holdB(pp, 0, 97);
+      const off = await waitFor(tv, c => AE.game.F[c].climb < 0, C3, 6000) || (await holdB(pp, 0, 98), await waitFor(tv, c => AE.game.F[c].climb < 0, C3, 6000));
+      ok('BUCK throws off whoever is not holding on, and nobody else', held && off && await tv$(c => AE.game.F[c].climb >= 0, C0));
+      await phones[C0].evaluate(id => dispatchEvent(new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch' })), 96); }
     { const sm = await smallText(); ok("SUPER MECH's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
     ok('SUPER MECH draws in under 150 draw calls', (await draws()) < 150, await draws());
+    await tv$(c => { AE.game.M.seg = 0.1; AE.game.hit(0, c); }, C0);
+    ok('The rocket arm comes off: the mech gets up and the pilot\'s second button is JUMP', await waitFor(tv, () => AE.game.M.stage === 1 && AE.game.M.down <= 0, null, 4000) && await btn(pp, 1, 'JUMP'));
+    await waitFor(tv, () => AE.game.F.every(f => !f.air), null, 6000); await lineUp(0, -5, 0); await tv$(c => { const G = AE.game; G.place(c, 0, 4); G.F[c].safe = 0; G.F[c].kos = 0; G.power(); }, C2);
+    ok('The jump jets land it on somebody', await waitFor(tv, c => AE.game.F[c].kos >= 1 && AE.game.M.z > 0, C2, 6000), JSON.stringify(await tv$(() => [AE.game.M.x, AE.game.M.z, AE.game.M.jump])));
+    { await lineUp(0, -6, 0); await tv$(([a, b]) => { const G = AE.game; G.setStage(2); G.car(0, 1); G.place(a, 0, 6); G.place(b, 0, -2.6); for (const c of [a, b]) { G.F[c].safe = 0; G.F[c].kos = 0; } G.power(); }, [C1, C2]);
+      const lit = await waitFor(tv, c => AE.game.F[c].kos >= 1, C2, 6000), r = await tv$(c => AE.game.F[c].kos, C1); ok('The laser burns whoever stands in it, and a car in its way covers whoever is behind it', lit && r === 0, JSON.stringify([lit, r])); }
     await tv$(() => AE.game.finishOff());
-    ok('Core at zero: the mech blows up and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
+    ok('The heart comes out: the mech is scrap and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
     { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));
-      ok('The crew wins: the pilot drinks 3, the best wrecker hands out 3, the flattened drink', !r[PL][2] && r[PL][0] === 3 && CI.every(i => r[i][2]) && CI.some(i => r[i][1] === 3) && r[C1][0] >= 1, JSON.stringify(r)); } }
+      ok('The crew wins: the pilot drinks 3, the best wrecker hands out 3, the flattened drink', !r[PL][2] && r[PL][0] === 3 && CI.every(i => r[i][2]) && CI.some(i => r[i][1] === 3) && r[C2][0] >= 1, JSON.stringify(r)); } }
   }
   // ================= BAR FIGHT =================
   if (section('barfight')) {
