@@ -1990,6 +1990,10 @@ try {
     { const s0 = await tv$(() => { const s = AE.game.moon.sub; return [s.x, s.y, s.z]; }), za = await phones[M].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await phones[M].mouse.move(ax, ay); await phones[M].mouse.down(); await phones[M].mouse.move(ax - 60, ay, { steps: 4 });
       ok('The moon\'s stick flies the moon round the planet', await waitFor(tv, s => { const m = AE.game.moon.sub; return m.x * s[0] + m.y * s[1] + m.z * s[2] < 0.97; }, s0, 8000)); await phones[M].mouse.up(); }
+    // nobody plays blind: a runner put on the far side of the planet is pulled round to where the TV sees them
+    await tv$(i => { const G = AE.game, c = G.camera.position; G.F[i].safe = 99; G.place(i, -c.x + 1, -c.y + 1, -c.z); }, H[5]);
+    ok('Nobody is left behind the planet: the moon pulls them round to the side the TV shows', await waitFor(tv, i => { const G = AE.game, c = G.camera.position, p = G.F[i].p; return (c.x * p.x + c.y * p.y + c.z * p.z) / c.length() > 0.25; }, H[5], 8000));
+    await tv$(i => { AE.game.F[i].safe = 0; }, H[5]);
     // DROP over a runner who stands still: the meteor lands on them, they are off the planet, and it leaves moon rocks
     const h1 = H[1];
     for (let k = 0; k < 3 && !(await tv$(i => AE.game.F[i].out, h1)); k++) {
