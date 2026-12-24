@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 84, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 115, van: 22, robot: 52, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 40, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, mower: 22, dronestrike: 18, chasecam: 27, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 84, alley: 40, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 115, van: 22, robot: 52, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 40, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, mower: 22, dronestrike: 18, chasecam: 27, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -84,7 +84,7 @@ const tagPx = () => tv$(() => {
 let tv, phones = [];
 
 try {
-  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=120&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=600&orr=1&ort=240&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2&bttrips=2&bttime=150&sotalk=30&sodraw=30&kjr=1&kjt=150&zpr=2&zpt=600&zpcrown=999&bsr=1&bst=90&nbpat=6&nbt=200`);
+  tv = await open('tv', `http://127.0.0.1:${PORT}/?${NET}&test=1&mute=1&code=${CODE}&stale=1500&grace=250&runs=1&round=24&bombs=2&fuse=60&seed=7&wins=1&sprints=2&len=900&rounds=1&casts=2&close=30&bfboss=999&climbs=1&vanlen=0.4&jobt=20&dist=1&sslegs=1&narct=240&ncvote=15&nccool=1&nctasks=2&rupick=40&rusqueeze=30&apes=2&apet=150&btt=300&btres=3&phrounds=2&phhunt=40&liqlen=900&liqlast=6&ncsab=1&pxt=150&bzr=1&bzt=60&abr=1&abt=120&surwob=0&surcases=2&rdshift=0&rdjolt=0&wclen=120&ger=1&get=120&smt=400&smdown=25&sgr=1&sgt=120&bfrounds=1&bfround=90&willrounds=2&bnights=1&bhunt=0&nsauto=0&nsbang=3&grlen=0.5&dfchase=30&dfbar=0.6&bct=300&mwt=120&dsr=1&dst=90&ccscenes=1&cclen=220&hgt=600&orr=1&ort=240&mgt=60&lpj=1&lpt=120&lpbirds=0&surounds=2&bttrips=2&bttime=150&sotalk=30&sodraw=30&kjr=1&kjt=150&zpr=2&zpt=600&zpcrown=999&bsr=1&bst=90&nbpat=6&nbt=200`);
   ok('The TV opens a room and shows the line-up', await waitFor(tv, c => window.AE && AE.state === 'lobby' && KIT.net.code === c, CODE));
   ok('The line-up shows a QR code and the room code', await waitFor(tv, c => !!document.querySelector('#ae-q svg path') && document.getElementById('ae-code').textContent === c, CODE));
   const link = await tv$(() => KIT.net.padLink());
@@ -412,21 +412,36 @@ try {
   if (section('alley')) {
   await play('alley');
   ok('CRACK HEAD ALLEY starts with seven junk cars racing', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'alley' && AE.game.C.length === 7 && AE.game.phase === 'race'));
+  await tv$(() => { AE.game.safe = true; }); // (these phones lie on the table most of the time: one long race that nobody drops out of, until the checks are done)
+  const driving = async i => { await waitFor(tv, i => AE.state !== 'game' || AE.game.phase === 'race' && !AE.game.C[i].out, i, 30000); await waitFor(phones[i], () => !!document.getElementById('zl'), null, 5000); };
+  ok('Seven players drive seven different kinds of junk', await tv$(() => new Set(AE.game.C.map(c => c.kind)).size === 7), JSON.stringify(await tv$(() => AE.game.C.map(c => c.kind))));
   ok('Every phone gets a stick and a HOP button', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && /HOP/.test(document.querySelector('.bigb')?.textContent || ''))))).every(Boolean));
+  await driving(1);
   { const za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, lat0 = await tv$(() => AE.game.C[1].lat);
     await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 60, ay, { steps: 4 });
     ok('Pushing the stick right slides that car to the right', await waitFor(tv, l0 => { const c = AE.game.C[1]; return c.out || AE.state !== 'game' || c.lat > Math.min(l0 + 0.8, 2.6); }, lat0, 8000)); await phones[1].mouse.up(); }
-  const onRoad = (i, k) => tv$(([i, k]) => { const c = AE.game.C[i]; if (c.out) return; c.y = 0; c.vy = 0; c.boost = c.slip = c.slow = 0; AE.game.feats.push({ k, d: c.d + 1.2, lat: c.lat, w: 1.2, l: 2.6 }); }, [i, k]);
-  await onRoad(3, 'pad'); ok('Yellow arrows on the road are a boost', await waitFor(tv, () => AE.game.C[3].boost > 0 || AE.game.C[3].out || AE.state !== 'game', null, 6000));
-  await onRoad(4, 'ramp'); ok('A ramp sends the car flying', await waitFor(tv, () => AE.game.C[4].y > 0.3 || AE.game.C[4].out || AE.state !== 'game', null, 6000));
-  await onRoad(5, 'oil'); ok('Oil makes the car slide', await waitFor(tv, () => AE.game.C[5].slip > 0 || AE.game.C[5].out || AE.state !== 'game', null, 6000));
-  await onRoad(6, 'trash'); ok('Burning trash slows the car down', await waitFor(tv, () => AE.game.C[6].slow > 0 || AE.game.C[6].out || AE.state !== 'game', null, 6000));
-  { let up = false; // (a press while the car is in the air over a pothole, or stuck in a ditch, does nothing: press again)
-    for (let k = 0; k < 6 && !up; k++) { await tapB(phones[2]); up = await waitFor(tv, () => AE.game.C[2].y > 0.1 || AE.game.C[2].out || AE.state !== 'game', null, 1200); }
-    ok('The HOP button jumps', up); }
-  { const za = await phones[1].locator('#zl').boundingBox({ timeout: 3000 }).catch(() => null); // (none: car 1 blew up meanwhile, and its phone has THROW OIL instead of the stick)
-    if (za) { const ax = za.x + za.width / 2, ay = za.y + za.height / 2; await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax, ay + 70, { steps: 4 }); }
-    ok('Pulling the stick back brakes', await waitFor(tv, () => { const c = AE.game.C[1]; return c.out || AE.state !== 'game' || (c.brake > 0.5 && c.v < 6); }, null, 6000)); if (za) await phones[1].mouse.up(); }
+  // puts a thing on the road right in front of a car, on a clear stretch, and looks if it does its work (again, if a shove or a pill got in between)
+  const onRoad = async (i, k, seen) => { for (let n = 0; n < 5; n++) { await driving(i);
+    await tv$(([i, k]) => { if (AE.state !== 'game') return; const F = AE.game.feats, c = AE.game.C[i]; if (c.out) return; for (let j = F.length; j-- > 0;) if (F[j].k !== 'cross' && F[j].d > c.d - 2 && F[j].d < c.d + 7) F.splice(j, 1); c.y = 0; c.vy = 0; c.boost = c.slip = c.slow = c.numb = c.ditch = 0; F.push({ k, d: c.d + 1.2, lat: c.lat, w: 1.2, l: 2.6 }); }, [i, k]);
+    if (await waitFor(tv, seen, i, 2500)) return true; } return false; };
+  await driving(3); await tv$(() => { const G = AE.game; G.safe = false; for (const c of G.C) { c.idle = 0; c.grace = 1e9; } G.C[3].idle = 6; });
+  ok('A phone nobody touches for six seconds nods off, and its car slows down', await waitFor(tv, () => { const c = AE.game.C[3]; return AE.state !== 'game' || c.out || (c.idle > 6 && c.boost <= 0 && c.v > 6 && c.v < 12); }, null, 8000), JSON.stringify(await tv$(() => AE.game && [AE.game.C[3].idle, AE.game.C[3].v, AE.game.C[3].out])));
+  await tv$(() => { if (AE.state === 'game') { AE.game.safe = true; for (const c of AE.game.C) c.grace = 0; } });
+  ok('Yellow arrows on the road are a boost', await onRoad(3, 'pad', i => { if (AE.state !== 'game') return true; const c = AE.game.C[i]; return c.out || c.boost > 0; }));
+  ok('A ramp sends the car flying', await onRoad(4, 'ramp', i => { if (AE.state !== 'game') return true; const c = AE.game.C[i]; return c.out || c.y > 0.3; }));
+  ok('Oil makes the car slide', await onRoad(5, 'oil', i => { if (AE.state !== 'game') return true; const c = AE.game.C[i]; return c.out || c.slip > 0; }));
+  ok('Burning trash slows the car down', await onRoad(6, 'trash', i => { if (AE.state !== 'game') return true; const c = AE.game.C[i]; return c.out || c.slow > 0; }));
+  await driving(2); await tapB(phones[2]);
+  ok('The HOP button jumps', await waitFor(tv, () => AE.game.C[2].y > 0.1 || AE.game.C[2].out || AE.state !== 'game', null, 6000));
+  await driving(1);
+  { const za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax, ay + 70, { steps: 4 });
+    ok('Pulling the stick back brakes', await waitFor(tv, () => { const c = AE.game.C[1]; return c.out || AE.state !== 'game' || (c.brake > 0.5 && c.v < 6); }, null, 6000)); await phones[1].mouse.up(); }
+  await driving(1);
+  { const za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
+    const n = await tv$(() => { const G = AE.game, c = G.C[1]; if (AE.state !== 'game' || G.phase !== 'race' || c.out) return -1; window.__tr = [G.cross(24), G.sprint, c.trains]; for (const o of G.C) if (o !== c) o.held = __tr[0]; return 1; });
+    await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await waitFor(tv, () => AE.state !== 'game' || AE.game.sprint !== __tr[1] || AE.game.C[1].out || __tr[0].f.d - AE.game.C[1].d < 11, null, 8000); await phones[1].mouse.move(ax, ay + 70, { steps: 4 });
+    ok('A car that brakes for a train stands at the gate, and is not hit or left behind while it waits', n < 0 || await waitFor(tv, () => { if (AE.state !== 'game' || AE.game.sprint !== __tr[1] || AE.game.phase !== 'race') return true; const c = AE.game.C[1], x = __tr[0]; return x.st === 'done' && !c.out && c.trains === __tr[2] && c.d < x.f.d + 14; }, null, 20000), JSON.stringify(await tv$(() => window.__tr && AE.game.C && [__tr[0].st, __tr[0].f.d, AE.game.C[1].d, AE.game.C[1].out, AE.game.C[1].trains]))); await phones[1].mouse.up(); }
   await tv$(() => { if (AE.state === 'game' && !AE.game.C[4].out) { AE.game.C[4].y = 0; AE.game.pill(4); } });
   ok('A pill bottle makes a car numb', await waitFor(tv, () => AE.state !== 'game' || AE.game.C.some(c => c.numb > 0) || AE.game.C[4].out, null, 6000));
   await tv$(() => { if (AE.state === 'game' && !AE.game.C[5].out) { const c = AE.game.C[5]; c.y = 0; c.vy = 0; AE.game.barrel(5, 1.0); } });
@@ -440,10 +455,9 @@ try {
   await tv.screenshot({ path: 'tests/out/tv-alley.png' });
   ok('CRACK HEAD ALLEY draws in under 200 draw calls', (await draws()) < 200, await draws());
   await waitFor(tv, () => AE.state !== 'game' || AE.game.phase === 'race', null, 20000); // (a slow run can reach here between sprints, and nobody was pushed back)
-  await tv$(() => { if (AE.state === 'game' && AE.game.phase === 'race') { const c = AE.game.C[0]; if (!c.out) c.d -= 20; } });
-  { let told = false; const until = Date.now() + 45000 * SLOW; // (a new sprint puts the car back on the road, so ask again who is out)
-    while (!told && Date.now() < until) { const i = await tv$(() => AE.state === 'game' ? AE.game.C.findIndex(c => c.out) : -2); told = i === -2 || (i >= 0 && await waitFor(phones[i], () => /THROW OIL/.test(document.getElementById('scr').textContent), null, 1000)); if (!told) await tv.waitForTimeout(100); }
-    ok('Falling behind blows a car up, and its phone gets THROW OIL', told); }
+  await tv$(() => { if (AE.state === 'game' && AE.game.phase === 'race') { AE.game.safe = false; const c = AE.game.C[0]; if (!c.out) { c.d -= 20; c.grace = 0; } } });
+  ok('Falling behind blows a car up, and its phone gets THROW OIL', await waitFor(tv, () => AE.state !== 'game' || AE.game.C.some(c => c.out), null, 40000) && await tv$(() => AE.state !== 'game' || AE.game.C.findIndex(c => c.out) >= 0).then(async any => { const i = await tv$(() => AE.state === 'game' ? AE.game.C.findIndex(c => c.out) : -1); return i < 0 || await waitFor(phones[i], () => /THROW OIL/.test(document.getElementById('scr').textContent), null, 5000); }));
+  await tv$(() => { if (AE.state === 'game' && AE.game.phase === 'race' && AE.game.lead) for (const c of AE.game.C) c.d += AE.game.END - 30 - AE.game.lead.d; }); // (to the final stretch)
   ok('The sprint ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 90000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The sprint winner hands out 3, every explosion is a sip', r.filter(x => x[2]).length >= 1 && r.every(x => x[2] ? x[1] === 3 : x[1] === 0) && r.reduce((a, x) => a + x[0], 0) > 0, JSON.stringify(r)); }
   await waitFor(tv, () => AE.card.phase === 'tally', null, 12000);
