@@ -2274,12 +2274,9 @@ try {
   { const b = phones[2].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 140, pointerType: 'touch', bubbles: true });
     ok('Holding PUTT winds up the shot (the arrow grows)', await waitFor(tv, () => AE.game.Cs[2].charge >= 0 && AE.game.Cs[2].pow > 0.08, null, 6000));
     await tv.screenshot({ path: 'tests/out/tv-minigolf.png' });
-    // (the arrow swings up and down while PUTT is held, once every 2.4 s. Let go at the very bottom of a swing and the
-    // game drops the putt, as it drops a bare tap. On GitHub's machines a frame is slow enough to count as 0.17 s each
-    // time, which puts the end of a hold's 14th frame at the bottom (2.38 s), and the screenshot above takes about that
-    // long there: letting go straight after it was dropped in two runs of six. The test lets go on the way up, and winds
-    // up again if the putt was dropped all the same.)
-    const rising = () => waitFor(tv, () => { const c = AE.game.Cs[2], u = c.charge >= 0 ? (c.charge / 1.2) % 2 : -1; return u > 0.25 && u < 0.7; }, null, 8000);
+    ok('...and dots on the grass show the way it will roll', await waitFor(tv, () => AE.game.Cs[2].dn > 0, null, 6000));
+    // (the arrow swings up and down while PUTT is held, once every 2.5 s; the test lets go on the way up)
+    const rising = () => waitFor(tv, () => { const c = AE.game.Cs[2], u = c.charge >= 0 ? (c.charge / 1.25) % 2 : -1; return u > 0.25 && u < 0.7; }, null, 8000);
     let putted = false, tries = 0;
     for (let k = 0; k < 3 && !putted; k++) {
       if (k) await b.dispatchEvent('pointerdown', { pointerId: 140, pointerType: 'touch', bubbles: true });
@@ -2291,7 +2288,11 @@ try {
   await tv$(() => { const G = AE.game; G.place(3, -2.2, 1.25); G.place(4, -2.2, 0.25); G.shoot(4, Math.PI / 2, 0.5); });
   ok('Knock a friend into the pond: it costs them a stroke and you get the blame', await waitFor(tv, () => AE.game.Cs[4].knocks >= 1 && AE.game.Cs[3].dunks >= 1, null, 6000), await tv$(() => [AE.game.Cs[4].knocks, AE.game.Cs[3].dunks]));
   await tv$(() => { const G = AE.game, c = G.S.H.cup; G.place(5, c.x - 1.5, c.z); G.shoot(5, 0, 0.32); });
-  ok('A ball in the cup: the phone says so', await waitFor(phones[5], () => /In with|HOLE IN ONE/.test(document.getElementById('scr').textContent), null, 8000));
+  ok('A ball in the cup: the phone says so', await waitFor(phones[5], () => /In with|HOLE IN ONE/.test(document.getElementById('pmsg').textContent), null, 8000));
+  ok('...and its button turns to GUST: one blow at the friends still out there', await waitFor(phones[5], () => /GUST/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000));
+  await tv$(() => { const G = AE.game; G.place(6, -6, -3.5); G.Cs[5].ang = 0; });
+  await holdB(phones[5], 0, 141);
+  ok('GUST blows a ball that was lying still, once, and the phone goes back to watching', await waitFor(tv, () => AE.game.S.balls[6].x > -5 && AE.game.Cs[5].gust === 0, null, 8000) && await waitFor(phones[5], () => /Watch the chaos/.test(document.getElementById('scr').textContent), null, 8000), await tv$(() => [AE.game.S.balls[6].x, AE.game.Cs[5].gust]));
   { const par = await tv$(() => AE.game.S.H.par), was = await tv$(() => AE.game.S.balls.map(b => !!b.in));
     await tv$(() => AE.game.endHole());
     ok('Out of time, a ball that is not in the cup costs two over par at best (one nobody hit used to take a 2, so a phone asleep on the tee won)', await waitFor(tv, ([par, was]) => AE.game.Cs.every((c, k) => c.scores[0] != null && (was[k] || c.scores[0] >= par + 2)), [par, was], 6000), await tv$(() => JSON.stringify(AE.game.Cs.map(c => c.scores[0])))); }
@@ -2301,6 +2302,7 @@ try {
   await tv$(() => AE.game.endHole());
   ok('Hole 3 is THE GATOR', await waitFor(tv, () => AE.state === 'game' && AE.game.S.H.id === 'gator' && AE.game.phase === 'play', null, 15000));
   await tv.waitForTimeout(400); await tv.screenshot({ path: 'tests/out/tv-minigolf-gator.png' });
+  { const sm = await smallText(); ok("MINI GOLF CHAOS's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   ok('THE GATOR draws in under 150 draw calls', (await draws()) < 150, await draws());
   await tv$(() => { const r = window.__mgGeo = []; const seen = new Set(); AE.game.scene.traverse(o => { const g = o.isMesh && o.geometry; if (!g || seen.has(g)) return; seen.add(g); const x = { name: g.type + '<' + (o.parent ? o.parent.type : '') + (o.userData.baked ? '*' : ''), freed: false }; r.push(x); g.addEventListener('dispose', () => { x.freed = true; }); }); });
   await tv$(() => AE.game.endHole());
