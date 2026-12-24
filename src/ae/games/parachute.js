@@ -11,7 +11,8 @@ import { rng } from '../rng.js';
 import { softPuffs } from '../puffs.js';
 import { TOP, PULL, altAt, feet, canSteal, jumpSips, tally } from './parachute-logic.js';
 
-const PI = Math.PI, RX = 14.5, RZ = 9, CS = 1.35, VMAX = 9, HEAVY = 0.86, ACC = 4.8, BODY = 0.8;
+// the sky they fly in: RX to each side and RZ up and down the screen, a box with well rounded corners (edge() below)
+const PI = Math.PI, RX = 18, RZ = 11, CS = 1.35, VMAX = 10, HEAVY = 0.86, ACC = 4.8, BODY = 0.8;
 const GRAB_V = 21, GRAB_T = 0.22, GRAB_CD = 1.0, REACH = 1.7, GRACE = 1.3, KICK_R = 3.0, KICK_V = 17, KICK_CD = 3.2, KICK_STUN = 0.7;
 const LOSE_STUN = 0.55, BIRD_R = 1.0, BIRD_V = 11, WARN = 1.6, PICK_R = 1.25, QUIET = 1.5, CLOUD_Y = 2.4, MAXB = 8, NSTREAK = 70, NDECK = 36;
 const SAY = {
@@ -22,6 +23,9 @@ const SAY = {
   kick: n => [`${n} SAID BACK OFF`, `${n} KICKED THE CROWD`],
   low: ['3,000 FEET', 'LAST CHANCE', 'PULL SOON'],
 };
+// how far out (x, z) is: over 1 is past the edge of the sky, and k * (x, z) is back on it. (An ellipse cut the corners off: the TV
+// showed sky there that nobody could fly into.)
+const edge = (x, z, rx = RX, rz = RZ) => { const e = (x / rx) ** 4 + (z / rz) ** 4; return e > 1 ? e ** -0.25 : 0; };
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -271,7 +275,7 @@ export default {
         if (bG && !has) grab(f, ix, iz); if (bK && has) kick(f);
         if (f.grab <= 0) { const top = VMAX * (has ? HEAVY : 1) * (f.stun > 0 ? 0.25 : 1), a = Math.min(1, dt * ACC); f.vx += (ix * top - f.vx) * a; f.vz += (iz * top - f.vz) * a; }
         f.x += f.vx * dt; f.z += f.vz * dt;
-        const e = (f.x / RX) ** 2 + (f.z / RZ) ** 2; if (e > 1) { const k = 1 / Math.sqrt(e); f.x *= k; f.z *= k; const nx = f.x / RX / RX, nz = f.z / RZ / RZ, nl = Math.hypot(nx, nz), vn = (f.vx * nx + f.vz * nz) / nl; if (vn > 0) { f.vx -= vn * nx / nl; f.vz -= vn * nz / nl; } }
+        const k = edge(f.x, f.z); if (k) { f.x *= k; f.z *= k; const nx = (f.x / RX) ** 3 / RX, nz = (f.z / RZ) ** 3 / RZ, nl = Math.hypot(nx, nz), vn = (f.vx * nx + f.vz * nz) / nl; if (vn > 0) { f.vx -= vn * nx / nl; f.vz -= vn * nz / nl; } }
         if (Math.hypot(f.vx, f.vz) > 1.2 && f.stun <= 0) { const want = Math.atan2(-f.vx, -f.vz); let d = want - f.h; d = Math.atan2(Math.sin(d), Math.cos(d)); f.h += d * Math.min(1, dt * 6); }
         const was = f.cloud; f.cloud = inCloud(f.x, f.z); if (f.cloud !== was && has) { dirty = true; if (f.cloud) say(pickOf(SAY.cloud(f.seat.name))); }
       }
@@ -282,7 +286,7 @@ export default {
       if (C.who < 0) {
         C.lockT -= dt; const drag = Math.exp(-dt * 1.6); C.vx *= drag; C.vz *= drag;
         if (play) { C.vx += Math.sin(T * 0.7) * dt * 2; C.vz += Math.cos(T * 0.53) * dt * 2; C.x += C.vx * dt; C.z += C.vz * dt; }
-        const e = (C.x / (RX - 1)) ** 2 + (C.z / (RZ - 1)) ** 2; if (e > 1) { const k = 1 / Math.sqrt(e); C.x *= k; C.z *= k; C.vx *= -0.6; C.vz *= -0.6; }
+        const k = edge(C.x, C.z, RX - 1, RZ - 1); if (k) { C.x *= k; C.z *= k; C.vx *= -0.6; C.vz *= -0.6; }
         if (play) { let best = null, bd = PICK_R; for (const f of F) { if (f.stun > 0 || (f.i === C.lock && C.lockT > 0) || quiet(f)) continue; const d = Math.hypot(f.x - C.x, f.z - C.z); if (d < bd) { bd = d; best = f; } } if (best) { give(best.i); snd('lp-grab', 'ding', 0.5); say(`${best.seat.name} GOT IT`); } }
       }
       // geese

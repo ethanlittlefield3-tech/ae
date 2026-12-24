@@ -11,7 +11,8 @@
 // The ring says which it will be: RED squashes, GREY lands on a roof. A tiny friend who is stomped lies flat, looking
 // up at the sole, and comes back at the far side of town one sip lighter. A reel lasts 75 seconds; the last 20 are a RAMPAGE.
 // No physics engine: tiny friends are circles, buildings are boxes. The shell draws an empty scene; the views are drawn
-// after it, a rectangle of the TV each. To keep seven views cheap, every building is one instance of one mesh, and a
+// after it, a rectangle of the TV each. The cameras never roll, never jitter and never spin: people got sick on the couch.
+// A footfall is one soft dip of the eyes, a dive is a duck. To keep seven views cheap, every building is one instance of one mesh, and a
 // tiny friend far away (or seen by the giant) is one instance of a little figure; only friends close by are drawn whole.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -436,7 +437,7 @@ export default {
       const gs = shuffle(streetSpots.filter(s => Math.abs(s.x) < EX - 8 && Math.abs(s.z) < EZ - 8), rnd)[0];
       Object.assign(gi, { x: gs.x, z: gs.z, v: 0, h: Math.atan2(-gs.x, -gs.z - 0.01), y: 0, hop: 0, air: 0, cd: 0.5, rcd: 3, roarT: 9, cheer: 0, msg: '' });
       const spots = shuffle(streetSpots.filter(s => { const d = hyp(s.x - gi.x, s.z - gi.z); return d > 24 && d < 70; }), rnd);
-      tinies().forEach((f, i) => { const s = spots[i % spots.length]; Object.assign(f, { x: s.x + (rnd() - 0.5) * 2, z: s.z + (rnd() - 0.5) * 2, v: 0, px: 0, pz: 0, dive: 0, dcd: 0, flat: 0, safe: 0, shake: 0, quake: 0, stomped: 0, pitch: 0.5 }); f.h = Math.atan2(gi.x - f.x, gi.z - f.z); f.bot.t = 0; f.ch.root.visible = true; tinyScreen(f); }); // everyone starts looking at it
+      tinies().forEach((f, i) => { const s = spots[i % spots.length]; Object.assign(f, { x: s.x + (rnd() - 0.5) * 2, z: s.z + (rnd() - 0.5) * 2, v: 0, px: 0, pz: 0, dive: 0, dcd: 0, flat: 0, safe: 0, shake: 0, quake: 0, duck: 0, stomped: 0, pitch: 0.5 }); f.h = Math.atan2(gi.x - f.x, gi.z - f.z); f.bot.t = 0; f.ch.root.visible = true; tinyScreen(f); }); // everyone starts looking at it
       if (gi.f) { gi.f.ch.root.visible = false; gi.f.giantN++; giantScreen(); }
       buildViews();
       el.reel.textContent = `REEL ${round} / ${ROUNDS}`; el.surv.innerHTML = `SURVIVORS <b>${tinies().length} / ${tinies().length}</b>`; el.rage.classList.remove('on'); hud.classList.remove('kj-raging'); el.end.classList.remove('on');
@@ -616,15 +617,16 @@ export default {
 
     // ================= the cameras, and what each screen says =================
     const CAMF = ctx.opt('kjcf', 0.28), CAMP = ctx.opt('kjcp', 0.95);
+    const soft = k => { const u = clamp(k, 0, 1); return Math.sin(u * PI) * u; }; // a jolt that has just begun (1) or is over (0) moves nothing: in between, one smooth dip
     function stepViews(dt, play) {
       const gh = GH(), gHeadY = gi.y + gi.hop + gh * 0.82;
       for (const v of views) {
         const cam = v.cam;
         if (v.big) { // the giant's eyes: out in front of its face, looking down past its own feet at the street
           v.shake = Math.max(0, v.shake - dt * 2.5);
-          const fx = Math.sin(gi.h), fz = Math.cos(gi.h), intro = phase === 'intro' ? clamp(pt / INTRO, 0, 1) : 0, walk = Math.min(1, Math.abs(gi.v) / 4);
-          cam.position.set(gi.x + fx * GS * CAMF + (Math.random() - 0.5) * v.shake, gi.y + gi.hop + gh * 0.9 + (Math.random() - 0.5) * v.shake, gi.z + fz * GS * CAMF);
-          cam.rotation.set(-(CAMP - intro * 0.62) + Math.sin(T * 6.4) * 0.012 * walk, gi.h + PI, Math.sin(T * 3.2) * 0.02 * walk);
+          const fx = Math.sin(gi.h), fz = Math.cos(gi.h), intro = phase === 'intro' ? clamp(pt / INTRO, 0, 1) : 0;
+          cam.position.set(gi.x + fx * GS * CAMF, gi.y + gi.hop * 0.7 + gh * 0.9 - soft(v.shake) * 0.35, gi.z + fz * GS * CAMF);
+          cam.rotation.set(-(CAMP - intro * 0.62), gi.h + PI, 0);
           const r = clamp(1 - gi.rcd / ROAR_CD, 0, 1); v.q.roarI.style.transform = `scaleX(${r.toFixed(3)})`; setCls(v, 'rr', v.q.roar, 'ready', r >= 1);
           cam.updateMatrixWorld(); const w = v.rect[2], h = v.rect[3];
           tinies().forEach((f, i) => {
@@ -638,14 +640,15 @@ export default {
         const f = v.who, dx = gi.x - f.x, dz = gi.z - f.z, d = hyp(dx, dz) || 1, rel = wrap(Math.atan2(dx, dz) - f.h); // rel > 0: the giant is to the left
         if (f.flat > 0) { // flat on the road, looking up at the sole
           const k = Math.min(1, (FLAT_T - f.flat) * 5);
-          cam.position.set(f.x, EYE + (0.22 - EYE) * k, f.z); f.pitch += (1.35 - f.pitch) * Math.min(1, dt * 6); cam.rotation.set(f.pitch, f.h + PI, 0.3 * k);
+          cam.position.set(f.x, EYE + (0.22 - EYE) * k, f.z); f.pitch += (1.35 - f.pitch) * Math.min(1, dt * 6); cam.rotation.set(f.pitch, f.h + PI, 0);
         } else {
           // the eyes drift up to the giant when it is ahead: close up, you have to look almost straight up
           const want = Math.abs(rel) < 1.25 ? clamp(Math.atan2(gHeadY * 0.62 - EYE, d) * 0.9, 0.05, 1.05) * (1 - Math.abs(rel) / 1.25 * 0.6) : 0.06;
-          f.pitch += (want - f.pitch) * Math.min(1, dt * 3);
-          const run = Math.min(1, Math.abs(f.v) / T_V), bob = Math.sin(T * 13) * 0.05 * run, q = f.quake * 0.28 + (f.shake > 0 ? 0.12 : 0);
-          cam.position.set(f.x + (Math.random() - 0.5) * q, EYE + bob + (f.dive > 0 ? -0.75 * Math.sin((1 - f.dive / DIVE_T) * PI) : 0) + (Math.random() - 0.5) * q, f.z + (Math.random() - 0.5) * q);
-          cam.rotation.set(f.pitch + (f.shake > 0 ? Math.sin(T * 30) * 0.05 : 0), f.h + PI, (f.dive > 0 ? (1 - f.dive / DIVE_T) * PI * 2 : 0) + Math.sin(T * 6.5) * 0.012 * run);
+          f.pitch += (want - f.pitch) * Math.min(1, dt * 2.2);
+          const run = Math.min(1, Math.abs(f.v) / T_V), bob = Math.sin(T * 13) * 0.015 * run, dip = soft(f.quake) * 0.07 + (f.shake > 0 ? 0.12 * Math.min(1, f.shake * 4) : 0);
+          f.duck += ((f.dive > 0 ? 0.6 : 0) - f.duck) * Math.min(1, dt * 12); // a dive ducks: down low over the road and up again, looking the same way all along
+          cam.position.set(f.x, EYE + bob - dip - f.duck, f.z);
+          cam.rotation.set(f.pitch, f.h + PI, 0);
         }
         // the arrow along the top says where the giant is, and how far
         const side = clamp(-rel / 1.2, -1, 1), behind = Math.abs(rel) > 1.9;
