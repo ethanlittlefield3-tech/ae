@@ -29,10 +29,10 @@ const TYPES = {
 };
 // what each admiral flies. o: where each ship sits in the formation (forward, right)
 const ROLES = {
-  dread: { name: 'DREADNOUGHT', nick: 'THE BIG BOY', sp: 4.4, turn: 1.05, special: 'MEGA BEAM', sub: 'aim the nose, then fire', cd: 15, ships: [['dread', 0, 0]], scale: 2.2, deck: 1.75 },
-  carrier: { name: 'CARRIER', nick: 'MOTHER HEN', sp: 5.2, turn: 1.45, special: 'SCRAMBLE', sub: 'every fighter, angry', cd: 14, ships: [['carrier', 0, 0]], scale: 1.9, deck: 0.95 },
-  wolves: { name: 'DESTROYERS', nick: 'THE WOLF PACK', sp: 9.5, turn: 2.6, special: 'TORPEDOES', sub: 'two each, they chase', cd: 10, ships: [['destroyer', 1.6, 0], ['destroyer', -1.6, -3], ['destroyer', -1.6, 3], ['destroyer', -4.4, 0]], scale: 1.5, deck: 0.7 },
-  shield: { name: 'FRIGATES', nick: 'THE HALL MONITORS', sp: 7, turn: 2, special: 'BUBBLE', sub: 'shield and fix friends', cd: 16, ships: [['frigate', 0, 0], ['frigate', -3, -3.4], ['frigate', -3, 3.4]], scale: 1.6, deck: 0.85 },
+  dread: { name: 'DREADNOUGHT', sp: 4.4, turn: 1.05, special: 'MEGA BEAM', sub: 'point at them first', brief: 'point your nose at them first', cd: 15, ships: [['dread', 0, 0]], scale: 2.2, deck: 1.75 },
+  carrier: { name: 'CARRIER', sp: 5.2, turn: 1.45, special: 'SCRAMBLE', sub: 'all fighters attack', brief: 'all your fighters attack', cd: 14, ships: [['carrier', 0, 0]], scale: 1.9, deck: 0.95 },
+  wolves: { name: 'DESTROYERS', sp: 9.5, turn: 2.6, special: 'TORPEDOES', sub: 'they chase enemy ships', brief: 'they chase enemy ships', cd: 10, ships: [['destroyer', 1.6, 0], ['destroyer', -1.6, -3], ['destroyer', -1.6, 3], ['destroyer', -4.4, 0]], scale: 1.5, deck: 0.7 },
+  shield: { name: 'FRIGATES', sp: 7, turn: 2, special: 'BUBBLE', sub: 'shields and fixes friends', brief: 'shields and fixes friends near you', cd: 16, ships: [['frigate', 0, 0], ['frigate', -3, -3.4], ['frigate', -3, 3.4]], scale: 1.6, deck: 0.85 },
 };
 const ROLE_ORDER = ['dread', 'carrier', 'wolves', 'shield'];
 const AI_NAMES = ['AUTOPILOT', 'DESIGNATED DRIVER', 'THE INTERN', 'SPACE GRANDPA', 'CPT. SOBER', 'SOME GUY', 'THE ROOMBA', 'MOM'];
@@ -53,10 +53,10 @@ export default {
   tagline: 'Two navies. One keg. Every admiral is drunk.',
   tags: ['Space battle', 'Team vs team', 'Blow up their station'],
   story: 'Two space navies are fighting over the last keg in the galaxy.',
-  how: ['Two teams. You fly your own ships. They shoot by themselves.', 'Get more ships next to the KEG than the other team. When it is full, it blasts their station.', 'SPECIAL is your big move. BOOST makes you faster.', 'Ships sunk? You get new ones in a few seconds.'],
-  phone: 'Stick: fly your ships\nSPECIAL: your big move\nBOOST: go faster',
-  drinks: 'Losing team: drink 2 each. Ships sunk: drink 1. Winners hand out 1 each.',
-  wins: 'Blow up the other team\'s station.',
+  how: ['Two teams. You fly your own ships. They shoot by themselves.', 'Get more ships next to the KEG than the other team. When it is full, it blasts their station.', 'Every fleet has its own big move. BOOST makes you faster.', 'All your ships sunk? You get new ones in a few seconds.'],
+  phone: 'Stick: fly your ships\nBOOST: go faster\nBig move: MEGA BEAM, SCRAMBLE, TORPEDOES or BUBBLE',
+  drinks: 'Losing team: drink 2 each. All your ships sunk: drink 1. Winners hand out 1, most damage hands out 3.',
+  wins: 'Blow up their station, or have the healthier one when time runs out.',
 
   create(ctx) {
     const { players, hud, THREE: _T } = ctx; void _T;
@@ -254,14 +254,14 @@ export default {
       if (f.ch) f.ch.root.visible = false; f.tag.visible = false;
       feed(by ? `<b style="color:${by.col}">${esc(by.name)}</b> sank <b style="color:${f.col}">${esc(f.name)}</b>` : `<b style="color:${f.col}">${esc(f.name)}</b> was sunk`);
       say(pickOf(by ? SAY.wipe(by.name, f.name) : kegging ? SAY.kegged(f.name) : SAY.wipe0(f.name)));
-      if (f.seat) { ctx.vibrate(f.seat, 400); ctx.screen(f.seat, { kind: 'wait', title: 'SPACE DUST', body: `Your fleet is gone. The station is building you a new one: ${Math.ceil(RESPAWN)} seconds.`, theme: { acc: TEAMS[f.team].col } }); f.ui = 'dead'; }
+      if (f.seat) { ctx.vibrate(f.seat, 400); ctx.screen(f.seat, { kind: 'wait', title: 'SPACE DUST', body: `All your ships are gone. New ones in ${Math.ceil(f.dead)} seconds.`, theme: { acc: TEAMS[f.team].col } }); f.ui = 'dead'; }
     }
     function win(t, how) {
       if (phase !== 'fight') return; winner = t; why = how; phase = 'end'; pt = ctx.test ? 1.5 : 5;
       const lost = ST[1 - t];
       if (how === 'boom') { ts = 0.35; for (let i = 0; i < 14; i++) setTimeout(() => { boom(lost.x + (Math.random() - 0.5) * 12, lost.z + (Math.random() - 0.5) * 12, 2.5 + Math.random() * 3.5, i % 3 ? 0xff7a20 : 0xffe0c0, 0.9); shake = 1.2; }, i * 120); setTimeout(() => { lost.root.visible = false; boom(lost.x, lost.z, 14, 0xffc080, 1.2); }, 900); snd('bt-big', 1); }
-      ctx.banner(`THE ${TEAMS[t].name} WIN`, how === 'boom' ? `the ${TEAMS[1 - t].name} station is a fireball` : 'healthier station when the clock ran out', ctx.test ? 1 : 4);
-      for (const f of F) { if (f.ch) f.ch.st.move = f.team === t ? 'dance' : 'sulk'; if (f.seat) ctx.screen(f.seat, { kind: 'wait', title: f.team === t ? 'VICTORY' : 'DEFEAT', body: f.team === t ? 'The keg is yours. Hand out some sips.' : 'Drink up, admiral.', theme: { acc: TEAMS[f.team].col } }); }
+      ctx.banner(`THE ${TEAMS[t].name} WIN`, how === 'boom' ? `the ${TEAMS[1 - t].name} station blew up` : 'time ran out: their station is healthier', ctx.test ? 1 : 4);
+      for (const f of F) { if (f.ch) f.ch.st.move = f.team === t ? 'dance' : 'sulk'; if (f.seat) ctx.screen(f.seat, { kind: 'wait', title: f.team === t ? 'VICTORY' : 'DEFEAT', body: f.team === t ? 'The keg is yours.' : 'Your team lost. Drink 2.', theme: { acc: TEAMS[f.team].col } }); }
     }
 
     // ================= the specials =================
@@ -287,7 +287,7 @@ export default {
     }
     function kegFire(t) {
       keg.m = 0; keg.lock = KEG_LOCK; keg.fire = { t, c: ctx.test ? 0.6 : 2.2 };
-      ctx.banner('KEG CANNON', `${TEAMS[t].short} is pouring · off the middle line!`, ctx.test ? 0.6 : 2.2); say(pickOf(SAY.keg(TEAMS[t].short)));
+      ctx.banner('KEG CANNON', 'get off the middle line!', ctx.test ? 0.6 : 2.2); say(pickOf(SAY.keg(TEAMS[t].short)));
       feed(`<b style="color:${TEAMS[t].col}">${TEAMS[t].name}</b> tapped the keg`); ctx.tone({ type: 'sawtooth', f0: 80, f1: 600, dur: ctx.test ? 0.6 : 2.2, vol: 0.06 });
     }
     function kegBlast(t) {
@@ -347,10 +347,10 @@ export default {
 
     // ================= the HUD: a tactical holo look; station bars and the keg up top, the admirals along the bottom =================
     const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-    const card = f => `<div class="bt-adm${f.seat ? '' : ' ai'}" style="--pc:${f.col}"><div class="nm"><span>${esc(f.name)}</span><i>${f.RL.nick.replace(/^THE /, '')}</i></div><div class="hp"><i></i></div><div class="sp"><em>${f.RL.special}</em><b></b></div><div class="dead">SUNK <b></b></div></div>`;
+    const card = f => `<div class="bt-adm${f.seat ? '' : ' ai'}" style="--pc:${f.col}"><div class="nm"><span>${esc(f.name)}</span><i>${f.RL.name}</i></div><div class="hp"><i></i></div><div class="sp"><em>${f.RL.special}</em><b></b></div><div class="dead">SUNK <b></b></div></div>`;
     hud.innerHTML = `<div class="bt-scan"></div>
       <div class="bt-top"><div class="bt-st red"><div class="tn">${TEAMS[0].name}</div><div class="bar"><i></i><u></u></div><small>STATION</small></div>
-        <div class="bt-mid"><div class="bt-clock">4:00</div><div class="bt-keg"><span class="l">◀</span><div class="kbar"><i></i><b>🍺</b></div><span class="r">▶</span></div><small class="bt-kegtxt">THE KEG</small></div>
+        <div class="bt-mid"><div class="bt-clock">4:00</div><div class="bt-keg"><span class="l">◀</span><div class="kbar"><i></i><b>🍺</b></div><span class="r">▶</span></div><small class="bt-kegtxt">GET NEAR THE KEG</small></div>
         <div class="bt-st blue"><div class="tn">${TEAMS[1].name}</div><div class="bar"><i></i><u></u></div><small>STATION</small></div></div>
       <div class="bt-side red">${F.filter(f => f.team === 0).map(card).join('')}</div><div class="bt-side blue">${F.filter(f => f.team === 1).map(card).join('')}</div>
       <div class="bt-feed"></div><div class="bt-say"></div>`;
@@ -369,7 +369,7 @@ export default {
       ST.forEach((s, t) => { setW(el.st[t].querySelector('.bar i'), s.hp / s.max); el.st[t].classList.toggle('hit', s.flash > 0); el.st[t].classList.toggle('low', s.hp / s.max < 0.3); });
       const m = keg.m / 100; el.kbar.style.left = (m < 0 ? 50 + m * 50 : 50).toFixed(1) + '%'; setW(el.kbar, Math.abs(m) * 0.5);
       el.kbar.className = m < 0 ? 'red' : 'blue'; el.kmug.style.left = (50 + m * 50).toFixed(1) + '%';
-      const kt = keg.fire ? 'KEG CANNON!' : keg.lock > 0 ? `KEG REFILLING ${Math.ceil(keg.lock)}` : keg.cont ? 'FIGHT FOR THE KEG' : Math.abs(keg.m) > 2 ? `${TEAMS[keg.m < 0 ? 0 : 1].short} IS POURING` : 'THE KEG';
+      const kt = keg.fire ? 'KEG CANNON!' : keg.lock > 0 ? `KEG BACK IN ${Math.ceil(keg.lock)}` : keg.cont ? 'FIGHT FOR THE KEG' : Math.abs(keg.m) > 2 ? `${TEAMS[keg.m < 0 ? 0 : 1].short} FILLS THE KEG` : 'GET NEAR THE KEG';
       if (el.ktxt.textContent !== kt) el.ktxt.textContent = kt;
       for (const f of F) {
         setW(f.el.hp, f.dead ? 0 : fleetHp(f)); f.el.root.classList.toggle('sunk', f.dead > 0); if (f.dead > 0) { const s = String(Math.ceil(f.dead)); if (f.el.dead.textContent !== s) f.el.dead.textContent = s; }
@@ -380,7 +380,7 @@ export default {
     function phone(f, force) {
       if (!f.seat) return; const ready = f.cd <= 0, bready = f.bcd <= 0, key = `stick${ready}${bready}`;
       if (!force && f.ui === key) return; f.ui = key;
-      ctx.screen(f.seat, { kind: 'stick', hint: `${TEAMS[f.team].name} · ${f.RL.name}`, theme: { acc: TEAMS[f.team].col }, buttons: [{ label: f.RL.special, sub: ready ? f.RL.sub : 'recharging…' }, { label: 'BOOST', sub: bready ? 'engines to max' : 'cooling down…' }] });
+      ctx.screen(f.seat, { kind: 'stick', hint: 'Fly your ships', theme: { acc: TEAMS[f.team].col }, buttons: [{ label: f.RL.special, sub: ready ? f.RL.sub : 'not ready yet' }, { label: 'BOOST', sub: bready ? 'go faster' : 'not ready yet' }] });
     }
 
     // ================= the camera: the whole arena from above, a swoop in at the start, a shake on big hits =================
@@ -434,7 +434,7 @@ export default {
       }
       // the admiral rides the first ship still flying
       if (f.ch) { const h = flag(f); if (h) { f.ch.root.position.set(h.x, RL.deck + Math.sin(T * 2 + h.bob) * 0.12, h.z); f.ch.root.rotation.y = PI / 2 - h.a; f.ch.st.move = f.charge > 0 || f.aggro > 0 || f.bubble > 0 ? 'cheer' : f.boost > 0 ? 'panic' : phase === 'fight' ? 'stand' : f.ch.st.move; } }
-      if (f.seat && phase === 'fight') { phone(f); if ((f.st -= dt) <= 0) { f.st = 0.3; ctx.status(f.seat, { msg: `${f.RL.nick} · ${Math.round(fleetHp(f) * 100)}%`, hp: fleetHp(f), color: TEAMS[f.team].col }); } }
+      if (f.seat && phase === 'fight') { phone(f); if ((f.st -= dt) <= 0) { f.st = 0.3; ctx.status(f.seat, { msg: `${f.RL.name} · ${Math.round(fleetHp(f) * 100)}%`, hp: fleetHp(f), color: TEAMS[f.team].col }); } }
     }
     function guns(dt) {
       const all = [];
@@ -556,14 +556,15 @@ export default {
     // ================= start =================
     F.forEach(spawnFleet);
     for (const f of F) if (f.seat) ctx.status(f.seat, { msg: `${TEAMS[f.team].name} · ${f.RL.name}`, color: TEAMS[f.team].col });
-    ctx.banner('RED vs BLUE', `the ${TEAMS[0].name} vs the ${TEAMS[1].name} · blow up their station`, ctx.test ? 0.8 : 3.4);
+    ctx.banner('RED vs BLUE', '', ctx.test ? 0.8 : 3.4);
+    ctx.brief({ title: 'RED vs BLUE', text: 'Stay close to the KEG. It blasts their station.', each: s => { const f = F.find(f => f.seat === s); return f && { title: `YOU FLY THE ${f.RL.name}`, body: `You are on team ${TEAMS[f.team].short}.\nYour ships shoot by themselves.\n\nStick: fly\n${f.RL.special}: ${f.RL.brief}\nBOOST: go faster` }; } });
     G.update = dt0 => {
       const dt = Math.min(0.05, dt0) * ts; T += dt; soundT -= dt0; pt -= dt0;
       if ((sayT -= dt0) <= 0) el.say.classList.remove('pop');
       for (let i = feedQ.length - 1; i >= 0; i--) { if ((feedQ[i].t -= dt0) <= 0) { feedQ[i].d.remove(); feedQ.splice(i, 1); } }
       if (phase === 'intro' && pt <= 0) { phase = 'fight'; ctx.banner('FIGHT', '', 0.8); say(pickOf(SAY.start)); ctx.tone({ type: 'square', f0: 440, f1: 880, dur: 0.3, vol: 0.1 }); }
       if (phase === 'fight') { const c0 = clock; clock -= dt;
-        if (c0 > 60 && clock <= 60 && LIMIT > 90) { surge = true; ctx.banner('LAST MINUTE', 'the keg fills twice as fast · fleets rebuild faster', ctx.test ? 0.8 : 2.4); hud.classList.add('surge'); ctx.tone({ type: 'sawtooth', f0: 220, f1: 660, dur: 0.6, vol: 0.08 }); }
+        if (c0 > 60 && clock <= 60 && LIMIT > 90) { surge = true; ctx.banner('LAST MINUTE', 'the keg fills twice as fast', ctx.test ? 0.8 : 2.4); hud.classList.add('surge'); ctx.tone({ type: 'sawtooth', f0: 220, f1: 660, dur: 0.6, vol: 0.08 }); }
         if (clock <= 10 && Math.ceil(c0) !== Math.ceil(clock)) ctx.tone({ type: 'square', f0: clock <= 3 ? 1320 : 880, dur: 0.08, vol: 0.06 });
         if (clock <= 0) { clock = 0; const a = ST[0].hp / ST[0].max, b = ST[1].hp / ST[1].max; const d = [0, 1].map(t => F.filter(f => f.team === t).reduce((s, f) => s + f.dmg, 0)); win(Math.abs(a - b) > 0.005 ? (a > b ? 0 : 1) : (d[0] >= d[1] ? 0 : 1), 'time'); } }
       if (phase === 'end') { ts = Math.min(1, ts + dt0 * 0.25); if (pt <= 0 && !G.done) finish(); }

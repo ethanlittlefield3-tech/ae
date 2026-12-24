@@ -310,7 +310,7 @@ try {
   ok('Fences and hedges come at the runners', await waitFor(tv, () => AE.game.obs.length > 0));
   ok('Nobody jumping means somebody gets busted', await waitFor(tv, () => AE.game.R.some(p => p.out), null, 60000));
   const bustedI = await tv$(() => window.__busted != null ? window.__busted : AE.game.R.findIndex(p => p.out));
-  ok('A busted player\'s phone turns into the dog button', await waitFor(phones[bustedI], () => /SIC/.test(document.getElementById('scr').textContent)));
+  ok('A busted player\'s phone turns into the dog button', await waitFor(phones[bustedI], () => /SEND DOG/.test(document.getElementById('scr').textContent)));
   await tv.screenshot({ path: 'tests/out/tv-bluelights.png' }); await phones[1].screenshot({ path: 'tests/out/phone-stick.png' });
   ok('BLUE LIGHTS draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => { if (AE.game && AE.game.dog) AE.game.dog.cool = 0; });

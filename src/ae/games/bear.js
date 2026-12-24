@@ -31,7 +31,7 @@ export default {
   tags: ['Top-down', 'Last camper standing', '3 rounds'],
   story: 'There is a bear in the camp. Do not be the slowest.',
   how: ['The bear chases whoever is closest.', 'When it stands up, it is about to charge. Get off the red strip.', 'SHOVE a friend to knock them down. Nobody close? You DIVE.', 'Eaten? Come back as a raccoon and TRIP people.'],
-  phone: 'Stick: run\nButton: SHOVE or DIVE\nAs a raccoon: TRIP',
+  phone: 'Stick: run\nButton: SHOVE or DIVE\nEaten? TRIP a friend',
   drinks: 'First one eaten: drink 1. Most rounds won hands out 2.',
   wins: 'Be the last one the bear has not eaten.',
 
@@ -198,13 +198,13 @@ export default {
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), dist = (ax, az, bx, bz) => { const x = ax - bx, z = az - bz; return Math.sqrt(x * x + z * z); };
     const roar = (v = 1) => { ctx.sfx(ctx.hasSound('bc-roar') ? 'bc-roar' : 'thud', v, 0.6); ctx.tone({ type: 'sawtooth', f0: 125, f1: 52, dur: 0.8, vol: 0.18 * v }); ctx.noise({ dur: 0.6, vol: 0.12 * v, f: 420 }); };
 
-    const humanScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'SHOVE', sub: 'a friend in front · nobody there: DIVE' }] });
+    const humanScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'SHOVE', sub: 'nobody close? you DIVE' }] });
     function startRound() {
       round++; phase = 'intro'; pt = ctx.test ? 1 : 3; tR = 0; firstOut = null; lane.visible = false; slow = 0;
       Cs.forEach((c, i) => { const a = i / n * PI * 2 + 0.3; Object.assign(c, { x: Math.cos(a) * 4, z: Math.sin(a) * 3.3, h: a, vx: 0, vz: 0, out: false, stun: 0, cool: 0, want: 0, act: 0, dive: 0, fly: 0, hop: 0 }); c.ch.root.visible = true; c.coon.visible = false; c.ch.st.move = 'stand'; c.ch.st.spin = 0; c.warn.visible = false; humanScreen(c); ctx.status(c.seat, { msg: `ROUND ${round} OF ${ROUNDS}` }); });
       for (const t of tents) { t.flat = false; t.up = 1; } layStones(); way.t = 0;
       const s = rnd() < 0.5 ? -1 : 1; Object.assign(bear, { x: s * (AX + 3), z: (rnd() - 0.5) * 3, h: -s * PI / 2, v: 0, tgt: null, eats: 0, on: false, st: 'watch', t: 0, next: 4.5, hid: 0, up: 0, open: 0, roll: 0, swipe: 0, lean: 0 }); // it comes up one of the two trails
-      roster(); say(round === 1 ? 'SOMETHING IS IN THE TREES' : `ROUND ${round}. IT IS STILL HUNGRY.`); ctx.banner(`ROUND ${round}`, 'do not be the closest one', ctx.test ? 0.8 : 2.4);
+      roster(); say(round === 1 ? 'SOMETHING IS IN THE TREES' : `ROUND ${round}. IT IS STILL HUNGRY.`); ctx.banner(`ROUND ${round}`, 'the bear chases whoever is closest', ctx.test ? 0.8 : 2.9);
     }
     function eat(c) { // a swipe, and they fly: they land across the camp as a raccoon
       c.out = true; c.eaten++; c.stun = c.dive = 0; c.warn.visible = false; c.fly = FLY; c.fx = c.x; c.fz = c.z;
@@ -212,14 +212,14 @@ export default {
       if (!firstOut) { firstOut = c; c.first++; }
       bear.eats++; bear.st = 'eat'; bear.t = 1.35; bear.swipe = 1; bear.v = 0; bear.tgt = null; bear.next = Math.max(bear.next, 2); lane.visible = false; shake = 0.9; slow = 0.22; roar(); ctx.sfx('thud', 0.9); ctx.vibrate(c.seat, 500); puff(c.x, 0.7, c.z, 10, 3.5, 0.2);
       say(pickOf(SAY.eat(c.seat.name))); roster();
-      ctx.screen(c.seat, { kind: 'stick', hint: 'You are a raccoon now', buttons: [{ label: 'TRIP', sub: 'run into a camper' }] }); ctx.status(c.seat, { msg: 'RACCOON' });
+      ctx.screen(c.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'TRIP', sub: 'get close to a friend' }] }); ctx.status(c.seat, { msg: 'EATEN: YOU ARE A RACCOON' });
     }
     function endRound() {
       const left = Cs.filter(c => !c.out); phase = 'over'; pt = ctx.test ? 1.2 : 3.4; lane.visible = false;
       for (const c of left) { c.wins++; c.dive = c.stun = c.act = 0; c.ch.st.spin = 0; c.ch.st.move = 'cheer'; }
-      ctx.banner(left.length ? `${left.map(c => c.seat.name).join(' & ')} SURVIVED` : 'THE BEAR ATE EVERYONE', firstOut ? `${firstOut.seat.name} went first: that is a sip` : '', pt);
+      ctx.banner(left.length ? `${left.map(c => c.seat.name).join(' & ')} SURVIVED` : 'THE BEAR ATE EVERYONE', firstOut ? `${firstOut.seat.name} was eaten first and drinks 1` : '', pt);
       ctx.sfx(ctx.hasSound('bc-win') ? 'bc-win' : 'ding', 0.8); roster(); bear.on = false;
-      for (const c of Cs) { c.warn.visible = false; ctx.screen(c.seat, { kind: 'wait', title: c.out ? 'Eaten' : 'You survived', body: c === firstOut ? 'You went first. Drink.' : c.out ? 'Mmm. Crunchy.' : 'For now.' }); }
+      for (const c of Cs) { c.warn.visible = false; ctx.screen(c.seat, { kind: 'wait', title: c.out ? 'Eaten' : 'You survived', body: c === firstOut ? 'You were eaten first. Drink 1.' : c.out ? 'Mmm. Crunchy.' : 'For now.' }); }
     }
     function finish() {
       const best = Math.max(...Cs.map(c => c.wins)), top = Cs.filter(c => c.wins === best && best > 0);
