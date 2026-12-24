@@ -24,12 +24,30 @@ export function resolve(alive, pick, nd) {
   return { shots, hits, by, down, froze, ducked };
 }
 
+// In what order the shots are told, one moment after another; more than one shot in a moment go off together. Shots that drop
+// nobody go first. Nobody fires after they have dropped: a shot that drops somebody waits for theirs, and where that goes
+// round in a ring (they shot each other) the ring goes off as one. r: what resolve said, nd: how many shots drop you.
+export function volley(r, nd, rnd = Math.random) {
+  const left = r.shots.map(s => ({ s, k: (r.down.includes(s.to) ? 10 + r.down.indexOf(s.to) : 0) + rnd() * 0.9 })).sort((a, b) => a.k - b.k).map(o => o.s), hit = {}, out = [];
+  const own = i => left.find(s => s.from === i), drops = s => r.down.includes(s.to) && (hit[s.to] || 0) + 1 === nd;
+  const take = s => { left.splice(left.indexOf(s), 1); hit[s.to] = (hit[s.to] || 0) + 1; return s; };
+  while (left.length) {
+    const safe = left.find(s => !drops(s) || !own(s.to));
+    if (safe) { out.push([take(safe)]); continue; }
+    const ring = []; let s = left[0]; while (s) { const d = drops(s); ring.push(take(s)); s = d ? own(s.to) : null; }
+    out.push(ring);
+  }
+  return out;
+}
+
 // Is it over after this round? standing: still up. fell: dropped this round by shots (not the ones who fell asleep).
-// A round that leaves fewer than the target standing is a draw: the ones who dropped in it share the win with those still up.
+// A round that leaves fewer than the target standing is a draw: the empty places go to the ones who dropped in it with the
+// fewest hits this round, then the fewest all game (hits, taken); only a dead heat for the last place lets more than the target win.
 // Past the last round the sheriff rides in: whoever took the fewest hits all game wins (all of them on a tie).
-export function settle({ standing, fell, n, round, maxRounds, taken }) {
-  const t = target(n);
-  if (standing.length <= t) return { over: true, winners: standing.length < t ? [...standing, ...fell] : [...standing], draw: standing.length < t && fell.length > 0, why: 'last' };
+export function settle({ standing, fell, n, round, maxRounds, taken, hits = {} }) {
+  const t = target(n), holes = i => (hits[i] || 0) * 1000 + (taken[i] || 0), room = t - standing.length;
+  const worst = room > 0 && fell.length ? fell.map(holes).sort((a, b) => a - b)[Math.min(room, fell.length) - 1] : 0;
+  if (standing.length <= t) return { over: true, winners: room > 0 ? [...standing, ...fell.filter(i => holes(i) <= worst)] : [...standing], draw: standing.length < t && fell.length > 0, why: 'last' };
   if (round >= maxRounds) { const few = Math.min(...standing.map(i => taken[i] || 0)); return { over: true, winners: standing.filter(i => (taken[i] || 0) === few), draw: false, why: 'sheriff' }; }
   return { over: false, winners: [], draw: false, why: '' };
 }
@@ -38,11 +56,12 @@ export function settle({ standing, fell, n, round, maxRounds, taken }) {
 export const tick = (hour, quiet) => quiet ? Math.min(NOON, hour + 1) : hour;
 
 // A bot's pick. me: its number; alive: everyone standing; ducks: its ducks left; grudge: who shot at it last round
-// (numbers); aimedAt: how many aimed at it last round; lead: someone to gang up on (the most dangerous); rnd: 0..1.
-export function botPick({ me, alive, ducks, grudge = [], aimedAt = 0, lead = null, rnd = Math.random }) {
+// (numbers); aimedAt: how many aimed at it last round; lead: someone to gang up on (the most dangerous); one: one shot drops you now;
+// rnd: 0..1.
+export function botPick({ me, alive, ducks, grudge = [], aimedAt = 0, lead = null, one = false, rnd = Math.random }) {
   const others = alive.filter(i => i !== me); if (!others.length) return 'duck';
   if (ducks > 0 && aimedAt >= 2 && rnd() < 0.7) return 'duck';          // they came for me last time: get low
-  if (ducks > 0 && others.length >= 4 && rnd() < 0.12) return 'duck';   // a nervous one now and then
+  if (ducks > 0 && (one || others.length >= 4) && rnd() < (one ? 0.3 : 0.12)) return 'duck'; // a nervous one now and then, more of them when one shot does it
   const g = grudge.filter(i => others.includes(i));
   if (g.length && rnd() < 0.55) return g[Math.floor(rnd() * g.length)]; // pay them back
   if (lead != null && others.includes(lead) && rnd() < 0.45) return lead; // the herd goes for the same one

@@ -681,7 +681,7 @@ test('BAD TRIP: the worst friend of a trip drinks, so does whoever never got out
 });
 
 // ----- STANDOFF: shots, ducks, high noon, the end and the drinks -----
-import { DUCKS as SO_DUCKS, need as soNeed, target as soTarget, resolve as soResolve, settle as soSettle, tick as soTick, botPick as soBot, tally as soTally, NOON as SO_NOON, START_HOUR as SO_START } from '../src/ae/games/standoff-logic.js';
+import { DUCKS as SO_DUCKS, need as soNeed, target as soTarget, resolve as soResolve, settle as soSettle, tick as soTick, botPick as soBot, tally as soTally, volley as soVolley, NOON as SO_NOON, START_HOUR as SO_START } from '../src/ae/games/standoff-logic.js';
 test('STANDOFF: two shots drop you, one only grazes, and a duck makes every shot at you miss', () => {
   const picks = { 0: 2, 1: 2, 2: 0, 3: 'duck', 4: 3 };
   const r = soResolve([0, 1, 2, 3, 4], i => picks[i], 2);
@@ -715,6 +715,24 @@ test('STANDOFF: it ends at two standing; a round that leaves fewer is a draw sha
   assert.equal(soSettle({ standing: [0, 1, 2], fell: [], n: 6, round: 4, maxRounds: 12, taken: {} }).over, false);
   const sh = soSettle({ standing: [0, 1, 2], fell: [], n: 6, round: 12, maxRounds: 12, taken: { 0: 2, 1: 0, 2: 1 } }); assert.ok(sh.over); assert.equal(sh.why, 'sheriff'); assert.deepEqual(sh.winners, [1]);
   assert.deepEqual(soSettle({ standing: [0], fell: [1], n: 2, round: 2, maxRounds: 12, taken: {} }).winners, [0]);
+});
+test('STANDOFF: a draw goes to those who took the fewest shots in it, then the fewest all game; only a dead heat crowns more than two', () => {
+  const d = (o) => soSettle({ n: 6, round: 5, maxRounds: 12, taken: {}, ...o }).winners;
+  assert.deepEqual(d({ standing: [1], fell: [2, 3, 4], hits: { 2: 2, 3: 1, 4: 2 } }), [1, 3]);
+  assert.deepEqual(d({ standing: [1], fell: [2, 3], hits: { 2: 1, 3: 1 }, taken: { 2: 1, 3: 2 } }), [1, 2]);
+  assert.deepEqual(d({ standing: [], fell: [0, 2, 3, 5], hits: { 0: 1, 2: 1, 3: 1, 5: 1 }, taken: { 0: 3, 2: 1, 3: 1, 5: 2 } }), [2, 3]);
+  assert.deepEqual(d({ standing: [], fell: [0, 2, 3], hits: { 0: 1, 2: 1, 3: 1 }, taken: { 0: 1, 2: 1, 3: 1 } }), [0, 2, 3]);
+});
+test('STANDOFF: the shots are told one by one, each once; nobody fires after they have dropped, and two who shot each other go off together', () => {
+  let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let n = 2; n <= 7; n++) for (let g = 0; g < 400; g++) for (const nd of [1, 2]) {
+    const alive = [...Array(n).keys()], picks = alive.map(i => rnd() < 0.15 ? 'duck' : (i + 1 + Math.floor(rnd() * (n - 1))) % n), r = soResolve(alive, i => picks[i], nd), v = soVolley(r, nd, rnd);
+    assert.equal(v.flat().length, r.shots.length); assert.equal(new Set(v.flat().map(x => x.from)).size, r.shots.length);
+    const hit = {}, gone = new Set();
+    for (const m of v) { for (const x of m) assert.ok(!gone.has(x.from), 'fired after dropping'); for (const x of m) if (r.down.includes(x.to) && (hit[x.to] = (hit[x.to] || 0) + 1) >= nd) gone.add(x.to); }
+    assert.deepEqual([...gone].sort(), r.down.slice().sort());
+  }
+  const duel = soResolve([0, 1], i => 1 - i, 1); assert.deepEqual(soVolley(duel, 1, rnd).map(m => m.length), [2]);
 });
 test('STANDOFF: bots never shoot themselves or the fallen, and only duck when they have one', () => {
   let s = 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
