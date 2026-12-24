@@ -1433,18 +1433,31 @@ try {
   await letGo(phones[0], 60);
   await tv$(() => AE.game.finishCut());
   ok('The whole line cut opens him up', await waitFor(tv, () => AE.game.phase === 'work', null, 6000));
-  { const k = await tv$(() => { const G = AE.game, it = G.items.find(x => x.kind === 'obj' && x.state === 'in'); G.place(1, it.x, it.z); return it.k; });
+  { const k = await tv$(() => { const G = AE.game, it = G.items.find(x => x.kind === 'obj' && x.state === 'in' && !x.stuck); G.place(1, it.x, it.z); return it.k; });
     await holdOn(phones[1], 0, 61);
     ok('Holding GRAB with the tongs on a swallowed thing picks it up', await waitFor(tv, () => !!AE.game.F[1].held, null, 6000), k);
     await tv$(() => { const G = AE.game; G.place(1, G.BIN.x, G.BIN.z); }); await tv.waitForTimeout(300); await letGo(phones[1], 61);
     ok('...and letting go over the bin bins it', await waitFor(tv, k => AE.game.items.some(x => x.k === k && x.state === 'binned'), k, 6000)); }
+  { const k = await tv$(() => { const G = AE.game, it = G.items.find(x => x.stuck); G.place(0, it.x, it.z); return it.k; });
+    await holdOn(phones[0], 0, 67);
+    ok('Holding CUT on a thing that is stuck cuts it loose', await waitFor(tv, k => { const G = AE.game, it = G.items.find(x => x.k === k && x.kind === 'obj'); if (it.stuck) G.place(0, it.x, it.z); return !it.stuck; }, k, 8000), k); await letGo(phones[0], 67); }
+  await tv$(() => { const G = AE.game, c = G.items.find(x => x.kind === 'live'); G.F.forEach((f, i) => G.place(i, 2.8, -1.1 + (i % 3) * 0.2)); G.place(1, c.x, c.z); });
+  await holdOn(phones[1], 0, 68);
+  ok('Grabbing the live crab gets you pinched, not the crab', await waitFor(tv, () => AE.game.F[1].stun > 0 && !AE.game.F[1].held, null, 6000)); await letGo(phones[1], 68);
+  await tv$(() => { const G = AE.game, c = G.items.find(x => x.kind === 'live'); G.place(1, 2.8, -1.1); G.place(4, c.x, c.z); });
+  await holdOn(phones[4], 0, 69); await waitFor(tv, () => { const G = AE.game, c = G.items.find(x => x.kind === 'live'); G.place(4, c.x, c.z); return G.F[4].charge >= 0.95; }, null, 6000); await letGo(phones[4], 69);
+  ok('A charged ZAP knocks the crab out, and that is no blunder', await waitFor(tv, () => AE.game.items.some(x => x.kind === 'live' && x.dazed > 0), null, 5000) && await tv$(() => AE.game.F[4].blunders === 0));
+  ok('...and the tongs\' phones hear about it', await waitFor(phones[1], () => /CRAB/.test(document.getElementById('pmsg').textContent), null, 6000));
+  await tv$(() => { const G = AE.game; G.F[5].over = 0; G.sleep = 0.4; G.place(5, G.PORT.x, G.PORT.z); });
+  await holdOn(phones[5], 0, 70);
+  ok('Holding JAB tops the sleep up, and holding on after it is full is an overdose: flatline', await waitFor(tv, () => { const G = AE.game; G.place(5, G.PORT.x, G.PORT.z); return G.flat && G.F[5].blunders === 1; }, null, 9000)); await letGo(phones[5], 70);
   await tv$(() => { const G = AE.game; G.wake(); G.place(5, G.PORT.x, G.PORT.z); });
   ok('When he wakes up the syringe\'s phone says so', await waitFor(phones[5], () => /AWAKE/i.test(document.getElementById('pmsg').textContent), null, 6000));
   await holdOn(phones[5], 0, 62);
   // awake, he jostles the hands at random: keep the needle on the IV port while JAB is held (on the couch a friend steers back)
   ok('Holding JAB on the IV puts him back to sleep', await waitFor(tv, () => { const G = AE.game; if (!G.awake) return true; G.place(5, G.PORT.x, G.PORT.z); return false; }, null, 6000));
   await letGo(phones[5], 62);
-  await tv$(() => { const G = AE.game, h = G.heart(); G.flatline(); G.F.forEach((f, i) => i !== 4 && G.place(i, 2.8, -1.2 + (i % 3) * 0.2)); G.place(4, h.x, h.z); });
+  await tv$(() => { const G = AE.game, h = G.heart(); if (!G.flat) G.flatline(); G.F.forEach((f, i) => i !== 4 && G.place(i, 2.8, -1.2 + (i % 3) * 0.2)); G.place(4, h.x, h.z); });
   for (let k = 0; k < 2; k++) { await holdOn(phones[4], 0, 63 + k); await waitFor(tv, () => AE.game.F[4].charge >= 0.95, null, 5000); await letGo(phones[4], 63 + k); await waitFor(tv, n => AE.game.shocks >= n, k + 1, 4000); }
   ok('A flatline: two charged ZAPs on the heart start it again', await waitFor(tv, () => !AE.game.flat && AE.game.shocks >= 2, null, 4000), JSON.stringify(await tv$(() => [AE.game.flat, AE.game.shocks])));
   await tv$(() => { const G = AE.game; G.bleed(-0.5, 0.42); G.place(3, -0.5, 0.42); });
@@ -1461,6 +1474,11 @@ try {
   await tv$(() => AE.game.staple());
   ok('Every staple in: SAVED', await waitFor(tv, () => AE.game.saved === 1, null, 6000));
   ok('Then another round, and the next patient', await waitFor(tv, () => AE.game.caseI === 1 && AE.game.phase !== 'saved', null, 12000));
+  ok('Every tool has moved on to the next hand, on the phone too', await tv$(() => AE.game.F.map(f => f.tool).join()) === 'tongs,sponge,stapler,paddles,syringe,tongs,scalpel' && await waitFor(phones[6], () => (document.querySelector('.bigb[data-i="0"]')?.textContent || '').startsWith('CUT'), null, 6000));
+  await waitFor(tv, () => AE.game.phase === 'cut', null, 12000); await tv$(() => { AE.game.nurse = true; });
+  ok('Nobody touches the scalpel\'s phone: the nurse takes that hand and gets on with it', await waitFor(tv, () => AE.game.F[6].nap && AE.game.cut.filter(Boolean).length > 3, null, 40000));
+  { const za = await phones[6].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2; await phones[6].mouse.move(ax, ay); await phones[6].mouse.down(); await phones[6].mouse.move(ax + 50, ay, { steps: 4 });
+    ok('...until its player moves the stick', await waitFor(tv, () => !AE.game.F[6].nap, null, 8000)); await phones[6].mouse.up(); await tv$(() => { AE.game.nurse = false; }); }
   await tv$(() => AE.game.kill());
   ok('Run him dry and it is TIME OF DEATH', await waitFor(tv, () => AE.game.lost === 1, null, 12000));
   ok('Two patients (one lost): the shift ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));

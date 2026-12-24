@@ -1404,24 +1404,26 @@ body:has(.hud-abduction) #ae-kb { top: 40vh; bottom: auto; }
 
 /* ----- DRUNK SURGEON: an operating theatre (scrubs teal, a green heart monitor, red alarms) ----- */
 .hud-surgeon { --tl: #2EE6C8; --sc: #0B2F2C; --ok: #3BFF7A; --al: #FF3B4A; }
-.hud-surgeon .vign { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 50%, transparent 45%, #ff1a2acc 100%); transition: opacity .3s; animation: sg-pulse .6s ease-in-out infinite alternate; }
+.hud-surgeon .vign { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 50%, transparent 45%, #ff1a2acc 100%); transition: opacity .3s; }
+.hud-surgeon .vign.on { animation: sg-pulse .6s ease-in-out infinite alternate; }
 @keyframes sg-pulse { to { filter: brightness(1.5); } }
 .hud-surgeon .flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 .hud-surgeon .flash.on { animation: sg-flash .45s ease-out; }
 @keyframes sg-flash { 0% { opacity: .75; } 100% { opacity: 0; } }
 .hud-surgeon .case { position: absolute; left: 1.5vw; top: 3vh; max-width: 26vw; padding: .7vw 1vw; background: #F4F7F6; color: #0B2F2C; border-radius: 6px; border-top: .6vw solid var(--tl); box-shadow: 6px 6px 0 #0008; transform: rotate(-1.5deg); }
 .hud-surgeon .case.on { animation: pin .35s ease-out both; --tilt: -1.5deg; }
+.hud-surgeon .case.mini { padding: .45vw 1vw; } .hud-surgeon .case.mini p { display: none; } .hud-surgeon .case.mini h2 { font-size: clamp(18px, 1.7vw, 30px); margin: .15em 0 0; }
 .hud-surgeon .case b { font: 800 clamp(12px,1.04vw,16px)/1 var(--font); letter-spacing: .2em; color: #1b8f80; }
 .hud-surgeon .case b i { font-style: normal; color: #7a8f8c; }
 .hud-surgeon .case h2 { margin: .25em 0 .15em; font: 800 clamp(20px, 2.4vw, 40px)/1 var(--font); letter-spacing: .03em; }
 .hud-surgeon .case p { margin: 0; font: 600 clamp(11px, 1.05vw, 17px)/1.25 var(--font); color: #334; }
-.hud-surgeon .orders { position: absolute; left: 1.5vw; top: calc(3vh + 10.5vw); width: 26vw; display: flex; flex-direction: column; gap: .45vw; }
+.hud-surgeon .orders { position: absolute; left: 1.5vw; top: calc(3vh + 6.2vw); width: 25vw; display: flex; flex-direction: column; gap: .45vw; }
 .hud-surgeon .orders h3 { margin: 0 0 .1em; font: 800 clamp(11px, 1.1vw, 18px)/1 var(--font); letter-spacing: .3em; color: var(--tl); text-shadow: 2px 2px 0 #000; }
 .hud-surgeon .row { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .6vw; align-items: center; padding: .45vw .6vw; background: #062220e6; border-left: 4px solid var(--tl); border-radius: 4px; }
 .hud-surgeon .row.hot { border-left-color: var(--al); background: #3a0a10ee; animation: sg-hot .5s ease-in-out infinite alternate; }
 @keyframes sg-hot { to { background: #5a0e18ee; } }
 .hud-surgeon .tl { grid-row: span 2; font: 800 clamp(12px,1.04vw,17px)/1 var(--font); letter-spacing: .08em; padding: .35em .5em; border-radius: 4px; color: #0B1512; background: var(--tc); min-width: 5.4em; text-align: center; }
-.hud-surgeon .tx { font: 700 clamp(11px, 1.12vw, 18px)/1.2 var(--font); color: #EDF3EA; }
+.hud-surgeon .tx { font: 700 clamp(13px, 1.18vw, 20px)/1.2 var(--font); color: #EDF3EA; }
 .hud-surgeon .tx em { font-style: normal; color: var(--ok); margin-left: .3em; }
 .hud-surgeon .tx small { color: #8fb3ad; font-size: .92em; margin-left: .3em; }
 .hud-surgeon .who { font: 800 clamp(12px,1.04vw,16px)/1.1 var(--font); letter-spacing: .06em; }
@@ -1433,6 +1435,9 @@ body:has(.hud-abduction) #ae-kb { top: 40vh; bottom: auto; }
 .hud-surgeon .bpm small { font: 700 clamp(12px,1.04vw,17px)/1 var(--font); color: #6fae8a; margin-left: .4em; letter-spacing: .15em; }
 .hud-surgeon .vit { grid-column: 1 / 2; height: .8vw; min-height: 6px; background: #1d2a26; border-radius: 99px; overflow: hidden; align-self: center; }
 .hud-surgeon .vit i { display: block; height: 100%; background: var(--ok); transform-origin: left; transition: transform .2s; }
+.hud-surgeon .slp { grid-column: 1 / 2; height: .8vw; min-height: 6px; background: #1d2a26; border-radius: 99px; overflow: hidden; align-self: center; }
+.hud-surgeon .slp i { display: block; height: 100%; background: #5FE0FF; transform-origin: left; }
+.hud-surgeon .mon.stir .slp i { background: var(--al); } .hud-surgeon .mon.stir .sl { color: var(--al); animation: blink .5s steps(1) infinite; } .hud-surgeon .mon.full .sl { color: #5FE0FF; }
 .hud-surgeon .vl { font: 800 clamp(12px,1.04vw,17px)/1 var(--font); letter-spacing: .2em; color: #6fae8a; align-self: center; }
 .hud-surgeon .mon.low .bpm b, .hud-surgeon .mon.low .vl { color: #FFD23A; } .hud-surgeon .mon.low .vit i { background: #FFD23A; }
 .hud-surgeon .mon.flat { border-color: var(--al); animation: sg-hot .3s steps(1) infinite alternate; }
@@ -1452,7 +1457,7 @@ body:has(.hud-abduction) #ae-kb { top: 40vh; bottom: auto; }
 .hud-surgeon .stamp.ok { color: var(--ok); } .hud-surgeon .stamp.dead { color: var(--al); }
 .hud-surgeon .ae-banner { color: var(--tl); }
 body:has(.hud-surgeon) #ae-kb { top: 12vh; bottom: auto; right: 2vw; left: auto; }
-.hud-surgeon .xray { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; top: 13vh; font: 800 clamp(16px, 2vw, 34px)/1 'Courier New', monospace; letter-spacing: .5em; color: #8fd0ff; text-shadow: 0 0 12px #8fd0ff; opacity: 0; }
+.hud-surgeon .xray { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; top: 78vh; font: 800 clamp(16px, 2vw, 34px)/1 'Courier New', monospace; letter-spacing: .5em; color: #8fd0ff; text-shadow: 0 0 12px #8fd0ff; opacity: 0; }
 .hud-surgeon .xray.on { opacity: 1; animation: blink 1s steps(1) infinite; }
 .hud-abduction .ab-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, #f4ffe8 0, #b8ff9a88 30%, #0000 70%); opacity: 0; }
 .hud-abduction .ab-flash.on { animation: ab-flash .6s ease-out both; }
