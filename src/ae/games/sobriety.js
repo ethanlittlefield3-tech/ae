@@ -18,11 +18,11 @@ import { skyDome, starField, halos, pools, glowTex, moonCard } from '../dress.js
 const PI = Math.PI, LEN = 5.5, OFF = 0.3, FALL = 0.78, ROW_Z = -3, Z0 = -1.6, LAMPS = [-6, -19, -32, -45];
 const G_ = { box: (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl: (a, b, h, s = 12) => new THREE.CylinderGeometry(a, b, h, s), cone: (r, h, s = 10) => new THREE.ConeGeometry(r, h, s) };
 const TESTS = {
-  line: { name: 'WALK THE LINE', sub: 'heel to toe to the cone', say: 'Heel to toe, all the way to the cone. Eyes on your feet.', hint: 'Tipping left? Push right', how: 'Your body tips over by itself. Tipping left, push the stick right. Small pushes.', dur: 13 },
-  leg: { name: 'ONE LEG STAND', sub: 'a foot up for ten seconds', say: 'Lift one foot and count to ten. Out loud. Do not put it down.', hint: 'Tipping left? Push right', how: 'Hold LEG UP the whole time, and push the stick against the way you tip.', btn: { label: 'LEG UP', sub: 'hold it' }, dur: 10 },
-  eyes: { name: 'FOLLOW THE LIGHT', sub: 'the officer moves the penlight', say: 'Follow the light with your eyes. Only your eyes. Not your whole body.', hint: 'Look left and right', how: 'The stick is your eyes. Keep the blue dot on the white light.', dur: 10 },
-  nose: { name: 'TOUCH YOUR NOSE', sub: 'three tries, two to pass', say: 'Arms out. Touch your nose when I say. Your nose. That is your ear.', hint: '(no stick)', how: 'Press TOUCH when the dot is in the green. Two out of three.', btn: { label: 'TOUCH', sub: 'when it is on the nose' }, dur: 11 },
-  blow: { name: 'BLOW IN THIS', sub: 'stop in the green', say: 'Blow in the tube. Keep going. I will tell you when. I will not tell you when.', hint: '(no stick)', how: 'Hold BLOW, and let go when the line is in the green.', btn: { label: 'BLOW', sub: 'hold, let go in the green' }, dur: 12 },
+  line: { name: 'WALK THE LINE', sub: 'walk to the cone', say: 'Heel to toe, all the way to the cone. Eyes on your feet.', hint: 'Tipping left? Push right', how: 'Tipping left? Push the stick right. Small pushes.', tell: 'Get to the cone without falling.\n\nStick: push the other way when you tip', dur: 13 },
+  leg: { name: 'ONE LEG STAND', sub: 'one foot up for ten seconds', say: 'Lift one foot and count to ten. Out loud. Do not put it down.', hint: 'Tipping left? Push right', how: 'Hold LEG UP. Tipping left? Push the stick right.', tell: 'Stay up for ten seconds.\n\nLEG UP: hold it the whole time\nStick: push the other way when you tip', btn: { label: 'LEG UP', sub: 'hold it' }, dur: 10 },
+  eyes: { name: 'FOLLOW THE LIGHT', sub: 'keep your eyes on it', say: 'Follow the light with your eyes. Only your eyes. Not your whole body.', hint: 'Look left and right', how: 'Stick: keep the blue dot on the white light.', tell: 'Follow the light with your eyes.\n\nStick: keep the blue dot on the white light', dur: 10 },
+  nose: { name: 'TOUCH YOUR NOSE', sub: 'get 2 out of 3', say: 'Arms out. Touch your nose when I say. Your nose. That is your ear.', hint: 'You do not need this', how: 'Press TOUCH when the dot is in the green.', tell: 'Touch your nose 2 times out of 3.\n\nTOUCH: press when the dot is in the green', btn: { label: 'TOUCH', sub: 'when it is green' }, dur: 11 },
+  blow: { name: 'BLOW IN THIS', sub: 'let go in the green', say: 'Blow in the tube. Keep going. I will tell you when. I will not tell you when.', hint: 'You do not need this', how: 'Hold BLOW. Let go in the green.', tell: 'Blow just enough.\n\nBLOW: hold it, let go in the green', btn: { label: 'BLOW', sub: 'hold, let go in the green' }, dur: 12 },
 };
 const KEYS = Object.keys(TESTS);
 // how long the talking lasts (seconds): long enough to read the TV, look at the phone and look back
@@ -35,7 +35,7 @@ export default {
   tagline: 'One of you has the badge. Everybody out of the car.',
   tags: ['Traffic stop', 'One cop', 'Everyone else blows'],
   story: 'The whole car got pulled over. One of you is the cop.',
-  how: ['THE COP: pick a test. Then shine your light on people and yell HEY! to scare them.', 'EVERYONE ELSE: do the test. The TV shows you how.', 'Fail every test and you are arrested.', 'A new cop every stop.'],
+  how: ['THE COP: pick a test. Then shine your light on people and yell HEY! to scare them.', 'EVERYONE ELSE: do the test. Your phone tells you how.', 'Fail every test of a stop and you are arrested.', 'A new cop every stop.'],
   phone: 'SUSPECT\nStick and button: do the test\n\nCOP\nPick a test\nStick: aim your light\nHEY!: scare someone',
   drinks: 'Fail a test: drink 1. The cop hands out 1 for every arrest, or drinks 1 for none.',
   wins: 'Pass your tests, or arrest the most as the cop.',
@@ -132,23 +132,23 @@ export default {
     const say = (t, who) => { el.say.dataset.who = who || 'OFFICER'; el.say.textContent = t; el.say.classList.remove('on'); void el.say.offsetWidth; el.say.classList.add('on'); };
     const stamp = (f, text, cls) => { const s = el.stamps[f.i]; s.textContent = text; s.className = 'stamp'; void s.offsetWidth; s.className = 'stamp ' + cls; };
 
-    let T = 0, phase = 'intro', pt = HOLD.intro, tt = 0, stop = -1, done = 0, key = null, offered = [], used = [], cop = null, sus = [], heys = 0, told = false, ticks = 0;
+    let T = 0, phase = 'intro', pt = HOLD.intro, tt = 0, stop = -1, done = 0, key = null, offered = [], used = [], cop = null, sus = [], heys = 0, told = false, ticks = 0; const seen = new Set();
     const aim = { x: 0, v: 0, hey: 0, bot: 0, tgt: null };
     const G = { scene, camera, done: false, results: [], headline: '', F, TESTS, get phase() { return phase; }, get test() { return key; }, get cop() { return cop; }, get stop() { return stop; }, get offered() { return offered; }, get sus() { return sus; }, get heys() { return heys; }, order };
     const copName = () => cop ? cop.seat.name : 'THE SERGEANT';
-    for (const f of F) { ctx.screen(f.seat, { kind: 'wait', title: 'Pulled over', body: 'Watch the big screen.' }); ctx.status(f.seat, { msg: 'Pulled over' }); }
-    el.test.innerHTML = `FIELD SOBRIETY<small>${STOPS} stop${STOPS > 1 ? 's' : ''} · ${PER} test${PER > 1 ? 's' : ''} each</small>`; el.who.textContent = 'BODYCAM 07';
+    for (const f of F) { ctx.screen(f.seat, { kind: 'wait', title: 'The cops stopped you', body: 'Watch the TV.' }); ctx.status(f.seat, { msg: 'Watch the TV' }); }
+    el.test.innerHTML = `FIELD SOBRIETY<small>${STOPS} stop${STOPS > 1 ? 's' : ''}, ${PER} test${PER > 1 ? 's' : ''} each</small>`; el.who.textContent = 'BODYCAM 07';
     say('Dispatch, I have got a car full of them. Going to need a minute.', 'DISPATCH');
 
     // ----- screens -----
     function suspectScreen(f) {
       const t = key && TESTS[key];
-      ctx.screen(f.seat, { kind: 'stick', hint: t ? t.hint : 'Stand still. Look sober.', buttons: [...(t && t.btn ? [t.btn] : []), { label: 'EXCUSE', sub: 'it will not help' }] });
+      ctx.screen(f.seat, { kind: 'stick', hint: t ? t.hint : 'Wait for the test', buttons: [...(t && t.btn ? [t.btn] : []), { label: 'EXCUSE', sub: 'just for fun' }] });
     }
     function copScreen() {
       if (!cop) return;
-      if (phase === 'choose') ctx.screen(cop.seat, { kind: 'pick', title: `Officer ${cop.seat.name}: pick a test`, body: `Test ${done + 1} of ${PER}. Make them sweat.`, cols: 1, keep: true, options: offered.map(k => ({ id: 't:' + k, label: TESTS[k].name, sub: TESTS[k].sub })) });
-      else ctx.screen(cop.seat, { kind: 'stick', hint: 'Aim the flashlight', buttons: [{ label: 'HEY!', sub: 'startle whoever is lit up' }] });
+      if (phase === 'choose') ctx.screen(cop.seat, { kind: 'pick', title: 'YOU ARE THE COP', body: `Pick a test for them (${done + 1} of ${PER}).`, cols: 1, keep: true, options: offered.map(k => ({ id: 't:' + k, label: TESTS[k].name, sub: TESTS[k].sub })) });
+      else ctx.screen(cop.seat, { kind: 'stick', hint: 'Aim your light', buttons: [{ label: 'HEY!', sub: 'scare who is lit up' }] });
     }
     const allScreens = () => { for (const f of sus) suspectScreen(f); copScreen(); };
 
@@ -162,16 +162,16 @@ export default {
       paintLines(sus.map(f => f.lane)); lineG.visible = false;
       carFor(stop); theirs.position.z = -30; phase = 'pull'; pt = HOLD.pull;
       el.who.textContent = cop ? `BODYCAM · OFFICER ${cop.seat.name.toUpperCase()}` : 'BODYCAM · THE SERGEANT';
-      el.test.innerHTML = `STOP ${stop + 1} OF ${STOPS}<small>${cop ? 'officer ' + cop.seat.name : 'the sergeant is on duty'}</small>`;
-      say(cop ? `License and registration. Everybody out. ${cop.seat.name} has the badge.` : 'License and registration. Out of the car.', copName().toUpperCase());
-      for (const f of sus) { ctx.status(f.seat, { msg: 'Step out of the vehicle' }); suspectScreen(f); }
-      if (cop) { ctx.status(cop.seat, { msg: 'You are the cop' }); ctx.screen(cop.seat, { kind: 'wait', title: 'You have the badge', body: 'Pick the tests, aim the flashlight, yell HEY!' }); ctx.vibrate(cop.seat, 200); }
+      el.test.innerHTML = `STOP ${stop + 1} OF ${STOPS}<small>${cop ? cop.seat.name + ' is the cop' : 'pass the tests'}</small>`;
+      say(cop ? `Everybody out of the car. ${cop.seat.name} is the cop.` : 'License and registration. Out of the car.', copName().toUpperCase());
+      for (const f of sus) { ctx.status(f.seat, { msg: 'Get ready for a test' }); suspectScreen(f); }
+      if (cop) { ctx.status(cop.seat, { msg: 'YOU ARE THE COP' }); ctx.screen(cop.seat, { kind: 'wait', title: 'YOU ARE THE COP', body: 'Pick a test for them. Then make them fail it.' }); ctx.vibrate(cop.seat, 200); }
       ctx.sfx('ding', 0.5, 0.7);
     }
     function startChoose() {
       const left = KEYS.filter(k => !used.includes(k)); offered = left.sort(() => Math.random() - 0.5).slice(0, 3); key = null;
       phase = 'choose'; pt = HOLD.choose; lineG.visible = false; pen.visible = false;
-      el.test.innerHTML = `${cop ? 'OFFICER ' + cop.seat.name.toUpperCase() : 'THE SERGEANT'} IS CHOOSING<small>stop ${stop + 1} of ${STOPS} · test ${done + 1} of ${PER}</small>`;
+      el.test.innerHTML = `${cop ? cop.seat.name.toUpperCase() : 'THE SERGEANT'} PICKS A TEST<small>stop ${stop + 1} of ${STOPS}, test ${done + 1} of ${PER}</small>`;
       el.cards.innerHTML = offered.map(k => `<div class="card" data-k="${k}"><b>${TESTS[k].name}</b><small>${TESTS[k].sub}</small></div>`).join(''); el.cards.classList.add('on');
       allScreens(); aim.bot = TEST ? 0.6 : 3 + Math.random();
       for (const f of sus) { f.state = 'idle'; f.m.box.className = 'mt'; }
@@ -180,10 +180,13 @@ export default {
       if (phase !== 'choose' || !offered.includes(k)) return; key = k; used.push(k);
       el.cards.querySelectorAll('.card').forEach(c => c.classList.toggle('sel', c.dataset.k === k)); ctx.sfx('click', 0.7);
       phase = 'count'; pt = HOLD.count; told = false; ticks = 4; const t = TESTS[k];
-      el.test.innerHTML = `${t.name}<small>stop ${stop + 1} of ${STOPS} · test ${done + 1} of ${PER}</small>`; say(t.say, copName().toUpperCase());
+      el.test.innerHTML = `${t.name}<small>${t.sub}</small>`; say(t.say, copName().toUpperCase());
       lineG.visible = k === 'line'; pen.visible = k === 'eyes';
       for (const f of sus) { Object.assign(f, { bg: 0.4 + Math.random() * 0.85, d: 0, x: 0, th: (Math.random() - 0.5) * 0.06, w: 0, push: 0, pt: 0, miss: 0, off: false, state: 'ready', k: {} }); el.stamps[f.i].className = 'stamp'; ctx.status(f.seat, { msg: t.name }); }
       aim.count = 0; setup(k); allScreens();
+      // a test nobody has done yet, or a new cop: hold still while everyone reads their own job, then only the short count
+      if (!seen.has(k) || !done) { ctx.brief({ title: t.name, text: t.how, each: s => cop && s === cop.seat ? { title: 'YOU ARE THE COP', body: 'Make them fail.\n\nStick: aim your light\nHEY!: scare the one in your light' } : { title: t.name, body: t.tell } }); if (!TEST) pt = HOLD.how; }
+      seen.add(k);
     }
     G.choose = k => choose(k); // tests: pick for the cop
     G.onPick = (s, id) => { if (cop && s === cop.seat && id.startsWith('t:')) choose(id.slice(2)); };
@@ -193,16 +196,16 @@ export default {
     }
     function pass(f) {
       if (f.state !== 'walk') return; f.state = 'pass'; f.passes++; f.tests++; ctx.sfx('ding', 0.4, 1.4);
-      stamp(f, 'PASS', 'pass'); ctx.status(f.seat, { msg: 'Passed. Somehow.' }); f.m.box.className = 'mt';
+      stamp(f, 'PASS', 'pass'); ctx.status(f.seat, { msg: 'PASSED' }); f.m.box.className = 'mt';
     }
     const warn = (f, text) => { stamp(f, text, 'warn'); ctx.vibrate(f.seat, 80); ctx.tone({ type: 'square', f0: 220, f1: 160, dur: 0.12, vol: 0.05 }); };
     function endStop() {
-      const booked = sus.filter(f => f.stopFails >= PER); booked.forEach(f => { f.booked++; stamp(f, 'BOOKED', 'fail'); f.state = 'booked'; });
+      const booked = sus.filter(f => f.stopFails >= PER); booked.forEach(f => { f.booked++; stamp(f, 'ARRESTED', 'fail'); f.state = 'booked'; });
       if (cop) cop.busts += booked.length;
       phase = 'booked'; pt = HOLD.booked; lineG.visible = false; pen.visible = false; key = null;
-      el.test.innerHTML = booked.length ? `BOOKED: ${booked.length}<small>${booked.map(f => f.seat.name).join(' · ')}</small>` : 'NOBODY BOOKED<small>a slow night for the department</small>';
+      el.test.innerHTML = booked.length ? `ARRESTED: ${booked.length}<small>${booked.map(f => f.seat.name).join(', ')}</small>` : 'NOBODY ARRESTED<small>nobody failed every test</small>';
       say(booked.length ? `${booked.map(f => f.seat.name).join(', ')}: hands behind your back.` : 'Fine. Get out of here. All of you.', copName().toUpperCase());
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === cop ? `You booked ${booked.length}` : booked.includes(f) ? 'BOOKED' : f.state === 'out' ? 'Watch the big screen' : 'Free to go. For now.', body: stop + 1 < STOPS ? 'Next stop in a moment.' : 'That is the last stop.' });
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === cop ? `You arrested ${booked.length}` : booked.includes(f) ? 'ARRESTED' : f.state === 'out' ? 'Watch the TV' : 'Not arrested', body: stop + 1 < STOPS ? 'Next stop: a new cop.' : 'That was the last stop.' });
     }
 
     // ----- each test: setup, then a step per suspect, then what happens when the clock runs out -----
@@ -362,12 +365,12 @@ export default {
       const clean = F.filter(f => f.tests > 0 && f.fails === 0), topCop = Math.max(0, ...F.map(f => f.busts)), cops = order.slice(0, STOPS).filter(() => n > 1);
       G.results = F.map(f => {
         const wasCop = cops.includes(f), give = wasCop ? Math.min(3, f.busts) : 0, take = f.fails + (wasCop && f.busts === 0 ? 1 : 0);
-        return { id: f.seat.uid, take, give, win: (f.tests > 0 && f.fails === 0) || (wasCop && topCop > 0 && f.busts === topCop), note: `Passed ${f.passes} of ${f.tests}${wasCop ? ` · booked ${f.busts} as the cop` : ''}` };
+        return { id: f.seat.uid, take, give, win: (f.tests > 0 && f.fails === 0) || (wasCop && topCop > 0 && f.busts === topCop), note: `Passed ${f.passes} of ${f.tests}${wasCop ? `, arrested ${f.busts} as the cop` : ''}` };
       });
       G.headline = clean.length ? `${clean.map(f => f.seat.name).join(' & ')} passed every test` : `Nobody passed everything. ${F.reduce((a, f) => a + f.booked, 0)} booked`;
       el.test.innerHTML = clean.length ? `FREE TO GO<small>${clean.map(f => f.seat.name).join(' & ')}</small>` : 'EVERYBODY IN THE CAR<small>nobody passed everything</small>';
       say(clean.length ? 'Alright. You are free to go. The rest of you, in the car.' : 'That is enough. Everybody in the car.', 'DISPATCH');
-      for (const f of F) { f.pivot.visible = true; f.state = 'idle'; if (f === cop) { f.px = 1.2; f.pz = -10; } ctx.screen(f.seat, { kind: 'wait', title: f.fails === 0 && f.tests ? 'Free to go' : 'In the car', body: `You passed ${f.passes} of ${f.tests} tests${cops.includes(f) ? ` and booked ${f.busts}` : ''}.` }); }
+      for (const f of F) { f.pivot.visible = true; f.state = 'idle'; if (f === cop) { f.px = 1.2; f.pz = -10; } ctx.screen(f.seat, { kind: 'wait', title: f.fails === 0 && f.tests ? 'You passed everything' : 'The end', body: `You passed ${f.passes} of ${f.tests} tests${cops.includes(f) ? ` and arrested ${f.busts}` : ''}.` }); }
       sus = F.slice(); const LANE = n > 5 ? 1.2 : 1.4; F.forEach((f, j) => { f.lane = (j - (n - 1) / 2) * LANE; }); cop = null; key = null; lineG.visible = false; pen.visible = false;
     }
     G.dispose = () => { dead = true; ctx.canvas.style.filter = ''; for (const f of F) { f.ch.dispose(); f.tag.material.map.dispose(); f.tag.material.dispose(); } scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose(); torch.dispose(); };
