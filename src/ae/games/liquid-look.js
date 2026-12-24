@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SKIN } from '../chars.js';
 import { skyDome } from '../dress.js';
-import { S, GW, WALL, SKIX, SKIW, n2 } from './liquid-course.js';
+import { S, GW, WALL, SKIX, SKIW, STREET, n2 } from './liquid-course.js';
 
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const SKY = 0xb9dcf5; // the haze at the horizon, and the fog
@@ -49,7 +49,7 @@ export function makeLook({ keep, scene, CO, L, rnd }) {
         // blue ice: the piste and the chutes, with scratches along the fall line
         lqIce = smoothstep(0.0, 0.5, vS.y + (lqB.r - 0.5) * 0.7);
         float scr = texture2D(uN, vec2(vW.x * 0.55, vW.z * 0.025)).g;
-        base = mix(base, mix(vec3(0.20, 0.55, 0.86), vec3(0.72, 0.93, 1.0), smoothstep(0.35, 0.75, scr)), lqIce * 0.94);
+        base = mix(base, mix(vec3(0.20, 0.55, 0.86), vec3(0.72, 0.93, 1.0), smoothstep(0.42, 0.95, scr)), lqIce * 0.96);
         lqSnow *= 1.0 - lqIce;
         // hot rock: black crust, with the glow in its cracks (added below, as light)
         lqHot = smoothstep(0.0, 0.05, vS.x + (lqB.r - 0.5) * 0.06);
@@ -72,16 +72,16 @@ export function makeLook({ keep, scene, CO, L, rnd }) {
     // the grid: columns by how far they are from the creek (u), rows every 2 units and either side of each cliff's edge
     const U = []; for (let u = 0; u < 9.01; u += u < 4 ? 1.35 : 0.9) U.push(u); for (let u = 10.6; u < 44; u += 2) U.push(u); for (const u of [46, 50, 55, 61, 68, 76]) U.push(u);
     const COLS = [...U.slice(1).reverse().map(u => -u), ...U], W = COLS.length;
-    const extra = CO.cliffs.flatMap(cl => [cl.s - 0.32, cl.s + 0.32]).concat(CO.kickers.flatMap(k => [k - 0.05, k + 0.4]), [CO.road.s0, CO.road.s1 - 0.4]);
+    const extra = CO.cliffs.flatMap(cl => [cl.s - 0.32, cl.s + 0.32]).concat([...CO.kickers, ...CO.ramps].flatMap(k => [k - 0.05, k + 0.4]), [CO.road.s0, CO.road.s1 - 0.4]);
     const rows = []; for (let s = -60; s <= LEN + 60; s += 2) rows.push(s); for (const e of extra) rows.push(e); rows.sort((a, b) => a - b);
     const RN = rows.length, pos = new Float32Array(RN * W * 3), nor = new Float32Array(RN * W * 3), col = new Float32Array(RN * W * 3), aS = new Float32Array(RN * W * 4), C1 = new THREE.Color(), C2 = new THREE.Color();
-    const SCOL = [0x8d857c, 0x8d857c, 0x6d6660, 0x4a3f3a, 0x4a4a26, 0x34363b, 0x5c9e34, 0x4a4a3a, 0x8a5e3a]; // under the snow
+    const SCOL = [0x7c828c, 0x7c828c, 0x6d6660, 0x4a3f3a, 0x4a4a26, 0x34363b, 0x5c9e34, 0x4a4a3a, 0x8a5e3a]; // under the snow
     rows.forEach((s, r) => {
       const cc = c(s), sc = CO.secAt(s), id = sc.id, tS = s - sc.s0;
       COLS.forEach((u, i) => {
         const x = u + cc * (1 - (u / 76) * (u / 76)), y = h(x, s), k = r * W + i, ax = Math.abs(x), sf = surf(x, s);
         pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = -s;
-        C1.setHex(SCOL[sf]); if (sf === S.WATER) C1.setHex(id === 'village' ? 0x5c9e34 : 0x5a5348);
+        C1.setHex(sf === S.ROCK && (id === 'summit' || id === 'snow') ? 0x828a99 : SCOL[sf]); if (sf === S.WATER) C1.setHex(id === 'village' ? 0x5c9e34 : 0x5a5348);
         if (id === 'pines' || id === 'creek') C1.lerp(C2.setHex(0x5a7a2c), sm(0.35, 0.75, n2(x * 1.7, s * 1.3)) * 0.8);
         if (id === 'village') C1.lerp(C2.setHex(0x9bb83c), sm(0.4, 0.8, n2(x * 1.3 + 40, s)) * 0.6);
         if (ax > WALL + 1 && id !== 'village') C1.setHex(0x5f5a56);
@@ -90,9 +90,9 @@ export function makeLook({ keep, scene, CO, L, rnd }) {
         if (id === 'village') sn = 0.7 - 0.9 * sm(0, 70, tS);
         if (ax > WALL - 2) { const top = y - h(0, s); sn = Math.max(sn * 0.8, id === 'village' ? 0.4 : 0.95 * sm(4, 14, top)); }
         aS[k * 4] = id === 'hot' && ax < WALL - 1 ? Math.min(CO.hotN(x, s) - 0.6, (Math.abs(x - cc) - GW - 2.5) * 0.1) : -9;
-        aS[k * 4 + 1] = id === 'ski' ? SKIW - Math.abs(x - SKIX) : (CO.chute(x, s) - 0.45) * 5;
+        aS[k * 4 + 1] = Math.max((CO.chute(x, s) - 0.35) * 5, id === 'ski' ? Math.max(SKIW - Math.abs(x - SKIX), CO.apron(x, s) ? 2 : -9) : -9);
         aS[k * 4 + 2] = CO.base && s > 18 && s < FIN + 2 ? (Math.abs(x - cc) - GW) * 1 : 9; aS[k * 4 + 3] = sn;
-        if (id === 'ski' && CO.kickers.some(q => s > q - 6 && s < q + 0.4 && Math.abs(x - SKIX) < 5.6)) { C1.setHex(0xff7a22); aS[k * 4 + 1] = -9; aS[k * 4 + 3] = -1; }
+        if ((id === 'ski' && Math.abs(x - SKIX) < 5.6 && CO.kickers.some(q => s > q - 6 && s < q + 0.4)) || (id === 'village' && Math.abs(x - STREET) < 4 && CO.ramps.some(q => s > q - 6 && s < q + 0.4))) { C1.setHex(0xff7a22); aS[k * 4 + 1] = -9; aS[k * 4 + 3] = -1; }
         col[k * 3] = C1.r; col[k * 3 + 1] = C1.g; col[k * 3 + 2] = C1.b;
       });
     });
@@ -138,21 +138,24 @@ export function makeLook({ keep, scene, CO, L, rnd }) {
   const far = new THREE.Group(); scene.add(far);
   const dome = skyDome(keep, [[-1, SKY], [-0.02, SKY], [0.1, 0x9bcdf5], [0.35, 0x4f9fe8], [1, 0x1f5fb8]], { r: 60, glow: { dir: [-0.9, -0.5], color: 0xfff1cf, spread: 5, height: 5, amount: 0.75 } }); dome.material.toneMapped = false; far.add(dome); // (the fog is laid over the picture after the tone curve: the sky and the range must skip the curve too, or the two never meet)
   {
-    // three ranges, the farther the paler: a jagged line of peaks each, sunlit on one side and blue on the other
-    const pos = [], col = [], idx = [], A = new THREE.Color(), B = new THREE.Color(), hz = new THREE.Color(SKY);
-    [[56, 0.17, 0.9, 9], [52, 0.105, 0.74, 14], [48, 0.05, 0.5, 21]].forEach(([r, top, haze, nP], li) => {
-      const N = nP * 2; let prev = null;
-      for (let i = 0; i < N; i++) {
-        const a0 = i / N * PI * 2 + li, a1 = (i + 1) / N * PI * 2 + li, pk = i % 2 === 0; if (pk) prev = r * top * (0.55 + 0.75 * rnd()) ;
-        const hi = prev, mid = a0 + (a1 - a0) * (pk ? 1 : 0), foot = pk ? a0 : a1, v = pos.length / 3, sun = pk; // each peak is two faces that meet at its top
-        const put = (a, y, hex, k) => { pos.push(Math.sin(a) * r, y, Math.cos(a) * r); A.setHex(hex).lerp(hz, k); col.push(A.r, A.g, A.b); };
-        const rockC = sun ? 0x8d94ac : 0x3f527c, snowC = sun ? 0xffffff : 0x9dbbe6, hk = haze * 0.8;
-        const mx = mid + (foot - mid) * 0.42, my = hi * 0.5; // the snow line, part way down
-        put(mid, hi, snowC, hk * 0.75); put(mx, my, snowC, hk * 0.8); put(mid, my * 0.8, snowC, hk * 0.8); put(mx, my, rockC, hk); put(mid, my * 0.8, rockC, hk); put(foot, hi * 0.12, rockC, 0.97); put(mid, -r * 0.05, rockC, 1); put(foot, -r * 0.05, rockC, 1);
-        for (const t of [[0, 1, 2], [3, 5, 4], [4, 5, 7], [4, 7, 6]]) idx.push(v + t[0], v + t[1], v + t[2]);
-      }
+    // three ranges, the farther the paler. Each is a ring of real slopes: a jagged ridge, spurs running down from it, every face
+    // lit by the sun once, here. Their feet go down past the horizon and melt into the haze (the course looks down a mountain).
+    const pos = [], col = [], hz = new THREE.Color(SKY), A = new THREE.Color(), B = new THREE.Color(), SUN = new THREE.Vector3(-0.62, 0.5, 0.6).normalize(), PURE = new THREE.Color(0xffffff), N1 = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    const wob = (v, k) => { const f = Math.sin(v * 127.1 + k * 311.7) * 43758.5453; return f - Math.floor(f); };
+    [[57, 0.19, -0.02, 0.62, 76], [53, 0.125, -0.07, 0.42, 96], [49, 0.06, -0.17, 0.2, 116]].forEach(([r, top, foot, haze, W], li) => {
+      const H = 6, line = [], at = (i, j) => {
+        i = (i + W) % W; const v = j / H, spur = i % 2 ? 0.86 : 1, y0 = r * foot, y1 = r * (foot * 0.2 + (top - foot * 0.2) * line[i]), a = (i + (j && j < H ? (wob(i + j * 17, li) - 0.5) * 0.7 : 0)) / W * PI * 2 + li, rr = r - (1 - v) * 7 - (1 - spur) * 9 * v * (1 - v) * 4;
+        return new THREE.Vector3(Math.sin(a) * rr, y0 + (y1 - y0) * Math.pow(v, 1.25) + (j && j < H ? (wob(i * 3 + j, li + 5) - 0.5) * r * 0.012 : 0), Math.cos(a) * rr); };
+      for (let i = 0; i < W; i++) { const u = i / W * PI * 2; line.push(0.2 + 0.5 * Math.pow(1 - Math.abs(Math.sin(u * 4.5 + li * 2)), 1.4) + 0.3 * (1 - Math.abs(Math.sin(u * 11 + li))) + (i % 2 ? 0 : 0.24 * wob(i, li + 9))); }
+      const face = (p, q, s) => {
+        N1.crossVectors(e1.subVectors(q, p), e2.subVectors(s, p)).normalize(); if (N1.x * p.x + N1.z * p.z > 0) N1.negate();
+        const y = (p.y + q.y + s.y) / 3, lit = clamp(N1.dot(SUN) * 0.75 + 0.42, 0, 1), snow = sm(0.0, 0.03, y / r - (li === 2 ? -0.075 : -0.02) + (wob(p.x * 3.1, p.z) - 0.5) * 0.035);
+        A.setHex(0x2f4674).lerp(B.setHex(0x93a0ba), lit); A.lerp(B.setHex(0x7aa6e4).lerp(PURE, lit), snow * 0.95);
+        for (const w of [p, q, s]) { const k = haze + (1 - haze) * (1 - sm(foot, foot * 0.25 + top * 0.28, w.y / r)); B.copy(A).lerp(hz, k); pos.push(w.x, w.y, w.z); col.push(B.r, B.g, B.b); }
+      };
+      for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) { const p = at(i, j), q = at(i + 1, j), s = at(i, j + 1), u = at(i + 1, j + 1); if ((i + j) & 1) { face(p, q, s); face(q, u, s); } else { face(p, q, u); face(p, u, s); } }
     });
-    const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const m = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, depthWrite: false, side: THREE.DoubleSide }))); m.renderOrder = -1; m.frustumCulled = false; far.add(m);
   }
 
@@ -199,8 +202,8 @@ export function liquidMat(color) {
   m.customProgramCacheKey = () => 'lq-blob2'; return m;
 }
 export function iceMat(color) {
-  const m = new THREE.MeshStandardMaterial({ color: color.clone().lerp(new THREE.Color(0xdff6ff), 0.06), roughness: 0.04, transparent: true, opacity: 0.93, flatShading: true, emissive: color, emissiveIntensity: 0.3 });
-  m.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vIce;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIce = position;'); sh.fragmentShader = 'varying vec3 vIce;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `{ float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 1.6); outgoingLight += vec3(0.75, 0.93, 1.0) * rim * 0.45; vec3 q = normalize(vViewPosition + vec3(-1.4, 3.0, 0.0) * length(vViewPosition) * 0.35); outgoingLight += vec3(1.0) * pow(clamp(dot(q, normal), 0.0, 1.0), 24.0) * 0.6; float ed = max(max(min(abs(vIce.x), abs(vIce.y)), min(abs(vIce.y), abs(vIce.z))), min(abs(vIce.x), abs(vIce.z))); outgoingLight = mix(outgoingLight, vec3(0.92, 0.98, 1.0), smoothstep(0.62, 0.70, ed) * 0.85); }\n#include <opaque_fragment>`); };
+  const m = new THREE.MeshStandardMaterial({ color: color.clone().lerp(new THREE.Color(0xdff6ff), 0.02), roughness: 0.06, transparent: true, opacity: 0.95, flatShading: true, emissive: color, emissiveIntensity: 0.34 });
+  m.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vIce;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIce = position;'); sh.fragmentShader = 'varying vec3 vIce;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `{ float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 1.6); outgoingLight += vec3(0.75, 0.93, 1.0) * rim * 0.28; vec3 q = normalize(vViewPosition + vec3(-1.4, 3.0, 0.0) * length(vViewPosition) * 0.35); outgoingLight += vec3(1.0) * pow(clamp(dot(q, normal), 0.0, 1.0), 24.0) * 0.6; float ed = max(max(min(abs(vIce.x), abs(vIce.y)), min(abs(vIce.y), abs(vIce.z))), min(abs(vIce.x), abs(vIce.z))); outgoingLight = mix(outgoingLight, vec3(0.92, 0.98, 1.0), smoothstep(0.62, 0.70, ed) * 0.85); }\n#include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'lq-ice'; return m;
 }
 
