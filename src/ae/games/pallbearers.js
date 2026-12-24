@@ -1,5 +1,5 @@
 // ---------- PALLBEARERS: the whole crew carries grampa's coffin up a mountain to his grave ----------
-// Straight after THE WILL. Third person from behind and below, looking up a steep path, in black and white.
+// Third person from behind and below, looking up a steep path, in black and white.
 // The crew walks the coffin uphill together: push the stick UP to climb faster, and lean left or right TOGETHER to
 // steer. Loose patches make feet slip: the phone buzzes and you have a second to DIG IN. Miss it and you slip (a sip)
 // and the coffin tips your way. One shared balance meter (the GRAMPA-O-METER) decides when he goes: tip it past the end
