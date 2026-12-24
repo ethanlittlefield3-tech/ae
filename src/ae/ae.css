@@ -1984,7 +1984,7 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-moonheist .xh { animation:none; }
 .hud-moonheist .big small { font-size:.32em; letter-spacing:.06em; }
 .hud-moonheist.sc-split .big { top:17%; }
-.hud-moonheist.sc-landing .big, .hud-moonheist.sc-diamond .big { top:18%; font-size:clamp(38px,5vw,96px); }
+.hud-moonheist.sc-landing .big, .hud-moonheist.sc-casino .big, .hud-moonheist.sc-diamond .big { top:18%; font-size:clamp(38px,5vw,96px); }
 .hud-moonheist.sc-diamond .big.low { top:84%; }
 .hud-moonheist .xh.on { box-shadow:0 0 0 .5vw var(--pc); }
 .hud-moonheist .big { text-shadow:.6vw .6vw 0 #1a2150, 1vw 1vw 0 #000a; }
