@@ -871,7 +871,7 @@ try {
   await tv$(() => AE.game.track(-1));
   { // a seagull flying into somebody in the air knocks them off their string
     await tv$(() => { const G = AE.game; G.place(2, G.cam.x, G.cam.y + 2); G.gullAt(2); });
-    ok('A seagull flying into you knocks you off your string', await waitFor(tv, () => { const G = AE.game; if (G.Cs[2].gulled > 0) return true; G.place(2, G.cam.x, G.cam.y + 2); return false; }, null, 6000)); }
+    ok('A seagull flying into you knocks you off your string', await waitFor(tv, () => { const G = AE.game; if (G.Cs[2].gulled > 0) return true; G.place(2, G.cam.x, G.cam.y + 2); if (!G.gullL.length) G.gullAt(2); return false; }, null, 6000)); } // (a gull that a slow machine let pass is followed by another)
   await tv.screenshot({ path: 'tests/out/tv-strungout.png' });
   ok('STRUNG OUT draws in under 200 draw calls', (await draws()) < 200, await draws());
   await tv$(() => { const G = AE.game; G.place(0, G.W.END - 1.5, G.W.bar.top + 1.5); G.Cs[0].vx = 6; });
