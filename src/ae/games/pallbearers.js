@@ -157,7 +157,7 @@ export default {
         }
         for (let r = 0; r < rows - 1; r++) for (let i = 0; i < W - 1; i++) { const a = r * W + i, b = a + 1, d = a + W, e = d + 1; idx.push(a, b, d, b, e, d); }
         const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-        const m = new THREE.Mesh(g, keep(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, flatShading: !trodden }))); m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+        const m = new THREE.Mesh(g, keep(new THREE.MeshLambertMaterial({ map, vertexColors: true, flatShading: !trodden }))); m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
       };
       const PCOL = new THREE.Color(); strip(M_, gravel, true); strip(L_, strata, false); strip(R_, strata, false);
     }
