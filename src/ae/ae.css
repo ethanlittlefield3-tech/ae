@@ -289,6 +289,9 @@ body.nomouse:not(.asking), body.nomouse:not(.asking) * { cursor: none !important
 .hud-alley .third .tick span { display: inline-block; padding-left: 100%; animation: tick 60s linear infinite; }
 @keyframes tick { to { transform: translateX(-100%); } }
 .hud-alley .ae-banner { color: #FFB21F; }
+.hud-alley .rr { position: absolute; left: 50%; top: 3vh; transform: translateX(-50%); display: none; align-items: center; gap: .5em; font: 800 clamp(20px, 2.8vw, 46px)/1 var(--font); letter-spacing: .1em; color: #14181c; background: #FFD23A; border: .12em solid #14181c; border-radius: .25em; padding: .3em .5em; }
+.hud-alley .rr.on { display: flex; }
+.hud-alley .rr i { width: .7em; height: .7em; border-radius: 50%; background: #FF2A1A; animation: blink .5s steps(1) infinite; } .hud-alley .rr i:last-child { animation-delay: .25s; }
 
 /* ---------- BEAR CAMP: a camcorder somebody left recording ---------- */
 .hud-bear::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, transparent 62%, #0009 100%); }
