@@ -381,6 +381,7 @@ export default {
       if (chop.g.visible) {
         const tx = cam.x + cam.w * 0.12 + Math.sin(T * 0.23) * cam.w * 0.28, ty = cam.y + hh - 3.9;
         chop.x += cam.v * dt + (tx - chop.x) * Math.min(1, dt * 1.2); chop.y += (ty - chop.y) * Math.min(1, dt * 1.5);
+        if (chop.track >= 0) chop.x = Cs[chop.track].x - 0.8; // (a test's: it stays right over them, however few frames a second there are)
         chop.g.position.set(chop.x, chop.y, 3); chop.rotor.rotation.y += dt * 30; chop.body.rotation.z = Math.sin(T * 0.9) * 0.08;
         // it sweeps for a few seconds, then locks on somebody in the air (the leader more often than not) and follows them
         // slower than a good swing turns, so a racer who keeps moving gets away and one who dangles gets busted
