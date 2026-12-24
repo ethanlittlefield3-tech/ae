@@ -2,7 +2,9 @@
 // Every player has a job in a room of the basement (a keg, the breaker box, the furnace, a laptop, the washer, an arcade
 // machine, the cameras) and sees it in first person: their own view on the TV. BUDDY rolls the hall looking for someone
 // to "serve". When it shows up in your doorway you HOLD LIGHT: you turn round and shine your flashlight on it until it
-// backs off. If it reaches you, it serves you (a sip) and turns every clock in the house back 20 minutes.
+// backs off. If it reaches you, it serves you (a sip) and turns every clock in the house back 20 minutes; you are on the
+// floor until you have CHUGged your way up. Whoever has the cameras looks for BUDDY on a map of the house: a BUDDY that is
+// being watched is slower, and LURE sends it off down the hall.
 // Work makes the night go faster; 6 AM unlocks the door. Three nights, a new job each night, more BUDDY each night.
 // The basement is five merged meshes (two floors, walls, ceilings, props) plus the furniture library merged into one,
 // so each view costs a handful of draw calls; BUDDY is four. No physics: BUDDY follows waypoints, nobody else moves.
@@ -43,15 +45,15 @@ const JOBS = {
   keg: { room: 'bar', name: 'THE KEG', btn: 'POUR', sub: 'hold, let go at the line', hint: 'Hold POUR. Let go between the lines' },
   furnace: { room: 'furnace', name: 'THE FURNACE', btn: 'VENT', sub: 'hold: let steam out', hint: 'Hold VENT to keep the needle in the green' },
   laptop: { room: 'office', name: 'THE LAPTOP', btn: 'ENTER', sub: 'after 4 arrows', hint: 'Stick: type the 4 arrows, then ENTER', stick: true },
-  cams: { room: 'den', name: 'THE CAMERAS', btn: 'LURE', sub: 'a noise on that camera', hint: 'Stick: flip cameras. LURE pulls BUDDY there', stick: true },
+  cams: { room: 'den', name: 'THE CAMERAS', btn: 'LURE', sub: 'when you see BUDDY', hint: 'Stick: find BUDDY. LURE sends it away', stick: true },
   washer: { room: 'laundry', name: 'THE WASHER', btn: 'KICK', sub: 'straightens it (loud)', hint: 'Stick: keep the dot in the middle', stick: true },
   arcade: { room: 'arcade', name: 'THE ARCADE', btn: 'HIT', sub: 'when a note hits the line', hint: 'HIT when a note reaches the line' },
 };
 const JOB_ORDER = ['breaker', 'keg', 'furnace', 'laptop', 'cams', 'washer', 'arcade'];
 const NIGHTS = [
-  { calm: 9, speed: 1.25, peek: 2.3, stage: 1.9, glare: 0.85, base: 1.2, drain: 1 / 80, cap: 200, line: 'BUDDY IS STILL LEARNING YOUR NAMES' },
-  { calm: 6, speed: 1.5, peek: 1.8, stage: 1.55, glare: 1.1, base: 1.05, drain: 1 / 65, cap: 220, line: 'BUDDY INSTALLED AN UPDATE' },
-  { calm: 4, speed: 1.75, peek: 1.4, stage: 1.3, glare: 1.35, base: 0.95, drain: 1 / 55, cap: 240, line: 'BUDDY ORDERED FRIENDS' },
+  { calm: 5, speed: 2.1, peek: 1.4, stage: 0.92, rest: 1, glare: 0.75, base: 1.2, drain: 1 / 34, cap: 170, line: 'BUDDY IS STILL LEARNING YOUR NAMES' },
+  { calm: 3.5, speed: 2.5, peek: 1.15, stage: 0.78, rest: 0.75, glare: 0.9, base: 1.05, drain: 1 / 28, cap: 180, line: 'BUDDY LEARNED TO LIE' },
+  { calm: 2.5, speed: 2.9, peek: 1.0, stage: 0.7, rest: 0.55, glare: 1.05, base: 0.95, drain: 1 / 24, cap: 190, line: 'BUDDY ORDERED FRIENDS' },
 ];
 const BCOL = ['#7ff3ff', '#ff8ad8', '#c6ff6a'], BNAME = ['BUDDY', 'BUDDY 2', 'BUDDY 3'];
 const SAY = {
@@ -60,6 +62,7 @@ const SAY = {
   flee: ['OW. RUDE.', 'MY EYES. MY EYES.', 'I\'LL BE BACK, BUDDY.', 'NOT COOL, BUDDY.', 'ERROR: FEELINGS HURT', 'FINE. FINE.'],
   serve: ['DRINK UP, BUDDY.', 'GOOD BUDDY.', 'ONE MORE. ONE MORE.', 'CHUG CHUG CHUG.', 'THAT\'S THE SPIRIT.'],
   feint: ['JUST CHECKING ON YOU.', 'NEVER MIND.', 'WRONG ROOM. FOR NOW.'],
+  again: ['JUST KIDDING.', 'I LIED, BUDDY.', 'FORGOT SOMETHING.', 'MISS ME?'],
 };
 
 export default {
@@ -70,7 +73,7 @@ export default {
   how: ['Everyone gets a job in their own room. The big button does it (some jobs use the stick). Work makes the night go faster.', 'BUDDY rolls the hall. When it shows up in your doorway, HOLD LIGHT: you turn round and shine your flashlight on it until it backs off. The battery runs out.', 'If BUDDY reaches you it serves you (a sip) and turns every clock back 20 minutes.', 'Get to 6 AM. Three nights, a new job each night, more BUDDY each night.'],
   phone: 'Big button: your job (some jobs use the stick).\nLIGHT (hold): turn round and shine your flashlight at the door.',
   drinks: 'Every time BUDDY serves you, a sip (4 at most). Lose a night and everyone drinks 1 more. The hardest worker hands out 2. Never served? Hand out 1.',
-  wins: 'Most points wins: 1 per job done, 3 for every time you send BUDDY away, 3 for a save on the cameras, minus 3 every time BUDDY serves you.',
+  wins: 'Most points wins: 1 per job done, 3 for every time you send BUDDY away, 3 for a save on the cameras, minus 3 every time BUDDY serves you. A phone nobody is holding earns nothing.',
 
   create(ctx) {
     const { players, hud, renderer } = ctx, n = players.length;
@@ -315,7 +318,8 @@ export default {
       o.needle = new THREE.Group(); o.needle.position.set(3.65, 1.4, 1.35); g.add(o.needle); mk(new THREE.BoxGeometry(0.01, 0.11, 0.01).translate(0, 0.05, 0), basic(0x111111), null, o.needle);
       o.wheel = new THREE.Group(); o.wheel.position.set(4.42, 1.1, 0.95); o.wheel.rotation.y = PI / 2; g.add(o.wheel);
       pmesh([[new THREE.TorusGeometry(0.12, 0.018, 6, 18), '#d02a2a'], [new THREE.BoxGeometry(0.24, 0.02, 0.02), '#d02a2a'], [new THREE.BoxGeometry(0.02, 0.24, 0.02), '#d02a2a']], o.wheel);
-      o.steam = mk(new THREE.SphereGeometry(0.2, 10, 8), keep(new THREE.MeshBasicMaterial({ color: 0xe8eef4, transparent: true, opacity: 0.0, depthWrite: false })), [4.42, 1.35, 1.0], g);
+      const pc = canvasTex(64, 64), pg = pc.x.createRadialGradient(32, 32, 2, 32, 32, 31); pg.addColorStop(0, 'rgba(255,255,255,.85)'); pg.addColorStop(0.5, 'rgba(255,255,255,.3)'); pg.addColorStop(1, 'rgba(255,255,255,0)'); pc.x.fillStyle = pg; pc.x.fillRect(0, 0, 64, 64);
+      o.steam = [0, 1, 2, 3].map(k => { const p = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: pc.t, color: 0xe8eef4, transparent: true, opacity: 0, depthWrite: false }))); p.position.set(4.42, 1.2, 1.0); p.userData.k = k / 4; g.add(p); return p; });
       PROPS.furnace = o;
     }
     { // the laptop: its screen is a little canvas
@@ -403,27 +407,37 @@ export default {
         [new THREE.CircleGeometry(0.03, 14).rotateY(PI).translate(0, 0, -0.126), '#fff2c0', 3], [new THREE.SphereGeometry(0.055, 10, 8).scale(1, 0.85, 1.3).translate(0, -0.02, 0.05), hc]], hand);
       const beam = new THREE.Mesh(keep(new THREE.ConeGeometry(0.75, 4.2, 18, 1, true).rotateX(-PI / 2).translate(0, 0, -2.2)), keep(new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
       beam.position.z = -0.12; hand.add(beam); hand.traverse(o => o.layers.set(L_HAND + i));
-      return { i, seat, ch, cam, hand, beam, lens, job: null, room: null, t: {}, look: 0, light: false, batt: 1, dead: 0, served: 0, scare: 0, scareB: null, noise: 0, work: 0, repels: 0, servedN: 0, saves: 0, pints: 0, bot: { r: 0 }, yaw: 0, pitch: -0.22, lit: 0, shake: 0, pop: 0 };
+      return { i, seat, ch, cam, hand, beam, lens, job: null, room: null, t: {}, look: 0, light: false, batt: 1, dead: 0, served: 0, scare: 0, scareB: null, noise: 0, work: 0, repels: 0, servedN: 0, saves: 0, pints: 0, bot: { r: 0 }, yaw: 0, pitch: -0.22, lit: 0, shake: 0, pop: 0, hot: -1, still: 0, used: 0, linger: 0, chug: 0 };
     });
-    const nWorkers = () => Math.max(1, SS.filter(S => S.job && S.job !== 'cams').length);
-    const order = shuffle(SS, R0);
+    const nWorkers = () => Math.max(1, SS.reduce((a, S) => a + (!S.job || S.still > 12 ? 0 : S.job === 'cams' ? 0.5 : 1), 0)); // (a phone nobody holds is no worker; the cameras earn about half of what a machine does: the rest of their worth is the saves)
+    const order = shuffle(SS, R0), S0 = SS[0];
     // the cameras (CCTV): the hall, the stairs, a corner of every room
     const CAMS = [];
-    { const add = (id, name, pos, look, room, lure) => { const c = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 30); c.position.set(...pos); c.lookAt(...look); CAMS.push({ id, name, cam: c, room, lure }); };
-      add('hallW', 'HALL · WEST', [X0 + 0.3, 2.4, 0.9], [-2, 0.6, -0.3], -1, { room: -1, x: -9, z: 0 });
-      add('hallE', 'HALL · EAST', [X1 - 0.3, 2.4, -0.95], [2, 0.6, 0.3], -1, { room: -1, x: 8.5, z: 0 });
-      add('stairs', 'THE STAIRS', [X1 - 0.8, 2.5, 1.0], [X1 + 4, 2.6, -0.1], -1, { room: -1, x: X1 + 0.1, z: 0 });
-      for (const r of ROOMS) { const a = W(r, 6.1, 5.6), b = W(r, 1.6, 0.6); add(r.id, r.name, [a.x, 2.45, a.z], [b.x, 0.7, b.z], r.i, { room: r.i, x: W(r, 3.2, 3.6).x, z: W(r, 3.2, 3.6).z }); }
+    { const add = (id, name, pos, look, room, gx, gy) => { const c = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 30); c.position.set(...pos); c.lookAt(...look); CAMS.push({ id, name, cam: c, room, gx, gy }); }; // gx, gy: its place on the map of the house (three rows: rooms, hall, rooms)
+      add('hallW', 'HALL · WEST', [X0 + 0.3, 2.4, 0.9], [-2, 0.6, -0.3], -1, 0.5, 1);
+      add('hallE', 'HALL · EAST', [X1 - 0.3, 2.4, -0.95], [2, 0.6, 0.3], -1, 2.5, 1);
+      add('stairs', 'THE STAIRS', [X1 - 0.8, 2.5, 1.0], [X1 + 4, 2.6, -0.1], -1, 4, 1);
+      for (const r of ROOMS) { const a = W(r, 6.1, 5.6), b = W(r, 1.6, 0.6); add(r.id, r.name, [a.x, 2.45, a.z], [b.x, 0.7, b.z], r.i, r.col, r.side > 0 ? 0 : 2); }
     }
     const camById = id => CAMS.find(c => c.id === id);
+    // is this BUDDY on that camera? In its room, or in its half of the hall (charging in the crate does not count)
+    const out = B => B.on && !['dock', 'home', 'off'].includes(B.st);
+    const sees = (C, B) => out(B) && (C.room >= 0 ? B.room === C.room : B.room < 0 && (C.id === 'stairs' ? B.x > 10.5 : C.id === 'hallW' ? B.x < 1 : B.x > -1));
+    const watching = S => S.job === 'cams' && S.served <= 0 && S.look < 0.5; // eyes on the screens, not on the door
+    function camMove(t, dx, dy) { // the stick on the map: along a row, or up and down between the rows
+      const c = CAMS[t.c], row = CAMS.filter(q => q.gy === c.gy).sort((a, b) => a.gx - b.gx); let q;
+      if (dx) { q = row[(row.indexOf(c) + dx + row.length) % row.length]; t.gx = q.gx; }
+      else { const y = c.gy - dy; if (y < 0 || y > 2) return false; const gx = t.gx ?? c.gx; q = CAMS.filter(q => q.gy === y).sort((a, b) => Math.abs(a.gx - gx) - Math.abs(b.gx - gx))[0]; }
+      t.c = CAMS.indexOf(q); return true;
+    }
     const buddyCam = new THREE.PerspectiveCamera(78, 16 / 9, 0.05, 30); buddyCam.rotation.order = 'YXZ';
 
     // ================= state =================
     const stationIn = new Array(8).fill(-1);
-    let phase = 'intro', ni = -1, N = NIGHTS[0], pt = 0, T = 0, tN = 0, clock = 0, power = 1, blackout = false, lost = 0, nightsWon = 0, BB = [], hunters = 1, uiT = 0, ambT = 4, beatT = 0, lastHalf = -1, rebootT = 0, nightLost = [];
+    let phase = 'intro', ni = -1, N = NIGHTS[0], pt = 0, T = 0, tN = 0, clock = 0, power = 1, blackout = false, lost = 0, nightsWon = 0, BB = [], hunters = 1, uiT = 0, ambT = 4, beatT = 0, lastHalf = -1, rebootT = 0, nightLost = [], lastCall = false, served0 = 0;
     const BUD = [0, 1, 2].map(k => { const m = makeBuddy(k); m.root.visible = false; const B = { k, ...m, x: 0, z: 0, h: 0, room: 0, st: 'dock', t: 0, path: [], tgt: null, glare: 0, stage: 0, glide: 0, gx: 0, gz: 0, gx0: 0, gz0: 0, feint: false, faceMode: '', faceTxt: '', faceT: 0, roll: 0, arm: 0, armT: 0, spd: 0, sqT: 0, from: null, on: false }; drawFace(B, 'sleep'); return B; });
     const minuteStr = m => { const mm = clamp(Math.floor(m), 0, 360), h = Math.floor(mm / 60), mi = mm % 60; return `${h === 0 ? 12 : h}:${String(mi).padStart(2, '0')} AM`; };
-    function unit(S, u) { S.work += u; clock += u * 6.2 / nWorkers() * CLOCKX; S.pop = 0.5; }
+    function unit(S, u) { if (S.still > 6) return; S.work += u; clock += u * 6.2 / nWorkers() * CLOCKX; S.done = (S.done || 0) + 1; S.pop = 0.5; }
     function noise(S, v) { S.noise = Math.min(1.6, S.noise + v); }
 
     // ================= the jobs =================
@@ -433,9 +447,9 @@ export default {
         step(S, t, I, dt) {
           if (!t.hold) { t.a += t.dir * t.sp * dt; if (t.a > 1) { t.a = 1; t.dir = -1; } if (t.a < 0) { t.a = 0; t.dir = 1; } }
           t.lock -= dt; t.flash -= dt; t.miss -= dt; t.lever = Math.max(0, t.lever - dt * 2.5);
-          if (I.p && t.lock <= 0) { if (Math.abs(t.a - t.z) <= t.zw / 2) this.ok(S, t); else { t.lock = 0.6; t.miss = 0.5; noise(S, 0.35); snd('bd-no', 'buzz', 0.4); t.sp = Math.max(0.55, t.sp - 0.05); } }
+          if (I.p && t.lock <= 0) { if (Math.abs(t.a - t.z) <= t.zw / 2 + t.sp * 0.045) this.ok(S, t); else { t.lock = 0.6; t.miss = 0.5; noise(S, 0.35); snd('bd-no', 'buzz', 0.4); t.sp = Math.max(0.55, t.sp - 0.05); } }
         },
-        ok(S, t) { power = Math.min(1, power + 0.16); unit(S, 1); t.z = 0.12 + Math.random() * 0.76; t.sp = Math.min(1.3, t.sp + 0.06); t.lever = 1; t.flash = 0.45; snd('bd-clunk', 'click', 0.8); },
+        ok(S, t) { power = Math.min(1, power + 0.13); unit(S, 0.65); t.z = 0.12 + Math.random() * 0.76; t.sp = Math.min(1.3, t.sp + 0.06); t.lever = 1; t.flash = 0.45; snd('bd-clunk', 'click', 0.8); },
         bot(S, t, dt) { return { p: Math.abs(t.a - t.z) < t.zw * 0.3 && t.lock <= 0 && Math.random() < 0.5 && (power < 0.97 || Math.random() < 0.3) }; },
       },
       keg: {
@@ -451,12 +465,13 @@ export default {
         bot(S, t) { return { a: !t.wait && t.out <= 0 && t.fill < t.aim }; },
       },
       furnace: {
-        init: t => Object.assign(t, { p: 0.4, vent: false, red: 0, acc: 0, bang: 0, rate: 0.13 + ni * 0.03 }),
+        init: t => Object.assign(t, { p: 0.4, vent: false, red: 0, acc: 0, bang: 0, idle: 0, rate: 0.13 + ni * 0.03 }),
         step(S, t, I, dt) {
-          t.vent = !!I.a; t.bang = Math.max(0, t.bang - dt);
+          t.vent = !!I.a; t.bang = Math.max(0, t.bang - dt); t.idle = t.vent ? 0 : t.idle + dt;
           t.p = clamp(t.p + (t.vent ? -0.38 : t.rate * (1 + 0.45 * Math.sin(T * 0.8 + S.i))) * dt, 0, 1);
           if (t.vent) noise(S, dt * 0.1);
-          if (t.p >= 0.45 && t.p <= 0.75) { t.acc += dt / 2; while (t.acc >= 1) { t.acc -= 1; unit(S, 1); } }
+          if (t.p >= 0.45 && t.p <= 0.75 && t.idle < 4) { // (nobody at the valve, nothing earned)
+            t.acc += dt / 2; while (t.acc >= 1) { t.acc -= 1; unit(S, 1); } }
           if (t.p > 0.9) { t.red += dt; if (t.red > 1.3) { noise(S, 1.3); snd('bd-bang', 'thud', 0.9); t.p = 0.3; t.red = 0; t.bang = 1; S.shake = 1; feed(`${S.seat.name}'S FURNACE WENT BANG`); } } else t.red = Math.max(0, t.red - dt);
         },
         bot(S, t) { if (t.p > 0.64 + (S.i % 3) * 0.03) t.bh = true; if (t.p < 0.5) t.bh = false; return { a: !!t.bh }; },
@@ -476,11 +491,11 @@ export default {
         bot(S, t, dt) { t.botT -= dt; if (t.botT > 0) return {}; t.botT = 0.42 + Math.random() * 0.35; if (t.at >= 4) this.enter(S, t); else this.key(S, t, Math.random() < 0.06 ? (t.code[t.at] + 1) % 4 : t.code[t.at]); return {}; },
       },
       washer: {
-        init: t => Object.assign(t, { w: 0, v: 0, f: 0, ft: 0, acc: 0, cd: 0, bang: 0, spin: 0 }),
+        init: t => Object.assign(t, { w: 0, v: 0, f: 0, ft: 0, acc: 0, cd: 0, bang: 0, spin: 0, idle: 0 }),
         step(S, t, I, dt) {
           t.ft -= dt; t.cd -= dt; t.bang = Math.max(0, t.bang - dt); if (t.ft <= 0) { t.ft = 0.5 + Math.random() * 1.1; t.f = (Math.random() * 2 - 1) * (1.0 + ni * 0.25); }
-          t.v += (t.f + t.w * 0.9 + I.x * 2.8 - t.v * 1.5) * dt; t.w = clamp(t.w + t.v * dt, -1.2, 1.2); t.spin += dt * 11;
-          if (Math.abs(t.w) < 0.3) { t.acc += dt / 2; while (t.acc >= 1) { t.acc -= 1; unit(S, 1); } }
+          t.v += (t.f + t.w * 0.9 + I.x * 2.8 - t.v * 1.5) * dt; t.w = clamp(t.w + t.v * dt, -1.2, 1.2); t.spin += dt * 11; t.idle = Math.abs(I.x) > 0.12 ? 0 : t.idle + dt;
+          if (Math.abs(t.w) < 0.3 && t.idle < 2.5) { t.acc += dt / 2; while (t.acc >= 1) { t.acc -= 1; unit(S, 1); } }
           if (Math.abs(t.w) >= 1.1) { noise(S, 0.8); snd('bd-thump', 'thud', 0.8); t.w = 0; t.v = 0; t.bang = 0.8; S.shake = 0.6; }
           if (I.p && t.cd <= 0) { t.w = 0; t.v = 0; t.cd = 3; noise(S, 0.55); snd('bd-thump', 'thud', 0.6, 1.3); t.bang = 0.3; }
         },
@@ -499,17 +514,21 @@ export default {
         bot(S, t) { const q = t.notes.find(q => !q.b && q.y > 0.95); if (q) { q.b = true; return { p: Math.random() < 0.8 }; } return {}; },
       },
       cams: {
-        init: t => Object.assign(t, { c: t.c || 0, armed: true, cd: 0, flash: 0, botT: 2 }),
+        init: t => Object.assign(t, { c: 0, gx: 0, armed: true, cd: 0, flash: 0, miss: 0, eyes: null, acc: 0, botT: 2 }),
         step(S, t, I, dt) {
-          t.cd -= dt; t.flash -= dt;
-          if (t.armed && Math.abs(I.rx) > 0.6) { t.armed = false; t.c = (t.c + (I.rx > 0 ? 1 : -1) + CAMS.length) % CAMS.length; snd('bd-tick', 'click', 0.35); }
-          if (Math.abs(I.rx) < 0.3) t.armed = true;
-          if (I.p && t.cd <= 0) { lure(S, CAMS[t.c]); t.cd = 8; t.flash = 1; }
+          t.cd -= dt; t.flash -= dt; t.miss -= dt;
+          const m = Math.max(Math.abs(I.rx), Math.abs(I.ry));
+          if (t.armed && m > 0.6) { t.armed = false; const h = Math.abs(I.rx) > Math.abs(I.ry); if (camMove(t, h ? Math.sign(I.rx) : 0, h ? 0 : Math.sign(I.ry))) snd('bd-tick', 'click', 0.35); }
+          if (m < 0.3) t.armed = true;
+          // eyes on it: the one at somebody's door counts first
+          t.eyes = watching(S) ? BB.filter(B => sees(CAMS[t.c], B)).sort((a, b) => urgent(b) - urgent(a))[0] || null : null;
+          if (t.eyes) { t.eyes.watched = 0.15; t.acc += dt / 2; while (t.acc >= 1) { t.acc -= 1; unit(S, 1); } }
+          if (I.p && t.cd <= 0) { if (t.eyes && lure(S, t.eyes)) { t.cd = 6; t.flash = 1; } else { t.cd = 1; t.miss = 0.9; snd('bd-no', 'buzz', 0.3); } }
         },
-        bot(S, t, dt) { t.botT -= dt; if (t.botT > 0) return {}; t.botT = 1.5 + Math.random() * 2;
-          const B = BB.find(B => (B.st === 'creep' || B.st === 'peek') && B.tgt && B.tgt !== S);
-          if (B && t.cd <= 0) { const c = CAMS.filter(c => c.room < 0).sort((a, b) => Math.abs(a.lure.x - B.x) - Math.abs(b.lure.x - B.x))[0]; t.c = CAMS.indexOf(c); return { p: true }; }
-          t.c = Math.floor(Math.random() * CAMS.length); return {}; },
+        bot(S, t, dt) { t.botT -= dt; if (t.botT > 0) return {}; t.botT = 0.7 + Math.random() * 1.1;
+          const B = BB.filter(B => out(B) && B.tgt !== S).sort((a, b) => urgent(b) - urgent(a))[0]; if (!B) return {};
+          if (sees(CAMS[t.c], B)) return { p: urgent(B) > 1 && t.cd <= 0 };
+          t.c = Math.max(0, CAMS.findIndex(c => sees(c, B))); return {}; },
       },
     };
 
@@ -525,11 +544,12 @@ export default {
       B.spd = 0; return true;
     }
     const faceTo = (B, x, z, dt) => { B.h += wrap(Math.atan2(-(x - B.x), -(z - B.z)) - B.h) * Math.min(1, dt * 6); };
+    const urgent = B => B.st === 'creep' ? 3 : B.st === 'peek' ? 2 : B.st === 'go' ? 1 : 0; // how badly somebody needs this one gone
     const busy = S => BB.some(B => B.tgt === S && ['go', 'peek', 'creep', 'lunge', 'serve'].includes(B.st));
     function chooseTarget(B) {
       const c = SS.filter(S => S.job && S.served <= 0 && !busy(S));
       if (!c.length) return null;
-      const w = c.map(S => { const d = Math.abs(W(S.room, DU, 0).x - B.x); return (1 + S.noise * 2.6 + 1.6 / (1 + d / 5)) * (S === B.from ? 0.35 : 1) * (S.job === 'cams' ? 0.7 : 1) * (0.6 + Math.random() * 0.8); });
+      const w = c.map(S => { const d = Math.abs(W(S.room, DU, 0).x - B.x); return (1 + S.noise * 2.6 + 1.6 / (1 + d / 5)) * (S === B.from ? 0.35 : 1) * (S.job === 'cams' ? 0.7 : 1) * (S.still > 12 ? 0.25 : 1) * (0.6 + Math.random() * 0.8); });
       let sum = w.reduce((a, b) => a + b, 0), r = Math.random() * sum; for (let i = 0; i < c.length; i++) { r -= w[i]; if (r <= 0) return c[i]; } return c[c.length - 1];
     }
     function say(B, S, list) { const line = typeof list === 'string' ? list : pickOf(list); if (S) { S.say = line; S.sayT = 2.8; S.sayC = BCOL[B.k]; } B.say = line; B.sayT = 2.8;
@@ -540,7 +560,8 @@ export default {
     function stagePt(B, f) { const S = B.tgt, d = doorAt(S.room, 0.35), dx = S.px - d.x, dz = S.pz - d.z; return { x: d.x + dx * f, z: d.z + dz * f }; }
     function startGlide(B, f, secs) { const p = stagePt(B, f); B.gx0 = B.x; B.gz0 = B.z; B.gx = p.x; B.gz = p.z; B.glide = secs; B.glideT = secs; }
     function stepBuddy(B, dt) {
-      const spd = N.speed * (blackout ? 1.3 : 1) * (ctx.test ? 1.6 : 1); B.t -= dt; B.sayT -= dt;
+      B.watched = Math.max(0, (B.watched || 0) - dt); const shy = B.watched > 0, spd = N.speed * (blackout ? 1.3 : 1) * (lastCall ? 1.2 : 1) * (shy ? 0.6 : 1) * (ctx.test ? 1.3 : 1); // (watched on a camera, it takes its time)
+      B.t -= dt * (shy && urgent(B) > 1 ? 0.7 : 1); B.sayT -= dt;
       const S = B.tgt;
       if (S && ['go', 'peek', 'creep'].includes(B.st) && (S.served > 0 || !S.job)) leave(B);
       switch (B.st) {
@@ -549,9 +570,9 @@ export default {
         case 'dock': if (B.faceMode !== 'sleep') drawFace(B, 'sleep'); if (B.t <= 0 && HUNT && phase === 'night') { B.st = 'pick'; drawFace(B, 'smile'); snd('bd-roll', 'click', 0.4); } return;
         case 'home': if (move(B, spd, dt)) { B.st = 'dock'; B.t = 2.5; } return;
         case 'wait': if (B.t <= 0) B.st = HUNT ? 'pick' : 'homing'; if (B.st === 'homing') home(B); return;
-        case 'pick': { const s = chooseTarget(B); if (!s) { B.st = 'wait'; B.t = 1.2; return; } B.tgt = s; B.feint = Math.random() < (ni ? 0.24 : 0.14); routeToRoom(B, s.room, doorAt(s.room, 0.35)); B.st = 'go'; if (B.faceMode !== 'smile') drawFace(B, 'smile'); return; }
-        case 'go': if (move(B, spd, dt)) { B.st = 'peek'; B.t = N.peek * (0.8 + Math.random() * 0.4) * (blackout ? 0.8 : 1); drawFace(B, 'stare'); chime(); say(B, S, SAY.peek); ctx.vibrate(S.seat, 160); ctx.status(S.seat, { msg: 'BUDDY IS AT YOUR DOOR · HOLD LIGHT' }); } return;
-        case 'peek': faceTo(B, S.px, S.pz, dt); if (B.t <= 0) { if (B.feint) { say(B, S, SAY.feint); drawFace(B, 'smile'); leave(B); } else { B.st = 'creep'; B.stage = 0; B.t = N.stage * (blackout ? 0.75 : 1); drawFace(B, 'grin'); } } return;
+        case 'pick': { const back = B.back; B.back = null; const s = back && back.job && back.served <= 0 && !busy(back) ? back : chooseTarget(B); if (!s) { B.st = 'wait'; B.t = 1.2; return; } B.tgt = s; B.again = s === back; B.feint = !B.again && Math.random() < (ni ? 0.26 : 0.12); routeToRoom(B, s.room, doorAt(s.room, 0.35)); B.st = 'go'; if (B.faceMode !== 'smile') drawFace(B, 'smile'); return; }
+        case 'go': if (move(B, spd, dt)) { B.st = 'peek'; B.t = N.peek * (0.8 + Math.random() * 0.4) * (blackout ? 0.8 : 1); drawFace(B, 'stare'); chime(); say(B, S, B.again ? SAY.again : SAY.peek); ctx.vibrate(S.seat, 160); ctx.status(S.seat, { msg: 'BUDDY IS AT YOUR DOOR · HOLD LIGHT' }); } return;
+        case 'peek': faceTo(B, S.px, S.pz, dt); if (B.t <= 0) { if (B.feint) { say(B, S, SAY.feint); drawFace(B, 'smile'); if (ni && Math.random() < 0.55) B.back = S; leave(B); } else { B.st = 'creep'; B.stage = 0; B.t = N.stage * (blackout ? 0.75 : 1); drawFace(B, 'grin'); } } return;
         case 'creep':
           faceTo(B, S.px, S.pz, dt);
           if (B.glide > 0) { B.glide -= dt; const k = ease(1 - Math.max(0, B.glide) / B.glideT); B.x = B.gx0 + (B.gx - B.gx0) * k; B.z = B.gz0 + (B.gz - B.gz0) * k; B.room = roomAt(B.x, B.z); return; }
@@ -560,15 +581,15 @@ export default {
           return;
         case 'lunge': { B.glide -= dt; const k = ease(1 - Math.max(0, B.glide) / B.glideT); B.x = B.gx0 + (B.gx - B.gx0) * k; B.z = B.gz0 + (B.gz - B.gz0) * k; faceTo(B, S.px, S.pz, dt * 3); if (B.glide <= 0) grab(B, S); return; }
         case 'serve': faceTo(B, S ? S.px : B.x, S ? S.pz : B.z - 1, dt); if (B.faceMode === 'grin' && B.t < 2.8 - SCARE_T) drawFace(B, 'happy'); if (B.t <= 0) { drawFace(B, 'smile'); leave(B); } return;
-        case 'leave': if (move(B, spd, dt)) { B.st = 'wait'; B.t = 0.8 + Math.random() * 1.5; } return;
-        case 'flee': if (move(B, 3.4, dt)) { B.st = 'wait'; B.t = 1.6 + Math.random() * 2; drawFace(B, 'smile'); } if (Math.random() < dt * 10) drawFace(B, 'glitch'); return;
-        case 'lure': if (move(B, spd * 1.25, dt)) { B.st = 'look'; B.t = 3.5; drawFace(B, 'stare'); } return;
+        case 'leave': if (move(B, spd, dt)) { B.st = 'wait'; B.t = B.back ? 0.9 : (0.5 + Math.random() * 1.2) * N.rest; } return;
+        case 'flee': if (move(B, 3.4, dt)) { B.st = 'wait'; B.t = (1 + Math.random() * 1.6) * N.rest; drawFace(B, 'smile'); } if (Math.random() < dt * 10) drawFace(B, 'glitch'); return;
+        case 'lure': if (move(B, Math.max(2.6, N.speed * 1.2), dt)) { B.st = 'look'; B.t = 2.2; drawFace(B, 'stare'); } return;
         case 'look': B.h += Math.sin(T * 2.2 + B.k) * dt * 1.5; if (B.t <= 0) B.st = 'wait'; return;
       }
     }
     function repel(B, S) {
-      S.repels++; B.glare = 0; drawFace(B, 'glitch'); say(B, S, SAY.flee); snd('bd-glitch', 'buzz', 0.7); ctx.tone({ type: 'sawtooth', f0: 900, f1: 120, dur: 0.5, vol: 0.06 });
-      feed(`${S.seat.name} SENT ${BNAME[B.k]} AWAY`); leave(B, 'flee'); ctx.status(S.seat, { msg: 'IT BACKED OFF' });
+      S.repels++; S.linger = 0.6; B.glare = 0; drawFace(B, 'glitch'); say(B, S, SAY.flee); snd('bd-glitch', 'buzz', 0.7); ctx.tone({ type: 'sawtooth', f0: 900, f1: 120, dur: 0.5, vol: 0.06 });
+      feed(`${S.seat.name} SENT ${BNAME[B.k]} AWAY`); leave(B, 'flee'); ctx.status(S.seat, { msg: 'IT BACKED OFF' }); ctx.vibrate(S.seat, 40);
     }
     function grab(B, S) {
       B.st = 'serve'; B.t = 2.8; drawFace(B, 'grin'); B.armT = 1;
@@ -577,28 +598,26 @@ export default {
       snd('bd-scare', 'thud', 1); snd('bd-glitch2', 'buzz', 0.8); ctx.noise({ dur: 0.45, vol: 0.22, f: 2600 }); ctx.tone({ type: 'sawtooth', f0: 220, f1: 55, dur: 0.6, vol: 0.14 });
       ctx.vibrate(S.seat, 700); say(B, S, SAY.serve);
       feed(`${BNAME[B.k]} SERVED ${S.seat.name}${back > 0 ? ' · CLOCKS BACK 20 MIN' : ''}`, true);
-      ctx.screen(S.seat, { kind: 'wait', title: 'SERVED', body: `${BNAME[B.k]} got you. Drink up. Back at ${JOBS[S.job].name} in a moment.` });
+      S.chug = 0; S.hot = -1; ctx.screen(S.seat, { kind: 'one', label: { label: 'CHUG', sub: `SERVED! ${BNAME[B.k]} got you. Tap fast to get back up` } });
       const crew = SS.filter(x => x.job); if (crew.length > 1 && crew.every(x => x.served > 0)) loseNight('EVERYBODY GOT SERVED');
     }
-    function lure(S, C) {
-      const L = C.lure; let best = null, bd = 1e9;
-      // the nearest BUDDY that is out and about hears it; one at somebody's door hears it first (that is the point)
-      for (const B of BB) { if (['serve', 'flee', 'frozen', 'off', 'lunge', 'dock', 'home'].includes(B.st)) continue; const d = Math.abs(B.x - L.x) + (B.room !== L.room ? 2 : 0) + (B.room >= 0 && B.room !== L.room ? 2 : 0) - (B.tgt && ['peek', 'creep'].includes(B.st) ? 14 : 0); if (d < bd) { bd = d; best = B; } }
-      ctx.tone({ type: 'square', f0: 520, f1: 880, dur: 0.18, vol: 0.06 }); ctx.tone({ type: 'square', f0: 880, f1: 520, dur: 0.18, vol: 0.06, at: 0.2 }); S.lureAt = { c: C, t: 2 };
-      if (!best) return;
-      const was = best.tgt, saving = was && was !== S && ['peek', 'creep'].includes(best.st);
-      const r = best.room >= 0 ? ROOMS[best.room] : null; route(best, [...(r && r.i !== L.room ? [doorAt(r, 0.7), doorAt(r, -0.1), doorAt(r, -HW)] : []), ...(L.room >= 0 && best.room !== L.room ? [doorAt(ROOMS[L.room], -HW), doorAt(ROOMS[L.room], -0.1)] : []), L]);
-      best.st = 'lure'; best.from = best.tgt; best.tgt = null; best.glare = 0; drawFace(best, 'stare');
-      if (saving) { S.saves++; feed(`${S.seat.name}'S CAMERAS SAVED ${was.seat.name}`); ctx.status(was.seat, { msg: `${S.seat.name} PULLED IT AWAY` }); }
+    function lure(S, B) { // a noise at the far end of the hall: the BUDDY on this camera goes to see what that was
+      if (['serve', 'flee', 'frozen', 'off', 'lunge', 'dock', 'home', 'lure', 'look'].includes(B.st)) return false;
+      ctx.tone({ type: 'square', f0: 520, f1: 880, dur: 0.18, vol: 0.06 }); ctx.tone({ type: 'square', f0: 880, f1: 520, dur: 0.18, vol: 0.06, at: 0.2 });
+      const was = B.tgt, saving = was && was !== S && urgent(B) > 1, x = B.x > 0 ? -11.5 : 11.5;
+      route(B, [...exitPts(B), { x, z: 0 }]); B.st = 'lure'; B.from = B.tgt; B.tgt = null; B.back = null; B.glare = 0; drawFace(B, 'stare'); say(B, null, 'WHAT WAS THAT?');
+      if (saving) { S.saves++; feed(`${S.seat.name}'S CAMERAS SAVED ${was.seat.name}`); ctx.status(was.seat, { msg: `${S.seat.name} PULLED IT AWAY` }); } else unit(S, 1);
+      return true;
     }
-    function reboot(S) { rebootT = 6; for (const B of BB) if (!['off'].includes(B.st)) { if (B.tgt && ['peek', 'creep', 'lunge'].includes(B.st)) { S.saves++; } B.prev = B.st; B.st = 'frozen'; B.t = 6; B.tgt = null; drawFace(B, 'load', '0'); }
+    function reboot(S) { rebootT = 6; for (const B of BB) if (!['off', 'dock', 'home', 'serve'].includes(B.st)) { if (B.tgt && B.tgt !== S && ['peek', 'creep', 'lunge'].includes(B.st)) S.saves++; B.back = null; B.path = []; B.prev = B.st; B.st = 'frozen'; B.t = 6; B.tgt = null; drawFace(B, 'load', '0'); }
       feed(`${S.seat.name} HACKED BUDDY · REBOOTING`, true); big('BUDDY IS REBOOTING', `${S.seat.name} hacked it`, 2.4); snd('bd-glitch', 'buzz', 0.8); }
 
     // ================= views: a rectangle of the TV each =================
     const TOP = 0.08;
     hud.innerHTML = `<div class="bd-panels"></div><div class="bd-top"><div class="nt"></div><div class="clk"><b>12:00 AM</b><i><em></em></i></div><div class="pw"><small>POWER</small><i><em></em></i><b></b></div></div><div class="bd-feed"></div><div class="bd-big"></div><div class="bd-fade"></div>`;
     const el = { panels: hud.querySelector('.bd-panels'), top: hud.querySelector('.bd-top'), nt: hud.querySelector('.bd-top .nt'), clk: hud.querySelector('.clk b'), clkBar: hud.querySelector('.clk em'), pw: hud.querySelector('.pw em'), pwT: hud.querySelector('.pw b'), pwBox: hud.querySelector('.pw'), feed: hud.querySelector('.bd-feed'), big: hud.querySelector('.bd-big'), fade: hud.querySelector('.bd-fade') };
-    const grain = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } x.putImageData(im, 0, 0); return c.toDataURL(); })();
+    // the grain is white specks by their alpha: no blend mode, which made the browser put the whole picture together twice
+    const grain = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = v * v / 255; } x.putImageData(im, 0, 0); return c.toDataURL(); })();
     hud.style.setProperty('--bd-grain', `url(${grain})`);
     const BFOV = buddyCam.fov;
     let views = [], cells = [], Wd = innerWidth, Ht = innerHeight;
@@ -617,7 +636,7 @@ export default {
         case 'laptop': return `<div class="w-code"><span></span><span></span><span></span><span></span><kbd>ENTER</kbd></div><div class="w-hack"><small>HACK</small><i><em></em></i></div>`;
         case 'washer': return `<div class="w-bal"><div class="mid"></div><div class="dot"></div></div><div class="w-res"></div>`;
         case 'arcade': return `<div class="w-lane"><div class="hl"></div></div><div class="w-res"></div>`;
-        case 'cams': return `<div class="w-cams"></div>`;
+        case 'cams': return `<div class="w-map">${CAMS.map((c, i) => `<i data-c="${i}" style="grid-row:${c.gy + 1};grid-column:${c.gy === 1 ? (c.id === 'stairs' ? '9' : c.id === 'hallW' ? '1/5' : '5/9') : `${c.gx * 2 + 1}/span 2`}"></i>`).join('')}</div><div class="w-res"></div>`;
       }
       return '';
     }
@@ -627,8 +646,9 @@ export default {
       views = [];
       SS.forEach((S, i) => {
         const p = document.createElement('div'); p.className = 'bd-p job'; p.style.setProperty('--pc', ctx.color(S.seat)); p.dataset.job = S.job || '';
-        p.innerHTML = `<div class="cctv"><b>● REC</b><span class="cn"></span></div><div class="tag"><b>${esc(S.seat.name)}</b><span>${esc(S.job ? JOBS[S.job].name : '')}</span></div><div class="wid">${widgetHtml(S.job)}</div><div class="batt"><i></i></div><div class="lt">LIGHT</div><div class="say"></div><div class="dng"></div><div class="hint">${esc(S.job ? JOBS[S.job].hint : '')}</div><div class="scare"><b>HEY BUDDY</b></div><div class="srv"><b>SERVED</b><small></small></div><div class="pop">+</div>`;
-        el.panels.appendChild(p); views.push({ kind: 'job', S, p, q: grab$(p), cell: cells[i], txt: {} });
+        p.innerHTML = `<div class="cctv"><b>● REC</b><span class="cn"></span></div><div class="tag"><b>${esc(S.seat.name)}</b><span>${esc(S.job ? JOBS[S.job].name : '')}</span></div><div class="wid">${widgetHtml(S.job)}</div><div class="batt"><i></i></div><div class="lt">LIGHT</div><div class="noisy">TOO LOUD</div><div class="shine"><b>HOLD IT ON BUDDY</b><i><em></em></i></div><div class="say"></div><div class="dng"></div><div class="hint">${esc(S.job ? JOBS[S.job].hint : '')}</div><div class="scare"><b>HEY BUDDY</b></div><div class="srv"><b>SERVED</b><div class="cup"><em></em></div><small class="why"></small></div><div class="pop">+</div>`;
+        el.panels.appendChild(p); const v = { kind: 'job', S, p, q: grab$(p), cell: cells[i], txt: {} }; v.w = v.q.wid ? Object.fromEntries(['w-dial', 'nd', 'w-glass', 'beer', 'w-therm', 'mk', 'w-code', 'w-bal', 'dot', 'w-lane', 'w-map'].map(k => [k, v.q.wid.querySelector('.' + k)]).filter(e => e[1])) : {};
+        v.w.code = v.w['w-code'] ? [...v.w['w-code'].querySelectorAll('span')] : []; v.w.kbd = v.q.wid.querySelector('kbd'); v.w.hack = v.q.wid.querySelector('.w-hack em'); v.w.map = v.w['w-map'] ? [...v.w['w-map'].children] : []; v.w.shine = v.q.shine.querySelector('em'); v.w.cup = v.q.srv.querySelector('.cup em'); v.w.notes = []; views.push(v);
       });
       for (let i = SS.length; i < k; i++) {
         const id = spares[i - SS.length] || 'hallW', p = document.createElement('div');
@@ -647,32 +667,35 @@ export default {
     function big(t, s = '', secs = 2.2) { el.big.innerHTML = `${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}`; el.big.classList.remove('pop'); void el.big.offsetWidth; el.big.classList.add('pop'); bigT = secs; }
     let bigT = 0;
     function feed(t, hot = false) { const d = document.createElement('div'); d.textContent = t; if (hot) d.className = 'hot'; el.feed.prepend(d); while (el.feed.children.length > 3) el.feed.lastChild.remove(); setTimeout(() => d.classList.add('old'), 3200); }
-    function jobScreen(S) { const j = JOBS[S.job]; ctx.screen(S.seat, { kind: 'stick', hint: j.stick ? j.hint.replace(/\..*/, '') : 'Not used for this job', buttons: [{ label: j.btn, sub: j.sub }, { label: 'LIGHT', sub: 'hold: shine at the door' }] }); ctx.status(S.seat, { msg: `${j.name} · ${ROOMS[RM[j.room].i].name}` }); }
+    // the phone: your job's button and LIGHT. While BUDDY is at your door the page itself turns red (the same screen with new words, so a held thumb stays held)
+    function jobScreen(S, hot = 0) { const j = JOBS[S.job]; S.hot = hot; ctx.screen(S.seat, { kind: 'stick', hint: j.stick ? j.hint.replace(/\..*/, '') : 'Not used for this job', buttons: [{ label: j.btn, sub: j.sub }, hot ? { label: 'LIGHT!', sub: 'HOLD: BUDDY is at your door' } : { label: 'LIGHT', sub: 'hold: shine at the door' }], theme: hot ? { acc: '#FFD23A', bg: '#5A0716' } : {} }); if (!hot) ctx.status(S.seat, { msg: `${j.name} · ${ROOMS[RM[j.room].i].name}` }); }
     function startNight() {
       ni++; N = { ...(NIGHTS[Math.min(ni, NIGHTS.length - 1)]) }; if (ni >= NIGHTS.length) { N.speed *= 1 + 0.1 * (ni - 2); N.stage *= 0.92; N.line = 'BUDDY NEVER SLEEPS'; }
-      hunters = clamp(Math.round(n / 3.5 + ni * 0.5), 1, 3); if (ni === 2 && hunters < 2) N.line = 'BUDDY STOPPED CHARGING';
-      phase = 'intro'; pt = ctx.test ? 1.2 : 5; tN = 0; clock = 0; power = 1; blackout = false; lastHalf = -1; rebootT = 0;
+      hunters = n < 3 ? 1 : clamp(Math.round(n / 3.5 + ni * 0.5), 1, 3); if (ni === 2 && hunters < 2) N.line = 'BUDDY STOPPED CHARGING';
+      N.rest *= n === 1 ? 3.5 : Math.max(1, Math.pow(hunters / n / 0.42, 1.5)); if (n < 4) N.stage *= n === 1 ? 1.55 : 1.15; // (few friends: every visit lands on the same two)
+      phase = 'intro'; pt = ctx.test ? 1.2 : 5; tN = 0; clock = 0; power = 1; blackout = false; lastHalf = -1; rebootT = 0; lastCall = false;
       // jobs: everyone moves to a new one each night
       for (const S of SS) { S.job = null; S.room = null; }
       // the breaker is always on (it is the power); the other jobs on the table change from night to night, and everyone moves along one
       { const rest = JOB_ORDER.slice(1), m = Math.min(rest.length, order.length - 1), jobs = ['breaker', ...Array.from({ length: m }, (_, j) => rest[(ni * m + j) % rest.length])];
-        order.forEach((S, k) => { S.job = jobs[(k + ni) % jobs.length]; }); }
-      stationIn.fill(-1);
+        order.forEach((S, k) => { S.job = jobs[(k + ni) % jobs.length]; });
+        if (n === 1) { S0.job = ['breaker', 'keg', 'laptop', 'washer', 'furnace'][ni % 5]; if (S0.job !== 'breaker') N.drain = 0; } } // alone you get a new job each night too, and the power looks after itself
+      stationIn.fill(-1); served0 = SS.reduce((a, S) => a + S.servedN, 0);
       SS.forEach(S => { if (!S.job) { S.ch.root.visible = false; return; } S.room = RM[JOBS[S.job].room]; stationIn[S.room.i] = S.i; const p = W(S.room, PU, PV); S.px = p.x; S.pz = p.z; S.yaw0 = S.room.yaw0 + 0.2; const d = doorAt(S.room, 0); S.doorYaw = Math.atan2(-(d.x - S.px), -(d.z - S.pz));
-        S.t = {}; JOB[S.job].init(S.t); S.look = 0; S.light = false; S.batt = 1; S.served = 0; S.scare = 0; S.noise = 0; S.say = ''; S.sayT = 0;
+        S.t = {}; JOB[S.job].init(S.t); S.look = 0; S.light = false; S.batt = 1; S.served = 0; S.scare = 0; S.noise = 0; S.say = ''; S.sayT = 0; S.still = 0; S.done = 0; S.linger = 0;
         S.ch.root.position.set(S.px, 0, S.pz); S.ch.root.visible = true; jobScreen(S); });
-      BB = BUD.slice(0, hunters); BUD.forEach((B, k) => { B.on = k < hunters; B.root.visible = B.on; const p = W(ROOMS[0], 1.9 + k * 1.2, 3.3); Object.assign(B, { x: p.x, z: p.z, h: PI, room: 0, st: 'dock', t: N.calm * (ctx.test ? 0.2 : 1) + k * 3, path: [], tgt: null, from: null, glare: 0, stage: 0, glide: 0 }); drawFace(B, 'sleep'); });
+      BB = BUD.slice(0, hunters); BUD.forEach((B, k) => { B.on = k < hunters; B.root.visible = B.on; const p = W(ROOMS[0], 1.9 + k * 1.2, 3.3); Object.assign(B, { x: p.x, z: p.z, h: PI, room: 0, st: 'dock', t: N.calm * (ctx.test ? 0.2 : 1) + k * 3, path: [], tgt: null, from: null, back: null, watched: 0, glare: 0, stage: 0, glide: 0 }); drawFace(B, 'sleep'); });
       lockM.color.set(0xff2030);
       buildViews(); el.nt.innerHTML = `NIGHT <b>${ni + 1}</b>/${NN}`;
       big(`NIGHT ${ni + 1}`, hunters > 1 && ni > 0 ? `${N.line} · ${hunters} BUDDIES` : N.line, ctx.test ? 1.2 : 4.4);
-      el.fade.classList.remove('on');
+      el.fade.classList.remove('on'); el.feed.innerHTML = '';
       ctx.tone({ type: 'sine', f0: 110, f1: 55, dur: 1.4, vol: 0.18 });
     }
     function dawn() {
       phase = 'dawn'; pt = ctx.test ? 1.6 : 6; nightsWon++; nightLost.push(false);
       for (const B of BB) { B.st = 'off'; drawFace(B, ni + 1 >= NN ? 'text' : 'sleep', 'SEE YOU TONIGHT'); }
       lockM.color.set(0x30ff60); snd('bd-bell', 'ding', 1); for (let k = 0; k < 4; k++) ctx.tone({ type: 'square', f0: 1320, f1: 1320, dur: 0.12, vol: 0.06, at: k * 0.25 });
-      big('6:00 AM', ni + 1 >= NN ? 'THE DOOR UPSTAIRS CLICKS OPEN' : `NIGHT ${ni + 1} SURVIVED`, ctx.test ? 1.4 : 5);
+      big('6:00 AM', ni + 1 >= NN ? 'THE DOOR UPSTAIRS CLICKS OPEN' : `NIGHT ${ni + 1} SURVIVED · BUDDY SERVED ${SS.reduce((a, S) => a + S.servedN, 0) - served0}`, ctx.test ? 1.4 : 5);
       for (const S of SS) if (S.job) { S.served = 0; S.scare = 0; ctx.screen(S.seat, { kind: 'wait', title: '6:00 AM', body: ni + 1 >= NN ? 'The door upstairs is open. You made it out.' : `You made it through night ${ni + 1}. Next night: a new job.` }); }
     }
     function loseNight(why) {
@@ -685,7 +708,7 @@ export default {
       phase = 'over'; const rows = SS.map(S => ({ S, pts: Math.round(S.work) + S.repels * 3 + S.saves * 3 - S.servedN * 3 }));
       const topW = Math.max(...SS.map(S => S.work)), bestP = Math.max(...rows.map(r => r.pts));
       G.results = rows.map(({ S, pts }) => {
-        const take = Math.min(5, Math.min(4, S.servedN) + lost), worker = topW > 0 && S.work === topW, give = Math.min(3, (worker ? 2 : 0) + (S.servedN === 0 ? 1 : 0));
+        const take = Math.min(5, Math.min(4, S.servedN) + lost), worker = topW > 0 && S.work === topW, give = Math.min(3, (worker ? 2 : 0) + (S.servedN === 0 && (S.work >= 3 || S.repels) ? 1 : 0));
         const note = worker ? `Hardest worker (${Math.round(S.work)} jobs)` : S.servedN ? `Served ${S.servedN}×` : S.repels ? `Never served · sent BUDDY away ${S.repels}×` : 'Never served';
         return { id: S.seat.uid, take, give, win: pts === bestP, note };
       });
@@ -713,12 +736,18 @@ export default {
       let I = ZERO;
       if (phase === 'night' && S.served <= 0) { const k = S.seat.bot ? null : ctx.ctl(S.seat);
         if (k) I = { x: k.x, y: k.y, rx: k.rx ?? k.x, ry: k.ry ?? k.y, a: k.down(0), p: k.pressed(0), light: k.down(1) }; else I = botInput(S, dt); }
+      // a phone nobody touches: it earns nothing after a few seconds, and BUDDY would rather find somebody who is awake
+      S.still = S.seat.bot || I.a || I.p || I.light || Math.hypot(I.rx, I.ry) > 0.2 ? 0 : S.still + dt;
+      // on the floor: every CHUG gets you up sooner, but never in less than two seconds
+      if (S.served > 0 && S.scare <= 0 && phase === 'night') { const k = S.seat.bot ? null : ctx.ctl(S.seat); if (k ? k.pressed(0) : S.seat.bot && Math.random() < dt * 4) { S.chug = 0.18; S.still = 0; S.served = Math.max(0.01, S.served - 0.4); snd('bd-clink', 'click', 0.35, 0.8 + Math.random() * 0.4); ctx.vibrate(S.seat, 15); } }
+      S.chug = Math.max(0, S.chug - dt); S.linger = Math.max(0, S.linger - dt);
+      const hot = S.served <= 0 && phase === 'night' && threatOn(S) ? 1 : 0; if (S.served <= 0 && phase === 'night' && hot !== S.hot) jobScreen(S, hot);
       // the flashlight: hold to turn round and shine
       const want = I.light && S.batt > (S.light ? 0 : 0.08);
       if (I.light && !want && !S.clicked) { S.clicked = true; ctx.tone({ type: 'square', f0: 2200, f1: 2200, dur: 0.02, vol: 0.05 }); ctx.tone({ type: 'square', f0: 2200, f1: 2200, dur: 0.02, vol: 0.05, at: 0.12 }); }
       if (!I.light) S.clicked = false;
       if (want && !S.light) ctx.tone({ type: 'square', f0: 1800, f1: 1600, dur: 0.03, vol: 0.05 });
-      S.light = want; S.look = clamp(S.look + (S.light ? dt * 4.2 : -dt * 3.2), 0, 1);
+      S.light = want; S.look = clamp(S.look + (S.light ? dt * 5 : S.linger > 0 ? 0 : -dt * 4), 0, 1); // (you watch it go for a moment)
       S.batt = clamp(S.batt + (S.light ? -dt * 0.11 : dt * 0.055), 0, 1);
       if (phase === 'night') JOB[S.job].step(S, S.t, S.look < 0.5 && S.served <= 0 ? I : { ...ZERO }, dt);
       // shining on BUDDY: it backs off
@@ -738,6 +767,8 @@ export default {
       const cam = S.cam, th = threatOn(S);
       if (S.scare > 0 && S.scareB) { const B = S.scareB, dd = 0.48 + 0.55 * ease(clamp(S.scare / SCARE_T - 0.35, 0, 1)), hx = B.x - Math.sin(B.h) * dd, hz = B.z - Math.cos(B.h) * dd, sh = S.shake * 0.04;
         cam.position.set(hx + (Math.random() - 0.5) * sh, 1.84 + (Math.random() - 0.5) * sh, hz); cam.rotation.set(-0.06, B.h + PI + (Math.random() - 0.5) * 0.06, (Math.random() - 0.5) * 0.1); cam.fov = 58; return; }
+      if (S.served > 0) { // on your back: the lamp swings, BUDDY rolls off
+        cam.position.set(S.px, 0.34 + S.chug * 0.25, S.pz); cam.rotation.set(0.62 + Math.sin(T * 1.1) * 0.06 + S.chug * 0.5, S.doorYaw + Math.sin(T * 0.8) * 0.16, 0.3 + Math.sin(T * 0.9 + 1) * 0.16); cam.fov = 74; S.hand.visible = false; return; }
       let ty = S.doorYaw, tp = -0.02;
       if (th) { const hx = th.x, hz = th.z; ty = Math.atan2(-(hx - S.px), -(hz - S.pz)); tp = Math.atan2(1.6 - EYE, Math.max(0.6, Math.hypot(hx - S.px, hz - S.pz))); }
       const k = ease(S.look), sway = Math.sin(T * 0.7 + S.i) * 0.012, sh = S.shake * 0.03;
@@ -760,20 +791,22 @@ export default {
     // two lamps light a view: in a room its own lamp and the hall bulb nearest its door (so the doorway is backlit); in the hall the two bulbs nearest the camera
     const _bb = [0, 0], byDist = x => { let a = 0, b = 0, da = 1e9, db = 1e9; for (const h of HALL_BULBS) { const d = Math.abs(h - x); if (d < da) { b = a; db = da; a = h; da = d; } else if (d < db) { b = h; db = d; } } _bb[0] = a; _bb[1] = b; return _bb; };
     function setLights(roomI, camPos, S) {
-      if (roomI >= 0) { const r = ROOMS[roomI], p = W(r, 3.4, 1.75); lamp.position.set(p.x, 2.2, p.z); lamp.intensity = 9 * lampK[roomI]; lamp.color.setHex(phase === 'dawn' ? 0xfff4e0 : r.lc); const hp = W(r, DU - 1.3, -HW); lamp2.position.set(hp.x, 2.3, 0); lamp2.intensity = 5.5 * hallK; } // the stretch of hall you see through your door
-      else { const [a, b] = byDist(Math.min(camPos.x, X1)); lamp.color.setHex(0xffc27a); lamp.position.set(a, 2.35, 0); lamp.intensity = 5 * hallK; lamp2.position.set(b, 2.35, 0); lamp2.intensity = 4 * hallK; }
-      hemi.intensity = phase === 'dawn' ? 1.6 : blackout ? 0.14 : 0.5;
+      if (roomI >= 0) { const r = ROOMS[roomI], p = W(r, 3.4, 1.75); lamp.position.set(p.x, 2.2, p.z); lamp.intensity = 9 * lampK[roomI]; lamp.color.setHex(phase === 'dawn' ? 0xfff4e0 : r.lc); if (blackout) { lamp.color.setHex(0xff2418); lamp.intensity = 2.6 + 1.1 * Math.sin(T * 3); } // (the emergency light: dark, never a black screen)
+        const hp = W(r, DU - 1.3, -HW); lamp2.position.set(hp.x, 2.3, 0); lamp2.intensity = 5.5 * hallK; } // the stretch of hall you see through your door
+      else { const [a, b] = byDist(Math.min(camPos.x, X1)), red = phase !== 'dawn' && (lastCall || blackout); lamp.color.setHex(red ? 0xff3a20 : 0xffc27a); lamp.position.set(a, 2.35, 0); lamp.intensity = blackout ? 2 : 6.5 * hallK; lamp2.position.set(b, 2.35, 0); lamp2.intensity = 5 * hallK; }
+      lamp2.color.setHex(phase !== 'dawn' && (lastCall || blackout) ? 0xff3a20 : 0xffd8a0); if (blackout) lamp2.intensity = 2.2 + 0.9 * Math.sin(T * 3 + 1); // red in the hall: last call
+      hemi.intensity = phase === 'dawn' ? 1.6 : blackout ? 0.3 : 0.62;
       if (S && S.light) { torch.intensity = 46; torch.position.copy(S.cam.position); torch.position.y -= 0.12; S.cam.getWorldDirection(_v); torch.target.position.copy(S.cam.position).addScaledVector(_v, 4); torch.target.updateMatrixWorld(); }
       else torch.intensity = 0;
     }
-    function poseBuddies() {
+    function poseBuddies(dt) {
       BUD.forEach((B, k) => { const L = glowL[k]; if (!B.on) { L.intensity = 0; return; }
         const frozen = B.st === 'frozen' || B.st === 'off', bob = frozen ? 0 : Math.sin(T * 9 + k) * 0.012 * (B.spd > 0 ? 1 : 0.2);
         B.root.position.set(B.x, bob, B.z); B.root.rotation.y = B.h; B.root.rotation.z = frozen ? 0 : Math.sin(T * 1.7 + k) * 0.02;
         const tilt = B.st === 'creep' || B.st === 'peek' ? 0.32 + Math.sin(T * 3) * 0.08 : B.st === 'look' ? Math.sin(T * 2) * 0.4 : B.st === 'off' || B.st === 'dock' ? 0.12 : 0.08;
         B.headG.rotation.set(B.st === 'dock' || B.st === 'off' ? 0.35 : B.st === 'lunge' || B.st === 'serve' ? -0.15 : 0, 0, tilt);
         const reach = B.st === 'lunge' || B.st === 'serve' ? 1.35 : B.st === 'creep' ? 0.55 + B.stage * 0.25 + Math.sin(T * 4) * 0.06 : B.st === 'flee' ? -0.3 : B.st === 'peek' ? 0.2 : Math.sin(T * 1.4 + k) * 0.06;
-        B.armG.rotation.x += (reach - B.armG.rotation.x) * 0.15;
+        B.armG.rotation.x += (reach - B.armG.rotation.x) * Math.min(1, dt * 10);
         const hy = 1.86 + bob; L.position.set(B.x - Math.sin(B.h) * 0.35, hy, B.z - Math.cos(B.h) * 0.35);
         L.intensity = B.st === 'off' ? 0.3 : B.st === 'dock' ? 0.5 : B.faceMode === 'glitch' ? 0.6 + Math.random() * 3 : 2.4;
         if (B.st === 'frozen') { const f = clamp(1 - B.t / 6, 0, 1); if (Math.floor(f * 20) !== Math.floor((B.faceTxt || 0) * 20)) drawFace(B, 'load', String(f)); }
@@ -786,8 +819,8 @@ export default {
       for (const v of views) {
         const [x, y, w, h] = v.rect, g = 2; r.setViewport(x + g, Ht - y - h + g, w - g * 2, h - g * 2); r.setScissor(x + g, Ht - y - h + g, w - g * 2, h - g * 2); r.clear();
         let cam = null, roomI = -1, S = null;
-        if (v.kind === 'job') { S = v.S; if (!S.job || (S.served > 0 && S.scare <= 0)) continue;
-          if (S.job === 'cams' && S.look < 0.5 && S.scare <= 0 && phase !== 'intro') { const C = CAMS[S.t.c || 0]; cam = C.cam; roomI = C.room; S = null; } else { cam = S.cam; roomI = S.room.i; } }
+        if (v.kind === 'job') { S = v.S; if (!S.job) continue;
+          if (watching(S) && S.scare <= 0 && phase !== 'intro') { const C = CAMS[S.t.c || 0]; cam = C.cam; roomI = C.room; S = null; } else { cam = S.cam; roomI = S.room.i; } }
         else if (v.kind === 'buddy') { const B = BB[0]; if (!B) continue; cam = buddyCam; roomI = B.room; }
         else { const C = camById(v.id); cam = C.cam; roomI = C.room; }
         if (v.kind === 'buddy') cam.fov = v.aspect > 2.5 ? 52 : BFOV; else if (S) cam.fov += clamp(1.8 - v.aspect, 0, 0.6) * 14; // (a taller panel sees as much from side to side)
@@ -814,7 +847,7 @@ export default {
           o.glass.position.x = 3.6 + (t.out > 0 ? (0.6 - t.out) * 1.4 : 0); o.handle.rotation.x = t.pour ? 0.7 : 0; o.stream.visible = t.pour; o.stream.scale.y = 0.18; o.stream.position.y = 1.32 - 0.09; }
         if (S.job === 'breaker') { const o = PROPS.utility; o.needle.rotation.z = PI / 2 - t.a * PI; o.zone.rotation.z = PI - (t.z + t.zw / 2) * PI; o.lever.rotation.x = -t.lever * 0.9; o.led.material.color.set(t.flash > 0 ? 0x40ff70 : t.miss > 0 ? 0xff3020 : 0x203020); }
         if (S.job === 'furnace') { const o = PROPS.furnace; o.needle.rotation.z = PI * 0.75 - t.p * PI * 1.5; o.grateM.color.setRGB(1, 0.35 + t.p * 0.5 + Math.random() * 0.08, 0.1 + t.p * 0.2).multiplyScalar(0.7 + t.p * 0.8); o.wheel.rotation.z += t.vent ? dt * 8 : 0;
-          o.steam.material.opacity = t.vent ? 0.25 + Math.random() * 0.1 : Math.max(0, o.steam.material.opacity - dt); o.steam.scale.setScalar(t.vent ? 1 + Math.random() * 0.4 : 1); }
+          o.on = clamp((o.on || 0) + (t.vent ? dt * 5 : -dt * 2), 0, 1); for (const p of o.steam) { const k = (p.userData.k + T * 0.9) % 1; p.position.set(4.42 - k * 0.25, 1.15 + k * 0.95, 1.05 + k * 0.2); p.scale.setScalar(0.18 + k * 0.7); p.material.opacity = o.on * 0.5 * Math.sin(k * PI); } }
         if (S.job === 'washer') { const o = PROPS.laundry; o.body.rotation.z = t.w * 0.07 + (t.bang > 0 ? Math.sin(T * 60) * 0.03 * t.bang : 0); o.body.position.x = 3.55 + t.w * 0.04; o.drum.rotation.z = t.spin; o.dial.material.color.set(Math.abs(t.w) < 0.3 ? 0x30e070 : Math.abs(t.w) > 0.8 ? 0xff3020 : 0xffc020); }
         if (S.job === 'laptop' && t.dirty) { t.dirty = false; const { x, t: tx } = PROPS.office.cv; x.fillStyle = '#081420'; x.fillRect(0, 0, 256, 160); x.fillStyle = '#3aff9a'; x.font = '700 14px monospace'; x.fillText('BUDDY_OS v0.0.1 · override', 10, 20);
           x.font = '800 44px monospace'; t.code.forEach((d, i) => { x.fillStyle = i < t.at ? '#3aff9a' : '#2a5a48'; x.fillText(ARW[d], 18 + i * 58, 86); }); x.fillStyle = '#3aff9a'; x.fillRect(10, 120, 236 * t.hack, 12); x.strokeStyle = '#3aff9a'; x.strokeRect(10, 120, 236, 12); tx.needsUpdate = true; }
@@ -824,31 +857,41 @@ export default {
       }
     }
     let clkT = '';
-    const pct = v => (clamp(v, 0, 1) * 100).toFixed(1) + '%';
     function set(v, k, val, prop = 'textContent') { if (v.txt[k] !== val) { v.txt[k] = val; if (v.q[k]) v.q[k][prop] = val; } }
+    // the parts that move: every frame, and only transforms (the needle has to be where the press finds it)
+    const lay = (e, f, x = 0) => { const t = x ? `translateX(${(f * 100).toFixed(2)}%)` : `translateY(${((1 - f) * 100).toFixed(2)}%)`; if (e._t !== t) e.style.transform = e._t = t; };
+    function stepDials() {
+      for (const v of views) { if (v.kind !== 'job' || !v.S.job) continue; const S = v.S, t = S.t, w = v.w;
+        if (S.job === 'breaker') { const a = `rotate(${(t.a * 180 - 90).toFixed(1)}deg)`; if (w.nd._t !== a) w.nd.style.transform = w.nd._t = a; }
+        else if (S.job === 'keg') lay(w.beer, clamp(t.fill, 0, 1)); else if (S.job === 'furnace') lay(w.mk, t.p); else if (S.job === 'washer') lay(w.dot, t.w / 2.4, 1);
+        else if (S.job === 'arcade') { const L = w.notes; let k = 0; for (const q of t.notes) { let e = L[k]; if (!e) { e = document.createElement('i'); w['w-lane'].appendChild(e); L.push(e); } if (e._d) { e._d = 0; e.style.display = ''; } if (e._l !== q.l) e.style.setProperty('--nc', ['#3dd8ff', '#ffd23a', '#b6ff3b'][e._l = q.l]); const y = `translateY(${(q.y * 86).toFixed(2)}%)`; if (e._t !== y) e.style.transform = e._t = y; k++; } for (; k < L.length; k++) if (!L[k]._d) { L[k]._d = 1; L[k].style.display = 'none'; } }
+      }
+    }
     function stepUI() {
       for (const v of views) {
-        if (v.kind === 'job') { const S = v.S, t = S.t, p = v.p; if (!S.job) continue;
-          const th = threatOn(S), camMode = S.job === 'cams' && S.look < 0.5 && S.scare <= 0 && phase !== 'intro';
-          p.classList.toggle('scared', S.scare > 0); p.classList.toggle('served', S.served > 0 && S.scare <= 0); p.classList.toggle('danger', !!th && th.st !== 'peek'); p.classList.toggle('peek', !!th && th.st === 'peek');
-          p.classList.toggle('lit', S.light); p.classList.toggle('blackout', blackout); p.classList.toggle('camview', camMode); p.classList.toggle('hinted', phase === 'night' && tN < 9 && ni === 0 || phase === 'intro');
+        if (v.kind === 'job') { const S = v.S, t = S.t, p = v.p, w = v.w; if (!S.job) continue;
+          const th = threatOn(S), camMode = watching(S) && S.scare <= 0 && phase !== 'intro', floor = S.served > 0 && S.scare <= 0, c = p.classList;
+          c.toggle('scared', S.scare > 0); c.toggle('served', floor); c.toggle('danger', !!th && th.st !== 'peek'); c.toggle('peek', !!th && th.st === 'peek');
+          c.toggle('lit', S.light || S.linger > 0); c.toggle('blackout', blackout); c.toggle('camview', camMode); c.toggle('hinted', phase === 'intro' || phase === 'night' && (S.done || 0) < 2 && tN < 20); // (what to do: until you have done it twice)
+          c.toggle('loud', S.noise > 0.75 && !floor); c.toggle('eyes', camMode && !!t.eyes);
           v.q.batt.firstChild.style.transform = `scaleX(${S.batt.toFixed(3)})`; v.q.batt.classList.toggle('low', S.batt < 0.25);
-          set(v, 'say', S.sayT > 0 ? S.say : ''); v.q.say.style.color = S.sayC || '';
-          if (S.served > 0) set(v, 'srv', `<b>SERVED</b><small>${S.scareB ? BNAME[S.scareB.k] : 'BUDDY'} GOT YOU · BACK IN ${Math.ceil(S.served)}</small>`, 'innerHTML');
-          if (S.pop > 0.45) { v.q.pop.classList.remove('on'); void v.q.pop.offsetWidth; v.q.pop.classList.add('on'); }
-          if (camMode) { const C = CAMS[t.c || 0]; set(v, 'cn', `CAM ${(t.c || 0) + 1}/${CAMS.length} · ${C.name}`); p.classList.toggle('static', BB.some(B => B.on && B.st !== 'dock' && B.st !== 'off' && C.cam.position.distanceTo(_v.set(B.x, 1.4, B.z)) < 3.2)); } else p.classList.remove('static');
-          const w = v.q.wid; if (!w) continue;
-          if (S.job === 'breaker') { const d = w.querySelector('.w-dial'); d.style.setProperty('--a', (t.a * 180 - 90).toFixed(1) + 'deg'); d.style.setProperty('--z0', ((t.z - t.zw / 2) * 180).toFixed(1) + 'deg'); d.style.setProperty('--zw', (t.zw * 180).toFixed(1) + 'deg'); d.classList.toggle('ok', t.flash > 0); d.classList.toggle('bad', t.miss > 0); set(v, 'w-res', t.flash > 0 ? 'CLUNK! POWER UP' : t.miss > 0 ? 'MISSED' : `POWER ${Math.round(power * 100)}%`); }
-          else if (S.job === 'keg') { w.querySelector('.beer').style.height = pct(t.fill); w.querySelector('.w-glass').classList.toggle('over', t.fill > 0.96); set(v, 'w-res', t.resT > 0 ? t.res : t.pour ? 'POURING…' : `${S.pints} PINT${S.pints === 1 ? '' : 'S'}`); }
-          else if (S.job === 'furnace') { w.querySelector('.mk').style.bottom = pct(t.p); w.querySelector('.w-therm').classList.toggle('red', t.p > 0.9); set(v, 'w-res', t.bang > 0 ? 'BANG!' : t.p > 0.9 ? 'TOO HOT · VENT!' : t.p < 0.45 ? 'TOO COLD' : t.vent ? 'VENTING…' : 'GOOD'); }
-          else if (S.job === 'laptop') { const sp = w.querySelectorAll('.w-code span'); t.code.forEach((d, i) => { const e = sp[i]; const s = ARW[d]; if (e.textContent !== s) e.textContent = s; e.classList.toggle('on', i < t.at); }); w.querySelector('kbd').classList.toggle('on', t.at >= 4); w.querySelector('.w-code').classList.toggle('bad', t.bad > 0); w.querySelector('.w-code').classList.toggle('ok', t.ok > 0); w.querySelector('.w-hack em').style.transform = `scaleX(${t.hack.toFixed(3)})`; }
-          else if (S.job === 'washer') { w.querySelector('.dot').style.left = pct(0.5 + t.w / 2.4); w.querySelector('.w-bal').classList.toggle('red', Math.abs(t.w) > 0.8); set(v, 'w-res', t.bang > 0.4 ? 'THUMP!' : t.cd > 0 ? `KICK IN ${Math.ceil(t.cd)}` : Math.abs(t.w) < 0.3 ? 'STEADY' : 'HOLD IT!'); }
-          else if (S.job === 'arcade') { const lane = w.querySelector('.w-lane'); let k = 0; for (const q of t.notes) { let e = lane.children[k + 1]; if (!e) { e = document.createElement('i'); lane.appendChild(e); } e.style.top = pct(q.y * 0.86); e.style.display = ''; k++; } for (let i = k + 1; i < lane.children.length; i++) lane.children[i].style.display = 'none'; lane.classList.toggle('hit', t.flash > 0); lane.classList.toggle('miss', t.miss > 0); set(v, 'w-res', t.combo ? `COMBO ×${t.combo}` : 'HIT ON THE LINE'); }
-          else if (S.job === 'cams') { set(v, 'w-cams', `<b>${esc(CAMS[t.c || 0].name)}</b><small>${t.cd > 0 ? `LURE IN ${Math.ceil(t.cd)}` : 'LURE READY'}</small>${S.saves ? `<em>${S.saves} SAVE${S.saves > 1 ? 'S' : ''}</em>` : ''}`, 'innerHTML'); }
+          if (S.light) { const g = clamp((th ? th.glare : S.linger > 0 ? N.glare : 0) / N.glare, 0, 1).toFixed(3); if (w.gl !== g) w.shine.style.transform = `scaleX(${w.gl = g})`; c.toggle('aimed', !!th || S.linger > 0); }
+          set(v, 'say', S.sayT > 0 && S.served <= 0 ? S.say : ''); v.q.say.style.color = S.sayC || '';
+          if (floor) { set(v, 'why', `CHUG TO GET UP · ${Math.ceil(S.served)}`); w.cup.style.transform = `scaleY(${clamp(S.served / SERVE_T, 0, 1).toFixed(3)})`; }
+          if (S.pop > 0.45) { v.q.pop.classList.remove('on'); void v.q.pop.offsetWidth; v.q.pop.classList.add('on'); S.pop = 0.44; }
+          if (camMode) { const C = CAMS[t.c]; set(v, 'cn', `CAM ${t.c + 1} · ${C.name}`); c.toggle('static', BB.some(B => out(B) && C.cam.position.distanceTo(_v.set(B.x, 1.4, B.z)) < 2.2)); } else c.remove('static');
+          if (S.job === 'breaker') { const d = w['w-dial'], z = `${((t.z - t.zw / 2) * 180).toFixed(1)}`; if (w.z !== z) { w.z = z; d.style.setProperty('--z0', z + 'deg'); d.style.setProperty('--zw', (t.zw * 180).toFixed(1) + 'deg'); } d.classList.toggle('ok', t.flash > 0); d.classList.toggle('bad', t.miss > 0); set(v, 'w-res', t.flash > 0 ? 'POWER UP!' : t.miss > 0 ? 'MISSED' : `POWER ${Math.round(power * 100)}%`); }
+          else if (S.job === 'keg') { w['w-glass'].classList.toggle('over', t.fill > 0.96); set(v, 'w-res', t.resT > 0 ? t.res : t.pour ? 'POURING…' : `${S.pints} PINT${S.pints === 1 ? '' : 'S'}`); }
+          else if (S.job === 'furnace') { w['w-therm'].classList.toggle('red', t.p > 0.9); set(v, 'w-res', t.bang > 0 ? 'BANG!' : t.p > 0.9 ? 'TOO HOT · VENT!' : t.p < 0.45 ? 'TOO COLD' : t.vent ? 'VENTING…' : 'GOOD'); }
+          else if (S.job === 'laptop') { t.code.forEach((d, i) => { const e = w.code[i], s = ARW[d]; if (e.textContent !== s) e.textContent = s; e.classList.toggle('on', i < t.at); }); w.kbd.classList.toggle('on', t.at >= 4); w['w-code'].classList.toggle('bad', t.bad > 0); w['w-code'].classList.toggle('ok', t.ok > 0); w.hack.style.transform = `scaleX(${t.hack.toFixed(3)})`; }
+          else if (S.job === 'washer') { w['w-bal'].classList.toggle('red', Math.abs(t.w) > 0.8); set(v, 'w-res', t.bang > 0.4 ? 'THUMP!' : Math.abs(t.w) < 0.3 ? 'STEADY' : t.cd > 0 ? `KICK IN ${Math.ceil(t.cd)}` : 'HOLD IT!'); }
+          else if (S.job === 'arcade') { const l = w['w-lane'].classList; l.toggle('hit', t.flash > 0); l.toggle('miss', t.miss > 0); set(v, 'w-res', t.combo ? `COMBO ×${t.combo}` : 'HIT ON THE LINE'); }
+          else if (S.job === 'cams') { w.map.forEach((e, i) => { const C = CAMS[i], hot = C.room >= 0 && BB.some(B => B.room === C.room && B.tgt && urgent(B) > 1); e.classList.toggle('on', i === t.c); e.classList.toggle('hot', hot); }); // (the map shows who is in trouble)
+            set(v, 'w-res', t.flash > 0 ? 'IT FELL FOR IT' : t.miss > 0 ? (t.eyes ? 'NOT NOW' : 'NOBODY THERE') : t.cd > 0 ? `LURE IN ${Math.ceil(t.cd)}` : t.eyes ? 'SEEN! LURE IT' : 'FIND BUDDY'); }
         } else if (v.kind === 'buddy') { const B = BB[0]; if (!B) continue;
           set(v, 'st', ` · ${{ dock: 'CHARGING', go: 'HUNTING', peek: 'FOUND ONE', creep: 'SERVING', lunge: 'SERVING', serve: 'SERVING', flee: 'OW', leave: 'ROAMING', wait: 'THINKING', pick: 'THINKING', lure: 'WHAT WAS THAT?', look: 'WHAT WAS THAT?', frozen: 'UPDATING', off: 'SLEEP MODE', home: 'GOING HOME' }[B.st] || ''}`);
           set(v, 'tg', B.tgt ? `TARGET: ${B.tgt.seat.name}` : ''); set(v, 'say', B.sayT > 0 ? B.say : ''); v.p.classList.toggle('hot', ['peek', 'creep', 'lunge', 'serve'].includes(B.st)); }
-        else { set(v, 'ts', minuteStr(clock)); const C = camById(v.id); v.p.classList.toggle('static', BB.some(B => B.on && B.st !== 'dock' && B.st !== 'off' && C.cam.position.distanceTo(_v.set(B.x, 1.4, B.z)) < 3.2)); }
+        else { set(v, 'ts', minuteStr(clock)); const C = camById(v.id); v.p.classList.toggle('static', BB.some(B => out(B) && C.cam.position.distanceTo(_v.set(B.x, 1.4, B.z)) < 2.2)); }
       }
       { const m = minuteStr(clock); if (m !== clkT) el.clk.textContent = clkT = m; } el.clkBar.style.transform = `scaleX(${(clamp(clock / 360, 0, 1)).toFixed(4)})`;
       el.pw.style.transform = `scaleX(${power.toFixed(3)})`; el.pwT.textContent = blackout ? 'OUT' : Math.round(power * 100) + '%'; el.pwBox.classList.toggle('low', power < 0.25);
@@ -870,19 +913,19 @@ export default {
       else if ((phase === 'dawn' || phase === 'lost') && pt <= 0) { if (ni + 1 >= NN) { finish(); return; } el.fade.classList.add('on'); phase = 'fade'; pt = ctx.test ? 0.3 : 0.9; }
       else if (phase === 'fade' && pt <= 0) startNight();
       if (phase === 'night') {
-        tN += dt; clock += dt * N.base * CLOCKX * (blackout ? 0.6 : 1); power = Math.max(0, power - dt * N.drain);
+        tN += dt; clock += dt * N.base * CLOCKX * (blackout ? 0.6 : 1); { const b = SS.find(S => S.job === 'breaker'), asleep = b && b.still > 12; power = clamp(power + dt * (asleep && blackout ? 1 / 30 : -N.drain * (asleep ? 0.3 : 1)), 0, 1); } // (nobody at the breaker: the old generator helps, badly)
         if (!blackout && power <= 0) { blackout = true; big('BLACKOUT', 'SOMEBODY FLIP THE BREAKER', 2); feed('BLACKOUT · BUDDY LIKES THE DARK', true); ctx.tone({ type: 'sawtooth', f0: 120, f1: 40, dur: 0.9, vol: 0.12 }); }
         if (blackout && power > 0.2) { blackout = false; feed('THE LIGHTS ARE BACK'); }
-        const half = Math.floor(clock / 60); if (half !== lastHalf && half > 0 && half < 6) { lastHalf = half; ctx.tone({ type: 'sine', f0: 880, f1: 880, dur: 0.3, vol: 0.05 }); feed(`${minuteStr(half * 60)}`); }
+        const half = Math.floor(clock / 60); if (half !== lastHalf && half > 0 && half < 6) { lastHalf = half; ctx.tone({ type: 'sine', f0: 880, f1: 880, dur: 0.3, vol: 0.05 }); if (half === 5) { lastCall = true; big('LAST CALL', 'BUDDY IS IN A HURRY', 1.8); feed('5 AM · LAST CALL', true); ctx.tone({ type: 'sawtooth', f0: 330, f1: 220, dur: 0.5, vol: 0.08 }); ctx.tone({ type: 'sawtooth', f0: 330, f1: 220, dur: 0.5, vol: 0.08, at: 0.6 }); } }
         if (rebootT > 0) rebootT -= dt;
       }
       for (const S of SS) stepStation(S, dt);
       if (phase === 'night' || phase === 'intro') for (const B of BB) stepBuddy(B, dt);
       if (phase === 'night') { if (clock >= 360) dawn(); else if (tN > N.cap * CAPX) loseNight('6 AM NEVER CAME'); }
-      poseBuddies(); stepLamps(dt); paintProps(dt); if (phase === 'night') ambience(dt);
+      poseBuddies(dt); stepLamps(dt); paintProps(dt); if (phase === 'night') ambience(dt);
       for (const S of SS) if (S.job) aimStation(S);
       const B0 = BB[0]; if (B0) { buddyCam.position.set(B0.x - Math.sin(B0.h) * 0.1, 1.86, B0.z - Math.cos(B0.h) * 0.1); buddyCam.rotation.set(-0.12 - (B0.headG.rotation.x || 0) * 0.5, B0.h, B0.headG.rotation.z * 0.5); }
-      if ((uiT -= dt) <= 0) { uiT = 0.06; stepUI(); }
+      stepDials(); if ((uiT -= dt) <= 0) { uiT = 0.06; stepUI(); }
     };
     G.resize = (w, h) => { Wd = w; Ht = h; place(); };
     G.onQuality = () => { };
@@ -897,8 +940,8 @@ export default {
     Object.defineProperties(G, Object.getOwnPropertyDescriptors({
       scene, camera, world, SS, CAMS, ROOMS, JOBS,
       get S() { return SS; }, get B() { return BB; }, get T() { return T; }, get phase() { return phase; }, get night() { return ni; }, get views() { return views; }, get blackout() { return blackout; },
-      get clock() { return clock; }, set clock(v) { clock = v; }, get power() { return power; }, set power(v) { power = v; },
-      jobOf: i => SS[i].job, st: i => SS[i].t, seatOf: job => SS.findIndex(S => S.job === job),
+      get clock() { return clock; }, set clock(v) { clock = v; }, get lastCall() { return lastCall; }, get power() { return power; }, set power(v) { power = v; },
+      jobOf: i => SS[i].job, st: i => SS[i].t, seatOf: job => SS.findIndex(S => S.job === job), camOf: id => CAMS.findIndex(c => c.id === id),
       hunt(on) { HUNT = !!on; for (const B of BB) { if (on && B.st === 'dock') B.t = 0; if (!on) home(B); } },
       buddyAt(i, state = 'creep', k = 0) { const S = SS[i], B = BB[k]; const d = doorAt(S.room, 0.35); Object.assign(B, { x: d.x, z: d.z, room: S.room.i, tgt: S, path: [], glare: 0, stage: 0, glide: 0, feint: false }); B.st = state; B.t = state === 'creep' ? 30 : 30; drawFace(B, state === 'creep' ? 'grin' : 'stare'); },
       grab(i, k = 0) { const S = SS[i], B = BB[k]; const d = doorAt(S.room, 0.35); Object.assign(B, { x: d.x, z: d.z, room: S.room.i, tgt: S, path: [] }); grab(B, S); },
