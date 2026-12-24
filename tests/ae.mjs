@@ -1967,6 +1967,10 @@ try {
   ok('A tap of BEAT is judged against the beat', await waitFor(tv, () => !!AE.game.F[2].lastTap, null, 6000));
   await tv.screenshot({ path: 'tests/out/tv-grampa-heart.png' });
   ok('INSIDE GRAMPA (the heart) draws in under 150 draw calls', (await draws()) < 150, await draws());
+  { const d0 = await tv$(() => AE.game.deaths); await tv$(() => AE.game.beatsDone(0));
+    await waitFor(tv, () => AE.game.S.phase === 'zap' && AE.game.S.zapT > 0.5, null, 8000);
+    ok('The crew loses the beat: he flatlines once, and gets his CLEAR', await tv$(d => AE.game.deaths === d + 1 && AE.game.S.phase === 'zap' && !AE.game.ev, d0), JSON.stringify(await tv$(() => [AE.game.deaths, AE.game.S.phase, AE.game.ev && AE.game.ev.k])));
+    await tv$(() => { AE.game.goto('heart'); AE.game.popNut(); }); await waitFor(tv, () => AE.game.S.phase === 'beat', null, 12000); }
   await tv$(() => AE.game.beatsDone(0.8));
   ok('Enough beats in time: 3, 2, 1...', await waitFor(tv, () => AE.game.S.phase === 'zap', null, 6000));
   await waitFor(tv, () => AE.game.S.zapT > 2.05, null, 8000);
@@ -1974,6 +1978,9 @@ try {
   ok('...CLEAR! ZAP on time fixes his heart', await waitFor(tv, () => AE.game.S.phase === 'fixed' && AE.game.S.zaps.size >= 4 && AE.game.heart > 50, null, 8000), JSON.stringify(await tv$(() => [AE.game.S.phase, AE.game.S.zaps && AE.game.S.zaps.size, AE.game.heart])));
   // out through the nose
   ok('Fixed: out through the nose', await waitFor(tv, () => AE.game.sc === 'exit' && !AE.game.trans, null, 15000));
+  { const PL = await tv$(() => { const p = AE.game.pilot; AE.game.F[p].seat.on = false; return p; });
+    ok('The pilot\'s phone goes to sleep: somebody else gets the stick', await waitFor(tv, p => AE.game.pilot >= 0 && AE.game.pilot !== p, PL, 20000) && await waitFor(phones[await tv$(() => AE.game.pilot)], () => /BOOST/.test(document.getElementById('scr').textContent), null, 6000));
+    await tv$(p => { AE.game.F[p].seat.on = true; }, PL); }
   await tv$(() => AE.game.skip());
   ok('A sneeze at the end: HOLD ON', await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'hold', null, 15000));
   ok('Sneezed out into the cake: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));

@@ -2107,7 +2107,7 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-grampa .obj .tm u { display: block; height: 100%; background: linear-gradient(90deg, var(--gp), #ff9a5a); transform-origin: left; transform: scaleX(0); }
 .hud-grampa .obj .pil { margin-top: .35em; font: 800 clamp(12px,1.04vw,17px)/1 var(--font); letter-spacing: .12em; color: #7a3445; }
 .hud-grampa .obj .pil:empty { display: none; }
-.hud-grampa .obj .pil em { font-style: normal; text-shadow: 1px 1px 0 #0006; }
+.hud-grampa .obj .pil em { font-style: normal; background: var(--gd); padding: .12em .5em .16em; border-radius: 4px; } /* (every colour reads on dark, a white one not on the label) */
 /* grampa's heart monitor */
 .hud-grampa .gramp { position: absolute; right: 1.6vw; top: 2.6vh; width: 20vw; padding: .45vw .55vw .5vw; background: #071510; border: 3px solid #2b4a3e; border-radius: 1vw; box-shadow: inset 0 0 18px #3bff7a22, 5px 6px 0 #0009; display: grid; grid-template-columns: 1fr auto; gap: .2vw .5vw; align-items: center; transform: translateY(-150%); transition: transform .45s cubic-bezier(.3, 1.5, .5, 1); }
 .hud-grampa .gramp.on { transform: none; }
@@ -2141,7 +2141,7 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-grampa .xh.drill b { border-style: dashed; animation: gr-spin .5s linear infinite; }
 @keyframes gr-spin { to { transform: rotate(360deg); } }
 /* pop-up words */
-.hud-grampa .pop { position: absolute; transform: translate(-50%, -100%); font: 800 clamp(12px, 1.4vw, 24px)/1 var(--font); white-space: nowrap; color: #fff; -webkit-text-stroke: 4px #26070f; paint-order: stroke fill; opacity: 0; pointer-events: none; }
+.hud-grampa .pop { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); font: 800 clamp(12px, 1.4vw, 24px)/1 var(--font); white-space: nowrap; color: #fff; -webkit-text-stroke: 4px #26070f; paint-order: stroke fill; opacity: 0; pointer-events: none; }
 .hud-grampa .pop.on { animation: gr-pop 1.3s ease-out forwards; }
 .hud-grampa .pop.good { color: var(--ok); } .hud-grampa .pop.bad { color: var(--al); font-size: clamp(14px, 1.7vw, 30px); } .hud-grampa .pop.warn { color: var(--yl); } .hud-grampa .pop.tool { color: var(--mint); }
 .hud-grampa .pop.ow { color: #fff; font-size: clamp(16px, 2vw, 34px); -webkit-text-stroke-color: #b2102c; font-style: italic; }
@@ -2160,6 +2160,13 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-grampa .press i { display: block; font: 800 clamp(16px, 2vw, 34px)/1 var(--font); font-style: normal; color: #9fe8ff; -webkit-text-stroke: 4px #000; paint-order: stroke fill; animation: blink .35s steps(1) infinite; }
 .hud-grampa .press .pb { margin-top: .6vw; height: 1.4vw; min-height: 10px; background: #fff2; border: 2px solid #fff; border-radius: 99px; overflow: hidden; }
 .hud-grampa .press .pb u { display: block; height: 100%; background: #9fe8ff; transform-origin: left; transform: scaleX(0); }
+/* the crew row: who is holding, who is in time */
+.hud-grampa .who { position: absolute; left: 33.5vw; right: 23.5vw; top: 2.8vh; display: flex; flex-wrap: wrap; justify-content: center; gap: .45vw; opacity: 0; transition: opacity .15s; pointer-events: none; }
+.hud-grampa .who.on { opacity: 1; }
+.hud-grampa .who i { font: 800 clamp(12px, 1.1vw, 20px)/1 var(--font); font-style: normal; color: var(--pc); background: #26070fd8; border: 2px solid var(--pc); border-radius: 99px; padding: .32em .7em .36em; }
+.hud-grampa .who i.yes, .hud-grampa .who i.good, .hud-grampa .who i.perfect { background: var(--pc); color: #14040a; }
+.hud-grampa .who i.perfect { box-shadow: 0 0 0 3px #fff; }
+.hud-grampa .who i.miss { border-style: dashed; opacity: .5; }
 /* big words */
 .hud-grampa .alert { position: absolute; left: 0; right: 0; top: 30%; margin: 0 auto; width: fit-content; max-width: 80vw; text-align: center; font: 800 clamp(24px, 4.4vw, 80px)/1 var(--font); color: #fff; -webkit-text-stroke: 6px var(--gd); paint-order: stroke fill; letter-spacing: .02em; opacity: 0; transform: scale(.4); pointer-events: none; }
 .hud-grampa .alert.on { opacity: 1; transform: none; transition: transform .25s cubic-bezier(.3, 1.8, .5, 1), opacity .1s; }
@@ -2167,7 +2174,7 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-grampa .alert.go { color: var(--ok); }
 .hud-grampa .alert.bad { color: var(--al); animation: blink .3s steps(1) infinite; }
 .hud-grampa .alert.count { color: #9fe8ff; font-size: clamp(40px, 8vw, 150px); }
-.hud-grampa .alert.gulp { color: var(--gp); font-size: clamp(40px, 9vw, 170px); font-style: italic; animation: gr-wob .18s ease-in-out infinite alternate; }
+.hud-grampa .alert.gulp { top: 62%; color: var(--gp); font-size: clamp(40px, 9vw, 170px); font-style: italic; animation: gr-wob .18s ease-in-out infinite alternate; }
 @keyframes gr-wob { from { rotate: -3deg; } to { rotate: 3deg; } }
 /* scene title card, like an old movie's */
 .hud-grampa .card { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; opacity: 0; pointer-events: none; }
@@ -2183,7 +2190,8 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-grampa .radio i { font: 800 clamp(12px,1.04vw,17px)/1 var(--font); font-style: normal; letter-spacing: .14em; color: #fff; background: var(--gp); padding: .35em .55em; border-radius: 4px; white-space: nowrap; }
 .hud-grampa .radio span { font: 700 clamp(12px, 1.25vw, 21px)/1.2 var(--font); }
 /* the ending stamp */
-.hud-grampa .stamp { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-8deg); font: 800 clamp(30px, 5.6vw, 100px)/1 var(--font); letter-spacing: .04em; padding: .15em .45em .2em; border: .12em solid currentColor; border-radius: .2em; text-align: center; opacity: 0; pointer-events: none; }
+/* (under the party, not on it) */
+.hud-grampa .stamp { position: absolute; left: 50%; top: 82%; translate: -50% -50%; --tilt: -3deg; font: 800 clamp(26px, 4vw, 76px)/1 var(--font); letter-spacing: .04em; padding: .15em .45em .2em; border: .12em solid currentColor; border-radius: .2em; text-align: center; opacity: 0; pointer-events: none; }
 .hud-grampa .stamp small { display: block; font-size: .28em; letter-spacing: .2em; margin-top: .2em; }
 .hud-grampa .stamp.on { animation: pin .4s ease-out both; opacity: 1; }
 .hud-grampa .stamp.ok { color: var(--ok); background: #071510cc; text-shadow: 0 0 20px #3bff7a66; }
