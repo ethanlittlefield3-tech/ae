@@ -1877,6 +1877,13 @@ try {
     ok('The mower comes round to where the stick points on the TV', await waitFor(tv, () => { const G = AE.game, f = G.F[0], w = G.point(0, 1, 0); f.stall = false; f.safe = 1; return f.h.x * w[0] + f.h.y * w[1] + f.h.z * w[2] > 0.95; }, null, 8000));
     await phones[0].mouse.up();
     ok('Mowing turns the grass your colour', await tv$(() => { const G = AE.game; let k = 0; for (let i = 0; i < G.cellCount(); i++) if (G.owner(i) === 0) k++; return G.F[0].cells > 0 && k === G.F[0].cells; })); }
+  // round the back: the mirror has the mower and its name, and the stick goes by the mirror's picture. (A picture turns with the crowd: asked in the same breath as the move.)
+  { const r = await tv$(() => { const G = AE.game, f = G.F[0], c = G.camDir, u = G.camUp; G.place(0, -c.x, -c.y, -c.z); const right = u.clone().cross(c).negate(), a = G.point(0, 1, 0), b = G.point(0, 0, 1);
+      return [f.far, a[0] * right.x + a[1] * right.y + a[2] * right.z, b[0] * u.x + b[1] * u.y + b[2] * u.z]; });
+    ok('On the far side the stick goes by the mirror: right is right there, and up is up', r[0] && r[1] > 0.95 && r[2] > 0.95, JSON.stringify(r)); }
+  ok('...and every name is in one of the two pictures: the far ones in the mirror', await waitFor(tv, () => { const G = AE.game; return G.F.some(f => f.far) && G.F.every(f => f.tag.visible === !f.far); }, null, 6000));
+  { const r = await tv$(() => { const m = document.querySelector('.mw-mirror').getBoundingClientRect(), L = AE.game.layout(); return [m.left > L.cx + L.size * 0.4, m.right <= innerWidth, m.bottom < document.querySelector('.mw-bar').getBoundingClientRect().top]; });
+    ok('The mirror stands beside the planet, over the lawn bar', r.every(Boolean), JSON.stringify(r)); }
   // stealing: paint a patch round mower 0 in mower 2's colour, and let mower 0 drive over it
   { const sp = await tv$(() => AE.game.openSpot());
     await tv$(([x, y, z]) => { const G = AE.game; G.place(0, x, y, z, -y, x, 0.3); G.paint(0, 2, 2.5); }, sp);
