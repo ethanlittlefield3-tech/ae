@@ -49,7 +49,7 @@ export default {
   tagline: 'Hold. Let go. Outrun the warden.',
   tags: ['Side view', 'Everyone at once', '3 casts + a boat chase'],
   story: 'Uncle Dale is teaching you to fish with dynamite. The game warden is not happy.',
-  how: ['HOLD to light it. LET GO to throw. Longer hold, bigger fish.', 'Hold too long and it blows up in your hand.', 'Then the warden chases your boat. Throw dynamite at him, or he takes your biggest fish.', 'Stuck on a sandbar? Everyone holds PUSH.'],
+  how: ['HOLD to light it. LET GO to throw. Longer hold, bigger fish.', 'Hold too long and it blows up in your hand.', 'Then the warden chases your boat. Throw dynamite at him, or he takes the biggest fish.', 'Stuck on a sandbar? Everyone holds PUSH.'],
   phone: 'HOLD: light it\nLET GO: throw it\nOn a sandbar: hold PUSH',
   drinks: 'Heaviest catch hands out 2, lightest drinks 2. Blow up or lose a fish: drink 1. Hit the warden: hand out 1.',
   wins: 'Have the heaviest fish at the end.',
@@ -487,7 +487,7 @@ export default {
       else if (phase === 'cut') {
         if (!cutDone && pt <= 0.25) { cutDone = true; setupChase(); }
         if (pt <= 0) { phase = 'chasein'; pt = ctx.test ? 1 : 2.6; el.fade.classList.remove('on'); ctx.banner('THE CHASE', '', ctx.test ? 0.9 : 2.2); for (const c of C) { throwPad(c); ctx.status(c.seat, { msg: 'HIT THE WARDEN' }); }
-          ctx.brief({ title: 'THE WARDEN IS CHASING YOU', text: 'Throw dynamite at him. Get to the county line.', each: () => ({ title: 'HIT THE WARDEN', body: 'If he catches the boat, he takes your biggest fish.\n\nHOLD: light it, your arrow moves back\nLET GO: throw when the arrow is on him' }) }); }
+          ctx.brief({ title: 'THE WARDEN IS CHASING YOU', text: 'Throw dynamite at him. Get to the county line.', each: () => ({ title: 'HIT THE WARDEN', body: 'If he catches the boat, he takes the biggest fish.\n\nHOLD: light it\nLET GO: throw when your arrow is on him' }) }); }
       } else if (phase === 'chasein') { for (const c of C) if (c.wasDown && !c.seat.bot && !ctx.ctl(c.seat).down(0)) c.wasDown = false; if (pt <= 0) { phase = 'chase'; ctx.sfx('ding', 0.5); } }
       else if (phase === 'escape') { if (pt <= 0) { phase = 'end'; finish(); } }
 
