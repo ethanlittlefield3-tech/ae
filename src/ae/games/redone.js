@@ -241,7 +241,7 @@ export default {
     function dots() { el.dots.innerHTML = Array.from({ length: plan.cuts }, (_, i) => `<i class="${i < cuts ? 'ok' : ''}"></i>`).join(''); el.rule.textContent = readers().length ? 'Readers: shout your scrap. Only ONE is telling the truth.' : 'Only ONE scrap is telling the truth.'; }
     function cutterScreen() {
       if (dark > 0) return;
-      ctx.screen(cutter.seat, { kind: 'pick', title: aim < 0 ? 'Tap a wire to aim' : 'Tap it AGAIN to cut', cols: 2, sel: aim < 0 ? undefined : 'w' + aim, keep: true, pages: tvScraps.length ? tvScraps.map(s => ({ head: 'SCRAP ' + s.n, text: s.text })) : undefined,
+      ctx.screen(cutter.seat, { kind: 'pick', title: aim < 0 ? 'Tap a wire to aim' : 'Tap it AGAIN to cut', cols: 2, wide: live.length, sel: aim < 0 ? undefined : 'w' + aim, keep: true, pages: tvScraps.length ? tvScraps.map(s => ({ head: 'SCRAP ' + s.n, text: s.text })) : undefined,
         options: live.map((wi, k) => ({ id: 'w' + wi, label: `${k + 1} · ${NAME[bomb.wires[wi]]}`, color: HEX[bomb.wires[wi]] })), sub: 'Wires are listed left to right. Cut ones are gone. In a tunnel they change colour.' });
     }
     function readerScreen(w) {
