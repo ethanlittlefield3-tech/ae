@@ -334,7 +334,7 @@ export default {
           if (c.done) { // in: aim the one gust and let it go (a thumb still down from the last putt has to come up first)
             if (!c.gust) continue;
             if (!k) { if ((c.gustT -= dt) <= 0) { const o = pickOf(Cs.filter(q => !q.done)); if (o) { const g = S.balls[o.i]; blow(c, Math.random() * PI * 2 + (g.x > hole.cup.x ? 0 : 0.5)); } } continue; }
-            aim(c, k, dt, 14); const dn = k.down(0); if (dn && !c.held) blow(c, c.ang); c.held = dn; continue;
+            aim(c, k, dt, 14); const dn = k.down(0), tap = k.pressed(0); if ((dn || tap) && !c.held) blow(c, c.ang); c.held = dn; continue; // (tap: a quick press that came and went between two frames)
           }
           if (!k) { bot(c, b, dt); continue; }
           const down = k.down(0), can = canPutt(b) && c.drop <= 0 && holeT < limit; aim(c, k, dt, c.charge >= 0 ? 8 : 16); // (steadier while winding up)
