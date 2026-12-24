@@ -2532,6 +2532,14 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-kaiju .kj-p .msg { position: absolute; left: 0; right: 0; top: 62cqh; text-align: center; font: 800 clamp(13px, 8cqh, 30px)/1 var(--font); letter-spacing: .14em; color: var(--kj-y); text-shadow: 0 0 3px #000, 3px 3px 0 #000; opacity: 0; }
 .hud-kaiju .kj-p .msg.pop { animation: kj-msg 1.5s ease-out both; }
 @keyframes kj-msg { 0% { opacity: 0; transform: scale(1.5); } 12% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+/* the rocket crate: a mark over it, or on the edge of the picture it lies behind; and the blink when somebody is somewhere else all at once */
+.hud-kaiju .sup { position: absolute; left: 0; top: 0; width: 0; display: flex; justify-content: center; font: 800 clamp(13px, 6cqh, 20px)/1 var(--font); letter-spacing: .08em; color: #FFD23A; text-shadow: 0 0 3px #000, 2px 2px 0 #000; white-space: nowrap; opacity: 0; }
+.hud-kaiju .giant .msg { top: 36cqh; } .hud-kaiju .kj-p.under .tag { top: 7vh; }
+.hud-kaiju .giant .sup { font-size: clamp(13px, 3cqh, 18px); }
+.hud-kaiju .sup.on { opacity: 1; } .hud-kaiju .kj-p.danger .sup, .hud-kaiju .kj-p.danger .msg, .hud-kaiju .kj-p[data-st="flat"] .msg, .hud-kaiju .kj-p[data-st="flat"] .dir { visibility: hidden; }
+.hud-kaiju .lid { position: absolute; inset: 0; background: #07040a; opacity: 0; } .hud-kaiju .lid.on { animation: kj-lid .5s ease-out both; }
+@keyframes kj-lid { 0%, 25% { opacity: 1; } 100% { opacity: 0; } }
+.hud-kaiju .kj-p.dazed::before { background: radial-gradient(ellipse at 50% 50%, #ffb04022 30%, #7a2a08cc 100%); }
 /* the giant's panel: the key to the ring, the roar, and a name over every tiny friend it can see */
 .hud-kaiju .key { position: absolute; left: 2.2cqw; bottom: 3.4cqh; font: 800 clamp(13px, 2.9cqh, 17px)/1 var(--font); letter-spacing: .14em; color: #E9DCC8; text-shadow: 0 0 3px #000, 2px 2px 0 #000; white-space: nowrap; }
 .hud-kaiju .key i { display: inline-block; width: .9em; height: .9em; border-radius: 50%; border: .22em solid #FF3B30; vertical-align: -.2em; margin: 0 .35em 0 .9em; } .hud-kaiju .key i.g { border-color: #C8C8D0; } .hud-kaiju .key i:first-child { margin-left: 0; }
