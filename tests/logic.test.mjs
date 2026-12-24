@@ -889,7 +889,7 @@ test('STANDOFF: drinks: dropped 2 (first 3) plus a sip a graze; winners hand out
 });
 
 // ----- DR. NOBODY: the holes, the junk, the twitch and the drinks -----
-import { HOLES as NB_HOLES, JUNK as NB_JUNK, TOOLS as NB_TOOLS, BELLY as NB_BELLY, lengthOf as nbLen, nearest as nbNear, pointAt as nbAt, halfWidth as nbW, check as nbCheck, sweep as nbSweep, fits as nbFits, deal as nbDeal, canLift as nbLift, handsFor as nbHands, toolFor as nbTool, BODY as NB_BODY, stepBody as nbBody, tally as nbTally } from '../src/ae/games/nobody-logic.js';
+import { HOLES as NB_HOLES, JUNK as NB_JUNK, TOOLS as NB_TOOLS, BELLY as NB_BELLY, lengthOf as nbLen, nearest as nbNear, pointAt as nbAt, halfWidth as nbW, check as nbCheck, sweep as nbSweep, fits as nbFits, deal as nbDeal, canLift as nbLift, slide as nbSlide, backTo as nbBack, extrasFor as nbExtras, heldDown as nbHeld, handsFor as nbHands, toolFor as nbTool, BODY as NB_BODY, stepBody as nbBody, tally as nbTally } from '../src/ae/games/nobody-logic.js';
 test('DR. NOBODY has five holes inside the belly, none running into another, each with room for the biggest thing that goes in it', () => {
   assert.equal(NB_HOLES.length, 5); assert.equal(NB_HOLES.filter(h => h.big).length, 1);
   const maxR = h => Math.max(...Object.values(NB_JUNK).filter(j => !!j.big === !!h.big).map(j => j.r));
@@ -910,6 +910,20 @@ test('DR. NOBODY: along the middle of a hole is safe, the side is a BZZT, the fa
     const st = nbAt(h.pts, 0), far = nbAt(h.pts, L * 0.8); // straight across the belly from the bottom of the hole to near its end: it has to cross a wall
     assert.equal(nbSweep(h, r, st.x, st.z, far.x, far.z).k, 'touch', h.id + ' straight across');
   }
+});
+test('DR. NOBODY: the side stops a thing and it slides along; it never leaves its hole, and a dropped one lands at the last bend it came round', () => {
+  for (const h of NB_HOLES) {
+    const r = h.big ? 0.27 : 0.13, lim = nbW(h, r) - r, L = nbLen(h.pts), rnd = rng(7); let x = h.pts[0][0], z = h.pts[0][1];
+    for (let i = 0; i < 3000; i++) { const s = nbSlide(h, r, x, z, x + (rnd() - 0.5) * 0.5, z + (rnd() - 0.5) * 0.5); if (s.k === 'out') { x = h.pts[0][0]; z = h.pts[0][1]; continue; } x = s.x; z = s.z; assert.ok(nbNear(h.pts, x, z).d <= lim + 1e-6, h.id + ' got through a wall'); }
+    const [[ax, az], [bx, bz]] = h.pts, sl = Math.hypot(bx - ax, bz - az), m = nbAt(h.pts, sl / 2), b = nbSlide(h, r, m.x, m.z, m.x - (bz - az) / sl * 0.5, m.z + (bx - ax) / sl * 0.5); assert.equal(b.k, 'touch', h.id); assert.ok(b.over > 0.2, 'the hand is well past the wall'); // straight at the side of the first leg
+    assert.equal(nbBack(h, 0.2), 0); assert.ok(nbBack(h, L - 0.2) > L * 0.4 && nbBack(h, L - 0.2) < L - 0.2);
+    for (let s = 0; s < L; s += 0.05) assert.ok(nbBack(h, s) <= s);
+  }
+});
+test('DR. NOBODY: a bigger crew finds more under the first things (three more for four surgeons and up), and holding the patient down softens a twitch', () => {
+  assert.deepEqual([1, 2, 3, 4, 6].map(nbExtras), [0, 0, 2, 3, 3]);
+  for (let s = 1; s < 200; s++) { const d = nbDeal(rng(s), 6), u = d.filter(x => x.under); assert.equal(d.length, 8); assert.equal(new Set(u.map(x => x.hole)).size, 3); assert.equal(new Set(u.map(x => NB_JUNK[x.k].tool)).size, 3); assert.equal(new Set(d.map(x => x.k)).size, 8); assert.ok(u.every(x => x.hole !== 'gut')); }
+  assert.ok(nbHeld(0) === 1 && nbHeld(1) < 1 && nbHeld(2) < nbHeld(1) && nbHeld(3) === nbHeld(2));
 });
 test('DR. NOBODY deals one thing a hole, a big one in the gut, and every tool gets work; a sleeping phone does not lock its things away', () => {
   for (let s = 1; s < 300; s++) {
