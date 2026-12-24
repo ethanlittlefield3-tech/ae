@@ -1257,13 +1257,14 @@ body:has(.hud-pixel) #ae-kb { top: auto; bottom: 2vh; }
 .hud-buzzkill .stam { position: absolute; left: 2.2cqw; top: 16cqh; width: 22cqw; height: 1.3cqh; min-height: 5px; background: #0008; border: 2px solid #fff4; border-radius: 9px; overflow: hidden; }
 .hud-buzzkill .stam i { position: absolute; inset: 0; background: linear-gradient(90deg, #3dd8ff, #b6ff3b); transform-origin: left; }
 .hud-buzzkill .stam.on { border-color: #b6ff3b; box-shadow: 0 0 10px #b6ff3b; }
-.hud-buzzkill .sec { position: absolute; left: 50%; top: 19cqh; transform: translateX(-50%); font: 900 clamp(14px, 6.5cqh, 52px)/1 var(--font); letter-spacing: .14em; color: #fff; text-shadow: 0 0 14px var(--pc), 3px 3px 0 #000; opacity: 0; white-space: nowrap; }
+.hud-buzzkill .mir { position: absolute; box-sizing: border-box; border: 3px solid #0a0e0c; border-radius: 6px; box-shadow: 0 0 0 2px #ffffff66; }
+.hud-buzzkill .bz-p.run.danger .mir { box-shadow: 0 0 0 3px var(--bz-red), 0 0 18px var(--bz-red); }
+.hud-buzzkill .sec { position: absolute; left: 50%; top: 33cqh; transform: translateX(-50%); font: 900 clamp(14px, 6.5cqh, 52px)/1 var(--font); letter-spacing: .14em; color: #fff; text-shadow: 0 0 14px var(--pc), 3px 3px 0 #000; opacity: 0; white-space: nowrap; }
 .hud-buzzkill .sec.pop { animation: bz-sec 3s ease-out both; }
 @keyframes bz-sec { 0% { opacity: 0; transform: translateX(-50%) scale(1.5); } 12% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
 .hud-buzzkill .warn { position: absolute; inset: 0; }
 .hud-buzzkill .chev { position: absolute; width: 0; height: 0; border-left: clamp(9px, 2.4cqh, 20px) solid transparent; border-right: clamp(9px, 2.4cqh, 20px) solid transparent; border-bottom: clamp(14px, 3.6cqh, 30px) solid var(--pc); filter: drop-shadow(0 0 6px var(--pc)) drop-shadow(0 0 2px #000); }
 .hud-buzzkill .chev.hot { border-bottom-color: var(--bz-red); animation: bz-blink .25s steps(2) infinite; }
-.hud-buzzkill .chev.up::after { content: ""; position: absolute; left: -4px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
 .hud-buzzkill .bz-p.run.danger::after { border-color: var(--bz-red); opacity: 1; animation: bz-blink .3s steps(2) infinite; }
 .hud-buzzkill .hurt { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 35%, #ff1e2ecc 100%); opacity: 0; }
 .hud-buzzkill .hurt.on { animation: bz-hurt .9s ease-out both; }
@@ -1273,29 +1274,31 @@ body:has(.hud-pixel) #ae-kb { top: auto; bottom: 2vh; }
 .hud-buzzkill .osd small { opacity: .8; font-size: max(13px, .7em); }
 .hud-buzzkill .osd.tr { right: 2.4cqw; top: 2.4cqh; color: var(--bz); }
 .hud-buzzkill .osd.bl { left: 2.4cqw; bottom: 3cqh; }
-.hud-buzzkill .batt { position: absolute; right: 2.4cqw; top: 10cqh; width: 18cqw; height: 1.2cqh; min-height: 4px; border: 1px solid #fff6; background: #0007; }
-.hud-buzzkill .batt i { position: absolute; inset: 0; background: var(--bz); transform-origin: left; }
 .hud-buzzkill .xh { position: absolute; left: 50%; top: 50%; width: clamp(18px, 9cqh, 60px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 2px solid #ffffff99; border-radius: 50%; }
 .hud-buzzkill .xh::before, .hud-buzzkill .xh::after { content: ""; position: absolute; background: #ffffffaa; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .hud-buzzkill .xh::before { width: 2px; height: 140%; clip-path: polygon(0 0, 100% 0, 100% 30%, 0 30%, 0 70%, 100% 70%, 100% 100%, 0 100%); }
 .hud-buzzkill .xh::after { height: 2px; width: 140%; clip-path: polygon(0 0, 30% 0, 30% 100%, 0 100%, 0 0, 70% 0, 100% 0, 100% 100%, 70% 100%); }
+.hud-buzzkill .xh.lock { border-color: var(--bz); border-width: 4px; box-shadow: 0 0 12px var(--bz); }
+.hud-buzzkill .xh.wait { opacity: .45; }
+.hud-buzzkill .msg.soft { font-size: clamp(13px, 3.4cqh, 22px); color: var(--bz-ink); opacity: .8; }
+.hud-buzzkill .bz-p.run.half .tag { top: 11cqh; }
+.hud-buzzkill .bz-p.run.half .hearts { top: 16.5cqh; font-size: clamp(14px, 5cqh, 34px); }
+.hud-buzzkill .bz-p.run.half .stam { top: 24cqh; width: 28cqw; }
+.hud-buzzkill .bz-top.half .bz-track { width: 8vw; }
 .hud-buzzkill .tgt { position: absolute; transform: translate(-50%, -50%); width: clamp(16px, 8cqh, 54px); aspect-ratio: 1; }
 .hud-buzzkill .tgt i { position: absolute; inset: 0; border: 3px solid var(--bz-red); transform: rotate(45deg); box-shadow: 0 0 10px var(--bz-red); }
-.hud-buzzkill .tgt b { position: absolute; left: 50%; top: 110%; transform: translateX(-50%); font: 800 clamp(13px, 3cqh, 18px)/1 var(--font); color: #fff; text-shadow: 0 0 4px var(--bz-red), 1px 1px 0 #000; white-space: nowrap; }
-.hud-buzzkill .tgt.off i { border: none; box-shadow: none; transform: rotate(var(--rot)); }
-.hud-buzzkill .tgt.off i::before { content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%); border-left: 12px solid transparent; border-right: 12px solid transparent; border-bottom: 20px solid var(--bz-red); filter: drop-shadow(0 0 6px var(--bz-red)); }
 .hud-buzzkill .tgt.close i { animation: bz-blink .2s steps(2) infinite; }
 .hud-buzzkill .static { position: absolute; inset: 0; display: none; place-items: center; align-content: center; background: var(--bz-noise) 0 0 / 96px 96px; animation: bz-noise .18s steps(3) infinite; }
 .hud-buzzkill .static b { font: 900 clamp(14px, 9cqh, 60px)/1 var(--font); letter-spacing: .16em; color: #fff; background: #000c; padding: .1em .4em; }
 .hud-buzzkill .static small { margin-top: .4em; font: 700 clamp(13px, 3.4cqh, 20px)/1 var(--font); letter-spacing: .18em; color: var(--bz); background: #000c; padding: .2em .5em; }
 @keyframes bz-noise { 0% { background-position: 0 0; } 33% { background-position: -31px 17px; } 66% { background-position: 23px -41px; } }
 .hud-buzzkill .bz-p.dead .static { display: grid; }
-.hud-buzzkill .bz-p.dead .xh, .hud-buzzkill .bz-p.dead .tgt, .hud-buzzkill .bz-p.dead .osd, .hud-buzzkill .bz-p.dead .batt { display: none; }
+.hud-buzzkill .bz-p.dead .xh, .hud-buzzkill .bz-p.dead .tgt, .hud-buzzkill .bz-p.dead .osd { display: none; }
 .hud-buzzkill .bz-p.small .osd.bl, .hud-buzzkill .bz-p.small .rec { display: none; }
 .hud-buzzkill .bz-map { position: absolute; box-sizing: border-box; border: 2px solid #0a0e0c; image-rendering: auto; }
 .hud-buzzkill .bz-top { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 1.2vw; padding: .45vh 1.1vw .6vh; background: #08100bdd; border: 2px solid var(--bz); border-top: 0; border-radius: 0 0 14px 14px; box-shadow: 0 0 18px #b6ff3b44; pointer-events: none; }
 .hud-buzzkill .bz-round { font: 800 clamp(13px, 1.05vw, 17px)/1 var(--font); letter-spacing: .12em; color: var(--bz-ink); white-space: nowrap; }
-.hud-buzzkill .bz-clock { text-align: center; color: var(--bz-ink); }
+.hud-buzzkill .bz-clock { white-space: nowrap; text-align: center; color: var(--bz-ink); }
 .hud-buzzkill .bz-clock small { display: block; font: 800 clamp(13px, .6vw, 11px)/1 var(--font); letter-spacing: .2em; opacity: .8; }
 .hud-buzzkill .bz-clock b { display: block; font: 900 clamp(16px, 1.9vw, 32px)/1.05 var(--font); color: var(--bz); text-shadow: 0 0 10px #b6ff3b88; }
 .hud-buzzkill .bz-clock.hot b { color: var(--bz-red); text-shadow: 0 0 12px var(--bz-red); animation: bz-blink .5s steps(2) infinite; }
@@ -1308,7 +1311,7 @@ body:has(.hud-pixel) #ae-kb { top: auto; bottom: 2vh; }
 .hud-buzzkill .bz-say div.old { opacity: 0; }
 @keyframes bz-in { 0% { transform: translateX(-30px); opacity: 0; } }
 .hud-buzzkill .bz-big { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; font: 900 clamp(30px, 6vw, 110px)/1 var(--font); letter-spacing: .08em; color: #fff; text-shadow: 0 0 20px var(--bz), 0 0 40px var(--bz), 5px 5px 0 #08100b; opacity: 0; pointer-events: none; white-space: nowrap; }
-.hud-buzzkill .bz-big small { display: block; margin-top: .3em; font-size: max(14px, .28em); letter-spacing: .2em; color: var(--bz); text-shadow: 2px 2px 0 #000; }
+.hud-buzzkill .bz-big small { display: block; width: var(--w, 90vw); margin-inline: auto; white-space: normal; line-height: 1.25; margin-top: .3em; font-size: max(14px, .28em); letter-spacing: .2em; color: var(--bz); text-shadow: 2px 2px 0 #000; }
 .hud-buzzkill .bz-big.pop { animation: bz-big .35s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes bz-big { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 .hud-buzzkill .ae-banner { color: #fff; text-shadow: 0 0 14px var(--bz), 4px 4px 0 #08100b; }

@@ -1,12 +1,14 @@
 // ---------- BUZZKILL: one runner on foot, everyone else flies a firework drone. All first person, split screen ----------
 // One player is THE RUNNER: first person on foot, trying to get across town to the last bus. Everyone else is a
-// first-person FPV drone with a fistful of fireworks taped under it. A drone that touches the runner (or anything
-// else) goes off. BOOM blows it up early, on purpose. The runner has a few hearts, a sprint and a baseball bat
-// (SWAT knocks a drone out of the air). The course runs through six places: the block party, a narrow alley, a
-// parking garage, the park, under the highway, the night market, and ends at the bus stop.
+// first-person drone with a fistful of fireworks taped under it. A drone flies itself: it follows the street a dozen
+// metres behind the runner, over and round whatever is in the way, and walls only bump it. Its pilot slides it left,
+// right, up and down to line up, then DIVES. Touch the runner and it goes off (a heart); BOOM sets it off early. A dive
+// that misses flies over and falls back in behind. The runner has a few hearts, a sprint, a rear-view mirror and a bat
+// that swings all the way round (SWAT). The course runs through six places: the block party, a narrow alley, a
+// parking garage, the park, under the highway, the night market, and ends at the bus stop. It runs straight down -z.
 // Every player gets their own view on the TV (up to 7): the runner's view is the big one. The whole town is a handful
-// of merged meshes (one draw each per 40 m), drones are one instanced mesh, so seven views stay near 100 draw calls.
-// No physics engine: the town is a list of boxes, the drones are a point and a heading, the runner a circle.
+// of merged meshes (one draw each per 60 m), drones are one instanced mesh, so seven views stay near 120 draw calls.
+// No physics engine: the town is a list of boxes, the drones are points in the street, the runner a circle.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { skyDome } from '../dress.js';
@@ -20,28 +22,30 @@ const pickOf = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // the course, start (z 0) to the bus (z -398). w is half the street's width
-const SECS = [
-  { id: 'block', name: 'THE BLOCK PARTY', z0: 10, z1: -70, w: 9 },
-  { id: 'alley', name: 'THE ALLEY', z0: -70, z1: -130, w: 3.4 },
-  { id: 'garage', name: 'THE PARKING GARAGE', z0: -130, z1: -190, w: 13 },
-  { id: 'park', name: 'THE PARK', z0: -190, z1: -262, w: 20 },
-  { id: 'under', name: 'UNDER THE HIGHWAY', z0: -262, z1: -322, w: 10 },
-  { id: 'market', name: 'THE NIGHT MARKET', z0: -322, z1: -384, w: 7 },
-  { id: 'bus', name: 'THE BUS STOP', z0: -384, z1: -412, w: 10 },
+const SECS = [ // top: how high a drone may fly there
+  { id: 'block', name: 'THE BLOCK PARTY', z0: 10, z1: -70, w: 9, top: 7.5 },
+  { id: 'alley', name: 'THE ALLEY', z0: -70, z1: -130, w: 3.4, top: 8 },
+  { id: 'garage', name: 'THE PARKING GARAGE', z0: -130, z1: -190, w: 13, top: 3.25 },
+  { id: 'park', name: 'THE PARK', z0: -190, z1: -262, w: 20, top: 7 },
+  { id: 'under', name: 'UNDER THE HIGHWAY', z0: -262, z1: -322, w: 10, top: 5.7 },
+  { id: 'market', name: 'THE NIGHT MARKET', z0: -322, z1: -384, w: 7, top: 6 },
+  { id: 'bus', name: 'THE BUS STOP', z0: -384, z1: -412, w: 10, top: 7 },
 ];
 const FIN = -398, LEN = -FIN, CH = 60;
-// runner: jog, sprint, turn. drone: cruise, boost, turn, climb
+// runner: jog, sprint, turn. drone: metres behind the runner, sideways, up and down, how fast a dive closes in
 const RUN = 6.8, SPRINT = 10.6, BACK = 4, TURN = 2.7, R_RAD = 0.4;
-const CRUISE = 16, BOOSTV = 27, YAW = 2.35, CLIMB = 0.95, D_RAD = 0.42, HIT = 1.35, BLAST = 2.8, CHAIN = 1.8, CEIL = 44;
-const SWAT_R = 3.3, SWAT_ARC = 1.45, HEAD = 3;
+const HANG = 12, SIDE = 9.5, LIFT = 6.5, DIVE = 15, D_RAD = 0.42, HIT = 1.35, BLAST = 3, DOWN = 1.5, Z_MAX = 8.5, HOVER = 3.2;
+// what makes a fight fair: seconds a dive takes to charge, sideways speed and pull toward the runner in a dive,
+// the seconds a runner is left alone after a hit
+const K = { charge: 3.6, steer: 3, pull: 1, grace: 3.5 };
+const SWAT_R = 3.3, SWAT_T = 0.32, SWAT_CD = 1, HEAD = 3, MIR = [0.34, 0.115, 0.44, 0.17]; // (the mirror's place in the runner's view: x, y, w, h)
 
 const SAY = {
   start: n => [`${n} IS LATE FOR THE BUS`, `${n} OWES EVERYONE MONEY`, `${n} ATE THE LAST SLICE`, `GET ${n}`],
   hit: (a, b) => [`${a} TAGGED ${b}`, `${a} LIT UP ${b}`, `DIRECT HIT, ${a}`],
   kill: (a, b) => [`${a} FINISHED ${b}`, `${b} IS CONFETTI. THANKS ${a}`, `${a} SENT ${b} TO THE MOON`],
   swat: (a, b) => [`${a} SWATTED ${b}`, `HOME RUN ON ${b}`, `${a} BATTED ${b} INTO A WALL`, `BONK. BYE ${b}`],
-  crash: n => [`${n} HIT A WALL`, `${n} FOUND A BUILDING`, `${n} LOST SIGNAL`, `${n} CRASHED. EMBARRASSING`],
-  chain: (a, b) => [`${a} TOOK ${b} WITH THEM`, `FRIENDLY FIRE: ${b}`],
+  shove: (a, b) => [`${a} BLEW ${b} OFF COURSE`, `THANKS A LOT, ${a}. LOVE, ${b}`],
   esc: n => [`${n} MADE THE BUS`, `${n} IS ON THE BUS. LOSERS`, `${n} GOT AWAY`],
   late: n => [`THE BUS LEFT WITHOUT ${n}`, `${n} MISSED THE BUS`],
 };
@@ -51,8 +55,8 @@ export default {
   tagline: 'One of you is running for the bus. Everyone else is a drone full of fireworks.',
   tags: ['First person', 'One runner vs drones', '3 rounds'],
   story: 'Somebody ate the last slice of birthday cake and is running for the 2 AM bus. Everyone else just got a racing drone with a fistful of fireworks taped under it. Every screen on the TV is somebody\'s eyes. The runner has a bat, legs, and no friends.',
-  how: ['One player is THE RUNNER (the big screen). Stick UP runs, left and right turn. HOLD SPRINT. SWAT whacks a drone out of the air.', 'Everyone else flies an FPV DRONE. Stick turns, UP climbs, DOWN dives. HOLD BOOST.', 'Touch the runner and you go off. BOOM blows you up early. Touch a wall and you go off too, then you relaunch.', 'Runner: reach the bus. Drones: take every heart first. A new runner each round.'],
-  phone: 'Runner: stick UP to run, turn left and right. SPRINT (hold), SWAT (tap).\nDrone: stick to fly, UP climbs. BOOST (hold), BOOM (tap).',
+  how: ['One player is THE RUNNER (the big screen). Stick UP runs, left and right turn. HOLD SPRINT. Low things you hop by yourself.', 'Everyone else flies a DRONE. It follows the runner by itself: line up with the stick, then tap DIVE.', 'Touch the runner and you go off. BOOM blows you up early, for a near miss. Walls only bump you.', 'Runner: watch the mirror, dodge, and SWAT as a drone dives in. Reach the bus before your hearts run out. A new runner each round.'],
+  phone: 'Runner: stick UP to run, turn left and right. SPRINT (hold), SWAT (tap when a drone dives in).\nDrone: it follows by itself. Stick lines you up, DIVE goes for the runner, BOOM blows you up.',
   drinks: 'Blown up runner drinks 3, missed the bus 2. Every time your drone gets swatted, a sip (2 at most). Runner who makes the bus hands out 3. The drone that finishes the runner hands out 2.',
   wins: 'Most points wins: making the bus 5 (+1 per heart left), 1 per swat; drones 1 per heart taken, 2 for the finish.',
 
@@ -61,9 +65,9 @@ export default {
     const seed = ctx.opt('seed', (Math.random() * 1e9) | 0), R0 = rng(seed);
     const ROUNDS = clamp(Math.round(ctx.opt('bzr', Math.min(n, 3))), 1, Math.max(1, n)), LIMIT = Math.max(20, ctx.opt('bzt', 75));
     const own = [], keep = o => { own.push(o); return o; };
-    const G = { results: [], headline: '', done: false };
+    const G = { results: [], headline: '', done: false, hold: -1 };
     const scene = keep(new THREE.Scene()), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10); // what the shell draws: nothing. Our views draw after it
-    const world = new THREE.Scene(); const FOG = 0x5e4466; world.fog = new THREE.Fog(FOG, 34, 128);
+    const world = new THREE.Scene(); const FOG = 0x5e4466; world.fog = new THREE.Fog(FOG, 32, 106);
     world.add(new THREE.HemisphereLight(0xffe0c8, 0x4a4060, 2.3));
     const sun = new THREE.DirectionalLight(0xffb070, 2.2); sun.position.set(-30, 26, -60); world.add(sun, sun.target);
     const flash = new THREE.PointLight(0xffa040, 0, 18, 1.6); world.add(flash);
@@ -76,7 +80,8 @@ export default {
       x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 512);
       for (let j = 0; j < 4; j++) { x.fillStyle = '#d9d6dc'; x.fillRect(0, j * 128, 512, 26); for (let i = 0; i < 4; i++) {
         const v = r(), X = i * 128 + 26, Y = j * 128 + 40; x.fillStyle = '#c8c4cc'; x.fillRect(X - 6, Y - 6, 88, 94);
-        x.clearRect(X, Y, 76, 82); x.fillStyle = v < 0.34 ? (v < 0.07 ? 'rgba(120,220,255,0.5)' : v < 0.12 ? 'rgba(255,120,190,0.5)' : 'rgba(255,205,120,0.5)') : '#262a36'; x.fillRect(X, Y, 76, 82);
+        x.clearRect(X, Y, 76, 82); x.fillStyle = v < 0.34 ? (v < 0.07 ? 'rgba(120,220,255,0.5)' : v < 0.12 ? 'rgba(255,120,190,0.5)' : 'rgba(255,205,120,0.5)') : 'rgba(96,104,158,0.84)'; x.fillRect(X, Y, 76, 82); // (a dark window still has some of the evening sky in it)
+       
         x.fillStyle = v < 0.34 ? 'rgba(90,60,40,0.5)' : '#3a3f4e'; x.fillRect(X + 36, Y, 4, 82); } }
       const t = keep(new THREE.CanvasTexture(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
     })();
@@ -86,7 +91,7 @@ export default {
       s.fragmentShader = 'varying float vGlow;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec4 tx = texture2D( map, vMapUv ); float wg = ( 1.0 - tx.a ) * 2.0; diffuseColor.rgb *= tx.rgb;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow + tx.rgb * wg * 1.1;'); }; return m; };
     const townM = keep(glowMat(new THREE.MeshLambertMaterial({ map: tex, vertexColors: true })));
-    const boxes = [], BK = new Map(), BS = 8; // collision boxes, bucketed every 8 m of z
+    const boxes = [], BK = new Map(), BS = 8; // collision boxes, bucketed every 8 m of z. kind 1: thin (wires, lamps), a drone slips by; 2: low, a runner hops it
     const bucket = z => Math.floor((20 - z) / BS);
     const chunks = new Map(), col = new THREE.Color();
     function paint(g, color, glow, uvs) {
@@ -181,14 +186,14 @@ export default {
       for (let k = 0; k < 400 && trees.length < 26; k++) { const x = -18 + r() * 36, z = -196 - r() * 60; if (Math.hypot(x, z + 226) < 6.5 || (Math.abs(x) < 2.2 && r() < 0.7) || trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 5.2)) continue; trees.push([x, z]); }
       for (const [x, z] of trees) { const h = 3.4 + r() * 1.4, cr = 2 + r() * 0.8; blk(x - 0.25, x + 0.25, 0, h, z - 0.25, z + 0.25, '#5a3a2a'); ball(x, h + cr * 0.6, z, cr, pickOf(['#3f8a3a', '#2f7a4a', '#5a9a3a'], r), { det: 1, sy: 0.85 }); solid(x - cr * 0.7, x + cr * 0.7, h + cr * 0.6 - cr * 0.6, h + cr * 0.6 + cr * 0.6, z - cr * 0.7, z + cr * 0.7); }
       for (let z = -198; z > -258; z -= 15) for (const sd of [-1, 1]) lamp(sd * 3.2, z, sd);
-      for (let i = 0; i < 6; i++) { const x = (r() < 0.5 ? -1 : 1) * (4.5 + r() * 12), z = -200 - r() * 55; if (Math.hypot(x, z + 226) > 6) blk(x - 1, x + 1, 0, 0.5, z - 0.3, z + 0.3, '#6a4a3a'); }
+      for (let i = 0; i < 6; i++) { const x = (r() < 0.5 ? -1 : 1) * (4.5 + r() * 12), z = -200 - r() * 55; if (Math.hypot(x, z + 226) > 6) blk(x - 1, x + 1, 0, 0.5, z - 0.3, z + 0.3, '#6a4a3a', { kind: 2 }); }
     }
     // ----- under the highway: a deck overhead, pillars, barriers, trucks -----
     { const s = S.under; side(s, s.w, 6, 16, WALLS.under);
       blk(-70, 70, 6.4, 7.6, -302, -280, '#6a6670'); for (const z of [-280, -302]) blk(-70, 70, 7.6, 8.5, z - 0.2, z + 0.2, '#7a7680');
       for (let x = -9; x < 10; x += 6) blk(x - 0.1, x + 0.1, 6.3, 6.4, -301, -281, '#ffd890', { glow: 1.6, solid: false });
       for (const z of [-284, -291, -298]) for (const x of [-5, 5]) blk(x - 0.7, x + 0.7, 0, 6.4, z - 0.7, z + 0.7, '#8a8690');
-      for (const [x0, x1, z] of [[-3, 1, -268], [-1, 4, -275], [-8, -4, -306], [2, 7, -311], [-4, 0, -316]]) blk(x0, x1, 0, 0.85, z - 0.3, z + 0.3, '#c8c0b0');
+      for (const [x0, x1, z] of [[-3, 1, -268], [-1, 4, -275], [-8, -4, -306], [2, 7, -311], [-4, 0, -316]]) blk(x0, x1, 0, 0.85, z - 0.3, z + 0.3, '#c8c0b0', { kind: 2 });
       for (const [x, z] of [[-7.6, -287], [7.6, -296], [-7.6, -312]]) { blk(x - 1.25, x + 1.25, 0.4, 3.4, z - 3.6, z + 3.6, pickOf(['#e0e0e0', '#c04040', '#4060a0'], r)); blk(x - 1.2, x + 1.2, 0.3, 2.6, z - 5.2, z - 3.6, '#30303a'); }
       for (let z = -265; z > -320; z -= 6) blk(-0.1, 0.1, 0.001, 0.012, z - 1.4, z + 1.4, '#f0f0f0', { solid: false });
     }
@@ -199,7 +204,7 @@ export default {
         for (let i = 0; i < 3; i++) ball(x0 + 0.6 + r() * (x1 - x0 - 1.2), 1.1, z - 1.4 + r() * 2.8, 0.2, pickOf(['#ffcc66', '#ff7a5a', '#aaff66'], r), { det: 0 });
         ball(sd * 3, 2.2, z, 0.22, '#ffd27a', { glow: 2, det: 0 }); }
       for (let z = -328; z > -382; z -= 7) lights(-s.w, s.w, 4.2 + r() * 1.4, z, '#ffcf7a');
-      for (let i = 0; i < 7; i++) { const z = -330 - i * 7.5 - r() * 3, x = (r() - 0.5) * 3; blk(x - 0.5, x + 0.5, 0, 0.9, z - 0.5, z + 0.5, '#9a7a4a'); }
+      for (let i = 0; i < 7; i++) { const z = -330 - i * 7.5 - r() * 3, x = (r() - 0.5) * 3; blk(x - 0.5, x + 0.5, 0, 0.9, z - 0.5, z + 0.5, '#9a7a4a', { kind: 2 }); }
     }
     // ----- the bus stop: the bus, a shelter, the end wall -----
     { const s = S.bus; side(s, s.w, 8, 12, WALLS.bus);
@@ -221,14 +226,18 @@ export default {
     function inBox(x, y, z, rad) { for (const b of near(z)) if (x > b.x0 - rad && x < b.x1 + rad && y > b.y0 - rad && y < b.y1 + rad && z > b.z0 - rad && z < b.z1 + rad) return b; return null; }
     function pushRunner(p) { // a circle on the floor against every box at body height
       for (let it = 0; it < 2; it++) for (const b of near(p.z)) {
-        if (b.y0 > 1.7 || b.y1 < 0.3) continue;
+        if (b.y0 > 1.7 || b.y1 < 0.3 || b.kind === 2) continue;
         const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
         if (d2 >= R_RAD * R_RAD) continue;
         if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (R_RAD - d) / d; p.x += dx * k; p.z += dz * k; }
         else { const o = [[b.x0 - R_RAD - p.x, 0], [b.x1 + R_RAD - p.x, 0], [0, b.z0 - R_RAD - p.z], [0, b.z1 + R_RAD - p.z]].sort((a, c) => Math.abs(a[0] + a[1]) - Math.abs(c[0] + c[1]))[0]; p.x += o[0]; p.z += o[1]; }
       }
     }
-    const blockedAt = (x, z) => { for (const b of near(z)) if (b.y0 < 1.7 && b.y1 > 0.3 && x > b.x0 - R_RAD && x < b.x1 + R_RAD && z > b.z0 - R_RAD && z < b.z1 + R_RAD) return true; return false; };
+    const blockedAt = (x, z) => { for (const b of near(z)) if (b.kind !== 2 && b.y0 < 1.7 && b.y1 > 0.3 && x > b.x0 - R_RAD && x < b.x1 + R_RAD && z > b.z0 - R_RAD && z < b.z1 + R_RAD) return true; return false; };
+    // what a drone cannot be in, and the room it has at z: half the street's width, and the lid (looking a little ahead, so a
+    // narrower or lower stretch is flown into and not met)
+    const hitB = (x, y, z) => { for (const b of near(z)) if (b.kind !== 1 && x > b.x0 - D_RAD && x < b.x1 + D_RAD && y > b.y0 - D_RAD && y < b.y1 + D_RAD && z > b.z0 - D_RAD && z < b.z1 + D_RAD) return b; return null; };
+    const roomW = z => Math.min(secAt(z).w, secAt(z - 6).w) - 0.8, roomH = z => Math.min(secAt(z).top, secAt(z - 6).top);
     const secAt = z => SECS.find(s => z <= s.z0 && z > s.z1) || SECS[SECS.length - 1];
 
     // ================= the drones: one instanced mesh =================
@@ -253,7 +262,7 @@ export default {
     const blobM = keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false }));
     const blobs = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(0.8, 16).rotateX(-PI / 2)), blobM, MAXD + 1); blobs.frustumCulled = false; blobs.renderOrder = 1; world.add(blobs);
     const fireM = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    const smokeM = keep(new THREE.MeshLambertMaterial({ color: 0x3a3438, transparent: true, opacity: 0.62, depthWrite: false }));
+    const smokeM = keep(new THREE.MeshLambertMaterial({ color: 0x8c7c84, transparent: true, opacity: 0.4, depthWrite: false }));
     const puffG = keep(new THREE.IcosahedronGeometry(1, 1));
     const NF = 64, NS = 72, fireIM = new THREE.InstancedMesh(puffG, fireM, NF), smokeIM = new THREE.InstancedMesh(puffG, smokeM, NS);
     for (const im of [fireIM, smokeIM]) { im.frustumCulled = false; im.count = 0; world.add(im); for (let i = 0; i < im.instanceMatrix.count; i++) im.setColorAt(i, col.set('#fff')); }
@@ -265,14 +274,14 @@ export default {
     const NSC = 48, scorchIM = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(1, 14).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x0a0806, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), NSC);
     scorchIM.frustumCulled = false; scorchIM.count = 0; scorchIM.renderOrder = 1; world.add(scorchIM); let scN = 0;
     function scorch(x, z, s) { _m.makeRotationY(Math.random() * TAU).scale(_s.set(s, 1, s)).setPosition(x, 0.03, z); scorchIM.setMatrixAt(scN % NSC, _m); scN++; scorchIM.count = Math.min(NSC, scN); scorchIM.instanceMatrix.needsUpdate = true; }
-    // traffic on the highway overhead: it runs whatever happens, and a drone that meets a car is gone
+    // traffic on the highway overhead: looks only
     const carGeo = (() => { const parts = []; const add = (g, c, glow, p) => { paint(g, c, glow); g.translate(...p); parts.push(g); };
       add(new THREE.BoxGeometry(4.2, 0.8, 1.9), '#ffffff', 0, [0, 0.7, 0]); add(new THREE.BoxGeometry(2.2, 0.6, 1.7), '#30384a', 0, [-0.2, 1.4, 0]);
       add(new THREE.BoxGeometry(0.08, 0.25, 1.5), '#fff2c0', 2.5, [2.12, 0.75, 0]); add(new THREE.BoxGeometry(0.08, 0.2, 1.5), '#ff2a2a', 2.5, [-2.12, 0.8, 0]);
       const g = mergeGeometries(parts, false); parts.forEach(x => x.dispose()); return keep(g); })();
     const TRAF = [], NT = 10, trafIM = new THREE.InstancedMesh(carGeo, townM, NT); trafIM.frustumCulled = false; world.add(trafIM);
     for (let i = 0; i < NT; i++) { const lane = i % 4, dir = lane < 2 ? 1 : -1; TRAF.push({ x: -70 + Math.random() * 140, z: [-284.5, -288, -294, -297.5][lane], dir, v: 15 + Math.random() * 8 }); trafIM.setColorAt(i, col.set(pickOf(CARS, r))); }
-    function stepTraffic(dt) { TRAF.forEach((c, i) => { c.x += c.dir * c.v * dt; if (c.x > 70) c.x = -70; if (c.x < -70) c.x = 70; _m.makeRotationY(c.dir > 0 ? 0 : PI).setPosition(c.x, 7.6, c.z); trafIM.setMatrixAt(i, _m); }); trafIM.instanceMatrix.needsUpdate = true; }
+    function stepTraffic(dt) { trafIM.visible = !!R && R.z < -170 && R.z > -325; if (trafIM.visible) TRAF.forEach((c, i) => { c.x += c.dir * c.v * dt; if (c.x > 70) c.x = -70; if (c.x < -70) c.x = 70; _m.makeRotationY(c.dir > 0 ? 0 : PI).setPosition(c.x, 7.6, c.z); trafIM.setMatrixAt(i, _m); }); trafIM.instanceMatrix.needsUpdate = true; }
     // the crowd: partygoers on the block party's sidewalks and shoppers behind the market stalls. One instanced mesh, looks only
     const folkGeo = (() => { const parts = []; const add = (g, c, p) => { paint(g, c, 0); g.translate(...p); parts.push(g); };
       add(new THREE.CapsuleGeometry(0.27, 0.6, 3, 8), '#ffffff', [0, 0.75, 0]); add(new THREE.SphereGeometry(0.22, 10, 8), '#ffe2c8', [0, 1.5, 0]); add(new THREE.BoxGeometry(0.12, 0.5, 0.12), '#ffffff', [0.3, 1.25, 0]);
@@ -284,13 +293,13 @@ export default {
       list.forEach((f, i) => { f.ph = r() * 10; f.h = Math.atan2(-f.x, 0) + (r() - 0.5); im.setColorAt(i, col.set(pickOf(['#ff6a2b', '#ffd23a', '#57d26b', '#3aa8ff', '#b07cff', '#ff6fb5', '#edf3ea'], r))); }); return im; });
     function stepFolk() { FOLK.forEach((list, g) => { const im = folkIMs[g]; list.forEach((f, i) => { const k = f.dance ? Math.abs(Math.sin(T * 7 + f.ph)) * 0.18 : 0;
       _e.set(0, f.h + (f.dance ? Math.sin(T * 3.5 + f.ph) * 0.5 : Math.sin(T * 0.7 + f.ph) * 0.3), f.dance ? Math.sin(T * 7 + f.ph) * 0.12 : 0); _q.setFromEuler(_e); _m.compose(_p.set(f.x, k, f.z), _q, _s.set(1, 1, 1)); im.setMatrixAt(i, _m); }); im.instanceMatrix.needsUpdate = true; }); }
-    const carAt = (x, y, z) => y > 7.4 && y < 9.6 && z < -282 && z > -300 && TRAF.some(c => Math.abs(c.x - x) < 2.4 && Math.abs(c.z - z) < 1.3);
     const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
     function boomFx(x, y, z, big = 1, hue = '#ffb040') {
       if (y < 3 && big >= 0.9) scorch(x, z, 1.1 * big + Math.random() * 0.6);
       for (let i = 0; i < 7 * big; i++) { if (fires.length >= NF) fires.shift(); const a = Math.random() * TAU, u = Math.random() * 2 - 1, sp = (2 + Math.random() * 4) * big, k = Math.sqrt(1 - u * u);
         fires.push({ x, y, z, vx: Math.cos(a) * k * sp, vy: u * sp + 1.5, vz: Math.sin(a) * k * sp, t: 0, life: 0.35 + Math.random() * 0.35, s: (0.6 + Math.random() * 0.7) * big, c: new THREE.Color(i % 3 ? hue : '#fff3c0') }); }
-      for (let i = 0; i < 6 * big; i++) { if (smokes.length >= NS) smokes.shift(); smokes.push({ x: x + (Math.random() - 0.5) * big, y: y + Math.random() * big * 0.6, z: z + (Math.random() - 0.5) * big, vy: 1 + Math.random() * 1.5, t: 0, life: 1.4 + Math.random() * 1.2, s: (0.7 + Math.random() * 0.8) * big }); }
+      // (small, light and quickly up and away: every drone flies through here a moment later)
+      for (let i = 0; i < 5 * big; i++) { if (smokes.length >= NS) smokes.shift(); smokes.push({ x: x + (Math.random() - 0.5) * big, y: y + Math.random() * big * 0.6, z: z + (Math.random() - 0.5) * big, vy: 4 + Math.random() * 3, t: 0, life: 0.5 + Math.random() * 0.5, s: (0.4 + Math.random() * 0.45) * big }); }
       flash.position.set(x, y + 0.5, z); flash.intensity = 60 * big;
     }
     function sparks(x, y, z) { for (let i = 0; i < 8; i++) { if (fires.length >= NF) fires.shift(); const a = Math.random() * TAU; fires.push({ x, y, z, vx: Math.cos(a) * 6, vy: 2 + Math.random() * 4, vz: Math.sin(a) * 6, t: 0, life: 0.25 + Math.random() * 0.2, s: 0.18, c: new THREE.Color('#fff7a0') }); } }
@@ -304,11 +313,12 @@ export default {
     }
 
     // ================= the people =================
-    const score = new Map(players.map(s => [s, { pts: 0, swatted: 0, kills: 0, hits: 0, ran: null, crashes: 0 }]));
+    const score = new Map(players.map(s => [s, { pts: 0, swatted: 0, kills: 0, hits: 0, ran: null }]));
     const order = shuffle(players, R0);
     let cdLast = 0, stretch = false, beatT = 0, round = -1, phase = 'intro', pt = 0, T = 0, tR = 0, R = null, D = [], views = [], lay = null, W = innerWidth, H = innerHeight, sayT = 0, buzzT = 0, uiT = 0;
     // the runner's own hands and bat: only the runner's camera sees them (layer 2)
-    const runCam = new THREE.PerspectiveCamera(78, 1, 0.06, 132); runCam.rotation.order = 'YXZ'; runCam.layers.enable(2); world.add(runCam);
+    const runCam = new THREE.PerspectiveCamera(78, 1, 0.06, 108); runCam.rotation.order = 'YXZ'; runCam.layers.enable(2); world.add(runCam);
+    const mirCam = new THREE.PerspectiveCamera(38, 3, 0.3, 60); mirCam.rotation.order = 'YXZ'; // the runner's mirror
     const vmM = keep(new THREE.MeshLambertMaterial({ vertexColors: true }));
     const bat = new THREE.Group(); runCam.add(bat); bat.position.set(0.42, -0.42, -0.7);
     let batMesh = null;
@@ -324,15 +334,19 @@ export default {
 
     function newRunner(seat) {
       const ch = ctx.makeChar(seat.spec, { shadows: false }); ch.root.traverse(o => o.layers.set(1)); world.add(ch.root); makeBat(ctx.color(seat));
-      return { seat, ch, x: 0, z: 0, h: 0, vx: 0, vz: 0, kx: 0, kz: 0, spd: 0, hearts: 3, maxH: 3, stam: 1, grace: 0, stun: 0, swatT: 0, swatCd: 0, out: false, bob: 0, shake: 0, sec: '', far: 0, botT: 0, botX: 0 };
+      return { seat, ch, x: 0, z: 0, h: 0, vx: 0, vz: 0, kx: 0, kz: 0, spd: 0, hearts: 3, maxH: 3, stam: 1, grace: 0, stun: 0, swatT: 0, swatCd: 0, out: false, bob: 0, shake: 0, sec: '', fwd: 0, hop: 0, whiff: false, botT: 0, botX: 0, botS: null };
     }
-    function newDrone(seat, i) { return { seat, i, ai: !seat, x: 0, y: 14, z: 14, h: 0, p: 0, roll: 0, hr: 0, spd: CRUISE, boost: 1, alive: true, dead: 0, cause: '', kill: 0, botK: 0.7 + Math.random() * 0.5, botW: Math.random() * 10, lastPress: false }; }
-    function launch(d, first = false, only = false) { // only: move it to where it will relaunch, still down (its pilot watches from there through the static)
-      const ahead = R ? R.z : 0;
-      d.x = (d.i % 2 ? 1 : -1) * (2 + (d.i >> 1) * 3.6); d.y = first ? 15 + (d.i % 3) * 1.6 : 17 + Math.random() * 4; d.z = first ? 16 + (d.i % 3) * 1.5 : Math.min(ahead + 46 + Math.random() * 10, 18);
-      if (!first && R) { d.x = clamp(R.x + (Math.random() - 0.5) * 14, -30, 30); }
-      d.h = R ? Math.atan2(-((R ? R.x : 0) - d.x), -((R ? R.z : 0) - d.z)) : 0; d.p = first ? -0.25 : -0.3; d.roll = 0; d.hr = 0; d.spd = CRUISE; if (only) return; d.alive = true; d.dead = 0; d.boost = 1; d.got = 0;
-      if (d.seat) { ctx.vibrate(d.seat, 40); }
+    // st: 'hang' behind the runner, 'dive' at them, 'past' (a miss: over the top and back in behind)
+    function newDrone(seat, i) { return { seat, i, ai: !seat, x: 0, y: HOVER, z: 6, vx: 0, vy: 0, h: 0, p: 0, roll: 0, spd: 0, st: 'hang', cd: 0, ask: 0, alive: true, dead: 0, cause: '', back: HANG + (i % 3) * 1.3, bumpT: 0, stuck: 0, botT: 1 + Math.random() * 3, botE: 0, botET: 0 }; }
+    function launch(d, first = false, only = false) { // only: move it to where it comes back, still down (its pilot watches from there)
+      const rx = R ? R.x : 0, rz = R ? R.z : 0; d.z = first ? 5 + (d.i % 3) * 1.6 : Math.min(rz + d.back + 1.5, Z_MAX);
+      const w = roomW(d.z), top = roomH(d.z) - 0.2;
+      for (let k = 0; k < 24; k++) { // a clear spot behind the runner: near their line first, then anywhere in the street
+        d.x = first ? (d.i % 2 ? 1 : -1) * (1.2 + (d.i >> 1) * 2.3) : k < 12 ? clamp(rx + (Math.random() - 0.5) * (4 + k), -w, w) : (Math.random() * 2 - 1) * w; d.y = Math.min(top, HOVER + (d.i % 3) * 0.5); if (first || !hitB(d.x, d.y, d.z)) break;
+        if (k > 18) d.y = 1 + Math.random() * (top - 1);
+      }
+      d.h = d.p = d.roll = d.vx = d.vy = d.stuck = d.ask = 0; d.st = 'hang'; d.cd = first ? d.i * 0.35 : K.charge * 0.7; d.spd = R ? R.fwd : 0; if (only) return; d.alive = true; d.dead = 0;
+      if (d.seat) ctx.vibrate(d.seat, 40);
     }
 
     // ================= views: a rectangle of the TV each, the runner's the biggest =================
@@ -356,12 +370,12 @@ export default {
     function buildViews() {
       const vs = [R, ...D.filter(d => d.seat)]; lay = layoutFor(vs.length);
       el.panels.innerHTML = ''; views = vs.map((who, i) => {
-        const isR = who === R, cam = isR ? runCam : new THREE.PerspectiveCamera(92, 1, 0.1, 132);
+        const isR = who === R, cam = isR ? runCam : new THREE.PerspectiveCamera(64, 1, 0.1, 108);
         if (!isR) { cam.rotation.order = 'YXZ'; cam.layers.enable(1); }
         const p = document.createElement('div'); p.className = 'bz-p ' + (isR ? 'run' : 'drone'); p.style.setProperty('--pc', ctx.color(who.seat));
         p.innerHTML = isR
-          ? `<div class="tag"><b>${esc(who.seat.name)}</b> THE RUNNER</div><div class="hearts"></div><div class="stam"><i></i></div><div class="sec"></div><div class="warn"></div><div class="hurt"></div><div class="msg"></div>`
-          : `<div class="tag"><b>${esc(who.seat.name)}</b><span class="rec">● REC</span></div><div class="osd tr"></div><div class="osd bl"></div><div class="xh"></div><div class="tgt"><i></i></div><div class="batt"><i></i></div><div class="static"><b>NO SIGNAL</b><small></small></div><div class="msg"></div>`;
+          ? `<div class="tag"><b>${esc(who.seat.name)}</b> THE RUNNER</div><div class="hearts"></div><div class="stam"><i></i></div><div class="sec"></div><div class="mir"></div><div class="warn"></div><div class="hurt"></div><div class="msg"></div>`
+          : `<div class="tag"><b>${esc(who.seat.name)}</b><span class="rec">● REC</span></div><div class="osd tr"></div><div class="osd bl"></div><div class="tgt"><i></i></div><div class="xh"></div><div class="static"><b>NO SIGNAL</b><small></small></div><div class="msg"></div>`;
         el.panels.appendChild(p);
         return { who, cam, p, q: Object.fromEntries([...p.querySelectorAll('[class]')].map(e => { const c = e.className.split(' '); return [c[c.length > 1 ? 1 : 0], e]; })), rect: null, warn: [], txt: {} };
       });
@@ -370,9 +384,10 @@ export default {
     function place() {
       if (!lay) return;
       views.forEach((v, i) => { const [x, y, w, h] = lay.v[i]; v.rect = [x * W, y * H, w * W, h * H]; v.cam.aspect = (w * W) / (h * H); v.cam.updateProjectionMatrix();
+        if (!i) { mirCam.aspect = (w * W * MIR[2]) / (h * H * MIR[3]); mirCam.updateProjectionMatrix(); Object.assign(v.q.mir.style, { left: MIR[0] * 100 + '%', top: MIR[1] * 100 + '%', width: MIR[2] * 100 + '%', height: MIR[3] * 100 + '%' }); }
         Object.assign(v.p.style, { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' }); v.p.classList.toggle('small', w * h < 0.15); });
-      { const [x, y, w, h] = lay.v[0]; el.big.style.left = (x + w / 2) * 100 + '%'; el.big.style.top = (y + h * 0.42) * 100 + '%'; el.big.style.fontSize = `clamp(26px, ${(6 * Math.max(0.55, w)).toFixed(2)}vw, 110px)`; }
-      { const [x, , w] = lay.v[0], in1 = w > 0.55 && w < 0.9; el.bar.style.left = in1 ? (x + w) * 100 + '%' : ''; el.bar.style.transform = in1 ? 'translateX(-100%)' : ''; } // the clock stays inside the runner's picture, off the next friend's name
+      { const [x, y, w, h] = lay.v[0]; el.big.style.left = (x + w / 2) * 100 + '%'; el.big.style.top = (y + h * 0.42) * 100 + '%'; el.big.style.setProperty('--w', w * 92 + 'vw'); el.big.style.fontSize = `clamp(26px, ${(6 * Math.max(0.55, w)).toFixed(2)}vw, 110px)`; }
+      { const [x, , w] = lay.v[0], in1 = w < 0.9; el.bar.style.left = in1 ? (x + w) * 100 + '%' : ''; el.bar.style.transform = in1 ? 'translateX(-100%)' : ''; el.bar.classList.toggle('half', w <= 0.5); views[0].p.classList.toggle('half', w <= 0.5); } // the clock stays inside the runner's picture, off the next friend's name
       el.map.style.display = lay.map ? '' : 'none';
       if (lay.map) { const [x, y, w, h] = lay.map; Object.assign(el.map.style, { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' }); el.map.width = Math.max(64, Math.round(w * W)); el.map.height = Math.max(32, Math.round(h * H)); mapBg = null; }
     }
@@ -399,13 +414,13 @@ export default {
       R = newRunner(order[round % order.length]); score.get(R.seat).ran = 'running';
       const drs = players.filter(s => s !== R.seat); D = drs.map((s, i) => newDrone(s, i));
       for (let k = D.length; k < (n === 1 ? 3 : 2); k++) D.push(newDrone(null, k)); // nobody to fly? the house sends a couple of its own
-      R.maxH = R.hearts = clamp(2 + Math.ceil(D.length * 0.6), 3, 6);
+      R.maxH = R.hearts = clamp(2 + Math.ceil(D.length * 0.6), 3, 6); R.per = clamp(D.length, 3, 6); // (so many swats win a heart back)
       D.forEach(d => launch(d, true)); droneIM.count = glowIM.count = D.length; D.forEach((d, i) => { droneIM.setColorAt(i, col.set(d.seat ? ctx.color(d.seat) : '#9a9aa0')); glowIM.setColorAt(i, col.multiplyScalar(0.55)); });
       droneIM.instanceColor.needsUpdate = true; glowIM.instanceColor.needsUpdate = true;
       buildViews(); el.round.innerHTML = `ROUND ${round + 1}/${ROUNDS} · <b style="color:${ctx.color(R.seat)}">${esc(R.seat.name)}</b> RUNS`;
       el.track.querySelectorAll('span').forEach(s => s.remove()); { const sp = document.createElement('span'); sp.style.setProperty('--pc', ctx.color(R.seat)); el.track.appendChild(sp); }
-      ctx.screen(R.seat, { kind: 'stick', hint: 'UP runs, left / right turns', buttons: [{ label: 'SPRINT', sub: 'hold' }, { label: 'SWAT', sub: 'whack a drone' }] }); ctx.status(R.seat, { msg: 'YOU ARE THE RUNNER' });
-      for (const d of D) if (d.seat) { ctx.screen(d.seat, { kind: 'stick', hint: 'Fly: UP climbs, DOWN dives', buttons: [{ label: 'BOOST', sub: 'hold' }, { label: 'BOOM', sub: 'blow up now' }] }); ctx.status(d.seat, { msg: `GET ${R.seat.name}` }); }
+      ctx.screen(R.seat, { kind: 'stick', hint: 'UP runs, left / right turns', buttons: [{ label: 'SPRINT', sub: 'hold' }, { label: 'SWAT', sub: 'as one dives in' }] }); ctx.status(R.seat, { msg: 'YOU ARE THE RUNNER' });
+      for (const d of D) if (d.seat) { ctx.screen(d.seat, { kind: 'stick', hint: 'Line up behind the runner', buttons: [{ label: 'DIVE', sub: 'at the runner' }, { label: 'BOOM', sub: 'blow up now' }] }); ctx.status(d.seat, { msg: `GET ${R.seat.name}` }); }
       big(`${R.seat.name} RUNS`, 'GET TO THE BUS · EVERYONE ELSE: GET THEM', ctx.test ? 1.2 : 3.4);
       say(pickOf(SAY.start(R.seat.name)), true); ctx.vibrate(R.seat, 300);
     }
@@ -414,7 +429,7 @@ export default {
     function endRound(how, by = null) {
       if (phase !== 'run') return; phase = 'end'; pt = ctx.test ? 2 : 4.5; const sR = score.get(R.seat);
       R.out = how !== 'esc'; sR.ran = how;
-      const sum = [...D.filter(d => d.rh && d.seat).sort((a, b) => b.rh - a.rh).map(d => `${d.seat.name} ${d.rh} HIT${d.rh > 1 ? 'S' : ''}`), R.swats ? `${R.swats} SWATTED` : ''].filter(Boolean).slice(0, 4).join(' · ');
+      const sum = [...D.filter(d => d.rh && d.seat).sort((a, b) => b.rh - a.rh).map(d => `${d.seat.name} ${d.rh} HIT${d.rh > 1 ? 'S' : ''}`).slice(0, 2), R.swats ? `${R.swats} SWATTED` : ''].filter(Boolean).join(' · ');
       if (how === 'esc') { sR.pts += 5 + R.hearts; big('ESCAPED!', sum || `${R.seat.name} made the bus`, 4); say(pickOf(SAY.esc(R.seat.name)), true); snd('bz-bus', 'ding', 0.8); ctx.vibrate(R.seat, 400); R.ch.st.move = 'cheer'; }
       else if (how === 'late') { big('MISSED THE BUS', sum || `${R.seat.name} is walking home`, 4); say(pickOf(SAY.late(R.seat.name)), true); snd('bz-boom', 'buzz', 0.5); R.ch.st.move = 'sulk'; }
       else { big('BLOWN UP', `${by && by.seat ? by.seat.name : 'The drones'} finished ${R.seat.name}${sum ? ' · ' + sum : ''}`, 4); R.ch.st.move = 'tumble'; }
@@ -436,29 +451,30 @@ export default {
     // ================= what happens =================
     function hurt(by, x, z) {
       if (phase !== 'run' || R.grace > 0 || R.out) return false;
-      R.hearts--; R.grace = 2.0; R.stun = 0.45; R.shake = 1; const dx = R.x - x, dz = R.z - z, d = Math.hypot(dx, dz) || 1; R.kx = dx / d * 9; R.kz = dz / d * 9;
+      R.hearts--; R.grace = K.grace; R.stun = 0.45; R.shake = 1; const dx = R.x - x, dz = R.z - z, d = Math.hypot(dx, dz) || 1; R.kx = dx / d * 9; R.kz = dz / d * 9;
       const v = views[0]; if (v) { v.q.hurt.classList.remove('on'); void v.q.hurt.offsetWidth; v.q.hurt.classList.add('on'); }
       ctx.vibrate(R.seat, 350); snd('bz-big', 'thud', 0.8);
-      if (by) { by.got = (by.got || 0) + 1; by.rh = (by.rh || 0) + 1; }
+      if (by) by.rh = (by.rh || 0) + 1;
       if (by && by.seat) { const s = score.get(by.seat); s.pts++; s.hits++; }
       if (R.hearts <= 0) { if (by && by.seat) { const s = score.get(by.seat); s.pts += 2; s.kills++; } say(pickOf(by && by.seat ? SAY.kill(by.seat.name, R.seat.name) : [`${R.seat.name} IS CONFETTI`]), true); endRound('boom', by); boomFx(R.x, 1, R.z, 2.2, '#ff7a30'); }
       else say(pickOf(by && by.seat ? SAY.hit(by.seat.name, R.seat.name) : [`${R.seat.name} GOT HIT`]));
       return true;
     }
-    function stage(d) { d.dead0 = d.dead; d.stageT = 0.6; d.staged = false; } // a moment of the crash, then the static shows the relaunch spot
-    function crash(d, why, by = null) {
-      if (!d.alive) return; d.alive = false; d.dead = 1.6 + D.length * 0.15; d.cause = why;
-      if (why === 'swat') { sparks(d.x, d.y, d.z); boomFx(d.x, d.y, d.z, 0.5, '#9ad0ff'); snd('bz-swat', 'click', 1); if (d.seat) { score.get(d.seat).swatted++; ctx.vibrate(d.seat, 250); } score.get(R.seat).pts++; R.swats = (R.swats || 0) + 1; say(pickOf(SAY.swat(R.seat.name, d.seat ? d.seat.name : 'A DRONE'))); stage(d); return; }
+    function stage(d) { d.dead0 = d.dead; d.stageT = 0.45; d.staged = false; } // a moment of the crash, then the picture from where it comes back
+    function crash(d, why) {
+      if (!d.alive) return; d.alive = false; d.dead = DOWN + (why === 'swat' ? 0.7 : 0); d.cause = why; d.got = false;
+      if (why === 'swat') { sparks(d.x, d.y, d.z); boomFx(d.x, d.y, d.z, 0.5, '#9ad0ff'); snd('bz-swat', 'click', 1); if (d.seat) { score.get(d.seat).swatted++; ctx.vibrate(d.seat, 250); } score.get(R.seat).pts++; R.swats = (R.swats || 0) + 1; say(pickOf(SAY.swat(R.seat.name, d.seat ? d.seat.name : 'A DRONE')));
+        if (R.swats % R.per === 0 && R.hearts < R.maxH) { R.hearts++; big('+1 ♥', `${R.per} drones swatted`, 1.2); snd('bz-heart', 'ding', 0.6); } stage(d); return; }
       boomFx(d.x, d.y, d.z, 1, d.seat ? ctx.color(d.seat) : '#ffb040'); snd(Math.random() < 0.5 ? 'bz-boom' : 'bz-boom2', 'thud', 0.75, 0.9 + Math.random() * 0.25);
       if (d.seat) ctx.vibrate(d.seat, 200);
-      if (why === 'wall' && d.seat && Math.random() < 0.5) say(pickOf(SAY.crash(d.seat.name)));
-      if (why === 'car' && d.seat) say(`${d.seat.name} GOT HIT BY A TRUCK`);
-      if (why === 'chain' && by && by.seat && d.seat) say(pickOf(SAY.chain(by.seat.name, d.seat.name)));
-      if (d.seat && why === 'wall') score.get(d.seat).crashes++;
-      // the blast: the runner, and drones close by
-      if (R && !R.out && hyp3(R.x - d.x, 1.1 - d.y, R.z - d.z) < BLAST) hurt(d, d.x, d.z);
-      if (why === 'boom') for (const o of D) if (o !== d && o.alive && hyp3(o.x - d.x, o.y - d.y, o.z - d.z) < CHAIN) crash(o, 'chain', d);
+      // the blast: the runner, and drones close by are thrown aside (never blown up: six of them share one street)
+      if (R && !R.out && hyp3(R.x - d.x, 1.1 - d.y, R.z - d.z) < BLAST) d.got = hurt(d, d.x, d.z);
+      for (const o of D) { const gx = o.x - d.x; if (o === d || !o.alive || hyp3(gx, o.y - d.y, o.z - d.z) > 3) continue; o.vx += (gx < 0 ? -1 : 1) * 14; o.vy += 5; if (o.st === 'dive') { o.st = 'past'; o.cd = K.charge * 0.5; } if (o.seat) ctx.vibrate(o.seat, 80); if (d.seat && o.seat && Math.random() < 0.5) say(pickOf(SAY.shove(d.seat.name, o.seat.name))); }
       stage(d);
+    }
+    function dive(d) { // off it goes
+      d.st = 'dive'; d.cd = K.charge; if (d.seat) ctx.vibrate(d.seat, 30); ctx.vibrate(R.seat, 60);
+      ctx.tone({ type: 'sawtooth', f0: 240, f1: 760, dur: 0.42, vol: 0.05 });
     }
 
     // the way to the bus, for a bot runner: steps left from every spot a body fits, flooded back from the finish once. (It used
@@ -486,21 +502,17 @@ export default {
       if ((R.botT -= 1 / 30) <= 0) { R.botT = 0.8 + Math.random() * 1.2; R.botX = (Math.random() * 2 - 1) * lim * 0.6; }
       const tz = R.z - 9, to = clearTo(R.x, R.z, R.botX, tz) ? [R.botX, tz] : wayAhead(R.x, R.z) || [R.botX, tz]; // weave where the street is open, go round what is in it
       const want = Math.atan2(-(to[0] - R.x), -(to[1] - R.z));
-      const close = D.filter(d => d.alive && Math.hypot(d.x - R.x, d.z - R.z) < 22);
-      const swat = close.some(d => hyp3(d.x - R.x, d.y - 1.2, d.z - R.z) < SWAT_R * 0.9 && Math.abs(wrap(Math.atan2(-(d.x - R.x), -(d.z - R.z)) - R.h)) < SWAT_ARC);
-      const off = Math.abs(wrap(want - R.h)); return { x: clamp(-wrap(want - R.h) * 2.6, -1, 1), y: off > 1.2 ? 0.15 : off > 0.6 ? 0.6 : 1, a: close.length > 0 || R.stam > 0.6, b: swat };
+      const inc = D.find(d => d.alive && d.st === 'dive' && d.z - R.z < 6 && d.z > R.z - 1); // one is coming: some it sees in the mirror, some it does not
+      if (inc && R.botS !== inc) { R.botS = inc; R.botSw = Math.random() < 0.45; } else if (!inc) R.botS = null;
+      const swat = !!inc && R.botSw && inc.z - R.z < 4.6;
+      const off = Math.abs(wrap(want - R.h)); return { x: clamp(-wrap(want - R.h) * 2.6, -1, 1), y: off > 1.2 ? 0.15 : off > 0.6 ? 0.6 : 1, a: !!inc || R.stam > 0.5, b: swat };
     }
-    // bots: a drone leads the runner, pulls up from walls, boosts when lined up, goes BOOM when close
-    function droneBot(d) {
-      const dist = Math.hypot(R.x - d.x, R.z - d.z), lead = clamp(dist / (d.spd + 1), 0, 1.2) * d.botK;
-      let tx = R.x + (R.vx || 0) * lead, tz = R.z + (R.vz || 0) * lead, ty = dist > 40 ? 15 : dist > 16 ? 5 : 1.1;
-      tx += Math.sin(T * 1.3 + d.botW) * Math.min(3, dist * 0.08);
-      const want = Math.atan2(-(tx - d.x), -(tz - d.z)), dh = wrap(want - d.h), wp = Math.atan2(ty - d.y, Math.max(2, Math.hypot(tx - d.x, tz - d.z)));
-      let sx = clamp(-dh * 2.4, -1, 1), sy = clamp(wp / CLIMB * 1.4, -1, 1);
-      const fx = -Math.sin(d.h) * Math.cos(d.p), fy = Math.sin(d.p), fz = -Math.cos(d.h) * Math.cos(d.p);
-      for (const ahead of [3, 7]) { const b = inBox(d.x + fx * ahead, d.y + fy * ahead, d.z + fz * ahead, 0.6); if (b && !(dist < 4)) { if (b.y1 - d.y < 9) sy = 1; else sx = sx >= 0 ? 1 : -1; break; } }
-      const toR = hyp3(R.x - d.x, 1.1 - d.y, R.z - d.z);
-      return { x: sx, y: sy, a: Math.abs(dh) < 0.3 && dist < 45 && dist > 6, b: toR < 2.4 };
+    // bots: a drone lines up behind the runner, never quite, and dives every few seconds
+    function droneBot(d, dt) {
+      if ((d.botET -= dt) <= 0) { d.botET = 0.7 + Math.random(); d.botE = (Math.random() * 2 - 1) * 2.4; }
+      const dx = R.x + (R.vx || 0) * 0.25 + d.botE - d.x; d.botT -= dt; let go = false;
+      if (d.st === 'hang' && d.botT <= 0 && Math.abs(dx) < 1.2 && d.cd <= 0) { d.botT = 4.5 + Math.random() * 3.5; go = true; }
+      return { x: clamp(dx * 0.6, -1, 1), y: 0, a: go, b: d.st === 'dive' && Math.abs(d.z - R.z) < 1 && Math.abs(d.x - R.x) > 1.2 && Math.abs(d.x - R.x) < 2.2 };
     }
 
     function stepRunner(dt) {
@@ -510,82 +522,132 @@ export default {
       if (R.stun > 0) { sx *= 0.3; sy *= 0.3; }
       const sprinting = sprint && R.stam > 0.02 && sy > 0.2;
       R.stam = clamp(R.stam + (sprinting ? -dt / 4.2 : dt / 7), 0, 1);
-      R.h += -sx * TURN * (sprinting ? 0.8 : 1) * dt;
+      R.h = wrap(R.h - sx * TURN * (sprinting ? 0.8 : 1) * dt);
+      if (sy > 0.3 && Math.abs(sx) < 0.12 && Math.abs(R.h) < 1.2) R.h -= R.h * Math.min(1, dt * 1.6); // let the turn go and the street straightens you out
       if (phase === 'end' && !R.out) R.h += wrap(PI - R.h) * Math.min(1, dt * 2.5); // made it: turn round on the bus step and look at them
       const want = sy > 0 ? sy * (sprinting ? SPRINT : RUN) : sy * BACK; R.spd += (want - R.spd) * Math.min(1, dt * 7);
       const fx = -Math.sin(R.h), fz = -Math.cos(R.h); R.vx = fx * R.spd + R.kx; R.vz = fz * R.spd + R.kz; R.kx *= Math.pow(0.02, dt); R.kz *= Math.pow(0.02, dt);
       R.x += R.vx * dt; R.z += R.vz * dt; pushRunner(R); R.z = Math.min(R.z, 8);
-      if (swat && R.swatCd <= 0 && phase === 'run') { R.swatT = 0.32; R.swatCd = 0.55; ctx.tone({ type: 'triangle', f0: 420, f1: 180, dur: 0.14, vol: 0.06 });
-        for (const d of D) if (d.alive && hyp3(d.x - R.x, d.y - 1.3, d.z - R.z) < SWAT_R && d.y < 4.6 && Math.abs(wrap(Math.atan2(-(d.x - R.x), -(d.z - R.z)) - R.h)) < SWAT_ARC) crash(d, 'swat'); }
+      R.fwd += (clamp(-R.vz, 0, SPRINT) - R.fwd) * Math.min(1, dt * 5); // how fast the street goes by: the drones keep to it
+      let up = 0; for (const b of near(R.z)) if (b.kind === 2 && R.x > b.x0 - 0.5 && R.x < b.x1 + 0.5 && R.z > b.z0 - 0.9 && R.z < b.z1 + 0.9) up = b.y1; // a low thing: over it
+      R.hop += (up - R.hop) * Math.min(1, dt * (up > R.hop ? 13 : 8)); if (up > 0) R.spd = Math.min(R.spd, RUN);
+      if (swat && R.swatCd <= 0 && phase === 'run') { R.swatT = SWAT_T; R.swatCd = SWAT_CD; ctx.tone({ type: 'triangle', f0: 420, f1: 180, dur: 0.14, vol: 0.06 }); }
+      if (R.swatT > 0 && phase === 'run') for (const d of D) if (d.alive && d.st !== 'past' && hyp3(d.x - R.x, d.y - 1.3, d.z - R.z) < SWAT_R) crash(d, 'swat'); // the bat goes all the way round
       if (phase === 'run' && R.z <= FIN && Math.abs(R.x) < 7) endRound('esc');
       R.bob += Math.abs(R.spd) * dt * 1.6;
-      const ch = R.ch; ch.root.position.set(R.x, 0, R.z); ch.root.rotation.y = R.h + PI;
-      if (!R.out) { ch.st.move = R.swatT > 0 ? 'swing' : Math.abs(R.spd) > 0.6 ? 'run' : 'stand'; ch.st.swingT = 1 - R.swatT / 0.32; ch.st.rate = 7 + Math.abs(R.spd) * 0.9; }
+      const ch = R.ch; ch.root.position.set(R.x, R.hop, R.z); ch.root.rotation.y = R.h + PI;
+      if (!R.out) { ch.st.move = R.swatT > 0 ? 'swing' : Math.abs(R.spd) > 0.6 ? 'run' : 'stand'; ch.st.swingT = 1 - R.swatT / SWAT_T; ch.st.rate = 7 + Math.abs(R.spd) * 0.9; }
       if (R.ch.st.move === 'tumble') { ch.st.spin = Math.min(PI / 2, ch.st.spin + dt * 5); }
       ch.root.visible = R.grace <= 0 || Math.floor(T * 14) % 2 === 0;
       ch.update(T, dt);
       // the runner's eyes
-      const bobY = Math.sin(R.bob * 2) * 0.06 * Math.min(1, Math.abs(R.spd) / 6), sh = R.shake * 0.12;
-      runCam.position.set(R.x + (Math.random() - 0.5) * sh, (R.out && R.ch.st.move === 'tumble' ? 0.5 : 1.62) + bobY + (Math.random() - 0.5) * sh, R.z);
+      const bobY = Math.sin(R.bob * 2) * 0.04 * Math.min(1, Math.abs(R.spd) / 6), sh = R.shake * 0.12;
+      runCam.position.set(R.x + (Math.random() - 0.5) * sh, (R.out && R.ch.st.move === 'tumble' ? 0.5 : 1.62) + R.hop + bobY + (Math.random() - 0.5) * sh, R.z);
       R.fall = R.out && R.ch.st.move === 'tumble' ? Math.min(1, (R.fall || 0) + dt * 2.5) : 0;
-      runCam.rotation.set(0.07 + (Math.random() - 0.5) * sh * 0.5 + R.fall * 0.5, R.h, -sx * 0.05 + Math.sin(R.bob) * 0.012 + R.fall * 1.25);
+      runCam.rotation.set(0.07 + (Math.random() - 0.5) * sh * 0.5 + R.fall * 0.5, R.h, -sx * 0.05 + Math.sin(R.bob) * 0.012 + R.fall * 0.5);
       runCam.fov = 78 + (sprinting ? 8 : 0) * 1; runCam.updateProjectionMatrix();
-      const sw = R.swatT > 0 ? 1 - R.swatT / 0.32 : 0, arc = sw < 0.3 ? -sw / 0.3 * 0.6 : -0.6 + (sw - 0.3) / 0.7 * 2.4;
+      const sw = R.swatT > 0 ? 1 - R.swatT / SWAT_T : 0, arc = sw < 0.3 ? -sw / 0.3 * 0.6 : -0.6 + (sw - 0.3) / 0.7 * 2.4;
       bat.rotation.set(sw ? arc * 0.7 : Math.sin(R.bob * 2) * 0.04, sw ? arc * 0.9 : 0, sw ? -arc * 0.6 : 0); bat.position.set(0.42 - sw * 0.25, -0.42 + Math.abs(Math.sin(R.bob)) * 0.02, -0.7);
       return sprinting;
     }
-    function stepDrone(d, dt) {
-      if (!d.alive) { d.dead -= dt; if (!d.staged && (d.stageT -= dt) <= 0) { launch(d, false, true); d.staged = true; } if (R && d.staged) { const wh = Math.atan2(-(R.x - d.x), -(R.z - d.z)), wp = Math.atan2(1.2 - d.y, Math.hypot(R.x - d.x, R.z - d.z)); d.h += wrap(wh - d.h) * Math.min(1, dt * 3); d.p += (wp - d.p) * Math.min(1, dt * 3); }
-        if (d.dead <= 0 && phase === 'run') { if (!d.staged) launch(d, false, true); d.alive = true; d.dead = 0; d.boost = 1; d.got = 0; d.staged = false; d.spd = CRUISE; if (d.seat) ctx.vibrate(d.seat, 40); } return; }
-      const armed = phase === 'run' && tR > HEAD;
-      let sx = 0, sy = 0, boost = false, boom = false;
-      if (phase === 'run' || phase === 'intro') { if (d.ai || d.seat.bot) { if (armed) { const b = droneBot(d); sx = b.x; sy = b.y; boost = b.a; boom = b.b; } } else { const k = ctx.ctl(d.seat); sx = k.x; sy = k.y; boost = k.down(0); boom = k.pressed(1) || (k.down(1) && !d.lastPress); d.lastPress = k.down(1); } }
-      d.hr += (-sx * YAW - d.hr) * Math.min(1, dt * 7); d.h = wrap(d.h + d.hr * dt);
-      const wp = sy * CLIMB; d.p += (wp - d.p) * Math.min(1, dt * 3.2);
-      d.roll += (d.hr * 0.34 - d.roll) * Math.min(1, dt * 6);
-      if (!armed) { d.y += Math.sin(T * 2 + d.i) * 0.2 * dt; return; } // hovering on the party roof: you may look around, not go
-      const boosting = boost && d.boost > 0.03; d.boost = clamp(d.boost + (boosting ? -dt * 0.55 : dt * 0.2), 0, 1);
-      const want = (boosting ? BOOSTV : CRUISE) - Math.sin(d.p) * 7; d.spd += (want - d.spd) * Math.min(1, dt * 2.5);
-      // a little help: drift the nose toward the runner when they are nearly in the middle of the screen
-      const dx = R.x - d.x, dy = 1.1 - d.y, dz = R.z - d.z, dist = hyp3(dx, dy, dz);
-      if (!R.out && dist < 40) { const ah = wrap(Math.atan2(-dx, -dz) - d.h), ap = Math.atan2(dy, Math.hypot(dx, dz)) - d.p; if (Math.abs(ah) < 0.5 && Math.abs(ap) < 0.5) { const k = (1 - Math.max(Math.abs(ah), Math.abs(ap)) / 0.5) * 1.3 * dt; d.h += ah * k; d.p += ap * k; } }
-      const N = Math.max(1, Math.ceil(d.spd * dt / 0.5)), st = dt / N;
-      for (let s = 0; s < N; s++) {
-        const cp = Math.cos(d.p); d.x += -Math.sin(d.h) * cp * d.spd * st; d.y += Math.sin(d.p) * d.spd * st; d.z += -Math.cos(d.h) * cp * d.spd * st;
-        if (d.y > CEIL) d.y = CEIL;
-        if (carAt(d.x, d.y, d.z)) { crash(d, 'car'); return; }
-        if (!R.out && hyp3(R.x - d.x, 1.1 - d.y, R.z - d.z) < HIT) { crash(d, 'hit'); return; }
-        if (d.y < D_RAD || inBox(d.x, d.y, d.z, D_RAD)) { crash(d, 'wall'); return; }
+    function bump(d) { if (d.bumpT > 0) return; d.bumpT = 0.5; sparks(d.x, d.y, d.z); if (d.seat) { ctx.vibrate(d.seat, 45); ctx.sfx('click', 0.25, 0.7); } }
+    // out of box b by the shortest way that is still in the street: sideways, over or under. Never back: the street goes on
+    function slip(d, b, w, top, step) {
+      let bx = 0, by = 0, bd = 1e9;
+      for (const [dx, dy] of [[b.x0 - D_RAD - 0.02 - d.x, 0], [b.x1 + D_RAD + 0.02 - d.x, 0], [0, b.y1 + D_RAD + 0.02 - d.y], [0, b.y0 - D_RAD - 0.02 - d.y]]) {
+        const nx = d.x + dx, ny = d.y + dy, l = Math.abs(dx) + Math.abs(dy); if (l >= bd || Math.abs(nx) > w || ny > top || ny < D_RAD) continue;
+        const o = hitB(nx, ny, clamp(d.z, b.z0, b.z1)); if (o && o !== b) continue; bx = dx; by = dy; bd = l;
       }
-      if (boom) crash(d, 'boom');
+      if (bd > 1e8) return false; const k = Math.min(1, step / bd); d.x += bx * k; d.y += by * k; if (bx && bx * d.vx < 0) d.vx = 0; if (by && by * d.vy < 0) d.vy = 0; return true;
+    }
+    function stepDrone(d, dt) {
+      if (!d.alive) { d.dead -= dt; if (!d.staged && (d.stageT -= dt) <= 0) { launch(d, false, true); d.staged = true; } if (R && d.staged) { d.z = Math.min(R.z + d.back + 1.5, Z_MAX); look(d, dt); } // (it waits where it will come back, keeping up)
+        if (d.dead <= 0 && phase === 'run') { launch(d); d.staged = false; } return; }
+      const armed = phase === 'run' && tR > HEAD; d.cd = Math.max(0, d.cd - dt); d.bumpT = Math.max(0, d.bumpT - dt);
+      let sx = 0, sy = 0, go = false, boom = false;
+      if (phase === 'run' || phase === 'intro') { if (d.ai || d.seat.bot) { if (phase === 'run') { const b = droneBot(d, dt); sx = b.x; sy = b.y; go = b.a; boom = b.b; } } else { const k = ctx.ctl(d.seat); sx = k.x; sy = k.y; go = k.pressed(0); boom = k.pressed(1); } }
+      const gap = d.z - R.z; if (G.hold === d.i) { if (boom && armed) crash(d, 'boom'); return; } // (a test holds it still)
+      d.ask = go ? 0.7 : Math.max(0, d.ask - dt); // (a tap a moment too early is kept until the charge is there)
+      if (d.ask > 0 && armed && d.st === 'hang' && d.cd <= 0 && !R.out) { d.ask = 0; dive(d); }
+      // sideways and up: the stick. With the stick let go it hovers at its own height; in a dive it goes for the body
+      let wx = sx * (d.st === 'dive' ? K.steer : SIDE), wy = sy * LIFT; const idle = Math.abs(sy) < 0.25;
+      if (d.st === 'dive') { const t = clamp(gap / DIVE, 0, 0.6), lx = R.x + R.vx * t - d.x; if (Math.abs(lx) < 4) wx += clamp(lx * 2, -K.pull, K.pull); if (idle) wy = clamp((1.15 + R.hop - d.y) * 5, -8, 8); }
+      else if (d.st === 'past') wy = clamp((Math.max(3, HOVER + 0.8) - d.y) * 5, -LIFT, LIFT);
+      else if (idle) wy = clamp((HOVER + (d.i % 3) * 0.5 - d.y) * 1.6, -3, 3);
+      if (d.st === 'hang') for (const o of D) if (o !== d && o.alive && Math.abs(o.z - d.z) < 1.6 && Math.abs(o.y - d.y) < 1.2) { const gx = d.x - o.x; if (Math.abs(gx) < 1.3) wx += (gx < 0 || (gx === 0 && d.i < o.i) ? -1 : 1) * (1.3 - Math.abs(gx)) * 3; } // (not inside each other)
+      d.vx += (wx - d.vx) * Math.min(1, dt * 9); d.vy += (wy - d.vy) * Math.min(1, dt * 9);
+      // along the street: keep a dozen metres back, close in fast in a dive, fall back after a miss
+      let close = d.st === 'dive' ? DIVE : clamp((gap - d.back) * 1.8, -11, 14); if (d.st === 'past' && d.y < 2.75 && d.stuck <= 0 && roomH(d.z) > 3.4) close = 0;
+      if (d.st === 'dive' && (gap < -2.2 || R.out)) { d.st = 'past'; d.cd = K.charge; } else if (d.st === 'past' && gap > 5) d.st = 'hang';
+      const want = R.fwd + close; d.spd += (want - d.spd) * Math.min(1, dt * 7);
+      const N = Math.max(1, Math.ceil(Math.max(Math.abs(d.spd), Math.abs(d.vx), Math.abs(d.vy)) * dt / 0.35)), st = dt / N;
+      for (let k = 0; k < N; k++) {
+        const w = roomW(d.z), top = roomH(d.z), free = d.stuck > 0.6; // held by something for too long: through it
+        d.x += d.vx * st; d.y += d.vy * st;
+        if (Math.abs(d.x) > w) { const over = Math.abs(d.x) - w, sg = Math.sign(d.x); d.x -= sg * Math.min(over, 18 * st); if (d.vx * sg > 0) { if (sx * sg > 0.5 && over < 0.4) bump(d); d.vx = 0; } }
+        if (d.y > top) { d.y = Math.max(top, d.y - 14 * st); d.vy = Math.min(0, d.vy); } if (d.y < 0.6) { d.y = 0.6; d.vy = Math.max(0, d.vy); }
+        const nz = clamp(d.z - d.spd * st, FIN - 3, Z_MAX); let b = free ? null : hitB(d.x, d.y, nz);
+        if (b) { bump(d); slip(d, b, w, top, 16 * st); b = hitB(d.x, d.y, nz); }
+        if (b) d.stuck += st; else { d.z = nz; if (!free || !hitB(d.x, d.y, d.z)) d.stuck = 0; const a = d.spd > 0 && !free && (hitB(d.x, d.y, d.z - 2.6) || hitB(d.x, d.y, d.z - 5) || hitB(d.x, d.y, d.z - 7.4)); if (a && !(d.st === 'dive' && d.z - R.z < 3)) slip(d, a, w, top, 9 * st); } // (and it leans out of the way of what is coming)
+        if (!R.out && armed && d.st !== 'past' && hyp3(R.x - d.x, 1.1 + R.hop - d.y, R.z - d.z) < HIT) { if (R.grace > 0) { d.st = 'past'; d.cd = K.charge * 0.6; break; } crash(d, 'hit'); return; } // (a runner who was just hit is let be: it flies on over)
+      }
+      look(d, dt);
+      if (boom && armed) crash(d, 'boom');
+    }
+    // its eyes stay on the runner, with a little lean and no more (a picture that rolls about makes people sick)
+    function look(d, dt) {
+      const gap = d.z - R.z, on = gap > 1 && d.st !== 'past', far = Math.max(7, gap), a = Math.min(1, dt * 5);
+      d.h += ((on ? clamp(Math.atan2(-(R.x - d.x), far), -0.55, 0.55) : 0) - d.h) * a; d.p += ((on ? clamp(Math.atan2(1.5 - d.y, far), -0.5, 0.1) : -0.22) - d.p) * a;
+      d.roll += (clamp(-d.vx * 0.016, -0.14, 0.14) - d.roll) * a;
     }
 
     // ================= drawing: each view gets its own rectangle =================
     const ndc = new THREE.Vector3();
+    // the drones as one pair of eyes sees them: not itself, and one right in front of its nose shrinks away (six share a
+    // street, and a neighbour filled a small picture)
+    function putDrones(eye) {
+      D.forEach((d, i) => {
+        const k = !d.alive || d === eye ? 0 : eye === R ? 1 : clamp((hyp3(d.x - eye.x, d.y - eye.y, d.z - eye.z) - 2.6) / 2.4, 0, 1);
+        if (!k) { droneIM.setMatrixAt(i, ZERO); glowIM.setMatrixAt(i, ZERO); return; }
+        _e.set(d.p, d.h, d.roll); _q.setFromEuler(_e); _m.compose(_p.set(d.x, d.y + Math.sin(T * 9 + i) * 0.03, d.z), _q, _s.set(k, k, k)); droneIM.setMatrixAt(i, _m);
+        const g = k * (d.st === 'dive' ? 1.25 : 0.8) * (1 + Math.sin(T * 12 + i) * 0.14); _m.makeScale(g, g, g).setPosition(d.x, d.y, d.z); glowIM.setMatrixAt(i, _m);
+      });
+      droneIM.instanceMatrix.needsUpdate = glowIM.instanceMatrix.needsUpdate = true;
+    }
     function drawViews(r) {
       const ac = r.autoClear, ar = r.info.autoReset, cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
       r.autoClear = false; r.info.autoReset = false; r.setScissorTest(true); r.setClearColor(FOG, 1);
-      // drone matrices
-      D.forEach((d, i) => { if (!d.alive) { droneIM.setMatrixAt(i, ZERO); return; } _e.set(d.p, d.h, d.roll); _q.setFromEuler(_e); _m.compose(_p.set(d.x, d.y + Math.sin(T * 9 + i) * 0.03, d.z), _q, _s.set(1, 1, 1)); droneIM.setMatrixAt(i, _m); });
       world.updateMatrixWorld(); world.matrixWorldAutoUpdate = false; // once for all the views
       for (const v of views) {
         const [x, y, w, h] = v.rect, gap = 2; r.setViewport(x + gap, H - y - h + gap, w - gap * 2, h - gap * 2); r.setScissor(x + gap, H - y - h + gap, w - gap * 2, h - gap * 2);
-        const me = v.who === R ? -1 : D.indexOf(v.who); if (me >= 0) droneIM.setMatrixAt(me, ZERO);
-        droneIM.instanceMatrix.needsUpdate = true;
+        const me = v.who === R ? -1 : D.indexOf(v.who); putDrones(v.who);
         r.clear(); r.render(world, v.cam);
-        if (me >= 0 && v.who.alive) { const d = v.who; _e.set(d.p, d.h, d.roll); _q.setFromEuler(_e); _m.compose(_p.set(d.x, d.y, d.z), _q, _s.set(1, 1, 1)); droneIM.setMatrixAt(me, _m); }
+        if (me < 0) { // the runner's mirror: the whole world turned over left to right for one small picture, so left is left
+          const mw = (w - gap * 2) * MIR[2], mh = (h - gap * 2) * MIR[3], mx = x + gap + (w - gap * 2) * MIR[0], my = y + gap + (h - gap * 2) * MIR[1];
+          r.setViewport(mx, H - my - mh, mw, mh); r.setScissor(mx, H - my - mh, mw, mh);
+          world.scale.x = -1; world.updateMatrixWorld(true); mirCam.position.set(-R.x, 2.5 + R.hop, R.z); mirCam.rotation.set(-0.06, PI - R.h, 0);
+          r.clear(); r.render(world, mirCam); world.scale.x = 1; world.updateMatrixWorld(true);
+        }
       }
       world.matrixWorldAutoUpdate = true;
       r.setScissorTest(false); r.setViewport(0, 0, W, H); r.autoClear = ac; r.info.autoReset = ar; r.setClearColor(cc, ca);
     }
     scene.onAfterRender = r => { try { drawViews(r); } catch (e) { console.warn('[buzzkill] draw', e); } };
 
+    function mark(v, el, on, x, y, z) { // a marker of the HUD on a spot in the world, kept inside its picture
+      el.style.display = on ? '' : 'none'; if (!on) return; ndc.set(x, y, z).project(v.cam);
+      el.style.left = ((clamp(ndc.x, -0.93, 0.93) * 0.5 + 0.5) * 100).toFixed(1) + '%'; el.style.top = ((0.5 - clamp(ndc.y, -0.88, 0.88) * 0.5) * 100).toFixed(1) + '%';
+    }
     function stepViews(sprinting) {
       for (const v of views) {
         const who = v.who;
         if (who !== R) { // a drone's eyes, and its OSD
-          const d = who; v.cam.position.set(d.x, d.y, d.z); v.cam.rotation.set(d.p + 0.06, d.h, d.roll * 1.25);
-          v.cam.fov = 92 + (d.alive && d.spd > CRUISE + 3 ? (d.spd - CRUISE) * 0.5 : 0); v.cam.updateProjectionMatrix();
+          const d = who; v.cam.position.set(d.x, d.y, d.z); v.cam.rotation.set(d.p + 0.04, d.h, d.roll);
+          v.cam.fov += ((d.st === 'dive' ? 76 : 64) - v.cam.fov) * 0.12; v.cam.updateProjectionMatrix();
+          if (!d.alive) continue; v.cam.updateMatrixWorld(); // the diamond is the runner; the ring is where a dive would end up, and it turns green on them
+          const gap = d.z - R.z, on = gap > 0.5; v.lock = on && d.st !== 'past' && !R.out && Math.abs(d.x + d.vx * 0.2 - R.x) < 1.2;
+          mark(v, v.q.tgt, on, R.x, 1.15 + R.hop, R.z); mark(v, v.q.xh, on && d.st !== 'past', d.x + d.vx * 0.2, 1.15, R.z);
+          v.q.xh.classList.toggle('lock', v.lock && d.cd <= 0); v.q.xh.classList.toggle('wait', d.cd > 0 && d.st === 'hang'); v.q.msg.classList.toggle('soft', d.cd > 0); v.q.tgt.classList.toggle('close', d.st === 'dive');
         }
       }
       if ((uiT -= 1 / 30) > 0) return; uiT = 0.08;
@@ -596,32 +658,25 @@ export default {
           set(v, 'hearts', '♥'.repeat(Math.max(0, R.hearts)) + '<i>' + '♥'.repeat(Math.max(0, R.maxH - R.hearts)) + '</i>', 'innerHTML');
           v.q.stam.firstChild.style.transform = `scaleX(${R.stam.toFixed(3)})`; v.q.stam.classList.toggle('on', sprinting);
           const s = secAt(R.z); if (s.name !== R.sec) { R.sec = s.name; v.q.sec.textContent = s.name; v.q.sec.classList.remove('pop'); void v.q.sec.offsetWidth; v.q.sec.classList.add('pop'); }
-          // incoming drones: chevrons round the middle of the screen, pointing where they come from
-          let k = 0; const live = D.filter(d => d.alive && phase === 'run').map(d => ({ d, dist: hyp3(d.x - R.x, d.y - 1.6, d.z - R.z) })).filter(o => o.dist < 30).sort((a, b) => a.dist - b.dist).slice(0, 6);
+          // drones on their way in: chevrons round the middle of the screen, pointing where they come from (the mirror shows the rest)
+          let k = 0; const live = D.filter(d => d.alive && phase === 'run' && (d.st === 'dive' || d.z < R.z + 4)).map(d => ({ d, dist: hyp3(d.x - R.x, d.y - 1.6, d.z - R.z) })).filter(o => o.dist < 30).sort((a, b) => a.dist - b.dist).slice(0, 6);
           for (const o of live) {
             let a = v.warn[k]; if (!a) { a = document.createElement('div'); a.className = 'chev'; v.q.warn.appendChild(a); v.warn[k] = a; } k++;
             const rel = wrap(Math.atan2(-(o.d.x - R.x), -(o.d.z - R.z)) - R.h), up = o.d.y > 4 ? 1 : 0, ang = -rel; // 0 = straight ahead (top)
             const rad = 34, cx = 50 + Math.sin(ang) * rad * 0.62, cy = 50 - Math.cos(ang) * rad;
             a.style.left = cx + '%'; a.style.top = cy + '%'; a.style.transform = `translate(-50%,-50%) rotate(${ang}rad) scale(${(0.7 + (30 - o.dist) / 30 * 0.9).toFixed(2)})`;
-            a.style.setProperty('--pc', o.d.seat ? ctx.color(o.d.seat) : '#ccc'); a.style.opacity = (0.35 + (30 - o.dist) / 30 * 0.65).toFixed(2); a.classList.toggle('hot', o.dist < 9); a.classList.toggle('up', !!up); a.style.display = '';
+            a.style.setProperty('--pc', o.d.seat ? ctx.color(o.d.seat) : '#ccc'); a.style.opacity = (0.35 + (30 - o.dist) / 30 * 0.65).toFixed(2); a.classList.toggle('hot', o.d.st === 'dive'); a.classList.toggle('up', !!up); a.style.display = '';
           }
           for (; k < v.warn.length; k++) v.warn[k].style.display = 'none';
           set(v, 'msg', phase === 'intro' ? '' : phase === 'run' && tR < HEAD ? `RUN! DRONES ARM IN ${Math.ceil(HEAD - tR)}` : '');
-          v.p.classList.toggle('danger', live.some(o => o.dist < 9)); v.p.classList.toggle('sprint', sprinting); v.p.classList.toggle('last', R.hearts === 1 && phase === 'run');
+          v.p.classList.toggle('danger', live.some(o => o.d.st === 'dive')); v.p.classList.toggle('sprint', sprinting); v.p.classList.toggle('last', R.hearts === 1 && phase === 'run');
         } else {
           const d = who, dist = hyp3(R.x - d.x, 1.1 - d.y, R.z - d.z);
-          v.p.classList.toggle('dead', !d.alive); v.p.classList.toggle('boost', d.alive && d.spd > CRUISE + 4);
-          if (!d.alive) { v.q.static.style.opacity = d.staged ? (0.62 + 0.38 * clamp(d.dead / (d.dead0 || 1), 0, 1)).toFixed(2) : '1'; set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.got && (d.cause === 'hit' || d.cause === 'boom') ? 'TARGET HIT' : d.cause === 'hit' || d.cause === 'boom' ? 'BOOM' : d.cause === 'chain' ? 'FRIENDLY FIRE' : d.cause === 'car' ? 'ROADKILL' : 'NO SIGNAL'}</b><small>RELAUNCH ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
-          set(v, 'tr', `${Math.round(d.boost * 100)}% <small>BATT</small>`, 'innerHTML');
-          set(v, 'bl', `ALT ${Math.max(0, d.y).toFixed(0)}m · ${Math.round(d.spd * 3.6)} km/h`);
-          v.q.batt.firstChild.style.transform = `scaleX(${d.boost.toFixed(3)})`;
-          set(v, 'msg', phase === 'intro' || (phase === 'run' && tR < HEAD) ? `ARMING ${Math.max(1, Math.ceil((phase === 'intro' ? pt + HEAD : HEAD - tR)))}` : '');
-          // the target marker: on the runner when they are on screen, on the edge pointing at them when not
-          ndc.set(R.x, 1.2, R.z).project(v.cam); const behind = ndc.z > 1; let nx = ndc.x, ny = ndc.y; if (behind) { nx = -nx; ny = -ny; }
-          const off = behind || Math.abs(nx) > 0.92 || Math.abs(ny) > 0.88, m = Math.max(Math.abs(nx) / 0.92, Math.abs(ny) / 0.88, 1e-3);
-          if (off) { nx /= m; ny /= m; } if (behind && Math.abs(nx) < 0.3 && Math.abs(ny) < 0.3) ny = -0.88;
-          const t = v.q.tgt; t.style.left = ((nx * 0.5 + 0.5) * 100).toFixed(1) + '%'; t.style.top = ((0.5 - ny * 0.5) * 100).toFixed(1) + '%';
-          t.classList.toggle('off', off); t.style.setProperty('--rot', Math.atan2(nx, ny) + 'rad'); set(v, 'tgt', `<i></i><b>${dist < 99 ? dist.toFixed(0) : '99+'}m</b>`, 'innerHTML'); t.classList.toggle('close', dist < 10);
+          v.p.classList.toggle('dead', !d.alive); v.p.classList.toggle('boost', d.alive && d.st === 'dive');
+          if (!d.alive) { v.q.static.style.opacity = d.staged ? (0.3 + 0.3 * clamp(d.dead / (d.dead0 || 1), 0, 1)).toFixed(2) : '1'; set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.got ? 'TARGET HIT' : 'BOOM'}</b><small>BACK IN ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
+          set(v, 'tr', `${Math.round(dist)} m`);
+          set(v, 'bl', `ALT ${Math.max(0, d.y).toFixed(0)}m · ${Math.round(Math.abs(d.spd) * 3.6)} km/h`);
+          set(v, 'msg', phase === 'intro' || (phase === 'run' && tR < HEAD) ? `ARMING ${Math.max(1, Math.ceil((phase === 'intro' ? pt + HEAD : HEAD - tR)))}` : phase !== 'run' ? '' : d.st === 'past' ? 'MISSED' : d.st === 'dive' ? '' : d.cd > 0 ? 'CHARGING' : v.lock && R.grace < 0.8 ? 'DIVE!' : '');
         }
       }
       // the top bar
@@ -630,13 +685,13 @@ export default {
       drawMap();
     }
 
-    // ----- the drone buzz: louder and higher as the nearest drone closes in on the runner -----
+    // ----- the drone buzz: a quiet hum behind the runner, louder and higher as one dives in -----
     let rumT = 0;
     function buzz(dt) {
       if ((buzzT -= dt) > 0 || phase !== 'run' || !R) return; buzzT = 0.1;
-      let best = 99; for (const d of D) if (d.alive) best = Math.min(best, hyp3(d.x - R.x, d.y - 1.6, d.z - R.z));
-      if ((rumT -= 0.1) <= 0 && best < 12) { rumT = 0.25 + best / 12 * 0.5; ctx.vibrate(R.seat, 25); } // the runner's phone buzzes faster as a drone closes in
-      if (best < 20) ctx.tone({ type: 'sawtooth', f0: 170 + (20 - best) * 16, f1: 150 + (20 - best) * 15, dur: 0.09, vol: 0.006 + (20 - best) / 20 * 0.03 });
+      let in1 = 99; for (const d of D) if (d.alive) { const k = hyp3(d.x - R.x, d.y - 1.6, d.z - R.z); if (d.st === 'dive') in1 = Math.min(in1, k); }
+      if ((rumT -= 0.1) <= 0 && in1 < 14) { rumT = 0.2; ctx.vibrate(R.seat, 25); } // the runner's phone buzzes while a drone dives in
+      const k = Math.max(0, 18 - in1); ctx.tone({ type: 'sawtooth', f0: 170 + k * 20, f1: 150 + k * 19, dur: 0.09, vol: 0.004 + k / 18 * 0.026 });
     }
 
     G.update = dt => {
@@ -648,7 +703,6 @@ export default {
       const sprinting = stepRunner(dt);
       for (const d of D) stepDrone(d, dt);
       stepFx(dt); buzz(dt); stepTraffic(dt); stepFolk();
-      D.forEach((d, i) => { if (!d.alive) { glowIM.setMatrixAt(i, ZERO); return; } const s = 0.8 + Math.sin(T * 12 + i) * 0.12; _m.makeScale(s, s, s).setPosition(d.x, d.y, d.z); glowIM.setMatrixAt(i, _m); }); glowIM.instanceMatrix.needsUpdate = true;
       if (phase === 'run' && !stretch && R.z < FIN + 55) { stretch = true; say('LAST STRETCH: THE BUS IS RIGHT THERE', true); for (let k = 0; k < 2; k++) ctx.tone({ type: 'square', f0: 330, f1: 330, dur: 0.28, vol: 0.08, at: k * 0.36 }); }
       if (phase === 'run' && R.hearts === 1 && (beatT -= dt) <= 0) { beatT = 0.75; ctx.tone({ type: 'sine', f0: 70, f1: 45, dur: 0.12, vol: 0.25 }); ctx.tone({ type: 'sine', f0: 65, f1: 42, dur: 0.12, vol: 0.18, at: 0.17 }); }
       // shadows under the drones and the runner
@@ -668,10 +722,10 @@ export default {
     };
     // ----- test hooks -----
     Object.defineProperties(G, Object.getOwnPropertyDescriptors({
-      scene, camera, world, boxes, SECS, FIN,
+      scene, camera, world, boxes, SECS, FIN, K,
       get R() { return R; }, get D() { return D; }, get phase() { return phase; }, get round() { return round; }, get rounds() { return ROUNDS; }, get views() { return views; }, get tR() { return tR; }, score,
       place(x, z, h = 0) { R.x = x; R.z = z; R.h = h; R.kx = R.kz = 0; }, // the runner
-      putDrone(i, x, y, z, h = 0, p = 0) { const d = D[i]; Object.assign(d, { x, y, z, h, p, alive: true, dead: 0, spd: CRUISE }); },
+      putDrone(i, x, y, z, st = 'hang') { const d = D[i]; Object.assign(d, { x, y, z, st, vx: 0, vy: 0, h: 0, p: 0, alive: true, dead: 0, cd: 0, stuck: 0, spd: R.fwd }); }, // a drone
       arm() { if (phase === 'run') tR = Math.max(tR, HEAD + 0.01); },
       grace(v) { R.grace = v; }, wayFrom(x, z) { if (!way) makeWay(); return way[wayI(x, z)]; }, inBox, secAt,
     }));
