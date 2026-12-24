@@ -344,10 +344,10 @@ test("HIGH NOON: the Sheriff draws faster every round but never faster than 0.32
 });
 
 // ----- MINI GOLF CHAOS: the physics and the bots -----
-import { HOLES as MG_HOLES, makeHole as mgHole, step as mgStep, putt as mgPutt, canPutt as mgCan, botPlan as mgPlan, goodMoment as mgGood, hazardAt as mgHaz, windmillShut as mgShut, gatorOpen as mgOpen, rollOf as mgRoll, powerFor as mgPow } from '../src/ae/games/minigolf-course.js';
-test('MINI GOLF CHAOS has three holes, each with a tee, a cup, walls all round and a route for the bots', () => {
-  assert.equal(MG_HOLES.length, 3); assert.deepEqual(MG_HOLES.map(h => h.par), [3, 3, 4]);
-  for (const h of MG_HOLES) { assert.ok(Math.abs(h.tee.x) < h.w / 2 && Math.abs(h.cup.x) < h.w / 2); assert.ok(h.paths.length >= 1 && h.paths.every(p => p.length && p[p.length - 1].x === h.cup.x && p[p.length - 1].z === h.cup.z)); assert.equal(mgHaz(h, h.cup.x, h.cup.z), null); assert.equal(mgHaz(h, h.tee.x, h.tee.z), null); }
+import { HOLES as MG_HOLES, makeHole as mgHole, step as mgStep, putt as mgPutt, canPutt as mgCan, botPlan as mgPlan, goodMoment as mgGood, hazardAt as mgHaz, windmillShut as mgShut, gatorOpen as mgOpen, trainAt as mgTrain, gust as mgGust, trace as mgTrace, field as mgField, rollOf as mgRoll, powerFor as mgPow } from '../src/ae/games/minigolf-course.js';
+test('MINI GOLF CHAOS has five holes, each with a tee, a cup, walls all round and a route for the bots', () => {
+  assert.equal(MG_HOLES.length, 5); assert.deepEqual(MG_HOLES.map(h => h.par), [3, 3, 4, 3, 3]);
+  for (const h of MG_HOLES) { assert.ok(Math.abs(h.tee.x) < h.w / 2 && Math.abs(h.cup.x) < h.w / 2); assert.ok(h.paths.length >= 1 && h.paths.every(p => p.length && p[p.length - 1].x === h.cup.x && p[p.length - 1].z === h.cup.z)); assert.equal(mgHaz(h, h.cup.x, h.cup.z), null); assert.equal(mgHaz(h, h.tee.x, h.tee.z), null); assert.ok(mgField(h).at(h.tee.x, h.tee.z) < 25, h.id + ': the bots\' map finds a way from the tee to the cup'); }
 });
 test('a putt rolls about as far as the power says, and a ball that stops is puttable again', () => {
   for (const d of [2, 5, 9]) assert.ok(Math.abs(mgRoll(mgPow(d) * 12.5) - d) < 0.05, `${d}`);
@@ -378,7 +378,36 @@ test('bots get round every hole alone in a sensible number of strokes', () => {
     for (let run = 0; run < 6; run++) { const S = mgHole(h, 1), b = S.balls[0];
       for (let t = 0, w = 0.5; t < 60 && !b.in; t += 1 / 30) { if (mgCan(b) && (w -= 1 / 30) <= 0) { const p = mgPlan(S, b, rnd); if (mgGood(S, b, p)) { mgPutt(S, b, p.ang, p.power); w = 0.5; } } mgStep(S, 1 / 30); }
       if (b.in) { sunk++; tot += b.strokes; } }
-    assert.ok(sunk >= 5, `${h.id} sunk ${sunk}/6`); assert.ok(tot / sunk <= h.par + 3, `${h.id} avg ${tot / sunk}`); }
+    assert.ok(sunk >= 5, `${h.id} sunk ${sunk}/6`); assert.ok(tot / sunk <= h.par + 1.5, `${h.id} avg ${tot / sunk}`); }
+});
+test('a ball a friend has knocked on goes back to where it last lay after a splash, not to where its owner last putted from', () => {
+  const S = mgHole(MG_HOLES[0], 1), b = S.balls[0]; Object.assign(b, { x: -2.2, z: 0.2, vx: 0.5, vz: 0, lx: -7, lz: 0 });
+  for (let i = 0; i < 60; i++) mgStep(S, 1 / 60); const x = b.x; assert.ok(b.vx === 0 && x > -2.2);
+  b.vz = 6; let wet = false; for (let i = 0; i < 90 && !wet; i++) wet = mgStep(S, 1 / 60).some(e => e.k === 'water'); assert.ok(wet); assert.equal(b.x, x); assert.equal(b.strokes, 1);
+});
+test('THE CROSSING: a ball lying on the line is tossed off it when the train comes, and stays on the green', () => {
+  const H = MG_HOLES[4], L = H.trains[0], S = mgHole(H, 1), b = S.balls[0]; Object.assign(b, { x: L.x, z: 0, lx: L.x, lz: 0 }); let hit = 0, on = 0;
+  for (let i = 0; i < 60 * L.every; i++) { hit += mgStep(S, 1 / 60).filter(e => e.k === 'train').length; if (mgTrain(H, L, S.t).on) on++; }
+  assert.ok(hit >= 1); assert.ok(Math.abs(b.x - L.x) > 1, `${b.x}`); assert.ok(on > 60 && on < 60 * L.every - 30, 'there is a gap to putt through'); assert.equal(b.strokes, 0);
+});
+test('a gust moves every ball that is still out, a lying one too, not the one that is in; a splash it causes is on the one who blew', () => {
+  const S = mgHole(MG_HOLES[0], 3), [a, c, d] = S.balls; Object.assign(a, { x: -2.2, z: 0.6, lx: -2.2, lz: 0.6 }); Object.assign(c, { x: -6, z: -3.8 }); d.in = true; const dx = d.x;
+  mgGust(S, Math.PI / 2, 2); let wet = null; for (let i = 0; i < 120; i++) wet = mgStep(S, 1 / 60).find(e => e.k === 'water' && e.i === 0) || wet;
+  assert.ok(wet && wet.by === 2); assert.ok(c.z > -3.8 + 1 && c.z < -3.8 + 4, `${c.z}`); assert.equal(d.x, dx); assert.equal(S.gust, null);
+});
+test('the conveyor carries a ball that lies on it back, at 60 frames a second as at 30', () => {
+  for (const f of [30, 60, 120]) { const S = mgHole(MG_HOLES[2], 1), b = S.balls[0]; Object.assign(b, { x: -0.5, z: -4.2, lx: -0.5, lz: -4.2 }); for (let i = 0; i < f * 5; i++) mgStep(S, 1 / f); assert.ok(b.x < -3.2, `${f}: ${b.x}`); }
+});
+test('the dots show where a putt really goes, and stop a little past its first bounce', () => {
+  const S = mgHole(MG_HOLES[0], 1), b = S.balls[0]; Object.assign(b, { x: -6, z: 0 }); const out = new Float32Array(44);
+  const k = mgTrace(S, b, 0, mgPow(3), out); assert.ok(k >= 5 && k <= 8, `${k}`); assert.ok(Math.abs(out[k * 2 - 2] + 3) < 0.5, `${out[k * 2 - 2]}`); assert.equal(b.x, -6); assert.equal(b.strokes, 0);
+  const j = mgTrace(S, b, -Math.PI / 2, 1, out); assert.ok(j < 18 && out[j * 2 - 1] > -4.5, 'a wall 4.5 away, and not the whole way after it');
+});
+test('no hole lets a ball out, however hard seven of them are hit about, and one splash costs one stroke', () => {
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const h of MG_HOLES) { const S = mgHole(h, 7);
+    for (let k = 0; k < 900; k++) { for (const b of S.balls) if (mgCan(b)) mgPutt(S, b, rnd() * 6.283, 0.3 + rnd() * 0.7); if (k % 90 === 0) mgGust(S, rnd() * 6.283, -1);
+      const was = S.balls.map(b => b.strokes); mgStep(S, 1 / 30); S.balls.forEach((b, i) => { assert.ok(Math.abs(b.x) <= h.w / 2 && Math.abs(b.z) <= h.d / 2, `${h.id} ${b.x} ${b.z}`); assert.ok(b.strokes - was[i] <= 1, h.id); if (b.in) b.in = false, b.x = h.tee.x, b.z = h.tee.z; }); } }
 });
 
 // ----- auto quality (kit/autoq.js): when the picture steps down or up -----
