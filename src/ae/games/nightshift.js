@@ -12,8 +12,10 @@
 import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
 import { rng } from '../rng.js';
+import { softPuffs } from '../puffs.js';
+import { glowTex, pools as poolsOf } from '../dress.js';
 
-const PI = Math.PI, RAD = 0.36, SP = 5.2, REACH = 2.7, ST_R = 0.95, KICK_T = 0.9, SHOO_T = 0.45;
+const PI = Math.PI, RAD = 0.36, SP = 5.2, REACH = 2.7, ST_R = 1.2, KICK_T = 0.9, SHOO_T = 0.45, FIGHT = 3.6, UNFOLD = 0.8;
 // the building: interior x -10.9..10.9, z -4 (the glass front) .. 7.5 (the back wall, cut low so the TV sees in)
 const FRONT = -4, BACK = 7.5;
 const DI = { x: 0, z: -3.0 }, DO = { x: 0, z: -5.6 };                       // just inside and just outside the door
@@ -41,8 +43,16 @@ const ST = {
   cams: { x: 9.7, z: 6.3, label: 'WATCHING' },
   breaker: { x: -9.5, z: -5.2, label: 'FIX THE POWER' },
 };
-const SLOTS = [3.95, 5.8, 7.65, 9.5].map(x => ({ x, z: 1.6 }));
+const SLOTS = [3.95, 5.8, 7.65, 9.5].map(x => ({ x, z: 1.6 })), SLOT_ORDER = [1, 3, 0, 2]; // filled in this order, so two customers never stand (or show their tickets) side by side
 const PUMPS = [-8.5, -3, 3, 8.5];
+// the signs that say what is where: [word, x, y, z, width]. They light up when somebody at the counter wants it.
+const SIGNS = {
+  coffee: ['COFFEE', -7.5, 0.34, 7.85, 2.3], smokes: ['SMOKES', 5.6, 0.34, 7.85, 2.3], key: ['KEY', 7.75, 0.34, 7.85, 1.4], cams: ['CAMERAS', 9.75, 0.34, 7.85, 2.4],
+  reg: ['REGISTER', 4.75, 0.5, 3.5, 2.5], hotdog: ['HOT DOGS', 8.6, 0.5, 3.5, 2.5], ice: ['ICE', 3.6, 1.55, -4.8, 1.2], breaker: ['BREAKER', -9.5, 2.5, -4.2, 2.3],
+};
+const TELL = { cat: 'THE CAT HISSED', shadow: 'NO SHADOW', twist: 'ITS HEAD WENT ALL THE WAY ROUND', glitch: 'IT FLICKERED', line: 'THAT ORDER MADE NO SENSE', walk: 'ITS LEGS NEVER MOVED' };
+// what the thing wearing a friend's face says, now and then. (A real friend never has a speech bubble.)
+const COPY = ['HELLO. I WORK HERE.', 'I LOVE MY JOB AND MY SKIN', 'WHERE DO WE KEEP THE PEOPLE', 'WHO MADE IT SO WARM', 'IT IS ME. YOU KNOW ME.', 'WHAT ARE THE HANDS FOR'];
 const ITEMS = {
   coffee: { label: 'COFFEE', st: 'coffee' }, hotdog: { label: 'HOT DOG', st: 'hotdog' }, smokes: { label: 'SMOKES', st: 'smokes' },
   ice: { label: 'BAG OF ICE', st: 'ice' }, key: { label: 'BATHROOM KEY', st: 'key' }, gas: { label: 'GAS', st: 'reg' }, lotto: { label: 'LOTTO TICKET', st: 'reg' },
@@ -90,8 +100,8 @@ const SAY = {
   start: ['ROUTE 9 FUEL & FOOD IS OPEN', 'CLOCK IN. IT IS GOING TO BE A LONG ONE.', 'THE FOG IS ROLLING IN'],
   served: n => [`${n} MADE A CUSTOMER HAPPY`, `FIVE STARS FROM ${n}'S CUSTOMER`, `${n}: SERVICE WITH A SMILE`],
   angry: ['A CUSTOMER WALKED OUT. ONE STAR.', '"I WAITED TWENTY MINUTES!"', 'ONE STAR: "NOBODY WORKS HERE"'],
-  wrong: n => [`${n} THREW OUT A REAL PERSON`, `"I'M CALLING CORPORATE" (${n} WAS WRONG)`, `${n}: THAT WAS JUST A GUY`],
-  caught: n => [`${n} THREW OUT SOMETHING THAT WASN'T HUMAN`, `GOOD EYE, ${n}`, `${n} SAW IT. IT RAN.`],
+  wrong: n => [`${n} THREW OUT A REAL PERSON`, `CORPORATE HEARD ABOUT ${n}`, `${n}: THAT WAS JUST A GUY`],
+  caught: n => [`${n} CAUGHT ONE`, `GOOD EYE, ${n}`, `${n} SAW IT. IT RAN.`],
   hunt: ['THE LIGHTS ARE OUT. IT IS HUNTING.', 'RUN.', 'IT IS NOT A CUSTOMER'],
   taken: n => [`IT TOOK ${n} INTO THE FOG`, `${n} IS GONE`, `WHERE IS ${n}?`],
   back: n => [`${n} IS BACK. PROBABLY.`, `${n} CAME BACK IN FROM THE FOG`],
@@ -162,7 +172,7 @@ export default {
   tagline: 'A gas station at 3 AM. Keep the customers happy. Spot the one that is not human.',
   tags: ['Horror', 'Whole crew together', '1 AM to 6 AM'],
   story: 'You work nights at a gas station. Some customers are fakes: they are not human.',
-  how: ['Bring customers what they ask for. USE picks things up and hands them over.', 'A fake? Hold KICK OUT to throw it out.', 'Fakes: the cat hisses, no shadow, odd money or a spinning head. The cameras show them too.', 'Serve a fake and it hunts you. Taken? Tap BANG fast to get back.'],
+  how: ['Bring customers what they ask for. USE picks things up and hands them over.', 'A fake? Hold KICK OUT to throw it out.', 'Fakes: the cat hisses, no shadow, odd money or a spinning head. The cameras show them too.', 'Serve a fake and it hunts you: run, or hold FIGHT IT. Taken? Tap BANG fast to get back.'],
   phone: 'Stick: walk\nUSE: pick up, hand over, take money\nKICK OUT: hold to throw a fake out',
   drinks: 'Real person thrown out, or a fake served: drink 1. Taken: drink 2. Store closed: drink 1. Best worker gives 2.',
   wins: 'Most points at 6 AM. Keep the store open.',
@@ -177,11 +187,12 @@ export default {
     const snd = (k, alt, v = 0.8) => ctx.sfx(ctx.hasSound(k) ? k : alt, v);
 
     // ----- the lights: a cold, buzzing store, two lamps over the pumps, and nothing else for miles -----
-    const hemi = new THREE.HemisphereLight(0xdff8ee, 0x1a2420, 0.55); scene.add(hemi);
+    const hemi = new THREE.HemisphereLight(0xcfe6f0, 0x1c2822, 0.5); scene.add(hemi);
     const dir = new THREE.DirectionalLight(0xe8fff4, 0.7); dir.position.set(-4, 20, 8); scene.add(dir);
-    const tubes = [[-6, 1.5], [0, 1.5], [6, 4], [-5, 5]].map(([x, z]) => { const l = new THREE.PointLight(0xe8fff0, 30, 14, 1.6); l.position.set(x, 3.6, z); scene.add(l); return l; });
-    const lamps = [-5.5, 5.5].map(x => { const l = new THREE.PointLight(0xffd89a, 26, 13, 1.6); l.position.set(x, 4.5, -9.5); scene.add(l); return l; });
-    const LIGHT = { hemi: 0.55, dir: 0.7, tube: 30, lamp: 26 };
+    // (three lamps do the work of six: every one of them costs every pixel on the screen. The pools on the floor do the rest)
+    const tubes = [[-5.2, 1.9], [6, 2.4]].map(([x, z]) => { const l = new THREE.PointLight(0xf0fff4, 26, 16, 1.25); l.position.set(x, 5, z); scene.add(l); return l; });
+    const lamps = [0].map(x => { const l = new THREE.PointLight(0xffc27a, 46, 19, 1.4); l.position.set(x, 5.2, -9.6); scene.add(l); return l; });
+    const LIGHT = { hemi: 0.5, dir: 0.42, tube: 26, lamp: 46 };
     const huntLight = new THREE.PointLight(0xff2a1a, 0, 7, 1.4); huntLight.position.set(0, -20, 0); scene.add(huntLight); // (always there, so the light count never changes)
 
     // ----- the lot and the store: everything rigid is ONE baked mesh -----
@@ -190,7 +201,7 @@ export default {
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#c8d2c4' : '#e8eee2'; x.fillRect(i * 32, j * 32, 32, 32); }
       x.fillStyle = '#0000000c'; for (let k = 0; k < 60; k++) x.fillRect(Math.random() * 128, Math.random() * 128, 3, 3);
       const tx = keep(new THREE.CanvasTexture(c)); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(5.5, 3); tx.colorSpace = THREE.SRGBColorSpace;
-      const f = new THREE.Mesh(keep(new THREE.PlaneGeometry(22, 11.6)), keep(new THREE.MeshStandardMaterial({ map: tx, roughness: 0.55 }))); f.rotation.x = -PI / 2; f.position.set(0, 0.01, 1.8); scene.add(f);
+      const f = new THREE.Mesh(keep(new THREE.PlaneGeometry(22, 11.6)), keep(new THREE.MeshStandardMaterial({ map: tx, color: 0x9fb2aa, roughness: 0.5 }))); f.rotation.x = -PI / 2; f.position.set(0, 0.01, 1.8); scene.add(f);
       const a = document.createElement('canvas'); a.width = a.height = 128; const y = a.getContext('2d'); y.fillStyle = '#1c2024'; y.fillRect(0, 0, 128, 128);
       for (let k = 0; k < 500; k++) { y.fillStyle = Math.random() < 0.5 ? '#24292e' : '#15181b'; y.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
       const at = keep(new THREE.CanvasTexture(a)); at.wrapS = at.wrapT = THREE.RepeatWrapping; at.repeat.set(10, 10); at.colorSpace = THREE.SRGBColorSpace;
@@ -221,9 +232,10 @@ export default {
     add(P(cyl(0.12, 0.12, 0.26, 10), 0xd8f0f0, [5.6, 1.24, 2.6]));
     box(1.2, 0.6, 0.1, 0xffd23a, 7.6, 1.42, 3.3);
     // behind the counter: smokes rack, key hook, the camera desk
-    box(3.2, 1.9, 0.4, 0x3a2a22, 5.8, 1.15, 7.3);
-    for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) box(0.3, 0.2, 0.06, [0xd83a3a, 0xf2f2f2, 0x2a6ad8, 0xffd23a, 0x2f8a4a][(i + j * 2) % 5], 4.5 + i * 0.37, 0.55 + j * 0.42, 7.08);
-    box(0.6, 0.5, 0.06, 0x8a6a4a, 8.2, 1.6, 7.45); add(P(cyl(0.02, 0.02, 0.15, 5), 0x888888, [8.2, 1.6, 7.38], { r: [PI / 2, 0, 0] }), P(bx(0.14, 0.2, 0.04), 0xffd23a, [8.2, 1.45, 7.34]));
+    // (low and tilted at the TV: the tall rack it was hid whoever stood at it, and showed the TV its black back)
+    box(3.2, 0.62, 0.55, 0x4a3226, 5.8, 0.31, 7.35); box(3.3, 0.05, 0.6, 0x2a1c14, 5.8, 0.66, 7.34, [0.3, 0, 0]);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) box(0.3, 0.1, 0.16, [0xd83a3a, 0xf2f2f2, 0x2a6ad8, 0xffd23a, 0x2f8a4a][(i + j * 2) % 5], 4.5 + i * 0.37, 0.79 - j * 0.055, 7.16 + j * 0.18, [0.3, 0, 0]);
+    box(0.8, 0.62, 0.5, 0x4a3226, 8.2, 0.31, 7.38); box(0.7, 0.05, 0.42, 0x8a6a4a, 8.2, 0.66, 7.36, [0.3, 0, 0]); add(P(bx(0.16, 0.05, 0.28), 0xff7a1a, [8.14, 0.73, 7.38], { r: [0.3, 0.2, 0] }), P(bx(0.07, 0.05, 0.18), 0xffd23a, [8.24, 0.74, 7.2], { r: [0.3, 0.2, 0] }));
     box(0.7, 0.9, 1.8, 0x4a4a52, 10.65, 0.45, 6.3); box(0.5, 0.5, 0.7, 0x222226, 10.65, 1.15, 6.3);
     // a mop bucket, the "WET FLOOR" sign, a bin by the door
     add(P(new THREE.ConeGeometry(0.3, 0.8, 4), 0xffd23a, [-1.6, 0.4, -2.2]), P(cyl(0.25, 0.22, 0.5, 10), 0x3a4a5a, [1.8, 0.25, -3.4]));
@@ -245,7 +257,7 @@ export default {
       box(1.4, 0.2, 1, 0xd8d8d0, x, 0.1, -10); box(0.6, 1.5, 0.4, [0xd84a3a, 0xd84a3a, 0x2a6ad8, 0x2a6ad8][i], x, 0.95, -10); box(0.46, 0.34, 0.05, 0x111111, x, 1.35, -9.78);
       add(P(cyl(0.18, 0.18, 0.05, 12), 0xffffff, [x, 1.8, -10], { r: [PI / 2, 0, 0] }));
     }
-    for (const x of [-5.5, 5.5]) { box(0.2, 4.6, 0.2, 0x3a3a3a, x, 2.3, -9.5); box(1.2, 0.2, 0.5, 0x3a3a3a, x, 4.6, -9.5); }
+    for (const x of [-7.2, 7.2]) { box(0.2, 4.6, 0.2, 0x3a3a3a, x, 2.3, -12.2); box(0.5, 0.2, 1.6, 0x3a3a3a, x, 4.6, -11.5); }
     box(0.3, 7, 0.3, 0x3a3a3a, -12, 3.5, -12); box(3.4, 2.2, 0.3, 0x1a2a24, -12, 7.6, -12);
     for (let i = 0; i < 18; i++) box(1.6, 0.03, 0.18, 0xd8c84a, -34 + i * 4, 0.02, -17);
     bake(set, [], { shadows: false }); scene.add(set);
@@ -255,7 +267,7 @@ export default {
     for (const z of [-3.2, -2.0, -0.8, 0.4]) gbox(0.05, 0.62, 1.0, 0xdff8ff, -10.18, 1.3, z);
     for (const x of [-8.5, -3, 3, 8.5]) gbox(0.36, 0.22, 0.02, 0x8cffc1, x, 1.35, -9.75);
     gbox(3.0, 0.5, 0.02, 0xff5a3a, -12, 8.2, -11.82); gbox(3.0, 0.3, 0.02, 0xffd23a, -12, 7.6, -11.82); gbox(3.0, 0.3, 0.02, 0x8cffc1, -12, 7.0, -11.82);
-    for (const x of [-5.5, 5.5]) gbox(1.0, 0.04, 0.4, 0xfff2c8, x, 4.49, -9.5);
+    for (const x of [-7.2, 7.2]) gbox(0.4, 0.04, 1.0, 0xfff2c8, x, 4.49, -11.2);
     bake(glow, [], { shadows: false }); glow.children.forEach(m => { if (m.userData.baked) m.material = glowM; }); scene.add(glow);
     const exitS = new THREE.Mesh(keep(bx(0.9, 0.3, 0.05)), keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a }))); exitS.position.set(0, 3.45, -4); scene.add(exitS);
     // the glass front and the sliding doors
@@ -263,9 +275,31 @@ export default {
     const glass = new THREE.Mesh(keep(new THREE.PlaneGeometry(22, 2.3)), glassM); glass.position.set(0, 1.65, -4.02); scene.add(glass);
     const doors = [-1, 1].map(s => { const d = new THREE.Mesh(keep(bx(1.1, 2.6, 0.06)), keep(new THREE.MeshStandardMaterial({ color: 0xbfe8e0, transparent: true, opacity: 0.3, roughness: 0.1, depthWrite: false }))); d.position.set(s * 0.55, 1.3, -3.9); scene.add(d); return d; });
     // pools of light on the ground under the lamps (cheap, and sell the dark around them)
-    const poolM = keep(new THREE.MeshBasicMaterial({ color: 0xffd89a, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
-    const pools = new THREE.Mesh(keep(new THREE.CircleGeometry(5, 28)), poolM); pools.rotation.x = -PI / 2; pools.position.set(-5.5, 0.03, -9.5); scene.add(pools);
-    const pools2 = new THREE.Mesh(pools.geometry, poolM); pools2.rotation.x = -PI / 2; pools2.position.set(5.5, 0.03, -9.5); scene.add(pools2);
+    const soft = glowTex(keep);
+    const lotPools = poolsOf(keep, [[-7, -10.6, 6.5, 5, 0xffb45a, 0.5], [7, -10.6, 6.5, 5, 0xffb45a, 0.5], [0, -6.2, 4.5, 2.4, 0x9affd8, 0.3], [-12, -11.4, 3.2, 1.6, 0xff6a4a, 0.4]], { y: 0.03, tex: soft }); scene.add(lotPools);
+    const tubePools = poolsOf(keep, [[-5, 0.4, 5.4, 1.7, 0xc8f4e4, 0.1], [-5, 4.6, 5.6, 2.4, 0xc8f4e4, 0.12], [2.2, -1.2, 3.4, 3, 0xc8f4e4, 0.12], [6.8, 5.2, 4.4, 2, 0xffe2b0, 0.16], [-9.3, -1.2, 1.5, 2.6, 0x9fe8ff, 0.22]], { y: 0.03, tex: soft }); scene.add(tubePools);
+    // the fog, rolling past the pumps (and closer, whenever something in it is awake)
+    const FOGN = 15, fogP = softPuffs(FOGN, keep, { detail: 8, soft: 1.3, fog: false }), fogAt = Array.from({ length: FOGN }, (_, i) => ({ x: -24 + i * 48 / FOGN + Math.random() * 2, z: -14 - (i % 3) * 3.4 - Math.random() * 1.5, s: 3.6 + Math.random() * 2.2, v: 0.25 + Math.random() * 0.4 }));
+    fogP.mesh.layers.set(1); scene.add(fogP.mesh); let fogK = 0;
+    // light thrown on the ground: a torch when it is dark, the headlights of whoever just pulled in (one draw call)
+    const GLOWS = 11, glowI = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(2, 2)), keep(new THREE.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), GLOWS);
+    glowI.frustumCulled = false; glowI.renderOrder = 2; glowI.layers.set(1); for (let i = 0; i < GLOWS; i++) glowI.setColorAt(i, new THREE.Color(0)); scene.add(glowI);
+    // the signs: one picture, one draw call; how bright each is sits in its corners' colours
+    const SK = Object.keys(SIGNS), signCol = new Float32Array(SK.length * 16), signOn = SK.map(() => 0);
+    const signs = (() => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512; const x = c.getContext('2d'), pos = [], uv = [], ix = []; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+      SK.forEach((k, i) => {
+        const [word, X, Y, Z, w] = SIGNS[k], cx = (i % 2) * 256, cy = (i >> 1) * 128, pw = Math.min(248, w * 98), h = 0.62;
+        x.fillStyle = '#07130e'; x.strokeStyle = '#ffffff'; x.lineWidth = 6; x.beginPath(); x.roundRect(cx + 128 - pw / 2 + 4, cy + 34, pw - 8, 60, 14); x.fill(); x.stroke();
+        x.fillStyle = '#ffffff'; x.font = '800 40px Oxanium, system-ui, sans-serif'; x.fillText(word, cx + 128, cy + 66, pw - 34);
+        const hw = pw / 98 / 2, s = Math.sin(0.85), q = Math.cos(0.85); // leaning back at the TV's angle
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(X + a * hw, Y + b * h / 2 * q, Z - b * h / 2 * s); uv.push((cx + 128 + a * pw / 2) / 512, 1 - (cy + 64 - b * 32) / 512); }
+        ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+      });
+      const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(signCol, 4)); g.setIndex(ix);
+      const m = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }))); m.renderOrder = 6; m.frustumCulled = false; m.layers.set(1); scene.add(m); return m;
+    })();
 
     // ----- the store cat: black, on the counter, knows things -----
     const cat = { x: 6.95, z: 2.75, hiss: 0, at: null, g: new THREE.Group(), head: new THREE.Group(), tail: new THREE.Group() };
@@ -277,9 +311,9 @@ export default {
     bake(cat.g, [cat.head, cat.tail], { shadows: false }); cat.g.position.set(cat.x, 1.11, cat.z); cat.g.rotation.y = PI; scene.add(cat.g);
 
     // ----- the blobs under everybody's feet (one draw call). Mimics get none. -----
-    const BLOBS = 26, blobs = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(0.42, 18)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false })), BLOBS);
+    const BLOBS = 52, blobs = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(0.42, 18)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false })), BLOBS);
     blobs.frustumCulled = false; scene.add(blobs);
-    const RINGS = 10, rings = new THREE.InstancedMesh(keep(new THREE.RingGeometry(0.44, 0.56, 24)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false })), RINGS);
+    const RINGS = 18, rings = new THREE.InstancedMesh(keep(new THREE.RingGeometry(0.44, 0.56, 24)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false })), RINGS);
     rings.frustumCulled = false; for (let i = 0; i < RINGS; i++) rings.setColorAt(i, new THREE.Color(0xffffff)); scene.add(rings);
     const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(-PI / 2, 0, 0), _flatQ = new THREE.Quaternion().setFromEuler(_e);
     // the ring that fills while someone holds KICK OUT
@@ -302,11 +336,11 @@ export default {
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.5 }); tag.position.y = ch.height + 0.45; tag.layers.set(1); ch.root.add(tag);
       // a name badge and a little cap: you work here
       const cap = new THREE.Mesh(keep(new THREE.BoxGeometry(0.24, 0.14, 0.03)), keep(new THREE.MeshBasicMaterial({ color: 0x8cffc1 }))); cap.position.set(0.12, ch.hip + 0.52, 0.27); ch.body.add(cap);
-      const torch = new THREE.Mesh(keep(new THREE.ConeGeometry(1.1, 4.4, 16, 1, true)), keep(new THREE.MeshBasicMaterial({ color: 0xfff4c8, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
+      const torch = new THREE.Mesh(keep(new THREE.ConeGeometry(1.1, 4.4, 16, 1, true)), keep(new THREE.MeshBasicMaterial({ color: 0xfff4c8, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
       torch.rotation.x = -PI / 2 - 0.2; torch.position.set(0, 1.0, 2.3); torch.visible = false; ch.root.add(torch);
       scene.add(ch.root);
       const x = 4.2 + (i % 4) * 1.6, z = 4.6 + Math.floor(i / 4) * 1.4;
-      return { seat, i, ch, tag, torch, x, z, h: PI, vx: 0, vz: 0, hold: null, held: null, pour: 0, kick: 0, kickOn: null, brk: 0, stun: 0, taken: null, score: 0, served: 0, caught: 0, wrong: 0, fed: 0, takenN: 0, shoo: 0, ui: '', uiT: 0, bot: { path: null, pT: 0, goal: null, job: null, know: new Set(), bangT: 0, wob: rnd() * 6, think: 0 } };
+      return { seat, i, ch, tag, torch, x, z, h: PI, vx: 0, vz: 0, hold: null, held: null, pour: 0, buf: 0, kick: 0, kickOn: null, kickLock: false, msgT: 3, wanted: null, spots: 0, brk: 0, stun: 0, taken: null, score: 0, served: 0, caught: 0, wrong: 0, fed: 0, takenN: 0, shoo: 0, ui: '', uiT: 0, bot: { path: null, pT: 0, goal: null, job: null, know: new Set(), bangT: 0, wob: rnd() * 6, think: 0 } };
     });
 
     // ----- customers -----
@@ -314,22 +348,22 @@ export default {
     let custId = 0, mimicN = 0, sinceMimic = 0, doppelFor = null, doppelT = 0, lastDoppel = false;
     const glitchM = keep(new THREE.MeshBasicMaterial({ color: 0xff2030 }));
     function trueForm() { // what a mimic really is: three metres of something folded up very small
-      const g = new THREE.Group(), dark = 0x0b0b10;
+      const g = new THREE.Group(), dark = 0x8f8a86, rib = 0x4a4048;
       for (const s of [-1, 1]) g.add(P(cyl(0.05, 0.04, 1.2, 6), dark, [s * 0.18, 0.55, -0.15], { r: [0.4, 0, s * 0.08] }), P(cyl(0.045, 0.03, 1.0, 6), dark, [s * 0.18, 1.35, 0.05], { r: [-0.6, 0, s * 0.05] }));
-      g.add(P(new THREE.CapsuleGeometry(0.22, 1.3, 4, 10), dark, [0, 2.2, 0], { s: [1, 1, 0.7] }));
+      g.add(P(new THREE.CapsuleGeometry(0.22, 1.3, 4, 10), rib, [0, 2.2, 0], { s: [1, 1, 0.7] }), ...[0, 1, 2, 3, 4].map(i => P(bx(0.4 - i * 0.03, 0.045, 0.06), dark, [0, 2.7 - i * 0.2, 0.15])));
       for (const s of [-1, 1]) g.add(P(cyl(0.05, 0.035, 2.2, 6), dark, [s * 0.42, 1.75, 0.1], { r: [0.15, 0, s * 0.18] }), P(cyl(0.012, 0.008, 0.35, 4), dark, [s * 0.62, 0.62, 0.2], { r: [0.4, 0, s * 0.5] }));
       g.add(P(sph(0.26, 12, 10), 0xd8d4c8, [0, 3.15, 0.05], { s: [0.75, 1.3, 0.8] }), P(bx(0.26, 0.04, 0.05), 0x000000, [0, 2.98, 0.24]));
       bake(g, [], { shadows: false });
-      const eyes = new THREE.Group(); for (const [x, y] of [[-0.08, 3.22], [0.08, 3.22], [-0.05, 3.34], [0.05, 3.34], [0, 3.1]]) eyes.add(P(sph(0.05, 6, 5), 0xff2030, [x, y, 0.25])); bake(eyes, [], { shadows: false }); eyes.children.forEach(m => { if (m.userData.baked) m.material = glitchM; });
+      const eyes = new THREE.Group(); for (const [x, y] of [[-0.08, 3.22], [0.08, 3.22], [-0.05, 3.34], [0.05, 3.34], [0, 3.1]]) eyes.add(P(sph(0.065, 6, 5), 0xff2030, [x, y, 0.25])); bake(eyes, [], { shadows: false }); eyes.children.forEach(m => { if (m.userData.baked) m.material = glitchM; });
       g.add(eyes); g.traverse(o => o.layers.set(2)); return g;
     }
     const layerAll = (g, on) => g.traverse(o => { if (on) o.layers.enable(0); else o.layers.disable(0); });
-    function makePerson(look) {
+    function makePerson(look, mimic) { // (a real person's head never turns by itself: it is baked into the body, a draw call less each)
       const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(); head.position.y = 1.66; body.add(head); root.add(body);
       const sk = pickOf(SKINS, rnd);
       const legs = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s * 0.15, 0.86, 0); p.add(P(cyl(0.11, 0.1, 0.8, 8), look.leg, [0, -0.42, 0]), P(bx(0.17, 0.1, 0.3), look.shoe, [0, -0.82, 0.05])); root.add(p); bake(p, [], { shadows: false }); return p; });
-      look.make(body, head, sk, rnd); bake(body, [head], { shadows: false });
-      return { root, body, head, legs };
+      look.make(body, head, sk, rnd); bake(body, mimic ? [head] : [], { shadows: false });
+      return { root, body, head: mimic ? head : null, legs };
     }
     // spawn a customer. o: { mimic, want: [...], look, tells: [...], at: 'slot'|'door'|'fog', slot, doppel: seat }
     function spawn(o = {}) {
@@ -338,9 +372,9 @@ export default {
       if (o.doppel) {
         const ch = ctx.makeChar(o.doppel.spec, { shadows: false }); ch.root.scale.setScalar(0.92); c.ch = ch; c.root = ch.root; c.head = null;
         const tag = ctx.nameTag(o.doppel.name, ctx.color(o.doppel), { scale: 1.5 }); tag.position.y = ch.height + 0.45; tag.layers.set(1); ch.root.add(tag); c.tag = tag;
-        c.want = ['job']; c.line = 'LET ME BEHIND THE COUNTER'; c.pay = 'MY OWN FACE'; ['cat', 'shadow'].forEach(k => c.tells.add(k));
+        c.want = ['job']; c.line = 'LET ME BEHIND THE COUNTER'; c.pay = 'MY OWN FACE'; ['cat', 'shadow'].forEach(k => c.tells.add(k)); c.roam = o.roam ?? AUTO; c.talkT = 7; c.roamT = 2.5;
       } else {
-        const look = LOOKS[o.look ?? Math.floor(rnd() * LOOKS.length)], pp = makePerson(look); Object.assign(c, pp, { look: look.name });
+        const look = LOOKS[o.look ?? Math.floor(rnd() * LOOKS.length)], pp = makePerson(look, mimic); Object.assign(c, pp, { look: look.name });
         const k = Math.min(2, 1 + (hour > 0.4 ? 1 : 0) + (rnd() < 0.25 ? 1 : 0));
         c.want = o.want ? o.want.slice() : Array.from({ length: k === 2 && rnd() < 0.5 ? 2 : 1 }, () => pickOf(WANTS, rnd)).filter((v, i, a) => a.indexOf(v) === i);
         if (mimic) {
@@ -357,14 +391,14 @@ export default {
         c.eyes = new THREE.Group(); for (const s of [-1, 1]) c.eyes.add(P(sph(0.045, 6, 5), 0xff2030, [s * 0.08, 0.04, 0.215])); bake(c.eyes, [], { shadows: false }); c.eyes.children.forEach(m => { if (m.userData.baked) m.material = glitchM; }); c.eyes.visible = false;
         if (c.head) c.head.add(c.eyes); else { c.eyes.position.set(0, c.ch.hip + 1.0, 0); c.ch.body.add(c.eyes); }
       }
-      c.pmax = c.patience = (mimic ? 34 : 42) * (o.doppel ? 0.9 : 1) - hour * 8;
+      c.pmax = c.patience = o.doppel ? 30 : (mimic ? 34 : 42) * (n === 1 ? 1.5 : n === 2 ? 1.2 : 1) - hour * 8;
       // how they get here: a car to a pump, or on foot out of the fog (mimics always walk)
       const at = o.at || 'auto';
       if (at === 'slot') { const s = o.slot ?? freeSlot(); c.slot = s; const S = SLOTS[s]; c.x = S.x; c.z = S.z; c.st = 'wait'; c.h = 0; }
       else if (at === 'door') { c.x = DI.x; c.z = DI.z; goIn(c); }
-      else if (!mimic && rnd() < 0.75) { // a car
-        const pump = PUMPS.findIndex((x, i) => !C.some(o => o.car && o.car.pump === i && !o.gone)); if (pump >= 0) { c.car = makeCar(pump); c.st = 'drive'; } else { c.onFoot = true; c.x = (rnd() - 0.5) * 16; c.z = -22; c.path = [[c.x * 0.4, -12], [DO.x, DO.z], [DI.x, DI.z]]; c.st = 'walk'; }
-      } else { c.onFoot = true; c.x = (rnd() - 0.5) * 18; c.z = -24; c.path = [[c.x * 0.3, -13], [DO.x, DO.z], [DI.x, DI.z]]; c.st = 'walk'; }
+      else if (!mimic && (o.car || rnd() < 0.75)) { // a car
+        const pump = PUMPS.findIndex((x, i) => !C.some(o => o.car && o.car.pump === i && !o.gone)); if (pump >= 0) { c.car = makeCar(pump); c.st = 'drive'; } else { c.onFoot = true; c.x = (rnd() - 0.5) * 16; c.z = -18; c.path = [[c.x * 0.4, -12], [DO.x, DO.z], [DI.x, DI.z]]; c.st = 'walk'; }
+      } else { c.onFoot = true; c.x = (rnd() - 0.5) * 18; c.z = -18.5; c.path = [[c.x * 0.3, -13], [DO.x, DO.z], [DI.x, DI.z]]; c.st = 'walk'; }
       if (c.st === 'walk' && at !== 'door') c.next = 'inside'; // through the door already: keep where goIn() sent them
       if (o.doppel) c.speed = 2.4;
       // the bubble over their head
@@ -384,8 +418,8 @@ export default {
       for (const [x, z] of [[-1.2, -0.85], [1.2, -0.85], [-1.2, 0.85], [1.2, 0.85]]) g.add(P(cyl(0.34, 0.34, 0.25, 12), 0x111111, [x, 0.34, z], { r: [PI / 2, 0, 0] }));
       for (const z of [-0.6, 0.6]) g.add(P(bx(0.06, 0.16, 0.32), 0xfff8d0, [1.91, 0.7, z]), P(bx(0.06, 0.14, 0.3), 0xd82a2a, [-1.91, 0.7, z]));
       bake(g, [], { shadows: false }); const side = PUMPS[pump] < 0 ? -1 : 1;
-      g.position.set(side * 30, 0, -14.5); scene.add(g);
-      return { g, pump, x: side * 30, z: -14.5, tx: PUMPS[pump] + 0.2, tz: -8.1, st: 'in', side };
+      g.position.set(side * 24, 0, -14.5); scene.add(g);
+      return { g, pump, x: side * 24, z: -14.5, v: 0, tx: PUMPS[pump] + 0.2, tz: -8.1, st: 'in', side };
     }
     function goIn(c) { // inside: a free spot at the counter, or a look round the aisles
       const s = c.doppel ? -2 : freeSlot();
@@ -393,12 +427,12 @@ export default {
       if (s >= 0) { c.slot = s; c.path = [[SLOTS[s].x, SLOTS[s].z]]; c.st = 'walk'; c.next = 'wait'; }
       else { const b = pickOf(BROWSE, rnd); c.path = b.map(p => [p[0] + (rnd() - 0.5) * 0.6, p[1] + (rnd() - 0.5) * 0.4]); c.st = 'walk'; c.next = 'browse'; c.browse = b; }
     }
-    const freeSlot = () => SLOTS.findIndex((s, i) => !C.some(c => !c.gone && c.slot === i && (c.st === 'wait' || (c.st === 'walk' && c.next === 'wait'))));
+    const freeSlot = () => SLOT_ORDER.find(i => !C.some(c => !c.gone && c.slot === i && (c.st === 'wait' || (c.st === 'walk' && c.next === 'wait')))) ?? -1;
     function leave(c, mood) { // back out the door, to the car or into the fog
       if (c.st === 'leave' || c.gone) return;
-      c.st = 'leave'; c.mood = mood; c.slot = -1; c.el.classList.add(mood === 'happy' ? 'ok' : 'mad');
-      c.path = [...(c.z > FRONT ? route(c.x, c.z, DI.x, DI.z) : []), [DO.x, DO.z], c.car ? [c.car.tx - 1.6, -7.2] : [c.x * 0.2 + (rnd() - 0.5) * 10, -24]]; c.speed = mood === 'storm' ? 4.2 : 2.8;
-      setTimeout(() => c.el && c.el.classList.add('gone'), 1800);
+      if (c.st === 'drive') { c.st = 'leave'; c.car.st = 'out'; c.car.a = c.car.side > 0 ? PI : 0; c.path = []; c.root.visible = false; return; } // still in the car: just drives on
+      c.st = 'leave'; c.mood = mood; c.slot = -1; c.fade = 1.8; c.el.classList.add(mood === 'happy' ? 'ok' : 'mad');
+      c.path = [...(c.z > FRONT ? route(c.x, c.z, DI.x, DI.z) : []), [DO.x, DO.z], c.car ? [c.car.tx - 1.6, -7.2] : [c.x * 0.2 + (rnd() - 0.5) * 10, -20]]; c.speed = mood === 'storm' ? 4.2 : 2.8;
     }
     function drop(c) { c.gone = true; scene.remove(c.root); if (c.tag) { c.tag.material.map.dispose(); c.tag.material.dispose(); c.tag = null; } if (c.ch) c.ch.dispose(); // (a copy's name tag is freed here: out of the scene, nothing else found it)
       else c.root.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); if (c.el) c.el.remove(); c.el = null; }
@@ -412,12 +446,16 @@ export default {
       <div class="ns-cat"><small>THE CAT</small><b>IS ASLEEP</b></div>
       <div class="ns-card"><small>POINTS</small>${F.map(f => `<span style="--pc:${ctx.color(f.seat)}"><em>${f.seat.name}</em><i></i><b>0</b></span>`).join('')}</div>
       <div class="ns-radio"><b>KNTE 1290 AM</b><span><i></i></span></div>
-      <div class="ns-say"></div><div class="ns-power"><b>POWER'S OUT</b><small>GO OUTSIDE. HOLD USE AT THE BREAKER.</small></div><div class="ns-flash"></div>`;
+      <div class="ns-say"></div><div class="ns-tell"></div><div class="ns-power"><b>POWER'S OUT</b><small>GO OUTSIDE. HOLD USE AT THE BREAKER.</small></div><div class="ns-flash"></div>`;
     const el = { dark: hud.querySelector('.ns-dark'), clock: hud.querySelector('.ns-clock b'), clockBox: hud.querySelector('.ns-clock'), stars: [...hud.querySelectorAll('.ns-stars em')], rev: hud.querySelector('.ns-rev b'), cam: hud.querySelector('.ns-cam'), camv: hud.querySelector('.ns-camv'),
-      cat: hud.querySelector('.ns-cat b'), catBox: hud.querySelector('.ns-cat'), card: [...hud.querySelectorAll('.ns-card span')], radio: hud.querySelector('.ns-radio i'), say: hud.querySelector('.ns-say'), power: hud.querySelector('.ns-power'), flash: hud.querySelector('.ns-flash') };
-    const bubs = hud.querySelector('.ns-bubs');
+      cat: hud.querySelector('.ns-cat b'), catBox: hud.querySelector('.ns-cat'), card: [...hud.querySelectorAll('.ns-card span')], radio: hud.querySelector('.ns-radio i'), say: hud.querySelector('.ns-say'), tell: hud.querySelector('.ns-tell'), power: hud.querySelector('.ns-power'), flash: hud.querySelector('.ns-flash') };
+    const bubs = hud.querySelector('.ns-bubs'), cardB = el.card.map(e => e.querySelector('b')), cardI = el.card.map(e => e.querySelector('i'));
+    const txt = (e, v) => { v = String(v); if (e._v !== v) { e._v = v; e.textContent = v; } }; // (writing the same words again still makes the browser lay the page out)
+    let hudW = 0, hudH = 0; const measure = () => { hudW = hud.clientWidth; hudH = hud.clientHeight; };
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 3.2; };
     let radioI = -1; const radio = t => { el.radio.textContent = t; el.radio.parentElement.classList.remove('roll'); void el.radio.offsetWidth; el.radio.parentElement.classList.add('roll'); };
+    // ...and how you could have told: what gave the last one away, so the next one is easier to spot
+    let tellT = 0; const teach = c => { el.tell.innerHTML = `<b>NOT HUMAN</b>${[...c.tells].map(k => `<span>${k === 'pay' ? 'PAID WITH ' + c.pay : TELL[k]}</span>`).join('')}`; el.tell.classList.add('on'); tellT = 4.2; };
     const flash = (k = 'red') => { el.flash.className = 'ns-flash ' + k; void el.flash.offsetWidth; el.flash.classList.add('on'); };
 
     // ----- the security camera: renders into a small picture, shows what the mimics really are -----
@@ -433,11 +471,12 @@ export default {
       const nx = ((r.left + r.width / 2 - cr.left) / cr.width) * 2 - 1, ny = 1 - ((r.top + r.height / 2 - cr.top) / cr.height) * 2;
       camQ.position.set(nx * hw, ny * hh, -d); camQ.scale.set(r.width / cr.width * 2 * hw, r.height / cr.height * 2 * hh, 1);
     }
-    let ccOn = false, ccFrame = 0, inCC = false;
+    let ccOn = false, ccT = 0, ccN = 0, inCC = false; // ten pictures a second at most, and never more than one frame in four (a slow TV must not draw the store twice every time)
     scene.onAfterRender = r => {
-      if (inCC || !ccOn || (ccFrame++ % 4)) return; inCC = true;
+      if (inCC || !ccOn || ++ccN < 4 || ccT < 0.1) return; ccT = ccN = 0; inCC = true;
       const ar = r.info.autoReset; r.info.autoReset = false; const hid = [];
       for (const c of C) if (c.mimic && !c.gone) { const d = c.ch ? c.ch.body : c.body; if (d.visible) { d.visible = false; hid.push(d); } for (const l of c.legs || []) if (l.visible) { l.visible = false; hid.push(l); } c.form.scale.setScalar(1); }
+      for (const c of C) if (!c.gone) { if (c.root.visible && c.z < FRONT - 1) { c.root.visible = false; hid.push(c.root); } if (c.car) { c.car.g.visible = false; hid.push(c.car.g); } } // (CAM 2 is about the register, not the lot)
       blobs.visible = false; rings.visible = false;
       // who works near the register is in the picture; the rest of the crew only cost it (a body is eight draws)
       const crew = F.filter(f => f.ch.root.visible).sort((a, b) => Math.hypot(a.x - 5.5, a.z - 3) - Math.hypot(b.x - 5.5, b.z - 3)).slice(2); for (const f of crew) f.ch.root.visible = false;
@@ -448,7 +487,8 @@ export default {
     };
 
     // ----- state -----
-    let T = 0, phase = 'intro', pt = ctx.test ? 1 : 3.2, stars = 3, spawnT = 4, power = 1, outage = false, outageAt = [], hunting = 0, stare = 0, staredDone = false, lastDop = false, closedAt = '', doorT = 0, flick = 0, bigT = 0;
+    let T = 0, phase = 'intro', pt = ctx.test ? 1 : 3.2, stars = 3, spawnT = 2.5, rush = [0.2, 0.7], rushN = 0, rushT = 0, signT = 0, beatT = 0, wanted = '', power = 1, outage = false, outageAt = [], hunting = 0, stare = 0, staredDone = false, lastDop = false, closedAt = '', doorT = 0, flick = 0, bigT = 0;
+    const ANGRY = n === 1 ? 0.25 : n === 2 ? 0.35 : 0.45; // one pair of hands can't be everywhere
     let served = 0, angry = 0, caught = 0, wrongN = 0, takenN = 0, fedN = 0;
     if (AUTO) for (let h = 1; h < 5; h++) outageAt.push((h + 0.25 + rnd() * 0.5) / 5); // one power cut an hour from 2 AM
     const G = { scene, camera, done: false, results: [], headline: '', F, C, cat, ST, SLOTS, get phase() { return phase; }, get T() { return T; }, get stars() { return stars; }, get caught() { return caught; }, get served() { return served; }, get wrong() { return wrongN; }, get power() { return power; }, get outage() { return outage; }, get cams() { return ccOn; }, get hunting() { return hunting; }, get fed() { return fedN; } };
@@ -462,17 +502,25 @@ export default {
       const st = near(f), give = f.hold && taker(f), use = 'USE'; // (the button keeps its name; the small line says what it does right here)
       const sub = give ? 'hand over the ' + ITEMS[f.hold].label.toLowerCase() : !st ? 'pick up or hand over' : st === ST.breaker ? (outage ? 'hold: fix the power' : 'the power is fine') : st === ST.coffee ? 'coffee: wait here' : st === ST.reg ? 'take money: gas, lotto' : st === ST.cams ? 'you watch the cameras' : st.label.toLowerCase();
       const hint = f.hold ? `You have: ${ITEMS[f.hold].label}` : 'Move';
-      const u = use + '|' + sub + '|' + hint; if (u === f.ui) return; f.ui = u;
-      ctx.screen(f.seat, { kind: 'stick', hint, buttons: [{ label: use, sub }, { label: 'KICK OUT', sub: 'hold it on a fake' }] });
+      // KICK OUT says who it would throw out (never who the copy is: that is for the crew to work out)
+      const at = hunterBy(f) ? 'hunt' : kickable(f), kl = at === 'hunt' ? 'FIGHT IT' : 'KICK OUT', ks = at === 'hunt' ? 'hold it when it is close' : at && at.look ? 'hold: the ' + at.look.toLowerCase() : 'hold it on a fake';
+      const u = use + '|' + sub + '|' + hint + '|' + kl + ks; if (u === f.ui) return; f.ui = u;
+      ctx.screen(f.seat, { kind: 'stick', hint, buttons: [{ label: use, sub }, { label: kl, sub: ks }] });
     }
 
     // ----- helpers -----
-    const near = f => { for (const k in ST) { const s = ST[k]; if (Math.hypot(f.x - s.x, f.z - s.z) < ST_R) return s; } return null; };
+    const near = f => { let b = null, bd = ST_R; for (const k in ST) { const s = ST[k], d = Math.hypot(f.x - s.x, f.z - s.z); if (d < bd) { bd = d; b = s; } } return b; }; // the nearest one
     const custs = () => C.filter(c => !c.gone);
     const taker = f => { // the nearest waiting customer who wants what you hold
       let best = null, bd = REACH; for (const c of C) { if (c.gone || c.st !== 'wait' && c.st !== 'work') continue; const i = c.want.findIndex((w, k) => w === f.hold && !c.done[k]); if (i < 0) continue; const d = Math.hypot(c.x - f.x, c.z - f.z); if (d < bd) { bd = d; best = c; } } return best;
     };
-    const kickable = f => { let best = null, bd = REACH; for (const c of C) { if (c.gone || c.st === 'leave' || c.st === 'flee' || c.st === 'reveal' || c.st === 'drive' || c.st === 'drag') continue; const d = Math.hypot(c.x - f.x, c.z - f.z); if (d < bd) { bd = d; best = c; } } return best; };
+    const noKick = new Set(['leave', 'flee', 'reveal', 'drive', 'drag']);
+    const hunterBy = f => hunting > 0 && C.some(c => !c.gone && c.st === 'hunt' && Math.hypot(c.x - f.x, c.z - f.z) < 6);
+    const kickable = f => { // who KICK OUT is about. With something hunting close by, only that. Whoever it was a moment ago stays it while they are in reach
+      const fight = hunterBy(f); let best = null, bd = 99;
+      for (const c of C) { if (c.gone || noKick.has(c.st) || fight && c.st !== 'hunt') continue; const d = Math.hypot(c.x - f.x, c.z - f.z), stay = c === f.kickOn ? 0.9 : 0; if (d < (fight ? FIGHT : REACH) + stay && d - stay < bd) { bd = d - stay; best = c; } }
+      return best;
+    };
     function rectPush(o, r) {
       for (const R of RECTS) {
         const cx = Math.max(R.x0, Math.min(R.x1, o.x)), cz = Math.max(R.z0, Math.min(R.z1, o.z)), dx = o.x - cx, dz = o.z - cz, d2 = dx * dx + dz * dz;
@@ -510,23 +558,25 @@ export default {
     }
     function after(f, c) { // one of their wants done: a mimic you just fed turns; a person with everything leaves happy
       snd('ns-ring', 'ding', 0.6);
-      if (c.mimic) { f.fed++; f.score -= 1; fedN++; rate(-0.3); say(`${f.seat.name} SERVED IT. IT ATE THE WHOLE THING. AND THE BAG.`); ctx.status(f.seat, { msg: 'THAT WAS A FAKE. RUN.' }); hunt(c, f); return; }
-      if (c.done.every(Boolean)) { const fast = T - c.servedT < 0 ? 0 : c.pmax - c.patience < 12; served++; f.served++; f.score += 1; rate(fast ? 0.18 : 0.12); say(pickOf(SAY.served(f.seat.name))); ctx.status(f.seat, { msg: `SERVED: ${f.served}` }); leave(c, 'happy'); }
+      if (c.mimic) { f.fed++; f.score -= 1; fedN++; rate(-0.3); say(`${f.seat.name} FED IT. IT ATE THE BAG TOO.`); tellCrew(f, 'THAT WAS A FAKE. RUN.'); teach(c); hunt(c, f); return; }
+      if (c.done.every(Boolean)) { const fast = T - c.servedT < 0 ? 0 : c.pmax - c.patience < 12; served++; f.served++; f.score += 1; rate((fast ? 0.2 : 0.13) * (5.5 - stars) / 2.5); say(pickOf(SAY.served(f.seat.name))); tellCrew(f, `SERVED: ${f.served}`); leave(c, 'happy'); }
       card();
     }
+    function tellCrew(f, msg) { f.msgT = 3; ctx.status(f.seat, { msg }); } // a word in the phone's top bar; after three seconds it says what is wanted again
     function ring(f) { // the register: the longest-waiting person who wants gas or a lotto ticket
       const c = C.filter(c => !c.gone && c.st === 'wait' && c.want.some((w, k) => (w === 'gas' || w === 'lotto') && !c.done[k])).sort((a, b) => a.born - b.born)[0];
-      if (!c) { ctx.status(f.seat, { msg: 'Nobody is paying now.' }); return false; }
+      if (!c) { tellCrew(f, 'Nobody is paying now.'); return false; }
       const i = c.want.findIndex((w, k) => (w === 'gas' || w === 'lotto') && !c.done[k]); c.done[i] = true; fillBubble(c); after(f, c); return true;
     }
     function dropHeld(f) { if (f.held) f.held.traverse(o => o.isMesh && o.geometry.dispose()); f.held = null; f.hold = null; f.ch.hold(null); }
     function grab(f, k) { if (f.hold === k) return; if (f.held) f.held.traverse(o => o.isMesh && o.geometry.dispose()); f.hold = k; f.held = itemMesh(k); f.ch.hold(f.held); snd('ns-grab', 'click', 0.5); ctx.vibrate(f.seat, 40); }
     function kick(f, c) {
-      f.kick = 0; f.kickOn = null; if (c.gone) return;
+      f.kick = 0; f.kickOn = null; f.kickLock = true; if (c.gone) return; // (let go before the next one: a thumb held a second too long threw out the customer behind)
       if (c.st === 'hunt') { shoo(c, f); return; }
       snd('ns-kick', 'thud', 0.8); ctx.vibrate(f.seat, 200);
-      if (c.mimic) { caught++; f.caught++; f.score += 3; rate(0.25); reveal(c); say(pickOf(SAY.caught(f.seat.name))); ctx.status(f.seat, { msg: 'RIGHT. IT WAS A FAKE.' }); }
-      else { wrongN++; f.wrong++; f.score -= 2; rate(-0.7); leave(c, 'storm'); c.el.querySelector('i').textContent = 'I\'M CALLING CORPORATE'; say(pickOf(SAY.wrong(f.seat.name))); ctx.status(f.seat, { msg: 'THAT WAS A REAL PERSON' }); flash('red'); }
+      if (c.mimic) { caught++; f.caught++; f.score += 3; rate(0.25); reveal(c); say(pickOf(SAY.caught(f.seat.name))); teach(c); tellCrew(f, 'RIGHT. IT WAS A FAKE.');
+        for (const o of F) if (o !== f && !o.taken && near(o) === ST.cams) { o.score += 1; o.spots++; tellCrew(o, 'FAKE ON YOUR CAMERA: +1'); } } // whoever watches the cameras has a hand in it
+      else { wrongN++; f.wrong++; f.score -= 2; rate(-0.7); leave(c, 'storm'); c.el.querySelector('i').textContent = 'I\'M CALLING CORPORATE'; say(pickOf(SAY.wrong(f.seat.name))); tellCrew(f, 'THAT WAS A REAL PERSON'); flash('red'); }
       card();
     }
     function reveal(c) { // it unfolds out of the person it was wearing and runs
@@ -535,31 +585,31 @@ export default {
     }
     function hunt(c, f) {
       if (c.st === 'hunt' || c.gone) return; c.st = 'hunt'; c.t = 0; c.slot = -1; c.el.classList.add('gone'); hunting++;
-      layerAll(c.form, true); c.form.scale.setScalar(1); c.hunt = { tgt: f && !f.taken ? f : null, path: [], pT: 0 }; c.speed = 5.9;
-      say(pickOf(SAY.hunt)); ctx.banner('RUN', 'Or hold KICK OUT on it.', 1.6); flash('red'); snd('ns-out', 'thud', 1);
+      layerAll(c.form, true); c.form.scale.setScalar(1); c.hunt = { tgt: f && !f.taken ? f : null, path: [], pT: 0 }; c.speed = 6.3;
+      say(pickOf(SAY.hunt)); ctx.banner('RUN', 'Or get close and hold FIGHT IT.', 1.6); flash('red'); snd('ns-out', 'thud', 1);
       ctx.tone({ type: 'sawtooth', f0: 220, f1: 1600, dur: 1.1, vol: 0.14 }); F.forEach(o => ctx.vibrate(o.seat, 400));
     }
-    function shoo(c, f) { hunting = Math.max(0, hunting - 1); c.st = 'flee'; c.t = 0; c.hunt = null; f.score += 2; caught++; f.caught++; rate(0.1); say(`${f.seat.name} DROVE IT OFF`); ctx.status(f.seat, { msg: 'YOU DROVE IT OFF' }); snd('ns-kick', 'thud', 1); card(); }
+    function shoo(c, f) { hunting = Math.max(0, hunting - 1); c.st = 'flee'; c.t = 0; c.hunt = null; f.score += 2; caught++; f.caught++; rate(0.1); say(`${f.seat.name} DROVE IT OFF`); tellCrew(f, 'YOU DROVE IT OFF'); snd('ns-kick', 'thud', 1); card(); }
     function take(c, f) { // it got you
       hunting = Math.max(0, hunting - 1); c.st = 'drag'; c.t = 0; c.drag = f; c.hunt = null; c.speed = 8;
       f.taken = { t: 0, bangs: 0, st: 'drag' }; f.takenN++; takenN++; f.score -= 1; f.hold = null; f.ch.hold(null); f.kick = 0; f.kickOn = null; rate(-0.3);
-      say(pickOf(SAY.taken(f.seat.name))); ctx.banner('TAKEN', `${f.seat.name}: tap BANG fast`, 2); flash('black'); ctx.vibrate(f.seat, 900); screen(f); card();
-      ctx.status(f.seat, { msg: 'TAKEN. Tap BANG fast.' });
+      say(pickOf(SAY.taken(f.seat.name))); ctx.banner('TAKEN', `${f.seat.name} taps BANG to get back`, 2); flash('black'); ctx.vibrate(f.seat, 900); screen(f); card();
+      tellCrew(f, 'TAKEN. Tap BANG fast.');
       if (AUTO) { doppelFor = f.seat; doppelT = 4 + rnd() * 3; } // something will be back soon wearing your face
     }
-    function backIn(f) { f.taken = null; f.x = DI.x; f.z = DI.z + 0.4; f.stun = 0.6; f.ui = ''; screen(f); say(pickOf(SAY.back(f.seat.name))); ctx.status(f.seat, { msg: 'YOU ARE BACK' }); card(); }
+    function backIn(f) { f.taken = null; f.x = DI.x; f.z = DI.z + 0.4; f.stun = 0.6; f.ui = ''; screen(f); say(pickOf(SAY.back(f.seat.name))); tellCrew(f, 'YOU ARE BACK'); card(); }
     function powerCut() { if (outage) return; outage = true; snd('ns-out', 'thud', 0.7); ctx.tone({ type: 'sine', f0: 120, f1: 40, dur: 1.2, vol: 0.2 }); say('THE POWER WENT OUT'); el.power.classList.add('on'); F.forEach(f => { f.ui = ''; }); }
-    function powerOn(f) { outage = false; el.power.classList.remove('on'); snd('ns-hum', 'ding', 0.6); if (f) { f.score += 1; say(`${f.seat.name} GOT THE POWER BACK`); ctx.status(f.seat, { msg: 'POWER BACK' }); } F.forEach(o => { o.ui = ''; }); card(); }
-    function card() { el.card.forEach((e, i) => { const f = F[i]; e.querySelector('b').textContent = f.score; e.querySelector('i').textContent = f.taken ? 'IN THE FOG' : f.hold ? ITEMS[f.hold].label : ''; e.classList.toggle('gone', !!f.taken); }); }
+    function powerOn(f) { outage = false; el.power.classList.remove('on'); snd('ns-hum', 'ding', 0.6); if (f) { f.score += 1; say(`${f.seat.name} GOT THE POWER BACK`); tellCrew(f, 'POWER BACK'); } F.forEach(o => { o.ui = ''; }); card(); }
+    function card() { el.card.forEach((e, i) => { const f = F[i]; txt(cardB[i], f.score); txt(cardI[i], f.taken ? 'IN THE FOG' : f.hold ? ITEMS[f.hold].label : ''); e.classList.toggle('gone', !!f.taken); }); }
 
     function finish(closed = false) {
       if (phase === 'over') return; phase = 'over'; pt = ctx.test ? 1.2 : 4;
       for (const c of C) if (!c.gone && c.st !== 'flee') { if (c.mimic) { if (c.st !== 'reveal') reveal(c); } else leave(c, 'happy'); }
-      hunting = 0; outage = false; el.power.classList.remove('on');
+      hunting = 0; outage = false; el.power.classList.remove('on'); el.tell.classList.remove('on');
       const best = Math.max(...F.map(f => f.score)), top = !closed && best > 0 ? F.filter(f => f.score === best) : [];
       for (const f of F) { if (f.taken) { f.x = DI.x; f.z = DI.z + 0.4; } f.taken = null; f.ch.st.move = top.includes(f) ? 'cheer' : 'sulk'; ctx.screen(f.seat, { kind: 'wait', title: closed ? 'THE STORE GOT CLOSED' : '6 AM. YOU MADE IT.', body: `Served: ${f.served}\nFakes thrown out: ${f.caught}${f.wrong ? `\nReal people thrown out: ${f.wrong}` : ''}${f.takenN ? `\nTaken: ${f.takenN}` : ''}` }); }
       ctx.banner(closed ? 'CLOSED' : '6:00 AM', closed ? `The rating hit 0 at ${closedAt} AM` : `${caught} fake${caught === 1 ? '' : 's'} thrown out`, pt);
-      el.clock.textContent = closed ? closedAt : '6:00';
+      txt(el.clock, closed ? closedAt : '6:00');
       G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(3, f.wrong + f.takenN * 2 + f.fed + (closed ? 1 : 0)), give: top.includes(f) ? 2 : 0, win: top.includes(f), note: `${f.score} points, ${f.served} served, ${f.caught} fakes out${f.wrong ? `, ${f.wrong} wrong` : ''}${f.takenN ? `, taken ${f.takenN}×` : ''}` }));
       G.headline = closed ? `Corporate closed the store at ${closedAt} AM` : top.length ? `${top.map(f => f.seat.name).join(' & ')}: Employee of the Month. The day shift has questions.` : 'Nobody is Employee of the Month';
       if (!closed) sunrise = 0.001;
@@ -573,6 +623,8 @@ export default {
     G.hunt = (c, i) => hunt(c, i == null ? null : F[i]);
     G.cut = () => powerCut();
     G.kickOut = (i, c) => kick(F[i], c);
+    G.send = c => leave(c, 'happy');
+    G.signs = () => Object.fromEntries(SK.map((k, i) => [k, signOn[i]]));
     G.stare = () => { stare = 5; };
     G.end = () => { if (phase === 'shift') T = LEN; };
     G.close = () => { stars = 0.05; rate(-1); };
@@ -595,7 +647,7 @@ export default {
       B.think -= dt;
       const hunter = C.find(c => !c.gone && c.st === 'hunt' && c.hunt && c.hunt.tgt === f);
       let goal = null, act = null;
-      if (hunter) { const dh = Math.hypot(hunter.x - f.x, hunter.z - f.z); k.target = hunter; if (dh < 1.9) { goal = null; act = 'kick'; } else { const away = NODES.map(p => [p, Math.hypot(p[0] - hunter.x, p[1] - hunter.z)]).sort((a, b) => b[1] - a[1])[0][0]; goal = away; } }
+      if (hunter) { const dh = Math.hypot(hunter.x - f.x, hunter.z - f.z); k.target = hunter; if (dh < 2.4) { goal = null; act = 'kick'; } else { const away = NODES.map(p => [p, Math.hypot(p[0] - hunter.x, p[1] - hunter.z)]).sort((a, b) => b[1] - a[1])[0][0]; goal = away; } }
       else {
         const huntOther = C.find(c => !c.gone && c.st === 'hunt' && Math.hypot(c.x - f.x, c.z - f.z) < 6);
         const known = C.filter(c => !c.gone && B.know.has(c.id) && (c.st === 'wait' || c.st === 'browse' || c.st === 'work' || c.st === 'walk' && c.z > FRONT)).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
@@ -640,16 +692,22 @@ export default {
       else if (phase === 'over' && pt <= 0 && !G.done) G.done = true;
       const live = phase === 'shift', frac = T / LEN;
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
-      el.clock.textContent = phase === 'over' ? el.clock.textContent : clockStr(); el.clockBox.classList.toggle('w', clockStr() === '3:33');
+      if (phase !== 'over') { const ck = clockStr(); if (ck !== el.clock._v) { txt(el.clock, ck); el.clockBox.classList.toggle('w', ck === '3:33'); } }
+      if (tellT > 0 && (tellT -= dt) <= 0) el.tell.classList.remove('on');
+      ccT += dt;
       if (live && T >= LEN) finish(false);
       // the night's events: customers, power cuts, 3:33, the doppelganger
       if (live && AUTO) {
         const inside = custs().filter(c => c.st !== 'leave' && c.st !== 'flee').length, cap = Math.min(9, 3 + Math.ceil(n * 0.85));
         spawnT -= dt; sinceMimic += dt;
+        if (!C.some(c => !c.gone && (c.st === 'wait' || c.st === 'walk' || c.st === 'drive' || c.st === 'browse'))) spawnT = Math.min(spawnT, 0.8); // an empty store is a boring store
+        // two rushes a night: a whole crowd through the door at once
+        if (rush.length && frac >= rush[0]) { const first = rush.length === 2; rush.shift(); rushN = 2 + Math.ceil(n / 2); rushT = 0; ctx.banner(first ? '2 AM' : '4:30 AM', first ? 'the bars just closed. here they come.' : 'the mill let out. here they come.', 1.8); say('HERE THEY COME'); ctx.tone({ type: 'sine', f0: 660, dur: 0.3, vol: 0.1 }); ctx.tone({ type: 'sine', f0: 660, dur: 0.3, vol: 0.1, at: 0.25 }); }
+        if (rushN > 0 && (rushT -= dt) <= 0) { rushT = 0.7; rushN--; spawn({ mimic: rushN === 1 }); }
         if (spawnT <= 0 && inside < cap) {
-          spawnT = (13 - frac * 7) * (5 / (3 + n)) * (0.75 + rnd() * 0.5);
+          spawnT = (9.5 - frac * 4.5) * (3.6 / (1.1 + n)) * (0.75 + rnd() * 0.5);
           const mimics = custs().filter(c => c.mimic && (c.st !== 'flee' && c.st !== 'reveal')).length, chance = [0.14, 0.24, 0.32, 0.34, 0.38][Math.min(4, frac * 5 | 0)];
-          spawn({ mimic: mimics < (frac > 0.8 ? 3 : 2) && T > 14 && (rnd() < chance || (frac > 0.2 && sinceMimic > 48)) });
+          spawn({ mimic: mimics < (frac > 0.8 ? 3 : 2) && T > 14 && (rnd() < chance || (frac > 0.1 && sinceMimic > 40)) });
         }
         if (outageAt.length && frac >= outageAt[0]) { outageAt.shift(); powerCut(); }
         if (!staredDone && clockStr() === '3:33') { staredDone = true; G.stare(); }
@@ -662,10 +720,11 @@ export default {
       const dark = outage || hunting > 0, wantP = dark ? 0.06 : 1; power += (wantP - power) * Math.min(1, dt * (dark ? 9 : 3));
       flick -= dt; if (flick <= 0) flick = 0.05 + (Math.random() < 0.04 ? 0 : 2 + Math.random() * 6);
       const buzz = flick < 0.06 && !dark ? 0.35 : 1, p = power * buzz;
-      hemi.intensity = LIGHT.hemi * (0.25 + 0.75 * p); dir.intensity = LIGHT.dir * p; tubes.forEach(l => { l.intensity = LIGHT.tube * p; }); lamps.forEach(l => { l.intensity = LIGHT.lamp * (dark ? 0.15 : 1); });
+      hemi.intensity = LIGHT.hemi * (0.25 + 0.75 * p); dir.intensity = LIGHT.dir * p; tubes.forEach(l => { l.intensity = LIGHT.tube * p; }); lamps.forEach(l => { l.intensity = LIGHT.lamp * (dark ? 0.15 : 1); }); tubePools.material.color.setScalar(p * p); lotPools.material.color.setScalar(dark ? 0.25 : 1);
       glowM.color.setScalar(0.15 + 0.85 * p); exitS.material.color.setRGB(1, 0.16 * (0.5 + 0.5 * Math.sin(bigT * 6)), 0.16);
       if (sunrise > 0) { sunrise = Math.min(1, sunrise + dt * 0.4); scene.background.setRGB(0.02 + sunrise * 0.5, 0.03 + sunrise * 0.3, 0.04 + sunrise * 0.25); scene.fog.color.copy(scene.background); hemi.intensity = LIGHT.hemi * (1 + sunrise); }
-      el.dark.style.opacity = (1 - power) * 0.75; hud.classList.toggle('dark', dark);
+      { const o = (0.3 + (1 - power) * 0.45).toFixed(2); if (o !== el.dark._o) { el.dark._o = o; el.dark.style.opacity = o; } } hud.classList.toggle('dark', dark);
+      if (hunting && live && (beatT -= dt) <= 0) { beatT = 0.62; ctx.tone({ type: 'sine', f0: 62, f1: 38, dur: 0.16, vol: 0.3 }); ctx.tone({ type: 'sine', f0: 56, f1: 36, dur: 0.16, vol: 0.22, at: 0.19 }); } // a heartbeat
       { const h = C.find(c => !c.gone && (c.st === 'hunt' || c.st === 'drag')); if (h) { huntLight.position.set(h.x, 2.6, h.z + 0.6); huntLight.intensity = 22 + Math.sin(bigT * 20) * 6; } else huntLight.intensity = 0; }
       // the doors slide open when anyone is near
       doorT += ((F.some(f => !f.taken && Math.hypot(f.x, f.z - FRONT) < 2.2) || C.some(c => !c.gone && Math.hypot(c.x, c.z - FRONT) < 2.4)) ? 1 : -1) * dt * 4; doorT = Math.max(0, Math.min(1, doorT));
@@ -683,47 +742,58 @@ export default {
           if (f.taken) { f.ch.root.position.set(f.x, 0, f.z); f.ch.root.rotation.y = f.h; f.ch.update(bigT, dt); f.torch.visible = false; }
           continue;
         }
-        const k = ctx.ctl(f.seat), b = f.seat.bot && live ? botThink(f, dt) : null;
-        const sx = b ? b.x : k.x, sy = b ? b.y : k.y, useD = b ? b.use : k.down(0), useP = b ? b.usePress : k.pressed(0), kickD = b ? b.kick : k.down(1);
+        const k = ctx.ctl(f.seat), b = f.seat.bot && live ? botThink(f, dt) : null; f.buf = Math.max(0, f.buf - dt); if (f.msgT > 0) f.msgT -= dt;
+        const sx = b ? b.x : k.x, sy = b ? b.y : k.y, useD = b ? b.use : k.down(0), tapped = b ? b.usePress : k.pressed(0), kickD = b ? b.kick : k.down(1);
         if (f.stun > 0) { f.stun -= dt; f.vx = f.vz = 0; }
         else if (!live) { f.vx = f.vz = 0; }
         else { const m = Math.min(1, Math.hypot(sx, sy)); f.vx += (sx * SP - f.vx) * Math.min(1, dt * 16); f.vz += (-sy * SP - f.vz) * Math.min(1, dt * 16); if (m > 0.15) f.h = Math.atan2(sx, -sy); }
-        f.x += f.vx * dt; f.z += f.vz * dt; rectPush(f, RAD);
+        f.x += f.vx * dt; f.z += f.vz * dt; rectPush(f, RAD); if (f.z < -12.6) f.z = -12.6; // (the TV sees no further)
         const mv = Math.hypot(f.vx, f.vz) > 0.4; f.ch.st.move = !live && phase === 'over' ? f.ch.st.move : f.kickOn ? 'tug' : mv ? 'run' : f.pour > 0 ? 'drink' : 'stand'; f.ch.st.rate = 12;
         if (live) {
           const st = near(f);
           // USE
-          const tk = useP && f.hold ? taker(f) : null;
-          if (tk) give(f, tk);
-          else if (st && st.item && useP) { if (st.pour) { if (!f.pour && f.hold !== 'coffee') f.pour = 0.001; } else grab(f, st.item); }
+          if (tapped) f.buf = 0.3; // a tap just before getting there still counts
+          const useP = f.buf > 0, tk = useP && f.hold ? taker(f) : null;
+          if (tk) { f.buf = 0; give(f, tk); }
+          else if (st && st.item && useP) { f.buf = 0; if (st.pour) { if (!f.pour && f.hold !== 'coffee') f.pour = 0.001; } else grab(f, st.item); }
           if (f.pour > 0) { if (st !== ST.coffee) f.pour = 0; else if ((f.pour += dt) >= ST.coffee.pour) { f.pour = 0; grab(f, 'coffee'); } }
-          if (st === ST.reg && useP && !tk) ring(f);
+          if (st === ST.reg && useP && !tk) { f.buf = 0; ring(f); }
           if (st === ST.breaker) { if (outage && useD) { f.brk += dt; if (f.brk >= 1.4) { f.brk = 0; powerOn(f); } } else f.brk = 0; } else f.brk = 0;
           // KICK OUT
-          if (kickD) { const c = b && b.target && !b.target.gone && Math.hypot(b.target.x - f.x, b.target.z - f.z) < REACH ? b.target : kickable(f); if (c !== f.kickOn) { f.kick = 0; f.kickOn = c; } if (c) { f.kick += dt; if (f.kick >= (c.st === 'hunt' ? SHOO_T : KICK_T)) kick(f, c); } }
+          if (!kickD) f.kickLock = false;
+          if (kickD && (!f.kickLock || hunting)) { const c = b && b.target && !b.target.gone && Math.hypot(b.target.x - f.x, b.target.z - f.z) < REACH ? b.target : kickable(f); if (c && f.kickLock && c.st !== 'hunt') { f.kick = 0; f.kickOn = null; } else { if (c !== f.kickOn) { f.kick = 0; f.kickOn = c; } if (c) { f.kick += dt; if (f.kick >= (c.st === 'hunt' ? SHOO_T : KICK_T)) kick(f, c); } } }
           else { f.kick = 0; f.kickOn = null; }
           f.torch.visible = dark;
         }
         f.ch.root.position.set(f.x, 0, f.z); f.ch.root.rotation.y = f.h; f.ch.update(bigT, dt);
-        if ((f.uiT -= dt) <= 0) { f.uiT = 0.2; screen(f); }
+        if ((f.uiT -= dt) <= 0) { f.uiT = 0.2; screen(f); if (live && f.msgT <= 0 && f.wanted !== wanted) { f.wanted = wanted; ctx.status(f.seat, { msg: wanted ? 'WANTED: ' + wanted : 'NOBODY WAITING' }); } else if (f.msgT > 0) f.wanted = null; }
       }
       // ----- the customers -----
       for (const c of C) {
         if (c.gone) continue; c.t += dt;
         let vx = 0, vz = 0, legs = false;
         if (c.st === 'drive') {
-          const car = c.car; if (car.st === 'in') { const dx = car.tx - car.x; car.x += Math.sign(dx) * Math.min(Math.abs(dx), (2 + Math.abs(dx) * 0.6) * dt * 2.2); if (Math.abs(car.tx - car.x) < 0.05) { car.st = 'parked'; c.x = car.tx - 1.0; c.z = -7.2; c.path = [[c.x * 0.4, -6.4], [DO.x, DO.z], [DI.x, DI.z]]; c.st = 'walk'; c.next = 'inside'; } if (car.x !== car.tx) car.z += (car.tz - car.z) * Math.min(1, dt * 1.6); }
+          const car = c.car; if (car.st === 'in') { const dx = car.tx - car.x; car.x += Math.sign(dx) * Math.min(Math.abs(dx), (2 + Math.abs(dx) * 0.6) * dt * 1.9); if (Math.abs(car.tx - car.x) < 0.05) { car.st = 'parked'; c.x = car.tx - 1.0; c.z = -7.2; c.path = [[c.x * 0.4, -6.4], [DO.x, DO.z], [DI.x, DI.z]]; c.st = 'walk'; c.next = 'inside'; } if (car.x !== car.tx) car.z += (car.tz - car.z) * Math.min(1, dt * 1.6); }
           car.g.position.set(car.x, 0, car.z); car.g.rotation.y = car.side > 0 ? PI : 0;
           c.root.visible = false; continue;
         }
         c.root.visible = true;
-        if (c.st === 'walk') { const [a, b2, done] = steer(c, c.path, c.speed); vx = a; vz = b2; legs = true; if (done) { if (c.next === 'inside') goIn(c); else if (c.next === 'wait') { c.st = 'wait'; c.servedT = T; } else if (c.next === 'work') { c.st = 'wait'; c.slot = -1; } else c.st = 'browse'; } if (c.next === 'inside' && c.z > FRONT - 1.4 && !c.chimed) { c.chimed = true; ctx.tone({ type: 'sine', f0: 660, dur: 0.35, vol: 0.08 }); ctx.tone({ type: 'sine', f0: 523, dur: 0.5, vol: 0.08, at: 0.3 }); } }
+        if (c.st === 'walk') { const [a, b2, done] = steer(c, c.path, c.speed * (c.z < FRONT - 1 ? 1.5 : 1)); vx = a; vz = b2; legs = true; if (done) { if (c.next === 'inside') goIn(c); else if (c.next === 'wait') { c.st = 'wait'; c.servedT = T; } else if (c.next === 'work') { c.st = 'wait'; c.slot = -1; } else c.st = 'browse'; } if (c.next === 'inside' && c.z > FRONT - 1.4 && !c.chimed) { c.chimed = true; ctx.tone({ type: 'sine', f0: 660, dur: 0.35, vol: 0.08 }); ctx.tone({ type: 'sine', f0: 523, dur: 0.5, vol: 0.08, at: 0.3 }); } }
         else if (c.st === 'browse') { c.patience -= dt * 0.35 * (outage ? 1.5 : 1); const s = freeSlot(); if (s >= 0 && c.t > 1) { c.slot = s; c.path = route(c.x, c.z, SLOTS[s].x, SLOTS[s].z); c.st = 'walk'; c.next = 'wait'; c.browse = null; } }
         else if (c.st === 'wait') { c.patience -= dt * (outage ? 1.5 : 1); if (c.slot >= 0) { const S = SLOTS[c.slot]; vx = (S.x - c.x) * 3; vz = (S.z - c.z) * 3; } }
-        else if (c.st === 'leave') { const [a, b2, done] = steer(c, c.path, c.speed); vx = a; vz = b2; legs = true; if (done) { if (c.car && c.car.st === 'parked') { c.car.st = 'out'; c.root.visible = false; } else { drop(c); continue; } } if (c.car && c.car.st === 'out') { c.root.visible = false; c.car.x += c.car.side * dt * 9; c.car.z += (-14.5 - c.car.z) * Math.min(1, dt); c.car.g.position.set(c.car.x, 0, c.car.z); c.car.g.rotation.y = c.car.side > 0 ? 0 : PI; if (Math.abs(c.car.x) > 34) { scene.remove(c.car.g); c.car.g.traverse(o => o.isMesh && o.geometry.dispose()); c.car = null; drop(c); continue; } } }
+        else if (c.st === 'leave') {
+          if (c.fade > 0 && (c.fade -= dt) <= 0) c.el.classList.add('gone');
+          if (c.car && c.car.st === 'out') { // pulls out past the pumps, onto the road and away, nose first
+            const K = c.car, want = Math.atan2(-14.5 - K.z, -K.side * 4), da = Math.atan2(Math.sin(want - K.a), Math.cos(want - K.a)); c.root.visible = false;
+            K.v = Math.min(13, K.v + dt * 5.5); K.a += Math.max(-dt * 2.4, Math.min(dt * 2.4, da)); K.x += Math.cos(K.a) * K.v * dt; K.z += Math.sin(K.a) * K.v * dt; K.g.position.set(K.x, 0, K.z); K.g.rotation.y = -K.a;
+            if (Math.abs(K.x) > 30) { scene.remove(K.g); K.g.traverse(o => o.isMesh && o.geometry.dispose()); c.car = null; drop(c); } continue;
+          }
+          const [a, b2, done] = steer(c, c.path, c.speed * (c.z < FRONT - 1 ? 1.4 : 1)); vx = a; vz = b2; legs = true;
+          if (done) { if (c.car) { c.car.st = 'out'; c.car.v = 1; c.car.a = c.car.side > 0 ? PI : 0; c.root.visible = false; continue; } drop(c); continue; }
+        }
         else if (c.st === 'reveal') { const k = Math.min(1, c.t / 0.9); c.form.scale.setScalar(0.62 + k * 0.5); const d = c.ch ? c.ch.body : c.body; d.scale.setScalar(Math.max(0.01, 1 - k)); (c.legs || []).forEach(l => l.scale.setScalar(Math.max(0.01, 1 - k))); if (c.t > 1.1) { c.st = 'flee'; c.t = 0; } }
         else if (c.st === 'flee' || c.st === 'drag') {
-          if (!c.fpath) c.fpath = [...route(c.x, c.z, DI.x, DI.z), [DO.x, DO.z], [c.x * 0.3 + (rnd() - 0.5) * 8, -26]];
+          if (!c.fpath) c.fpath = [...route(c.x, c.z, DI.x, DI.z), [DO.x, DO.z], [c.x * 0.3 + (rnd() - 0.5) * 8, -23.5]];
           const [a, b2, done] = steer(c, c.fpath, c.st === 'drag' ? 6.5 : 9); vx = a; vz = b2;
           const d = c.ch ? c.ch.body : c.body; d.visible = false; (c.legs || []).forEach(l => { l.visible = false; }); layerAll(c.form, true); c.form.scale.setScalar(1.12);
           if (c.st === 'drag' && c.drag) { const f = c.drag; f.x = c.x - Math.sin(c.h) * 0.9; f.z = c.z - Math.cos(c.h) * 0.9; f.ch.st.move = 'tumble'; if ((done || c.z < -18) && f.taken && f.taken.st === 'drag') { f.taken.st = 'fog'; f.x = (rnd() - 0.5) * 10; f.z = -19; f.h = 0; c.drag = null; ctx.screen(f.seat, { kind: 'one', label: { label: 'BANG', sub: 'tap fast to get back' } }); } } // hand them to the fog once and let go: they may bang their way back in before it is gone
@@ -732,16 +802,27 @@ export default {
         else if (c.st === 'hunt') {
           const H = c.hunt; c.patience = 99;
           if (!H.tgt || H.tgt.taken) { const t = F.filter(f => !f.taken).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0]; H.tgt = t || null; }
-          if (!H.tgt || c.t > 9 || phase !== 'shift') { hunting = Math.max(0, hunting - 1); c.st = 'flee'; c.t = 0; say('IT GAVE UP. FOR NOW.'); }
+          if (!H.tgt || c.t > 9.8 || phase !== 'shift') { hunting = Math.max(0, hunting - 1); c.st = 'flee'; c.t = 0; say('IT GAVE UP. FOR NOW.'); }
           else {
+            if (c.t < UNFOLD) { c.form.scale.setScalar(0.62 + 0.5 * c.t / UNFOLD); c.h = Math.atan2(H.tgt.x - c.x, H.tgt.z - c.z); } // it stands up to its full height first: time to see it, and to run or fight
+            else {
             if ((H.pT -= dt) <= 0) { H.path = route(c.x, c.z, H.tgt.x, H.tgt.z); H.pT = 0.3; }
-            const [a, b2] = steer(c, H.path, c.speed + c.t * 0.08); vx = a; vz = b2;
+            const held = F.some(f => f.kickOn === c && f.kick > 0); // it shies from whoever stands up to it (it used to cross the last steps faster than KICK OUT could fill: nobody it ran at could win)
+            const [a, b2] = steer(c, H.path, (c.speed + c.t * 0.08) * (held ? 0.5 : 1)); vx = a; vz = b2; c.form.scale.setScalar(1.12);
             if (Math.hypot(H.tgt.x - c.x, H.tgt.z - c.z) < 0.85) take(c, H.tgt);
+            }
           }
-          const d = c.ch ? c.ch.body : c.body; d.visible = false; (c.legs || []).forEach(l => { l.visible = false; }); c.form.scale.setScalar(1);
+          const d = c.ch ? c.ch.body : c.body; d.visible = false; (c.legs || []).forEach(l => { l.visible = false; });
         }
+        // the copy: wanders about behind the counter like anybody on the shift, says something wrong now and then, and in the end stops pretending
+        if (c.doppel && (c.st === 'wait' || c.st === 'walk' && c.next === 'work') && c.z > 3.4 && live) {
+          if (c.st === 'walk') c.patience -= dt;
+          if (c.roam && c.st === 'wait' && (c.roamT -= dt) <= 0) { c.roamT = 2.2 + rnd() * 2.6; const to = pickOf([[4.7, 4.3], [6.6, 5.3], [8.7, 4.3], [5.8, 6.3], [8.2, 6.3], [7.6, 5.0]], rnd); c.path = route(c.x, c.z, to[0], to[1]); c.st = 'walk'; c.next = 'work'; }
+          if ((c.talkT -= dt) <= 0) { c.talkT = 7; c.talk = 2.6; c.talkI = ((c.talkI ?? Math.floor(rnd() * COPY.length)) + 1) % COPY.length; txt(c.bq.i, COPY[c.talkI]); }
+        }
+        if (c.talk > 0) c.talk -= dt;
         // patience: people storm out; mimics stop pretending
-        if ((c.st === 'wait' || c.st === 'browse') && c.patience <= 0 && live) { if (c.mimic) hunt(c, null); else { angry++; rate(-0.45); say(pickOf(SAY.angry)); leave(c, 'storm'); } }
+        if ((c.st === 'wait' || c.st === 'browse') && c.patience <= 0 && live) { if (c.mimic) { teach(c); hunt(c, null); } else { angry++; rate(-ANGRY); say(pickOf(SAY.angry)); leave(c, 'storm'); } }
         if (vx || vz) { c.x += vx * dt; c.z += vz * dt; if (Math.hypot(vx, vz) > 0.3) c.h = Math.atan2(vx, vz); }
         if (c.st !== 'drag' && c.st !== 'flee' && c.st !== 'drive') rectPush(c, RAD);
         if (c.st === 'wait' && c.slot >= 0) c.h += (0 - c.h) * Math.min(1, dt * 4); // face the counter (and the TV)
@@ -761,10 +842,10 @@ export default {
         c.root.position.set(c.x, 0, c.z); c.root.rotation.y = c.h;
         // the bubble
         if (c.el) {
-          const show = (c.st === 'wait' || c.st === 'leave' && c.t < 99) && c.st !== 'hunt';
-          c.el.classList.toggle('on', show && c.st === 'wait' || c.el.classList.contains('ok') || c.el.classList.contains('mad'));
-          if (c.st === 'wait') { c.bq.em.style.width = Math.max(0, c.patience / c.pmax * 100).toFixed(0) + '%'; c.el.classList.toggle('late', c.patience < c.pmax * 0.3); }
-          v3.set(c.x, (c.ch ? c.ch.height : 2.05) + 0.25 + (c.slot % 2 === 1 ? 1.9 : 0), c.z).project(camera); c.el.style.left = ((v3.x * 0.5 + 0.5) * 100).toFixed(2) + '%'; c.el.style.top = ((0.5 - v3.y * 0.5) * 100).toFixed(2) + '%';
+          const wait = c.st === 'wait' && !c.doppel || c.talk > 0 && (c.st === 'wait' || c.st === 'walk'), on = wait || c.st === 'leave', up = wait && c.slot >= 0 && c.slot % 2 === 0;
+          if (on !== c.elOn) { c.elOn = on; c.el.classList.toggle('on', on); } if (on && up !== !!c.elUp) { c.elUp = up; c.el.classList.toggle('up', up); }
+          if (wait) { const w = Math.max(0, c.patience / c.pmax * 100).toFixed(0); if (w !== c.elW) { c.elW = w; c.bq.em.style.transform = `scaleX(${w / 100})`; c.el.classList.toggle('late', c.patience < c.pmax * 0.3); } }
+          if (on) { if (!hudW) measure(); v3.set(c.x, (c.ch ? c.ch.height : 2.05) + 0.25, c.z).project(camera); c.el.style.translate = `${((v3.x * 0.5 + 0.5) * hudW).toFixed(1)}px ${((0.5 - v3.y * 0.5) * hudH).toFixed(1)}px`; }
         }
       }
       for (let i = C.length - 1; i >= 0; i--) if (C[i].gone) C.splice(i, 1);
@@ -778,18 +859,37 @@ export default {
       const arch = Math.min(1, cat.hiss * 3); cat.g.scale.set(1, 1 + arch * 0.35, 1); cat.tail.rotation.z = 0.6 - arch * 0.9 + Math.sin(bigT * (arch ? 20 : 1.5)) * (arch ? 0.1 : 0.2);
       if (cat.at) { const a = Math.atan2(cat.at.x - cat.x, cat.at.z - cat.z) - cat.g.rotation.y; cat.head.rotation.y = Math.atan2(Math.sin(a), Math.cos(a)) * 0.9 + PI / 2 - PI / 2; } else cat.head.rotation.y = PI / 2 + Math.sin(bigT * 0.4) * 0.3;
       const catTxt = cat.at && arch > 0.5 ? 'IS HISSING' : C.some(c => !c.gone && c.st === 'hunt') ? 'IS UNDER THE COUNTER' : outage ? 'IS STARING AT THE DARK' : 'IS ASLEEP';
-      if (el.cat.textContent !== catTxt) { el.cat.textContent = catTxt; el.catBox.classList.toggle('hot', catTxt === 'IS HISSING'); }
+      if (el.cat._v !== catTxt) { txt(el.cat, catTxt); el.catBox.classList.toggle('hot', catTxt === 'IS HISSING'); }
       // ----- the cams -----
       const watching = live && F.some(f => !f.taken && near(f) === ST.cams); if (watching !== ccOn) { ccOn = watching; el.cam.classList.toggle('off', !ccOn); camQ.visible = ccOn; if (ccOn) fitCam(); }
       deskQ.visible = ccOn;
       // ----- the blobs and the rings -----
-      let bi = 0; const blob = (x, z, s) => { if (bi >= BLOBS) return; _m.compose(_p.set(x, 0.02, z), _flatQ, _s.set(s, s, s)); blobs.setMatrixAt(bi++, _m); };
+      let bi = 0; const blob = (x, z, s) => { if (bi + 1 >= BLOBS) return; _m.compose(_p.set(x, 0.034, z), _flatQ, _s.set(s, s, s)); blobs.setMatrixAt(bi++, _m); _m.compose(_p.set(x - 0.62 * s, 0.036, z + 0.12), _flatQ, _s.set(s * 2.1, s * 0.8, s)); blobs.setMatrixAt(bi++, _m); }; // (under the feet, and a long one to the side: that somebody has none must be plain from a sofa)
       for (const f of F) if (!f.taken || f.taken.st === 'fog') blob(f.x, f.z, 1);
       for (const c of C) if (!c.gone && c.root.visible && !(c.mimic && (c.tells.has('shadow') || c.st === 'hunt' || c.st === 'flee' || c.st === 'reveal'))) blob(c.x, c.z, 1);
       for (; bi < BLOBS; bi++) { _m.makeScale(0, 0, 0); blobs.setMatrixAt(bi, _m); } blobs.instanceMatrix.needsUpdate = true;
       let ri = 0; const ringAt = (x, z, col, s = 1) => { if (ri >= RINGS) return; _m.compose(_p.set(x, 0.03, z), _flatQ, _s.set(s, s, s)); rings.setMatrixAt(ri, _m); rings.setColorAt(ri, _c.set(col)); ri++; };
       for (const f of F) if (!f.taken) ringAt(f.x, f.z, ctx.color(f.seat));
       for (const c of C) if (c.doppel && !c.gone && c.root.visible && c.st !== 'flee' && c.st !== 'reveal') ringAt(c.x, c.z, ctx.color(c.doppel), 0.95 + Math.sin(bigT * 13) * 0.05);
+      // the signs: who is waiting for what (and the breaker, when the power is out)
+      if ((signT -= dt) <= 0) {
+        signT = 0.2; const w = {}; if (live) for (const c of C) if (!c.gone && c.st === 'wait') c.want.forEach((k, i) => { if (!c.done[i] && ITEMS[k]) w[k] = (w[k] || 0) + 1; });
+        wanted = Object.keys(w).map(k => ITEMS[k].label + (w[k] > 1 ? ' ×' + w[k] : '')).join(', ');
+        for (const f of F) if (f.hold && w[f.hold]) w[f.hold]--; // somebody has it in hand already
+        SK.forEach((k, i) => { signOn[i] = k === 'breaker' ? (outage ? 1 : 0) : k === 'reg' ? (w.gas || w.lotto ? 1 : 0) : w[k] > 0 ? 1 : 0; });
+      }
+      SK.forEach((k, i) => {
+        const on = signOn[i], b = on ? 1 : dark ? 0.25 : 0.5, a = on ? 1 : dark ? 0.35 : 0.62; for (let j = 0; j < 4; j++) { const o = i * 16 + j * 4; signCol[o] = b * (on ? 1 : 0.72); signCol[o + 1] = b * (on ? 0.82 : 1); signCol[o + 2] = b * (on ? 0.22 : 0.86); signCol[o + 3] = a; }
+        if (on && ST[k]) ringAt(ST[k].x, ST[k].z, 0xffd23a, 1.15 + Math.sin(bigT * 5) * 0.12);
+      }); signs.geometry.attributes.color.needsUpdate = true;
+      // light on the ground
+      let gi = 0; const glowAt = (x, z, sx, sz, col, k) => { if (gi >= GLOWS) return; _m.compose(_p.set(x, 0.045, z), _flatQ, _s.set(sx, sz, 1)); glowI.setMatrixAt(gi, _m); glowI.setColorAt(gi++, _c.set(col).multiplyScalar(k)); };
+      if (dark && live) for (const f of F) if (!f.taken) glowAt(f.x + Math.sin(f.h) * 2.1, f.z + Math.cos(f.h) * 2.1, 2.3, 2.3, 0xffe9b0, 0.55);
+      for (const c of C) if (c.car && !c.gone) { const K = c.car, a = K.st === 'out' ? K.a : K.side > 0 ? PI : 0; glowAt(K.x + Math.cos(a) * 3.9, K.z + Math.sin(a) * 3.9, 2.4, 1.5, 0xfff0c0, 0.6); }
+      for (; gi < GLOWS; gi++) { _m.makeScale(0, 0, 0); glowI.setMatrixAt(gi, _m); } glowI.instanceMatrix.needsUpdate = true; glowI.instanceColor.needsUpdate = true;
+      // the fog
+      fogK += ((hunting || F.some(f => f.taken) ? 1 : 0) - fogK) * Math.min(1, dt * 0.8);
+      fogAt.forEach((o, i) => { o.x += o.v * dt; if (o.x > 24) o.x -= 48; fogP.set(i, o.x, 0.7, o.z + fogK * 3.2, o.s, sunrise > 0 ? 0xc89a86 : 0x51636b, (0.2 + fogK * 0.14) * Math.min(1, (24 - Math.abs(o.x)) / 5), 0.5); }); fogP.flush();
       for (; ri < RINGS; ri++) { _m.makeScale(0, 0, 0); rings.setMatrixAt(ri, _m); } rings.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
       const kf = F.filter(f => f.kickOn && f.kick > 0).sort((a, b) => b.kick - a.kick)[0];
       if (kf) { const c = kf.kickOn, k = kf.kick / (c.st === 'hunt' ? SHOO_T : KICK_T); kickRing.visible = true; kickRing.position.set(c.x, 0.06, c.z); kickRing.scale.setScalar(1 + (1 - k) * 0.5); kickM.opacity = 0.4 + k * 0.6; } else kickRing.visible = false;
@@ -801,15 +901,15 @@ export default {
       // comes back when the power is out, something is loose, or a friend is out in the fog
       let x0 = 99, x1 = -99, z0 = 99, z1 = -99; const seen = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
       const wide = !live || outage || hunting || F.some(f => f.taken);
-      if (!wide) { for (const f of F) seen(f.x, f.z); for (const c of C) if (!c.gone && c.z > FRONT && c.st !== 'leave') seen(c.x, c.z - 0.5); }
-      const zs = wide || x0 > x1 ? 1 : clampN(Math.max((x1 - x0 + 7.5) / 25 * (1.78 / Math.min(1.78, asp)), (z1 - z0 + 6.5) / 14.5), 0.64, 1), free = 1 - zs;
-      const wx = wide ? 0 : clampN((x0 + x1) / 2 - 0.4, -25 * free * 0.5, 25 * free * 0.5), wz = wide ? -0.6 : clampN((z0 + z1) / 2 - 0.9, -0.6 - 12 * free * 0.5, -0.6 + 12 * free * 0.5);
+      if (!wide) { for (const f of F) seen(f.x, f.z); for (const c of C) if (!c.gone && c.z > FRONT && c.st !== 'leave') seen(c.x, c.z - 0.5); SK.forEach((k, i) => { if (signOn[i] && ST[k]) seen(ST[k].x, ST[k].z); }); z1 = Math.max(z1, 6.6); } // (and wherever somebody has to go: the coffee was off the picture just when it was wanted)
+      const zs = wide || x0 > x1 ? 1 : clampN(Math.max((x1 - x0 + 7.5) / 25 * (1.78 / Math.min(1.78, asp)), (z1 - z0 + 6.5) / 14.5), 0.68, 1), free = 1 - zs;
+      const wx = wide ? 0 : clampN((x0 + x1) / 2 - 0.4, -25 * free * 0.5, 25 * free * 0.5), wz = wide ? -0.6 : clampN((z0 + z1) / 2 - 0.5, -0.6 - 12 * free * 0.5, -0.6 + 15 * free * 0.5);
       const ck = Math.min(1, dt * (hunting ? 3.5 : 1.3)); view.s += (zs - view.s) * ck; view.x += (wx - view.x) * ck; view.z += (wz - view.z) * ck;
       camera.position.set(camera.position.x * view.s + view.x, camera.position.y * view.s, (camera.position.z + 0.6) * view.s + view.z); camera.lookAt(view.x, 0, view.z);
     };
     const _c = new THREE.Color(), view = { s: 1, x: 0, z: -0.6 }, clampN = (v, a, b) => Math.max(a, Math.min(b, v));
     G.view = view;
-    G.resize = () => { requestAnimationFrame(fitCam); };
+    G.resize = () => { requestAnimationFrame(() => { measure(); fitCam(); }); };
     G.dispose = () => {
       scene.onAfterRender = () => { };
       for (const f of F) { dropHeld(f); f.ch.dispose(); } // (what is still in hand is freed too: let go of first, it was out of reach of the character's own clean-up)
@@ -820,7 +920,8 @@ export default {
     // the security camera's picture needs shaders of its own (no tone mapping, plain colour): made now, while the game comes
     // up, not the first time somebody looks at the monitor (that froze the store for over a second)
     ctx.warmView(scene, ccCam, RT); try { ctx.renderer.setRenderTarget(RT); ctx.renderer.render(scene, ccCam); } catch (e) { } finally { ctx.renderer.setRenderTarget(null); } // (and one picture drawn: some browsers finish a shader only when it first draws)
-    card(); setTimeout(fitCam, 50);
+    card(); measure(); setTimeout(() => { measure(); fitCam(); }, 50);
+    if (AUTO) { spawn({ at: 'door' }); if (n > 2) spawn({ at: 'door' }).x += 0.8; } // the first ones come in with the crew: no standing about
     return G;
   },
 };
