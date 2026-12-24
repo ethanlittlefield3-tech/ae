@@ -11,11 +11,11 @@ import { P, bake } from '../chars.js';
 import { rng } from '../rng.js';
 
 const PI = Math.PI;
-const XS = [-18, -9, 0, 9, 18], ZS = [-9, 0, 9];                  // block centres (blocks are 6 wide, streets 3)
-const SX = [-22.5, -13.5, -4.5, 4.5, 13.5, 22.5], SZ = [-13.5, -4.5, 4.5, 13.5]; // street centre lines
-const BX = 23.8, BZ = 14.8;                                        // the edge of town
+const XS = [-27, -18, -9, 0, 9, 18, 27], ZS = [-9, 0, 9];         // block centres (blocks are 6 wide, streets 3)
+const SX = [-31.5, -22.5, -13.5, -4.5, 4.5, 13.5, 22.5, 31.5], SZ = [-13.5, -4.5, 4.5, 13.5]; // street centre lines
+const BX = 32.8, BZ = 14.8;                                        // the edge of town
 const APE_S = 3.1, APE_R = 1.5, MAN_R = 0.34, MAN_S = 1.9;
-const APE_V = 4.3, MAN_V = 4.7, SMASH_R = 2.6, SMASH_D = 3.3, GRAB_D = 3.6;
+const APE_V = 4.8, MAN_V = 5, SMASH_R = 2.6, SMASH_D = 3.3, GRAB_D = 3.6;
 const FLAT_T = 4, SAFE_T = 1.6, DAZE_T = 3.5, ROCKET_WIN = 8;
 const FLAT_M = 12, THROW_M = 5, CAR_M = 0.5;                       // the damage bill, in millions
 const SAY = {
@@ -48,8 +48,8 @@ export default {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = ctx.test;
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
     const APES = Math.max(1, Math.min(n, ctx.opt('apes', n))), LIMIT = Math.max(10, ctx.opt('apet', n <= 3 ? 60 : n <= 5 ? 50 : 40));
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x3a2440); scene.fog = new THREE.Fog(0x4a2c48, 110, 190);
-    const camera = new THREE.PerspectiveCamera(26, innerWidth / innerHeight, 2, 220);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x3a2440); scene.fog = new THREE.Fog(0x4a2c48, 124, 204);
+    const camera = new THREE.PerspectiveCamera(26, innerWidth / innerHeight, 2, 236);
     const own = [], keep = o => { own.push(o); return o; };
     if (!TEST) for (const [nm, f] of [['gw-smash', 'kenney-impact/impactPlate_heavy_001.ogg'], ['gw-fall', 'kenney-scifi/lowFrequency_explosion_000.ogg'], ['gw-flat', 'kenney-impact/impactPunch_heavy_002.ogg'], ['gw-car', 'kenney-impact/impactMetal_heavy_001.ogg'], ['gw-boom', 'kenney-scifi/explosionCrunch_001.ogg'], ['gw-throw', 'kenney-impact/impactSoft_heavy_001.ogg'], ['gw-win', 'kenney-jingles/jingles_STEEL04.ogg']]) ctx.sound(nm, f);
     const play = (nm, fb, v = 1, r = 1) => ctx.sfx(ctx.hasSound(nm) ? nm : fb, v, r);
@@ -58,7 +58,7 @@ export default {
     // ----- sunset light: a low sun for long shadows, one shadow map over the whole town -----
     scene.add(new THREE.HemisphereLight(0xffe0c4, 0x4a3c58, 1.55));
     const sun = new THREE.DirectionalLight(0xffb27a, 2.3); sun.position.set(-26, 30, 16); sun.castShadow = L.sh; sun.shadow.mapSize.set(L.map, L.map);
-    Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 26, bottom: -26, near: 5, far: 90 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; scene.add(sun);
+    Object.assign(sun.shadow.camera, { left: -33, right: 33, top: 33, bottom: -33, near: 5, far: 90 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; scene.add(sun);
 
     // ----- the ground: one painted texture (roads, sidewalks, the park, crossings) -----
     const GW = 130, GD = 124;
@@ -67,14 +67,14 @@ export default {
       const R = (wx, wz, w, d, col) => { x.fillStyle = col; x.fillRect((wx + GW / 2) * k, (wz + GD / 2) * k, w * k, d * k); };
       x.fillStyle = '#34363d'; x.fillRect(0, 0, c.width, c.height);
       for (let i = 0; i < 2600; i++) { x.fillStyle = Math.random() < 0.5 ? '#2f3137' : '#3a3c44'; x.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 2); }
-      const bxs = [-63, -54, -45, -36, -27, ...XS, 27, 36, 45, 54, 63], bzs = [-63, -54, -45, -36, -27, -18, ...ZS, 18, 27, 36, 45, 54, 63];
+      const bxs = [-63, -54, -45, -36, ...XS, 36, 45, 54, 63], bzs = [-63, -54, -45, -36, -27, -18, ...ZS, 18, 27, 36, 45, 54, 63];
       for (const bx of bxs) for (const bz of bzs) {
         R(bx - 3, bz - 3, 6, 6, '#9a958c'); R(bx - 2.85, bz - 2.85, 5.7, 5.7, '#8a857c');
         if (bx === 0 && bz === 0) { R(bx - 2.7, bz - 2.7, 5.4, 5.4, '#4f7a3a'); x.strokeStyle = '#c9b48a'; x.lineWidth = 0.35 * k; x.beginPath(); x.arc((bx + GW / 2) * k, (bz + GD / 2) * k, 1.6 * k, 0, PI * 2); x.stroke(); }
         else R(bx - 2.6, bz - 2.6, 5.2, 5.2, '#5b5852');
       }
       x.fillStyle = '#e2b13c';
-      for (const sx of [-49.5, -40.5, -31.5, ...SX, 31.5, 40.5, 49.5]) for (let z = -GD / 2; z < GD / 2; z += 1.6) R(sx - 0.06, z, 0.12, 0.8, '#e2b13c');
+      for (const sx of [-58.5, -49.5, -40.5, ...SX, 40.5, 49.5, 58.5]) for (let z = -GD / 2; z < GD / 2; z += 1.6) R(sx - 0.06, z, 0.12, 0.8, '#e2b13c');
       for (const sz of [-58.5, -49.5, -40.5, -31.5, -22.5, ...SZ, 22.5, 31.5, 40.5, 49.5, 58.5]) for (let w = -GW / 2; w < GW / 2; w += 1.6) R(w, sz - 0.06, 0.8, 0.12, '#e2b13c');
       // zebra crossings at the town's own crossings (a step under white, so the little guys' pucks stay the brightest thing on the street)
       for (const sx of SX) for (const sz of SZ) for (let i = -2; i <= 2; i++) { R(sx + i * 0.5 - 0.15, sz - 2.4, 0.3, 0.9, '#b8b5ad'); R(sx + i * 0.5 - 0.15, sz + 1.5, 0.3, 0.9, '#b8b5ad'); R(sx - 2.4, sz + i * 0.5 - 0.15, 0.9, 0.3, '#b8b5ad'); R(sx + 1.5, sz + i * 0.5 - 0.15, 0.9, 0.3, '#b8b5ad'); }
@@ -155,7 +155,7 @@ export default {
     // the town keeps going past the edge of play: a ring of buildings nobody can reach
     {
       const far = [];
-      for (const bx of [-45, -36, -27, ...XS, 27, 36, 45]) for (const bz of [-54, -45, -36, -27, -18, ...ZS, 18, 27]) { if (Math.abs(bx) < 25 && Math.abs(bz) < 15) continue; const q = rnd() < 0.5; if (q) for (const sx of [-1, 1]) far.push({ x: bx + sx * 1.425, z: bz, w: 2.15, d: 5, h: 4 + rnd() * 8 }); else far.push({ x: bx, z: bz, w: 5, d: 5, h: 6 + rnd() * 10 }); }
+      for (const bx of [-63, -54, -45, -36, ...XS, 36, 45, 54, 63]) for (const bz of [-54, -45, -36, -27, -18, ...ZS, 18, 27]) { if (Math.abs(bx) < BX && Math.abs(bz) < BZ) continue; const q = rnd() < 0.5; if (q) for (const sx of [-1, 1]) far.push({ x: bx + sx * 1.425, z: bz, w: 2.15, d: 5, h: 4 + rnd() * 8 }); else far.push({ x: bx, z: bz, w: 5, d: 5, h: 6 + rnd() * 10 }); }
       const fm = new THREE.InstancedMesh(boxGeo(far.length), winMat, far.length); fm.castShadow = false; fm.receiveShadow = true;
       far.forEach((f, i) => { fm.setMatrixAt(i, _m.compose(_p.set(f.x, 0, f.z), _q.identity(), _s.set(f.w, f.h, f.d))); fm.setColorAt(i, new THREE.Color(TINTS[i % TINTS.length]).multiplyScalar(0.85)); });
       scene.add(fm);
@@ -197,9 +197,9 @@ export default {
 
     // ----- parked cars: two instanced boxes (body, cabin). A fist or a falling tower flattens them -----
     const CARS = [];
-    for (let i = 0; i < 26; i++) {
-      const vert = rnd() < 0.5, line = vert ? SX[1 + Math.floor(rnd() * 4)] : SZ[Math.floor(rnd() * 4)], side = rnd() < 0.5 ? -1 : 1;
-      const along = vert ? ZS[Math.floor(rnd() * 3)] + (rnd() - 0.5) * 4 : XS[Math.floor(rnd() * 5)] + (rnd() - 0.5) * 4;
+    for (let i = 0; i < 36; i++) {
+      const vert = rnd() < 0.5, line = vert ? SX[1 + Math.floor(rnd() * (SX.length - 2))] : SZ[Math.floor(rnd() * 4)], side = rnd() < 0.5 ? -1 : 1;
+      const along = vert ? ZS[Math.floor(rnd() * 3)] + (rnd() - 0.5) * 4 : XS[Math.floor(rnd() * XS.length)] + (rnd() - 0.5) * 4;
       const car = vert ? { x: line + side * 1.05, z: along, h: 0 } : { x: along, z: line + side * 1.05, h: PI / 2 };
       if (CARS.some(o => Math.hypot(o.x - car.x, o.z - car.z) < 1.6) || Math.hypot(car.x, car.z) < 4) continue;
       CARS.push(Object.assign(car, { flat: 0, y: 0, vx: 0, vy: 0, vz: 0, spin: 0, fly: false, col: new THREE.Color([0xd8443a, 0x3a7fd8, 0xe8e2d0, 0x2b2b2e, 0xe8b33a, 0x4caf6a][Math.floor(rnd() * 6)]) }));
@@ -214,14 +214,14 @@ export default {
     {
       const d = new THREE.Group();
       for (const [x, z] of [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1], [2.1, 2.1], [0, -2.3], [-2.3, 0.4]]) d.add(P(new THREE.CylinderGeometry(0.1, 0.13, 0.7, 6), 0x5a3e28, [x, 0.35, z]), P(new THREE.IcosahedronGeometry(0.62, 0), 0x3f7f3a, [x, 1.05, z]));
-      for (const sx of SX.slice(1, 5)) for (const sz of SZ) for (const [ox, oz] of [[1.75, 1.75], [-1.75, -1.75]]) d.add(P(new THREE.CylinderGeometry(0.05, 0.06, 1.6, 5), 0x2c2f36, [sx + ox, 0.8, sz + oz]), P(new THREE.BoxGeometry(0.22, 0.12, 0.22), 0xfff0b8, [sx + ox, 1.62, sz + oz]));
+      for (const sx of SX.slice(1, -1)) for (const sz of SZ) for (const [ox, oz] of [[1.75, 1.75], [-1.75, -1.75]]) d.add(P(new THREE.CylinderGeometry(0.05, 0.06, 1.6, 5), 0x2c2f36, [sx + ox, 0.8, sz + oz]), P(new THREE.BoxGeometry(0.22, 0.12, 0.22), 0xfff0b8, [sx + ox, 1.62, sz + oz]));
       bake(d, [], { shadows: !!L.sh }); scene.add(d);
     }
 
     // ----- fireworks crates -----
-    const crateM = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.6, 0.45, 0.6).translate(0, 0.23, 0)), keep(new THREE.MeshStandardMaterial({ color: 0xd8342a, roughness: 0.7, emissive: 0x3a0800 })), 4);
+    const crateM = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.6, 0.45, 0.6).translate(0, 0.23, 0)), keep(new THREE.MeshStandardMaterial({ color: 0xd8342a, roughness: 0.7, emissive: 0x3a0800 })), 5);
     crateM.castShadow = !!L.sh; crateM.frustumCulled = false; scene.add(crateM);
-    const crates = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, on: false }));
+    const crates = [0, 1, 2, 3, 4].map(() => ({ x: 0, z: 0, on: false }));
     const crateSet = () => { crates.forEach((c, i) => crateM.setMatrixAt(i, c.on ? _m.compose(_p.set(c.x, Math.abs(Math.sin(T * 3 + i)) * 0.12, c.z), _q.setFromEuler(_e.set(0, T + i, 0)), _s.set(1, 1, 1)) : _m.makeScale(0, 0, 0))); crateM.instanceMatrix.needsUpdate = true; };
     const rocketG = keep(new THREE.ConeGeometry(0.16, 0.7, 6).rotateX(PI / 2)), rocketM = keep(new THREE.MeshBasicMaterial({ color: 0xffd23a }));
     const rockets = [];
@@ -316,13 +316,13 @@ export default {
       for (const c of crates) c.on = false;
       for (const r of rockets) scene.remove(r.m); rockets.length = 0;
     }
-    function streetSpot(farFrom) { // a random spot on a street, preferably far from the gorilla
+    function streetSpot(farFrom) { // a random spot on a street, preferably well away from the gorilla (26 is far enough: the far end of town every time made it walk the whole length)
       let best = null, bd = -1;
       for (let k = 0; k < 10; k++) {
-        const vert = rnd() < 0.5, p = vert ? { x: SX[Math.floor(rnd() * 6)] + (rnd() - 0.5) * 1.6, z: (rnd() - 0.5) * 2 * (BZ - 1) } : { x: (rnd() - 0.5) * 2 * (BX - 1), z: SZ[Math.floor(rnd() * 4)] + (rnd() - 0.5) * 1.6 };
+        const vert = rnd() < 0.5, p = vert ? { x: SX[Math.floor(rnd() * SX.length)] + (rnd() - 0.5) * 1.6, z: (rnd() - 0.5) * 2 * (BZ - 1) } : { x: (rnd() - 0.5) * 2 * (BX - 1), z: SZ[Math.floor(rnd() * 4)] + (rnd() - 0.5) * 1.6 };
         p.x = Math.max(-BX + 0.5, Math.min(BX - 0.5, p.x)); p.z = Math.max(-BZ + 0.5, Math.min(BZ - 0.5, p.z));
         if (solidAt(p.x, p.z, 0.5)) continue;
-        const d = farFrom ? Math.hypot(p.x - farFrom.x, p.z - farFrom.z) : 0; if (d > bd) { bd = d; best = p; }
+        const d = farFrom ? Math.min(26, Math.hypot(p.x - farFrom.x, p.z - farFrom.z)) : 0; if (d > bd) { bd = d; best = p; }
       }
       return best || { x: SX[0], z: SZ[0] };
     }
@@ -336,9 +336,9 @@ export default {
       ape.tag = ctx.nameTag(apeC.seat.name, ctx.color(apeC.seat), { scale: 3.2 }); scene.add(ape.tag);
       Object.assign(ape, { c: apeC, x: 0, z: 0, h: PI, vx: 0, vz: 0, act: null, at: 0, cool: 0, held: null, holdT: 0, daze: 0, flinch: 0, hits: [], safe: 0, drop: 26 });
       need = littles().length >= 4 ? 3 : 2;
-      const outer = []; for (const sx of SX) for (const sz of [SZ[0], SZ[3]]) outer.push({ x: sx, z: sz }); for (const sz of [SZ[1], SZ[2]]) for (const sx of [SX[0], SX[5]]) outer.push({ x: sx, z: sz });
+      const outer = []; for (const sx of SX) for (const sz of [SZ[0], SZ[3]]) outer.push({ x: sx, z: sz }); for (const sz of [SZ[1], SZ[2]]) for (const sx of [SX[0], SX[SX.length - 1]]) outer.push({ x: sx, z: sz });
       littles().forEach((c, k) => { const p = outer[(k * 3 + round) % outer.length]; Object.assign(c, { x: p.x + (rnd() - 0.5), z: p.z + (rnd() - 0.5), h: Math.atan2(-p.x, -p.z), vx: 0, vz: 0, st: 'run', t: 0, safe: 0, dive: 0, cool: 0, rocket: false, roundFlats: 0, scr: '' }); c.little++; c.ch.root.visible = true; c.ch.root.scale.setScalar(MAN_S); c.ch.st.spin = 0; c.ch.st.move = 'stand'; c.rk.visible = false; });
-      for (let k = 0; k < Math.min(3, 1 + littles().length >> 1); k++) spawnCrate();
+      for (let k = 0; k < Math.min(4, 1 + littles().length >> 1); k++) spawnCrate();
       el.rd.textContent = `ROUND ${round} OF ${APES}`; lowerT = TEST ? 2 : 7; el.head.textContent = `GIANT GORILLA LOOSE DOWNTOWN`; el.sub.textContent = `WITNESSES SAY IT IS "DEFINITELY ${apeC.seat.name}"`;
       for (const c of Cs) { c.scr = ''; ctx.status(c.seat, { msg: c.ape ? 'YOU ARE THE GORILLA' : `ROUND ${round}: RUN` }); screenOf(c); }
       ctx.banner(`${apeC.seat.name} IS THE GORILLA`, `round ${round} of ${APES} · everyone else: run`, TEST ? 0.9 : 3);
@@ -502,7 +502,7 @@ export default {
         let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
         for (let i = 0; i < PTS.length; i += 3) { _v.set(PTS[i], PTS[i + 1], PTS[i + 2]).project(camera); x0 = Math.min(x0, _v.x); x1 = Math.max(x1, _v.x); y0 = Math.min(y0, _v.y); y1 = Math.max(y1, _v.y); }
         const e = Math.max((x1 - x0) / 2 / 0.82, (y1 - y0) / 2 / 0.68), mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + 0.1;
-        const td = Math.max(46, Math.min(84, cam.d * Math.max(0.5, e))), tx = Math.max(-BX * 0.6, Math.min(BX * 0.6, cam.x + mx * cam.d * tanH * camera.aspect)), tz = Math.max(-BZ * 0.6, Math.min(BZ * 0.6, cam.z - my * cam.d * tanH / Math.sin(EL)));
+        const td = Math.max(46, Math.min(98, cam.d * Math.max(0.5, e))), tx = Math.max(-BX * 0.6, Math.min(BX * 0.6, cam.x + mx * cam.d * tanH * camera.aspect)), tz = Math.max(-BZ * 0.6, Math.min(BZ * 0.6, cam.z - my * cam.d * tanH / Math.sin(EL)));
         const k = snap ? 1 : Math.min(1, dt * 1.4); cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k; cam.d += (td - cam.d) * k * (td > cam.d ? 1.6 : 0.7);
       }
       place();
@@ -624,7 +624,7 @@ export default {
         if (Math.random() < 0.6) puff(r.x, r.y, r.z, 0.18, 0.4, 0.2);
         if (d < 1.2 || r.t > 3) { if (d < 1.2) rocketHit(r); scene.remove(r.m); rockets.splice(i, 1); }
       }
-      if (playing && crates.filter(c => c.on).length < Math.min(3, 1 + (littles().length >> 1)) && Math.floor(T / 5) !== Math.floor((T - dt) / 5)) spawnCrate();
+      if (playing && crates.filter(c => c.on).length < Math.min(4, 1 + (littles().length >> 1)) && Math.floor(T / 5) !== Math.floor((T - dt) / 5)) spawnCrate();
       crateSet();
 
       // buildings: shaking, falling, crushing
