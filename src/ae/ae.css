@@ -1797,7 +1797,7 @@ body:has(.hud-godseye) #ae-kb { left: auto; right: 12px; top: 22vh; bottom: auto
 .hud-nightshift .ns-bub { --lift: 0vh; position: absolute; left: 0; top: 0; /* (placed by `translate`: moving it lays nothing out again) */ transform: translate(-50%, calc(-100% - var(--lift))) scale(.6); opacity: 0; transition: opacity .2s, transform .2s; width: max-content; min-width: 6.4vw; max-width: 10.4vw; padding: .3em .45em .4em; background: #FBF9F1; color: #1a1a1a; border-radius: 3px; box-shadow: 3px 3px 0 #000a; text-align: center; --edge: #FBF9F1; }
 .hud-nightshift .ns-bub::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--edge); }
 .hud-nightshift .ns-bub.on { opacity: 1; transform: translate(-50%, calc(-100% - var(--lift))) scale(1); }
-.hud-nightshift .ns-bub.up { --lift: 16.5vh; } .hud-nightshift .ns-bub.up::before { content: ''; position: absolute; left: 50%; top: 100%; width: 3px; margin-left: -1.5px; height: 16.5vh; background: linear-gradient(var(--edge), #fbf9f155); }
+.hud-nightshift .ns-bub.up { --lift: 19vh; } .hud-nightshift .ns-bub.up::before { content: ''; position: absolute; left: 50%; top: 100%; width: 3px; margin-left: -1.5px; height: 19vh; background: linear-gradient(var(--edge), #fbf9f155); }
 .hud-nightshift .ns-bub b { display: block; font: 800 clamp(14px, 1.15vw, 22px)/1.05 var(--font); letter-spacing: .02em; }
 .hud-nightshift .ns-bub b span { display: block; } .hud-nightshift .ns-bub b span.ok { text-decoration: line-through; color: #2a8a4a; }
 .hud-nightshift .ns-bub i { display: block; margin-top: .2em; font: italic 600 clamp(13px, .6vw, 18px)/1.12 Georgia, serif; color: #5a5a5a; }
