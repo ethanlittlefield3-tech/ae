@@ -1082,7 +1082,7 @@ try {
     ok('Held against a beaver dam, a puddle leaks through it instead of standing there for good', await waitFor(tv, () => { const r = AE.game.R[1]; return r.s > AE.game.CO.dams[1].s + 2; }, null, 15000), JSON.stringify(await tv$(() => { const r = AE.game.R[1]; return [r.st, r.s, AE.game.CO.dams[1].s]; })));
     await tv$(() => AE.game.drive(1, null)); }
   { const n0 = await tv$(() => { const G = AE.game, p = G.plow, r = G.R[6]; p.x = -10; p.dir = 1; G.place(6, p.x + p.dir * 1, p.s - 0.6, { up: 1.2 }); r.vy = 4; return r.splats; });
-    ok('Landing on the plow throws you up and on, it does not flatten you', await waitFor(tv, () => AE.game.R[6].vs > 15 && AE.game.R[6].air, null, 4000) && await tv$(n => AE.game.R[6].splats === n, n0), JSON.stringify(await tv$(() => { const r = AE.game.R[6]; return [r.st, r.s, r.y, r.vs, r.splats]; }))); }
+    ok('Landing on the plow throws you up and on, it does not flatten you', await waitFor(tv, () => AE.game.R[6].plowHops > 0, null, 4000) && await tv$(n => AE.game.R[6].splats === n, n0), JSON.stringify(await tv$(() => { const r = AE.game.R[6]; return [r.st, r.s, r.y, r.vs, r.splats, r.plowHops, r.lefts]; }))); }
   await tv.screenshot({ path: 'tests/out/tv-liquid.png' });
   ok('LIQUID draws in under 150 draw calls', (await draws()) < 150, await draws());
   await tv$(() => { const G = AE.game; G.place(0, 0, G.FIN - 1.5, { vs: 12 }); });

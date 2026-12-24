@@ -232,7 +232,7 @@ export default {
       const x0 = (i - (n - 1) / 2) * 2.8, s0 = 6.5;
       return {
         seat, i, color, blob, ice, tag, x: x0, s: s0, y: g(x0, s0), vx: 0, vs: 0, vy: 0, vyg: 0, air: false, form: 0, frz: 0, vol: 1, st: 'race', t: 0,
-        grow: 1, place: 0, finT: 0, splats: 0, shatters: 0, evaps: 0, lefts: 0, drains: 0, goats: 0, hopCd: 0, hopB: 0, airT: 0, hopped: false, jump: false, slow: 0, ooze: 0, damAt: 0, damLast: -9, inv: 0, peak: 0, drip: 0, msgT: 0, msg: '', lastMsg: '', fromX: 0, fromY: 0, fromS: 0, toX: 0, toS: 0, rot: 0, rotV: 0, sq: 0, lx: 0, lz: 0, open: 0, big: 1, push: 0, surgeCd: 0, wet: false, bump: new Map(),
+        grow: 1, place: 0, finT: 0, splats: 0, shatters: 0, evaps: 0, lefts: 0, drains: 0, goats: 0, hopCd: 0, hopB: 0, airT: 0, hopped: false, jump: false, slow: 0, ooze: 0, damAt: 0, damLast: -9, plowHops: 0, inv: 0, peak: 0, drip: 0, msgT: 0, msg: '', lastMsg: '', fromX: 0, fromY: 0, fromS: 0, toX: 0, toS: 0, rot: 0, rotV: 0, sq: 0, lx: 0, lz: 0, open: 0, big: 1, push: 0, surgeCd: 0, wet: false, bump: new Map(),
         bot: { t: 0, x: 0, y: 0.7, frz: false, hop: false, style: i % 3 === 0 ? 'creek' : i % 3 === 1 ? 'ridge' : 'mix', off: (i % 2 ? 1 : -1) * (8 + (i * 5) % 11), hopT: 0, brave: 1 },
         in: { x: 0, y: 0, frz: false, hop: false },
       };
@@ -278,7 +278,7 @@ export default {
     const G = {
       scene, camera, done: false, results: [], headline: '', R, CO, grates, goats, plow, LEN, FIN, BOWL,
       get phase() { return phase; }, get raceT() { return raceT; }, get lastT() { return lastT; }, get finished() { return finished; },
-      place(i, x, s, o = {}) { const r = R[i]; r.x = x; r.s = s; r.y = g(x, s) + (o.up || 0); r.vx = o.vx || 0; r.vs = o.vs || 0; r.vy = 0; r.vyg = 0; r.air = !!o.up; r.st = 'race'; r.inv = 0; r.peak = r.y; if (o.vol) r.vol = o.vol; },
+      place(i, x, s, o = {}) { const r = R[i]; r.x = x; r.s = s; r.y = g(x, s) + (o.up || 0); r.vx = o.vx || 0; r.vs = o.vs || 0; r.vy = 0; r.vyg = 0; r.air = !!o.up; r.st = 'race'; r.inv = 0; r.grace = 6; r.peak = r.y; if (o.vol) r.vol = o.vol; },
       ground: g, surf, skip() { pt = 0; }, drive(i, f) { R[i].force = f; },
     };
 
@@ -422,7 +422,7 @@ export default {
       }
       // the plow
       if (Math.abs(r.s - plow.s) < 2.4 && Math.abs(r.x - plow.x) < 1.8 + rad && above < 3.4 && r.inv <= 0) {
-        if (above > 0.8) { r.air = true; r.hopped = true; r.y = g(r.x, r.s) + 3.4; r.vy = 8; r.vs = Math.max(r.vs, 15) + 6; r.inv = 2; r.sq = 1; kick(0.3); snd('lq-bump', 'thud', 0.9, 0.7); burst(r, 12, 5, r.color, 0.2, 5, 0.7); tell(r, 'OFF THE PLOW! Big air', 1.6); ctx.vibrate(r.seat, 80); say(`${r.seat.name} jumped off the plow`); }
+        if (above > 0.8) { r.plowHops++; r.air = true; r.hopped = true; r.y = g(r.x, r.s) + 3.4; r.vy = 8; r.vs = Math.max(r.vs, 15) + 6; r.inv = 2; r.sq = 1; kick(0.3); snd('lq-bump', 'thud', 0.9, 0.7); burst(r, 12, 5, r.color, 0.2, 5, 0.7); tell(r, 'OFF THE PLOW! Big air', 1.6); ctx.vibrate(r.seat, 80); say(`${r.seat.name} jumped off the plow`); }
         else { splat(r, ice ? 'shatter' : 'plow'); r.vx = plow.dir * 6; }
       }
     }
