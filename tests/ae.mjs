@@ -19,7 +19,7 @@ mkdirSync('tests/out', { recursive: true });
 // menu first; a section then starts from the menu, or from whatever drinks card the section before it left up.
 // COST is each section's seconds on a quiet machine (the test prints them as it goes: put a new section's in). The
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
-const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 22, robot: 48, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 45, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
+const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 76, alley: 17, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 97, van: 22, robot: 52, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, heist: 32, abduction: 30, surgeon: 26, wedding: 31, godseye: 14, mech: 24, barfight: 17, basement: 36, nightshift: 45, sub: 47, moonheist: 34, grampa: 72, trainjob: 57, snowglobe: 21, bodycam: 20, mower: 22, dronestrike: 18, chasecam: 27, hostage: 45, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 22, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 13, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
@@ -677,6 +677,8 @@ try {
   await play('robot');
   ok('BIG DUMB ROBOT starts: seven pilots on seven different parts', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'robot' && AE.game.ready && AE.game.phase === 'job' && new Set(AE.game.C.map(c => c.name)).size === 7, null, 25000), await tv$(() => AE.game && AE.game.C && AE.game.C.map(c => c.name).join()));
   ok('Every phone gets a stick and its part\'s button', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && /GRAB|STOMP|LASER|DANCE|HONK/.test(document.querySelector('.bigb')?.textContent || ''))))).every(Boolean));
+  { const sm = await smallText(); ok("BIG DUMB ROBOT's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
+  ok("Its clouds leave everybody's shared paint alone (it lost its fog here, for every game of the rest of the night)", await tv$(() => { let n = 0, bad = 0; AE.game.C[0].ch.root.traverse(m => { if (m.isMesh) { n++; if (m.material.fog === false) bad++; } }); return n > 0 && !bad; }));
   { const arm = await tv$(() => AE.game.C.findIndex(c => c.role.s === 'larm')), za = await phones[arm].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, u0 = await tv$(() => AE.game.HANDS[0].u);
     await phones[arm].mouse.move(ax, ay); await phones[arm].mouse.down(); await phones[arm].mouse.move(ax + 60, ay, { steps: 4 });
     ok('The LEFT ARM\'s stick slides its claw', await waitFor(tv, u0 => AE.game.HANDS[0].u > u0 + 0.6, u0, 8000)); await phones[arm].mouse.up(); await tv.waitForTimeout(300);
@@ -691,12 +693,19 @@ try {
     ok('Let go over the plate and it goes in the sandwich', await waitFor(tv, () => AE.game.items[3].on, null, 8000), await tv$(() => { const it = AE.game.items[3], t = it.body.translation(), v = it.body.linvel(), h = AE.game.HANDS[0]; return JSON.stringify({ t, v, by: !!it.by, hold: !!h.hold, h: [h.x, h.y, h.z, h.vx, h.vz], job: AE.game.job, phase: AE.game.phase, drop: h.drop, on: AE.game.C[1] && AE.seats.list.map(s => (s.on ? 1 : 0) + ':' + JSON.stringify(KIT.couch.pad(s.id)?._cnt) + ':' + KIT.couch.pad(s.id)?._b + ':' + Math.round(performance.now() - (KIT.couch.pad(s.id)?.seen || 0))).join(' '), role: AE.game.C.map(c => c.role.s + '/' + c.role.b).join() }); }) + ' phone: ' + await phones[arm].evaluate(() => [...document.querySelectorAll('.bigb')].map(b => b.dataset.i + ':' + b.textContent).join('|') + ' scr=' + (document.getElementById('scr')?.textContent || '').slice(0, 80))); }
   await tv$(() => AE.game.skip(true));
   ok('A finished job moves on to the dog', await waitFor(tv, () => AE.game.job === 1 && AE.game.phase === 'job', null, 10000));
+  { // (the dog is held where the claw is: nobody touches a stick, so the claw only lies on him)
+    const p = await tv$(async () => { const G = AE.game, d = G.dog, h = G.HANDS[0]; d.pet = 0; let over = 0; for (let i = 0; i < 12; i++) { Object.assign(d, { x: h.x, z: h.z, y: 0, st: 'sit', t: 5 }); await new Promise(r => requestAnimationFrame(r)); if (d.over > 0) over++; } return [d.pet, over]; });
+    ok('A claw that only rests on the dog is not petting him: somebody has to move it', p[0] === 0 && p[1] > 0, JSON.stringify(p)); }
+  { const arm = await tv$(() => AE.game.C.findIndex(c => c.role.s === 'larm')), u0 = await tv$(i => { AE.game.HANDS[0].u = -3.5; AE.game.C[i].seat.on = false; return -3.5; }, arm);
+    ok("A phone that drops out: the autopilot moves its arm, and its place on the desk says so", await waitFor(tv, u => Math.abs(AE.game.HANDS[0].u - u) > 0.5 && document.querySelectorAll('.hud-robot .slot.off').length === 1, u0, 8000), await tv$(() => AE.game.HANDS[0].u));
+    await tv$(i => { AE.game.C[i].seat.on = true; }, arm); ok('...and it hands the arm back when the phone returns', await waitFor(tv, () => !document.querySelector('.hud-robot .slot.off'), null, 5000)); }
   { const horn = await tv$(() => AE.game.C.findIndex(c => c.role.b === 'horn')); await tapB(phones[horn], 0, 43);
     ok('HONK makes the dog come running', await waitFor(tv, () => ['come', 'sit'].includes(AE.game.dog.st), null, 6000)); }
   { const head = await tv$(() => AE.game.C.findIndex(c => c.role.b === 'head')); const l0 = await tv$(() => AE.game.lasers); await tapB(phones[head], 0, 44);
     if (!await waitFor(tv, l0 => AE.game.lasers > l0, l0, 3000)) await tapB(phones[head], 0, 45); // one retry on a lost tap
     ok('LASER fires the eye beams', await waitFor(tv, l0 => AE.game.lasers > l0, l0, 6000)); }
   { const r = await tv$(() => AE.game.glitch(1, 'JAMMED')); ok('A glitch jams one pilot and the TV flashes MALFUNCTION', r === 'JAMMED' && await waitFor(tv, () => document.querySelector('.hud-robot .glitch.on') && document.querySelectorAll('.hud-robot .slot.bad').length === 1, null, 3000)); }
+  ok('A hydrant breaks once: one that is gone is not billed again', await tv$(() => { const G = AE.game, h = G.hyds[1]; G.breakHyd(h); h.broke = 0; const d = G.rep.damage; G.breakHyd(h); return G.rep.damage === d; }));
   { const d0 = await tv$(() => AE.game.rep.damage); await tv$(() => AE.game.breakHyd(AE.game.hyds[0]));
     ok('A broken hydrant goes on the damage bill', await waitFor(tv, d0 => AE.game.rep.damage > d0 && /\$[1-9]/.test(document.querySelector('.hud-robot .bill b')?.textContent || ''), d0, 3000)); }
   await tv.screenshot({ path: 'tests/out/tv-robot.png' });
