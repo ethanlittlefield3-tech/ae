@@ -158,7 +158,7 @@ export default {
     hud.innerHTML = `<div class="vf"></div><div class="top"><span class="rec"><i></i>REC</span><span class="cam">DRONE CAM</span><b class="pil"></b></div>
       <div class="clk"></div><div class="rnd"></div><div class="ammo"><div class="bl"></div><div class="sc"></div></div>
       <div class="roster">${Cs.map(c => `<span style="--pc:${ctx.color(c.seat)}"><em>${c.seat.name}</em><b></b></span>`).join('')}</div>
-      <div class="say"></div><div class="heat"></div><div class="peek"><b>PILOT: TURN AROUND</b><small>No peeking while they hide</small><i></i></div>`;
+      <div class="say"></div><div class="heat"></div><div class="peek"><b>PILOT: DO NOT LOOK</b><small>Everyone else: hide</small><i></i></div>`;
     const el = { pil: hud.querySelector('.pil'), clk: hud.querySelector('.clk'), rnd: hud.querySelector('.rnd'), bl: hud.querySelector('.bl'), sc: hud.querySelector('.sc'), say: hud.querySelector('.say'), heat: hud.querySelector('.heat'), peek: hud.querySelector('.peek'), peekN: hud.querySelector('.peek i'), roster: [...hud.querySelectorAll('.roster span')] };
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 2.6; };
     const blobs = Cs.map(() => { const b = document.createElement('i'); el.heat.appendChild(b); return b; });
@@ -173,12 +173,12 @@ export default {
 
     // ----- phone screens -----
     function hiderScreen(c, force) {
-      const hint = c.hid ? `UNDER ${c.hid.name}` : 'Run (a little = creep)';
+      const hint = c.hid ? `UNDER ${c.hid.name}` : 'Run and hide';
       if (!force && c.ui === hint) return; c.ui = hint;
-      ctx.screen(c.seat, { kind: 'stick', hint, buttons: [{ label: 'DIVE', sub: 'out of the way' }] });
+      ctx.screen(c.seat, { kind: 'stick', hint, buttons: [{ label: 'DIVE', sub: 'dodge a balloon' }] });
     }
-    const pilotScreen = c => { c.ui = 'pilot'; ctx.screen(c.seat, { kind: 'stick', hint: 'Fly the drone', buttons: [{ label: 'DROP', sub: 'a water balloon' }, { label: 'SCAN', sub: 'thermal' }] }); };
-    const outScreen = c => { c.ui = 'out'; ctx.screen(c.seat, { kind: 'one', label: { label: 'HECKLE', sub: 'you are soaked: tell the pilot how bad they are' } }); };
+    const pilotScreen = c => { c.ui = 'pilot'; ctx.screen(c.seat, { kind: 'stick', hint: 'Fly the drone', buttons: [{ label: 'DROP', sub: 'a water balloon' }, { label: 'SCAN', sub: 'see who is hiding' }] }); };
+    const outScreen = c => { c.ui = 'out'; ctx.screen(c.seat, { kind: 'one', label: { label: 'HECKLE', sub: 'you are out: boo the pilot' } }); };
 
     function startRound() {
       round++; phase = 'hide'; pt = HIDE; clock = CLOCK; roundSoaks = 0; canT = 0.4;
@@ -190,15 +190,16 @@ export default {
       for (const b of balls) { scene.remove(b.m, b.sh); } balls.length = 0;
       for (const k of cans) { k.on = false; k.g.visible = false; }
       for (const c of Cv) { c.wrecked = false; c.hp = c.hpMax; c.fall = 0; c.rus = 0; c.hit = 0; c.top.rotation.set(0, 0, 0); c.top.position.set(c.x, 0, c.z); c.top.scale.setScalar(1); }
-      for (const c of hiders()) { c.ui = ''; hiderScreen(c, true); ctx.status(c.seat, { msg: 'HIDE' }); }
-      if (pilot) { ctx.screen(pilot.seat, { kind: 'wait', title: 'TURN AROUND', body: 'Back to the TV. No peeking while they hide. Your phone buzzes when the drone is up.' }); ctx.status(pilot.seat, { msg: 'PILOT' }); pilot.ui = 'peek'; }
-      el.pil.textContent = pilot ? `PILOT: ${pilot.seat.name}` : 'AUTOPILOT'; el.pil.style.color = pilot ? ctx.color(pilot.seat) : '#EDF3EA'; el.rnd.textContent = `ROUND ${round} / ${ROUNDS}`;
+      for (const c of hiders()) { c.ui = ''; hiderScreen(c, true); ctx.status(c.seat, { msg: 'HIDE AND STAY DRY' }); }
+      if (pilot) { ctx.screen(pilot.seat, { kind: 'wait', title: 'DO NOT LOOK AT THE TV', body: 'Your friends are hiding. Look again when your buttons show up here.' }); ctx.status(pilot.seat, { msg: 'SOAK YOUR FRIENDS' }); pilot.ui = 'peek'; }
+      el.pil.textContent = pilot ? `PILOT: ${pilot.seat.name}` : 'IT FLIES ITSELF'; el.pil.style.color = pilot ? ctx.color(pilot.seat) : '#EDF3EA'; el.rnd.textContent = `ROUND ${round} / ${ROUNDS}`;
       el.peek.classList.toggle('on', !!pilot); hud.classList.add('hiding');
-      roster(); ctx.banner(pilot ? `${pilot.seat.name} FLIES` : 'THE DRONE FLIES ITSELF', 'everyone else: HIDE', TEST ? 0.8 : 2.6);
+      roster(); ctx.banner('HIDE NOW', pilot ? `${pilot.seat.name}: do not look` : 'The drone is coming', TEST ? 0.8 : 2.6);
+      ctx.brief({ title: pilot ? `${pilot.seat.name} FLIES THE DRONE` : 'THE DRONE FLIES ITSELF', text: 'Everyone else: hide under trees and tables. Grab beers for points.', each: s => pilot && s === pilot.seat ? { title: 'YOU FLY THE DRONE', body: 'First look away while they hide.\nThen soak your friends.\n\nStick: fly\nDROP: a balloon\nSCAN: see who is hiding' } : { title: 'HIDE FROM THE DRONE', body: 'Get under a tree or a table.\n\nStick: run (push a little: creep)\nDIVE: dodge a balloon\nBeers on the grass: points' } });
     }
     function launch() {
       phase = 'strike'; el.peek.classList.remove('on'); hud.classList.remove('hiding');
-      ctx.banner('DRONE UP', '', 0.9); say('THE DRONE IS UP'); ctx.tone({ type: 'sawtooth', f0: 180, f1: 420, dur: 0.6, vol: 0.08 });
+      ctx.banner('DRONE UP', 'Pilot: look now', TEST ? 0.9 : 1.4); say('THE DRONE IS UP'); ctx.tone({ type: 'sawtooth', f0: 180, f1: 420, dur: 0.6, vol: 0.08 });
       if (pilot) { pilotScreen(pilot); ctx.vibrate(pilot.seat, 300); }
     }
     function endRound() {
@@ -208,7 +209,7 @@ export default {
       if (pilot) { if (!left.length && hiders().length) pilot.score += 3; pilot.ch.st.move = roundSoaks ? 'cheer' : 'sulk'; if (!roundSoaks) pilot.dry = (pilot.dry || 0) + 1; }
       ctx.banner(!left.length ? 'EVERYBODY IS SOAKED' : `${left.map(c => c.seat.name).join(' & ')} STAYED DRY`, pilot ? `${pilot.seat.name} soaked ${roundSoaks}` : '', pt);
       ctx.sfx(ctx.hasSound('ds-win') ? 'ds-win' : 'ding', 0.8); roster(); hud.classList.remove('scan'); ctx.canvas.style.filter = '';
-      for (const c of Cs) ctx.screen(c.seat, { kind: 'wait', title: c.pilot ? (roundSoaks ? `You soaked ${roundSoaks}` : 'You soaked nobody') : c.out ? 'Soaked' : 'You stayed dry', body: `Score: ${c.score}` });
+      for (const c of Cs) ctx.screen(c.seat, { kind: 'wait', title: c.pilot ? (roundSoaks ? `You soaked ${roundSoaks}` : 'You soaked nobody') : c.out ? 'Soaked' : 'You stayed dry', body: `Your points: ${c.score}` });
     }
     function finish() {
       const best = Math.max(...Cs.map(c => c.score)), top = Cs.filter(c => c.score === best && best > 0);
@@ -229,7 +230,7 @@ export default {
     function scan() {
       if (phase !== 'strike' || drone.scans <= 0 || drone.scanT > 0 || drone.scanCd > 0) return false;
       drone.scans--; drone.scanT = SCAN_T; drone.scanCd = SCAN_T + SCAN_CD; hud.classList.add('scan'); ctx.canvas.style.filter = 'grayscale(1) brightness(.5) contrast(1.35)';
-      ctx.sfx(ctx.hasSound('ds-scan') ? 'ds-scan' : 'click', 0.5); ctx.tone({ type: 'square', f0: 1400, f1: 1500, dur: 0.15, vol: 0.05 }); say('THERMAL');
+      ctx.sfx(ctx.hasSound('ds-scan') ? 'ds-scan' : 'click', 0.5); ctx.tone({ type: 'square', f0: 1400, f1: 1500, dur: 0.15, vol: 0.05 }); say('SCANNING');
       for (const c of live()) if (c.hid && !c.seat.bot) ctx.vibrate(c.seat, 200);
       return true;
     }

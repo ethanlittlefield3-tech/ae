@@ -165,10 +165,10 @@ export default {
       scene, camera, done: false, results: [], headline: '', F, rocks, meteors, moon, R,
       get phase() { return phase; }, get round() { return round; }, get moonIdx() { return moonF ? F.indexOf(moonF) : -1; }, get full() { return full; }, get tR() { return tR; }, get standing() { return standing().map(f => F.indexOf(f)); }, get winners() { return winners.map(f => F.indexOf(f)); },
     };
-    const moonScreen = () => { if (moonF) { ctx.screen(moonF.seat, { kind: 'stick', hint: 'Fly the moon', buttons: [{ label: 'DROP', sub: 'one big rock' }, { label: 'SHOWER', sub: 'a handful' }] }); ctx.status(moonF.seat, { msg: 'YOU ARE THE MOON' }); } };
-    const runMsg = f => ctx.status(f.seat, { msg: f.shield ? 'SHIELD UP' : full ? 'JUST DODGE' : `ROCKS ${f.rocks} / ${SHIELD}` });
-    const runScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Run round the planet', buttons: [{ label: 'DIVE', sub: 'a quick dash' }] }); runMsg(f); };
-    const pebScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Aim your ring', buttons: [{ label: 'PEBBLE', sub: 'throw it at whoever is left' }] }); ctx.status(f.seat, { msg: 'OFF THE PLANET' }); };
+    const moonScreen = () => { if (moonF) { ctx.screen(moonF.seat, { kind: 'stick', hint: 'Fly the moon', buttons: [{ label: 'DROP', sub: 'one big rock' }, { label: 'SHOWER', sub: 'a few small rocks' }] }); ctx.status(moonF.seat, { msg: 'HIT YOUR FRIENDS' }); } };
+    const runMsg = f => ctx.status(f.seat, { msg: f.shield ? 'YOU HAVE A SHIELD' : full ? 'DODGE THE ROCKS' : `GLOWING ROCKS: ${f.rocks} OF ${SHIELD}` });
+    const runScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'DIVE', sub: 'dodge' }] }); runMsg(f); };
+    const pebScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Aim your ring', buttons: [{ label: 'PEBBLE', sub: 'hit whoever is left' }] }); ctx.status(f.seat, { msg: 'YOU ARE OUT: THROW PEBBLES' }); };
 
     function spawnRock(p) { if (full) return; if (rocks.length >= MAXR) rocks.shift(); rocks.push({ p: p.clone(), t: 0, life: ROCK_LIFE, ph: Math.random() * 6 }); }
     function startRound() {
@@ -184,7 +184,7 @@ export default {
       if (moonF) { moonF.ch.root.visible = false; moonF.out = false; moonF.roundHits = 0; moonF.asleep = 0; moonScreen(); }
       for (let i = 0; i < 6; i++) { offsetOn(mp, 2 + rnd() * 5, rnd, _a); spawnRock(_a); }
       el.round.textContent = `ROUND ${round} / ${ROUNDS}`; el.moon.innerHTML = moonF ? `THE MOON: <b style="color:${ctx.color(moonF.seat)}">${esc(moonF.seat.name)}</b>` : 'THE MOON: <b>ITSELF</b>'; el.full.classList.remove('on'); hud.classList.remove('or-fullmoon'); el.clock.classList.remove('low');
-      ctx.banner(`ROUND ${round}`, moonF ? `${moonF.seat.name} is the moon` : 'the moon flies itself', TEST ? 0.8 : INTRO); dirty = true;
+      ctx.banner(`ROUND ${round}`, moonF ? `${moonF.seat.name} is the moon` : 'The moon flies itself', TEST ? 0.8 : INTRO); dirty = true;
       ctx.brief({ title: moonF ? `${moonF.seat.name} IS THE MOON` : 'THE MOON FLIES ITSELF', text: 'Everyone else: do not get hit. Be the last one on the planet.', each: s => moonF && s === moonF.seat ? { title: 'YOU ARE THE MOON', body: 'Hit your friends with rocks.\n\nStick: fly\nDROP: one big rock\nSHOWER: a few small rocks' } : { title: 'YOU ARE ON THE PLANET', body: 'Red ring: a rock lands there. Move.\n\nStick: run\nDIVE: dodge\n4 glowing rocks: a SHIELD' } });
     }
     // one is left (or, with one runner, they outlasted the full moon): the round is over
@@ -196,7 +196,7 @@ export default {
       const names = who.map(f => f.seat.name).join(' & ');
       ctx.banner(names ? `${names} ${who.length > 1 ? 'ARE' : 'IS'} THE LAST ONE${who.length > 1 ? 'S' : ''} STANDING` : `${moonF ? moonF.seat.name : 'THE MOON'} CLEARED THE PLANET`, !moonF ? '' : moonF.roundHits === 0 ? `${moonF.seat.name} hit nobody and drinks 2` : `${moonF.seat.name} knocked off ${moonF.roundHits}`, pt);
       ctx.sfx(ctx.hasSound('or-win') ? 'or-win' : 'ding', 0.8);
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === moonF ? 'The moon sets' : who.includes(f) ? 'LAST ONE STANDING' : 'Off the planet', body: f === moonF ? (f.roundHits ? `You knocked off ${f.roundHits}.` : 'You hit nobody. Drink 2.') : who.includes(f) ? `${LAST_P} points.` : 'Drink 1.' });
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === moonF ? 'Round over' : who.includes(f) ? 'LAST ONE STANDING' : 'You are out', body: f === moonF ? (f.roundHits ? `You knocked off ${f.roundHits}.` : 'You hit nobody. Drink 2.') : who.includes(f) ? `${LAST_P} points.` : 'Drink 1.' });
       dirty = true;
     }
     function finish() {

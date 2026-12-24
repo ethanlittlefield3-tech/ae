@@ -2273,9 +2273,9 @@ try {
     ok('DROP throws a meteor at the spot under the moon, and it knocks the friend standing there off the planet', await tv$(i => AE.game.F[i].out && AE.game.F[i].outs === 1 && AE.game.standing.length === 5, h1), JSON.stringify(await tv$(i => [AE.game.F[i].out, AE.game.meteors.length, AE.game.moon.cd], h1)));
     ok('...the moon scores the hit, and the crater leaves glowing moon rocks', await waitFor(tv, m => AE.game.F[m].hits >= 1 && AE.game.rocks.length > 0, M, 5000));
     { const h = H[2]; await tv$(i => AE.game.rockAt(i), h);
-      ok('Running over a moon rock grabs it, and the phone counts it', await waitFor(tv, i => AE.game.F[i].rocks >= 1, h, 5000) && await waitFor(phones[h], () => /ROCKS [1-4]/.test(document.getElementById('pmsg').textContent), null, 6000));
+      ok('Running over a moon rock grabs it, and the phone counts it', await waitFor(tv, i => AE.game.F[i].rocks >= 1, h, 5000) && await waitFor(phones[h], () => /ROCKS: [1-4]/.test(document.getElementById('pmsg').textContent), null, 6000));
       for (let k = 0; k < 8 && !(await tv$(i => AE.game.F[i].shield, h)); k++) { const r0 = await tv$(i => { AE.game.rockAt(i); return AE.game.F[i].rocks; }, h); await waitFor(tv, ([i, r]) => AE.game.F[i].shield || AE.game.F[i].rocks > r, [h, r0], 2500); }
-      ok('Four rocks make a SHIELD, and the phone says so', await tv$(i => AE.game.F[i].shield, h) && await waitFor(phones[h], () => /SHIELD UP/.test(document.getElementById('pmsg').textContent), null, 6000));
+      ok('Four rocks make a SHIELD, and the phone says so', await tv$(i => AE.game.F[i].shield, h) && await waitFor(phones[h], () => /YOU HAVE A SHIELD/.test(document.getElementById('pmsg').textContent), null, 6000));
       await tv.screenshot({ path: 'tests/out/tv-orbit-shield.png' });
       await tv$(i => { AE.game.F[i].safe = 0; AE.game.dropOn(i); }, h);
       ok('A hit pops the shield and its friend stays on the planet', await waitFor(tv, i => !AE.game.F[i].shield && !AE.game.F[i].out, h, 5000), JSON.stringify(await tv$(i => [AE.game.F[i].shield, AE.game.F[i].out], h))); }
