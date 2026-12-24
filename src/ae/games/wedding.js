@@ -180,8 +180,8 @@ export default {
 
     // ----- the wedding program (HUD) -----
     hud.innerHTML = `<div class="prog"><small>THE RECEPTION</small><b>WEDDING<br>CRASHERS</b><i>open bar until last call</i></div>
-      <div class="clock"><small>LAST CALL IN</small><b>3:00</b></div>
-      <div class="haul"><small>SMUGGLED OUT</small><b>0</b><i>/ ${GOAL}</i></div>
+      <div class="clock"><small>TIME LEFT</small><b>3:00</b></div>
+      <div class="haul"><small>CARRIED OUT</small><b>0</b><i>/ ${GOAL}</i></div>
       <div class="mom">${W.map(w => `<span style="--wc:${w.css}">${w.short}</span><b>${w.idle}</b>`).join('')}</div>
       <div class="roster">${Cs.map(c => `<span style="--pc:${ctx.color(c.seat)}"><em>${c.seat.name}</em><u><i></i></u><b></b></span>`).join('')}</div>
       <div class="say"></div><div class="toast"></div>`;
@@ -189,15 +189,16 @@ export default {
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 3; };
     const roster = () => el.roster.forEach((e, i) => { const c = Cs[i]; e.querySelector('b').textContent = c.score; e.classList.toggle('carry', c.carry); e.classList.toggle('hot', !!chaser(c)); });
 
-    let T = 0, phase = 'intro', pt = ctx.test ? 1 : 3, beat = 0, beatT = 0, total = 0;
+    let T = 0, phase = 'intro', pt = ctx.test ? 1 : 4.6, beat = 0, beatT = 0, total = 0;
     const toast = { st: 'off', t: 0, next: 0 };
     let bqDone = !ctx.opt('wcbq', 1);
     const shot = framer(camera, { pitch: 1, side: 0.86, top: 0.74, bottom: 0.8, out: 3.2, into: 1.2, pan: 2.2 });
     const G = { scene, camera, done: false, results: [], headline: '', Cs, W, mom, planner: W[1] || null, bq, toastS: toast, LEN, GOAL, get phase() { return phase; }, get T() { return T; }, get total() { return total; } };
 
-    const screen = c => ctx.screen(c.seat, { kind: 'stick', hint: c.carry ? 'Take it out the side door' : 'Sneak to the bar', buttons: [{ label: 'BLEND IN', sub: 'hold: act natural' }] });
-    Cs.forEach(c => { screen(c); ctx.status(c.seat, { msg: 'SNEAK IN' }); });
-    say(pickOf(SAY.start)); ctx.banner('WEDDING CRASHERS', 'get to the bar. do not get noticed.', ctx.test ? 0.8 : 2.6);
+    const TODO = c => c.carry ? 'TAKE IT OUT THE SIDE DOOR' : 'GET A DRINK AT THE BAR'; // what the phone's top line says while nobody is after them
+    const screen = c => ctx.screen(c.seat, { kind: 'stick', hint: c.carry ? 'Go to the side door' : 'Go to the bar', buttons: [{ label: 'BLEND IN', sub: 'hold to look normal' }] });
+    Cs.forEach(c => { screen(c); ctx.status(c.seat, { msg: TODO(c) }); });
+    say(pickOf(SAY.start)); ctx.banner('WEDDING CRASHERS', 'get a drink, carry it out the side door', ctx.test ? 0.8 : 4.3);
 
     // ----- the rules -----
     function sees(w, c) { // is c in w's cone, and not behind a table? (0 = no, up to 1.35 = right in front of her)
@@ -212,25 +213,25 @@ export default {
       if (!w || w.tgt) w = W.filter(o => !o.tgt).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0];
       c.sus = 1; if (!w) return; // everyone is already chasing somebody: they will come back for you
       c.spotted++; w.st = 'chase'; w.tgt = c; w.chaseT = 0; w.lostT = 0;
-      say(why || pickOf(SAY.spot(c.seat.name, w.short))); ctx.tone({ type: 'square', f0: 660, f1: 990, dur: 0.18, vol: 0.12 }); ctx.vibrate(c.seat, 300); ctx.status(c.seat, { msg: `${w.short} IS COMING` });
+      say(why || pickOf(SAY.spot(c.seat.name, w.short))); ctx.tone({ type: 'square', f0: 660, f1: 990, dur: 0.18, vol: 0.12 }); ctx.vibrate(c.seat, 300); ctx.status(c.seat, { msg: `${w.short} SAW YOU: RUN` });
     }
-    function giveUp(w, line) { const c = w.tgt; if (c) { c.sus = 0.45; if (line) say(line); ctx.status(c.seat, { msg: c.carry ? 'GET IT OUT' : 'SNEAK IN' }); } w.tgt = null; w.st = 'patrol'; w.pause = 1.2; }
+    function giveUp(w, line) { const c = w.tgt; if (c) { c.sus = 0.45; if (line) say(line); ctx.status(c.seat, { msg: TODO(c) }); } w.tgt = null; w.st = 'patrol'; w.pause = 1.2; }
     function caught(c, w) {
       c.caught++; c.sus = 0; c.pour = 0; c.stun = 1.4; if (c.carry) { c.carry = false; c.ch.hold(null); }
       toDoor(c); w.catches++; w.tgt = null; w.st = 'patrol'; w.pause = 1.6;
-      say(pickOf(SAY.caught(c.seat.name, w.short))); snd('wc-out', 'thud', 0.9); ctx.vibrate(c.seat, 500); ctx.banner('OUT!', `${c.seat.name}: that is a sip`, 1.4);
-      ctx.status(c.seat, { msg: 'THROWN OUT' }); screen(c); roster();
+      say(pickOf(SAY.caught(c.seat.name, w.short))); snd('wc-out', 'thud', 0.9); ctx.vibrate(c.seat, 500); ctx.banner('OUT!', c.caught <= 3 ? `${c.seat.name} drinks 1` : c.seat.name, 1.4);
+      ctx.status(c.seat, { msg: c.caught <= 3 ? 'THROWN OUT: DRINK 1' : 'THROWN OUT' }); screen(c); roster();
     }
-    function grab(c) { c.carry = true; c.drinks++; c.ch.hold(c.glass); snd('wc-grab', 'ding', 0.7); ctx.vibrate(c.seat, 80); ctx.status(c.seat, { msg: 'GOT ONE: OUT THE SIDE DOOR' }); screen(c); roster(); }
+    function grab(c) { c.carry = true; c.drinks++; c.ch.hold(c.glass); snd('wc-grab', 'ding', 0.7); ctx.vibrate(c.seat, 80); ctx.status(c.seat, { msg: TODO(c) }); screen(c); roster(); }
     function score(c) {
       c.carry = false; c.ch.hold(null); c.score++; total++; el.haul.textContent = total; el.haul.parentElement.classList.toggle('done', total >= GOAL);
-      say(pickOf(SAY.score(c.seat.name))); snd('wc-score', 'ding', 0.7); ctx.status(c.seat, { msg: `${c.score} SMUGGLED` }); screen(c); roster();
+      say(pickOf(SAY.score(c.seat.name))); snd('wc-score', 'ding', 0.7); ctx.status(c.seat, { msg: `${c.score} OUT. GET ANOTHER` }); screen(c); roster();
       if (total === GOAL) ctx.banner('PARTY CRASHED', 'keep going, the bar is still open', 2);
     }
     G.place = (i, x, z) => { const c = Cs[i]; c.x = x; c.z = z; c.vx = c.vz = 0; c.stun = 0; };
     G.spot = (i, w = 0) => spot(Cs[i], null, W[w]);
-    G.toast = () => { toast.st = 'warn'; toast.t = ctx.test ? 1 : 2.6; el.toast.innerHTML = '<b>*CLINK CLINK*</b>THE TOAST: FREEZE'; el.toast.classList.add('on'); snd('wc-clink', 'ding', 0.8); };
-    G.bouquet = () => { bqDone = true; bq.on = true; bq.fly = 1; let x = 0, z = 0; for (let k = 0; k < 40; k++) { x = -15 + rnd() * 30; z = -8 + rnd() * 17; if (!blocked(x, z, 0.6)) break; } bq.x = x; bq.z = z; bq.g.visible = true; say('THE BRIDE THROWS THE BOUQUET'); ctx.banner('BOUQUET!', 'grab it: worth 2', 1.6); };
+    G.toast = () => { toast.st = 'warn'; toast.t = ctx.test ? 1 : 2.6; el.toast.innerHTML = '<b>*CLINK CLINK*</b>A TOAST IS COMING: STAND STILL'; el.toast.classList.add('on'); snd('wc-clink', 'ding', 0.8); };
+    G.bouquet = () => { bqDone = true; bq.on = true; bq.fly = 1; let x = 0, z = 0; for (let k = 0; k < 40; k++) { x = -15 + rnd() * 30; z = -8 + rnd() * 17; if (!blocked(x, z, 0.6)) break; } bq.x = x; bq.z = z; bq.g.visible = true; say('THE BRIDE THROWS THE BOUQUET'); ctx.banner('BOUQUET!', 'grab it: counts as 2 drinks', 1.6); };
     G.end = () => { if (phase === 'sneak') { T = LEN; } };
     function blocked(x, z, r) { for (const [tx, tz] of TABLES) if (Math.hypot(x - tx, z - tz) < T_R + r) return true; return false; }
     function pushOut(o, r) {
@@ -241,8 +242,8 @@ export default {
     function finish() {
       phase = 'over'; pt = ctx.test ? 1.2 : 3.4; for (const w of W) { w.st = 'patrol'; w.tgt = null; }
       const best = Math.max(...Cs.map(c => c.score)), top = best > 0 ? Cs.filter(c => c.score === best) : [];
-      for (const c of Cs) { c.ch.st.move = top.includes(c) ? 'cheer' : 'sulk'; ctx.screen(c.seat, { kind: 'wait', title: 'LAST CALL', body: `You smuggled out ${c.score}. You got thrown out ${c.caught}×.` }); }
-      ctx.banner('LAST CALL', total >= GOAL ? `${total} drinks smuggled out: the party is crashed` : `only ${total} of ${GOAL}: amateurs`, pt);
+      for (const c of Cs) { c.ch.st.move = top.includes(c) ? 'cheer' : 'sulk'; ctx.screen(c.seat, { kind: 'wait', title: 'Time is up', body: `You carried out ${c.score}. You got thrown out ${c.caught}×.` }); }
+      ctx.banner('LAST CALL', total >= GOAL ? `${total} drinks carried out: the party is crashed` : `only ${total} of ${GOAL} drinks: amateurs`, pt);
       G.results = Cs.map(c => ({ id: c.seat.uid, take: Math.min(3, c.caught), give: top.includes(c) ? 2 : 0, win: top.includes(c), note: `${c.score} smuggled${c.bouquets ? ' · caught the bouquet' : ''}${c.caught ? ` · thrown out ${c.caught}×` : ''}` }));
       G.headline = top.length ? `${top.map(c => c.seat.name).join(' & ')} drank the open bar dry` : 'Nobody got a single drink out';
     }
@@ -299,7 +300,7 @@ export default {
         }
         c.x += c.vx * dt; c.z += c.vz * dt; pushOut(c, RAD);
         if (!live || c.stun > 0) continue;
-        if (!c.carry && atBar(c.x, c.z)) { if (c.pour === 0) ctx.status(c.seat, { msg: 'POURING…' }); c.pour += dt; if (c.pour >= POUR) { c.pour = 0; grab(c); } } else if (c.pour > 0) { c.pour = 0; if (!c.carry) ctx.status(c.seat, { msg: 'SNEAK IN' }); }
+        if (!c.carry && atBar(c.x, c.z)) { if (c.pour === 0) ctx.status(c.seat, { msg: 'WAIT FOR YOUR DRINK' }); c.pour += dt; if (c.pour >= POUR) { c.pour = 0; grab(c); } } else if (c.pour > 0) { c.pour = 0; if (!c.carry) ctx.status(c.seat, { msg: TODO(c) }); }
         if (c.carry && inDoor(c.x, c.z)) score(c);
         // their eyes: the one who sees you best builds your suspicion
         const moving = Math.hypot(c.vx, c.vz) > 0.6, hunted = chaser(c);

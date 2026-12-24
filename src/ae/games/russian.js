@@ -33,9 +33,9 @@ export default {
   tagline: 'One table. One revolver. One flag that says BANG.',
   tags: ['Round the table', 'Last one sitting', 'Bets on every pull'],
   story: 'One toy gun goes round the table. Somewhere in it is a flag that says BANG.',
-  how: ['Your turn: PULL the trigger. BANG and you are out.', 'Scared? SPIN it first, for a sip. Or AIM at a friend, once a game.', 'Aim and it clicks? Now you have to pull it on yourself.', 'Not your turn: bet on BANG or CLICK.'],
+  how: ['Your turn: PULL the trigger. BANG and you are out.', 'Scared? SPIN it first and drink 1. Or AIM at a friend, once a game.', 'Aim and it clicks? Now you must pull it on yourself.', 'Not your turn: bet on BANG or CLICK.'],
   phone: 'Your turn: PULL, SPIN or AIM\nNot your turn: bet BANG or CLICK',
-  drinks: 'Out: drink 2. SPIN: drink 1. The winner hands out 3, the best better hands out 2.',
+  drinks: 'Out: drink 2, first one out 3. SPIN: drink 1. The winner hands out 3, the best at betting 2.',
   wins: 'Be the last one at the table.',
 
   create(ctx) {
@@ -168,7 +168,7 @@ export default {
     const right = c => c.ch.hand.parent && c.ch.hand.parent.parent === c.arms[1] ? c.arms[1] : c.ch.hand.parent.parent;
 
     // ================= the HUD: a back-room betting board =================
-    hud.innerHTML = `<div class="ru-odds"><div class="drum">${Array.from({ length: CH }, (_, i) => `<i style="--a:${i * 60}deg"></i>`).join('')}</div><div class="ot"><small>ODDS</small><b></b><span></span></div></div>
+    hud.innerHTML = `<div class="ru-odds"><div class="drum">${Array.from({ length: CH }, (_, i) => `<i style="--a:${i * 60}deg"></i>`).join('')}</div><div class="ot"><small>BANG ODDS</small><b></b><span></span></div></div>
       <div class="ru-turn"><div class="who"></div><div class="what"></div><div class="tm"><b></b></div></div>
       <div class="ru-boris"><b>BORIS</b><span></span></div>
       <div class="ru-board">${Cs.map(c => `<div class="c" style="--pc:${ctx.color(c.seat)}"><b class="nm">${c.seat.name}</b><span class="pt">0</span><span class="bt"></span></div>`).join('')}</div>
@@ -191,7 +191,7 @@ export default {
       if (spin) { gunS.idx = Math.floor(rnd() * CH); gunS.k = 0; gun.spinV = 30; }
     }
     function paintOdds() {
-      const p = odds(); el.odds.textContent = odd(p); el.gunN.textContent = `${gunS.B} IN THE GUN`;
+      const p = odds(); el.odds.textContent = odd(p); el.gunN.textContent = `${gunS.B} BANG${gunS.B > 1 ? 'S' : ''} IN IT`;
       el.drum.forEach((d, i) => { d.className = i < gunS.k ? 'tried' : i === gunS.k ? 'next' : ''; });
       el.root.classList.toggle('hot', p >= 0.5);
     }
@@ -206,27 +206,27 @@ export default {
     function screen(c) {
       const s = c.seat; if (s.bot) { ctx.screen(s, { kind: 'wait', title: 'bot' }); return; }
       const o = odd(odds()), tn = turn && turn.s;
-      if (phase === 'over') { ctx.screen(s, { kind: 'wait', title: c.win ? 'Last one sitting' : c.out ? 'On the floor' : 'Still sitting', body: `${c.pts} points` }); return; }
+      if (phase === 'over') { ctx.screen(s, { kind: 'wait', title: c.win ? 'You win' : c.out ? 'You are out' : 'Still at the table', body: `${c.pts} points` }); return; }
       if (tn === c && phase === 'choose') {
-        if (turn.picking) { ctx.screen(s, { kind: 'pick', title: 'Aim at who?', body: `Odds ${o}. If it clicks, the gun turns round on you.`, cols: 1, keep: true, options: [...alive().filter(x => x !== c).map(x => ({ id: 't:' + x.i, label: x.seat.name, color: ctx.color(x.seat) })), { id: 'back', label: 'BACK' }] }); return; }
-        ctx.screen(s, { kind: 'pick', title: 'Your turn', body: `Odds: ${o}. ${gunS.B} in the gun.`, cols: 1, keep: true, options: [
-          { id: 'pull', label: 'PULL', sub: 'a click is a point' + (odds() >= 1 / 3 ? ', two at these odds' : '') },
-          { id: 'spin', label: 'SPIN, THEN PULL', sub: `back to ${odd(gunS.B / CH)} · costs a sip` },
-          { id: 'aim', label: 'AIM AT A FRIEND', sub: c.aimUsed ? 'you already used it' : 'once a game · a click turns it on you', off: c.aimUsed || alive().length < 2 }] });
+        if (turn.picking) { ctx.screen(s, { kind: 'pick', title: 'Aim at who?', body: `BANG odds: ${o}. If it clicks, you must pull it on yourself.`, cols: 1, keep: true, options: [...alive().filter(x => x !== c).map(x => ({ id: 't:' + x.i, label: x.seat.name, color: ctx.color(x.seat) })), { id: 'back', label: 'BACK' }] }); return; }
+        ctx.screen(s, { kind: 'pick', title: 'Your turn', body: `BANG odds: ${o}. BANG and you are out.`, cols: 1, keep: true, options: [
+          { id: 'pull', label: 'PULL', sub: `click: +${odds() >= 1 / 3 ? 2 : 1}` },
+          { id: 'spin', label: 'SPIN, THEN PULL', sub: `drink 1, odds ${odd(gunS.B / CH)}` },
+          { id: 'aim', label: 'AIM AT A FRIEND', sub: c.aimUsed ? 'already used' : 'click? you pull on yourself', off: c.aimUsed || alive().length < 2 }] });
         return;
       }
-      if (tn === c && phase === 'pass') { ctx.screen(s, { kind: 'wait', title: 'The gun is coming to you', body: `Odds ${o}. ${gunS.B} in the gun.` }); return; }
-      if (tn === c && phase === 'tension') { ctx.screen(s, { kind: 'one', label: { label: 'SQUEEZE', sub: turn.choice === 'aim' ? `fire at ${turn.tgt.seat.name}` : 'when you dare' } }); return; }
-      if (tn === c) { ctx.screen(s, { kind: 'wait', title: turn.choice === 'aim' ? `Aiming at ${turn.tgt.seat.name}` : turn.forced ? 'It turned round' : 'Gun to your head', body: `Odds ${o}. Hold still.` }); return; }
+      if (tn === c && phase === 'pass') { ctx.screen(s, { kind: 'wait', title: 'Your turn next', body: `BANG odds: ${o}.` }); return; }
+      if (tn === c && phase === 'tension') { ctx.screen(s, { kind: 'one', label: { label: 'SQUEEZE', sub: turn.choice === 'aim' ? `fire at ${turn.tgt.seat.name}` : 'press to pull the trigger' } }); return; }
+      if (tn === c) { ctx.screen(s, { kind: 'wait', title: turn.choice === 'aim' ? `Aiming at ${turn.tgt.seat.name}` : turn.forced ? 'Now pull it on yourself' : 'Gun to your head', body: `BANG odds: ${o}.` }); return; }
       if (betting()) {
         const head = turn.choice === 'aim' ? (turn.tgt === c ? `${tn.seat.name} IS AIMING AT YOU` : `${tn.seat.name} aims at ${turn.tgt.seat.name}`) : turn.forced ? `${tn.seat.name} pulls again` : `${tn.seat.name} has the gun`;
-        ctx.screen(s, { kind: 'pick', title: (c.out ? 'From the floor: ' : '') + head, body: `Odds ${o}. Bet on the next pull.`, cols: 2, keep: true, sel: c.bet, options: optsBet() });
+        ctx.screen(s, { kind: 'pick', title: head, body: `${c.out ? 'You are out, but you still bet. ' : ''}BANG or CLICK? BANG odds: ${o}.`, cols: 2, keep: true, sel: c.bet, options: optsBet() });
         return;
       }
-      ctx.screen(s, { kind: 'wait', title: c.out ? 'On the floor' : 'Sitting tight', body: c.last ? (c.last.right ? `You called it: +${c.last.gain}` : 'Wrong call. Nothing.') : `${c.pts} points`, sub: c.out ? 'You still bet on every pull.' : '' });
+      ctx.screen(s, { kind: 'wait', title: c.last ? (c.last.right ? `Right! +${c.last.gain}` : 'Wrong bet') : c.out ? 'You are out' : 'Watch the big screen', body: `${c.pts} points`, sub: c.out ? 'You still bet every turn.' : '' });
     }
     const screens = () => { for (const c of Cs) screen(c); };
-    const status = c => ctx.status(c.seat, { msg: `${c.out ? 'ON THE FLOOR' : 'SITTING'} · ${c.pts} PTS` });
+    const status = c => ctx.status(c.seat, { msg: `${c.out ? 'OUT' : 'STILL IN'} · ${c.pts} POINT${c.pts === 1 ? '' : 'S'}` });
 
     function startTurn(c, forced = false) {
       if (!forced && T >= LIMIT && n > 1) { finishGame('vodka'); return; }
@@ -234,7 +234,7 @@ export default {
       for (const o of Cs) { o.bet = null; o.last = null; o.botB = 0.5 + rnd() * 2.2; }
       c.botT = (ctx.test ? 0.4 : 1.2) + rnd() * 1.6;
       gun.owner = c;
-      if (forced) { tense(); el.who.textContent = c.seat.name; el.what.textContent = 'THE GUN TURNS ROUND: PULL AGAIN'; }
+      if (forced) { tense(); el.who.textContent = c.seat.name; el.what.textContent = 'MUST PULL IT ON THEMSELVES'; }
       else {
         phase = 'pass'; pt = ctx.test ? 0.85 : 1.25; gun.mode = 'slide'; gun.from.copy(gun.pos); gun.slideT = 0;
         el.who.textContent = c.seat.name; el.what.textContent = 'HAS THE GUN'; say(pickOf(SAY.turn(c.seat.name)));
@@ -247,7 +247,7 @@ export default {
     function choose(kind, tgt) {
       const c = turn.s; if (phase !== 'choose' || turn.choice) return;
       turn.choice = kind; turn.tgt = tgt || null; turn.picking = false;
-      if (kind === 'spin') { c.spins++; phase = 'spin'; pt = ctx.test ? 0.6 : 1.4; gunS.idx = Math.floor(rnd() * CH); gunS.k = 0; gun.spinV = 34; snd('ru-spin', 'click', 0.9, 0.8); el.what.textContent = 'SPINS IT (ONE SIP)'; say(pickOf(SAY.spin(c.seat.name))); }
+      if (kind === 'spin') { c.spins++; phase = 'spin'; pt = ctx.test ? 0.6 : 1.4; gunS.idx = Math.floor(rnd() * CH); gunS.k = 0; gun.spinV = 34; snd('ru-spin', 'click', 0.9, 0.8); el.what.textContent = 'SPINS IT (DRINKS 1)'; say(pickOf(SAY.spin(c.seat.name))); }
       else { tense(); if (kind === 'aim') { c.aimUsed = true; el.what.textContent = `AIMS AT ${tgt.seat.name}`; say(pickOf(SAY.aim(c.seat.name, tgt.seat.name))); ctx.vibrate(tgt.seat, 300); } else { el.what.textContent = 'PULLS'; say(pickOf(SAY.pull)); } }
       turn.p0 = odds(); paintOdds(); paintBoard(); screens();
     }
@@ -266,7 +266,7 @@ export default {
         phase = 'reveal'; pt = ctx.test ? 1.6 : 3.4; turn.after = 'bang';
       } else {
         snd('ru-click', 'click', 1, 0.9); popText('click.', 'click');
-        if (aimed) { el.what.textContent = 'CLICK. THE GUN TURNS ROUND'; say(pickOf(SAY.backfire(c.seat.name))); turn.after = 'backfire'; }
+        if (aimed) { el.what.textContent = 'CLICK. THE GUN TURNS AROUND'; say(pickOf(SAY.backfire(c.seat.name))); turn.after = 'backfire'; }
         else { const steel = turn.choice === 'pull' && p >= 1 / 3; c.pts += steel ? 2 : 1; c.clicks++; plus(c, steel ? '+2' : '+1', 'up'); el.what.textContent = steel ? 'CLICK. NERVES OF STEEL (+2)' : 'CLICK (+1)'; say(pickOf(steel ? SAY.steel(c.seat.name) : SAY.click(c.seat.name))); c.mood = 1.2; c.moodK = 'phew'; turn.after = 'click'; }
         phase = 'reveal'; pt = ctx.test ? 1 : 2.1;
       }
@@ -294,9 +294,9 @@ export default {
       phase = 'over'; pt = ctx.test ? 1.5 : 4.5; ended = why; turn = turn ? { ...turn, locked: true } : null;
       const live = alive(), best = Math.max(0, ...live.map(c => c.pts)), win = n === 1 ? (Cs[0].clicks >= 3 ? [Cs[0]] : []) : why === 'vodka' ? live.filter(c => c.pts === best) : live;
       for (const c of Cs) c.win = win.includes(c);
-      el.who.textContent = win.length ? win.map(c => c.seat.name).join(' & ') : 'NOBODY'; el.what.textContent = why === 'vodka' ? 'THE VODKA RAN OUT' : 'LAST ONE SITTING';
+      el.who.textContent = win.length ? win.map(c => c.seat.name).join(' & ') : 'NOBODY'; el.what.textContent = why === 'vodka' ? 'TIME IS UP: MOST POINTS WINS' : 'LAST ONE AT THE TABLE';
       say(why === 'vodka' ? SAY.vodka[0] : win.length ? pickOf(SAY.win(win[0].seat.name)) : 'THE HOUSE WINS.');
-      ctx.banner(win.length ? `${win.map(c => c.seat.name).join(' & ')} OWNS THE ROOM` : 'THE HOUSE WINS', why === 'vodka' ? 'the vodka ran out' : 'last one sitting', pt);
+      ctx.banner(win.length ? `${win.map(c => c.seat.name).join(' & ')} OWNS THE ROOM` : 'THE HOUSE WINS', why === 'vodka' ? 'time is up: most points wins' : 'last one at the table', pt);
       snd('ru-win', 'ding', 0.8); paintBoard(); screens();
     }
     function results() {
@@ -460,7 +460,7 @@ export default {
     G.knockAllBut = i => { for (const c of Cs) if (c.i !== i && !c.out) knock(c); finishGame('last'); };
 
     for (const c of Cs) { status(c); ctx.screen(c.seat, { kind: 'wait', title: 'Take a seat', body: 'Boris is loading the gun.' }); }
-    say(pickOf(SAY.open)); ctx.banner('RUSSIAN', 'last one sitting wins', ctx.test ? 0.8 : 2.8);
+    say(pickOf(SAY.open)); ctx.banner('RUSSIAN', 'last one at the table wins', ctx.test ? 0.8 : 3.4);
     el.who.textContent = 'BORIS'; el.what.textContent = 'IS LOADING THE GUN';
     load(true); paintOdds(); paintBoard();
     return G;

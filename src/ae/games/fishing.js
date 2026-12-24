@@ -49,9 +49,9 @@ export default {
   tagline: 'Hold. Let go. Outrun the warden.',
   tags: ['Side view', 'Everyone at once', '3 casts + a boat chase'],
   story: 'Uncle Dale is teaching you to fish with dynamite. The game warden is not happy.',
-  how: ['HOLD to light it. LET GO to throw. Longer hold, bigger fish.', 'Hold too long and it blows up in your hand.', 'Then the warden chases your boat. Throw dynamite at him.', 'Stuck on a sandbar? Everyone HOLD to push.'],
-  phone: 'HOLD: light it\nLET GO: throw it\nOn the sandbar: HOLD to push',
-  drinks: 'Lightest catch drinks 2, heaviest hands out 2. Blow yourself up: drink 1.',
+  how: ['HOLD to light it. LET GO to throw. Longer hold, bigger fish.', 'Hold too long and it blows up in your hand.', 'Then the warden chases your boat. Throw dynamite at him, or he takes the biggest fish.', 'Stuck on a sandbar? Everyone holds PUSH.'],
+  phone: 'HOLD: light it\nLET GO: throw it\nOn a sandbar: hold PUSH',
+  drinks: 'Heaviest catch hands out 2, lightest drinks 2. Blow up or lose a fish: drink 1. Hit the warden: hand out 1.',
   wins: 'Have the heaviest fish at the end.',
 
   create(ctx) {
@@ -286,14 +286,14 @@ export default {
       sandbar() { if (!run.bar) { run.barX = bx + PL + 2.2; sandbar.position.x = run.barX; startBar(); } },
       bust(U = W) { bust(U); },
     };
-    const throwPad = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'HOLD', sub: inBoat ? 'let go to throw at the warden' : 'let go to throw' } });
-    const pushPad = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'PUSH', sub: 'hold to push off the sandbar' } });
+    const throwPad = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'HOLD', sub: inBoat ? 'let go: hit the warden' : 'let go to throw' } });
+    const pushPad = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'PUSH', sub: 'hold it down' } });
 
     function startCast() {
-      cast++; phase = 'intro'; pt = ctx.test ? 0.8 : 2.2; dealFish(); syncFish();
+      cast++; phase = 'intro'; pt = ctx.test ? 0.8 : cast === 1 ? 4 : 2.2; dealFish(); syncFish();
       for (const c of C) { Object.assign(c, { held: 0, lit: false, done: false, fly: null, wasDown: !c.seat.bot, botHold: 0.6 + Math.random() * 2.25, botAt: 0.3 + Math.random() * 1.8 }); c.hold.visible = false; c.bar.visible = false; c.thrown.visible = false; c.ch.st.move = 'stand'; throwPad(c); ctx.status(c.seat, { msg: `CAST ${cast} OF ${CASTS}` }); }
       el.cast.textContent = `CAST ${cast} / ${CASTS}`; board();
-      ctx.banner(`CAST ${cast}`, cast === 1 ? 'hold to light · let go to throw' : cast === CASTS ? (CHASE > 0 ? 'last one off the dock' : 'last one. go big.') : '', ctx.test ? 0.7 : 1.8);
+      ctx.banner(`CAST ${cast}`, cast === 1 ? 'hold to light it, let go to throw' : cast === CASTS ? 'last cast' : '', ctx.test ? 0.7 : cast === 1 ? 3.7 : 1.8);
     }
     function light(c) { c.lit = true; c.held = 0; c.hold.visible = true; c.bar.visible = true; if (c.ch.st.move !== 'duck') c.ch.st.move = 'stand'; ctx.tone({ type: 'square', f0: 1400, f1: 1800, dur: 0.05, vol: 0.04 }); }
     function fuse(c, dt) {
@@ -306,8 +306,8 @@ export default {
       fx(booms, px(c), (inBoat ? DECK : 0) + 1.2, pz(c)); snd('df-self', 'buzz', 1); ctx.vibrate(c.seat, 500); c.ch.st.move = 'sit';
       if (c.catch.length) { const big = c.catch.reduce((m, f) => f.lb > m.lb ? f : m, c.catch[0]); c.catch.splice(c.catch.indexOf(big), 1); pop(`${c.seat.name} HELD IT TOO LONG`, `there goes the ${big.def.name.toLowerCase()} (${big.lb} lb)`); }
       else pop(`${c.seat.name} HELD IT TOO LONG`, 'nothing to lose but eyebrows');
-      if (inBoat) { c.stun = 2.2; ctx.status(c.seat, { msg: 'KABOOM. IN YOUR HAND. SIP.' }); }
-      else { c.done = true; ctx.screen(c.seat, { kind: 'wait', title: 'KABOOM', body: 'In your hand. Sip.' }); }
+      if (inBoat) { c.stun = 2.2; ctx.status(c.seat, { msg: 'BLEW UP IN YOUR HAND: DRINK 1' }); }
+      else { c.done = true; ctx.screen(c.seat, { kind: 'wait', title: 'KABOOM', body: 'You held it too long. Drink 1.' }); }
       board();
     }
     function throwIt(c) {
@@ -338,15 +338,15 @@ export default {
       const got = fish.filter(f => !f.dead && Math.hypot(f.x - f0.x, (f.y - f0.y) * 1.2) < BLAST);
       for (const f of got) { f.dead = true; f.by = c; f.up = 0; c.catch.push(f); if (inBoat && f.def.len > 2) run.monster = true; }
       if (got.length) { const best = got.reduce((m, f) => f.lb > m.lb ? f : m); const sum = Math.round(got.reduce((a, f) => a + f.lb, 0) * 10) / 10; setTimeout(() => { if (!dead) gain(c, `+${sum} LB`, sum >= 15); }, 1500); if (best.def.rare || best.lb >= 15) pop(`${c.seat.name}: ${best.def.name}!`, best.def.boot ? '0 lb. it is a boot.' : `${best.lb} lb`); ctx.status(c.seat, { msg: `+${sum} LB` }); }
-      else if (f0.state !== 'in') { ctx.status(c.seat, { msg: 'NOTHING. JUST WET.' }); if (!inBoat) gain(c, 'JUST WET', false); }
+      else if (f0.state !== 'in') { ctx.status(c.seat, { msg: 'NO FISH' }); if (!inBoat) gain(c, 'JUST WET', false); }
       c.fly = null; board();
     }
 
     // ----- act 2: the siren, the cut to the boat, the chase -----
     function startSiren() {
       phase = 'siren'; pt = ctx.test ? 1.2 : 3.2; el.siren.classList.add('on'); pop('UH OH', 'is that a siren?');
-      ctx.banner('GAME WARDEN!', 'everybody in Uncle Dale\'s boat', ctx.test ? 1 : 2.6);
-      for (const c of C) { c.ch.st.move = 'panic'; ctx.screen(c.seat, { kind: 'wait', title: 'THE WARDEN!', body: 'Everybody in Uncle Dale\'s boat. Make for the county line.' }); ctx.status(c.seat, { msg: 'RUN' }); }
+      ctx.banner('GAME WARDEN!', 'everybody into the boat', ctx.test ? 1 : 2.6);
+      for (const c of C) { c.ch.st.move = 'panic'; ctx.screen(c.seat, { kind: 'wait', title: 'THE WARDEN!', body: 'Everybody into the boat.' }); ctx.status(c.seat, { msg: 'RUN' }); }
     }
     function setupChase() {
       inBoat = true; post.visible = false; boat.visible = wb.visible = ride.visible = trees.im.visible = weeds.im.visible = rocks.im.visible = true; sandbar.visible = bridge.visible = line.visible = true;
@@ -368,12 +368,12 @@ export default {
     }
     function startBar() {
       run.bar = { p: 0, t: 0, done: false }; vb = 0; shake = 0.5; snd('df-grind', 'thud', 0.9); say('bar');
-      pop('SANDBAR!', 'everybody HOLD to push'); ctx.banner('PUSH!', 'hold the button', ctx.test ? 0.8 : 1.4);
-      for (const c of C) { if (c.lit) throwIt(c); c.push = false; c.botPush = 0.2 + Math.random() * 0.8; pushPad(c); ctx.status(c.seat, { msg: 'SANDBAR. HOLD TO PUSH.' }); }
+      pop('SANDBAR!', 'everybody hold PUSH'); ctx.banner('PUSH!', '', ctx.test ? 0.8 : 1.4);
+      for (const c of C) { if (c.lit) throwIt(c); c.push = false; c.botPush = 0.2 + Math.random() * 0.8; pushPad(c); ctx.status(c.seat, { msg: 'STUCK: HOLD PUSH' }); }
     }
     function endBar() {
       run.bar.done = true; vb = 1.5; pop('OFF THE BAR!', ''); snd('df-splash', 'thud', 0.5);
-      for (const c of C) { c.push = false; if (c.stun <= 0) c.ch.st.move = 'stand'; c.wasDown = !c.seat.bot && ctx.ctl(c.seat).down(0); throwPad(c); ctx.status(c.seat, { msg: 'GO GO GO' }); }
+      for (const c of C) { c.push = false; if (c.stun <= 0) c.ch.st.move = 'stand'; c.wasDown = !c.seat.bot && ctx.ctl(c.seat).down(0); throwPad(c); ctx.status(c.seat, { msg: 'HIT THE WARDEN' }); }
     }
     function hitLaw(U, c) {
       c.hits++; U.hits++; ctx.vibrate(c.seat, 200); snd('df-clang', 'thud', 0.8); shake = Math.max(shake, 0.35);
@@ -385,7 +385,7 @@ export default {
       } else {
         D.fly = 0; pop(`${c.seat.name} SANK THE DEPUTY!`, spill ? `he drops your ${spill.def.name.toLowerCase()} (${spill.lb} lb)` : 'he will be fine. the jet ski will not.');
       }
-      ctx.status(c.seat, { msg: U === W ? 'DIRECT HIT. HAND ONE OUT.' : 'DEPUTY DOWN. HAND ONE OUT.' }); board();
+      ctx.status(c.seat, { msg: U === W ? 'YOU HIT HIM: HAND OUT 1' : 'DEPUTY HIT: HAND OUT 1' }); board();
     }
     function hatOff() { if (W.hatT < 1.8) return; W.hatT = 0; scene.attach(wHat); wHat.userData.v = [1.5 + Math.random(), 5.5]; }
     function bust(U) {
@@ -395,7 +395,7 @@ export default {
       if (!all.length) { pop('BUSTED!', 'nothing aboard, so Dale gets a ticket'); return; }
       const [o, f] = all.reduce((m, e) => e[1].lb > m[1].lb ? e : m);
       o.catch.splice(o.catch.indexOf(f), 1); o.lost++; U.evid.push(f); G.lastBust = { i: C.indexOf(o), lb: f.lb };
-      flyFish(() => [px(o), DECK + 1.4, pz(o)], () => [U.x, 1.4, U.g.position.z]); ctx.vibrate(o.seat, 400); ctx.status(o.seat, { msg: 'CONFISCATED. SIP.' });
+      flyFish(() => [px(o), DECK + 1.4, pz(o)], () => [U.x, 1.4, U.g.position.z]); ctx.vibrate(o.seat, 400); ctx.status(o.seat, { msg: 'HE TOOK YOUR FISH: DRINK 1' });
       pop('BUSTED!', `${U === W ? 'the warden' : 'the deputy'} takes ${o.seat.name}'s ${f.lb} lb ${f.def.name.toLowerCase()}`); board();
     }
     function startEscape() {
@@ -481,12 +481,13 @@ export default {
           if (down && !c.lit) light(c);
           if (c.lit) { fuse(c, dt); if (c.held >= FUSE) selfBoom(c); else if (!down) throwIt(c); }
         }
-        if (pt <= 0 || C.every(c => c.done)) { for (const c of C) if (c.lit) throwIt(c); else if (!c.done) { c.done = true; ctx.screen(c.seat, { kind: 'wait', title: 'Too slow', body: 'You did not throw. No fish for you.' }); } phase = 'boom'; pt = ctx.test ? 3.5 : 5; }
+        if (pt <= 0 || C.every(c => c.done)) { for (const c of C) if (c.lit) throwIt(c); else if (!c.done) { c.done = true; ctx.screen(c.seat, { kind: 'wait', title: 'Too slow', body: 'You did not throw. No fish.' }); } phase = 'boom'; pt = ctx.test ? 3.5 : 5; }
       } else if (phase === 'boom') { if (pt <= 0 && C.every(c => !c.fly)) { if (cast < CASTS) startCast(); else if (CHASE > 0) startSiren(); else { phase = 'end'; finish(); } } }
       else if (phase === 'siren') { if (pt <= 0) { phase = 'cut'; pt = 0.5; cutDone = false; el.fade.classList.add('on'); } }
       else if (phase === 'cut') {
         if (!cutDone && pt <= 0.25) { cutDone = true; setupChase(); }
-        if (pt <= 0) { phase = 'chasein'; pt = ctx.test ? 1 : 2.6; el.fade.classList.remove('on'); ctx.banner('THE CHASE', 'throw it at the warden · make the county line', ctx.test ? 0.9 : 2.2); for (const c of C) { throwPad(c); ctx.status(c.seat, { msg: 'HIT THE WARDEN' }); } }
+        if (pt <= 0) { phase = 'chasein'; pt = ctx.test ? 1 : 2.6; el.fade.classList.remove('on'); ctx.banner('THE CHASE', '', ctx.test ? 0.9 : 2.2); for (const c of C) { throwPad(c); ctx.status(c.seat, { msg: 'HIT THE WARDEN' }); }
+          ctx.brief({ title: 'THE WARDEN IS CHASING YOU', text: 'Throw dynamite at him. Get to the county line.', each: () => ({ title: 'HIT THE WARDEN', body: 'If he catches the boat, he takes the biggest fish.\n\nHOLD: light it\nLET GO: throw when your arrow is on him' }) }); }
       } else if (phase === 'chasein') { for (const c of C) if (c.wasDown && !c.seat.bot && !ctx.ctl(c.seat).down(0)) c.wasDown = false; if (pt <= 0) { phase = 'chase'; ctx.sfx('ding', 0.5); } }
       else if (phase === 'escape') { if (pt <= 0) { phase = 'end'; finish(); } }
 
@@ -516,7 +517,7 @@ export default {
         // fish: left behind ones are dealt again up ahead
         fish.forEach((f, i) => { const gone = f.dead ? !f.mesh.visible : f.x < cx - 22; if (gone) { const p = pool.find(p => p.def === f.def); fish[i] = chaseFish(p, f.mesh, 20 + rnd() * 14); } });
         slideBy();
-        el.cast.textContent = phase === 'escape' ? 'ACROSS THE COUNTY LINE' : `THE CHASE · ${Math.max(0, Math.round(run.lineX - bx - PL))} FT TO THE COUNTY LINE`;
+        el.cast.textContent = phase === 'escape' ? 'ACROSS THE COUNTY LINE' : `THE CHASE · ${Math.max(0, Math.round(run.lineX - bx - PL))} FT TO GO`;
         el.me.style.left = (Math.min(1, Math.max(0, bx / run.lineX)) * 100).toFixed(1) + '%'; el.wd.style.left = (Math.min(1, Math.max(0, W.x / run.lineX)) * 100).toFixed(1) + '%';
         if (megT > 0 && W.on) { const [l, t, on] = screenAt(W.x - 0.5, 3.4, 0.3); el.meg.style.left = l; el.meg.style.top = t; el.meg.style.visibility = on ? 'visible' : 'hidden'; }
       }

@@ -16,20 +16,20 @@ const TRAIN_V = 19, TL = 38, WARN = 2.6, NUMB = 3.5, DRAFT = 1.0;
 // each kind of junk: how quickly it answers the stick, how heavy it is in a shove, and a hair of top speed
 const JUNK = [
   { name: 'SHOPPING CART', grip: 8, wt: 0.8, top: 1.02, note: 'Light and twitchy' },
-  { name: 'BATHTUB', grip: 5.5, wt: 1.35, top: 0.99, note: 'Heavy. Slides around' },
-  { name: 'COUCH', grip: 6.5, wt: 1.1, top: 1, note: 'Comfy. Does everything OK' },
-  { name: 'FRIDGE', grip: 6, wt: 1.6, top: 0.97, note: 'Heaviest. Shove people around' },
+  { name: 'BATHTUB', grip: 5.5, wt: 1.35, top: 0.99, note: 'Heavy. Slides a lot' },
+  { name: 'COUCH', grip: 6.5, wt: 1.1, top: 1, note: 'OK at everything' },
+  { name: 'FRIDGE', grip: 6, wt: 1.6, top: 0.97, note: 'Heavy. Shove people' },
   { name: 'PORTA-POTTY', grip: 7, wt: 1.25, top: 0.99, note: 'Tall, heavy, smells' },
-  { name: 'OFFICE CHAIR', grip: 9, wt: 0.6, top: 1.04, note: 'Fastest. Gets pushed around' },
+  { name: 'OFFICE CHAIR', grip: 9, wt: 0.6, top: 1.04, note: 'Fast. Easy to shove' },
   { name: 'WHEELBARROW', grip: 7.5, wt: 0.9, top: 1.01, note: 'One wheel. Grips well' },
 ];
 const aJunk = k => (/^[AEIOU]/.test(JUNK[k].name) ? 'AN ' : 'A ') + JUNK[k].name;
 // the parts of town: one per sprint
 const DIST = [
-  { id: 'alleys', name: 'THE BACK ALLEYS', tip: 'steam vents launch you. dumpsters do not move', bg: 0x2b2a28, fog: [34, 72], hemi: [0xfff1dc, 0x4a4036, 1.35], sun: [0xffe2b0, 2.1], walk: 0x8f8c86, ground: 0x34302c },
-  { id: 'yard', name: 'THE TRAIN YARD', tip: 'trains cross the road. pull back to brake', bg: 0x3e3a34, fog: [34, 72], hemi: [0xffe6c4, 0x4a3a2c, 1.3], sun: [0xffc58a, 2.0], walk: 0x6f665b, ground: 0x4a4238 },
-  { id: 'under', name: 'UNDER THE BRIDGE', tip: 'pillars in the road. potholes everywhere', bg: 0x10141d, fog: [26, 62], hemi: [0x8a9cd8, 0x2a2018, 1.3], sun: [0xb8c8ff, 1.15], walk: 0x6a6e76, ground: 0x242933, night: true },
-  { id: 'site', name: 'THE BUILDING SITE', tip: 'ditches across the road. take a ramp or hop', bg: 0x4c4840, fog: [34, 74], hemi: [0xfff4e0, 0x5a4a38, 1.4], sun: [0xfff0d0, 2.2], walk: 0x9a8a70, ground: 0x6b5a44 },
+  { id: 'alleys', name: 'THE BACK ALLEYS', tip: 'steam throws you up. steer around dumpsters', bg: 0x2b2a28, fog: [34, 72], hemi: [0xfff1dc, 0x4a4036, 1.35], sun: [0xffe2b0, 2.1], walk: 0x8f8c86, ground: 0x34302c },
+  { id: 'yard', name: 'THE TRAIN YARD', tip: 'train coming? pull back to brake', bg: 0x3e3a34, fog: [34, 72], hemi: [0xffe6c4, 0x4a3a2c, 1.3], sun: [0xffc58a, 2.0], walk: 0x6f665b, ground: 0x4a4238 },
+  { id: 'under', name: 'UNDER THE BRIDGE', tip: 'steer around pillars. hop over holes', bg: 0x10141d, fog: [26, 62], hemi: [0x8a9cd8, 0x2a2018, 1.3], sun: [0xb8c8ff, 1.15], walk: 0x6a6e76, ground: 0x242933, night: true },
+  { id: 'site', name: 'THE BUILDING SITE', tip: 'ditch ahead? take a ramp or hop', bg: 0x4c4840, fog: [34, 74], hemi: [0xfff4e0, 0x5a4a38, 1.4], sun: [0xfff0d0, 2.2], walk: 0x9a8a70, ground: 0x6b5a44 },
 ];
 const TICKER = [
   'POLICE ADVISE RESIDENTS TO STAY INDOORS AND HIDE THEIR SHOPPING CARTS',
@@ -54,8 +54,8 @@ export default {
   tagline: 'Junk cars. Four bad parts of town. Live on Sky 6.',
   tags: ['Race', 'Everyone for themselves', 'First to 3'],
   story: 'A junk car race on live TV. Fall behind and you explode.',
-  how: ['Your car drives itself. You steer, brake and HOP over junk.', 'Yellow arrows and baggies make you faster. Oil, fire and red barrels are bad.', 'Brake for trains.', 'Fall off the bottom of the screen and you are out. Last car left wins the sprint.'],
-  phone: 'Stick left and right: steer\nStick back: brake\nHOP: jump over junk',
+  how: ['Your car drives itself. You steer, brake and HOP over junk.', 'Yellow arrows and baggies make you faster. Oil, fire and red barrels are bad.', 'Brake for trains.', 'Fall off the bottom of the screen and you explode. First to finish or last car left wins the sprint.'],
+  phone: 'Stick left and right: steer\nStick back: brake\nHOP: jump over junk\nExploded? THROW OIL at the leader',
   drinks: 'Explode: drink 1. Hit by a train: drink 2. The winner hands out 3.',
   wins: 'Win the most sprints.',
 
@@ -390,15 +390,15 @@ export default {
     let T = 0, phase = 'intro', pt = 0, rt = 0, sprint = 0, lead = null, camD = 0, camA = 0, uiT = 0, vent = 0;
     const G = { scene, camera, done: false, results: [], headline: '', C, CAP, at, picks, get feats() { return feats; }, get phase() { return phase; }, get sprint() { return sprint; }, get lead() { return lead; }, get rt() { return rt; }, get END() { return END; }, get dist() { return D.id; }, get crosses() { return crosses; } };
 
-    const padFor = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Steer · pull back to brake', buttons: [{ label: 'HOP', sub: 'jump the junk' }] });
+    const padFor = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Steer. Pull back: brake', buttons: [{ label: 'HOP', sub: 'jump over junk' }] });
     function startSprint() {
-      sprint++; D = DIST[FORCE >= 0 ? FORCE % 4 : order[(sprint - 1) % 4]]; phase = 'intro'; pt = ctx.test ? 1 : 3.4; rt = 0; buildTrack(); lead = null; el.clock.textContent = ''; el.clock.classList.remove('low'); el.where.textContent = D.name; hud.classList.toggle('night', !!D.night);
+      sprint++; D = DIST[FORCE >= 0 ? FORCE % 4 : order[(sprint - 1) % 4]]; phase = 'intro'; pt = ctx.test ? 1 : 4.4; rt = 0; buildTrack(); lead = null; el.clock.textContent = ''; el.clock.classList.remove('low'); el.where.textContent = D.name; hud.classList.toggle('night', !!D.night);
       C.forEach((c, i) => { const row = Math.floor(i / 4), col = i % 4;
         Object.assign(c, { d: 6 - row * 2.4, lat: (col - 1.5) * 1.8 + (row ? 0.9 : 0), v: 0, lv: 0, y: 0, vy: 0, boost: 0, slip: 0, slow: 0, numb: 0, ditch: 0, draft: 0, brake: 0, hopT: 0, steer: 0, out: false, msg: '' }); c.root.visible = true; c.flame.visible = c.burn.visible = c.wind.visible = c.ring.visible = false; c.beam.visible = !!D.night; c.ch.st.move = 'drive'; c.ch.st.spin = 0; padFor(c);
         ctx.status(c.seat, { msg: `${JUNK[c.kind].name}: ${JUNK[c.kind].note}` }); });
       const p = place(startArrows, 13, 0, 0.07); startArrows.visible = true; camD = 4; camA = Math.atan2(p.tz, p.tx);
       board(); head(C.length === 1 ? `SPRINT ${sprint}: ONE JUNK CAR VERSUS THE CLOCK IN ${D.name}` : `SPRINT ${sprint}: ${C.length} JUNK CARS TEAR THROUGH ${D.name}`, 3);
-      ctx.banner(sprint === 1 ? 'START YOUR JUNK' : `SPRINT ${sprint}`, `${D.name.toLowerCase()}: ${D.tip}`, ctx.test ? 0.8 : 2.8);
+      ctx.banner(sprint === 1 ? 'START YOUR JUNK' : `SPRINT ${sprint}`, D.tip, ctx.test ? 0.8 : 4);
     }
     function explode(c, why) {
       if (c.out) return;
@@ -406,13 +406,13 @@ export default {
       if (why === 'train') c.trains++;
       snd(Math.random() < 0.5 ? 'al-boom' : 'al-boom2', 0.9, 'buzz'); ctx.vibrate(c.seat, 400);
       head(why === 'clock' ? `${c.seat.name} RAN OUT OF TIME. AND THEN EXPLODED.` : why === 'train' ? `${c.seat.name} GOT HIT BY A TRAIN. ON LIVE TELEVISION.` : `${c.seat.name} FELL OUT OF THE SHOT AND EXPLODED`, 2.5);
-      ctx.screen(c.seat, { kind: 'one', label: { label: 'THROW OIL', sub: 'in front of the leader' } }); ctx.status(c.seat, { msg: why === 'train' ? 'FLATTENED' : 'KABOOM' }); c.msg = 'x'; board();
+      ctx.screen(c.seat, { kind: 'one', label: { label: 'THROW OIL', sub: 'in front of the leader' } }); ctx.status(c.seat, { msg: why === 'train' ? 'HIT BY A TRAIN: DRINK 2' : 'YOU EXPLODED: DRINK 1' }); c.msg = 'x'; board();
     }
     function endSprint(winner) {
       phase = 'over'; pt = ctx.test ? 1.4 : 3.4; startArrows.visible = false; train.visible = false;
-      if (winner) { winner.wins++; ctx.banner(`${winner.seat.name} WINS THE SPRINT`, `${winner.wins} of ${TARGET}`, pt); head(`${winner.seat.name} WINS SPRINT ${sprint} IN ${aJunk(winner.kind)}`, 9); snd('al-win', 0.8, 'ding'); winner.ch.st.move = 'cheer'; }
-      else { ctx.banner('NOBODY MADE IT', 'that is a lot of explosions', pt); head('NO SURVIVORS. BACK TO YOU IN THE STUDIO.', 9); }
-      boardKey = ''; board(); for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: winner === c ? 'You won the sprint' : c.out ? 'Kaboom' : 'Next sprint coming', body: winner ? `${winner.seat.name} has ${winner.wins} of ${TARGET}.` : 'Everybody blew up.' });
+      if (winner) { winner.wins++; ctx.banner(`${winner.seat.name} WINS THE SPRINT`, `sprints won: ${winner.wins} of ${TARGET}`, pt); head(`${winner.seat.name} WINS SPRINT ${sprint} IN ${aJunk(winner.kind)}`, 9); snd('al-win', 0.8, 'ding'); winner.ch.st.move = 'cheer'; }
+      else { ctx.banner('NOBODY MADE IT', 'everyone exploded', pt); head('NO SURVIVORS. BACK TO YOU IN THE STUDIO.', 9); }
+      boardKey = ''; board(); for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: winner === c ? 'You won the sprint' : c.out ? 'You exploded' : 'Sprint over', body: winner ? `${winner.seat.name} has won ${winner.wins} of ${TARGET}.` : 'Everybody exploded.' });
     }
     function finish() {
       const best = Math.max(...C.map(c => c.wins)), top = C.filter(c => c.wins === best && best > 0);
@@ -562,7 +562,7 @@ export default {
       if ((uiT -= dt) <= 0) {
         uiT = 0.1; const r = board();
         if (END > 0) C.forEach((c, i) => { el.dots[i].style.left = `${Math.max(0, Math.min(1, c.d / END)) * 100}%`; el.dots[i].classList.toggle('out', c.out); });
-        if (racing) r.forEach((c, i) => { if (c.out) return; const m = `${ord(i + 1)} OF ${C.length}${c.numb > 0 ? ' · NUMB' : c.boost > 0 ? ' · RUSH' : c.draft > 0.25 ? ' · DRAFTING' : c.brake > 0.4 ? ' · BRAKING' : ''}`; if (m !== c.msg) { c.msg = m; ctx.status(c.seat, { msg: m }); } });
+        if (racing) r.forEach((c, i) => { if (c.out) return; const m = `${ord(i + 1)} OF ${C.length}${c.numb > 0 ? ' · NOTHING SLOWS YOU' : c.boost > 0 ? ' · FAST' : c.draft > 0.25 ? ' · SPEEDING UP' : c.brake > 0.4 ? ' · BRAKING' : ''}`; if (m !== c.msg) { c.msg = m; ctx.status(c.seat, { msg: m }); } });
       }
       // place everything
       for (const c of C) {

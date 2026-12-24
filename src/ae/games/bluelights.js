@@ -33,7 +33,7 @@ export default {
   tags: ['Side-scroller', 'Last one running', '3 runs'],
   story: 'The cops are here. Run through the backyards and do not get caught.',
   how: ['You run by yourself. Move up and down to change lanes.', 'JUMP over fences and pools. DUCK under clotheslines.', 'Every hit slows you down. Fall back to the cops and you are busted.', 'Lane glows red? That is the taser. JUMP.'],
-  phone: 'Stick up and down: change lanes\nStick left and right: slow down, speed up\nJUMP and DUCK',
+  phone: 'Stick up and down: change lanes\nStick left and right: slow down, speed up\nJUMP and DUCK\nBusted? SEND DOG after a friend',
   drinks: 'Busted: drink 1. Whoever gets away the most hands out 2.',
   wins: 'Be the last one running.',
 
@@ -167,16 +167,16 @@ export default {
     const G = { scene, camera, done: false, results: [], headline: '', R, obs, dog, items, heli, taser, sprinkler, get level() { return level; }, get phase() { return phase; }, get run() { return run; }, get speed() { return v; }, get camX() { return camX; } };
 
     function startRun() {
-      run++; phase = 'intro'; pt = ctx.test ? 1 : 3; camX = 0; v = 0; tRun = 0; nextX = 24; dog.on = false; dog.g.visible = false; dog.cool = 2;
+      run++; phase = 'intro'; pt = ctx.test ? 1 : 3.6; camX = 0; v = 0; tRun = 0; nextX = 24; dog.on = false; dog.g.visible = false; dog.cool = 2;
       chunks.forEach((g, i) => { g.position.x = i * CH - CH; }); // the street starts over with the run (it had scrolled far ahead: runs 2 and 3 had no houses)
       level = RUNS === 1 ? 2 : Math.min(2, run - 1);
       for (const o of obs) o.mesh.visible = false; obs.length = 0; for (const it of items) it.mesh.visible = false; items.length = 0;
       sprinkler.on = false; sprinkler.g.visible = sprinkler.sheet.visible = false; taser.on = false; taser.mesh.visible = false; taser.cool = ctx.test ? 1 : 6;
       heli.on = level >= 1; heli.g.visible = heli.beam.visible = heli.ring.visible = heli.on; heli.px = 3; heli.t = 0;
-      R.forEach((p, i) => { p.out = false; p.stun = 0; p.push = 0; p.px = n === 1 ? 0 : -2.4 + i * (4.8 / (n - 1)); p.lane = p.home; p.z = LANE_Z0 - p.lane * LANE_GAP; p.vz = 0; p.vx = 0; p.flick = 0; p.held = false; p.ch.root.rotation.x = 0; p.shield = false; p.donut.visible = false; p.boost = 0; p.wet = 0; p.ch.st.spin = 0; p.ch.st.y = 0; p.ch.st.vy = 0; p.ch.root.visible = true; p.miss = Math.random(); ctx.screen(p.seat, { kind: 'stick', hint: 'Back / ahead · up / down: lane', buttons: ['JUMP', 'DUCK'] }); ctx.status(p.seat, { msg: `RUN ${run} OF ${RUNS}` }); });
+      R.forEach((p, i) => { p.out = false; p.stun = 0; p.push = 0; p.px = n === 1 ? 0 : -2.4 + i * (4.8 / (n - 1)); p.lane = p.home; p.z = LANE_Z0 - p.lane * LANE_GAP; p.vz = 0; p.vx = 0; p.flick = 0; p.held = false; p.ch.root.rotation.x = 0; p.shield = false; p.donut.visible = false; p.boost = 0; p.wet = 0; p.ch.st.spin = 0; p.ch.st.y = 0; p.ch.st.vy = 0; p.ch.root.visible = true; p.miss = Math.random(); ctx.screen(p.seat, { kind: 'stick', hint: 'Up, down: lanes', buttons: ['JUMP', 'DUCK'] }); ctx.status(p.seat, { msg: `RUN ${run} OF ${RUNS}` }); });
       el.run.textContent = `RUN ${run}/${RUNS}`; el.perps.forEach((e, i) => { e.classList.remove('out'); e.querySelector('b').textContent = R[i].wins ? '★'.repeat(R[i].wins) : ''; });
       say(level >= 2 ? 'TASER AUTHORIZED. HE HAS BEEN WAITING ALL NIGHT.' : level >= 1 ? 'AIR UNIT IS UP. STAY OUT OF THE LIGHT.' : 'NOISE COMPLAINT. UNITS RESPONDING.');
-      ctx.banner(run === 1 ? 'GET READY' : `RUN ${run}`, level >= 2 ? 'the taser is out · jump when your lane glows red' : level >= 1 ? 'helicopter up · sprinklers on' : 'jump the fences · duck the clotheslines', ctx.test ? 0.8 : 2.4);
+      ctx.banner(run === 1 ? 'GET READY' : `RUN ${run}`, level >= 2 ? 'lane glows red? jump' : level >= 1 ? 'stay out of the helicopter light' : 'jump over fences, duck under clotheslines', ctx.test ? 0.8 : 3.4);
     }
     function spawn() {
       if (level >= 1 && tRun > 5 && !sprinkler.on && Math.random() < 0.22) { Object.assign(sprinkler, { on: true, x: nextX, t: Math.random() * 6 }); sprinkler.g.visible = sprinkler.sheet.visible = true; sprinkler.g.position.set(nextX, 0, 0); return; }
@@ -197,7 +197,7 @@ export default {
     function bust(p) {
       p.out = true; p.busts++; p.ch.st.move = 'sit'; shake = 0.75; el.perps[R.indexOf(p)].classList.add('out'); ctx.vibrate(p.seat, 300);
       ctx.sfx(ctx.hasSound('bl-bust') ? 'bl-bust' : 'buzz', 0.8); say(`${p.seat.name} IS IN CUSTODY`); chat = 3;
-      ctx.screen(p.seat, { kind: 'one', label: { label: 'SIC \'EM', sub: 'send the dog after a friend' } }); ctx.status(p.seat, { msg: 'BUSTED' });
+      ctx.screen(p.seat, { kind: 'one', label: { label: 'SEND DOG', sub: 'after a friend' } }); ctx.status(p.seat, { msg: 'BUSTED' });
     }
     function knock(p, kind) {
       if (p.shield && kind !== 'water' && kind !== 'light') { p.shield = false; p.donut.visible = false; say(`${p.seat.name} BRIBED AN OFFICER WITH A DONUT`); chat = 3; ctx.tone({ type: 'triangle', f0: 700, f1: 900, dur: 0.12, vol: 0.12 }); return; }
@@ -207,7 +207,7 @@ export default {
     }
     function endRun() {
       const left = R.filter(p => !p.out); phase = 'over'; pt = ctx.test ? 1.2 : 3.2; taser.on = false; taser.mesh.visible = false;
-      if (left.length) { for (const p of left) { p.wins++; p.ch.st.move = 'cheer'; } ctx.banner(`${left.map(p => p.seat.name).join(' & ')} GOT AWAY`, n > 1 ? 'everyone else: that is a sip' : '', pt); ctx.sfx(ctx.hasSound('bl-win') ? 'bl-win' : 'ding', 0.8); say('SUSPECT LOST. REPEAT, SUSPECT LOST.'); }
+      if (left.length) { for (const p of left) { p.wins++; p.ch.st.move = 'cheer'; } ctx.banner(`${left.map(p => p.seat.name).join(' & ')} GOT AWAY`, n > 1 ? 'everyone else drinks 1' : '', pt); ctx.sfx(ctx.hasSound('bl-win') ? 'bl-win' : 'ding', 0.8); say('SUSPECT LOST. REPEAT, SUSPECT LOST.'); }
       else { ctx.banner('EVERYBODY IS BUSTED', '', pt); say('ALL SUSPECTS IN CUSTODY. GOOD WORK.'); }
       for (const p of R) ctx.screen(p.seat, { kind: 'wait', title: p.out ? 'Busted' : 'You got away', body: p.out ? 'The back of a squad car is not that bad.' : 'Like a greased raccoon.' });
     }
@@ -265,7 +265,7 @@ export default {
             taser.mesh.position.set(camX + (COPS + FRONT) / 2, 0.06, z); taser.mesh.scale.x = len;
             if (!taser.zap) { taser.mesh.material.color.setHex(0xff2a2a); taser.mesh.material.opacity = Math.floor(T * 10) % 2 ? 0.65 : 0.25;
               if (taser.t <= 0) { taser.zap = true; taser.t = 0.22; taser.mesh.material.color.setHex(0xbfe6ff); taser.mesh.material.opacity = 0.95; ctx.noise({ dur: 0.25, vol: 0.18 }); for (const p of R) if (!p.out && p.lane === taser.lane && p.ch.st.y < 0.3 && p.stun <= 0) knock(p, 'taser'); }
-            } else if (taser.t <= 0) { taser.on = false; taser.mesh.visible = false; taser.cool = 3.6 + Math.random() * 2.4; }
+            } else if (taser.t <= 0) { taser.on = false; taser.mesh.visible = false; for (const p of R) if (!p.out) ctx.status(p.seat, { msg: `RUN ${run} OF ${RUNS}` }); taser.cool = 3.6 + Math.random() * 2.4; }
           }
         }
         dog.cool -= dt;
