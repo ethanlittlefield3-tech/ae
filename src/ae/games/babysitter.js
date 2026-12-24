@@ -157,14 +157,14 @@ export default {
     function babyScreen(c) {
       const k = c.pen ? 'pen' : c.held ? (c.screams && deaf <= 0 ? 'heldS' : 'heldW') : 'free', more = Math.max(1, Math.ceil(k === 'pen' ? CLIMB_N - c.climb : WIGGLE_N - c.wig)), key = k + c.screams + (k === 'pen' || k === 'heldW' ? '/' + more : '');
       if (c.ui === key) return; c.ui = key;
-      if (k === 'pen') ctx.screen(c.seat, { kind: 'stick', hint: 'You are in the playpen', buttons: [{ label: 'CLIMB', sub: `mash it: ${more} to go` }] });
-      else if (k === 'heldS') ctx.screen(c.seat, { kind: 'stick', hint: 'You got picked up', buttons: [{ label: 'SCREAM', sub: `${c.screams} left: they drop you` }] });
+      if (k === 'pen') ctx.screen(c.seat, { kind: 'stick', hint: 'Get out of the pen', buttons: [{ label: 'CLIMB', sub: `mash it: ${more} to go` }] });
+      else if (k === 'heldS') ctx.screen(c.seat, { kind: 'stick', hint: 'You got picked up', buttons: [{ label: 'SCREAM', sub: `they drop you. ${c.screams} left` }] });
       else if (k === 'heldW') ctx.screen(c.seat, { kind: 'stick', hint: 'You got picked up', buttons: [{ label: 'WIGGLE', sub: `mash it: ${more} to go` }] });
-      else ctx.screen(c.seat, { kind: 'stick', hint: 'Crawl', buttons: [{ label: 'SCREAM', sub: c.screams ? `${c.screams} left` : 'all screamed out' }] });
+      else ctx.screen(c.seat, { kind: 'stick', hint: 'Crawl', buttons: [{ label: 'SCREAM', sub: c.screams ? `freeze the sitter. ${c.screams} left` : 'none left' }] });
     }
     function sitterScreen(c) {
       const key = carry ? 'carry' : 'free'; if (c.ui === key) return; c.ui = key;
-      ctx.screen(c.seat, { kind: 'stick', hint: carry ? 'Walk them to the playpen' : 'Catch the babies', buttons: [{ label: carry ? 'CARRYING' : 'GRAB', sub: carry ? 'they go in when you reach the pen' : 'the baby next to you' }] });
+      ctx.screen(c.seat, { kind: 'stick', hint: carry ? 'Walk to the playpen' : 'Catch the babies', buttons: [{ label: carry ? 'CARRYING' : 'GRAB', sub: carry ? 'walk to the playpen' : 'the baby next to you' }] });
     }
 
     function startRound() {
@@ -179,12 +179,13 @@ export default {
         c.ch.root.scale.setScalar(c.sitter ? 1.5 : 1.05); c.diaper.visible = c.pin.visible = !c.sitter; c.apron.visible = c.sitter;
         c.tag.position.y = c.sitter ? c.ch.height + 0.35 : c.ch.height * 0.62 + 0.9; c.tag.scale.set(1.6 * 1.7 * (c.sitter ? 0.77 : 1.4), 0.4 * 1.7 * (c.sitter ? 0.77 : 1.4), 1);
         c.ring.scale.setScalar(c.sitter ? 0.8 : 1.3);
-        if (c.sitter) { ctx.screen(c.seat, { kind: 'wait', title: 'YOU ARE THE BABYSITTER', body: 'Grab the babies and walk them to the playpen. Close enough to hear a scream, you freeze.' }); ctx.status(c.seat, { msg: 'SITTER' }); }
-        else { babyScreen(c); ctx.status(c.seat, { msg: 'BABY' }); }
+        if (c.sitter) { ctx.screen(c.seat, { kind: 'wait', title: 'YOU ARE THE BABYSITTER', body: 'Grab babies. Carry them to the playpen.' }); ctx.status(c.seat, { msg: 'STOP THE BABIES' }); }
+        else { babyScreen(c); ctx.status(c.seat, { msg: 'TOUCH THE FORBIDDEN THINGS' }); }
       }
-      el.sit.textContent = sitter ? `SITTER: ${sitter.seat.name}` : 'SITTER: THE HOUSE'; el.sit.style.color = sitter ? ctx.color(sitter.seat) : '#FF9AC8';
-      el.rnd.textContent = `ROUND ${round} / ${ROUNDS}`; el.need.textContent = `GET INTO ${need} OF 5`;
-      roster(); ctx.banner(sitter ? `${sitter.seat.name} IS THE SITTER` : 'THE HOUSE IS THE SITTER', `babies: get into ${need} of the 5 forbidden things`, TEST ? 0.8 : 2.6);
+      el.sit.textContent = sitter ? `SITTER: ${sitter.seat.name}` : 'SITTER: A BOT'; el.sit.style.color = sitter ? ctx.color(sitter.seat) : '#FF9AC8';
+      el.rnd.textContent = `ROUND ${round} / ${ROUNDS}`; el.need.textContent = `BABIES: 0 OF ${need} THINGS`;
+      roster(); ctx.banner(sitter ? `${sitter.seat.name} IS THE SITTER` : 'A BOT IS THE SITTER', `Babies: get into ${need} of the 5 things`, TEST ? 0.8 : 2.6);
+      ctx.brief({ title: sitter ? `${sitter.seat.name} IS THE SITTER` : 'A BOT IS THE SITTER', text: `Everyone else is a baby. Babies win by getting into ${need} things.`, each: s => sitter && s === sitter.seat ? { title: 'YOU ARE THE SITTER', body: 'Keep the babies away from the 5 things.\n\nStick: walk\nGRAB: pick up a baby, carry it to the playpen\nA baby\'s SCREAM: you freeze' } : { title: 'YOU ARE A BABY', body: 'Crawl to the outlet, liquor, toilet, dog bowl or stairs. Stay there.\n\nSCREAM: freeze the sitter\nCLIMB: mash it to leave the pen' } });
     }
     function go() { phase = 'play'; say(pickOf(SAY.start)); ctx.tone({ type: 'triangle', f0: 520, f1: 780, dur: 0.25, vol: 0.08 }); if (sitter) { sitterScreen(sitter); ctx.vibrate(sitter.seat, 200); } }
     function endRound(won) {
@@ -194,9 +195,9 @@ export default {
       else if (sitter && sitter.awake >= 0.5 * (CLOCK - clock)) sitter.score += 4; // held them off (not by being asleep the whole round)
       for (const c of bs) if (c.pen) { c.take += 1; c.jailed++; }
       for (const c of Cs) c.ch.st.move = c.sitter ? (won ? 'sulk' : 'cheer') : won ? 'cheer' : c.pen ? 'sulk' : 'stand';
-      ctx.banner(won ? 'THE BABIES WIN' : 'NAP TIME', won ? `${sitter ? sitter.seat.name : 'the sitter'} drinks 3` : `${bs.filter(c => c.pen).length} in the playpen: a sip each`, pt);
+      ctx.banner(won ? 'THE BABIES WIN' : 'THE SITTER WINS', won ? `${sitter ? sitter.seat.name : 'The sitter'} drinks 3` : `Still in the pen: ${bs.filter(c => c.pen).length}. They drink 1.`, pt);
       snd('bs-win', 'ding', 0.8); roster();
-      for (const c of Cs) ctx.screen(c.seat, { kind: 'wait', title: c.sitter ? (won ? 'They got into it' : 'You held them off') : c.pen ? 'Still in the playpen' : won ? 'Babies win' : 'Nap time', body: `Score: ${c.score}` });
+      for (const c of Cs) ctx.screen(c.seat, { kind: 'wait', title: c.sitter ? (won ? 'The babies win' : 'You win') : won ? 'The babies win' : 'The sitter wins', body: `${c.sitter && won ? 'Drink 3. ' : c.pen ? 'Still in the pen: drink 1. ' : ''}Your points: ${c.score}` });
     }
     function finish() {
       const best = Math.max(...Cs.map(c => c.score)), top = Cs.filter(c => c.score === best && best > 0);
@@ -223,7 +224,7 @@ export default {
       if (toPen) {
         b.pen = true; b.climb = 0; b.x = PEN.x + Math.max(-PEN.hw + 0.5, Math.min(PEN.hw - 0.5, sit.x - PEN.x)); b.z = PEN.z + Math.max(-PEN.hd + 0.5, Math.min(PEN.hd - 0.5, sit.z - PEN.z));
         if (sitter && sitterAwake()) { sitter.penned++; if (!b.beenIn) sitter.score += 1; } b.beenIn = true; // (a point for each different baby a round: the same baby in and out of the pen was worth 18 points a round, and only sitters ever won)
-        snd('bs-pen', 'click', 0.7); say(pickOf(SAY.pen(b.seat.name))); ctx.status(b.seat, { msg: 'PLAYPEN' });
+        snd('bs-pen', 'click', 0.7); say(pickOf(SAY.pen(b.seat.name))); ctx.status(b.seat, { msg: 'IN THE PEN: MASH CLIMB' });
       } else { b.x = sit.x + Math.sin(sit.h) * 0.7; b.z = sit.z + Math.cos(sit.h) * 0.7; keepIn(b, B_RAD); }
       babyScreen(b); roster(); if (sitter && phase === 'play') sitterScreen(sitter);
     }
@@ -233,7 +234,7 @@ export default {
       ctx.tone({ type: 'sawtooth', f0: 1300, f1: 1900, dur: 0.5, vol: 0.07 }); ctx.tone({ type: 'square', f0: 1700, f1: 1100, dur: 0.6, vol: 0.04 });
       const d = Math.hypot(c.x - sit.x, c.z - sit.z), heard = (c.held || d < HEAR) && deaf <= 0 && freeze <= 0;
       if (heard) {
-        freeze = FREEZE; c.yells++; c.yelled++; c.score += 1; if (sitter) ctx.status(sitter.seat, { msg: 'FROZEN' }); shake = 0.35; say(pickOf(SAY.scream(c.seat.name)));
+        freeze = FREEZE; c.yells++; c.yelled++; c.score += 1; if (sitter) ctx.status(sitter.seat, { msg: 'FROZEN: WAIT' }); shake = 0.35; say(pickOf(SAY.scream(c.seat.name)));
         if (carry) dropCarry(false);
         if (sitter && !sitter.seat.bot) ctx.vibrate(sitter.seat, 400);
       } else say(deaf > 0 || freeze > 0 ? `${c.seat.name} SCREAMED. THE SITTER IS NOT LISTENING.` : `${c.seat.name} SCREAMED AT NOBODY`);
@@ -254,7 +255,7 @@ export default {
     function climbOut(c) {
       c.pen = false; c.climb = 0; c.safe = SLIP; c.jailbreaks++; const dx = c.x - PEN.x, dz = c.z - PEN.z;
       if (Math.abs(dx) / PEN.hw > Math.abs(dz) / PEN.hd) c.x = PEN.x + Math.sign(dx || 1) * (PEN.hw + 0.45); else c.z = PEN.z + Math.sign(dz || 1) * (PEN.hd + 0.45);
-      c.ch.st.squash = 0.8; say(pickOf(SAY.out(c.seat.name))); ctx.status(c.seat, { msg: 'BABY' }); babyScreen(c); roster(); ctx.tone({ type: 'triangle', f0: 400, f1: 900, dur: 0.2, vol: 0.07 });
+      c.ch.st.squash = 0.8; say(pickOf(SAY.out(c.seat.name))); ctx.status(c.seat, { msg: 'TOUCH THE FORBIDDEN THINGS' }); babyScreen(c); roster(); ctx.tone({ type: 'triangle', f0: 400, f1: 900, dur: 0.2, vol: 0.07 });
     }
     function gotInto(t, who) {
       t.done = true; t.p = 1; fillTo(t); t.fillM.color.set(0xffd23a); t.wob = 1;
@@ -343,7 +344,7 @@ export default {
       else if (phase === 'over') { if (pt <= 0) { if (round >= ROUNDS) finish(); else startRound(); } }
       if (G.done) return;
       const playing = phase === 'play';
-      if (freeze > 0) { freeze -= dt; if (freeze <= 0) { freeze = 0; deaf = DEAF; if (sitter) ctx.status(sitter.seat, { msg: 'SITTER' }); } } else if (deaf > 0) deaf = Math.max(0, deaf - dt);
+      if (freeze > 0) { freeze -= dt; if (freeze <= 0) { freeze = 0; deaf = DEAF; if (sitter) ctx.status(sitter.seat, { msg: 'STOP THE BABIES' }); } } else if (deaf > 0) deaf = Math.max(0, deaf - dt);
 
       // the sitter
       if (playing) {
@@ -430,7 +431,7 @@ export default {
         lastHud = hk;
         Th.forEach((t, i) => { const e = el.things[i]; e.classList.toggle('done', t.done); e.classList.toggle('guard', t.guard && !t.done); e.querySelector('u i').style.width = Math.round(t.p * 100) + '%'; });
         const s = Math.ceil(clock); el.clk.textContent = phase === 'intro' ? 'GET READY' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; el.clk.classList.toggle('hot', playing && clock < 10);
-        el.need.textContent = `${doneN()} / ${need} GOT INTO`; hud.classList.toggle('frozen', freeze > 0);
+        el.need.textContent = `BABIES: ${doneN()} OF ${need} THINGS`; hud.classList.toggle('frozen', freeze > 0);
       }
 
       // the camera: as close as it can stand with the sitter and every baby in the picture

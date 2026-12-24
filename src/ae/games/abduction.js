@@ -36,9 +36,9 @@ const ang = a => Math.atan2(Math.sin(a), Math.cos(a));
 export default {
   id: 'abduction', title: 'ABDUCTION', color: '#9DFF5A', phoneBg: '#061208', music: 'abduction', musicVol: 0.42,
   tagline: 'One of you has a flying saucer. The rest of you are cows. Badly.',
-  tags: ['One vs the rest', 'Hide in the herd', '3 passes'],
+  tags: ['One vs the rest', 'Hide in the herd', '3 rounds'],
   story: 'A UFO wants a person. You are all hiding in a cow herd, dressed as cows.',
-  how: ['THE PILOT: fly the beam over a cow. Hold BEAM to pull it up.', 'COWS: walk slow and GRAZE, like the real cows. Running gives you away.', 'Beamed up? Mash WRIGGLE to fall out.', 'Caught? Come back as BAIT and trick the pilot into beaming you.'],
+  how: ['THE PILOT: fly the beam over a cow. Press BEAM to pull it up.', 'COWS: walk slow and GRAZE, like the real cows. Running gives you away.', 'Beamed up? Mash WRIGGLE to fall out.', 'Caught? Come back as BAIT and trick the pilot into beaming you.'],
   phone: 'COW\nStick: walk (all the way: run)\nGRAZE: head down\n\nPILOT\nStick: fly\nBEAM: pull up a cow',
   drinks: 'Beamed up: drink 1. The pilot drinks 1 for every wrong cow.',
   wins: 'Most points. Cows score by not getting caught, the pilot by catching friends.',
@@ -199,7 +199,7 @@ export default {
     // ----- the HUD: the saucer's porthole, its scanner readouts -----
     hud.innerHTML = `<div class="ab-scan"></div><div class="ab-port"></div>
       <div class="ab-top"><span class="ab-pilot"></span><span class="ab-pass"></span><span class="ab-clock">1:00</span></div>
-      <div class="ab-beams"><span>BEAMS</span><b></b></div><div class="ab-spec">HUMANS FOUND <b>0</b>/<i>0</i></div>
+      <div class="ab-beams"><span>BEAMS</span><b></b></div><div class="ab-spec">CAUGHT <b>0</b>/<i>0</i></div>
       <div class="ab-coord"></div><div class="ab-lock">LOCKING</div><div class="ab-card"></div><div class="ab-log"></div><div class="ab-roster"></div><div class="ab-moos"></div><div class="ab-flash"></div>`;
     const $ = s => hud.querySelector(s);
     const el = { pilot: $('.ab-pilot'), pass: $('.ab-pass'), clock: $('.ab-clock'), beams: $('.ab-beams b'), spec: $('.ab-spec b'), specN: $('.ab-spec i'), coord: $('.ab-coord'), lock: $('.ab-lock'), card: $('.ab-card'), log: $('.ab-log'), roster: $('.ab-roster'), moos: $('.ab-moos') };
@@ -207,7 +207,7 @@ export default {
     let logT = 0; const log = (t, hot) => { el.log.textContent = '> ' + t; el.log.className = 'ab-log pop' + (hot ? ' hot' : ''); void el.log.offsetWidth; logT = 3.2; };
     let cardT = 0; const card = (big, small, color, kind) => { el.card.innerHTML = `<b style="color:${color || '#9DFF5A'}">${esc(big)}</b><small>${esc(small || '')}</small>`; el.card.className = 'ab-card on ' + (kind || ''); cardT = TEST ? 0.8 : 2.4; };
     const paintBeams = () => { el.beams.innerHTML = Array.from({ length: BEAMS() }, (_, k) => `<i class="${k < beams ? 'on' : ''}"></i>`).join(''); };
-    const paintRoster = () => { el.roster.innerHTML = hiders().map(f => `<span style="--pc:${ctx.color(f.seat)}" class="${f.role === 'bait' ? 'out' : ''}">${esc(f.seat.name)}<b>${f.role === 'bait' ? ' PROBED' : ''}</b></span>`).join(''); };
+    const paintRoster = () => { el.roster.innerHTML = hiders().map(f => `<span style="--pc:${ctx.color(f.seat)}" class="${f.role === 'bait' ? 'out' : ''}">${esc(f.seat.name)}<b>${f.role === 'bait' ? ' BAIT' : ''}</b></span>`).join(''); };
     const paintSpec = () => { const h = hiders(); el.spec.textContent = h.filter(f => f.role === 'bait').length; el.specN.textContent = h.length; };
     // a few MOO labels floating over real cows
     const mooEls = [0, 1, 2].map(() => { const d = document.createElement('div'); d.className = 'ab-moo'; d.textContent = 'MOO'; el.moos.appendChild(d); return { d, c: null, t: 0 }; });
@@ -223,9 +223,9 @@ export default {
     const cowScreen = f => {
       const bait = f.role === 'bait', d = desc(f.cow);
       ctx.screen(f.seat, { kind: 'stick', hint: (bait ? 'BAIT: ' : 'YOU: ') + d, buttons: [{ label: 'GRAZE', sub: 'head down' }] });
-      ctx.status(f.seat, { msg: bait ? 'PROBED. NOW WASTE HIS BEAMS.' : 'HIDE. YOU ARE A COW.' }); f.zone = '';
+      ctx.status(f.seat, { msg: bait ? 'BAIT: GET BEAMED UP AGAIN' : 'HIDE. YOU ARE A COW.' }); f.zone = '';
     };
-    const pilotScreen = () => { if (!pilot) return; ctx.screen(pilot.seat, { kind: 'stick', hint: 'Fly the saucer', buttons: [{ label: 'BEAM', sub: `${beams} left` }] }); ctx.status(pilot.seat, { msg: 'PILOT · FIND THE HUMANS' }); };
+    const pilotScreen = () => { if (!pilot) return; ctx.screen(pilot.seat, { kind: 'stick', hint: 'Fly the UFO', buttons: [{ label: 'BEAM', sub: `${beams} left` }] }); ctx.status(pilot.seat, { msg: 'PILOT: FIND YOUR FRIENDS' }); };
     function zoneOf(c) {
       let best = null, bd = 1e9; for (const l of LANDMARKS) { const d = hyp(l.x - c.x, l.z - c.z); if (d < bd) { bd = d; best = l; } }
       const side = (c.z < -3 ? 'TOP' : c.z > 3 ? 'BOTTOM' : 'MIDDLE') + (c.x < -5 ? ' LEFT' : c.x > 5 ? ' RIGHT' : '');
@@ -260,8 +260,9 @@ export default {
       beams = BEAMS(); ufo.x = 0; ufo.z = 0; ufo.vx = ufo.vz = 0; ufo.on = false; ufo.lock = 0;
       for (const f of F) { if (f === pilot) pilotScreen(); else { cowScreen(f); ctx.vibrate(f.seat, 120); } }
       el.pilot.innerHTML = pilot ? `PILOT <b style="color:${ctx.color(pilot.seat)}">${esc(pilot.seat.name)}</b>` : 'PILOT <b>AUTOPILOT</b>';
-      el.pass.textContent = `PASS ${round}/${ROUNDS}`; paintBeams(); paintRoster(); paintSpec(); el.card.className = 'ab-card';
-      ctx.banner(`PASS ${round}`, pilot ? `${pilot.seat.name} is flying the saucer · everyone else: find your cow` : 'the saucer is on autopilot · find your cow', TEST ? 0.8 : 3.2);
+      el.pass.textContent = `ROUND ${round}/${ROUNDS}`; paintBeams(); paintRoster(); paintSpec(); el.card.className = 'ab-card';
+      ctx.banner(`ROUND ${round}`, 'Find your cow. Your phone says which one.', TEST ? 0.8 : 3.2);
+      ctx.brief({ title: pilot ? `${pilot.seat.name} IS THE PILOT` : 'THE UFO FLIES ITSELF', text: 'Everyone else is a cow. Do not get beamed up.', each: s => pilot && s === pilot.seat ? { title: 'YOU ARE THE PILOT', body: 'Find your friends. They are dressed as cows.\n\nStick: fly\nBEAM: pull up a cow\nA real cow: you drink' } : { title: 'YOU ARE A COW', body: 'Act like the real cows.\n\nStick: walk slow\nGRAZE: head down\nBeamed up? Mash WRIGGLE' } });
       log('INCOMING. THE HERD IS RESTLESS.'); ctx.sfx(ctx.hasSound('ab-hatch') ? 'ab-hatch' : 'ding', 0.6);
     }
     function endRound(why) {
@@ -272,10 +273,10 @@ export default {
       ctx.banner(free.length ? (free.length === hid.length ? 'NOBODY GOT TAKEN' : free.length > 2 ? `${free.length} STAYED COWS` : `${free.map(f => f.seat.name).join(' & ')} STAYED ${free.length > 1 ? 'COWS' : 'A COW'}`) : 'EVERY HUMAN TAKEN', why, pt);
       ctx.sfx(ctx.hasSound('ab-win') ? 'ab-win' : 'ding', 0.8);
       const pts = f => f.catches + f.survived + f.baits;
-      el.card.innerHTML = `<b>MISSION LOG</b>${[...F].sort((a, b) => pts(b) - pts(a)).map(f => `<p style="--pc:${ctx.color(f.seat)}"><span>${esc(f.seat.name)}</span><em>${pts(f)}</em></p>`).join('')}`; el.card.className = 'ab-card on board'; cardT = pt;
+      el.card.innerHTML = `<b>POINTS</b>${[...F].sort((a, b) => pts(b) - pts(a)).map(f => `<p style="--pc:${ctx.color(f.seat)}"><span>${esc(f.seat.name)}</span><em>${pts(f)}</em></p>`).join('')}`; el.card.className = 'ab-card on board'; cardT = pt;
       for (const f of F) {
-        const body = f === pilot ? `${pilot.catches} found so far. ${f.roundTake ? `${Math.min(3, f.roundTake)} real cow${f.roundTake === 1 ? '' : 's'}: drink.` : 'No real cows. Nice.'}` : f.role === 'bait' ? 'You got probed. Drink.' : 'Still a cow. Moo.';
-        ctx.screen(f.seat, { kind: 'wait', title: f === pilot ? 'Saucer landed' : f.role === 'bait' ? 'Probed' : 'You made it', body });
+        const body = f === pilot ? `Friends caught: ${pilot.catches}. ${f.roundTake ? `Wrong cows: ${f.roundTake}. Drink ${Math.min(3, f.roundTake)}.` : 'No wrong cows. No drinks.'}` : f.role === 'bait' ? 'You got caught. Drink 1.' : '1 point.';
+        ctx.screen(f.seat, { kind: 'wait', title: f === pilot ? 'Round over' : f.role === 'bait' ? 'Caught' : 'You made it', body });
       }
       for (const c of cows) { c.spook = 0; }
     }
@@ -306,7 +307,7 @@ export default {
           let best = null, bd = BEAM_R + 0.25; for (const c of cows) { if (c.gone || c.y > 0) continue; const d = hyp(c.x - beam.x, c.z - beam.z); if (d < bd) { bd = d; best = c; } }
           ctx.sfx(ctx.hasSound('ab-beam') ? 'ab-beam' : 'buzz', 0.8); shake = 0.25;
           if (!best) { beam.st = 'miss'; beam.t = 0; log(pickOf(SAY.miss)); }
-          else { beam.st = 'lift'; beam.t = 0; beam.cow = best; best.lift = 0; best.v = 0; if (best.F) { best.F.mash = 0; ctx.screen(best.F.seat, { kind: 'stick', hint: 'YOU ARE GOING UP', buttons: [{ label: 'WRIGGLE!', sub: `mash it ×${WRIGGLE}` }] }); ctx.vibrate(best.F.seat, 400); } }
+          else { beam.st = 'lift'; beam.t = 0; beam.cow = best; best.lift = 0; best.v = 0; if (best.F) { best.F.mash = 0; ctx.screen(best.F.seat, { kind: 'stick', hint: best.F.role === 'bait' ? 'YOU FOOLED THE PILOT' : 'YOU ARE GOING UP', buttons: [best.F.role === 'bait' ? { label: 'GRAZE', sub: 'head down' } : { label: 'WRIGGLE!', sub: 'mash it to fall out' }] }); ctx.vibrate(best.F.seat, 400); } }
         }
       } else if (beam.st === 'miss') {
         if (beam.t > 0.7) { beam = null; cool = 0.8; }
@@ -329,21 +330,21 @@ export default {
         f.caught++; f.take++; f.role = 'bait'; if (pilot) pilot.catches++; c.F = null;
         log(pickOf(SAY.human(f.seat.name)), true); card('HUMAN', f.seat.name, ctx.color(f.seat), 'human'); ctx.sfx(ctx.hasSound('ab-hatch') ? 'ab-hatch' : 'ding', 0.8); ctx.tone({ type: 'square', f0: 520, f1: 1040, dur: 0.25, vol: 0.08 });
         // they come back down as BAIT inside some other real cow (nobody sees which)
-        const spare = cows.filter(o => !o.gone && !o.F && o.y === 0); if (spare.length) { f.cow = spare[Math.floor(rnd() * spare.length)]; f.cow.F = f; cowScreen(f); ctx.vibrate(f.seat, 300); } else { f.cow = null; ctx.screen(f.seat, { kind: 'wait', title: 'Probed', body: 'You are on the ship now. Watch the big screen.' }); }
+        const spare = cows.filter(o => !o.gone && !o.F && o.y === 0); if (spare.length) { f.cow = spare[Math.floor(rnd() * spare.length)]; f.cow.F = f; cowScreen(f); ctx.vibrate(f.seat, 300); } else { f.cow = null; ctx.screen(f.seat, { kind: 'wait', title: 'Caught', body: 'You are out. Watch the TV.' }); }
       } else if (f && f.role === 'bait') {
         f.baits++; if (pilot) { pilot.wasted++; pilot.roundTake++; } c.F = null; log(pickOf(SAY.bait(f.seat.name))); card('BAIT', `${f.seat.name} fooled the pilot`, ctx.color(f.seat), 'cow'); moo(0.08);
         const spare = cows.filter(o => !o.gone && !o.F && o.y === 0); if (spare.length) { f.cow = spare[Math.floor(rnd() * spare.length)]; f.cow.F = f; cowScreen(f); ctx.vibrate(f.seat, 300); } else f.cow = null;
       } else {
-        if (pilot) { pilot.wasted++; pilot.roundTake++; } log(pickOf(SAY.cow)); card('COW', 'just a cow. the pilot drinks', '#EDF3EA', 'cow'); moo(0.09);
+        if (pilot) { pilot.wasted++; pilot.roundTake++; } log(pickOf(SAY.cow)); card('COW', 'a real cow. the pilot drinks', '#EDF3EA', 'cow'); moo(0.09);
       }
       paintSpec(); paintRoster();
-      if (pilot) { ctx.status(pilot.seat, { msg: `PILOT · ${pilot.catches} FOUND · ${pilot.roundTake} COW${pilot.roundTake === 1 ? '' : 'S'}` }); }
+      if (pilot) { ctx.status(pilot.seat, { msg: `CAUGHT ${pilot.catches} · WRONG COWS ${pilot.roundTake}` }); }
     }
     function checkEnd() {
       if (phase !== 'hunt') return;
       const left = hiders().filter(f => f.role === 'cow').length;
-      if (!left) endRound('the saucer got every human');
-      else if (beams <= 0 && !beam) endRound('out of beams: the saucer goes home');
+      if (!left) endRound('The pilot caught everyone');
+      else if (beams <= 0 && !beam) endRound('The pilot is out of beams');
     }
 
     // ----- cows: what a real cow does (and a bot in a costume, with the odd human slip) -----
@@ -402,7 +403,7 @@ export default {
       blades.rotation.z += dt * 1.4;
       if ((logT -= dt) <= 0) el.log.classList.remove('pop');
       if ((cardT -= dt) <= 0) el.card.classList.remove('on');
-      if (phase === 'intro') { if (pt <= 0) { phase = 'hunt'; ufo.on = true; ctx.banner('IT IS HERE', 'act natural', TEST ? 0.6 : 1.4); log('THE SAUCER IS OVERHEAD. ACT NATURAL.', true); ctx.tone({ type: 'sine', f0: 90, f1: 400, dur: 1.4, vol: 0.12 }); for (const c of cows) if (!c.F && rnd() < 0.5) { c.mode = 'graze'; c.aiT = 1 + rnd() * 3; } } }
+      if (phase === 'intro') { if (pt <= 0) { phase = 'hunt'; ufo.on = true; ctx.banner('IT IS HERE', 'Act like a cow', TEST ? 0.6 : 1.4); log('THE SAUCER IS OVERHEAD. ACT NATURAL.', true); ctx.tone({ type: 'sine', f0: 90, f1: 400, dur: 1.4, vol: 0.12 }); for (const c of cows) if (!c.F && rnd() < 0.5) { c.mode = 'graze'; c.aiT = 1 + rnd() * 3; } } }
       else if (phase === 'over') { if (pt <= 0) { if (round >= ROUNDS) finish(); else startRound(); } }
       const hunting = phase === 'hunt';
       if (hunting) {
@@ -412,7 +413,7 @@ export default {
         // a dog barks: the whole herd moves at once (cover for anyone who needs to go somewhere)
         if ((stirT -= dt) <= 0) { stirT = 15 + rnd() * 6; const s = pickOf(STIRS); log(`${s[0]}: ${s[1]}`, true); for (const c of cows) if (!c.F && !c.gone && c.y === 0) { c.mode = 'walk'; c.aiT = 2 + rnd() * 2; c.dx = herd.x + c.ox + (rnd() - 0.5) * 4; c.dz = herd.z + c.oz + (rnd() - 0.5) * 3; c.spd = 1.1 + rnd() * 0.5; c.freeze = rnd() * 0.4; if (rnd() < 0.25) sayMoo(c); } for (const f of hiders()) if (f.cow) ctx.vibrate(f.seat, 90); ctx.tone({ type: 'square', f0: 330, f1: 260, dur: 0.2, vol: 0.05 }); }
         const left = LIMIT - tR; if (left <= 10 && Math.ceil(left) !== lastBeep && left > 0) { if (lastBeep > 10) { log('THE MOTHERSHIP IS CALLING. 10 SECONDS.', true); hud.classList.add('ab-hot'); } lastBeep = Math.ceil(left); ctx.tone({ type: 'square', f0: 1200, f1: 1200, dur: 0.06, vol: 0.06 }); }
-        if (tR >= LIMIT && !beam) endRound('time is up: the saucer goes home');
+        if (tR >= LIMIT && !beam) endRound('Time is up');
       }
       // the saucer
       if (ufo.on) {
@@ -454,7 +455,7 @@ export default {
       for (const c of cows) drawCow(c, T0); drawPings(dt);
       for (const k in PARTS) PARTS[k].m.instanceMatrix.needsUpdate = true; shadows.instanceMatrix.needsUpdate = true;
       // phones: where your cow is, once a second (and only when it changes)
-      if (Math.floor(T0 * 2) !== Math.floor((T0 - dt) * 2)) for (const f of F) { if (!f.cow || f === pilot || phase === 'over') continue; const z = zoneOf(f.cow); const flip = Math.floor(T0 / 3) % 2, msg = flip ? (f.role === 'bait' ? 'BAIT: ' : 'YOU: ') + desc(f.cow) : (f.role === 'bait' ? 'BAIT · ' : '') + z; if (msg !== f.zone) { f.zone = msg; ctx.status(f.seat, { msg }); } }
+      if (Math.floor(T0 * 2) !== Math.floor((T0 - dt) * 2)) for (const f of F) { if (!f.cow || f === pilot || phase === 'over') continue; const z = zoneOf(f.cow); const flip = Math.floor(T0 / 3) % 2, msg = flip ? (f.role === 'bait' ? 'BAIT: GET BEAMED UP AGAIN' : 'YOU: ' + desc(f.cow)) : (f.role === 'bait' ? 'BAIT · ' : '') + z; if (msg !== f.zone) { f.zone = msg; ctx.status(f.seat, { msg }); } }
       // the HUD
       const left = Math.max(0, Math.ceil(hunting ? LIMIT - tR : phase === 'over' ? 0 : LIMIT)); el.clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; el.clock.classList.toggle('hot', hunting && left <= 10);
       el.coord.textContent = `LAT ${(41.62 + ufo.z * 0.0013).toFixed(4)}  LON ${(-88.21 + ufo.x * 0.0013).toFixed(4)}  ALT ${phase === 'intro' ? Math.round(300 + Math.max(0, pt) * 900) : 300}M  SPECIMENS IN VIEW ${cows.filter(c => !c.gone).length}`;

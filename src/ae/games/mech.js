@@ -49,10 +49,10 @@ export default {
   id: 'mech', title: 'SUPER MECH', color: '#FF3B6B', phoneBg: '#14070C', music: 'battle', musicVol: 0.42,
   tagline: 'One of you built a giant mech in the garage. The rest of you have propane.',
   tags: ['Boss fight', 'One mech vs everyone', 'Until it drops'],
-  story: 'One of you drives a giant robot. Everyone else has to take it apart.',
-  how: ['THE PILOT: SMASH people. Your second button is a weapon, and it changes.', 'EVERYONE ELSE: grab propane and THROW it at the robot. Its back is best.', 'Or grab the TOW HOOK and run around its legs to trip it.', 'Robot down? CLIMB on and mash RIP. Rip off three pieces to win.'],
-  phone: 'EVERYONE ELSE\nStick: run\nTHROW and DIVE\nOn the robot: mash RIP, hold HOLD ON\n\nPILOT\nStick: walk\nSMASH, and your weapon',
-  drinks: 'Flattened: drink 1. Robot in pieces: the pilot drinks 3. Time runs out: everyone else drinks 1.',
+  story: 'One of you drives a giant mech. Everyone else has to take it apart.',
+  how: ['THE PILOT: SMASH people. Your second button is a weapon, and it changes.', 'EVERYONE ELSE: grab a tank and THROW it at the mech. Its back is best.', 'Or grab the green hook and run around its legs to trip it.', 'Mech down? CLIMB on and mash RIP. Rip off three pieces to win.'],
+  phone: 'EVERYONE ELSE\nStick: run\nTHROW and DIVE\nOn the mech: mash RIP, then HOLD ON\n\nPILOT\nStick: walk\nSMASH, and your weapon',
+  drinks: 'Flattened: drink 1. Mech in pieces: the pilot drinks 3. Time runs out: everyone else drinks 1.',
   wins: 'Rip off three pieces before time runs out. If you can not, the pilot wins.',
 
   create(ctx) {
@@ -210,7 +210,7 @@ export default {
       <div class="mc-clock">0:00</div><div class="mc-call"></div><div class="mc-log"></div><div class="mc-crew"></div><div class="mc-pops">${'<b></b>'.repeat(6)}</div>`;
     const $ = s => hud.querySelector(s);
     const el = { pilot: $('.mc-pilot'), segs: [...hud.querySelectorAll('.mc-seg')], knock: $('.mc-knock'), knockT: $('.mc-knock span'), knockI: $('.mc-knock i'), goal: $('.mc-goal'), clock: $('.mc-clock'), call: $('.mc-call'), log: $('.mc-log'), crew: $('.mc-crew'), boss: $('.mc-boss'), pops: [...hud.querySelectorAll('.mc-pops b')] };
-    el.pilot.innerHTML = pilot ? `PILOT <b style="color:${ctx.color(pilot.seat)}">${esc(pilot.seat.name)}</b>` : 'PILOT <b>NOBODY (IT DRIVES ITSELF)</b>';
+    el.pilot.innerHTML = pilot ? `PILOT <b style="color:${ctx.color(pilot.seat)}">${esc(pilot.seat.name)}</b>` : 'IT DRIVES ITSELF';
     const put = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; if (k === 'w') e.style.transform = `scaleX(${v})`; else if (k === 't') e.textContent = v; else e.className = v; } };
     let logT = 0; const log = t => { el.log.textContent = t; el.log.classList.remove('pop'); void el.log.offsetWidth; el.log.classList.add('pop'); logT = 3; };
     let callT = 0; const call = (big, small, kind = '', secs = 2.2) => { el.call.innerHTML = `<b>${esc(big)}</b><small>${esc(small || '')}</small>`; el.call.className = 'mc-call on ' + kind; callT = TEST ? 1 : secs; };
@@ -222,19 +222,19 @@ export default {
     const near = f => Math.hypot(f.x - M.x, f.z - M.z) < THROW_RANGE;
     const crewScreen = f => {
       if (phase === 'over' || phase === 'intro') return; let key, ui, msg; const stick = (hint, a, as, b, bs) => ({ kind: 'stick', hint, buttons: [{ label: a, sub: as }, { label: b, sub: bs }] });
-      if (f.ko > 0) { key = 'ko'; ui = { kind: 'wait', title: 'FLATTENED', body: 'Sip. A friend can run over to you and pick you up.' }; msg = 'FLATTENED'; }
-      else if (f.climb >= 0) { const b = !!M.buck; key = b ? 'buck' : 'climb'; ui = b ? stick('It is bucking!', 'RIP', 'not now', 'HOLD ON!', 'HOLD IT DOWN') : stick('You are on the mech', 'RIP', 'mash it!', 'HOLD ON', 'when it bucks'); msg = b ? 'HOLD ON!' : 'MASH RIP!'; if (b && f.scr !== 'buck') ctx.vibrate(f.seat, 260); }
-      else if (M.down > 0) { key = 'down'; ui = stick('IT IS DOWN: run in and climb', 'CLIMB', 'next to it', 'DIVE', 'roll'); msg = 'IT IS DOWN! CLIMB ON!'; }
-      else if (f.held === 'hook') { const k = Math.min(9, Math.floor(Math.abs(C.acc) / LAP * 10)); key = 'hook' + k; ui = stick('Run round its legs', 'KEEP RUNNING', `${k * 10}% of a lap`, 'DIVE', 'roll'); msg = `ONE LAP ROUND IT: ${k * 10}%`; }
-      else if (f.held) { const k = near(f); key = k ? 'held' : 'far'; ui = stick('Get round the back: counts double', 'THROW', k ? 'at the mech!' : 'get closer first', 'DIVE', 'roll'); msg = k ? 'THROW IT!' : 'GET CLOSER'; }
-      else { key = 'free'; ui = stick('Run over a tank or the green hook', 'THROW', 'grab a tank first', 'DIVE', 'roll'); msg = 'GRAB A TANK'; }
+      if (f.ko > 0) { key = 'ko'; ui = { kind: 'wait', title: 'FLATTENED', body: 'Drink 1. A friend can run to you and get you up.' }; msg = 'FLATTENED'; }
+      else if (f.climb >= 0) { const b = !!M.buck; key = b ? 'buck' : 'climb'; ui = b ? stick('It is shaking you off', 'RIP', 'not now', 'HOLD ON!', 'keep it pressed') : stick('You are on the mech', 'RIP', 'mash it!', 'HOLD ON', 'when it shakes'); msg = b ? 'HOLD ON!' : 'MASH RIP!'; if (b && f.scr !== 'buck') ctx.vibrate(f.seat, 260); }
+      else if (M.down > 0) { key = 'down'; ui = stick('Run to the mech', 'CLIMB', 'when you are next to it', 'DIVE', 'dodge'); msg = 'IT IS DOWN! CLIMB ON!'; }
+      else if (f.held === 'hook') { const k = Math.min(9, Math.floor(Math.abs(C.acc) / LAP * 10)); key = 'hook' + k; ui = stick('Run around its legs', 'KEEP RUNNING', `${k * 10}% of a lap`, 'DIVE', 'dodge'); msg = `RUN ONE LAP AROUND IT: ${k * 10}%`; }
+      else if (f.held) { const k = near(f); key = k ? 'held' : 'far'; ui = stick('Its back counts double', 'THROW', k ? 'at the mech!' : 'get closer first', 'DIVE', 'dodge'); msg = k ? 'THROW IT!' : 'GET CLOSER'; }
+      else { key = 'free'; ui = stick('Run over a tank or the hook', 'THROW', 'get a tank first', 'DIVE', 'dodge'); msg = 'GET A TANK OR THE HOOK'; }
       if (key === f.scr) return; f.scr = key; ctx.screen(f.seat, ui); ctx.status(f.seat, { msg });
     };
     const pilotScreen = () => {
       if (!pilot || phase === 'over' || phase === 'intro') return;
       const rdy = M.powerCd <= 0 && !M.laser && !M.jump, key = M.down > 0 ? 'down' + (M.buckCd <= 0) : 'up' + M.stage + rdy; if (key === pilot.scr) return; pilot.scr = key;
-      if (M.down > 0) { ctx.screen(pilot.seat, { kind: 'stick', hint: 'You are DOWN', buttons: [{ label: 'BUCK', sub: M.buckCd <= 0 ? 'throw them off!' : 'winding up…' }, { label: POWER[M.stage], sub: 'offline' }] }); ctx.status(pilot.seat, { msg: 'BUCK THEM OFF!' }); }
-      else { ctx.screen(pilot.seat, { kind: 'stick', hint: 'Walk the SUPER MECH', buttons: [{ label: 'SMASH', sub: 'people and cars' }, { label: POWER[M.stage], sub: rdy ? ['rain them', 'land on them', 'steer the beam'][M.stage] : 'charging…' }] }); ctx.status(pilot.seat, { msg: 'PILOT: FLATTEN THEM' }); }
+      if (M.down > 0) { ctx.screen(pilot.seat, { kind: 'stick', hint: 'You are down', buttons: [{ label: 'BUCK', sub: M.buckCd <= 0 ? 'shake them off!' : 'wait…' }, { label: POWER[M.stage], sub: 'not now' }] }); ctx.status(pilot.seat, { msg: 'SHAKE THEM OFF!' }); }
+      else { ctx.screen(pilot.seat, { kind: 'stick', hint: 'Walk', buttons: [{ label: 'SMASH', sub: 'people and cars' }, { label: POWER[M.stage], sub: rdy ? ['fire at people', 'land on people', 'aim with the stick'][M.stage] : 'wait…' }] }); ctx.status(pilot.seat, { msg: 'FLATTEN EVERYONE' }); }
     };
     const screens = () => { for (const f of crew) { f.scr = ''; crewScreen(f); } if (pilot) { pilot.scr = ''; pilotScreen(); } };
 
@@ -286,7 +286,7 @@ export default {
     }
     function getUp(say) {
       M.down = 0; M.knock = 0; M.buck = null; M.fistCd = 1.4; M.powerCd = 2.5; for (const f of crew) if (f.climb >= 0) throwOff(f, 5);
-      waveT = 0; waveR = 5; wave.position.set(M.x, 0.09, M.z); if (say) { call('IT GOT UP', `${Math.ceil(M.seg / segHp(M.stage) * 100)}% of the ${PIECE[M.stage].toLowerCase()} left`, ''); log(pickOf(SAY.up)); } screens();
+      waveT = 0; waveR = 5; wave.position.set(M.x, 0.09, M.z); if (say) { call('IT GOT UP', 'knock it down again', ''); log(pickOf(SAY.up)); } screens();
     }
     function throwOff(f, far) { const a = Math.atan2(f.x - M.x, f.z - M.z) + (rnd() - 0.5) * 0.7; f.x = M.x; f.z = M.z; toss(f, Math.sin(a), Math.cos(a), far + MECH_R, 3.2, 0.95); f.safe = 2.2; f.hold = false; ctx.vibrate(f.seat, 200); crewScreen(f); }
     function rip(f) { if (M.dead || M.down <= 0) return; M.seg -= RIP_TAP; f.dmg += RIP_TAP; scrap(f.x, f.ch.root.position.y + 0.6, f.z, 1, [0xffd23a, 0x9a9aa2, RED]); if (M.seg <= 0) tearOff(f); }
@@ -307,9 +307,9 @@ export default {
       for (const f of crew) { if (f.climb >= 0) throwOff(f, 3.5); f.ko = 0; }
       const best = wrecker();
       if (w === 'crew') {
-        ctx.banner('MECH DESTROYED', best ? `best wrecker: ${best.seat.name}` : 'the crew did it', pt); if (by) log(`${by.seat.name} RIPPED ITS HEART OUT`); snd('mc-big', 1);
+        ctx.banner('MECH DESTROYED', best ? `${best.seat.name} did the most damage` : '', pt); if (by) log(`${by.seat.name} RIPPED ITS HEART OUT`); snd('mc-big', 1);
         if (pilot || !TEST) { tub.updateMatrixWorld(true); scene.attach(tub); tub.getWorldPosition(v3); tubFly = { t: 0, x0: v3.x, y0: v3.y, z0: v3.z, x1: clamp(M.x + (M.x > 0 ? -6 : 6), -11, 11), z1: clamp(M.z + 4, -3, AZ - 3), down: false }; }
-      } else { ctx.banner('TIME', pilot && !M.touched ? 'the mech won it by itself' : `${pilot ? PN + ' and the mech win' : 'the mech wins'}`, pt); snd('mc-stomp', 0.8); }
+      } else { ctx.banner('TIME IS UP', pilot && M.touched ? `${PN} wins` : 'The mech wins', pt); snd('mc-stomp', 0.8); }
       snd('mc-win', 0.8, 'ding');
       for (const f of F) { const won = f === pilot ? w === 'mech' && M.touched : w === 'crew'; ctx.screen(f.seat, { kind: 'wait', title: won ? 'YOU WON' : 'YOU LOST', body: f === pilot ? `${f.kills} flattened.` : noteOf(f) + '.' }); }
     }
@@ -407,8 +407,9 @@ export default {
       crew.forEach((f, i) => { f.x = NC === 1 ? 0 : -AX + 4 + (i / (NC - 1)) * (AX * 2 - 8); f.z = AZ - 1.8 - (i % 2) * 1.5; });
       const CS0 = [[-11, -4], [10.5, -5], [-6, 3.2], [6.5, 3.6], [12, 3], [-12.5, 4], [0.5, 5.4]]; for (const [x, z] of CS0) addCar(x + rnd() - 0.5, z + rnd() - 0.5, 0);
       for (let k = 0; k < TANK_MAX; k++) { const s = spot(5, 1.4); if (s) addTank(...s); }
-      ctx.banner('SUPER MECH', pilot ? `${pilot.seat.name} is in the hot tub. Everyone else: get the propane.` : 'nobody is driving it. that is worse.', TEST ? 0.8 : 3.8);
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === pilot ? 'YOU ARE THE MECH' : 'TAKE IT DOWN', body: f === pilot ? 'SMASH punches what is in front of you. Watch your back. Last until the clock runs out.' : 'Throw propane at its back, or run the tow hook one lap round its legs. When it falls, climb on and RIP.' });
+      ctx.banner('SUPER MECH', pilot ? `${pilot.seat.name} drives the mech` : 'It drives itself', TEST ? 0.8 : 3.8);
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === pilot ? 'YOU DRIVE THE MECH' : 'TAKE THE MECH DOWN', body: f === pilot ? 'Flatten everyone. Last until the time is up.' : 'Get a tank. Throw it at the mech.' });
+      ctx.brief({ title: pilot ? `${pilot.seat.name} DRIVES THE MECH` : 'THE MECH DRIVES ITSELF', text: 'Everyone else: knock it down, climb on, rip it apart.', each: s => pilot && s === pilot.seat ? { title: 'YOU DRIVE THE MECH', body: 'Last until the time is up. Watch your back.\n\nStick: walk\nSMASH: hits what is in front\nROCKETS: fire at people' } : { title: 'TAKE THE MECH DOWN', body: 'Tank: THROW it at the mech\'s back\nGreen hook: run it around its legs\nMech down: CLIMB on, mash RIP\nIt shakes: HOLD ON' } });
     }
 
     // ----- camera: as close as it can stand with the mech and everybody in the picture -----
@@ -429,7 +430,7 @@ export default {
       T0 += dt; pt -= dt; camT += dt; shake = Math.max(0, shake - dt0 * 1.7); ringI = dotI = 0;
       if ((logT -= dt0) <= 0) el.log.classList.remove('pop');
       if ((callT -= dt0) <= 0) el.call.classList.remove('on');
-      if (phase === 'intro' && pt <= 0) { phase = 'fight'; call('FIGHT', 'take it apart', '', 1.4); screens(); snd('mc-stomp', 0.8); }
+      if (phase === 'intro' && pt <= 0) { phase = 'fight'; call('FIGHT', 'knock the mech down', '', 1.4); screens(); snd('mc-stomp', 0.8); }
       if (phase === 'over') { endT += dt; if (pt <= 0 && !G.done) finish(); }
       const fight = phase === 'fight';
       if (fight) {
@@ -530,7 +531,7 @@ export default {
               else { const m = Math.min(1, Math.hypot(jx, jy)), sp = CREW_V * (f.held === 'hook' ? 0.86 : f.held ? 0.92 : 1), e = Math.min(1, dt * 18); f.vx += (jx * sp - f.vx) * e; f.vz += (-jy * sp - f.vz) * e; if (m > 0.15) f.h = Math.atan2(f.vx, f.vz); }
               f.x += f.vx * dt; f.z += f.vz * dt;
               if (!f.held && M.down <= 0) for (const t of tanks) if (t.on && Math.hypot(t.x - f.x, t.z - f.z) < 0.95) { t.on = false; f.held = 'tank'; ctx.vibrate(f.seat, 60); ctx.tone({ type: 'sine', f0: 500, f1: 800, dur: 0.08, vol: 0.05 }); break; }
-              if (!f.held && M.down <= 0 && (C.st === 'idle' || C.st === 'drop') && Math.hypot(C.x - f.x, C.z - f.z) < 1.1) { const relay = C.st === 'drop' && Math.abs(C.acc) > 0.5; C.st = 'run'; C.by = f; f.held = 'hook'; C.last = Math.atan2(f.x - M.x, f.z - M.z); ctx.vibrate(f.seat, 120); log(relay ? `${f.seat.name} HAS THE CABLE NOW` : `${f.seat.name} HAS THE TOW HOOK`); if (!relay) call('CABLE!', `${f.seat.name}: one lap round its legs`, 'good', 1.6); snd('mc-clank', 0.5); }
+              if (!f.held && M.down <= 0 && (C.st === 'idle' || C.st === 'drop') && Math.hypot(C.x - f.x, C.z - f.z) < 1.1) { const relay = C.st === 'drop' && Math.abs(C.acc) > 0.5; C.st = 'run'; C.by = f; f.held = 'hook'; C.last = Math.atan2(f.x - M.x, f.z - M.z); ctx.vibrate(f.seat, 120); log(relay ? `${f.seat.name} HAS THE HOOK NOW` : `${f.seat.name} HAS THE HOOK`); if (!relay) call('HOOK!', `${f.seat.name}: run around its legs`, 'good', 1.6); snd('mc-clank', 0.5); }
             }
           }
         }
@@ -546,11 +547,11 @@ export default {
 
       // ----- the cable: it counts how far round the mech the runner has come, either way -----
       if (fight) {
-        if (C.st === 'wait' && M.down <= 0 && (C.t -= dt) <= 0) { C.st = 'idle'; C.acc = 0; C.x = WX; C.z = -AZ + 1.4; log('THE TOW HOOK IS OUT: ONE LAP ROUND ITS LEGS'); ctx.tone({ type: 'sine', f0: 700, f1: 1100, dur: 0.2, vol: 0.06 }); }
-        if (C.st === 'drop' && (C.t -= dt) <= 0) { log('THE CABLE REELED BACK IN'); snapCable(14); }
+        if (C.st === 'wait' && M.down <= 0 && (C.t -= dt) <= 0) { C.st = 'idle'; C.acc = 0; C.x = WX; C.z = -AZ + 1.4; log('THE GREEN HOOK IS OUT: GRAB IT'); ctx.tone({ type: 'sine', f0: 700, f1: 1100, dur: 0.2, vol: 0.06 }); }
+        if (C.st === 'drop' && (C.t -= dt) <= 0) { log('THE HOOK IS GONE FOR NOW'); snapCable(14); }
         if (C.st === 'run') {
           const f = C.by, a = Math.atan2(f.x - M.x, f.z - M.z), d = Math.hypot(f.x - M.x, f.z - M.z); C.x = f.x; C.z = f.z; C.acc += ang(a - C.last); C.last = a;
-          if (d > 14) { log('OUT OF CABLE: STAY CLOSE'); dropHeld(f); C.t = 6; C.x = f.x; C.z = f.z; }
+          if (d > 14) { log('TOO FAR: STAY CLOSE TO THE MECH'); dropHeld(f); C.t = 6; C.x = f.x; C.z = f.z; }
           else if (Math.abs(C.acc) >= LAP) { f.trips++; f.held = ''; C.by = null; pop(f.x, 2, f.z, 'TRIPPED IT', 'good'); goDown(f, `${f.seat.name} TIED ITS LEGS TOGETHER`); }
         }
       }
@@ -631,7 +632,7 @@ export default {
       // ----- the HUD -----
       for (const [i, s] of el.segs.entries()) { put(s, 'c', 'mc-seg' + (i < M.stage || M.dead ? ' off' : i === M.stage ? ' now' : '')); put(s.firstChild, 'w', (i < M.stage || M.dead ? 0 : i === M.stage ? Math.max(0, M.seg / segHp(M.stage)) : 1).toFixed(3)); }
       const dn = M.down > 0 && !M.dead; put(el.boss, 'c', 'mc-boss' + (dn ? ' downed' : '')); put(el.knockT, 't', dn ? 'IT GETS UP IN' : 'KNOCKDOWN'); put(el.knockI, 'w', (dn ? clamp(M.down / DOWN_T, 0, 1) : clamp(M.knock / knockMax(), 0, 1)).toFixed(3));
-      put(el.goal, 't', !fight ? '' : dn ? (M.buck ? 'IT IS BUCKING: HOLD ON!' : `CLIMB ON AND RIP THE ${PIECE[M.stage]} OFF`) : C.st === 'run' ? `${C.by.seat.name} HAS THE CABLE: COVER THEM` : C.st === 'drop' ? 'PICK THE HOOK UP: FINISH THE LAP' : C.st === 'idle' ? 'PROPANE ON ITS BACK, OR THE GREEN HOOK ROUND ITS LEGS' : 'THROW PROPANE: ITS BACK COUNTS DOUBLE');
+      put(el.goal, 't', !fight ? '' : dn ? (M.buck ? 'IT IS SHAKING: HOLD ON!' : `CLIMB ON AND RIP OFF THE ${PIECE[M.stage]}`) : C.st === 'run' ? `${C.by.seat.name} HAS THE HOOK: HELP THEM` : C.st === 'drop' ? 'GRAB THE HOOK AND FINISH THE LAP' : C.st === 'idle' ? 'THROW TANKS, OR RUN THE HOOK AROUND ITS LEGS' : 'THROW TANKS: ITS BACK COUNTS DOUBLE');
       const left = Math.max(0, Math.ceil(LIMIT - tR)); put(el.clock, 't', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`); put(el.clock, 'c', 'mc-clock' + (fight && left <= 15 ? ' hot' : ''));
       const ck = crew.map(f => `${f.ko > 0 ? 1 : 0}${f.climb >= 0 ? 1 : 0}${f.held}`).join(); if (ck !== crewKey) { crewKey = ck; paintCrew(); }
       if (fight) { for (const f of crew) if (!f.air) crewScreen(f); pilotScreen(); }
