@@ -107,7 +107,7 @@ export const HEADS = [
     return { g, p };
   } },
   { name: 'Eyeball', make() {
-    const eye = Gp(P(G.sph(0.33, 22, 16), 0xf7f7f2, null), P(G.sph(0.17, 14, 10), 0x2a7fff, [0, 0, 0.2], { s: [1, 1, 0.55] }), P(G.sph(0.085, 10, 8), 0x0a0a0a, [0, 0, 0.28], { s: [1, 1, 0.5] }));
+    const eye = Gp(P(G.sph(0.33, 22, 16), 0xf7f7f2, null), P(G.sph(0.17, 14, 10), 0x2a7fff, [0, 0, 0.22], { s: [1, 1, 0.75] }), P(G.sph(0.085, 10, 8), 0x0a0a0a, [0, 0, 0.31], { s: [1, 1, 0.5] }));
     eye.position.y = 0.33; const g = Gp(eye);
     return { g, p: null, movers: [eye], tick(t) { eye.rotation.y = Math.sin(t * 1.3) * 0.32; eye.rotation.x = Math.sin(t * 0.9) * 0.16; } };
   } },
@@ -298,12 +298,13 @@ export function makeChar(spec, { shadows = true } = {}) {
   // A change of move eases over a moment (from a run to standing, sitting up, a dance), where the limbs used to jump to the
   // new pose in one frame. A blow, a jump, a duck and a fall still show on the very next frame: those must feel instant.
   const cur = new Float32Array(15), from = new Float32Array(15), tgt = new Float32Array(15); let last = null, blend = 1;
+  let ran = ph, seen = null; // how far the legs have run: added up, because the clock times a speed that changes makes them race the longer a game has run
   function update(t, dt) {
-    const T = t + ph, m = st.move;
+    const T = t + ph, m = st.move; ran += (seen === null ? 0 : Math.min(0.25, Math.max(0, t - seen))) * (m === 'stomp' ? 3.2 : st.rate); seen = t;
     let bob = 0, lean = 0, twist = 0, hop = 0, hX = 0, hZ = 0, drop = 0, aX = [0, 0], aZ = [0.12, 0.12], lX = [0, 0], lZ = [0, 0];
     if (m === 'run' || m === 'carry' || m === 'stomp') {
-      const k = m === 'stomp' ? 3.2 : st.rate, s = Math.sin(T * k), amp = m === 'stomp' ? 0.7 : 0.95;
-      lX = [s * amp, -s * amp]; bob = Math.abs(Math.cos(T * k)) * 0.06; hZ = s * 0.05;
+      const s = Math.sin(ran), amp = m === 'stomp' ? 0.7 : 0.95;
+      lX = [s * amp, -s * amp]; bob = Math.abs(Math.cos(ran)) * 0.06; hZ = s * 0.05;
       if (m === 'carry') { aZ = [2.85, 2.85]; lean = 0.05; } else { aX = [-s * amp * fl * sw, s * amp * fl * sw]; lean = m === 'stomp' ? 0.05 : 0.2; aZ = m === 'stomp' ? [0.5, 0.5] : aZ; }
     } else if (m === 'dance') {
       const s = Math.sin(T * 8); twist = Math.sin(T * 4) * 0.5; hop = Math.abs(s) * 0.1; aZ = [2.3 + s * 0.5, 2.3 - s * 0.5]; lZ = [Math.max(0, s) * 0.5, Math.max(0, -s) * 0.5]; hZ = s * 0.15;

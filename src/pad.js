@@ -107,6 +107,7 @@ function got(m) {
     if (m.name != null) { $('pname').textContent = m.name; }
     if (m.hp != null) { $('php').style.display = 'block'; $('php').firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, m.hp))})`; } else if (m.hp === null) $('php').style.display = 'none';
     if (m.color != null) setColor(m.color);
+    if (Array.isArray(m.dots)) { S.dots = m.dots; paintMap(); }
     if (m.vib && navigator.vibrate) navigator.vibrate(m.vib); // Android buzzes; iPhone browsers have no vibration
   }
 }
@@ -125,6 +126,11 @@ function patch(a, b) {
   (b.buttons || []).slice(0, 2).forEach((x, i) => { const e = document.querySelector(`#scr .bigb[data-i="${i}"]`), t = label(x); if (e && e.innerHTML !== t) e.innerHTML = t; });
   return true;
 }
+// A pad button (ui.pads) is sent by the press. The click a mouse makes of the same press is thrown away wherever it lands:
+// the TV may have put up another screen in between, and the click would press whatever lies there now.
+let pressed = false;
+addEventListener('pointerdown', () => { pressed = false; }, true);
+addEventListener('click', e => { if (!pressed || !e.detail) return; pressed = false; e.stopImmediatePropagation(); e.preventDefault(); }, true); // (Enter's click has detail 0)
 function draw() { paint(); layout(); }
 function paint() {
   const ui = S.ui, scr = $('scr'); held.clear(); S.mx = S.my = S.lx = S.ly = 0; scr.className = ui.kind || '';
@@ -140,20 +146,49 @@ function paint() {
       scr.classList.add('haslinks'); linkStrip();
     }
     zone($('zl'), $('sl'), (x, y) => { S.mx = x; S.my = y; });
-    if (ui.kind === 'two') zone($('zr'), $('sr'), (x, y) => { S.lx = x; S.ly = y; }); else buttons($('zr'));
+    if (ui.kind === 'two') zone($('zr'), $('sr'), (x, y) => { S.lx = x; S.ly = y; });
   } else if (ui.kind === 'one') {
-    scr.innerHTML = `<div class="bigb" data-i="0">${label(ui.label || ui.buttons && ui.buttons[0] || 'GO')}</div>`; buttons(scr);
+    scr.innerHTML = `<div class="bigb" data-i="0">${label(ui.label || ui.buttons && ui.buttons[0] || 'GO')}</div>`;
+  } else if (ui.kind === 'pick' && ui.pads) { // a pick made in a hurry (a reaction game): the options fill the whole phone and are sent the moment a finger lands
+    // cols: how many side by side, wide: how many when the phone lies sideways (cols if left out)
+    // icon: a picture as an SVG path in a 100 x 100 box (letters, numbers and dots only, or it is left out)
+    const icon = o => typeof o.icon === 'string' && /^[MLHVCSQAZmlhvcsqaz0-9 .,-]{1,1500}$/.test(o.icon) ? `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${o.icon}"/></svg>` : '';
+    scr.innerHTML = `${ui.title ? `<h2 class="padh">${esc(ui.title)}</h2>` : ''}<div class="opts pads" style="--cols:${ui.cols || 2};--colsw:${ui.wide || ui.cols || 2}">${(ui.options || []).map(o => `<button data-id="${esc(o.id)}"${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}${o.off ? ' disabled' : ''} class="padb${o.id === ui.sel ? ' sel' : ''}">${icon(o)}<span>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span></button>`).join('')}</div>`;
+    scr.classList.add('padded');
+    const go = b => { if (!b || b.disabled) return; if (navigator.vibrate) navigator.vibrate(10); if (!ui.keep) scr.querySelectorAll('.padb').forEach(x => x.classList.toggle('sel', x === b)); ev('pick', { id: b.dataset.id, v: S.v }); };
+    const root = scr.querySelector('.pads');
+    root.addEventListener('pointerdown', e => { const b = e.target.closest('.padb'); if (!b || e.button) return; pressed = true; go(b); });
+    root.onclick = e => go(e.target.closest('.padb')); // (a click that no press came before: Enter on a keyboard, a screen reader)
   } else if (ui.kind === 'pick') {
     const opts = (ui.options || []).filter(o => !(o.app && APP)), old = scr.querySelector('.sheet'), y0 = ui.stay && old ? old.scrollTop : 0; // stay: a list tapped again and again keeps its scroll
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}
-      <div class="opts" style="--cols:${ui.cols || (opts.length > 4 ? 2 : opts.length > 1 && opts.every(o => String(o.label).length < 9) ? 2 : 1)}">${opts.map(o => o.head ? `<div class="ohead" data-h="${esc(o.id)}"${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>` /* a heading in a long list (the menu's kinds) */ : `<button data-id="${esc(o.id)}"${o.share ? ' data-share' : ''}${o.app ? ' data-app' : ''}${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}${o.off ? ' disabled' : ''} class="${o.id === ui.sel || (ui.sels || []).includes(o.id) ? 'sel' : ''}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>
+      <div class="opts" style="--cols:${ui.cols || (opts.length > 4 ? 2 : opts.length > 1 && opts.every(o => String(o.label).length < 9) ? 2 : 1)}${ui.wide ? `;--colsw:${ui.wide | 0}` : ''}">${opts.map(o => o.head ? `<div class="ohead" data-h="${esc(o.id)}"${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>` /* a heading in a long list (the menu's kinds) */ : `<button data-id="${esc(o.id)}"${o.share ? ' data-share' : ''}${o.app ? ' data-app' : ''}${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}${o.off ? ' disabled' : ''} class="${o.id === ui.sel || (ui.sels || []).includes(o.id) ? 'sel' : ''}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>
       ${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
+    if (mapOf(ui)) { const sh = scr.querySelector('.sheet'), d = document.createElement('div'); d.className = 'pmap'; d.appendChild(document.createElement('canvas')); sh.classList.add('hasmap'); sh.prepend(d); } else S.dots = null;
     if (y0) scr.querySelector('.sheet').scrollTop = y0;
     scr.querySelector('.opts').onclick = e => { const b = e.target.closest('button[data-id]'); if (!b || b.disabled) return; if (navigator.vibrate) navigator.vibrate(10); if (b.dataset.app != null) { appSheet(true); return; } if (b.dataset.share != null) { invite(b); return; } if (!ui.keep) { scr.querySelectorAll('.opts button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } ev('pick', { id: b.dataset.id, v: S.v }); };
   } else if (ui.kind === 'text') {
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
   } else if (ui.kind === 'form') form(ui, scr);
   else scr.innerHTML = `<div class="sheet center"><h2>${esc(ui.title || 'Watch the big screen')}</h2>${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
+}
+// A pick screen may carry a map: { rows: ['..#', ...] (top row first, a letter a square), pal: { letter: [colour, word, the
+// word's colour] }, top: 'ABC' (over the columns), side: ['3', '2', ...] (beside the rows) }. It is one canvas that always fits
+// whole, beside the buttons or above them. What moves on it comes with the top bar's words (status dots: [[column, row,
+// colour, letter], ...], in squares), so a dot that moves never draws the screen again under a thumb.
+const mapOf = ui => { const M = ui && ui.map, R = M && M.rows; return M && M.pal && Array.isArray(R) && R.length > 0 && R.length <= 40 && R.every(r => typeof r === 'string' && r.length === R[0].length) && R[0].length > 0 && R[0].length <= 40 ? M : null; };
+function paintMap() {
+  const box = document.querySelector('#scr .pmap'), M = mapOf(S.ui); if (!box || !M) return;
+  const cv = box.firstChild, R = M.rows, nc = R[0].length, nr = R.length, W = box.clientWidth, H = box.clientHeight, ax = Array.isArray(M.side) ? 0.62 : 0, ay = M.top ? 0.62 : 0; if (W < 20 || H < 20) return;
+  const ch = Math.min(H / (nr + ay), W / (nc + ax)), cw = Math.min(W / (nc + ax), ch * 1.5), w = Math.floor(cw * (nc + ax)), h = Math.floor(ch * (nr + ay)), k = Math.min(3, devicePixelRatio || 1), g = cv.getContext('2d'), F = getComputedStyle(document.body).fontFamily;
+  if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const x0 = ax * cw, y0 = ay * ch, word = (t, x, y, px, c, mw) => { g.font = `800 ${px}px ${F}`; const tw = g.measureText(t).width; if (tw > mw) g.font = `800 ${px * mw / tw}px ${F}`; g.fillStyle = c; g.fillText(t, x, y); };
+  R.forEach((row, r) => [...row].forEach((t, c) => { const p = M.pal[t]; if (!p) return; const x = x0 + c * cw, y = y0 + r * ch;
+    g.fillStyle = p[0]; g.fillRect(x + 1, y + 1, cw - 2, ch - 2); if (p[1]) word(p[1], x + cw / 2, y + ch / 2 + 1, ch * 0.62, p[2] || '#fff', cw * 0.84); }));
+  if (M.top) [...String(M.top)].slice(0, nc).forEach((t, c) => word(t, x0 + (c + 0.5) * cw, y0 / 2, ch * 0.5, '#EDF3EA', cw));
+  if (ax) M.side.slice(0, nr).forEach((t, r) => word(t, x0 / 2, y0 + (r + 0.5) * ch + 1, ch * 0.5, '#EDF3EA', x0 * 0.9));
+  for (const [c, r, col, t] of S.dots || []) { const q = ch * 0.44, x = Math.min(w - q - 2, Math.max(x0 + q, x0 + (c + 0.5) * cw)), y = Math.min(h - q - 2, Math.max(y0 + q, y0 + (r + 0.5) * ch)); g.beginPath(); g.arc(x, y, q, 0, Math.PI * 2); g.fillStyle = hexOf(col); g.fill(); g.lineWidth = Math.max(2, ch * 0.09); g.strokeStyle = '#0E1512'; g.stroke(); if (t) word(t, x, y + 1, ch * 0.56, '#0E1512', q * 1.6); }
 }
 // the strip the links sit in is as tall as they are (they wrap to two rows on a narrow phone)
 function linkStrip() { const l = document.querySelector('#scr .opts.links'); if (l) $('scr').style.setProperty('--linksh', (l.offsetHeight + 12) + 'px'); }
@@ -180,7 +215,7 @@ function layout() {
   const b = document.body, r = document.documentElement.style; side = can && sideways;
   r.setProperty('--vw', W + 'px'); r.setProperty('--vh', H + 'px');
   b.classList.toggle('side', side); b.classList.toggle('land', side || !up); b.classList.toggle('canside', can);
-  $('pside').innerHTML = TURN + (side ? 'UPRIGHT' : 'TURN'); linkStrip(); fitSticks();
+  $('pside').innerHTML = TURN + (side ? 'UPRIGHT' : 'TURN'); linkStrip(); fitSticks(); paintMap();
 }
 $('pside').onclick = () => { sideways = !side; mem('nk-side', sideways ? '1' : '0'); letGo(); send(); draw(); };
 addEventListener('resize', layout); if (matchMedia) matchMedia('(orientation: portrait)').addEventListener('change', layout);
@@ -209,12 +244,12 @@ function zone(el, knob, out) {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
 }
 // buttons: held state plus a press count each, so a quick tap is never lost between packets
-function buttons(root) {
-  root.addEventListener('pointerdown', e => {
-    const b = e.target.closest('.bigb'); if (!b) return; e.preventDefault(); const i = +b.dataset.i;
-    held.set(e.pointerId, i); b.classList.add('on'); S.c[i] = (S.c[i] + 1) & 255; send(); if (navigator.vibrate) navigator.vibrate(8);
-  });
-}
+// the big buttons: one listener for the whole page, whatever the screen shows (one was added with every screen that is a
+// single button, and after a few of those a tap counted two, three, four times)
+$('scr').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.bigb'); if (!b) return; e.preventDefault(); const i = +b.dataset.i;
+  held.set(e.pointerId, i); b.classList.add('on'); S.c[i] = (S.c[i] + 1) & 255; send(); if (navigator.vibrate) navigator.vibrate(8);
+});
 const release = e => { const i = held.get(e.pointerId); if (i == null) return; held.delete(e.pointerId); if (![...held.values()].includes(i)) document.querySelectorAll(`.bigb[data-i="${i}"]`).forEach(b => b.classList.remove('on')); send(); };
 addEventListener('pointerup', release); addEventListener('pointercancel', release);
 
@@ -326,7 +361,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 // No zoom by accident: to the browser, mashing a button is a double tap and two thumbs moving apart are a pinch (see
 // kit/nozoom.js). If the page is zoomed anyway it says so, and a tap on that bar opens the page afresh, the one thing that
 // always resets the zoom (a plain reload brings the zoom back). The phone comes back as the same player: same browser id.
-const zoom = noZoom({ surface: '.zone, .bigb, .dcan', reset: () => { const u = new URL(location.href), code = (net && net.code) || $('pjcode').value; if (code) u.searchParams.set('room', code); u.searchParams.set('z', Date.now().toString(36)); location.replace(u.href); } });
+const zoom = noZoom({ surface: '.zone, .bigb, .padb, .dcan', reset: () => { const u = new URL(location.href), code = (net && net.code) || $('pjcode').value; if (code) u.searchParams.set('room', code); u.searchParams.set('z', Date.now().toString(36)); location.replace(u.href); } });
 layout();
 // from the QR code the room is in the address (and the app knows the room it was in tonight): join straight away
 if ($('pjcode').value) join(); else if (APP) $('pjcode').focus();

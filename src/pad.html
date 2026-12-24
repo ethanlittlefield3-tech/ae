@@ -52,7 +52,7 @@ body.canside #pside{display:flex}
 .stk b{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:radial-gradient(circle at 36% 30%,color-mix(in srgb,var(--acc) 30%,#fff) 0 10%,var(--acc) 46%,color-mix(in srgb,var(--acc) 62%,#000) 100%);box-shadow:0 7px 14px rgba(0,0,0,.45),inset 0 -3px 6px rgba(0,0,0,.22)}
 /* held upright, thumbs reach the lower part of the page: the sticks stand there */
 body:not(.land) #scr .zone.l,body:not(.land) #scr.two .zone.r{top:30%}
-.zhint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font:700 12px var(--font);letter-spacing:.2em;color:rgba(237,243,234,.4);pointer-events:none;text-transform:uppercase}
+.zhint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font:700 14px var(--font);letter-spacing:.16em;color:rgba(237,243,234,.72);pointer-events:none;text-transform:uppercase}
 .bigb{position:absolute;inset:10px 10px 18px;border-radius:26px;border:3px solid var(--acc);background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 30%,var(--pbg)) 0,color-mix(in srgb,var(--acc) 13%,var(--pbg)) 100%);box-shadow:0 8px 0 color-mix(in srgb,var(--acc) 42%,#000),0 12px 18px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.16);color:#EDF3EA;font:800 clamp(22px,7vmin,46px)/1 var(--font);letter-spacing:.06em;display:grid;place-items:center;text-align:center;touch-action:none;text-shadow:0 3px 0 rgba(0,0,0,.35);transition:transform .05s,box-shadow .05s}
 .bigb.on{background:var(--acc);color:#0E1512;transform:translateY(6px);box-shadow:0 2px 0 color-mix(in srgb,var(--acc) 42%,#000),0 4px 8px rgba(0,0,0,.3),inset 0 2px 0 rgba(255,255,255,.3);text-shadow:none}
 .bigb small{display:block;font-size:.38em;opacity:.72;letter-spacing:.2em;margin-top:8px;text-shadow:none}
@@ -70,16 +70,27 @@ body:not(.land) #scr .zone.l,body:not(.land) #scr.two .zone.r{top:30%}
 .sheet.center::before{content:"";position:absolute;left:50%;top:50%;width:min(80vmin,380px);height:min(80vmin,380px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--acc) 22%,transparent),transparent 68%);pointer-events:none} /* (still: an endless animation on seven phones kept every phone drawing all night, which costs a phone battery and cost the TV a tenth of its frames in the test room) */
 .sheet.center>*{position:relative}
 .opts{display:grid;grid-template-columns:repeat(var(--cols,2),1fr);gap:10px}
+body.land .opts{grid-template-columns:repeat(var(--colsw,var(--cols,2)),1fr)} /* a page on its side is low and wide: ui.wide is how many side by side there */
 .opts button{min-height:64px;border-radius:16px;border:3px solid var(--oc,var(--acc));background:linear-gradient(180deg,color-mix(in srgb,var(--oc,var(--acc)) 27%,#0E1512),color-mix(in srgb,var(--oc,var(--acc)) 12%,#0E1512));box-shadow:0 5px 0 color-mix(in srgb,var(--oc,var(--acc)) 38%,#000),inset 0 2px 0 rgba(255,255,255,.12);margin-bottom:5px;font:800 clamp(16px,4.6vmin,22px)/1.1 var(--font);letter-spacing:.04em;padding:10px 8px;color:#EDF3EA;text-shadow:0 2px 0 rgba(0,0,0,.3);touch-action:manipulation;transition:transform .05s,box-shadow .05s}
 .opts button:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 color-mix(in srgb,var(--oc,var(--acc)) 38%,#000)}
 .opts button small{display:block;font-weight:500;font-size:.62em;opacity:.75;margin-top:4px;letter-spacing:.02em}
 .opts button.sel{background:var(--oc,var(--acc));color:#0E1512;text-shadow:none}
 .opts button:disabled{opacity:.3}
+/* options that fill the phone (pads: a pick made in a hurry) */
+#scr.padded{display:flex;flex-direction:column;gap:8px;padding:10px 12px 14px;box-sizing:border-box} #scr .padh{flex:none;margin:0;text-align:center;font:800 clamp(16px,4.6vmin,24px)/1.1 var(--font);letter-spacing:.08em;color:var(--acc);text-transform:uppercase}
+.opts.pads{flex:1;min-height:0;grid-auto-rows:minmax(0,1fr);gap:12px} .opts.pads .padb{min-height:0;height:auto;margin-bottom:6px;border-radius:24px;border-width:4px;box-shadow:0 7px 0 color-mix(in srgb,var(--oc,var(--acc)) 38%,#000),inset 0 2px 0 rgba(255,255,255,.14);font-size:clamp(20px,6.4vmin,38px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.opts.pads .padb:active:not(:disabled){transform:translateY(5px);box-shadow:0 2px 0 color-mix(in srgb,var(--oc,var(--acc)) 38%,#000)} .opts.pads small{font-size:.5em}
+.opts.pads svg{flex:0 1 58%;min-height:0;max-width:80%;aspect-ratio:1} .opts.pads path{fill:var(--oc,var(--acc));stroke:#0E1512;stroke-width:2;stroke-linejoin:round} .opts.pads .sel path{fill:#0E1512}
+body.land .opts.pads{grid-template-columns:repeat(var(--colsw,2),1fr)} body.land .opts.pads .padb{flex-direction:row;gap:4%} body.land .opts.pads svg{flex:0 1 auto;height:78%;max-width:42%}
 .opts .ohead{grid-column:1/-1;margin:14px 2px 0;padding:0 2px 6px;border-bottom:2px solid color-mix(in srgb,var(--oc,var(--acc)) 55%,transparent);font:800 clamp(13px,3.6vmin,16px)/1.15 var(--font);letter-spacing:.14em;color:var(--oc,var(--acc))} /* a heading in a long list: the menu's kinds */
 .opts .ohead small{display:block;margin-top:3px;font-weight:500;font-size:.78em;letter-spacing:.03em;color:#EDF3EA;opacity:.7}
 .page{background:#f1e9d2;color:#22201a;border-radius:6px;padding:14px 16px;font:600 clamp(17px,4.8vmin,24px)/1.35 Georgia,"Times New Roman",serif;box-shadow:0 0 0 3px #0003 inset,0 6px 14px rgba(0,0,0,.4);transform:rotate(-.6deg);white-space:pre-line}
 .page + .page{transform:rotate(.5deg)}
 .page b{display:block;font:800 12px var(--font);letter-spacing:.2em;color:#8a2f1c;margin-bottom:6px}
+/* a map beside the buttons (ui.map): always whole, never scrolled; above them on a phone held upright */
+.sheet.hasmap{overflow:hidden;gap:8px;padding:10px 12px 12px} .sheet.hasmap .pmap{order:1;flex:1;min-height:0;display:grid;place-items:center} .sheet.hasmap h2{order:0} .sheet.hasmap .opts{order:2;flex:none} .sheet.hasmap .sub{order:3;flex:none;margin:0}
+.pmap canvas{display:block}
+body.land .sheet.hasmap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:16px} body.land .sheet.hasmap .pmap{grid-column:1;grid-row:1/-1} body.land .sheet.hasmap h2{grid-column:2;grid-row:1} body.land .sheet.hasmap .opts{grid-column:2;grid-row:2;grid-template-columns:1fr} body.land .sheet.hasmap .sub{grid-column:2;grid-row:3}
 /* the form (build your body) */
 .frow{display:flex;align-items:center;gap:8px}
 .frow > span{width:62px;font:700 12px var(--font);letter-spacing:.18em;color:#A0B0A6;text-transform:uppercase;flex:none}
