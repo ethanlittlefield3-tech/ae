@@ -18,13 +18,15 @@ import { skyDome, starField, halos, pools, glowTex, moonCard } from '../dress.js
 const PI = Math.PI, LEN = 5.5, OFF = 0.3, FALL = 0.78, ROW_Z = -3, Z0 = -1.6, LAMPS = [-6, -19, -32, -45];
 const G_ = { box: (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl: (a, b, h, s = 12) => new THREE.CylinderGeometry(a, b, h, s), cone: (r, h, s = 10) => new THREE.ConeGeometry(r, h, s) };
 const TESTS = {
-  line: { name: 'WALK THE LINE', sub: 'heel to toe to the cone', say: 'Heel to toe, all the way to the cone. Eyes on your feet.', hint: 'Lean against the lean', dur: 13 },
-  leg: { name: 'ONE LEG STAND', sub: 'a foot up for ten seconds', say: 'Lift one foot and count to ten. Out loud. Do not put it down.', hint: 'Lean against the lean', btn: { label: 'LEG UP', sub: 'hold it' }, dur: 10 },
-  eyes: { name: 'FOLLOW THE LIGHT', sub: 'the officer moves the penlight', say: 'Follow the light with your eyes. Only your eyes. Not your whole body.', hint: 'Look left and right', dur: 10 },
-  nose: { name: 'TOUCH YOUR NOSE', sub: 'three tries, two to pass', say: 'Arms out. Touch your nose when I say. Your nose. That is your ear.', hint: '(no stick)', btn: { label: 'TOUCH', sub: 'when it is on the nose' }, dur: 11 },
-  blow: { name: 'BLOW IN THIS', sub: 'stop in the green', say: 'Blow in the tube. Keep going. I will tell you when. I will not tell you when.', hint: '(no stick)', btn: { label: 'BLOW', sub: 'hold, let go in the green' }, dur: 12 },
+  line: { name: 'WALK THE LINE', sub: 'heel to toe to the cone', say: 'Heel to toe, all the way to the cone. Eyes on your feet.', hint: 'Tipping left? Push right', how: 'Your body tips over by itself. Tipping left, push the stick right. Small pushes.', dur: 13 },
+  leg: { name: 'ONE LEG STAND', sub: 'a foot up for ten seconds', say: 'Lift one foot and count to ten. Out loud. Do not put it down.', hint: 'Tipping left? Push right', how: 'Hold LEG UP the whole time, and push the stick against the way you tip.', btn: { label: 'LEG UP', sub: 'hold it' }, dur: 10 },
+  eyes: { name: 'FOLLOW THE LIGHT', sub: 'the officer moves the penlight', say: 'Follow the light with your eyes. Only your eyes. Not your whole body.', hint: 'Look left and right', how: 'The stick is your eyes. Keep the blue dot on the white light.', dur: 10 },
+  nose: { name: 'TOUCH YOUR NOSE', sub: 'three tries, two to pass', say: 'Arms out. Touch your nose when I say. Your nose. That is your ear.', hint: '(no stick)', how: 'Press TOUCH when the dot is in the green. Two out of three.', btn: { label: 'TOUCH', sub: 'when it is on the nose' }, dur: 11 },
+  blow: { name: 'BLOW IN THIS', sub: 'stop in the green', say: 'Blow in the tube. Keep going. I will tell you when. I will not tell you when.', hint: '(no stick)', how: 'Hold BLOW, and let go when the line is in the green.', btn: { label: 'BLOW', sub: 'hold, let go in the green' }, dur: 12 },
 };
 const KEYS = Object.keys(TESTS);
+// how long the talking lasts (seconds): long enough to read the TV, look at the phone and look back
+const WAIT = { intro: 5, pull: 5.5, choose: 14, count: 7.5, how: 5, verdict: 4.2, booked: 5.5, over: 5 }, FAST = { intro: 1, pull: 1.2, choose: 6, count: 1, how: 0.5, verdict: 1, booked: 1.2, over: 1.2 };
 const EXCUSES = ['I only had two', 'These are NEW shoes', 'The line is crooked', 'I am the designated driver', 'Is this being recorded?', 'My cousin is a cop', 'It was mostly ice', 'I have an inner ear thing', 'Do you know who I am', 'Officer I can explain', 'That is not my car', 'I was driving them home'];
 const CARS = ['sedan', 'hatchback-sports', 'suv', 'taxi'], CAR_COL = [0x7a2a2a, 0x2a4a7a, 0x4a6a2a, 0x7a6a2a];
 
@@ -39,7 +41,7 @@ export default {
   wins: 'Fail nothing as a suspect, or book the most as the cop.',
 
   create(ctx) {
-    const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), HARD = ctx.opt('wobble', 1), TEST = ctx.test;
+    const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), HARD = ctx.opt('wobble', 1), TEST = ctx.test, HOLD = TEST ? FAST : WAIT;
     const STOPS = Math.max(1, Math.min(n, ctx.opt('sobstops', n === 1 ? 2 : Math.min(3, n)))), PER = Math.max(1, Math.min(3, ctx.opt('sobtests', 2)));
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0c1220); scene.fog = new THREE.Fog(0x111a2b, 10, 36); // the fog is the horizon's colour: far things fade into the sky, not into black
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 60); camera.position.set(0, 1.85, 3.4);
@@ -130,7 +132,7 @@ export default {
     const say = (t, who) => { el.say.dataset.who = who || 'OFFICER'; el.say.textContent = t; el.say.classList.remove('on'); void el.say.offsetWidth; el.say.classList.add('on'); };
     const stamp = (f, text, cls) => { const s = el.stamps[f.i]; s.textContent = text; s.className = 'stamp'; void s.offsetWidth; s.className = 'stamp ' + cls; };
 
-    let T = 0, phase = 'intro', pt = TEST ? 1 : 3.5, tt = 0, stop = -1, done = 0, key = null, offered = [], used = [], cop = null, sus = [], heys = 0;
+    let T = 0, phase = 'intro', pt = HOLD.intro, tt = 0, stop = -1, done = 0, key = null, offered = [], used = [], cop = null, sus = [], heys = 0, told = false, ticks = 0;
     const aim = { x: 0, v: 0, hey: 0, bot: 0, tgt: null };
     const G = { scene, camera, done: false, results: [], headline: '', F, TESTS, get phase() { return phase; }, get test() { return key; }, get cop() { return cop; }, get stop() { return stop; }, get offered() { return offered; }, get sus() { return sus; }, get heys() { return heys; }, order };
     const copName = () => cop ? cop.seat.name : 'THE SERGEANT';
@@ -158,7 +160,7 @@ export default {
       if (cop) { cop.state = 'cop'; cop.pivot.visible = false; }
       for (const f of F) { el.stamps[f.i].className = 'stamp'; f.m.box.className = 'mt'; }
       paintLines(sus.map(f => f.lane)); lineG.visible = false;
-      carFor(stop); theirs.position.z = -30; phase = 'pull'; pt = TEST ? 1.2 : 3.2;
+      carFor(stop); theirs.position.z = -30; phase = 'pull'; pt = HOLD.pull;
       el.who.textContent = cop ? `BODYCAM · OFFICER ${cop.seat.name.toUpperCase()}` : 'BODYCAM · THE SERGEANT';
       el.test.innerHTML = `STOP ${stop + 1} OF ${STOPS}<small>${cop ? 'officer ' + cop.seat.name : 'the sergeant is on duty'}</small>`;
       say(cop ? `License and registration. Everybody out. ${cop.seat.name} has the badge.` : 'License and registration. Out of the car.', copName().toUpperCase());
@@ -168,16 +170,16 @@ export default {
     }
     function startChoose() {
       const left = KEYS.filter(k => !used.includes(k)); offered = left.sort(() => Math.random() - 0.5).slice(0, 3); key = null;
-      phase = 'choose'; pt = TEST ? 6 : 10; lineG.visible = false; pen.visible = false;
+      phase = 'choose'; pt = HOLD.choose; lineG.visible = false; pen.visible = false;
       el.test.innerHTML = `${cop ? 'OFFICER ' + cop.seat.name.toUpperCase() : 'THE SERGEANT'} IS CHOOSING<small>stop ${stop + 1} of ${STOPS} · test ${done + 1} of ${PER}</small>`;
       el.cards.innerHTML = offered.map(k => `<div class="card" data-k="${k}"><b>${TESTS[k].name}</b><small>${TESTS[k].sub}</small></div>`).join(''); el.cards.classList.add('on');
-      allScreens(); aim.bot = TEST ? 0.6 : 1.6 + Math.random();
+      allScreens(); aim.bot = TEST ? 0.6 : 3 + Math.random();
       for (const f of sus) { f.state = 'idle'; f.m.box.className = 'mt'; }
     }
     function choose(k) {
       if (phase !== 'choose' || !offered.includes(k)) return; key = k; used.push(k);
       el.cards.querySelectorAll('.card').forEach(c => c.classList.toggle('sel', c.dataset.k === k)); ctx.sfx('click', 0.7);
-      phase = 'count'; pt = TEST ? 1 : 2.4; const t = TESTS[k];
+      phase = 'count'; pt = HOLD.count; told = false; ticks = 4; const t = TESTS[k];
       el.test.innerHTML = `${t.name}<small>stop ${stop + 1} of ${STOPS} · test ${done + 1} of ${PER}</small>`; say(t.say, copName().toUpperCase());
       lineG.visible = k === 'line'; pen.visible = k === 'eyes';
       for (const f of sus) { Object.assign(f, { bg: 0.4 + Math.random() * 0.85, d: 0, x: 0, th: (Math.random() - 0.5) * 0.06, w: 0, push: 0, pt: 0, miss: 0, off: false, state: 'ready', k: {} }); el.stamps[f.i].className = 'stamp'; ctx.status(f.seat, { msg: t.name }); }
@@ -197,7 +199,7 @@ export default {
     function endStop() {
       const booked = sus.filter(f => f.stopFails >= PER); booked.forEach(f => { f.booked++; stamp(f, 'BOOKED', 'fail'); f.state = 'booked'; });
       if (cop) cop.busts += booked.length;
-      phase = 'booked'; pt = TEST ? 1.2 : 3.6; lineG.visible = false; pen.visible = false; key = null;
+      phase = 'booked'; pt = HOLD.booked; lineG.visible = false; pen.visible = false; key = null;
       el.test.innerHTML = booked.length ? `BOOKED: ${booked.length}<small>${booked.map(f => f.seat.name).join(' · ')}</small>` : 'NOBODY BOOKED<small>a slow night for the department</small>';
       say(booked.length ? `${booked.map(f => f.seat.name).join(', ')}: hands behind your back.` : 'Fine. Get out of here. All of you.', copName().toUpperCase());
       for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === cop ? `You booked ${booked.length}` : booked.includes(f) ? 'BOOKED' : f.state === 'out' ? 'Watch the big screen' : 'Free to go. For now.', body: stop + 1 < STOPS ? 'Next stop in a moment.' : 'That is the last stop.' });
@@ -208,8 +210,8 @@ export default {
     function setup(k) {
       for (const f of sus) {
         const m = f.m; m.box.className = 'mt mt-' + k; m.tx.textContent = '';
-        if (k === 'nose') Object.assign(f.k, { ph: Math.random() * 6, sp: (2.3 + Math.random() * 0.8) * f.drunk * HARD, tries: 0, hits: 0, win: 0, touch: 0 });
-        if (k === 'blow') Object.assign(f.k, { fill: 0, tries: 0, lo: 0.6 - 0.04 * (f.drunk - 1), hi: 0.76 - 0.06 * (f.drunk - 1), rate: 0.36 + Math.random() * 0.12, blowing: false });
+        if (k === 'nose') Object.assign(f.k, { ph: Math.random() * 6, sp: (2 + Math.random() * 0.7) * f.drunk * HARD, tries: 0, hits: 0, win: 0, touch: 0 });
+        if (k === 'blow') Object.assign(f.k, { fill: 0, tries: 0, lo: 0.6 - 0.04 * (f.drunk - 1), hi: 0.76 - 0.06 * (f.drunk - 1), rate: 0.3 + Math.random() * 0.1, blowing: false });
         if (k === 'eyes') Object.assign(f.k, { g: 0, lostT: 0 });
         if (k === 'leg') Object.assign(f.k, { down: 0, grace: 1.2 });
         if (k === 'blow') { m.band.style.left = (f.k.lo * 100) + '%'; m.band.style.width = ((f.k.hi - f.k.lo) * 100) + '%'; }
@@ -223,12 +225,13 @@ export default {
       return clamp(-(f.bth * 3.4 * f.bg + f.bw * 0.7 + f.bx * 1.2) + Math.sin(T * 1.7 + f.bt) * 0.5);
     };
     function pendulum(f, dt, lean, k) {
-      if ((f.pt -= dt) <= 0) { f.pt = 0.5 + Math.random() * 0.9; f.push = (Math.random() - 0.5) * 3.4 * k * f.drunk * HARD; }
-      const acc = Math.sin(f.th) * 2.9 * k * f.drunk * HARD + f.push + lean * 5.2 - f.w * 1.4; f.w += acc * dt; f.th += f.w * dt;
+      if ((f.pt -= dt) <= 0) { f.pt = 0.5 + Math.random() * 0.9; f.push = (Math.random() - 0.5) * 2.3 * k * f.drunk * HARD; }
+      const acc = Math.sin(f.th) * 2 * k * f.drunk * HARD + f.push + lean * 3.6 - f.w * 1.5; f.w += acc * dt; f.th += f.w * dt;
       return Math.abs(f.th) > FALL;
     }
     function step(f, dt, c, bot) {
-      const lean = bot ? botLean(f, dt) : clamp(c.rx ?? c.x), b0 = bot ? null : c.down(0), p0 = !bot && c.pressed(0), m = f.m;
+      const lean = bot ? botLean(f, dt) : clamp(c.x) * (0.55 + 0.45 * Math.abs(clamp(c.x))), // (a small push is a small lean)
+        b0 = bot ? null : c.down(0), p0 = !bot && c.pressed(0), m = f.m;
       if (key === 'line') {
         if (pendulum(f, dt, lean, 1)) return fail(f, 'FELL OVER');
         f.x += f.th * 1.5 * dt; f.d = Math.min(LEN, f.d + dt * (0.95 - Math.min(0.5, Math.abs(f.th))));
@@ -240,9 +243,9 @@ export default {
         f.x *= Math.exp(-dt * 3); K.grace -= dt; K.up = !!up;
         if (!up && K.grace <= 0) { K.down++; if (K.down >= 3) return fail(f, 'FOOT DOWN'); warn(f, `FOOT DOWN ${K.down}/3`); K.grace = 1; }
       } else if (key === 'eyes') {
-        const K = f.k, want = bot ? clamp(pen.position.x / 3 + Math.sin(T * 2 + f.bt) * 0.12) : clamp(c.rx ?? c.x);
-        K.g += (want - K.g) * Math.min(1, dt * (bot ? 6 : 14)); const shown = clamp(K.g + Math.sin(T * 13 + f.bt) * 0.06 * f.drunk * HARD), lx = clamp(pen.position.x / 3);
-        const lost = Math.abs(shown - lx) > 0.3; if (lost) K.lostT += dt; if (lost && !f.off) { f.miss++; warn(f, `LOST THE LIGHT ${f.miss}/3`); } f.off = lost;
+        const K = f.k, want = bot ? clamp(pen.position.x / 3 + Math.sin(T * 2 + f.bt) * 0.12) : clamp(c.x);
+        K.g += (want - K.g) * Math.min(1, dt * (bot ? 6 : 8)); const shown = clamp(K.g + Math.sin(T * 7 + f.bt) * 0.05 * f.drunk * HARD), lx = clamp(pen.position.x / 3);
+        const lost = Math.abs(shown - lx) > 0.4; if (lost) K.lostT += dt; if (lost && !f.off) { f.miss++; warn(f, `LOST THE LIGHT ${f.miss}/3`); } f.off = lost;
         m.mk.style.left = ((lx * 0.5 + 0.5) * 100) + '%'; m.dot.style.left = ((shown * 0.5 + 0.5) * 100) + '%';
         f.ch.root.rotation.y = shown * 0.5; f.th = Math.sin(T * 2 + f.bt) * 0.05 * f.drunk;
         if (f.miss >= 3) fail(f, 'LOST THE LIGHT');
@@ -280,7 +283,7 @@ export default {
       el.hey.classList.remove('on'); void el.hey.offsetWidth; el.hey.classList.add('on'); ctx.tone({ type: 'sawtooth', f0: 520, f1: 300, dur: 0.22, vol: 0.07 });
       let best = null, bd = 1.0; for (const f of sus) { if (f.state !== 'walk') continue; const d = Math.abs(f.px - torch.target.position.x); if (d < bd) { bd = d; best = f; } }
       if (!best) return; const s = Math.random() < 0.5 ? -1 : 1; stamp(best, 'HEY!', 'warn'); ctx.vibrate(best.seat, 150);
-      if (key === 'line' || key === 'leg') best.w += s * 2.2; else if (key === 'eyes') best.k.g = clamp(best.k.g + s * 0.6); else if (key === 'nose') best.k.ph += 1.3; else if (key === 'blow' && best.k.blowing) best.k.fill += 0.14;
+      if (key === 'line' || key === 'leg') best.w += s * 1.5; else if (key === 'eyes') best.k.g = clamp(best.k.g + s * 0.6); else if (key === 'nose') best.k.ph += 1.3; else if (key === 'blow' && best.k.blowing) best.k.fill += 0.14;
     }
 
     const v3 = new THREE.Vector3();
@@ -291,7 +294,11 @@ export default {
       else if (phase === 'choose') {
         pt -= dt; if (!cop && (aim.bot -= dt) <= 0) choose(offered[(Math.random() * offered.length) | 0]);
         if (pt <= 0 && phase === 'choose') choose(offered[(Math.random() * offered.length) | 0]);
-      } else if (phase === 'count') { if ((pt -= dt) <= 0) { phase = 'go'; tt = 0; for (const f of sus) f.state = 'walk'; ctx.banner(key === 'blow' ? 'BLOW' : key === 'eyes' ? 'FOLLOW IT' : 'GO', '', 0.8); ctx.sfx('ding'); } }
+      } else if (phase === 'count') {
+        pt -= dt; const t = TESTS[key]; // the officer's line, then how the test is done (it stays up while the test runs), then three, two, one
+        if (!told && pt <= HOLD.how) { told = true; say(t.how, 'HOW'); }
+        if (!TEST && pt > 0 && Math.ceil(pt) < ticks) { ticks = Math.ceil(pt); el.test.innerHTML = `${t.name}<small>starts in ${ticks}</small>`; ctx.tone({ type: 'triangle', f0: 520, f1: 520, dur: 0.08, vol: 0.05 }); }
+        if (pt <= 0) { el.test.innerHTML = `${t.name}<small>${t.sub}</small>`; phase = 'go'; tt = 0; for (const f of sus) f.state = 'walk'; ctx.banner(key === 'blow' ? 'BLOW' : key === 'eyes' ? 'FOLLOW IT' : 'GO', '', 0.8); ctx.sfx('ding'); } }
       else if (phase === 'go') {
         if (key === 'leg') { const c = Math.min(10, Math.floor(tt) + 1); if (c !== aim.count) { aim.count = c; el.test.innerHTML = `ONE LEG STAND<small>${['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN'][c - 1]}…</small>`; } }
         if (tt > TESTS[key].dur) sus.forEach(timeUp);
@@ -304,8 +311,8 @@ export default {
       const cc = cop && ctx.ctl(cop.seat), copBot = !cop || cop.seat.bot;
       let ax = 0;
       if (copBot) { if ((aim.botT = (aim.botT || 0) - dt) <= 0 || !aim.tgt) { aim.botT = 1.2 + Math.random() * 1.6; aim.tgt = sus[(Math.random() * sus.length) | 0]; } ax = key === 'eyes' ? Math.sin(T * 0.9) * 0.8 + Math.sin(T * 2.1) * 0.2 : clamp((aim.tgt ? aim.tgt.px : 0) / 3.5); if (phase === 'go' && Math.random() < dt * 0.5) hey(); }
-      else { ax = clamp(cc.rx ?? cc.x); if (cc.pressed(0)) hey(); }
-      const vmax = key === 'eyes' ? 1.3 : 4; aim.x += clamp(ax - aim.x, -vmax * dt, vmax * dt);
+      else { ax = clamp(cc.x); if (cc.pressed(0)) hey(); }
+      const vmax = key === 'eyes' ? 0.95 : 2.6; aim.x += clamp((ax - aim.x) * Math.min(1, dt * 9), -vmax * dt, vmax * dt); // (the beam eases onto its spot)
       torch.target.position.set(aim.x * 3.5 + Math.sin(T * 0.4) * 0.15, 0.6, phase === 'go' && key === 'line' ? -4 : -2.6);
       pen.position.set(aim.x * 3, 1.5, ROW_Z + 2.2);
       if (phase === 'go' && key && !TEST && Math.floor(tt) !== Math.floor(tt - dt) && key === 'leg' && tt < 10) ctx.tone({ type: 'triangle', f0: 330 + tt * 20, f1: 330 + tt * 20, dur: 0.08, vol: 0.03 });
@@ -339,7 +346,7 @@ export default {
         v3.set(f.px, -0.15, f.pz).project(camera); el.mt[fi].style.left = ((v3.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px'; el.mt[fi].style.top = Math.min(innerHeight * 0.8, (0.5 - v3.y * 0.5) * innerHeight + (sus.indexOf(f) % 2) * innerHeight * 0.035).toFixed(1) + 'px';
       }
       if (phase === 'go' && sus.every(f => f.state !== 'walk')) {
-        done++; phase = 'verdict'; pt = TEST ? 1 : 2.6; const ok = sus.filter(f => f.state === 'pass').length, ns = sus.length;
+        done++; phase = 'verdict'; pt = HOLD.verdict; const ok = sus.filter(f => f.state === 'pass').length, ns = sus.length;
         say(ok === ns ? (ns > 1 ? 'Huh. Everybody passed that one.' : 'Huh. You passed that one.') : ok === 0 ? 'Not one of you. Incredible.' : `${ok} of ${ns} passed. The rest of you, stay right there.`, copName().toUpperCase());
         pen.visible = false;
       }
@@ -347,11 +354,11 @@ export default {
       rig.rotation.z = Math.sin(T * 0.7) * 0.006; rig.position.set(Math.sin(T * 0.5) * 0.04, Math.sin(T * 1.6) * 0.02, 0); camera.lookAt(0, 0.85, key === 'line' ? -4.2 : -3.2); // aimed a little higher, so tall heads and their stamps clear the title
       const fl = Math.floor(T * 6) % 4; red.intensity = fl < 2 ? 22 : 0; blue.intensity = fl < 2 ? 0 : 22; barR.visible = fl < 2; barB.visible = fl >= 2;
       const fc = fl < 2 ? 'r' : 'b'; if (el.flash.dataset.c !== fc) el.flash.dataset.c = fc; // the light bar just off the frame, flaring into the lens
-      if (phase !== 'choose') el.cards.classList.toggle('on', phase === 'count' && pt > (TEST ? 0.5 : 1.2)); // the pick shows for a moment, then clears the way for the meters
+      if (phase !== 'choose') el.cards.classList.toggle('on', phase === 'count' && pt > HOLD.how); // the pick shows for a moment, then clears the way for the meters
       const d = new Date(Date.UTC(2026, 11, 14, 2, 13, 0) + T * 1000); el.ts.textContent = d.toISOString().replace('T', ' ').slice(0, 19) + 'Z';
     };
     function end() {
-      phase = 'over'; pt = TEST ? 1.2 : 4;
+      phase = 'over'; pt = HOLD.over;
       const clean = F.filter(f => f.tests > 0 && f.fails === 0), topCop = Math.max(0, ...F.map(f => f.busts)), cops = order.slice(0, STOPS).filter(() => n > 1);
       G.results = F.map(f => {
         const wasCop = cops.includes(f), give = wasCop ? Math.min(3, f.busts) : 0, take = f.fails + (wasCop && f.busts === 0 ? 1 : 0);

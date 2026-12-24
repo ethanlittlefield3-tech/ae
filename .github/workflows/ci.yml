@@ -1,4 +1,6 @@
-# Tests every push and pull request; publishes to GitHub Pages only when a push to main passes.
+# Tests every push to main and every pull request that is not a draft; publishes to GitHub Pages only when a push to main
+# passes. (A draft is somebody still at work: with a branch for every game, their nights kept main waiting for a machine.
+# "Run workflow" on the Actions page plays the night for any branch.)
 # The test is npm test, cut into seven parts that run side by side, each on its own machine: the logic tests with the
 # connection going wrong (tests/net.mjs), and six sixths of the night (tests/ae.mjs with AE_SHARD=k/6: a headless TV
 # and 7 phones on a local broker). One long night took 35 to 60 minutes here; a sixth takes a fraction of that, and a
@@ -6,13 +8,14 @@
 # One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
 name: Test and deploy
 on:
-  push:
-  pull_request:
+  push: { branches: [main] }
+  pull_request: { types: [opened, synchronize, reopened, ready_for_review] }
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   test:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
