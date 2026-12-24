@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { P, Gp, bake } from '../chars.js';
 import { rng } from '../rng.js';
-import { SCENES, sceneIndex, pilots, judge, beatGain, beatGap, beatCount, STRIKES, outcome, NOSTAT, tally, LINES } from './grampa-logic.js';
+import { BRIEF, SCENES, sceneIndex, pilots, judge, beatGain, beatGap, beatCount, STRIKES, outcome, NOSTAT, tally, LINES } from './grampa-logic.js';
 import * as A from './grampa-art.js';
 // the library's files (games load models through ctx.lib; this game also takes one carpet texture from there)
 const fitHeight = (o, h) => { const b = new THREE.Box3().setFromObject(o), k = h / ((b.max.y - b.min.y) || 1); o.scale.multiplyScalar(k); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; return o; };
@@ -129,7 +129,7 @@ export default {
     const g2 = el.ecg.getContext('2d'), rc2 = el.rc.getContext('2d'), trace = new Float32Array(120); let tracei = 0, traceAcc = 0, beatPh = 0;
     const card = (em, h, p) => { el.card.querySelector('em').textContent = em; el.card.querySelector('h2').textContent = h; el.card.querySelector('p').textContent = p; el.card.classList.remove('on'); void el.card.offsetWidth; el.card.classList.add('on'); };
     let radioT = 0;
-    const radio = (who, text, secs = 3.2) => { el.radioI.textContent = who; el.radioS.textContent = text; el.radio.classList.add('on'); radioT = secs; };
+    const radio = (who, text, secs = 3.2) => { el.radioI.textContent = who; el.radioS.textContent = text; el.radio.classList.add('on'); radioT = TEST ? secs : Math.max(secs, 1 + 0.35 * text.split(' ').length); };
     const alertOn = (text, cls = '') => { el.alert.textContent = text; el.alert.className = 'alert on ' + cls; }, alertOff = () => { el.alert.className = 'alert'; };
     const pops = []; let popI = 0;
     const pop = (p, text, cls = '') => { const d = el.pops[popI++ % el.pops.length]; d.textContent = text; d.className = 'pop ' + cls; void d.offsetWidth; d.classList.add('on'); const o = pops.find(x => x.d === d); if (o) pops.splice(pops.indexOf(o), 1); pops.push({ d, p: p.clone(), t: 1.3 }); };
@@ -228,7 +228,7 @@ export default {
       s.cough = () => cough();
       function cough() {
         if (s.coughed) return; s.coughed = true;
-        holdOn("HE'S GONNA COUGH!", 2.4 * Math.max(0.6, LEN), k => { radio('GRAMPA', LINES.cough, 2.4); PS.spd = -9 - k * 3.5; shake = 1; ctx.sfx('gr-boom', 0.9); ctx.noise({ dur: 0.7, vol: 0.25, f: 500 }); for (const t of things) if (t.d != null) t.d -= 6; });
+        holdOn("HE'S GONNA COUGH! HOLD ON", 2.4 * Math.max(0.6, LEN), k => { radio('GRAMPA', LINES.cough, 2.4); PS.spd = -9 - k * 3.5; shake = 1; ctx.sfx('gr-boom', 0.9); ctx.noise({ dur: 0.7, vol: 0.25, f: 500 }); for (const t of things) if (t.d != null) t.d -= 6; });
       }
       s.update = dt => {
         const ch = clamp((st - 1.1) / 0.5, 0, 1); top.rotation.x = -0.9 * (1 - ch); bot.rotation.x = 0.9 * (1 - ch); if (ch >= 1 && !s.chomp) { s.chomp = 1; ctx.sfx('gr-clank', 0.8, 0.6); shake = 0.4; }
@@ -280,7 +280,7 @@ export default {
         // acid on the hull
         const pp = pill.root.position, ay = acidY(pp.x, pp.z);
         if (pp.y - 0.35 < ay) { PS.hull -= dt * 9; PS.vy += dt * 8; s.dunk = (s.dunk || 0) + dt; if (Math.random() < dt * 12) burst(V1.set(pp.x, ay, pp.z), 0xffffff, 2, 1.5, 0.08); if (s.dunk > 0.8 && !s.goofed) { s.goofed = 1; pilotGoof('acid'); pop(pp, 'IN THE ACID', 'bad'); } shake = Math.max(shake, 0.15); }
-        if (s.phase === 'go') { s.p = PS.d / s.run.len * 0.75; if (PS.d >= s.run.len - 0.2) { s.phase = 'drill'; PS.lock = true; pill.drill.visible = true; alertOn('DRILL!', 'go'); radio('THE VET', 'Drill through right there. Everybody on the X.', 3); } }
+        if (s.phase === 'go') { s.p = PS.d / s.run.len * 0.75; if (PS.d >= s.run.len - 0.2) { s.phase = 'drill'; PS.lock = true; pill.drill.visible = true; alertOn('HOLD DRILL ON THE X', 'go'); radio('THE VET', 'Drill through right there. Everybody on the X.', 3); } }
         else if (s.phase === 'drill') {
           // the stomach churns the pill about; the pilot holds it on the X, the gunners keep their sights on it, everybody holds DRILL
           s.churn.x += (Math.random() - 0.5) * dt * 6; s.churn.y += (Math.random() - 0.5) * dt * 6; s.churn.multiplyScalar(Math.exp(-dt * 0.8)); PS.vx += s.churn.x * dt * 2.2; PS.vy += s.churn.y * dt * 2.2;
@@ -385,9 +385,9 @@ export default {
       }
       s.ram = () => { if (s.phase !== 'ram') return; s.phase = 'rammed'; s.rT = 0; PS.lock = false; PS.spd = 22; score(F[pilotI], 4, pillPos(), 'RAMMED'); };
       s.update = dt => {
-        if (s.phase === 'go') { s.p = PS.d / s.stop * 0.3; if (PS.d >= s.stop) { s.phase = 'blast'; PS.lock = true; PS.spd = 0; alertOn('SHOOT THE GLOWING SPOTS', 'go'); setTimeout(alertOff, 2200); radio('GRAMPA', pick(LINES.clog), 3); } }
+        if (s.phase === 'go') { s.p = PS.d / s.stop * 0.3; if (PS.d >= s.stop) { s.phase = 'blast'; PS.lock = true; PS.spd = 0; alertOn('SHOOT THE GLOWING SPOTS', 'go'); setTimeout(alertOff, 3000); radio('GRAMPA', pick(LINES.clog), 3); } }
         if (s.phase === 'blast' || s.phase === 'ram') {
-          s.press += dt * 3.3 / LEN; if (s.press >= 100) { s.press = 55; hurtGrampa(10); shake = 0.8; card('PRESSURE SPIKE', 'GRAMPA SAW STARS', 'Keep the pressure down: shoot faster'); radio('GRAMPA', LINES.spike, 2.4); ctx.sfx('gr-boom', 0.6); }
+          s.press += dt * 3.3 / LEN; if (s.press >= 100) { s.press = 55; hurtGrampa(10); shake = 0.8; card('PRESSURE SPIKE', 'GRAMPA SAW STARS', 'Too slow. Shoot faster!'); radio('GRAMPA', LINES.spike, 2.4); ctx.sfx('gr-boom', 0.6); }
           if (s.phase === 'blast' && (s.spotT -= dt) <= 0 && things.filter(t => t.k === 'spot' && t.alive).length < 2) { spotOn(); s.spotT = (1.3 + Math.random() * 1.2) * Math.max(0.3, LEN); }
           s.p = 0.3 + 0.6 * Math.min(1, s.cracks / s.need);
           if (s.phase === 'ram' && (s.ramT -= dt) <= 0) { s.ram(); pop(pillPos(), 'IT BLEW BY ITSELF', 'warn'); }
@@ -463,7 +463,7 @@ export default {
       function startBeat() {
         s.phase = 'beat'; s.bT0 = T; s.beats = []; s.next = T + 1.6; s.judged = -1; s.meter = 0.2; s.total = beatCount(LEN); s.made = 0; s.sum = 0; s.stage = 0;
         for (let k = 0; k < 6; k++) { s.beats.push(s.next); s.next += beatGap(0, Math.random); }
-        el.rhythm.classList.add('on'); card('YOU ARE THE PACEMAKER', 'BEAT', 'Everybody tap BEAT on the beat'); radio('THE VET', 'His rhythm is all wrong. Tap BEAT when the heart hits the line. All of you.', 3.4);
+        el.rhythm.classList.add('on'); card('EVERYBODY', 'TAP BEAT', 'when a heart hits the line'); ctx.brief({ title: 'TAP THE BEAT', text: 'Everybody taps BEAT when a heart hits the line.', each: () => ({ title: 'KEEP HIS HEART GOING', body: 'BEAT: tap it when a heart hits the line on the TV\n\nAt the end, 3, 2, 1, CLEAR!\nZAP: tap it on CLEAR' }) }); radio('THE VET', 'His rhythm is all wrong. Tap BEAT when the heart hits the line. All of you.', 3.4);
         for (const f of F) f.taps = [];
       }
       function beatStep(dt) {
@@ -481,7 +481,7 @@ export default {
           if (stg > s.stage) { s.stage = stg; alertOn(stg === 1 ? 'FASTER!' : 'FINISH STRONG!', 'warn'); setTimeout(alertOff, 1300); radio('THE VET', stg === 1 ? 'He is picking up. Keep with him.' : 'Nearly there. Do not lose him now.', 2.4); }
         }
         s.p = 0.3 + 0.55 * (s.made / s.total); el.meter.style.transform = `scaleX(${clamp(s.meter, 0, 1)})`;
-        if (s.made >= s.total && !s.beats.length) { if (s.sum / s.total >= 0.25) startZap(true); else { card('HIS HEART CAN\'T KEEP UP', 'FLATLINE', 'Somebody had better hit that ZAP'); flatlineNow(); startZap(false); } }
+        if (s.made >= s.total && !s.beats.length) { if (s.sum / s.total >= 0.25) startZap(true); else { card('HIS HEART CAN\'T KEEP UP', 'FLATLINE', 'Tap ZAP on CLEAR'); flatlineNow(); startZap(false); } }
       }
       function tapBeat(f) {
         const r = judge(T, s.beats.filter(b => !f.taps.some(x => x.b === b)), TEST || f.seat.bot || f.seat.kb ? 0 : 0.05);
@@ -535,7 +535,7 @@ export default {
         for (const t of things) if (t.k === 'boog' && t.alive) t.q.setFromAxisAngle(t.spin, Math.sin(T + t.d) * 0.3);
         if (!s.sneezing && (PS.d >= s.run.len - 12 || s.grow <= 0)) {
           s.sneezing = 1; if (s.grow <= 0) { card('YOU ARE GETTING BIG', 'OW, MY NOSE', 'Out! Out!'); hurtGrampa(10); }
-          holdOn("HE'S GONNA SNEEZE!", 2.4 * Math.max(0.6, LEN), () => { radio('GRAMPA', LINES.sneeze, 2.4); ctx.sfx('gr-boom', 1); ctx.noise({ dur: 1.0, vol: 0.3, f: 800 }); shake = 1.4; PS.spd = 30; s.blown = 1; setTimeout(() => { if (!trans && si === sceneIndex('exit')) cutTo(sceneIndex('end'), '#ffffff'); }, TEST ? 200 : 500); });
+          holdOn("HE'S GONNA SNEEZE! HOLD ON", 2.4 * Math.max(0.6, LEN), () => { radio('GRAMPA', LINES.sneeze, 2.4); ctx.sfx('gr-boom', 1); ctx.noise({ dur: 1.0, vol: 0.3, f: 800 }); shake = 1.4; PS.spd = 30; s.blown = 1; setTimeout(() => { if (!trans && si === sceneIndex('exit')) cutTo(sceneIndex('end'), '#ffffff'); }, TEST ? 200 : 500); });
           radio('GRAMPA', LINES.exit[1], 2);
         }
         s.p = Math.min(PS.d / s.run.len, 1);
@@ -566,6 +566,11 @@ export default {
     // ---------- scene changes: fade, swap the set, title card ----------
     const BUILD = { shrink: setShrink, throat: setThroat, stomach: setStomach, blood: setBlood, clog: setClog, heart: setHeart, exit: setExit, end: setEnd };
     function cutTo(i, col = '#000') { if (trans || i < 0) return; trans = { t: 0, i, col, swapped: false }; el.fade.style.background = col; el.fade.classList.add('on'); }
+    // the pilot changes with every scene, so each one stops to say who flies, and what every phone does now
+    function sceneBrief() {
+      const def = SCENES[si], b = BRIEF[def.id]; if (!b || !S.fly) return;
+      ctx.brief({ title: def.name, text: n > 1 ? `${F[pilotI].seat.name} flies the pill. Everyone else shoots.` : def.obj, each: s => { const pl = F[pilotI].seat === s; return n === 1 ? { title: def.name, body: b.pilot.replace(/BOOST: .*/, 'FIRE: hold it. It shoots straight ahead') } : { title: pl ? 'YOU ARE THE PILOT' : 'YOU ARE A GUNNER', body: pl ? b.pilot : b.gun }; } });
+    }
     function enter(i) {
       dropSet(S); ev = null; alertOff(); for (const f of F) { f.btnWas = false; f.lastTap = null; }
       si = i; st = 0; const def = SCENES[i]; S = BUILD[def.id](); if (S && S.g) ctx.ready(S.g, scene, camera); // (its shaders made now, under the fade, not on its first picture)
@@ -575,7 +580,7 @@ export default {
         Object.assign(PS, { d: def.id === 'heart' ? 4 : 2, x: 0, y: 0, vx: 0, vy: 0, spd: S.base, boost: 0, cd: 0, knock: 0, grow: 1, slow: 0, sticky: 0, lock: false });
         pillLight.intensity = 9; spot.intensity = 48; sun.intensity = 0; lampL.intensity = 0;
         for (const f of F) f.st.flown = (f.st.flown || 0);
-        if (n > 1) { const p = F[pilotI]; card(`SCENE ${def.no} · ${def.tag.toUpperCase()}`, def.name, `${p.seat.name} flies the pill`); } else card(`SCENE ${def.no}`, def.name, def.tag);
+        if (n > 1) { const p = F[pilotI]; card(`SCENE ${def.no} · ${def.tag.toUpperCase()}`, def.name, ''); } else card(`SCENE ${def.no}`, def.name, def.tag);
         F.forEach((f, k) => { f.mini.st.move = 'drive'; f.mini.root.visible = true; });
         S.crashes0 = F[pilotI] ? F[pilotI].st.crash : 0;
       } else {
@@ -605,8 +610,8 @@ export default {
     function holdOn(label, secs, after) { ev = { k: 'hold', t: secs, T: secs, label, after }; alertOn(label, 'warn'); for (const f of F) { ctx.vibrate(f.seat, 250); f.bot.hold = Math.random() < 0.9; f.bot.react = 0.25 + Math.random() * 0.7; } ctx.tone({ type: 'square', f0: 520, f1: 520, dur: 0.25, vol: 0.05 }); }
     function flatlineNow() { deaths++; heart = 0; flash('#000'); ctx.tone({ type: 'sine', f0: 1000, dur: 1.2, vol: 0.06 }); if (deaths >= STRIKES) lifeOver = true; }
     function flatline() {
-      flatlineNow(); ev = { k: 'zap', t: 3.4 * Math.max(0.6, LEN), T: 3.4, label: 'ZAP', presses: 0 }; alertOn('FLATLINE! MASH ZAP!', 'bad');
-      card(deaths >= STRIKES ? 'THIRD FLATLINE' : `FLATLINE ${deaths} OF ${STRIKES}`, 'CLEAR!', deaths >= STRIKES ? 'He is gone. Unless the heart can be fixed...' : 'Everybody mash ZAP'); radio('GRAMPA', LINES.flat, 2.6);
+      flatlineNow(); ev = { k: 'zap', t: 3.4 * Math.max(0.6, LEN), T: 3.4, label: 'ZAP', presses: 0 }; alertOn('MASH ZAP!', 'bad');
+      card(`HIS HEART STOPPED ${Math.min(deaths, STRIKES)} OF ${STRIKES}`, 'FLATLINE', deaths >= STRIKES ? 'Last chance: fix him in the heart' : ''); radio('GRAMPA', LINES.flat, 2.6);
       for (const f of F) ctx.vibrate(f.seat, 400);
     }
     const flash = col => { el.tint.style.background = col; el.tint.classList.remove('on'); void el.tint.offsetWidth; el.tint.classList.add('on'); };
@@ -623,7 +628,7 @@ export default {
           e.after && e.after(lost);
         } else if (e.k === 'zap') {
           heart = clamp(16 + e.presses * 1.6 * 7 / n, 16, 48); flash('#dff6ff'); ctx.sfx('gr-zap', 0.9, 0.9); shake = 0.6;
-          card(lifeOver ? 'NO PULSE' : "HE'S BACK", lifeOver ? 'GRAMPA IS GONE' : `${Math.round(heart)}%`, lifeOver ? 'Keep going. Maybe the heart can still be fixed.' : 'For now'); if (!lifeOver) radio('GRAMPA', LINES.back, 3);
+          card(lifeOver ? 'NO PULSE' : "HE'S BACK", lifeOver ? 'GRAMPA IS GONE' : `${Math.round(heart)}%`, lifeOver ? 'Last chance: fix him in the heart' : 'For now'); if (!lifeOver) radio('GRAMPA', LINES.back, 3);
         }
       }
     }
@@ -762,21 +767,21 @@ export default {
       for (const f of F) {
         let ui;
         if (!S || trans) continue;
-        if (S.id === 'shrink') ui = f.shrunk ? { kind: 'wait', title: 'Shrunk!', body: 'You are in the pill. It is cosy. Wait for the others.' } : { kind: 'one', label: { label: 'SHRINK ME', sub: 'tap it' } };
+        if (S.id === 'shrink') ui = f.shrunk ? { kind: 'wait', title: 'Shrunk!', body: 'You are in the pill. Wait for the others.' } : { kind: 'one', label: { label: 'SHRINK ME', sub: 'tap it' } };
         else if (S.id === 'end') ui = { kind: 'wait', title: S.o && S.o.lives ? 'Grampa lives!' : 'Grampa is gone', body: `${Math.round(f.st.pts)} points` };
         else {
-          let label = isPilot(f) ? S.btnPilot : S.btnGun, sub = isPilot(f) ? 'go faster' : 'hold to shoot', hint = isPilot(f) ? 'Fly the pill' : 'Aim your laser';
+          let label = isPilot(f) ? S.btnPilot : S.btnGun, sub = isPilot(f) ? 'go faster' : 'hold to shoot', hint = isPilot(f) ? S.btnPilot === 'FIRE' && n > 1 ? 'Fly and aim' : 'Fly the pill' : 'Aim your laser';
           if (n === 1) { label = 'FIRE'; sub = 'shoots straight ahead'; }
-          if (ev) { label = ev.k === 'hold' ? 'HOLD ON' : 'ZAP'; sub = ev.k === 'hold' ? 'hold it down!' : 'mash it!'; }
-          else if (S.id === 'stomach' && S.phase === 'drill') { label = 'DRILL'; sub = isPilot(f) ? 'hold it, keep on the X' : 'hold it, sights on the X'; }
-          else if (S.id === 'clog' && S.phase === 'ram' && isPilot(f)) { label = 'RAM'; sub = 'NOW'; }
-          else if (S.id === 'heart' && (S.phase === 'beat')) { label = 'BEAT'; sub = 'tap on the beat'; hint = 'Tap with the heart'; }
-          else if (S.id === 'heart' && (S.phase === 'zap' || S.phase === 'fixed')) { label = 'ZAP'; sub = 'on CLEAR!'; }
-          else if (isPilot(f) && S.btnPilot === 'BOOST' && n > 1 && PS.cd > 0) sub = 'charging…';
+          if (ev) { label = ev.k === 'hold' ? 'HOLD ON' : 'ZAP'; sub = ev.k === 'hold' ? 'hold it down' : 'mash it'; }
+          else if (S.id === 'stomach' && S.phase === 'drill') { label = 'DRILL'; sub = isPilot(f) ? 'hold it, stay on the X' : 'hold it, aim at the X'; }
+          else if (S.id === 'clog' && S.phase === 'ram' && isPilot(f)) { label = 'RAM'; sub = 'tap it now'; }
+          else if (S.id === 'heart' && (S.phase === 'beat')) { label = 'BEAT'; sub = 'when a heart hits the line'; hint = 'Watch the line on the TV'; }
+          else if (S.id === 'heart' && (S.phase === 'zap' || S.phase === 'fixed')) { label = 'ZAP'; sub = 'tap it on CLEAR'; }
+          else if (isPilot(f) && S.btnPilot === 'BOOST' && n > 1 && PS.cd > 0) sub = 'wait a moment';
           ui = { kind: 'stick', hint, buttons: [{ label, sub }] };
         }
         const key = JSON.stringify(ui); if (key !== f.uiKey) { f.uiKey = key; ctx.screen(f.seat, ui); }
-        const msg = !S.fly ? (S.id === 'shrink' ? (f.shrunk ? 'Shrunk' : 'Tap SHRINK ME') : 'Happy birthday') : isPilot(f) && n > 1 ? 'PILOT: fly the pill' : `GUNNER: ${S.id === 'heart' && S.phase === 'beat' ? 'tap BEAT on the beat' : 'aim and FIRE'}`;
+        const msg = !S.fly ? (S.id === 'shrink' ? (f.shrunk ? 'Shrunk' : 'Tap SHRINK ME') : 'Happy birthday') : S.id === 'heart' && S.phase === 'beat' ? 'Tap BEAT on the beat' : isPilot(f) && n > 1 ? 'PILOT: fly the pill' : 'GUNNER: aim and FIRE';
         if (msg !== f.msg) { f.msg = msg; ctx.status(f.seat, { msg }); }
       }
     }
@@ -801,7 +806,7 @@ export default {
     G.update = dt => {
       T += dt; frameIn.clear(); pewT -= dt; owT -= dt;
       // a scene change: fade out, swap, fade in
-      if (trans) { trans.t += dt; if (!trans.swapped && trans.t >= 0.4) { trans.swapped = true; enter(trans.i); } if (trans.t >= 0.55) { el.fade.classList.remove('on'); } if (trans.t >= 0.9) trans = null; }
+      if (trans) { trans.t += dt; if (!trans.swapped && trans.t >= 0.4) { trans.swapped = true; enter(trans.i); } if (trans.t >= 0.55) { el.fade.classList.remove('on'); } if (trans.t >= 0.9) { trans = null; sceneBrief(); } }
       if (!trans || trans.swapped) {
         st += dt; S.update(dt);
         if (S.sayT > 0 && (S.sayT -= dt) <= 0) S.say[1]();

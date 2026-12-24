@@ -5,13 +5,13 @@ import { shuffle } from '../rng.js';
 
 // len: about how long a scene runs, in seconds, at grlen=1 (the flying scenes end when the pill gets there)
 export const SCENES = [
-  { id: 'shrink', no: 1, name: 'THE SHRINK', obj: 'Get shrunk. Get in the pill.', tag: "Grampa's 90th birthday", len: 16 },
-  { id: 'throat', no: 2, name: 'THE GULP', obj: 'Down the hatch', tag: 'Mouth, then throat', len: 38 },
-  { id: 'stomach', no: 3, name: 'THE STOMACH', obj: 'Drill through to the blood', tag: 'Forty years of meatloaf', len: 46 },
-  { id: 'blood', no: 4, name: 'THE BLOODSTREAM', obj: 'Ride the blood to the heart', tag: 'The immune system is not a fan', len: 44 },
-  { id: 'clog', no: 5, name: 'THE CLOG', obj: 'Blast through the bacon', tag: 'Sixty years of breakfast', len: 36 },
-  { id: 'heart', no: 6, name: 'THE HEART', obj: 'Be his pacemaker', tag: 'The big one', len: 56 },
-  { id: 'exit', no: 7, name: 'THE WAY OUT', obj: 'Out before you grow back', tag: 'Through the nose', len: 40 },
+  { id: 'shrink', no: 1, name: 'THE SHRINK', obj: 'Tap SHRINK ME', tag: "Grampa's 90th birthday", len: 16 },
+  { id: 'throat', no: 2, name: 'THE GULP', obj: 'Fly down his throat', tag: 'Mouth, then throat', len: 38 },
+  { id: 'stomach', no: 3, name: 'THE STOMACH', obj: 'Fly to the far wall and drill', tag: 'Forty years of meatloaf', len: 46 },
+  { id: 'blood', no: 4, name: 'THE BLOODSTREAM', obj: 'Follow the sign to the heart', tag: 'The immune system is not a fan', len: 44 },
+  { id: 'clog', no: 5, name: 'THE CLOG', obj: 'Shoot the glowing spots', tag: 'Sixty years of breakfast', len: 36 },
+  { id: 'heart', no: 6, name: 'THE HEART', obj: 'Shoot the peanut, then tap the beat', tag: 'The big one', len: 56 },
+  { id: 'exit', no: 7, name: 'THE WAY OUT', obj: 'Fly out through his nose', tag: 'Through the nose', len: 40 },
   { id: 'end', no: 8, name: 'HAPPY BIRTHDAY', obj: '', tag: '', len: 14 },
 ];
 export const sceneIndex = id => SCENES.findIndex(s => s.id === id);
@@ -41,6 +41,16 @@ export function beatGain(good, perfect, n) { return Math.min(0.16, 0.125 * (good
 export function beatGap(meter, rnd = Math.random, prog = 0) { return 0.9 - 0.25 * Math.min(1, Math.max(0, prog)) + (1 - meter) * (rnd() - 0.5) * 0.5; }
 // how many beats the finale lasts: about half a minute at full length
 export const beatCount = len => Math.max(8, Math.round(34 * len));
+
+// what every phone reads as a scene starts: the pilot's job and controls, then a gunner's (in the heart they do the same)
+export const BRIEF = {
+  throat: { pilot: 'Fly down his throat. Dodge the food.\n\nStick: steer\nBOOST: go faster\nHOLD ON: hold it when he coughs', gun: 'Shoot the food before it hits you.\n\nStick: aim\nFIRE: hold it\nHOLD ON: hold it when he coughs' },
+  stomach: { pilot: 'Stay above the acid.\n\nStick: steer\nBOOST: go faster\nDRILL: at the wall, hold it and stay on the X', gun: 'Shoot the acid bubbles.\n\nStick: aim\nFIRE: hold it\nDRILL: at the wall, hold it and aim at the X' },
+  blood: { pilot: 'Follow the HEART sign, left or right.\n\nStick: steer\nBOOST: go faster. It also shakes off white cells', gun: 'Shoot germs and white cells before they hit you.\n\nStick: aim\nFIRE: hold it' },
+  clog: { pilot: 'Wait while the others shoot the wall.\n\nStick: dodge flying fat\nRAM: tap it when the wall cracks', gun: 'Break the wall. Shoot the glowing spots.\n\nStick: aim\nFIRE: hold it' },
+  heart: { pilot: 'Shoot the peanut when the heart opens.\n\nStick: fly and aim. Stay out of yellow rings\nFIRE: hold it', gun: 'Shoot the peanut when the heart opens.\n\nStick: aim\nFIRE: hold it' },
+  exit: { pilot: 'Fly out fast. You are growing.\n\nStick: steer\nBOOST: go faster\nHOLD ON: hold it when he sneezes', gun: 'Shoot hairs and boogers out of the way.\n\nStick: aim\nFIRE: hold it\nHOLD ON: hold it when he sneezes' },
+};
 
 // ----- grampa: three flatlines and he is gone (unless the crew brings him back at the heart) -----
 export const STRIKES = 3;
