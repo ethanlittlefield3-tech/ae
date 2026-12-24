@@ -1516,12 +1516,12 @@ body:has(.hud-surgeon) #ae-kb { top: 12vh; bottom: auto; right: 2vw; left: auto;
 .hud-godseye .ge-a { position: relative; min-width: 11vw; padding: .5em .9em .7em; border: 2px solid #ffffff33; border-radius: 8px; background: #08070ae6; text-align: center; overflow: hidden; opacity: .65; transition: transform .15s, opacity .15s; }
 .hud-godseye .ge-a b { display: block; font: 900 clamp(13px, 1.5vw, 26px)/1 var(--font); letter-spacing: .12em; color: var(--ac); }
 .hud-godseye .ge-a small { display: block; margin-top: .25em; font: 700 clamp(13px, .75vw, 13px)/1 var(--font); letter-spacing: .12em; color: #EDF3EAaa; text-transform: uppercase; }
-.hud-godseye .ge-a i { position: absolute; left: 0; bottom: 0; height: 4px; width: calc(var(--p, 0) * 100%); background: var(--ac); }
+.hud-godseye .ge-a i { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; transform: scaleX(var(--p, 0)); transform-origin: 0 50%; background: var(--ac); }
 .hud-godseye .ge-a.rd { opacity: .9; } .hud-godseye .ge-a.sel { opacity: 1; border-color: var(--ac); transform: translateY(-.6vh) scale(1.08); box-shadow: 0 0 16px color-mix(in srgb, var(--ac) 50%, #0000); }
-.hud-godseye .ge-a.sel.rd b { animation: blink .6s steps(1) infinite; }
-.hud-godseye .ge-roster { position: absolute; left: 3vw; top: 16vh; display: flex; flex-direction: column; gap: .6vh; }
+.hud-godseye .ge-a.sel.rd { background: color-mix(in srgb, var(--ac) 30%, #08070a); } .hud-godseye .ge-a.sel.rd b { color: #fff; }
+.hud-godseye .ge-roster { position: absolute; left: 2.2vw; top: 15vh; display: flex; flex-direction: column; gap: .7vh; padding: .9vh .9vw; background: #08070aa6; border-left: 3px solid #3FE7FF99; }
 .hud-godseye .ge-roster span { font: 800 clamp(13px, 1.15vw, 19px)/1 var(--font); letter-spacing: .1em; color: var(--pc); text-shadow: 0 0 6px #000, 2px 2px 0 #000; }
-.hud-godseye .ge-roster span b { color: #3FE7FF; font-size: 13px; } .hud-godseye .ge-roster span.down { opacity: .7; } .hud-godseye .ge-roster span.down b { color: var(--ge); animation: blink .8s steps(1) infinite; }
+.hud-godseye .ge-roster span b { color: #3FE7FF; font-size: 13px; } .hud-godseye .ge-roster span.down { opacity: .75; } .hud-godseye .ge-roster span.down b { color: #FF6B9B; }
 .hud-godseye .ge-log { position: absolute; left: 50%; top: 13vh; transform: translateX(-50%); max-width: 60vw; white-space: nowrap; font: 700 clamp(13px, 1.25vw, 21px)/1.2 'Courier New', monospace; letter-spacing: .06em; color: var(--gc); text-shadow: 0 0 6px #000, 1px 1px 0 #000; opacity: 0; transition: opacity .4s; }
 .hud-godseye .ge-log.pop { opacity: 1; animation: ge-type .5s steps(18) both; } .hud-godseye .ge-log.hot { color: var(--ge); }
 .hud-godseye .ge-card { position: absolute; right: 4vw; top: 14vh; min-width: 15vw; padding: .7em 1.1em; border: 3px solid var(--ge); border-radius: 6px; background: #12050ae6; box-shadow: 0 0 24px #ff3d7f55; text-align: center; opacity: 0; transform: scale(.6) rotate(-3deg); transition: opacity .2s, transform .2s; }

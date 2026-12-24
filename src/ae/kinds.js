@@ -63,7 +63,7 @@ export const LEN = {
   abduction: { short: { abr: 2, abt: 45 }, long: { abr: 5, abt: 75 } },
   surgeon: { short: { surcases: 2 }, long: { surcases: 4 } },
   wedding: { short: { wclen: 120 }, long: { wclen: 260 } },
-  godseye: { short: { ger: 2, get: 60 }, long: { ger: 5, get: 90 } },
+  godseye: { short: { get: n => n <= 3 ? 40 : n <= 5 ? 30 : 22 }, long: { get: n => n <= 3 ? 90 : n <= 5 ? 65 : 50 } },
   mech: { short: { smt: 140 }, long: { smt: 290 } },
   basement: { short: { bnights: 2 }, long: { bnights: 4 } },
   nightshift: { short: { nslen: 200 }, long: { nslen: 420 } },
