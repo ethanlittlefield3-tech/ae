@@ -150,7 +150,8 @@ try {
   const play = async id => {
     if (await tv$(() => AE.state) !== 'menu') { await tally(); const was = await tv$(() => AE.seats.list.indexOf(AE.picker)); await tapOpt(phones[was], 'next'); await waitFor(tv, () => AE.state === 'menu'); }
     const pk = await tv$(() => AE.seats.list.indexOf(AE.picker)); await waitFor(phones[pk], g => !!document.querySelector(`.opts button[data-id="${g}"]`), id); await tapOpt(phones[pk], id);
-    await waitFor(tv, () => AE.state === 'story'); await waitFor(phones[pk], () => !!document.querySelector('.opts button[data-id="go"]')); await tapOpt(phones[pk], 'go');
+    await waitFor(tv, () => AE.state === 'story'); await waitFor(phones[pk], () => !!document.querySelector('.opts button[data-id="go"]'));
+    await tapOpt(phones[pk], 'go').catch(async e => { if (await tv$(() => AE.state) !== 'game') throw e; }); // (a card on a slow machine may have started the game by itself)
   };
   const holdOn = async (ph, i, id) => { await ph.locator(`.bigb[data-i="${i}"]`).dispatchEvent('pointerdown', { pointerId: id, pointerType: 'touch', bubbles: true }); };
   const letGo = async (ph, id) => { await ph.evaluate(id => dispatchEvent(new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true })), id); };
@@ -279,7 +280,7 @@ try {
   if (section('bluelights')) {
   await tapOpt(phones[0], 'bluelights');
   ok('Picking a game shows its story card', await waitFor(tv, () => AE.state === 'story' && document.getElementById('ae-title').textContent === 'BLUE LIGHTS'));
-  await tv.screenshot({ path: 'tests/out/tv-story.png' }); await tapOpt(phones[0], 'go');
+  await tapOpt(phones[0], 'go'); // (no picture first: on a slow machine one took 15 seconds, and the card had started the run by itself)
   ok('BLUE LIGHTS starts with all seven running', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'bluelights' && AE.game.R.length === 7 && AE.game.phase === 'run'));
   { const sm = await smallText(); ok("BLUE LIGHTS's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   // (a comment slipped into the middle of the line that starts a run and cut the rest of it off: the first fence stood on the start line and hit the back four in the first half second)
@@ -878,7 +879,8 @@ try {
     ok('Each phone says in private who you are (narc, drunk uncle, or a guest with chores) and your room', seen.every(Boolean), JSON.stringify(ncRoles)); }
   { const L = await Promise.all(phones.map(p => p.evaluate(() => [0, 1].map(i => document.querySelector(`.bigb[data-i="${i}"]`)?.textContent || ''))));
     ok('The buttons say what they do: a guest reads the next chore with an arrow (or HOLD on it), a narc BUST', L.every(([u], i) => ncRoles[i] === 'narc' ? /BUST/.test(u) : ncRoles[i] === 'uncle' ? /USE/.test(u) : /[←→↑↓↖↗↘↙]|HOLD/.test(u)), JSON.stringify(L)); }
-  { await tv.waitForTimeout(600); const up = () => tv$(() => AE.game.scene.children.filter(o => o.isSprite && o.visible && Math.abs(o.position.y - 2.05) < 0.01).length), a = await up();
+  { await waitFor(tv, () => !AE.game.scene.children.some(o => o.isSprite && o.visible && Math.abs(o.position.y - 2.05) < 0.01), null, 8000); // (the ones each round starts with go first)
+    const up = () => tv$(() => AE.game.scene.children.filter(o => o.isSprite && o.visible && Math.abs(o.position.y - 2.05) < 0.01).length), a = await up();
     await phones[2].locator('.opts.links button[data-id="where"]').click({ timeout: 8000 * SLOW });
     ok('WHERE AM I? shows the number over every sheet for a moment, then they go away', a === 0 && await waitFor(tv, () => { const G = AE.game; return G.scene.children.filter(o => o.isSprite && o.visible && Math.abs(o.position.y - 2.05) < 0.01).length === G.W.filter(w => w.o.alive).length; }, null, 4000) && await waitFor(tv, () => !AE.game.scene.children.some(o => o.isSprite && o.visible && Math.abs(o.position.y - 2.05) < 0.01), null, 8000), String(a)); }
   const NI = ncRoles.indexOf('narc'), NO = ncRoles.indexOf('nosy'), UI = ncRoles.indexOf('uncle'), GI = ncRoles.map((r, i) => r === 'guest' ? i : -1).filter(i => i >= 0);
