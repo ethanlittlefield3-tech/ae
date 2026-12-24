@@ -934,3 +934,17 @@ test('THE WILL: a dropped will always comes down on open floor that somebody can
   }
   assert.deepEqual(bad.slice(0, 3), []);
 });
+
+test('QUESO: stairs are solid from the room and their rail holds a climber; LEFT and RIGHT alone find the doorway and the stairs', async () => {
+  const H = await import('../src/ae/games/queso-house.js'), body = (x, y, z) => ({ x, y, z, head: 1.2, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, ground: true }), out = { x: 0, z: 0 };
+  // a walker without a jump: the stick through steer(), then the same small steps the game takes
+  const walk = (f, sx, sy, secs, stop = () => false) => { for (let t = 0; t < secs * 60 && !stop(f); t++) { H.steer(f, sx, sy, out); f.vx = out.x * 4.3; f.vz = out.z * 3.4; f.x += f.vx / 60; f.z += f.vz / 60; H.collide(f); const g = H.groundAt(f.x, f.z, f.y); f.ground = f.y - g < 0.35; f.y = f.ground ? g : f.y - 0.1; } return f; };
+  for (const s of H.STAIRS.filter(s => !s.ladder)) {
+    const len = Math.abs(s.xb - s.xa);
+    for (let u = 0.4; u < len; u += 0.2) { const f = body(s.xa + s.d * u, s.y0, 1.1); for (let k = 0; k < 60; k++) { f.z -= 0.05; H.collide(f); } assert.ok(f.z > H.RAIL, `floor ${s.i}: walked into the side of the stairs at ${u.toFixed(1)}`); }
+    for (let u = 0.6; u < len * 0.85; u += 0.2) { const x = s.xa + s.d * u, f = body(x, H.rampAt(s, x), -1.1); for (let k = 0; k < 60; k++) { f.z += 0.05; H.collide(f); } assert.ok(f.z < H.RAIL, `floor ${s.i}: fell through the rail at ${u.toFixed(1)}`); }
+  }
+  for (const z of [-1.1, -0.5, 0, 0.5, 1.1]) { const f = walk(body(-0.8, 0, z), 1, 0, 6, f => f.y > 2.9); assert.ok(f.y > 2.9, `from z ${z}: stopped at x ${f.x.toFixed(1)}, y ${f.y.toFixed(1)}`); }
+  for (const x of [6.2, 6.6, 7.2, 7.9, 8.6]) assert.ok(walk(body(x, 12, 0), 0, 1, 4, f => f.y > 14.9).y > 14.9, 'UP climbs the ladder from x ' + x);
+  assert.ok(walk(body(5.5, 0, 0.5), 1, -1, 1).y < 0.1, 'DOWN keeps you off the stairs'); assert.ok(H.steer(body(-5, 0, 0), 1, 0, out).z === 0); // nothing ahead: the stick is the stick
+});

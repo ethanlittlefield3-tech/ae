@@ -62,7 +62,7 @@ A share adds its own delay between a thumb and the picture (a tenth of a second 
 | BEAR CAMP | high top-down night forest, camcorder HUD | stick + SHOVE; eaten players become raccoons with TRIP | first eaten drinks 1, survivors hand out 2 |
 | DYNAMITE FISHING | side cutaway of the lake, postcard HUD | one HOLD button: hold to light, let go to throw | heaviest catch hands out 2, lightest drinks 2, a blast in your hand is a sip |
 | BLACK FRIDAY | tabletop view of a whole superstore, price-tag HUD; a horde of up to 300 shoppers (3 instanced meshes, flow field) | two sticks: walk, aim; the weapon fires by itself; crates give power-ups; stand next to a downed friend to revive | every down is a sip; top stopper hands out 1, or 3 when the crew lasts to closing or beats its best time |
-| THE FLOOR IS QUESO | dollhouse cutaway of the house, rising cheese, measuring-stick HUD | stick + JUMP; stairs and doors fit one; run into people to shove; in the cheese you are a bubble that POPs | the cheese costs a sip; last one dry each climb hands out 2 |
+| THE FLOOR IS QUESO | dollhouse cutaway of the house, rising cheese, measuring-stick HUD | stick + JUMP; stairs and doors fit one; run into people to shove, land on a head to bounce off it; in the cheese you are a bubble that POPs | the cheese costs a sip; last one dry each climb hands out 2 |
 | FIELD SOBRIETY | a traffic stop on the bodycam of the player who is the cop (a new cop each stop) | cop: pick the tests, stick aims the flashlight, HEY! startles; suspects: stick and the test's button (LEG UP, TOUCH, BLOW), EXCUSE does nothing | a sip per failed test; the cop hands out 1 per booking, books nobody and drinks 1 |
 
 ## Layout
