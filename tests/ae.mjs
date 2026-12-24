@@ -384,7 +384,7 @@ try {
   const b1 = await tv$(() => ({ cutter: AE.seats.list.indexOf(AE.game.cutter.seat), safe: AE.game.stage.safe, live: AE.game.live.slice(), scraps: AE.game.stage.scraps.map(s => s.text), wires: AE.game.bomb.wires.length }));
   await tv$(() => { window.__glove = []; AE.game.glove.traverse(o => { if (o.isMesh) { const r = { freed: false }; o.geometry.addEventListener('dispose', () => { r.freed = true; }); window.__glove.push(r); } }); }); // (the cutter's glove, to see it go with the bomb)
   ok('The cutter\'s phone has one button per wire and no manual', await waitFor(phones[b1.cutter], n => document.querySelectorAll('.opts button[data-id^="w"]').length === n && !document.querySelector('.page'), b1.wires));
-  const pages = (await Promise.all(phones.map((p, i) => i === b1.cutter ? [] : p.evaluate(() => [...document.querySelectorAll('.page')].map(e => e.textContent.replace(/^SCRAP \d+/, ''))))));
+  const pages = (await Promise.all(phones.map((p, i) => i === b1.cutter ? [] : p.evaluate(() => [...document.querySelectorAll('.page')].map(e => e.textContent.replace(/^NOTE \d+/, ''))))));
   ok('Every reader holds a scrap, and together they hold the whole manual', pages.every((pg, i) => i === b1.cutter || pg.length >= 1) && pages.flat().sort().join('|') === b1.scraps.slice().sort().join('|'), `${pages.flat().length} scraps for 6 readers`);
   await phones[(b1.cutter + 1) % 7].screenshot({ path: 'tests/out/phone-scrap.png' });
   const reader = (b1.cutter + 1) % 7;
@@ -1615,7 +1615,7 @@ try {
     { const d = ph.furnace; await tv$(() => { AE.game.clock = 100; });
       await tv$(i => AE.game.grab(i), d.i);
       ok('Caught: the jump scare, SERVED, and the clocks go back 20 minutes', await waitFor(tv, i => AE.game.SS[i].servedN === 1 && AE.game.views[i].p.classList.contains('scared'), d.i, 3000) && await tv$(() => AE.game.clock < 90), JSON.stringify(await tv$(() => AE.game.clock)));
-      ok('...the phone says SERVED', await waitFor(phones[d.p], () => /SERVED/.test(document.getElementById('scr').textContent), null, 5000));
+      ok('...the phone says BUDDY got you', await waitFor(phones[d.p], () => /GOT YOU/.test(document.getElementById('scr').textContent), null, 5000));
       ok('...and a moment later the job is back on the phone', await waitFor(phones[d.p], () => /VENT/.test(document.getElementById('scr').textContent) && /LIGHT/.test(document.getElementById('scr').textContent), null, 10000));
       await tv.waitForTimeout(300); await tv.screenshot({ path: 'tests/out/tv-basement.png' });
       ok('Nine views draw in under 150 draw calls', (await draws()) < 150, await draws());
