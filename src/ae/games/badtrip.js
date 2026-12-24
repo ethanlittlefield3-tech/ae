@@ -253,7 +253,7 @@ export default {
       }
       g2.fillStyle = '#EDF3EA'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.font = `800 ${Math.max(9, cw * 0.52)}px Oxanium, sans-serif`;
       for (let c = 0; c < COLS; c++) g2.fillText(LETTERS[c], x0 + (c + 0.5) * cw, y0 * 0.5); for (let r = START; r < NZ; r++) g2.fillText(r - START + 1, x0 * 0.45, y0 + (NZ - 1 - r + 0.55) * cw);
-      for (const f of crew) { if (f.out) continue; const x = x0 + (f.x / S + (COLS - 1) / 2 + 0.5) * cw, r = clamp(-f.z / S, START - 1.4, NZ - 1), y = y0 + (NZ - 1 - r + 0.5) * cw;
+      for (const f of crew) { if (f.out) continue; const x = x0 + (f.x / S + (COLS - 1) / 2 + 0.5) * cw, r = clamp(-f.z / S, START - 1, NZ - 1), y = y0 + (NZ - 1 - r + 0.5) * cw;
         g2.beginPath(); g2.arc(x, y, cw * (f.fall > 0 ? 0.18 : 0.33), 0, PI * 2); g2.fillStyle = f.color; g2.fill(); g2.lineWidth = 2; g2.strokeStyle = '#000'; g2.stroke(); }
     }
     function board() {
