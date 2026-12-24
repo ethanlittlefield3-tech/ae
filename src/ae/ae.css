@@ -701,7 +701,7 @@ body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
 .hud-highjack .card h2 { position:relative; margin:.12em 0 .1em; font:800 clamp(52px,9vw,160px)/.95 Oxanium,sans-serif; letter-spacing:.06em; white-space:nowrap;
   background:linear-gradient(180deg,#fff 0%,#dfe6f5 42%,#6c7a99 50%,#c9d3ea 60%,#fff 100%); -webkit-background-clip:text; background-clip:text; color:transparent; filter: drop-shadow(0 .5vh 0 #2a1a5a) drop-shadow(0 0 2vh #9F7AFFaa); }
 .hud-highjack .card p { margin:0; font:800 clamp(13px,1.6vw,27px)/1.2 Oxanium,sans-serif; letter-spacing:.24em; color:var(--he); text-shadow:.2vw .2vw 0 #000; }
-.hud-highjack .mtr { position:absolute; left:50%; bottom:16vh; width:40vw; transform:translateX(-50%); text-align:center; opacity:0; transition:opacity .25s; z-index:4; }
+.hud-highjack .mtr { position:absolute; left:50%; bottom:18.5vh; width:40vw; transform:translateX(-50%); text-align:center; opacity:0; transition:opacity .25s; z-index:4; }
 .hud-highjack .mtr.on { opacity:1; }
 .hud-highjack .mtr i { font:800 clamp(11px,1.1vw,18px)/1 Oxanium,sans-serif; letter-spacing:.35em; color:var(--hs); font-style:normal; text-shadow:.15vw .15vw 0 #000; }
 .hud-highjack .mtr .bar { position:relative; margin:.7vh 0; height:2.4vh; background:#07060dcc; border:.2vw solid var(--hs); overflow:hidden; }
@@ -748,6 +748,7 @@ body:has(.hud-pallbearers) #ae-kb { top: 14vh; bottom: auto; }
 .hud-highjack .mtr.boss { bottom:auto; top:8.6vh; width:34vw; }
 .hud-highjack .mtr.boss .bar b { background:linear-gradient(90deg,#ff3b30,#ff8a2b); }
 .hud-highjack .mtr.bad .bar b { background:#ff3b30; }
+.hud-highjack.sc-pull .mtr { bottom:23vh; } .hud-highjack.sc-pull .sub { bottom:17.2vh; } .hud-highjack .xh.hit { opacity:.4; }
 .hud-highjack .pulls { position:absolute; left:50%; bottom:9vh; transform:translateX(-50%); display:flex; gap:.7vw; z-index:4; }
 .hud-highjack .pulls div { width:9vw; background:#07060dcc; border-bottom:.5vh solid var(--pc); padding:.6vh .5vw; text-align:center; }
 .hud-highjack .pulls b { display:block; font:800 clamp(12px,1.04vw,18px)/1 Oxanium,sans-serif; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

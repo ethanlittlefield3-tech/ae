@@ -760,6 +760,8 @@ try {
   { const za = await phones[1].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2, x0 = await tv$(() => AE.game.C[1].x);
     await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 60, ay, { steps: 4 });
     ok('The stick steers your skydiver', await waitFor(tv, x => AE.game.C[1].x > x + 0.8 || AE.game.C[1].land, x0, 8000)); await phones[1].mouse.up(); }
+  await tv$(() => { const c = AE.game.C[3], m = AE.game.cash[0]; c.a = 90; c.stun = 0; c.chute = false; Object.assign(m, { x: c.x, z: c.z, h: 89, got: 0 }); });
+  ok('Flying into the money in the air puts it in the box office', await waitFor(tv, () => AE.game.C[3].s.cash > 0, null, 6000));
   await tv$(() => { const c = AE.game.C[2]; if (!c.land) { c.a = 24; c.stun = 0; } }); await tapB(phones[2], 0, 42);
   ok('PULL at the green line opens the chute', await waitFor(tv, () => AE.game.C[2].chute, null, 6000));
   await tv$(() => AE.game.goto('roof'));

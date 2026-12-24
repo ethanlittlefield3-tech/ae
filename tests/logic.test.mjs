@@ -100,12 +100,19 @@ test('Every catalog line matches its game file (id, title, colour, tagline, tags
 });
 
 // ----- HIGHJACK: the script, the questions, the review and the drinks -----
-import { SCENES, sceneIndex, ASKS, PREZ, asksFor, topAsk, voted, review, credit, goofs, tally } from '../src/ae/games/highjack-logic.js';
+import { SCENES, sceneIndex, fallPlan, target as hjTarget, ASKS, PREZ, asksFor, topAsk, voted, review, credit, goofs, tally } from '../src/ae/games/highjack-logic.js';
 test('HIGHJACK is ten scenes in order, about five minutes long', () => {
   assert.equal(SCENES.length, 10); assert.deepEqual(SCENES.map(s => s.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.equal(sceneIndex('drop'), 0); assert.equal(sceneIndex('end'), 9); assert.equal(sceneIndex('nope'), -1);
   const len = SCENES.reduce((a, s) => a + s.len, 0); assert.ok(len >= 240 && len <= 330, `${len} s`);
   assert.ok(SCENES.every(s => s.name && s.obj && s.tag));
+});
+test('HIGHJACK: however short the movie, the earliest pull still floats down to the jet before the skydive is over', () => {
+  for (const len of [0.1, 0.65, 1, 1.4, 3]) { const F = fallPlan(len), top = F.zone[1] + F.early, down = (F.a0 - top) / F.v + (top + 2.9) / F.chute; // (2.9: a wing lies that much lower than the roof)
+    assert.ok(F.secs > down + 1, `${len}: ${F.secs} s for ${down} s`); assert.ok((F.a0 - F.zone[1]) / F.v > 7, 'and there is some falling first'); }
+});
+test('HIGHJACK: a short movie asks for a smaller box office than a long one, and a big crew for a bigger one', () => {
+  assert.ok(hjTarget(4, 0.65) < hjTarget(4) && hjTarget(4) < hjTarget(4, 1.4)); assert.ok(hjTarget(7) > hjTarget(2));
 });
 test('each crew member gets three different questions for the President, and the most picked one gets asked', () => {
   for (let s = 1; s < 50; s++) { const q = asksFor(rng(s)); assert.equal(q.length, 3); assert.equal(new Set(q).size, 3); assert.ok(q.every(i => ASKS[i])); }
@@ -130,7 +137,7 @@ test('HIGHJACK drinks: every screw-up is a sip (3 at most), the MVP hands out 3,
   assert.ok(tally([{ id: 'a', pts: 0 }], {}).every(r => r.give === 0 && !r.win), 'no points, no MVP');
 });
 test('the drinks card notes are short (they sit under each player)', () => {
-  const all = [{}, { kos: 9 }, { hits: 12 }, { bull: 1 }, { finish: 1 }, { boss: 30 }, { booted: 1 }, { sucked: 1 }, { missed: 1 }, { charred: 1 }, { off: 1 }, { flat: 3 }, { splat: 1 }, { blown: 4 }, { plant: 9 }, { kos: 1 }, { hits: 1 }];
+  const all = [{}, { kos: 9 }, { hits: 12 }, { bull: 1 }, { cash: 12 }, { finish: 1 }, { boss: 30 }, { booted: 1 }, { sucked: 1 }, { missed: 1 }, { charred: 1 }, { off: 1 }, { flat: 3 }, { splat: 1 }, { blown: 4 }, { plant: 9 }, { kos: 1 }, { hits: 1 }];
   for (const s of all) assert.ok(credit(s).length <= 15, credit(s));
 });
 

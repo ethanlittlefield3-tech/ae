@@ -16,6 +16,14 @@ export const SCENES = [
 ];
 export const sceneIndex = id => SCENES.findIndex(s => s.id === id);
 
+// the skydive. a0: how high they start (heights are over the jet's roof), v: falling, chute: under a canopy, zone: where a pull is
+// clean, auto: where it opens by itself. A shorter movie falls from lower down, and the scene always lasts long enough for the
+// earliest pull there is (`early` over the zone) to float all the way to the jet: on SHORT it used to run out, and everybody missed.
+export const fallPlan = (len = 1) => {
+  const F = { a0: Math.max(112, Math.min(200, 150 * (1 + (len - 1) * 0.7))), v: 9.2, chute: 3.1, zone: [11, 34], early: 6, auto: 5 };
+  F.secs = (F.a0 - F.zone[1] - F.early) / F.v + (F.zone[1] + F.early + 3) / F.chute + 1.5; return F;
+};
+
 // what the crew asks the President, and what he says back
 export const ASKS = [
   { q: 'Can we keep the plane?', a: 'It is in a cornfield, son. Sure.' },
@@ -69,10 +77,11 @@ export function voted(votes) {
 }
 
 // the box office the crew has to earn for a perfect review: it grows with the crew, since more hands earn more
-export const target = n => 60 + 14 * Math.max(1, n);
+// (and with the length of the movie: some scenes are shorter in a short one, others are not)
+export const target = (n, len = 1) => (50 + 22 * Math.max(1, n)) * (0.65 + 0.35 * len);
 // the review: box office (in millions) against the target. 60% or more is FRESH.
-export function review(box, n) {
-  const pct = Math.max(8, Math.min(99, Math.round(12 + 88 * Math.max(0, box) / target(n))));
+export function review(box, n, len = 1) {
+  const pct = Math.max(8, Math.min(99, Math.round(12 + 88 * Math.max(0, box) / target(n, len))));
   const fresh = pct >= 60;
   const quote = pct >= 90 ? '"A MASTERPIECE OF STUPIDITY."' : pct >= 75 ? '"SOMEHOW, IT WORKED."' : pct >= 60 ? '"LOUD. DUMB. WE LOVED IT."' : pct >= 40 ? '"THE PLANE DESERVED BETTER."' : '"STRAIGHT TO VIDEO."';
   return { pct, fresh, quote };
@@ -83,7 +92,7 @@ export function credit(s) {
   const pl = (k, one, many) => (k === 1 ? one : many.replace('N', k));
   const c = [
     [s.kos >= 4 ? s.kos * 2 : 0, `${s.kos} KOs`], [s.hits >= 4 ? s.hits * 2 : 0, `${s.hits} goons shot`],
-    [s.bull ? 9 : 0, 'Bullseye'], [s.finish ? 7 : 0, 'Super kick'], [s.boss >= 6 ? 3 + s.boss / 10 : 0, `Hit him ${s.boss}x`],
+    [s.bull ? 9 : 0, 'Bullseye'], [s.cash >= 3 ? 4 + s.cash : 0, `Caught $${s.cash}M`], [s.finish ? 7 : 0, 'Super kick'], [s.boss >= 6 ? 3 + s.boss / 10 : 0, `Hit him ${s.boss}x`],
     [s.booted ? 8 : 0, 'Got booted'], [s.sucked ? 8 : 0, 'Sucked out'], [s.missed ? 7 : 0, 'Missed the jet'],
     [s.charred ? 6 : 0, 'Charred'], [s.off ? 6 : 0, 'Blown off'], [s.flat >= 1 ? 4 + s.flat : 0, pl(s.flat, 'Flattened', 'Flattened Nx')],
     [s.splat ? 5 : 0, 'Pulled late'], [s.blown ? 4 + s.blown : 0, pl(s.blown, 'Ate a grenade', 'Ate N grenades')], [s.plant >= 6 ? 3 : 0, 'Planted it'],
