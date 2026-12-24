@@ -9,18 +9,21 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake, SKIN } from '../chars.js';
 import { rng } from '../rng.js';
+import { softPuffs } from '../puffs.js';
 
 const SEG = 0.5, HW = 3.6, VMAX = 13, LATV = 5, BEHIND = 13, CR = 0.6, GRAV = 22, PI = Math.PI;
 const PITCH = 50 * PI / 180, SEE = 15.5; // the chopper looks down at this angle, and always shows this much road past the leader (over a second of it, flat out)
-const TRAIN_V = 19, TL = 38, WARN = 2.6, NUMB = 3.5, DRAFT = 1.0;
+const TRAIN_V = 26, TL = 29, WARN = 2.9, GATE = 2.5, NUMB = 3.5, DRAFT = 1.0; // (a train is in the way for about a second and a half; GATE: how far before the rails a braking car stands)
+const TAIL = 50, CHUNK = 120; // road samples past the finish, to roll out on; and how long a piece of scenery is drawn as one (the pieces out of the picture are not drawn at all)
+const IDLE = 6; // seconds without touching anything before a driver nods off and the car slows down (a phone that is asleep must not win)
 // each kind of junk: how quickly it answers the stick, how heavy it is in a shove, and a hair of top speed
 const JUNK = [
-  { name: 'SHOPPING CART', grip: 8, wt: 0.8, top: 1.02, note: 'Light and twitchy' },
-  { name: 'BATHTUB', grip: 5.5, wt: 1.35, top: 0.99, note: 'Heavy. Slides around' },
-  { name: 'COUCH', grip: 6.5, wt: 1.1, top: 1, note: 'Comfy. Does everything OK' },
-  { name: 'FRIDGE', grip: 6, wt: 1.6, top: 0.97, note: 'Heaviest. Shove people around' },
-  { name: 'PORTA-POTTY', grip: 7, wt: 1.25, top: 0.99, note: 'Tall, heavy, smells' },
-  { name: 'OFFICE CHAIR', grip: 9, wt: 0.6, top: 1.04, note: 'Fastest. Gets pushed around' },
+  { name: 'SHOPPING CART', grip: 8, wt: 0.8, top: 1.01, note: 'Light and twitchy' },
+  { name: 'BATHTUB', grip: 5.5, wt: 1.35, top: 1.005, note: 'Heavy. Slides around' },
+  { name: 'COUCH', grip: 6.5, wt: 1.1, top: 1.01, note: 'Comfy. Does everything OK' },
+  { name: 'FRIDGE', grip: 6, wt: 1.6, top: 1, note: 'Heaviest. Shove people around' },
+  { name: 'PORTA-POTTY', grip: 7, wt: 1.25, top: 1.005, note: 'Tall, heavy, smells' },
+  { name: 'OFFICE CHAIR', grip: 9, wt: 0.6, top: 1.02, note: 'Fastest. Gets pushed around' },
   { name: 'WHEELBARROW', grip: 7.5, wt: 0.9, top: 1.01, note: 'One wheel. Grips well' },
 ];
 const aJunk = k => (/^[AEIOU]/.test(JUNK[k].name) ? 'AN ' : 'A ') + JUNK[k].name;
@@ -28,7 +31,7 @@ const aJunk = k => (/^[AEIOU]/.test(JUNK[k].name) ? 'AN ' : 'A ') + JUNK[k].name
 const DIST = [
   { id: 'alleys', name: 'THE BACK ALLEYS', tip: 'steam vents launch you. dumpsters do not move', bg: 0x2b2a28, fog: [34, 72], hemi: [0xfff1dc, 0x4a4036, 1.35], sun: [0xffe2b0, 2.1], walk: 0x8f8c86, ground: 0x34302c },
   { id: 'yard', name: 'THE TRAIN YARD', tip: 'trains cross the road. pull back to brake', bg: 0x3e3a34, fog: [34, 72], hemi: [0xffe6c4, 0x4a3a2c, 1.3], sun: [0xffc58a, 2.0], walk: 0x6f665b, ground: 0x4a4238 },
-  { id: 'under', name: 'UNDER THE BRIDGE', tip: 'pillars in the road. potholes everywhere', bg: 0x10141d, fog: [26, 62], hemi: [0x8a9cd8, 0x2a2018, 1.3], sun: [0xb8c8ff, 1.15], walk: 0x6a6e76, ground: 0x242933, night: true },
+  { id: 'under', name: 'UNDER THE BRIDGE', tip: 'pillars in the road. potholes everywhere', bg: 0x10141d, fog: [26, 62], hemi: [0x93a4dc, 0x3a2c20, 1.75], sun: [0xc0ceff, 1.4], walk: 0x6a6e76, ground: 0x242933, night: true },
   { id: 'site', name: 'THE BUILDING SITE', tip: 'ditches across the road. take a ramp or hop', bg: 0x4c4840, fog: [34, 74], hemi: [0xfff4e0, 0x5a4a38, 1.4], sun: [0xfff0d0, 2.2], walk: 0x9a8a70, ground: 0x6b5a44 },
 ];
 const TICKER = [
@@ -85,14 +88,18 @@ export default {
     const radial = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.45, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return keep(new THREE.CanvasTexture(c)); })();
     const roadM = keep(new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.95 }));
     const walkM = keep(new THREE.MeshStandardMaterial({ color: 0x8f8c86, roughness: 0.9 })), groundM = keep(new THREE.MeshStandardMaterial({ color: 0x34302c, roughness: 1 }));
+    const railM = keep(new THREE.MeshStandardMaterial({ color: 0x9a9ea3, roughness: 0.45, metalness: 0.3 }));
     const glowM = keep(new THREE.MeshBasicMaterial({ vertexColors: true }));
     // a lamp's pool has an edge: flat in the middle, a short soft rim (the plain radial glow read as a smudge from the chopper)
     const footprint = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.5, 'rgba(255,255,255,.7)'); g.addColorStop(0.78, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return keep(new THREE.CanvasTexture(c)); })();
     const poolM = keep(new THREE.MeshBasicMaterial({ map: footprint, color: 0xffa64a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     const steamM = keep(new THREE.MeshBasicMaterial({ color: 0xe8eef2, transparent: true, opacity: 0, depthWrite: false }));
     const sigM = keep(new THREE.MeshBasicMaterial({ color: 0x3a0806 })), copR = keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a })), copB = keep(new THREE.MeshBasicMaterial({ color: 0x2a5cff }));
-    const flameM = keep(new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.9 }));
-    const padM = keep(new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.95, depthWrite: false }));
+    // what glows is not run through the film look the rest gets: that turned orange fire and yellow arrows into cream
+    const flameM = keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92, toneMapped: false }));
+    const tongues = (r, h) => { const gs = [[0, 0, 1, 1, 0xff5a10], [-0.3, 0.45, 0.6, 0.72, 0xff8a1a], [-0.38, -0.4, 0.55, 0.62, 0xff7412], [-0.52, 0.02, 0.5, 0.6, 0xffd23a]].map(([x, z, w, t, col]) => { const g = new THREE.ConeGeometry(r * w, h * t, 7).toNonIndexed().translate(x * r, (t - 1) * h / 2, z * r), n = g.attributes.position.count, k = new THREE.Color(col), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }); const g = mergeGeometries(gs); gs.forEach(x => x.dispose()); return g; };
+    const padM = keep(new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
+    const cutM = keep(new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })), haloM = keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false })), skidM = keep(new THREE.MeshBasicMaterial({ color: 0x0c0a09, transparent: true, opacity: 0.5, depthWrite: false }));
     const oilM = keep(new THREE.MeshBasicMaterial({ color: 0x221c2c, transparent: true, opacity: 0.85, depthWrite: false })), sheenM = keep(new THREE.MeshBasicMaterial({ color: 0x8a72c0, transparent: true, opacity: 0.4, depthWrite: false }));
     const windM = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }));
     const numbM = keep(new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -105,14 +112,15 @@ export default {
     const B1 = keep(new THREE.BoxGeometry(1, 1, 1)), C1 = keep(new THREE.CylinderGeometry(1, 1, 1, 10)), K1 = keep(new THREE.ConeGeometry(1, 1, 10)), S1 = keep(new THREE.SphereGeometry(1, 8, 6)), Q1 = keep(new THREE.PlaneGeometry(1, 1)), T1 = keep(new THREE.TorusGeometry(0.3, 0.12, 6, 12));
     // every shared material on a hidden stand-in from the start, so all their shaders are made as the game comes up: a part of
     // town using one the first part didn't (the glowing signs) made its shader as that sprint began
-    for (const m of [roadM, walkM, groundM, glowM, poolM, steamM, sigM, copR, copB, flameM, padM, oilM, sheenM, windM, numbM, lampM, spotM, shadeM]) { const d = new THREE.Mesh(B1, m); d.visible = false; scene.add(d); }
+    for (const m of [roadM, walkM, groundM, railM, glowM, poolM, steamM, sigM, copR, copB, padM, cutM, oilM, sheenM, windM, numbM, lampM, spotM, shadeM]) { const d = new THREE.Mesh(B1, m); d.visible = false; scene.add(d); }
 
     // ----- the road: one long curve, sampled every half unit -----
     let S = [], track = null, feats = [], fireMesh = null, steamMesh = null, crosses = [], D = DIST[0], END = 0, fin = false;
     const at = (d, o = {}) => { const f = Math.max(0, Math.min(S.length - 1.001, d / SEG)), i = Math.floor(f), k = f - i, a = S[i], b = S[i + 1]; const tx = a.tx + (b.tx - a.tx) * k, tz = a.tz + (b.tz - a.tz) * k, l = Math.hypot(tx, tz) || 1; o.x = a.x + (b.x - a.x) * k; o.z = a.z + (b.z - a.z) * k; o.tx = tx / l; o.tz = tz / l; o.nx = -tz / l; o.nz = tx / l; return o; }; // (a call that runs every frame hands in an object to fill)
     const place = (o, d, lat, y = 0) => { const p = at(d); o.position.set(p.x + p.nx * lat, y, p.z + p.nz * lat); o.rotation.y = -Math.atan2(p.tz, p.tx); return p; };
     // put a piece of scenery at road sample i (fractions are fine), `lat` to the side; local x runs along the road, local +z points to +lat
-    const add = (grp, obj, i, lat, y = 0, ry = 0) => { const s = S[Math.max(0, Math.min(S.length - 1, Math.round(i)))]; obj.position.set(s.x + s.nx * lat, y, s.z + s.nz * lat); obj.rotation.set(0, -Math.atan2(s.tz, s.tx) + ry, 0); grp.add(obj); return obj; };
+    const add = (grp, obj, i, lat, y = 0, ry = 0) => { const s = S[Math.max(0, Math.min(S.length - 1, Math.round(i)))]; obj.position.set(s.x + s.nx * lat, y, s.z + s.nz * lat); obj.rotation.set(0, -Math.atan2(s.tz, s.tx) + ry, 0); (grp.cut ? grp.cut[Math.min(grp.cut.length - 1, Math.max(0, Math.floor(i / CHUNK)))] : grp).add(obj); return obj; };
+    const pieces = () => ({ cut: Array.from({ length: Math.ceil(S.length / CHUNK) }, () => new THREE.Group()) });
     const bx = (grp, w, h, d, col, i, lat, y, ry = 0) => add(grp, P(B1, col, null, { s: [w, h, d] }), i, lat, y, ry);
     const cy = (grp, r, h, col, i, lat, y) => add(grp, P(C1, col, null, { s: [r, h, r] }), i, lat, y);
     const cn = (grp, r, h, col, i, lat, y) => add(grp, P(K1, col, null, { s: [r, h, r] }), i, lat, y);
@@ -160,12 +168,13 @@ export default {
       else if (r < 0.64) { bx(side, 0.6, 0.6, 0.6, 0x9a7a4a, i, lat, 0.3, 0.3); bx(side, 0.5, 0.5, 0.5, 0x8a6a3a, i, lat, 0.85, 0.7); }
       else if (r < 0.7) bx(side, 1, 0.12, 0.8, 0xb08a5a, i, lat, 0.06);
     }
-    function dress(side, glow, deco) {
+    function* dress(side, glow, deco) {
       const pools = [];
       for (const sd of [1, -1]) {
         let i = 4, k = 0;
         while (i < S.length - 2) {
           const len = (D.id === 'yard' ? 5.6 : 4.5 + rnd() * 3.5), nn = Math.round(len / SEG), mid = Math.min(S.length - 1, i + (nn >> 1));
+          if (D.id === 'yard' && crosses.some(x => Math.abs(mid * SEG - x.f.d) < len / 2 + 2)) { i += nn; k++; continue; } // (the train comes through here)
           if (D.id === 'alleys') {
             brickBlock(side, glow, sd, mid, len); clutter(side, sd, mid + (rnd() - 0.5) * nn * 0.6);
             if (sd > 0 && k % 2 === 0 && rnd() < 0.6) { const span = 2 * (HW + 1.6); bx(side, 0.04, 0.04, span, 0x222222, mid, 0, 4.4); for (let j = 0, m = 3 + Math.floor(rnd() * 3); j < m; j++) bx(side, 0.42, 0.5, 0.03, pick(SPRAY.concat([0xf4f4f4, 0x6a8ab0, 0xd8c0a0])), mid, (rnd() * 2 - 1) * HW, 4.12); }
@@ -199,7 +208,7 @@ export default {
               bx(side, 0.5, 0.5, 11, 0xe0b020, mid, cx + sd * 4.5, 13.2); bx(side, 1, 0.8, 1, 0xd8d8d0, mid, cx, 13.4); bx(side, 0.9, 0.9, 1.2, 0x5a5a5a, mid, cx - sd * 1.6, 13.2);
             }
           }
-          i += nn + (rnd() < 0.22 ? 2 : 0); k++;
+          i += nn + (rnd() < 0.22 ? 2 : 0); if (++k % 4 === 0) yield;
         }
       }
       // the road itself: manholes, cracks, patches, puddles
@@ -218,33 +227,54 @@ export default {
       const g = new THREE.Group();
       g.add(P(B1, 0x8a1f1a, [-2.3, 1.3, 0], { s: [4.6, 1.9, 2.2] }), P(B1, 0x2a2a2a, [-1.1, 2.55, 0], { s: [1.6, 0.7, 2.1] }), P(B1, 0xffd23a, [-0.05, 1.1, 0], { s: [0.1, 0.3, 1.8] }), P(C1, 0x2a2a2a, [-3.5, 2.5, 0], { s: [0.2, 0.6, 0.2] }));
       const kinds = [0x3a5a7a, 0x6b4a32, 0x5a5f66, 0x7a3a2a, 0x2f6b3a, 0xd08a2a, 0x6a6a72];
-      for (let w = 0; w < 7; w++) { const x = -4.9 - w * 4.75 - 2.25, c = kinds[w % kinds.length]; if (w % 3 === 1) g.add(P(C1, 0x9aa0a6, [x, 1.5, 0], { s: [1.05, 4.2, 1.05], r: [0, 0, PI / 2] })); else g.add(P(B1, c, [x, 1.45, 0], { s: [4.4, 2, 2.1] }), P(B1, new THREE.Color(c).multiplyScalar(0.7), [x, 2.5, 0], { s: [4.2, 0.1, 1.9] })); g.add(P(B1, 0x222222, [x, 0.4, 0], { s: [4.4, 0.35, 1.6] })); }
+      for (let w = 0; w < 5; w++) { const x = -4.9 - w * 4.75 - 2.25, c = kinds[w % kinds.length]; if (w % 3 === 1) g.add(P(C1, 0x9aa0a6, [x, 1.5, 0], { s: [1.05, 4.2, 1.05], r: [0, 0, PI / 2] })); else g.add(P(B1, c, [x, 1.45, 0], { s: [4.4, 2, 2.1] }), P(B1, new THREE.Color(c).multiplyScalar(0.7), [x, 2.5, 0], { s: [4.2, 0.1, 1.9] })); g.add(P(B1, 0x222222, [x, 0.4, 0], { s: [4.4, 0.35, 1.6] })); }
       for (let x = -0.8; x > -TL + 0.5; x -= 1.6) for (const z of [-0.8, 0.8]) g.add(P(C1, 0x1a1a1a, [x, 0.32, z], { s: [0.32, 0.14, 0.32], r: [PI / 2, 0, 0] }));
       bake(g, [], { shadows: true }); g.visible = false; scene.add(g); return g;
     })();
 
-    function buildTrack() {
-      if (track) { scene.remove(track); track.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
-      track = new THREE.Group(); scene.add(track); crosses = []; fin = false; train.visible = false;
+    // The next part of town is built while the last sprint's results are up, a few milliseconds a frame: built in one go it
+    // held the picture for a tenth of a second or two. It is written with the same names as the road being driven on, so
+    // the two change places around every slice of the work.
+    let ahead = null;
+    const holdRoad = () => ({ S, track, feats, fireMesh, steamMesh, crosses, D, END }), putRoad = w => { ({ S, track, feats, fireMesh, steamMesh, crosses, D, END } = w); };
+    const freeRoad = g => { if (g) { scene.remove(g); g.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); } };
+    const planNext = () => { ahead = { road: { S: [], track: null, feats: [], fireMesh: null, steamMesh: null, crosses: [], D: DIST[FORCE >= 0 ? FORCE % 4 : order[sprint % 4]], END: 0 }, work: buildTrack(), done: false }; };
+    function buildOn(ms) { if (!ahead || ahead.done) return; const now = holdRoad(), t = performance.now(); putRoad(ahead.road); do { ahead.done = !!ahead.work.next().done; } while (!ahead.done && performance.now() - t < ms); ahead.road = holdRoad(); putRoad(now); }
+    function enterNext() {
+      if (!ahead) planNext(); buildOn(Infinity); freeRoad(track); putRoad(ahead.road); ahead = null; scene.add(track); fin = false; train.visible = false;
       // the look of this part of town
       scene.background.setHex(D.bg); scene.fog.color.setHex(D.bg); scene.fog.near = D.fog[0]; scene.fog.far = D.fog[1];
       hemi.color.setHex(D.hemi[0]); hemi.groundColor.setHex(D.hemi[1]); hemi.intensity = D.hemi[2]; sun.color.setHex(D.sun[0]); sun.intensity = D.sun[1];
       walkM.color.setHex(D.walk); groundM.color.setHex(D.ground); roadM.color.setHex(D.night ? 0xb4bac8 : 0xffffff);
+      // pickups and barrels: instanced
+      const tmp = new THREE.Object3D(); let bi = 0, pi = 0, ri = 0;
+      for (const p of picks) { p.on = false; p.back = 0; p.f = null; }
+      for (const f of feats) {
+        if ((f.k === 'bag' || f.k === 'pill') && (f.k === 'bag' ? bi < 40 : pi < 16)) { const p = picks.find(p => !p.on && p.kind === f.k); if (p) { Object.assign(p, { on: true, back: 0, f }); f.pk = p; f.k === 'bag' ? bi++ : pi++; } }
+        if (f.k === 'barrel' && ri < BAR) { f.bar = ri; f.live = true; place(tmp, f.d, f.lat, 0); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); barrelI.setMatrixAt(ri++, tmp.matrix); }
+      }
+      for (let j = ri; j < BAR; j++) barrelI.setMatrixAt(j, HIDE); barrelI.instanceMatrix.needsUpdate = true;
+      for (const o of slicks) { o.on = false; o.m.visible = false; }
+      for (let j = 0; j < SKIDS; j++) skidI.setMatrixAt(j, HIDE); skidI.instanceMatrix.needsUpdate = true;
+    }
+    function* buildTrack() {
+      track = new THREE.Group(); crosses = [];
       // a wandering line that always heads roughly +x, so it never crosses itself
       const pts = [new THREE.Vector3(-8, 0, 0), new THREE.Vector3(0, 0, 0)]; let x = 0, z = 0, h = 0, dir = rnd() < 0.5 ? 1 : -1, len = 8;
-      while (len < LEN + 40) { const st = 18 + rnd() * 14; x += Math.cos(h) * st; z += Math.sin(h) * st; len += st; pts.push(new THREE.Vector3(x, 0, z)); h = Math.max(-1, Math.min(1, h + dir * (0.2 + rnd() * 0.35))); if (rnd() < 0.7) dir = -dir; }
+      while (len < LEN + 60) { const st = 18 + rnd() * 14; x += Math.cos(h) * st; z += Math.sin(h) * st; len += st; pts.push(new THREE.Vector3(x, 0, z)); h = Math.max(-1, Math.min(1, h + dir * (0.2 + rnd() * 0.35))); if (rnd() < 0.7) dir = -dir; }
       const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), N = Math.floor(curve.getLength() / SEG), spc = curve.getSpacedPoints(N);
       S = spc.map((p, i) => { const a = spc[Math.max(0, i - 1)], b = spc[Math.min(N, i + 1)]; let tx = b.x - a.x, tz = b.z - a.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; return { x: p.x, z: p.z, tx, tz, nx: -tz, nz: tx }; });
-      END = (S.length - 10) * SEG;
+      END = (S.length - TAIL) * SEG; yield;
       const road = new THREE.Mesh(strip(HW + 0.3, -HW - 0.3, 0.02), roadM); road.receiveShadow = true;
       const walkA = new THREE.Mesh(strip(HW + 1.6, HW + 0.3, 0.08), walkM), walkB = new THREE.Mesh(strip(-HW - 0.3, -HW - 1.6, 0.08), walkM), ground = new THREE.Mesh(strip(HW + 40, -HW - 40, -0.04), groundM);
       walkA.receiveShadow = walkB.receiveShadow = true; track.add(road, walkA, walkB, ground);
-      const side = new THREE.Group(), glow = new THREE.Group(), deco = new THREE.Group(), props = new THREE.Group();
+      if (D.id === 'yard') track.add(merged([1, -1].flatMap(sd => [2.2, 3.2].map(o => strip(sd * (HW + o) + 0.06, sd * (HW + o) - 0.06, 0.12))), railM)); // the sidings
+      const side = pieces(), glow = new THREE.Group(), deco = new THREE.Group(), props = pieces(), EI = S.length - TAIL;
       // start and finish lines; the finish gets an arch and two police cars
-      for (const [k, c1, c2] of [[16, 0xf4f4f4, 0x1a1a1a], [S.length - 10, 0xff3b30, 0xf4f4f4]]) for (let j = -6; j < 6; j++) bx(deco, 0.6, 0.03, (HW * 2 + 0.6) / 12, j % 2 ? c1 : c2, k, (j + 0.5) * (HW * 2 + 0.6) / 12, 0.04);
-      { const k = S.length - 10; for (const sd of [1, -1]) bx(side, 0.3, 3.6, 0.3, 0x2a2a2a, k, sd * (HW + 0.9), 1.8); for (let j = -8; j < 8; j++) bx(side, 0.2, 0.5, (2 * HW + 2) / 16, j % 2 ? 0xf4f4f4 : 0x1a1a1a, k, (j + 0.5) * (2 * HW + 2) / 16, 3.45); }
+      for (const [k, c1, c2] of [[16, 0xf4f4f4, 0x1a1a1a], [EI, 0xff3b30, 0xf4f4f4]]) for (let j = -6; j < 6; j++) bx(deco, 0.6, 0.03, (HW * 2 + 0.6) / 12, j % 2 ? c1 : c2, k, (j + 0.5) * (HW * 2 + 0.6) / 12, 0.04);
+      { const k = EI; for (const sd of [1, -1]) bx(side, 0.3, 3.6, 0.3, 0x2a2a2a, k, sd * (HW + 0.9), 1.8); for (let j = -8; j < 8; j++) bx(side, 0.2, 0.5, (2 * HW + 2) / 16, j % 2 ? 0xf4f4f4 : 0x1a1a1a, k, (j + 0.5) * (2 * HW + 2) / 16, 3.45); }
       const reds = [], blues = [];
-      for (const sd of [1, -1]) { const k = S.length - 14 + sd * 3, la = sd * (HW + 1.2); bx(props, 2.2, 0.6, 1.1, 0xf4f4f4, k, la, 0.5); bx(props, 1.2, 0.45, 1.0, 0x1a1a1a, k, la, 1.0); bx(props, 0.62, 0.62, 1.12, 0x1a1a1a, k + ii(0.8), la, 0.5); reds.push(flat(B1, k * SEG, la - 0.22, 1.3, 0.3, 0.4, 0.14)); blues.push(flat(B1, k * SEG, la + 0.22, 1.3, 0.3, 0.4, 0.14)); }
+      for (const sd of [1, -1]) { const k = EI - 4 + sd * 3, la = sd * (HW + 1.2); bx(props, 2.2, 0.6, 1.1, 0xf4f4f4, k, la, 0.5); bx(props, 1.2, 0.45, 1.0, 0x1a1a1a, k, la, 1.0); bx(props, 0.62, 0.62, 1.12, 0x1a1a1a, k + ii(0.8), la, 0.5); reds.push(flat(B1, k * SEG, la - 0.22, 1.3, 0.3, 0.4, 0.14)); blues.push(flat(B1, k * SEG, la + 0.22, 1.3, 0.3, 0.4, 0.14)); }
       for (const m of [merged(reds, copR), merged(blues, copB)]) if (m) track.add(m);
 
       // ----- what's on the road: one beat every 9 to 14 units, never wall to wall -----
@@ -272,13 +302,13 @@ export default {
         // a second thing on the other side now and then, so you choose
         if (rnd() < 0.35) { const b = a > 0 ? -HW + 1.3 + rnd() * 1.4 : HW - 1.3 - rnd() * 1.4, k = ['pad', 'oil', 'trash'][Math.floor(rnd() * 3)]; if (!solid || Math.abs(b - a) > 2.4) feats.push({ k, d: d + 1, lat: b, w: k === 'pad' ? 1.05 : k === 'oil' ? 1.2 : 0.75, l: k === 'pad' ? 2.6 : k === 'oil' ? 2.2 : 1.2 }); }
       }
-      const tmp = new THREE.Object3D();
+      const tmp = new THREE.Object3D(), put = (g, f) => { add(props, g, ii(f.d), 0); place(g, f.d, f.lat); }; yield;
       for (const f of feats) {
         const fi = ii(f.d);
         if (f.k === 'pad') for (let j = 0; j < 2; j++) { place(tmp, f.d - 0.6 + j * 1.2, f.lat, 0.05); tmp.scale.set(1.3, 1, 1.4); tmp.updateMatrix(); pads.push(chev.clone().applyMatrix4(tmp.matrix)); }
         else if (f.k === 'oil') { oils.push(flat(blob, f.d, f.lat, 0.04, f.l * 0.6, f.w * 0.88)); sheens.push(flat(blob, f.d + 0.25, f.lat - 0.2, 0.045, f.l * 0.27, f.w * 0.3)); }
-        else if (f.k === 'ramp') { const g = Gp(P(new THREE.BoxGeometry(1.8, 0.1, 2.7), f.big ? 0xff7a1f : 0xc8a060, [0, 0.32, 0], { r: [0, 0, 0.36] }), P(new THREE.BoxGeometry(0.12, 0.62, 2.7), f.big ? 0x9a4a10 : 0x7a5a30, [0.78, 0.31, 0]), P(new THREE.BoxGeometry(1.8, 0.02, 0.3), 0xffd23a, [0, 0.39, 1.2], { r: [0, 0, 0.36] }), P(new THREE.BoxGeometry(1.8, 0.02, 0.3), 0xffd23a, [0, 0.39, -1.2], { r: [0, 0, 0.36] })); place(g, f.d, f.lat); props.add(g); }
-        else if (f.k === 'trash') { const g = Gp(P(new THREE.SphereGeometry(0.42, 8, 6), 0x1a1a1a, [-0.1, 0.32, 0.25], { s: [1, 0.8, 1] }), P(new THREE.SphereGeometry(0.36, 8, 6), 0x262626, [0.2, 0.28, -0.3], { s: [1, 0.8, 1] }), P(new THREE.BoxGeometry(0.5, 0.4, 0.5), 0x9a7a4a, [0.25, 0.2, 0.25], { r: [0, 0.5, 0] })); place(g, f.d, f.lat); props.add(g); place(tmp, f.d, f.lat, 0.95); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); flames.push(new THREE.ConeGeometry(0.55, 1.3, 7).applyMatrix4(tmp.matrix)); }
+        else if (f.k === 'ramp') { const g = Gp(P(new THREE.BoxGeometry(1.8, 0.1, 2.7), f.big ? 0xff7a1f : 0xc8a060, [0, 0.32, 0], { r: [0, 0, 0.36] }), P(new THREE.BoxGeometry(0.12, 0.62, 2.7), f.big ? 0x9a4a10 : 0x7a5a30, [0.78, 0.31, 0]), P(new THREE.BoxGeometry(1.8, 0.02, 0.3), 0xffd23a, [0, 0.39, 1.2], { r: [0, 0, 0.36] }), P(new THREE.BoxGeometry(1.8, 0.02, 0.3), 0xffd23a, [0, 0.39, -1.2], { r: [0, 0, 0.36] })); put(g, f); }
+        else if (f.k === 'trash') { const g = Gp(P(new THREE.SphereGeometry(0.42, 8, 6), 0x1a1a1a, [-0.1, 0.32, 0.25], { s: [1, 0.8, 1] }), P(new THREE.SphereGeometry(0.36, 8, 6), 0x262626, [0.2, 0.28, -0.3], { s: [1, 0.8, 1] }), P(new THREE.BoxGeometry(0.5, 0.4, 0.5), 0x9a7a4a, [0.25, 0.2, 0.25], { r: [0, 0.5, 0] })); put(g, f); place(tmp, f.d, f.lat, 0.95); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); flames.push(tongues(0.62, 1.7).applyMatrix4(tmp.matrix)); }
         else if (f.k === 'block') {
           if (f.kind === 'alleys') { bx(props, f.l, 1.05, f.w * 2, 0x2f6b3a, fi, f.lat, 0.55); bx(props, f.l + 0.1, 0.1, f.w * 2 + 0.1, 0x1e4a27, fi, f.lat, 1.12); bx(props, 0.08, 0.3, f.w * 2 + 0.05, 0xf4f4f4, fi - 1.2, f.lat, 0.7); }
           else if (f.kind === 'yard') { for (const [y, s] of [[0.35, 0], [1.05, 0.2]]) bx(props, f.l - s, 0.7, f.w * 2 - s, 0x9a7a4a, fi, f.lat, y, s); bx(props, 0.06, 0.6, f.w * 2 + 0.02, 0x6b4a2a, fi - 1.5, f.lat, 0.35); }
@@ -304,41 +334,51 @@ export default {
         }
       }
       // light pools at night, steam over the vents
-      const { pools } = dress(side, glow, deco);
-      bake(side, [], { shadows: false }); track.add(side); side.children.forEach(m => { m.receiveShadow = true; });
+      yield; const { pools } = yield* dress(side, glow, deco);
+      for (const g of side.cut) if (g.children.length) { yield; bake(g, [], { shadows: false }); track.add(g); g.children.forEach(m => { m.receiveShadow = true; }); }
+      yield;
       if (glow.children.length) { bake(glow, [], { shadows: false }); glow.children.forEach(m => { m.material = glowM; }); track.add(glow); }
-      if (deco.children.length) { bake(deco, [], { shadows: false }); deco.children.forEach(m => { m.receiveShadow = true; }); track.add(deco); }
-      if (props.children.length) { bake(props, [], { shadows: true }); track.add(props); }
+      yield; if (deco.children.length) { bake(deco, [], { shadows: false }); deco.children.forEach(m => { m.receiveShadow = true; }); track.add(deco); }
+      for (const g of props.cut) if (g.children.length) { yield; bake(g, [], { shadows: true }); track.add(g); }
       const pm = merged(pads, padM); if (pm) { pm.renderOrder = 3; track.add(pm); }
       const om = merged(oils, oilM), hm = merged(sheens, sheenM); if (om) { om.renderOrder = 2; hm.renderOrder = 3; track.add(om, hm); }
       fireMesh = merged(flames, flameM); if (fireMesh) track.add(fireMesh);
       steamMesh = merged(steams, steamM); if (steamMesh) { steamMesh.renderOrder = 5; track.add(steamMesh); }
       const pl = merged(pools.filter(Boolean), poolM); if (pl) { pl.renderOrder = 4; track.add(pl); }
-      // pickups and barrels: instanced
-      let bi = 0, pi = 0, ri = 0;
-      for (const p of picks) { p.on = false; p.back = 0; p.f = null; }
-      for (const f of feats) {
-        if ((f.k === 'bag' || f.k === 'pill') && (f.k === 'bag' ? bi < 40 : pi < 16)) { const p = picks.find(p => !p.on && p.kind === f.k); if (p) { Object.assign(p, { on: true, back: 0, f }); f.pk = p; f.k === 'bag' ? bi++ : pi++; } }
-        if (f.k === 'barrel' && ri < BAR) { f.bar = ri; f.live = true; place(tmp, f.d, f.lat, 0); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); barrelI.setMatrixAt(ri++, tmp.matrix); }
-      }
-      for (let j = ri; j < BAR; j++) barrelI.setMatrixAt(j, HIDE); barrelI.instanceMatrix.needsUpdate = true;
-      for (const o of slicks) { o.on = false; o.m.visible = false; }
     }
     // pickups: a baggie (a rush) and a pill bottle (numb)
     const geoOf = g => { bake(g, [], { shadows: false }); const m = g.children.find(c => c.isMesh); return keep(m.geometry); };
-    const bagGeo = geoOf(Gp(P(B1, 0xf4f4f4, [0, 0, 0], { s: [0.08, 0.5, 0.42] }), P(B1, 0xff3b30, [0, 0.18, 0], { s: [0.1, 0.06, 0.44] }), P(B1, 0xffd23a, [0.02, -0.04, 0], { s: [0.1, 0.16, 0.16], r: [PI / 4, 0, 0] })));
+    const bagGeo = geoOf(Gp(P(B1, 0xf4f4f4, [0, 0, 0], { s: [0.08, 0.5, 0.42] }), P(B1, 0xff3b30, [0, 0.18, 0], { s: [0.1, 0.06, 0.44] }), P(B1, 0xffd23a, [0, -0.05, 0], { s: [0.12, 0.2, 0.2], r: [PI / 4, 0, 0] })));
     const pillGeo = geoOf(Gp(P(C1, 0xff7a1f, [0, 0, 0], { s: [0.2, 0.42, 0.2] }), P(C1, 0xf4f4f4, [0, 0.26, 0], { s: [0.23, 0.12, 0.23] }), P(B1, 0xf4f4f4, [0, 0, 0.19], { s: [0.26, 0.22, 0.02] })));
     const barGeo = geoOf(Gp(P(C1, 0xc8231a, [0, 0.5, 0], { s: [0.38, 1, 0.38] }), P(C1, 0x8a1610, [0, 0.3, 0], { s: [0.4, 0.06, 0.4] }), P(C1, 0x8a1610, [0, 0.72, 0], { s: [0.4, 0.06, 0.4] }), P(B1, 0xffd23a, [0, 0.5, 0.36], { s: [0.3, 0.3, 0.06], r: [0, 0, PI / 4] })));
     const bagI = new THREE.InstancedMesh(bagGeo, SKIN, 40), pillI = new THREE.InstancedMesh(pillGeo, SKIN, 16), BAR = 24, barrelI = new THREE.InstancedMesh(barGeo, SKIN, BAR);
     const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+    const haloI = new THREE.InstancedMesh(blob, haloM, 56); haloM.map = footprint; haloI.renderOrder = 3; haloI.frustumCulled = false; scene.add(haloI); for (let i = 0; i < 56; i++) haloI.setColorAt(i, new THREE.Color(i < 40 ? 0xffd23a : 0xff5fd0));
     for (const m of [bagI, pillI, barrelI]) { m.frustumCulled = false; m.castShadow = true; scene.add(m); }
     const picks = [...Array.from({ length: 40 }, (_, i) => ({ kind: 'bag', i, on: false, back: 0, f: null })), ...Array.from({ length: 16 }, (_, i) => ({ kind: 'pill', i, on: false, back: 0, f: null }))];
     // oil that knocked-out players throw in front of the leader
     const slicks = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(blob, oilM); m.scale.set(1.35, 1, 1.05); m.renderOrder = 2; m.visible = false; scene.add(m); return { on: false, m, d: 0, lat: 0 }; });
-    const boomM = keep(new THREE.MeshBasicMaterial({ color: 0xffa02a, transparent: true, opacity: 1, depthWrite: false })), smokeM = keep(new THREE.MeshBasicMaterial({ color: 0x3a3632, transparent: true, opacity: 0.8, depthWrite: false })), boomG = keep(new THREE.SphereGeometry(1, 14, 10));
-    const booms = Array.from({ length: 8 }, () => { const a = new THREE.Mesh(boomG, boomM.clone()), b = new THREE.Mesh(boomG, smokeM.clone()); own.push(a.material, b.material); a.visible = b.visible = false; scene.add(a, b); return { a, b, t: 9 }; });
-    let shake = 0;
-    function boomAt(x, z, big = 1) { const b = booms.find(b => b.t > 1.2) || booms[0]; b.t = 0; b.big = big; b.a.position.set(x, 0.8, z); b.b.position.set(x, 1.2, z); b.a.visible = b.b.visible = true; shake = Math.max(shake, 0.6 * big); }
+    // smoke, dust and fireballs are soft puffs, all in one draw; bits of junk are little boxes, all in another
+    let shake = 0, pk = 0, bk = 0, sk = 0;
+    const PUFFS = 120, BITS = 48, puffs = softPuffs(PUFFS, keep, { detail: 9, soft: 1.3 }); puffs.mesh.material.toneMapped = false; puffs.mesh.renderOrder = 7; scene.add(puffs.mesh);
+    const airs = Array.from({ length: PUFFS }, () => ({ t: 1, life: 0 })), R1 = () => Math.random() * 2 - 1;
+    const puff = (x, y, z, vx, vy, vz, s0, s1, life, col, a) => { const q = airs[pk]; pk = (pk + 1) % PUFFS; q.t = 0; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.s0 = s0; q.s1 = s1; q.life = life; q.a = a; q.col = col; };
+    const bitsI = new THREE.InstancedMesh(B1, keep(new THREE.MeshStandardMaterial({ roughness: 0.7 })), BITS), bits = Array.from({ length: BITS }, () => ({ on: false })), _c = new THREE.Color();
+    const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < BITS; i++) { bitsI.setMatrixAt(i, HIDDEN); bitsI.setColorAt(i, _c.set(0xffffff)); } bitsI.frustumCulled = false; scene.add(bitsI);
+    const scatter = (x, y, z, n, v, cols) => { for (let i = 0; i < n; i++) { const j = bk; bk = (bk + 1) % BITS; const w = 0.12 + Math.random() * 0.22; Object.assign(bits[j], { on: true, t: 0, x, y, z, vx: R1() * v, vy: 3 + Math.random() * v, vz: R1() * v, rx: R1() * 3, rz: R1() * 3, w, h: w * (0.4 + Math.random()), spin: R1() * 14 }); bitsI.setColorAt(j, _c.set(cols[i % cols.length])); } bitsI.instanceColor.needsUpdate = true; };
+    const dustOf = () => D.id === 'yard' ? 0x8a7258 : D.id === 'site' ? 0xb09a74 : D.night ? 0x59606e : 0x8c867e;
+    const dust = (c, n, v = 1.6) => { const p = c.root.position; for (let i = 0; i < n; i++) puff(p.x + R1() * 0.4, 0.2, p.z + R1() * 0.4, R1() * v, 0.5 + Math.random() * 0.6, R1() * v, 0.25, 0.75, 0.55, dustOf(), 0.4); };
+    // tyre marks: two short stripes at a time, the oldest wiped first
+    const SKIDS = 180, skidI = new THREE.InstancedMesh(keep(mergeGeometries([-0.32, 0.32].map(z => new THREE.PlaneGeometry(0.62, 0.13).rotateX(-PI / 2).translate(0, 0, z)))), skidM, SKIDS); skidI.frustumCulled = false; skidI.renderOrder = 1; scene.add(skidI);
+    const booms = Array.from({ length: 4 }, () => { const a = new THREE.Mesh(keep(new THREE.SphereGeometry(1, 14, 10)), keep(new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 1, depthWrite: false, toneMapped: false }))); a.visible = false; scene.add(a); return { a, t: 9 }; });
+    function boomAt(x, z, big = 1, cols = [0x2a2a2a, 0x6a6a6a, 0xc8231a]) {
+      const b = booms.find(b => b.t > 0.2) || booms[0]; b.t = 0; b.big = big; b.a.position.set(x, 0.8, z); b.a.visible = true; shake = Math.max(shake, 0.6 * big);
+      for (let i = 0; i < 9; i++) puff(x + R1() * 0.4, 0.5 + Math.random(), z + R1() * 0.4, R1() * 3.4 * big, 1.5 + Math.random() * 3, R1() * 3.4 * big, 0.75 * big, 2.2 * big, 0.55 + Math.random() * 0.3, [0xffd23a, 0xff8a1f, 0xff4a10][i % 3], 1);
+      for (let i = 0; i < 7; i++) puff(x + R1() * 0.6, 0.8 + Math.random(), z + R1() * 0.6, R1() * 1.6 * big, 2 + Math.random() * 1.6, R1() * 1.6 * big, 0.8 * big, 2.5 * big, 1.2 + Math.random() * 0.5, i % 2 ? 0x2c2926 : 0x45403b, 0.75);
+      scatter(x, 0.8, z, Math.round(9 * big), 5.5 * big, cols);
+    }
+    // the edge of the shot: a red line on the road that comes up as somebody drops back toward it. Over it, you blow up.
+    const cutLine = new THREE.Mesh(keep(mergeGeometries(Array.from({ length: 9 }, (_, j) => new THREE.PlaneGeometry(0.42, 0.56).rotateX(-PI / 2).translate(0, 0, (j - 4) * 0.82)))), cutM); cutLine.renderOrder = 4; cutLine.visible = false; scene.add(cutLine);
     const startArrows = (() => { const gs = [0, 1.6, 3.2].map(x => chev.clone().scale(2.2, 1, 2.2).translate(x, 0, 0)); const m = new THREE.Mesh(mergeGeometries(gs), padM); gs.forEach(g => g.dispose()); m.renderOrder = 4; m.visible = false; scene.add(m); return m; })();
     // the news chopper: a spotlight on the leader at night, its shadow by day
     const spot = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2)), spotM); spot.scale.set(7, 1, 7); spot.renderOrder = 6; spot.visible = false; scene.add(spot);
@@ -358,27 +398,27 @@ export default {
       bake(g, [], { shadows: true }); return g;
     }
     const windG = keep(mergeGeometries([0, 1, 2].map(j => new THREE.BoxGeometry(1.1, 0.04, 0.04).translate(1.2 + j * 0.15, 0.5 + j * 0.25, (j - 1) * 0.4))));
-    const ringG = keep(new THREE.RingGeometry(0.75, 0.95, 24).rotateX(-PI / 2)), beamG = keep(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0.5, 0, 0));
+    const ringG = keep(new THREE.RingGeometry(0.75, 0.95, 24).rotateX(-PI / 2)), beamI = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(6, 2.6).rotateX(-PI / 2).translate(3.6, 0.06, 0)), lampM, n); beamI.renderOrder = 5; beamI.frustumCulled = false; beamI.visible = false; scene.add(beamI); // (everybody's headlights, one draw)
+    const deal = JUNK.map((_, i) => i); for (let i = deal.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deal[i], deal[j]] = [deal[j], deal[i]]; } // no two alike
     const C = players.map((seat, i) => {
-      const kind = (i + Math.floor(rnd() * JUNK.length)) % JUNK.length, root = new THREE.Group(), body = junk(kind, ctx.color(seat));
+      const kind = deal[i % deal.length], root = new THREE.Group(), body = junk(kind, ctx.color(seat));
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(0.62); ch.root.rotation.y = PI / 2; ch.root.position.set(kind === 4 ? 0.1 : -0.1, kind === 4 ? 0.25 : 0.45, 0); ch.st.move = 'drive';
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.5 }); tag.position.set(0, 2.5, 0);
-      const flame = new THREE.Mesh(keep(new THREE.ConeGeometry(0.32, 1.3, 7)), flameM); flame.rotation.z = PI / 2; flame.position.set(-1.25, 0.5, 0); flame.visible = false;
-      const burn = new THREE.Mesh(keep(new THREE.ConeGeometry(0.45, 1.2, 7)), flameM); burn.position.y = 1.5; burn.visible = false;
+      const flame = new THREE.Mesh(keep(tongues(0.34, 1.4)), flameM); flame.rotation.z = PI / 2; flame.position.set(-1.25, 0.5, 0); flame.visible = false;
+      const burn = new THREE.Mesh(keep(tongues(0.45, 1.3)), flameM); burn.position.y = 1.5; burn.visible = false;
       const wind = new THREE.Mesh(windG, windM); wind.visible = false;
       const ring = new THREE.Mesh(ringG, numbM); ring.position.y = 0.06; ring.visible = false;
-      const beam = new THREE.Mesh(beamG, lampM); beam.scale.set(6, 1, 2.6); beam.position.set(0.6, 0.06, 0); beam.renderOrder = 5; beam.visible = false;
-      const tilt = new THREE.Group(); tilt.add(body, ch.root, flame, burn, wind); root.add(tilt, tag, ring, beam); scene.add(root);
-      return { seat, ch, root, tilt, body, tag, flame, burn, wind, ring, beam, kind, d: 0, lat: 0, v: 0, lv: 0, y: 0, vy: 0, boost: 0, slip: 0, slow: 0, numb: 0, ditch: 0, draft: 0, brake: 0, hopT: 0, steer: 0, out: false, wins: 0, booms: 0, trains: 0, botT: rnd() * 2, botLat: 0, trashT: 0, bangT: 0, yolo: false, msg: '', outAt: 0 };
+      const tilt = new THREE.Group(); tilt.add(body, ch.root, flame, burn, wind); root.add(tilt, tag, ring); scene.add(root);
+      return { seat, ch, root, tilt, body, tag, flame, burn, wind, ring, kind, d: 0, lat: 0, v: 0, lv: 0, y: 0, vy: 0, boost: 0, slip: 0, slow: 0, numb: 0, ditch: 0, draft: 0, brake: 0, hopT: 0, steer: 0, out: false, wins: 0, booms: 0, trains: 0, botT: rnd() * 2, botLat: 0, trashT: 0, bangT: 0, yolo: false, msg: '', outAt: 0, idle: 0, held: null, grace: 0, hopQ: 0, tumble: 0, dustT: 0, skidD: 0, cutT: 0 };
     });
 
     // ----- the news broadcast -----
     hud.innerHTML = `<div class="bug"><i></i>SKY 6 <b>LIVE</b><span class="where"></span><em></em></div><div class="board"></div>
-      <div class="prog"><u></u>${C.map(c => `<s style="--pc:${ctx.color(c.seat)}"></s>`).join('')}<i>🏁</i></div>
+      <div class="prog"><u></u>${C.map(c => `<s style="--pc:${ctx.color(c.seat)}"></s>`).join('')}<i>🏁</i></div><div class="rr"><i></i>TRAIN<i></i></div>
       <div class="third"><div class="tag">BREAKING</div><div class="head"></div><div class="tick"><span></span></div></div>`;
-    const el = { clock: hud.querySelector('.bug em'), where: hud.querySelector('.bug .where'), head: hud.querySelector('.head'), tick: hud.querySelector('.tick span'), board: hud.querySelector('.board'), dots: [...hud.querySelectorAll('.prog s')], prog: hud.querySelector('.prog') };
+    const el = { clock: hud.querySelector('.bug em'), where: hud.querySelector('.bug .where'), head: hud.querySelector('.head'), tick: hud.querySelector('.tick span'), rr: hud.querySelector('.rr'), board: hud.querySelector('.board'), dots: [...hud.querySelectorAll('.prog s')], prog: hud.querySelector('.prog') };
     el.tick.textContent = TICKER.join('   ·   ') + '   ·   ' + C.map(c => `${c.seat.name} IS DRIVING ${aJunk(c.kind)}`).join('   ·   ');
-    let headT = 0; const head = (t, hold = 1.2) => { if (T < headT && hold < 9) return; el.head.textContent = t; headT = T + hold; };
+    let headT = 0, headP = 0; const head = (t, hold = 1.2, big = 0) => { if (T < headT && (big < headP || !big)) return; el.head.textContent = t; headT = T + hold; headP = big; }; // (big: 1 an explosion or a train, 2 who won; it takes the line from smaller news)
     let boardKey = '';
     const ranked = () => C.slice().sort((a, b) => (a.out - b.out) || (a.out ? b.outAt - a.outAt : b.d - a.d));
     const board = () => {
@@ -388,30 +428,32 @@ export default {
     };
 
     let T = 0, phase = 'intro', pt = 0, rt = 0, sprint = 0, lead = null, camD = 0, camA = 0, uiT = 0, vent = 0;
-    const G = { scene, camera, done: false, results: [], headline: '', C, CAP, at, picks, get feats() { return feats; }, get phase() { return phase; }, get sprint() { return sprint; }, get lead() { return lead; }, get rt() { return rt; }, get END() { return END; }, get dist() { return D.id; }, get crosses() { return crosses; } };
+    const G = { scene, camera, safe: false, done: false, results: [], headline: '', C, CAP, at, picks, get feats() { return feats; }, get phase() { return phase; }, get sprint() { return sprint; }, get lead() { return lead; }, get rt() { return rt; }, get END() { return END; }, get dist() { return D.id; }, get crosses() { return crosses; }, get ahead() { return !!ahead && ahead.done; }, get cut() { return cutLine.visible; } };
 
     const padFor = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Steer · pull back to brake', buttons: [{ label: 'HOP', sub: 'jump the junk' }] });
     function startSprint() {
-      sprint++; D = DIST[FORCE >= 0 ? FORCE % 4 : order[(sprint - 1) % 4]]; phase = 'intro'; pt = ctx.test ? 1 : 3.4; rt = 0; buildTrack(); lead = null; el.clock.textContent = ''; el.clock.classList.remove('low'); el.where.textContent = D.name; hud.classList.toggle('night', !!D.night);
+      if (!ahead) planNext(); sprint++; phase = 'intro'; pt = ctx.test ? 1 : 3.4; rt = 0; enterNext(); lead = null; el.clock.textContent = ''; el.clock.classList.remove('low'); el.where.textContent = D.name; hud.classList.toggle('night', !!D.night);
       C.forEach((c, i) => { const row = Math.floor(i / 4), col = i % 4;
-        Object.assign(c, { d: 6 - row * 2.4, lat: (col - 1.5) * 1.8 + (row ? 0.9 : 0), v: 0, lv: 0, y: 0, vy: 0, boost: 0, slip: 0, slow: 0, numb: 0, ditch: 0, draft: 0, brake: 0, hopT: 0, steer: 0, out: false, msg: '' }); c.root.visible = true; c.flame.visible = c.burn.visible = c.wind.visible = c.ring.visible = false; c.beam.visible = !!D.night; c.ch.st.move = 'drive'; c.ch.st.spin = 0; padFor(c);
+        Object.assign(c, { d: 6 - row * 2.4, lat: (col - 1.5) * 1.8 + (row ? 0.9 : 0), v: 0, lv: 0, y: 0, vy: 0, boost: 0, slip: 0, slow: 0, numb: 0, ditch: 0, draft: 0, brake: 0, hopT: 0, steer: 0, out: false, msg: '', idle: 0, held: null, grace: 0, hopQ: 0, tumble: 0, dustT: 0, skidD: 0, cutT: 0 }); c.root.visible = true; c.flame.visible = c.burn.visible = c.wind.visible = c.ring.visible = false; c.ch.st.move = 'drive'; c.ch.st.spin = 0; padFor(c);
         ctx.status(c.seat, { msg: `${JUNK[c.kind].name}: ${JUNK[c.kind].note}` }); });
       const p = place(startArrows, 13, 0, 0.07); startArrows.visible = true; camD = 4; camA = Math.atan2(p.tz, p.tx);
-      board(); head(C.length === 1 ? `SPRINT ${sprint}: ONE JUNK CAR VERSUS THE CLOCK IN ${D.name}` : `SPRINT ${sprint}: ${C.length} JUNK CARS TEAR THROUGH ${D.name}`, 3);
+      board(); head(C.length === 1 ? `SPRINT ${sprint}: ONE JUNK CAR VERSUS THE CLOCK IN ${D.name}` : `SPRINT ${sprint}: ${C.length} JUNK CARS TEAR THROUGH ${D.name}`, 3, 2);
       ctx.banner(sprint === 1 ? 'START YOUR JUNK' : `SPRINT ${sprint}`, `${D.name.toLowerCase()}: ${D.tip}`, ctx.test ? 0.8 : 2.8);
     }
     function explode(c, why) {
       if (c.out) return;
-      c.out = true; c.outAt = T; c.booms++; c.v = 0; c.flame.visible = c.burn.visible = c.wind.visible = c.ring.visible = c.beam.visible = false; boomAt(c.root.position.x, c.root.position.z, why === 'train' ? 1.8 : 1.2); c.ch.st.move = 'panic';
+      c.out = true; c.outAt = T; c.booms++; c.v = 0; c.flame.visible = c.burn.visible = c.wind.visible = c.ring.visible = false; c.held = null; c.vy = why === 'train' ? 12 : 8; c.y = 0.1; c.tumble = 0.01; boomAt(c.root.position.x, c.root.position.z, why === 'train' ? 1.6 : 1.1, [ctx.color(c.seat), 0x2a2a2a, 0x8a8f94]); c.ch.st.move = 'panic';
       if (why === 'train') c.trains++;
       snd(Math.random() < 0.5 ? 'al-boom' : 'al-boom2', 0.9, 'buzz'); ctx.vibrate(c.seat, 400);
-      head(why === 'clock' ? `${c.seat.name} RAN OUT OF TIME. AND THEN EXPLODED.` : why === 'train' ? `${c.seat.name} GOT HIT BY A TRAIN. ON LIVE TELEVISION.` : `${c.seat.name} FELL OUT OF THE SHOT AND EXPLODED`, 2.5);
+      head(why === 'clock' ? `${c.seat.name} RAN OUT OF TIME. AND THEN EXPLODED.` : why === 'train' ? `${c.seat.name} GOT HIT BY A TRAIN. ON LIVE TELEVISION.` : `${c.seat.name} FELL OUT OF THE SHOT AND EXPLODED`, 2.5, 1);
       ctx.screen(c.seat, { kind: 'one', label: { label: 'THROW OIL', sub: 'in front of the leader' } }); ctx.status(c.seat, { msg: why === 'train' ? 'FLATTENED' : 'KABOOM' }); c.msg = 'x'; board();
     }
+    const over = () => Math.max(...C.map(c => c.wins)) >= TARGET || sprint >= MAXS || (n === 1 && C[0].booms >= 3); // was that the last sprint?
     function endSprint(winner) {
-      phase = 'over'; pt = ctx.test ? 1.4 : 3.4; startArrows.visible = false; train.visible = false;
-      if (winner) { winner.wins++; ctx.banner(`${winner.seat.name} WINS THE SPRINT`, `${winner.wins} of ${TARGET}`, pt); head(`${winner.seat.name} WINS SPRINT ${sprint} IN ${aJunk(winner.kind)}`, 9); snd('al-win', 0.8, 'ding'); winner.ch.st.move = 'cheer'; }
-      else { ctx.banner('NOBODY MADE IT', 'that is a lot of explosions', pt); head('NO SURVIVORS. BACK TO YOU IN THE STUDIO.', 9); }
+      phase = 'over'; pt = ctx.test ? 1.4 : 3.4; startArrows.visible = false; cutLine.visible = false; el.rr.classList.remove('on'); for (const c of C) { c.boost = c.draft = c.numb = c.slip = 0; c.burn.visible = false; }
+      if (winner) { winner.wins++; ctx.banner(`${winner.seat.name} WINS THE SPRINT`, `${winner.wins} of ${TARGET}`, pt); head(`${winner.seat.name} WINS SPRINT ${sprint} IN ${aJunk(winner.kind)}`, 9, 2); snd('al-win', 0.8, 'ding'); winner.ch.st.move = 'cheer'; }
+      else { ctx.banner('NOBODY MADE IT', 'that is a lot of explosions', pt); head('NO SURVIVORS. BACK TO YOU IN THE STUDIO.', 9, 2); }
+      if (!over()) planNext();
       boardKey = ''; board(); for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: winner === c ? 'You won the sprint' : c.out ? 'Kaboom' : 'Next sprint coming', body: winner ? `${winner.seat.name} has ${winner.wins} of ${TARGET}.` : 'Everybody blew up.' });
     }
     function finish() {
@@ -421,7 +463,7 @@ export default {
       G.done = true;
     }
     const hop = (c, v) => { if (c.y > 0.05 || c.ditch > 0) return false; c.vy = v; c.y = 0.06; return true; };
-    const bang = (c, txt) => { if (T < c.bangT) return; c.bangT = T + 0.6; ctx.vibrate(c.seat, 150); snd('al-wham', 0.6); if (txt) head(txt); };
+    const bang = (c, txt) => { if (T < c.bangT) return; c.bangT = T + 0.6; ctx.vibrate(c.seat, 150); snd('al-wham', 0.6); dust(c, 5, 3); scatter(c.root.position.x, 0.6, c.root.position.z, 4, 3, [ctx.color(c.seat), 0x8a8f94]); if (txt) head(txt); };
     // bots: look ahead, head for arrows and pickups, steer round trouble, hop over it when it is too late, brake for trains (mostly)
     function bot(c, dt) {
       c.botT -= dt; let want = c.botLat, jump = false, brake = false;
@@ -442,30 +484,34 @@ export default {
       }
       for (const x of crosses) if (x.st === 'warn' || x.st === 'train') {
         const ahead = x.f.d - c.d; if (ahead < 0 || ahead > 48 || c.yolo) continue;
-        const clear = x.st === 'warn' ? x.t + (TL + 2 * HW + 12) / TRAIN_V : Math.max(0, (HW + 1 - (x.pos - TL)) / TRAIN_V), arrive = (ahead - 2) / Math.max(1, c.v);
-        if (arrive < clear + 0.3 && ahead < 4 + c.v * 0.9) brake = true; // stop close to the gates, not miles back
+        const clear = x.st === 'warn' ? x.t + (TL + 2 * HW + 1) / TRAIN_V : Math.max(0, (HW + 1 - (x.pos - TL)) / TRAIN_V), arrive = (ahead - 2) / Math.max(1, c.v);
+        if (arrive < clear + 0.3 && ahead < 5 + c.v * 0.7) brake = true; // stop close to the gates, not miles back
       }
       return { x: Math.max(-1, Math.min(1, (c.botLat - c.lat) * 0.9)), jump, brake };
     }
 
+    // A crossing is shut from the first bell until the last wagon is by. A car that brakes for it stands at the gate, whoever
+    // bumps it, and drives on by itself when the gate opens. The chopper waits for those cars: they can't fall out of the shot.
+    const shut = x => x.st === 'warn' || (x.st === 'train' && x.pos - TL < HW + CR), gateOf = x => x.f.d - GATE;
     G.update = dt => {
       T += dt; pt -= dt;
       if (phase === 'intro') { if (pt <= 0) { phase = 'race'; ctx.banner('GO!', '', 0.8); ctx.sfx('ding'); } }
-      else if (phase === 'over') { if (pt <= 0) { const best = Math.max(...C.map(c => c.wins)); if (best >= TARGET || sprint >= MAXS || (n === 1 && C[0].booms >= 3)) finish(); else startSprint(); } }
+      else if (phase === 'over') { if (pt <= 0) { if (over()) finish(); else startSprint(); } else buildOn(3); }
       const racing = phase === 'race', live = C.filter(c => !c.out);
       lead = live.reduce((m, c) => !m || c.d > m.d ? c : m, null);
       // steam vents puff together, the trains run, the gates go up and down
       vent = (T % 2.6) < 1.0; if (steamMesh) steamM.opacity = vent ? 0.5 + Math.sin(T * 9) * 0.08 : Math.max(0, steamM.opacity - dt * 2);
       for (const x of crosses) {
-        if (x.st === 'idle' && racing && lead && lead.d > x.f.d - 40 && lead.d < x.f.d - 6) {
-          x.st = 'warn'; x.t = WARN; head('TRAIN COMING. PULL BACK TO BRAKE.', 2.6); snd('al-bell', 0.8, 'ding');
+        if (x.st === 'idle' && racing && !G.safe && lead && lead.d > x.f.d - 40 && lead.d < x.f.d - 6) {
+          x.st = 'warn'; x.t = WARN; head('TRAIN COMING. PULL BACK TO BRAKE.', 2.6, 1); snd('al-bell', 0.8, 'ding');
           for (const c of live) { c.yolo = c.seat.bot && Math.random() < 0.14; if (x.f.d - c.d < 70) ctx.vibrate(c.seat, 250); }
-        } else if (x.st === 'warn') { x.t -= dt; if (Math.floor(x.t * 2.2) !== Math.floor((x.t + dt) * 2.2)) ctx.tone({ type: 'square', f0: 880, f1: 860, dur: 0.12, vol: 0.04 }); if (x.t <= 0) { x.st = 'train'; x.pos = -HW - 7; ctx.tone({ type: 'sawtooth', f0: 220, f1: 200, dur: 1.2, vol: 0.06 }); ctx.noise({ dur: 2.4, vol: 0.18, f: 280 }); } }
-        else if (x.st === 'train') {
-          x.pos += TRAIN_V * dt; const p = at(x.f.d), a = Math.atan2(p.tz, p.tx); train.visible = true;
+        } else if (x.st === 'warn') { x.t -= dt; if (Math.floor(x.t * 2.2) !== Math.floor((x.t + dt) * 2.2)) ctx.tone({ type: 'square', f0: 880, f1: 860, dur: 0.12, vol: 0.04 }); x.pos = -HW - x.t * TRAIN_V; if (x.t <= 0) { x.st = 'train'; x.pos = -HW; ctx.tone({ type: 'sawtooth', f0: 220, f1: 200, dur: 1.2, vol: 0.06 }); ctx.noise({ dur: 2.4, vol: 0.18, f: 280 }); } }
+        if (x.st === 'train') x.pos += TRAIN_V * dt;
+        if (x.st === 'train' || (x.st === 'warn' && x.t < 1.1)) { // (it can be seen coming)
+          const p = at(x.f.d), a = Math.atan2(p.tz, p.tx); train.visible = true;
           train.position.set(p.x + p.nx * x.pos, 0, p.z + p.nz * x.pos); train.rotation.y = -(a + PI / 2);
           if (x.pos - TL > HW + 8) { x.st = 'done'; train.visible = false; }
-          if (racing) for (const c of live) if (!c.out && Math.abs(c.d - x.f.d) < 1.25 + CR && c.y < 2.6 && c.lat - CR < x.pos && c.lat + CR > x.pos - TL) { explode(c, 'train'); shake = 1.2; }
+          if (racing && x.st === 'train') for (const c of live) if (!c.out && Math.abs(c.d - x.f.d) < 1.15 + CR && c.y < 2.6 && c.lat - CR < x.pos && c.lat + CR > x.pos - TL) { explode(c, 'train'); shake = 1.2; }
         }
         const down = x.st === 'warn' || x.st === 'train'; x.gate += ((down ? 0 : 1) - x.gate) * Math.min(1, dt * 3);
         for (const a of x.arms) a.arm.rotation.x = a.sd * x.gate * 1.35;
@@ -473,20 +519,24 @@ export default {
       const sig = crosses.some(x => x.st === 'warn' || x.st === 'train'); sigM.color.setHex(sig && (T * 4 % 2) < 1 ? 0xff2a1a : 0x3a0806);
       if (fin) { const f = (T * 5 % 2) < 1; copR.color.setHex(f ? 0xff2a2a : 0x3a0808); copB.color.setHex(f ? 0x10204a : 0x2a5cff); }
 
+      const waits = racing ? live.reduce((m, c) => !c.out && T < c.grace && (!m || c.d < m.d) ? c : m, null) : null; // the last car the chopper waits for
       for (const c of C) {
         const st = c.ch.st;
         if (c.out) {
           if (racing && lead && T > c.trashT && (ctx.ctl(c.seat).pressed(0) || (c.seat.bot && Math.random() < dt * 0.12))) { // drop oil just ahead of the leader
-            c.trashT = T + 3; const o = slicks.find(o => !o.on) || slicks[0]; Object.assign(o, { on: true, d: lead.d + 9, lat: (Math.random() * 2 - 1) * (HW - 1.3) }); place(o.m, o.d, o.lat, 0.045); o.m.visible = true; head(`${c.seat.name} THREW OIL IN FRONT OF ${lead.seat.name}`);
+            c.trashT = T + 3; const o = slicks[sk]; sk = (sk + 1) % slicks.length; Object.assign(o, { on: true, t: 0.35, d: lead.d + 11, lat: (Math.random() * 2 - 1) * (HW - 1.3) }); place(o.m, o.d, o.lat, 0.045); o.m.visible = true; head(`${c.seat.name} THREW OIL IN FRONT OF ${lead.seat.name}`);
           }
-          if (lead && lead.d - c.d > 16) c.root.visible = false;
+          if (c.tumble > 0 && (c.y > 0 || c.vy > 0)) { c.y += c.vy * dt; c.vy -= GRAV * dt; c.tumble += dt * 8; if (c.y <= 0) { c.y = 0; c.vy = c.vy < -6 ? -c.vy * 0.35 : 0; dust(c, 3, 2.4); } }
+          if (lead && lead.d - c.d > 20) c.root.visible = false;
           continue;
         }
         const k = ctx.ctl(c.seat), b = racing && c.seat.bot ? bot(c, dt) : null, J = JUNK[c.kind];
-        const sx = b ? b.x : Math.abs(k.x) > 0.12 ? Math.sign(k.x) * Math.pow(Math.min(1, Math.abs(k.x)), 1.5) : 0, br = b ? (b.brake ? 1 : 0) : Math.max(0, Math.min(1, (-k.y - 0.3) / 0.45));
+        const sx = b ? b.x : Math.abs(k.x) > 0.12 ? Math.sign(k.x) * Math.pow(Math.min(1, Math.abs(k.x)), 1.5) : 0, br = b ? (b.brake ? 1 : 0) : Math.max(0, Math.min(1, (-k.y - 0.35 - Math.abs(k.x) * 0.3) / 0.3)); // (a thumb pushed sideways droops: only a real pull back is the brake)
+        if (b || !racing || G.safe || sx || br || k.pressed(0)) c.idle = 0; else c.idle += dt;
+        if (b ? b.jump : k.pressed(0)) c.hopQ = T + 0.16; // a press a moment early still counts
         c.brake += (br - c.brake) * Math.min(1, dt * 10);
         if (racing) {
-          if ((b ? b.jump : k.pressed(0)) && T > c.hopT && hop(c, 6.2)) { c.hopT = T + 0.9; ctx.tone({ type: 'square', f0: 260, f1: 520, dur: 0.12, vol: 0.05 }); }
+          if (c.hopQ > T && T > c.hopT && !c.held && hop(c, 6.2)) { c.hopT = T + 0.9; c.hopQ = 0; ctx.tone({ type: 'square', f0: 260, f1: 520, dur: 0.12, vol: 0.05 }); }
           // steering: the stick sets how fast you slide sideways; junk answers at its own pace, oil makes it mush
           const air = c.y > 0.05, grip = air ? 1.2 : c.slip > 0 ? 1.4 : J.grip;
           // A small push of the stick is a small change of line, and letting go straightens up before it slides across the road.
@@ -496,25 +546,38 @@ export default {
           let tow = null; for (const o of live) if (o !== c && o.d - c.d > 0.9 && o.d - c.d < 4.4 && Math.abs(o.lat - c.lat) < 0.95 && o.y < 0.5) tow = o;
           if (tow && c.y < 0.05) { c.draft += dt; if (c.draft >= DRAFT) { c.draft = 0; c.boost = Math.max(c.boost, 1.0); head(`${c.seat.name} SLINGSHOTS OFF ${tow.seat.name}`); ctx.tone({ type: 'sawtooth', f0: 400, f1: 1100, dur: 0.3, vol: 0.05 }); } } else c.draft = Math.max(0, c.draft - dt * 2);
           // speed: flat out, faster on a boost, slower in trash or on the brake; cars at the back get a little help to stay in it
-          const help = lead ? Math.min(0.2, (lead.d - c.d) / BEHIND * 0.24) : 0;
-          const top = VMAX * J.top * (1 + help) * (c.boost > 0 ? 1.45 : 1) * (c.slow > 0 && c.numb <= 0 ? 0.55 : 1) * (c.slip > 0 ? 0.92 : 1) * (tow ? 1.06 : 1) * (1 - c.brake) * (c.ditch > 0 ? 0.35 : 1);
-          c.v += (top - c.v) * Math.min(1, dt * (c.boost > 0 ? 4 : c.brake > 0.3 ? 3.5 : 1.6));
+          const help = lead && c.idle <= IDLE ? Math.min(0.2, (lead.d - c.d) / BEHIND * 0.24) : 0;
+          // whoever beats a train keeps the lead, but eases off while the others wait for it: the chopper stays with the crossing
+          const ease = waits && c.d - waits.d > 9 ? Math.max(0.3, 1 - (c.d - waits.d - 9) / 10) : 1;
+          const top = VMAX * J.top * ease * (1 + help) * (c.boost > 0 ? 1.45 : 1) * (c.slow > 0 && c.numb <= 0 ? 0.55 : 1) * (c.slip > 0 ? 0.92 : 1) * (tow ? 1.06 : 1) * (1 - c.brake) * (c.ditch > 0 ? 0.35 : 1) * (c.idle > IDLE ? 0.8 : 1);
+          if (c.brake > 0.6) c.boost = 0;
+          c.v += (top - c.v) * Math.min(1, dt * (c.brake > 0.3 ? 5 : c.boost > 0 ? 4 : 1.6));
           if (c.boost > 0) c.boost -= dt; if (c.slow > 0) c.slow -= dt; if (c.numb > 0) c.numb -= dt;
           if (c.ditch > 0 && (c.ditch -= dt) <= 0) { c.vy = 4.5; c.y = 0.06; }
-          c.d += c.v * dt; c.lat += c.lv * dt;
+          const was = c.d; c.d += c.v * dt; c.lat += c.lv * dt;
+          for (const x of crosses) if (shut(x) && was <= gateOf(x) && c.d > gateOf(x) - 16) { // coming up to a shut gate
+            c.grace = T + 3; const g = gateOf(x);
+            if (c.brake > 0.25 && (c.v < 7 || c.d > g)) c.held = x;
+            if (c.held === x) { c.v = Math.min(c.v, Math.max(0, (g - c.d) * 5)); if (c.d > g) { c.d = g; c.v = 0; } }
+          }
+          for (const x of crosses) if (x.st === 'train' && !x.beat && c === lead && c.d > x.f.d + 2 && c.d < x.f.d + 40 && live.some(o => o.held === x)) { x.beat = true; head(`${c.seat.name} BEAT THE TRAIN. THE REST CAN WAIT.`, 1.6, 1); }
+          if (c.held && !shut(c.held)) { c.held = null; c.boost = 1.6; dust(c, 4); }
           const lim = HW - CR; if (Math.abs(c.lat) > lim) { const sg = Math.sign(c.lat); c.lat = sg * lim; if (c.lv * sg > 0) { if (Math.abs(c.lv) > 4) { ctx.vibrate(c.seat, 30); snd('al-bump', 0.35); } c.lv = -c.lv * 0.25; c.v *= 0.985; } }
-          if (air) { c.y += c.vy * dt; c.vy -= GRAV * dt; if (c.y <= 0) { c.y = 0; c.vy = 0; st.squash = 0.6; } }
+          if (air) { c.y += c.vy * dt; c.vy -= GRAV * dt; if (c.y <= 0) { if (c.vy < -5) dust(c, 4, 2.4); c.y = 0; c.vy = 0; st.squash = 0.6; } }
           // the road under you
           for (const f of feats) {
             const dd = c.d - f.d; if (dd > f.l / 2 + 1.6 || dd < -f.l / 2 - 1.6) continue;
             const dl = c.lat - f.lat;
             if (f.k === 'block') { // solid: bounce off the back, slide along the sides
               const hx = f.l / 2 + CR * 0.8, hl = f.w + CR * 0.8; if (c.y > f.h || Math.abs(dd) > hx || Math.abs(dl) > hl) continue;
-              if (hx - Math.abs(dd) < hl - Math.abs(dl) && dd < 0) { c.d = f.d - hx; c.v *= c.numb > 0 ? 0.8 : 0.3; c.lv += (dl >= 0 ? 1 : -1) * 5; if (c.numb <= 0) c.slow = Math.max(c.slow, 0.4); bang(c, `WHAM. ${c.seat.name} FOUND ${f.kind === 'under' ? 'A BURNT-OUT CAR' : f.kind === 'site' ? 'A CEMENT MIXER' : f.kind === 'yard' ? 'SOME CRATES' : 'A DUMPSTER'}`); }
+              if (hx - Math.abs(dd) < hl - Math.abs(dl) && dd < 0) { 
+                // it glances off to the side it hit, or to the other one where a wall leaves no room to get by: it is never left stuck there
+                let sg = dl >= 0 ? 1 : -1; if (Math.abs(f.lat + sg * hl) > HW - CR) sg = -sg; c.d = f.d - hx; c.lat += sg * 3 * dt;
+                if (T >= c.bangT) { c.v *= c.numb > 0 ? 0.8 : 0.3; c.lv = sg * 5; } else { c.v = Math.min(c.v, 4); c.lv = sg * Math.max(2.5, c.lv * sg); } if (c.numb <= 0) c.slow = Math.max(c.slow, 0.4); bang(c, `WHAM. ${c.seat.name} FOUND ${f.kind === 'under' ? 'A BURNT-OUT CAR' : f.kind === 'site' ? 'A CEMENT MIXER' : f.kind === 'yard' ? 'SOME CRATES' : 'A DUMPSTER'}`); }
               else { const sg = Math.sign(dl || 1); c.lat = f.lat + sg * hl; if (c.lv * sg < 0) c.lv = -c.lv * 0.3; c.v *= 0.99; }
               continue;
             }
-            if (f.k === 'ditch') { if (Math.abs(dd) < f.l / 2 && c.y < 0.3 && c.ditch <= 0 && c.lastDitch !== f) { c.lastDitch = f; c.ditch = 0.6; c.y = 0; c.vy = 0; c.v *= 0.45; bang(c, `${c.seat.name} IS IN THE DITCH`); } continue; }
+            if (f.k === 'ditch') { if (Math.abs(dd) < f.l / 2 && c.y < 0.3 && c.ditch <= 0 && c.lastDitch !== f) { c.lastDitch = f; if (c.numb > 0) { hop(c, 5); continue; } c.ditch = 0.6; c.y = 0; c.vy = 0; c.v *= 0.45; bang(c, `${c.seat.name} IS IN THE DITCH`); } continue; }
             if (f.k === 'cross') continue;
             if (f.k === 'barrel') { if (f.live && c.y < 0.9 && Math.abs(dd) < 0.4 + CR && Math.abs(dl) < 0.4 + CR) blowBarrel(f, c); continue; }
             if (c.y >= 0.05 || Math.abs(dd) > f.l / 2 + CR * 0.6 || Math.abs(dl) > f.w + CR * 0.5) continue;
@@ -531,7 +594,7 @@ export default {
             if (f.k === 'bag') { c.boost = 1.5; ctx.tone({ type: 'sine', f0: 600, f1: 1400, dur: 0.2, vol: 0.08 }); head(`${c.seat.name} FOUND A BAGGIE. HERE WE GO.`); }
             else { c.numb = NUMB; c.boost = Math.max(c.boost, 0.6); c.slip = 0; c.slow = 0; ctx.tone({ type: 'sine', f0: 300, f1: 150, dur: 0.5, vol: 0.08 }); head(`${c.seat.name} TOOK SOME PILLS. FEELS NOTHING.`); }
           }
-          if (c.y < 0.05 && c.numb <= 0) for (const o of slicks) if (o.on && c.slip <= 0 && Math.abs(o.d - c.d) < 1.5 && Math.abs(o.lat - c.lat) < 1.6) { c.slip = 1; ctx.vibrate(c.seat, 60); head(`${c.seat.name} HIT THE OIL`); }
+          if (c.y < 0.05 && c.numb <= 0) for (const o of slicks) if (o.on && o.t <= 0 && c.slip <= 0 && Math.abs(o.d - c.d) < 1.5 && Math.abs(o.lat - c.lat) < 1.6) { c.slip = 1; ctx.vibrate(c.seat, 60); head(`${c.seat.name} HIT THE OIL`); }
           if (c.burn.visible && T > c.burnT) c.burn.visible = false;
         }
         c.steer += (sx - c.steer) * Math.min(1, dt * 8); st.steer = c.steer;
@@ -542,34 +605,53 @@ export default {
           const a = live[i], b = live[j], dd = b.d - a.d, dl = b.lat - a.lat, D2 = Math.hypot(dd, dl);
           if (D2 < CR * 2 && D2 > 0.001 && Math.abs(a.y - b.y) < 0.6) {
             const wa = JUNK[a.kind].wt * (a.numb > 0 ? 3 : 1), wb = JUNK[b.kind].wt * (b.numb > 0 ? 3 : 1), ka = wb / (wa + wb), kb = wa / (wa + wb);
-            const push = CR * 2 - D2, nl = dl / D2, nd = dd / D2; a.lat -= nl * push * ka; b.lat += nl * push * kb; a.d -= nd * push * 0.5 * ka; b.d += nd * push * 0.5 * kb; const back = dd > 0 ? a : b; back.v *= 0.97; a.lv -= nl * 3 * ka; b.lv += nl * 3 * kb;
+            const push = CR * 2 - D2, nl = dl / D2, nd = dd / D2; a.lat -= nl * push * ka; b.lat += nl * push * kb; a.d -= nd * push * 0.5 * ka; b.d += nd * push * 0.5 * kb; const back = dd > 0 ? a : b; back.v *= 0.97; for (const c of [a, b]) if (c.held) c.d = Math.min(c.d, gateOf(c.held)); // (nobody is shoved onto the rails)
+            a.lv -= nl * 3 * ka; b.lv += nl * 3 * kb;
             if (a.numb > 0 && b.numb <= 0) { b.lv += nl * 6; b.slow = 0.3; } if (b.numb > 0 && a.numb <= 0) { a.lv -= nl * 6; a.slow = 0.3; }
           }
         }
         lead = C.reduce((m, c) => !c.out && (!m || c.d > m.d) ? c : m, null); // (a leader the train just hit no longer counts)
-        if (lead) for (const c of live) if (!c.out && lead.d - c.d > BEHIND) explode(c, 'behind');
+        if (lead && !G.safe) for (const c of live) if (!c.out && T > c.grace && lead.d - c.d > BEHIND) explode(c, 'behind');
         const left = C.filter(c => !c.out);
         rt += dt; if (rt > 3) startArrows.visible = false;
-        const tl = Math.max(0, CAP - rt), sec = Math.ceil(tl); el.clock.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; el.clock.classList.toggle('low', tl < 10);
-        if (!fin && lead && lead.d > END - 42) { fin = true; ctx.banner('FINAL STRETCH', '', 1.3); head('FINAL STRETCH. THE COPS ARE WAITING AT THE END.', 3); }
+        const cap = CAP + (n === 1 && D.id === 'yard' ? 7 : 0), tl = Math.max(0, cap - rt), sec = Math.ceil(tl); el.clock.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; el.clock.classList.toggle('low', tl < 10);
+        if (!fin && lead && lead.d > END - 42) { fin = true; ctx.banner('FINAL STRETCH', '', 1.3); head('FINAL STRETCH. THE COPS ARE WAITING AT THE END.', 3, 1); }
         if (lead && lead.d >= END) endSprint(lead);
-        else if (rt >= CAP) { if (n === 1) { for (const c of left) explode(c, 'clock'); endSprint(null); } else endSprint(lead); }
+        else if (rt >= cap && !G.safe) { // (alone against the clock, the train yard gets seven seconds more: two trains to wait for)
+           if (n === 1) { for (const c of left) explode(c, 'clock'); endSprint(null); } else endSprint(lead); }
         else if (n > 1 && left.length <= 1) endSprint(left[0] || null);
         else if (!left.length) endSprint(null);
         if (Math.random() < dt * 0.2 && lead) head([`${lead.seat.name} IS IN THE LEAD IN ${aJunk(lead.kind)}`, `${left.length} ${left.length === 1 ? 'CAR' : 'CARS'} STILL ON THE ROAD`, 'WE ARE BEING TOLD THAT IS NOT A REAL CAR', `LIVE FROM ${D.name}`][Math.floor(Math.random() * 4)], 2);
+      }
+      if (phase === 'over') for (const c of live) { // everybody still on the road rolls to a stop
+        c.v *= Math.exp(-dt * 1.5); let d = c.d + c.v * dt; c.lv *= Math.exp(-dt * 6);
+        for (const f of feats) if (f.k === 'block' && c.y < f.h && Math.abs(c.lat - f.lat) < f.w + CR && c.d < f.d) d = Math.min(d, Math.max(c.d, f.d - f.l / 2 - CR));
+        for (const x of crosses) if (shut(x) && c.d <= gateOf(x)) d = Math.min(d, gateOf(x));
+        c.d = d; c.brake += (Math.min(1, c.v / 6) - c.brake) * Math.min(1, dt * 6); if (c.y > 0) { c.y += c.vy * dt; c.vy -= GRAV * dt; if (c.y <= 0) c.y = c.vy = 0; }
       }
       // the scoreboard, the progress strip and the phones, ten times a second
       if ((uiT -= dt) <= 0) {
         uiT = 0.1; const r = board();
         if (END > 0) C.forEach((c, i) => { el.dots[i].style.left = `${Math.max(0, Math.min(1, c.d / END)) * 100}%`; el.dots[i].classList.toggle('out', c.out); });
-        if (racing) r.forEach((c, i) => { if (c.out) return; const m = `${ord(i + 1)} OF ${C.length}${c.numb > 0 ? ' · NUMB' : c.boost > 0 ? ' · RUSH' : c.draft > 0.25 ? ' · DRAFTING' : c.brake > 0.4 ? ' · BRAKING' : ''}`; if (m !== c.msg) { c.msg = m; ctx.status(c.seat, { msg: m }); } });
+        const x = crosses.find(shut); el.rr.classList.toggle('on', !!x && racing);
+        if (racing) r.forEach((c, i) => { if (c.out) return; const gap = lead.d - c.d; if (gap > 8.5 && T > c.grace && T > c.cutT) { c.cutT = T + 2.5; ctx.vibrate(c.seat, 90); }
+          const m = c.held ? 'HOLDING FOR THE TRAIN' : x && c.d <= gateOf(x) && gateOf(x) - c.d < 45 ? 'TRAIN! PULL BACK' : c.idle > IDLE ? 'STEER! YOU ARE NODDING OFF' : gap > 8.5 ? 'FALLING BEHIND!' : `${ord(i + 1)} OF ${C.length}${c.numb > 0 ? ' · NUMB' : c.boost > 0 ? ' · RUSH' : c.draft > 0.25 ? ' · DRAFTING' : c.brake > 0.4 ? ' · BRAKING' : ''}`; if (m !== c.msg) { c.msg = m; ctx.status(c.seat, { msg: m }); } });
       }
       // place everything
+      beamI.visible = !!D.night;
       for (const c of C) {
+        if (D.night && c.out) { beamI.setMatrixAt(C.indexOf(c), HIDE); beamI.instanceMatrix.needsUpdate = true; }
         if (c.out && !c.root.visible) continue;
         const p = at(c.d, _p), a = Math.atan2(p.tz, p.tx) + (c.out ? 0 : Math.atan2(c.lv, Math.max(4, c.v)) * 0.7 + c.steer * 0.26 + (c.slip > 0 ? Math.sin(T * 9 + c.botT) * 0.5 : 0));
-        c.root.position.set(p.x + p.nx * c.lat, (c.ditch > 0 ? -0.35 : c.y) + (c.out ? 0 : Math.abs(Math.sin(T * 20 + c.botT)) * 0.03), p.z + p.nz * c.lat); c.root.rotation.y = -a;
-        c.tilt.rotation.x = -c.steer * 0.24; c.tilt.rotation.z = c.y > 0.05 ? Math.max(-0.35, Math.min(0.35, c.vy * 0.04)) : c.brake * 0.08;
+        c.root.position.set(p.x + p.nx * c.lat, (c.ditch > 0 ? -0.35 : c.out ? c.y + 0.3 : c.y) + (c.out ? 0 : Math.abs(Math.sin(T * 20 + c.botT)) * 0.03), p.z + p.nz * c.lat); c.root.rotation.y = -a;
+        if (D.night && !c.out) { c.root.updateMatrix(); beamI.setMatrixAt(C.indexOf(c), c.root.matrix); beamI.instanceMatrix.needsUpdate = true; }
+        c.tilt.rotation.x = -c.steer * 0.24; c.tilt.rotation.z = c.y > 0.05 ? Math.max(-0.35, Math.min(0.35, c.vy * 0.04)) : -c.brake * Math.min(1, c.v / 5) * 0.1;
+        if (c.out && c.tumble > 0) { c.tilt.rotation.x = c.y > 0 ? c.tumble : 1.35; c.tilt.rotation.z = 0; }
+        else if (!c.out) { // dust, smoke and tyre marks
+          const v = c.v, bx = c.root.position.x - p.tx * 0.7, bz = c.root.position.z - p.tz * 0.7;
+          if (c.y < 0.05 && v > 4 && (c.dustT -= dt) <= 0) { const hot = c.boost > 0; c.dustT = hot ? 0.05 : c.brake > 0.4 || c.slip > 0 ? 0.07 : 0.16; puff(bx, 0.25, bz, -p.tx * 1.2 + R1() * 0.5, 0.5, -p.tz * 1.2 + R1() * 0.5, 0.18, hot ? 0.6 : 0.5, 0.5, hot ? 0x6b625a : dustOf(), hot ? 0.45 : c.brake > 0.4 ? 0.5 : 0.28); }
+          if (c.y < 0.05 && v > 3 && (c.brake > 0.45 || c.slip > 0) && c.d - c.skidD > 0.5) { c.skidD = c.d; _o.position.set(bx, 0.047, bz); _o.rotation.set(0, -a, 0); _o.scale.setScalar(1); _o.updateMatrix(); skidI.setMatrixAt(skidN, _o.matrix); skidN = (skidN + 1) % SKIDS; skidI.instanceMatrix.needsUpdate = true; }
+        }
         c.flame.visible = !c.out && c.boost > 0; if (c.flame.visible) c.flame.scale.set(1, 0.8 + Math.random() * 0.5, 1);
         c.wind.visible = !c.out && c.draft > 0.15; if (c.wind.visible) c.wind.position.x = -((T * 6) % 1) * 0.6;
         c.ring.visible = !c.out && c.numb > 0; if (c.ring.visible) { const s = 1 + Math.sin(T * 12) * 0.12; c.ring.scale.set(s, 1, s); numbM.color.setHSL((T * 0.8) % 1, 1, 0.6); }
@@ -579,19 +661,33 @@ export default {
       for (const p of picks) {
         const im = p.kind === 'bag' ? bagI : pillI;
         if (!p.on && p.back > 0 && (p.back -= dt) <= 0 && p.f) p.on = true;
-        if (p.on && p.f && Math.abs(p.f.d - camD) < 45) { const q = at(p.f.d, _p); _o.position.set(q.x + q.nx * p.f.lat, 0.45 + Math.sin(T * 4 + p.f.d) * 0.08, q.z + q.nz * p.f.lat); _o.rotation.set(0, T * 2 + p.i, 0); _o.scale.setScalar(p.kind === 'pill' ? 1.2 : 1); _o.updateMatrix(); im.setMatrixAt(p.i, _o.matrix); }
-        else im.setMatrixAt(p.i, HIDE);
+        const h = p.kind === 'bag' ? p.i : 40 + p.i;
+        if (p.on && p.f && Math.abs(p.f.d - camD) < 45) { // laid back so the chopper sees its face, rocking a little, on a pool of its own colour
+          const q = at(p.f.d, _p), x = q.x + q.nx * p.f.lat, z = q.z + q.nz * p.f.lat;
+          _o.position.set(x, 0.6 + Math.sin(T * 4 + p.f.d) * 0.1, z); _o.rotation.set(0, -Math.atan2(q.tz, q.tx) + Math.sin(T * 3 + p.i) * 0.35, -0.7); _o.scale.setScalar(p.kind === 'pill' ? 1.7 : 1.75); _o.updateMatrix(); im.setMatrixAt(p.i, _o.matrix);
+          _o.position.set(x, 0.055, z); _o.rotation.set(0, 0, 0); _o.scale.setScalar(0.95); _o.updateMatrix(); haloI.setMatrixAt(h, _o.matrix);
+        } else { im.setMatrixAt(p.i, HIDE); haloI.setMatrixAt(h, HIDE); }
       }
-      bagI.instanceMatrix.needsUpdate = pillI.instanceMatrix.needsUpdate = true;
-      for (const b of booms) if (b.t < 1.2) { b.t += dt; const k = b.t / 1.2; b.a.scale.setScalar((0.6 + k * 2.4) * b.big); b.a.material.opacity = Math.max(0, 1 - k * 1.6); b.b.scale.setScalar((0.8 + k * 3) * b.big); b.b.position.y = 1.2 + k * 2; b.b.material.opacity = Math.max(0, 0.7 - k * 0.7); if (b.t >= 1.2) b.a.visible = b.b.visible = false; }
+      bagI.instanceMatrix.needsUpdate = pillI.instanceMatrix.needsUpdate = haloI.instanceMatrix.needsUpdate = true;
+      for (const b of booms) if (b.t < 0.2) { b.t += dt; const k = b.t / 0.2; b.a.scale.setScalar((0.7 + k * 1.5) * b.big); b.a.material.opacity = Math.max(0, 1 - k); if (b.t >= 0.2) b.a.visible = false; }
+      for (let i = 0; i < PUFFS; i++) { const q = airs[i]; if (q.t >= q.life) continue; q.t += dt; const k = Math.min(1, q.t / q.life), slow = Math.exp(-dt * 2.2); q.vx *= slow; q.vy *= slow; q.vz *= slow; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; puffs.set(i, q.x, q.y, q.z, q.s0 + (q.s1 - q.s0) * Math.sqrt(k), q.col, k >= 1 ? 0 : q.a * (1 - k)); }
+      puffs.flush(); puffs.mesh.visible = airs.some(q => q.t < q.life);
+      let moved = false;
+      for (let i = 0; i < BITS; i++) { const q = bits[i]; if (!q.on) continue; moved = true; q.t += dt; q.vy -= GRAV * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < 0.08 && q.vy < 0) { q.y = 0.08; q.vy *= -0.35; q.vx *= 0.6; q.vz *= 0.6; q.spin *= 0.5; } q.rx += q.spin * dt; q.rz += q.spin * 0.7 * dt;
+        if (q.t > 1.8) { q.on = false; bitsI.setMatrixAt(i, HIDE); } else { const f = Math.min(1, (1.8 - q.t) * 4); _o.position.set(q.x, q.y, q.z); _o.rotation.set(q.rx, 0, q.rz); _o.scale.set(q.w * f, q.h * f, q.w * 1.3 * f); _o.updateMatrix(); bitsI.setMatrixAt(i, _o.matrix); } }
+      bitsI.visible = moved; if (moved) bitsI.instanceMatrix.needsUpdate = true;
+      for (const o of slicks) if (o.on && o.t > 0) { o.t -= dt; const k = 1 - Math.max(0, o.t) / 0.35; o.m.scale.set(1.35 * k, 1, 1.05 * k); } // (thrown oil spreads out as it lands)
       padM.color.setHSL(0.13, 1, 0.5 + Math.sin(T * 10) * 0.12);
-      if (fireMesh) { flameM.color.setHSL(0.07 + Math.sin(T * 17) * 0.02, 1, 0.55 + Math.sin(T * 23) * 0.08); fireMesh.scale.y = 1 + Math.sin(T * 13) * 0.03; }
+      if (fireMesh) { fireMesh.scale.y = 1 + Math.sin(T * 13) * 0.08; } flameM.color.setScalar(0.92 + Math.sin(T * 23) * 0.08);
       // the chopper flies behind the pack, so the road always runs up the screen
       // It stands low enough to see what is coming: from the last car (over the news ticker) to SEE past the first. A tight pack is seen from closer.
       const cut = phase === 'intro';
       if (live.length) { let back = 1e9, front = -1e9; for (const c of live) { back = Math.min(back, c.d); front = Math.max(front, c.d); }
-        const z = Math.max(12.5, Math.min(19, (front - back + SEE) / 1.5)); high += (z - high) * (cut ? 1 : Math.min(1, dt * 2));
-        const tgt = back - 1 + high * 0.4; camD += racing && lead ? lead.v * dt : 0; camD += (tgt - camD) * (cut ? 1 : Math.min(1, dt * 4)); } // camD: the spot on the road the picture is aimed at
+        const gap = front - back, wait = live.some(c => T < c.grace);
+        // the red line where the shot ends, when somebody is close to it (not while the chopper waits for a train)
+        const near = racing && !wait && C.length > 1 ? Math.max(0, Math.min(1, (gap - 6) / 4)) : 0; cutM.opacity += (near * (0.75 + Math.sin(T * 14) * 0.25) - cutM.opacity) * Math.min(1, dt * 8); cutLine.visible = racing && cutM.opacity > 0.02; if (cutLine.visible && lead) place(cutLine, lead.d - BEHIND, 0, 0.06);
+        const z = Math.max(12.5, Math.min(wait ? 28 : 19, (gap + SEE) / 1.5)); high += (z - high) * (cut ? 1 : Math.min(1, dt * 2));
+        const tgt = back - 1 + high * 0.4; camD += phase !== 'intro' && lead ? lead.v * dt : 0; camD += (tgt - camD) * (cut ? 1 : Math.min(1, dt * 4)); } // camD: the spot on the road the picture is aimed at
       const p = at(camD, _p), wa = Math.atan2(p.tz, p.tx); let da = wa - camA; da = Math.atan2(Math.sin(da), Math.cos(da)); camA += da * Math.min(1, dt * 2.2);
       const fx = Math.cos(camA), fz = Math.sin(camA), off = high / Math.tan(PITCH); shake = Math.max(0, shake - dt * 1.5);
       camera.position.set(p.x - fx * off + (Math.random() - 0.5) * shake, high, p.z - fz * off + (Math.random() - 0.5) * shake); camera.lookAt(p.x, 0, p.z);
@@ -599,16 +695,17 @@ export default {
       spot.visible = !!D.night && !!lead; if (spot.visible) { spot.position.set(lead.root.position.x + Math.sin(T * 1.3) * 0.6, 0.07, lead.root.position.z + Math.cos(T * 1.1) * 0.6); spot.material.opacity = 0.5 + Math.sin(T * 3) * 0.05; }
       shade.visible = !D.night; if (shade.visible) { shade.position.set(p.x - fx * 4 + Math.sin(T * 0.7) * 3, 0.06, p.z - fz * 4 + Math.cos(T * 0.5) * 2); shade.rotation.y = -camA + Math.sin(T) * 0.2; }
     };
-    const _o = new THREE.Object3D(), _p = {}; let high = 14;
+    const _o = new THREE.Object3D(), _p = {}; let high = 14, skidN = 0;
     function blowBarrel(f, who) {
       f.live = false; barrelI.setMatrixAt(f.bar, HIDE); barrelI.instanceMatrix.needsUpdate = true;
       const q = at(f.d); boomAt(q.x + q.nx * f.lat, q.z + q.nz * f.lat, 0.9); snd('al-boom2', 0.7, 'buzz');
       for (const c of C) { if (c.out) continue; const dd = c.d - f.d, dl = c.lat - f.lat, r = Math.hypot(dd, dl); if (r > 3.2) continue; ctx.vibrate(c.seat, 200); if (c.numb > 0) continue; c.lv += (dl >= 0 ? 1 : -1) * (9 - r * 1.8); c.slow = Math.max(c.slow, 0.5); if (c.y < 0.05) { c.vy = 4; c.y = 0.06; } }
-      head(`${who.seat.name} HIT A RED BARREL. IT WAS FULL.`, 1.6);
+      head(`${who.seat.name} HIT A RED BARREL. IT WAS FULL.`, 1.6, 1);
     }
-    G.dispose = () => { for (const c of C) c.ch.dispose(); if (track) track.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); startArrows.geometry.dispose(); for (const m of [bagI, pillI, barrelI]) m.dispose(); for (const o of own) o.dispose && o.dispose(); };
+    G.dispose = () => { for (const c of C) c.ch.dispose(); freeRoad(track); if (ahead) freeRoad(ahead.road.track); ahead = null; scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); startArrows.geometry.dispose(); for (const m of [bagI, pillI, barrelI, haloI, beamI, bitsI, skidI, puffs.mesh]) m.dispose(); for (const o of own) o.dispose && o.dispose(); };
     G.resize = (w, h) => { camera.aspect = w / h; camera.updateProjectionMatrix(); };
-    // test hooks
+    // test hooks (safe: nobody nods off or falls out of the shot, no train comes by itself, the clock never runs out)
+    G.cross = dd => { const x = { f: { k: 'cross', d: lead.d + dd, lat: 0, w: HW + 1, l: 2.4 }, st: 'warn', t: WARN, pos: 0, arms: [], gate: 1 }; crosses.push(x); return x; }; // a train across the road, any part of town
     G.train = i => { const x = crosses[i || 0]; if (x && x.st === 'idle') { x.st = 'warn'; x.t = 0.01; } return !!x; };
     G.barrel = (i, dd = 1.2) => { const c = C[i]; const f = { k: 'barrel', d: c.d + dd, lat: c.lat, w: 0.5, l: 1, live: true, bar: BAR - 1 }; place(_o, f.d, f.lat, 0); _o.scale.setScalar(1); _o.updateMatrix(); barrelI.setMatrixAt(BAR - 1, _o.matrix); barrelI.instanceMatrix.needsUpdate = true; feats.push(f); return f; };
     G.pill = i => { const c = C[i], p = picks.find(p => p.kind === 'pill' && !p.on); if (!p) return false; const f = { k: 'pill', d: c.d + 1.4, lat: c.lat, w: 0.45, l: 0.9, pk: p }; Object.assign(p, { on: true, back: 0, f }); feats.push(f); return true; };
