@@ -1160,17 +1160,24 @@ try {
   await play('pixel');
   ok('PIXEL starts: seven pixel mechs drop onto the grid and the fight is on', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'pixel' && AE.game.M.length === 7 && AE.game.phase === 'fight' && AE.game.M.every(m => m.alive), null, 20000));
   ok('Every phone gets two sticks (walk and aim)', (await Promise.all(phones.map(p => waitFor(p, () => !!document.getElementById('zl') && !!document.getElementById('sr'))))).every(Boolean));
-  ok('The world is drawn small and blown up into real pixels (288 tall)', (await tv$(() => AE.game.px[1])) === 288, JSON.stringify(await tv$(() => AE.game.px)));
+  { const [, h, k, H] = await tv$(() => AE.game.px); ok('The world is drawn small and blown up into real pixels, each a whole number of the TV\'s', h >= 190 && h <= 432 && Number.isInteger(k) && h === Math.ceil(H / k), JSON.stringify([h, k, H])); }
   { const zr = await phones[1].locator('#zr').boundingBox(), ax = zr.x + zr.width / 2, ay = zr.y + zr.height / 2;
     await tv$(() => { AE.game.place(1, 0, 2); for (const i of [0, 2, 3, 4, 5, 6]) AE.game.place(i, -11 + i, -6); });
     await phones[1].mouse.move(ax, ay); await phones[1].mouse.down(); await phones[1].mouse.move(ax + 70, ay, { steps: 4 });
     ok('Holding the right stick turns the mech\'s guns that way', await waitFor(tv, () => { const h = AE.game.M[1].aimH; return Math.abs(Math.atan2(Math.sin(h - Math.PI / 2), Math.cos(h - Math.PI / 2))) < 0.45; }, null, 6000), await tv$(() => AE.game.M[1].aimH.toFixed(2)));
     await phones[1].mouse.up(); }
+  await tv$(() => { for (const m of AE.game.M) m.idle = 0; });
   ok('The guns fire by themselves and hurt somebody', await waitFor(tv, () => AE.state !== 'game' || AE.game.M.some(m => m.hp < m.max || m.deaths > 0), null, 20000));
-  { await tv$(() => { const G = AE.game; G.setKills(1, G.NEED[1] - 1); G.place(2, 4, 4); G.M[2].inv = 0; G.M[2].shield = 0; G.hit(2, 1, 999); });
+  { const zl = await phones[2].locator('#zl').boundingBox(), hx = zl.x + zl.width / 2, hy = zl.y + zl.height / 2; await phones[2].mouse.move(hx, hy); await phones[2].mouse.down(); await phones[2].mouse.move(hx - 70, hy, { steps: 3 }); // (this thumb stays on the stick through the blow-up)
+    await tv$(() => { const G = AE.game; G.setKills(1, G.NEED[1] - 1); G.place(2, 4, 4); G.M[2].inv = 0; G.M[2].shield = 0; G.hit(2, 1, 999); });
     ok('A kill upgrades the killer\'s mech (MK I to MK II)', await waitFor(tv, () => AE.game.M[1].k === 1 && AE.game.M[2].deaths >= 1, null, 5000), JSON.stringify(await tv$(() => [AE.game.M[1].k, AE.game.M[1].kills, AE.game.M[2].deaths])));
     ok('The blown-up mech\'s phone says it is rebooting', await waitFor(phones[2], () => /REBOOTING/i.test(document.getElementById('scr').textContent), null, 5000));
-    ok('...and it drops back in with two sticks again', await waitFor(tv, () => AE.game.M[2].alive, null, 10000) && await waitFor(phones[2], () => !!document.getElementById('sr'), null, 6000)); }
+    ok('...and it drops back in with two sticks again', await waitFor(tv, () => AE.game.M[2].alive, null, 10000) && await waitFor(phones[2], () => !!document.getElementById('sr'), null, 6000));
+    ok('A thumb that never left the stick walks it again at once', await waitFor(tv, () => { const m = AE.game.M[2]; if (m.alive && m.drop <= 0 && m.x < -8) AE.game.place(2, 2, 5); return m.alive && m.drop <= 0 && m.vx < -2; }, null, 6000), JSON.stringify(await tv$(() => { const m = AE.game.M[2]; return [m.alive, m.drop, m.x, m.vx, AE.seats.ctl(m.seat).x]; })));
+    await phones[2].mouse.up(); }
+  { const r = await tv$(async () => { const G = AE.game, was = G.M.map(m => m.idle), T0 = G.left; for (const m of G.M) m.idle = 99; G.shots.length = 0; let n = 0; while (T0 - G.left < 0.5 && AE.game === G) { await new Promise(r => requestAnimationFrame(r)); n += G.shots.filter(s => s.own.idle > 10).length; } G.M.forEach((m, i) => m.idle = was[i]); return n; });
+    ok('A phone nobody touches holds its fire: it cannot win asleep', r === 0, r); }
+  ok('A block does not come back under a mech: it waits until the tile is free', await tv$(async () => { const G = AE.game, b = G.breakBlock(1); if (!b) return true; b.up = 0.3; G.place(4, b.x, b.z); for (let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r)); return b.up < 0.3; }));
   await tv$(() => { const G = AE.game, m = G.M[0]; G.place(0, -4, 3); m.shield = 0; G.spawnPick('shield', -3.6, 3); });
   ok('Walking onto a blue cube gives a shield', await waitFor(tv, () => AE.game.M[0].shield > 0, null, 6000));
   { const before = await tv$(() => { const G = AE.game, m = G.M[3]; G.place(3, 5, -3); m.inv = 0; m.shield = 0; m.hp = m.max; G.glitch(5, -3); return m.deaths; });
@@ -1180,8 +1187,8 @@ try {
   ok('PIXEL draws in under 150 draw calls', (await draws()) < 150, await draws());
   { await tv$(() => { const G = AE.game; G.setKills(0, G.NEED[4]); }); 
     ok('Enough kills make a MK V TITAN', await waitFor(tv, () => AE.game.M[0].k === 4, null, 4000));
-    await tv$(() => { const G = AE.game, v = G.M[5]; if (!v.alive) return; G.place(5, 6, 5); v.inv = 0; v.shield = 0; G.hit(5, 0, 999); });
-    ok('A kill as a TITAN wins: the champion stands alone', await waitFor(tv, () => AE.state !== 'game' || (AE.game.phase === 'over' && AE.game.champ === AE.game.M[0]), null, 8000)); }
+    await tv$(() => { const G = AE.game, v = G.M[5]; G.place(5, 6, 5); if (!v.alive) v.alive = true; v.inv = 0; v.shield = 0; const t = G.M[0]; G.place(0, -6, 5); t.inv = 0; t.shield = 0; G.hit(0, null, 9999); G.hit(5, 0, 9999); }); // (the TITAN goes down with its last rocket still in the air)
+    ok('A kill as a TITAN wins, and the champion stands in the picture even if it was blown up itself', await waitFor(tv, () => AE.state !== 'game' || (AE.game.phase === 'over' && AE.game.champ === AE.game.M[0] && AE.game.M[0].alive && AE.game.M[0].root.visible), null, 8000)); }
   ok('The fight ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The champion hands out 3; every blow-up is a sip (3 at most)', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => !x[2] && x[1] === 0 && x[0] <= 3) && r[2][0] >= 1, JSON.stringify(r)); }
   ok('The pixel HUD is gone after PIXEL', await tv$(() => !document.querySelector('.px-board')));
