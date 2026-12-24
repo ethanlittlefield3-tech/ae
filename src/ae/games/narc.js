@@ -434,7 +434,7 @@ export default {
     }
     const playScreen = f => { f.btn = padButtons(f); f.btnK = JSON.stringify(f.btn); f.btnT = 0.25; ctx.screen(f.seat, { kind: 'stick', hint: f.alive ? `You are in: ${roomOf(f.x, f.z)}` : 'You float through walls', buttons: f.btn }); };
     function statusOf(f) {
-      if (phase === 'meeting' || phase === 'eject') return f.alive ? 'TALK, THEN VOTE' : 'YOU ARE OUT';
+      if (phase === 'meeting' || phase === 'eject') return !f.alive ? 'YOU ARE OUT' : phase === 'eject' ? 'THE VOTE IS OVER' : 'TALK, THEN VOTE';
       if (phase === 'over') return won(f) ? 'YOU WIN' : 'YOU LOSE';
       if (phase === 'intro') return f.alive ? `YOU ARE GHOST #${f.num}` : 'YOU ARE OUT';
       if (f.sniffT > 0) return f.sniffMsg;
