@@ -24,10 +24,10 @@ export default {
   tagline: 'Three holes. Seven balls. Nobody waits their turn.',
   tags: ['Mini golf', 'Everyone at once', '3 holes'],
   story: 'Mini golf, but everyone plays at the same time.',
-  how: ['Aim with the stick. Hold PUTT for more power. Let go to hit.', 'No turns. Hit again as soon as your ball stops.', 'Knock your friends\' balls into the water, the lava or the gator.', 'Stay out of them yourself: each one costs you a stroke.'],
+  how: ['Aim with the stick. Hold PUTT for more power. Let go to hit.', 'No turns. Hit again as soon as your ball stops.', 'Knock your friends\' balls into the water, the lava or the gator.', 'Stay out of them yourself: each one adds a hit.'],
   phone: 'Stick: aim\nPUTT: hold, then let go to hit',
-  drinks: 'Worst on a hole: drink 1. Knock a friend into trouble: hand out 1. Hole in one: hand out 3.',
-  wins: 'Use the fewest strokes.',
+  drinks: 'Worst on a hole: drink 1. Winner: hand out 2. Knock a friend into trouble: hand out 1. Hole in one: 3.',
+  wins: 'Use the fewest hits.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L0 = ctx.quality.L();
@@ -181,36 +181,36 @@ export default {
 
     let T = 0, phase = 'intro', pt = 0, holeT = 0, limit = 75, clackT = 0;
     const G = { scene, camera, done: false, results: [], headline: '', Cs, get phase() { return phase; }, get S() { return S; }, get hole() { return hi; }, get left() { return limit - holeT; } };
-    const screenOf = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Aim', buttons: [{ label: 'PUTT', sub: 'hold, let go' }] });
+    const screenOf = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Aim', buttons: [{ label: 'PUTT', sub: 'hold, then let go' }] });
     const stat = (c, msg) => { if (c.lastMsg !== msg) { c.lastMsg = msg; ctx.status(c.seat, { msg }); } };
 
     function startHole() {
       hi++; hole = order[hi]; S = makeHole(hole, n); build(hole); phase = 'intro'; pt = ctx.test ? 0.8 : 3; holeT = 0;
       limit = TLIM > 0 ? TLIM : hole.par >= 4 ? 90 : 75;
       const p0 = hole.paths[0][0];
-      Cs.forEach((c, i) => { const b = S.balls[i]; Object.assign(c, { done: false, charge: -1, pow: 0, swing: 0, bot: null, wait: 0.6 + Math.random() * 1.2, ang: Math.atan2(p0.z - b.z, p0.x - b.x) }); c.gx = b.x - 0.5; c.gz = b.z + 0.25; c.ch.root.visible = true; screenOf(c); stat(c, `HOLE ${hi + 1} · PAR ${hole.par}`); });
+      Cs.forEach((c, i) => { const b = S.balls[i]; Object.assign(c, { done: false, charge: -1, pow: 0, swing: 0, bot: null, wait: 0.6 + Math.random() * 1.2, ang: Math.atan2(p0.z - b.z, p0.x - b.x) }); c.gx = b.x - 0.5; c.gz = b.z + 0.25; c.ch.root.visible = true; screenOf(c); stat(c, 'GET THE BALL IN THE HOLE'); });
       el.sign.textContent = `HOLE ${hi + 1} · ${hole.name}`; el.par.textContent = `PAR ${hole.par}`; card();
-      ctx.banner(`HOLE ${hi + 1}: ${hole.name}`, `par ${hole.par} · everybody at once`, ctx.test ? 0.8 : 2.6);
-      say(['FORE!', 'NO TAKING TURNS', 'MIND THE WINDMILL'][hi % 3]);
+      ctx.banner(`HOLE ${hi + 1}: ${hole.name}`, `${hi ? '' : 'Everyone plays at once. '}${{ windmill: 'Stay out of the water', volcano: 'Stay out of the lava', gator: 'Go in while its mouth is open' }[hole.id]}`, ctx.test ? 0.8 : 2.6);
+      say({ windmill: 'MIND THE WINDMILL', volcano: 'NO TAKING TURNS', gator: 'MIND THE GATOR' }[hole.id]);
     }
     function sunk(c, b) {
       c.done = true; c.scores[hi] = b.strokes; c.total += b.strokes; burst(hole.cup.x, hole.cup.z, '#ffffff', 1.2);
       if (b.strokes === 1) { c.aces++; ctx.banner('HOLE IN ONE', `${c.seat.name} hands out 3`, 2.2); snd('mg-ace', 'ding', 0.9); } else snd('mg-cup', 'ding', 0.8);
       say(pickOf(SAY.sink(c.seat.name, b.strokes))); ctx.vibrate(c.seat, 120);
-      ctx.screen(c.seat, { kind: 'wait', title: b.strokes === 1 ? 'HOLE IN ONE' : `In with ${b.strokes}`, body: `${scoreWord(b.strokes, hole.par)} on ${hole.name}. Watch the chaos.` }); stat(c, `IN · ${b.strokes}`); card();
+      ctx.screen(c.seat, { kind: 'wait', title: b.strokes === 1 ? 'HOLE IN ONE' : `In with ${b.strokes}`, body: b.strokes === 1 ? 'Hand out 3.' : `${scoreWord(b.strokes, hole.par)}. Watch the others.` }); stat(c, `IN WITH ${b.strokes}`); card();
     }
     function pickUp(c, s, why) { // out of strokes or out of time: the hole costs s
-      const b = S.balls[c.i]; c.done = true; b.in = true; c.scores[hi] = s; c.total += s; ctx.screen(c.seat, { kind: 'wait', title: `You take a ${s}`, body: why }); stat(c, `PICKED UP · ${s}`); card();
+      const b = S.balls[c.i]; c.done = true; b.in = true; c.scores[hi] = s; c.total += s; ctx.screen(c.seat, { kind: 'wait', title: `You get a ${s}`, body: why }); stat(c, `NOT IN · YOU GET A ${s}`); card();
     }
     function endHole() {
       // out of time: two strokes for the trouble, and never less than two over par. (A ball nobody hit used to take a 2:
       // the phone that fell asleep on the tee won the game and handed out the sips.)
-      for (const c of Cs) if (!c.done) pickUp(c, Math.min(MAXS, Math.max(S.balls[c.i].strokes, hole.par) + 2), 'Time ran out. That costs two strokes, and never less than two over par.');
+      for (const c of Cs) if (!c.done) pickUp(c, Math.min(MAXS, Math.max(S.balls[c.i].strokes, hole.par) + 2), 'Time ran out. That adds 2 hits.');
       const sc = Cs.map(c => c.scores[hi]), hiS = Math.max(...sc), loS = Math.min(...sc), worst = hiS > loS ? Cs.filter(c => c.scores[hi] === hiS) : [];
       for (const c of worst) c.worst++;
       phase = 'over'; pt = ctx.test ? 1.2 : 3.6;
       const best = Cs.filter(c => c.scores[hi] === loS);
-      ctx.banner(`${best.map(c => c.seat.name).join(' & ')}: ${loS}`, worst.length ? `${worst.map(c => c.seat.name).join(' & ')} took ${hiS}: drink` : 'all square', pt);
+      ctx.banner(`${best.map(c => c.seat.name).join(' & ')}: ${loS}`, worst.length ? `${worst.map(c => c.seat.name).join(' & ')} took ${hiS}: drink 1` : 'A tie. Nobody drinks', pt);
       for (const c of Cs) { c.ch.st.move = worst.includes(c) ? 'sulk' : c.scores[hi] === loS ? 'cheer' : 'stand'; c.arrow.visible = false; }
       card();
     }
@@ -250,7 +250,7 @@ export default {
     }
     function hit(c, b, p) {
       putt(S, b, c.ang, p); c.charge = -1; c.pow = 0; c.swing = 1; snd('mg-putt', 'click', 0.4 + p * 0.5); ctx.tone({ type: 'sine', f0: 1400, f1: 700, dur: 0.05, vol: 0.05 + p * 0.05 });
-      if (b.strokes >= MAXS) stat(c, `LAST SHOT · ${b.strokes}`); else stat(c, `HOLE ${hi + 1} · STROKE ${b.strokes}`); card();
+      if (b.strokes >= MAXS) stat(c, 'LAST HIT!'); else stat(c, `HOLE ${hi + 1} · ${b.strokes} HIT${b.strokes === 1 ? '' : 'S'}`); card();
     }
 
     const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3(), HID = new THREE.Vector3(0, 0, 0);
@@ -272,7 +272,7 @@ export default {
         }
         events(step(S, dt));
         // out of strokes: picked up once it stops; everybody in, or the clock: the hole is over
-        for (const c of Cs) { const b = S.balls[c.i]; if (!c.done && b.strokes >= MAXS && !b.in && speed(b) === 0) pickUp(c, MAXS, 'Eight is the most a hole can cost.'); }
+        for (const c of Cs) { const b = S.balls[c.i]; if (!c.done && b.strokes >= MAXS && !b.in && speed(b) === 0) pickUp(c, MAXS, '8 hits is the limit.'); }
         if (Cs.every(c => c.done) || holeT >= limit) endHole();
       }
       // ----- the picture -----

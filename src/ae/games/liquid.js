@@ -44,7 +44,7 @@ export default {
   story: 'You are spilled punch. Race down the mountain to the bowl.',
   how: ['You flow downhill by yourself. Steer, and push UP to go faster.', 'Hold FREEZE to turn into ice: very fast on snow, but hard to steer.', 'Follow the water. Drains are shortcuts.', 'Stay off hot rocks, and do not fall off cliffs.'],
   phone: 'Stick: steer (up: faster)\nFREEZE: hold to turn into ice\nHOP: a small jump',
-  drinks: 'Splat: drink 1 (3 at most). Last one drinks 1. The winner hands out 3.',
+  drinks: 'Splat, boil away or fall behind: drink 1 (3 at most). Last one drinks 1. The winner hands out 3.',
   wins: 'Be first in the bowl.',
 
   create(ctx) {
@@ -242,7 +242,7 @@ export default {
     let shake = 0, fovT = 58; const kick = a => { shake = Math.min(1.2, shake + a); };
 
     // ================= the HUD: a section card, the standings, a mountain tube, LAST DROP, the commentator =================
-    hud.innerHTML = `<div class="lq-sec"><small>NOW ENTERING</small><b>THE SUMMIT</b><i></i></div>
+    hud.innerHTML = `<div class="lq-sec"><small>NOW</small><b>THE SUMMIT</b><i></i></div>
       <div class="lq-board"></div><div class="lq-tube"><i></i>${R.map(r => `<span style="--pc:${ctx.color(r.seat)}"></span>`).join('')}<em>🥣</em></div>
       <div class="lq-clock"><small>LAST DROP</small><b>30</b></div><div class="lq-say"></div>`;
     const el = { sec: hud.querySelector('.lq-sec'), secB: hud.querySelector('.lq-sec b'), secI: hud.querySelector('.lq-sec i'), board: hud.querySelector('.lq-board'), dots: [...hud.querySelectorAll('.lq-tube span')], clock: hud.querySelector('.lq-clock'), clockB: hud.querySelector('.lq-clock b'), say: hud.querySelector('.lq-say') };
@@ -260,14 +260,14 @@ export default {
       ground: g, surf, skip() { pt = 0; }, drive(i, f) { R[i].force = f; },
     };
 
-    for (const r of R) { ctx.screen(r.seat, { kind: 'stick', hint: 'steer · UP flows faster', buttons: [{ label: 'FREEZE', sub: 'hold: ice cube' }, { label: 'HOP', sub: 'tap: jump' }] }); ctx.status(r.seat, { msg: 'Drink the punch…' }); }
+    for (const r of R) { ctx.screen(r.seat, { kind: 'stick', hint: 'steer · UP: faster', buttons: [{ label: 'FREEZE', sub: 'hold: turn into ice' }, { label: 'HOP', sub: 'a small jump' }] }); ctx.status(r.seat, { msg: 'Race down to the bowl' }); }
 
     // ----- the intro: everyone at the summit table, drinking the punch, then melting into it -----
     for (const r of R) {
       const ch = ctx.makeChar(r.seat.spec, { shadows: L.sh ? 'lite' : false }); ch.root.position.set(r.x, h(r.x, 6.5), -6.5); ch.root.rotation.y = PI; ch.st.move = 'drink'; scene.add(ch.root); chars.push(ch);
       r.grow = 0.001; r.tag.visible = false;
     }
-    ctx.banner('LIQUID', 'somebody spiked the punch', ctx.test ? 0.8 : 2.6);
+    ctx.banner('LIQUID', 'You are the punch. Race to the bowl', ctx.test ? 0.8 : 2.6);
 
     // ---------- the rules of one racer for one small step ----------
     const radius = r => 1.25 * Math.cbrt(r.vol);
@@ -307,15 +307,15 @@ export default {
     function splat(r, why) {
       const ice = r.form === 1, sh = ice || why === 'shatter';
       r.st = 'splat'; r.t = sh ? 1.8 : 1.15; r.vx = r.vs = r.vy = 0; r.air = false; r.y = g(r.x, r.s);
-      if (sh) { r.shatters++; burst(r, 24, 9, CYAN, 0.34, 8, 1.2); burst(r, 10, 6, r.color, 0.3, 7, 1); snd('lq-shatter', 'thud', 0.9, 0.9 + Math.random() * 0.2); tell(r, 'SHATTERED! Thawing…'); if (Math.random() < 0.7) say(pickOf(SAY.shatter(r.seat.name))); }
-      else { r.splats++; burst(r, 34, 10, r.color, 0.36, 9, 1.2); snd('lq-splat', 'thud', 1, 0.8 + Math.random() * 0.3); tell(r, why === 'plow' ? 'PLOWED! Pulling yourself together…' : 'SPLAT! Pulling yourself together…'); if (Math.random() < 0.7) say(pickOf(why === 'plow' ? SAY.plow(r.seat.name) : SAY.splat(r.seat.name))); }
+      if (sh) { r.shatters++; burst(r, 24, 9, CYAN, 0.34, 8, 1.2); burst(r, 10, 6, r.color, 0.3, 7, 1); snd('lq-shatter', 'thud', 0.9, 0.9 + Math.random() * 0.2); tell(r, 'SHATTERED! Hold on…'); if (Math.random() < 0.7) say(pickOf(SAY.shatter(r.seat.name))); }
+      else { r.splats++; burst(r, 34, 10, r.color, 0.36, 9, 1.2); snd('lq-splat', 'thud', 1, 0.8 + Math.random() * 0.3); tell(r, why === 'plow' ? 'PLOWED! Hold on…' : 'SPLAT! Hold on…'); if (Math.random() < 0.7) say(pickOf(why === 'plow' ? SAY.plow(r.seat.name) : SAY.splat(r.seat.name))); }
       r.form = 0; r.frz = -0.8; ctx.vibrate(r.seat, 300); kick(why === 'plow' ? 0.9 : 0.55); stain(r, r.color, sh ? 1.8 : 3);
     }
     function evaporate(r, why) {
       r.st = 'cloud'; r.t = ctx.test ? 1.2 : 2.6; r.evaps += why === 'heat' ? 1 : 0; r.fromX = r.x; r.fromS = r.s; r.fromY = r.y + 2;
       r.why = why; r.toS = why === 'behind' ? Math.max(r.s, leadS() - 14) : r.s + 10; r.toX = c(r.toS) + (Math.random() - 0.5) * 2; r.vx = r.vs = r.vy = 0; r.form = 0; r.air = false;
-      if (why === 'behind') { r.lefts++; tell(r, 'Left behind! The sky gives you a lift (sip)'); if (Math.random() < 0.8) say(pickOf(SAY.left(r.seat.name))); }
-      else { burst(r, 14, 2, STEAM, 0.28, 3, 1.2); tell(r, 'You EVAPORATED. Raining back down…'); say(pickOf(SAY.evap(r.seat.name))); ctx.vibrate(r.seat, 250); }
+      if (why === 'behind') { r.lefts++; tell(r, 'Too far behind! You get a lift', 3); if (Math.random() < 0.8) say(pickOf(SAY.left(r.seat.name))); }
+      else { burst(r, 14, 2, STEAM, 0.28, 3, 1.2); tell(r, 'You BOILED AWAY. Coming back…', 3); say(pickOf(SAY.evap(r.seat.name))); ctx.vibrate(r.seat, 250); }
       ctx.tone({ type: 'sine', f0: 900, f1: 1500, dur: 0.4, vol: 0.05 });
     }
     function finishRacer(r) {
@@ -323,7 +323,7 @@ export default {
       const a = r.i / Math.max(1, n) * PI * 2 + 0.4, rad = 3.5 + (r.i % 3) * 2.9; r.toX = Math.cos(a) * rad; r.toS = BOWL + Math.sin(a) * rad;
       snd('lq-bell', 'ding', 0.8); tell(r, `${ORD(r.place)} into the bowl!`, 99); ctx.vibrate(r.seat, 200);
       confetti(finished === 1 ? 46 : 14);
-      if (finished === 1) { firstT = raceT; kick(0.35); lastT = LAST; ctx.banner(`${r.seat.name} WINS`, 'LAST DROP: everyone else, hurry', ctx.test ? 1 : 2.6); snd('lq-fin', 'ding', 0.9); for (const o of R) if (o !== r && o.st !== 'fin') tell(o, `LAST DROP! ${LAST} seconds to the bowl`, 3); }
+      if (finished === 1) { firstT = raceT; kick(0.35); lastT = LAST; ctx.banner(`${r.seat.name} WINS`, `Everyone else: ${LAST} seconds left`, ctx.test ? 1 : 2.6); snd('lq-fin', 'ding', 0.9); for (const o of R) if (o !== r && o.st !== 'fin') tell(o, `HURRY! ${LAST} seconds left`, 3); }
       else if (finished === 2 && raceT - firstT < 0.7) { ctx.banner('PHOTO FINISH!', `${r.seat.name} by a drop`, ctx.test ? 0.6 : 1.6); snd('lq-bell', 'ding', 0.9, 1.3); }
       else say(pickOf(SAY.fin(r.seat.name)));
     }
@@ -370,7 +370,7 @@ export default {
       // beaver dams: a wall across the creek, low enough to HOP
       for (const d of CO.dams) {
         if (Math.abs(r.s - d.s) > rad + 1 || Math.abs(r.x - c(d.s)) > GW + 0.6 || above > 0.75) continue;
-        if (r.vs > 0 && r.s < d.s + 0.4) { r.s = d.s - rad - 0.05; if (r.vs > 6) { snd('lq-bump', 'thud', 0.6, 0.8); burst(r, 8, 3, CYAN, 0.14, 4, 0.6); if (!r.bumpDam || T - r.bumpDam > 4) { r.bumpDam = T; tell(r, 'Beaver dam! HOP over it'); if (Math.random() < 0.5) say(pickOf(SAY.dam(r.seat.name))); } } r.vs = -r.vs * 0.15; }
+        if (r.vs > 0 && r.s < d.s + 0.4) { r.s = d.s - rad - 0.05; if (r.vs > 6) { snd('lq-bump', 'thud', 0.6, 0.8); burst(r, 8, 3, CYAN, 0.14, 4, 0.6); if (!r.bumpDam || T - r.bumpDam > 4) { r.bumpDam = T; tell(r, 'A dam! HOP over it', 3); if (Math.random() < 0.5) say(pickOf(SAY.dam(r.seat.name))); } } r.vs = -r.vs * 0.15; }
       }
       const sf = surf(r.x, r.s);
       if (!r.air) {
@@ -383,8 +383,8 @@ export default {
         if (!ice) for (const gt of goats) if (gt.cd <= 0 && Math.hypot(gt.x - r.x, gt.s - r.s) < 2.6) { gt.cd = 7; gt.chew = 1.2; r.vol -= 0.32; r.goats++; burst(r, 10, 3, r.color, 0.14, 3, 0.6); ctx.tone({ type: 'sawtooth', f0: 520, f1: 300, dur: 0.35, vol: 0.06 }); tell(r, 'A GOAT DRANK YOU'); say(pickOf(SAY.goat(r.seat.name))); ctx.vibrate(r.seat, 200); if (r.vol < 0.32) { evaporate(r, 'heat'); return; } }
         // the storm drains: water goes down, ice rolls over
         for (const gt of grates) if (Math.hypot(gt.x - r.x, gt.s - r.s) < 2) {
-          if (!ice) { r.st = 'pipe'; r.t = ctx.test ? 0.8 : 1.4; r.drains++; r.toX = gt.x; r.toS = CO.exitS + 1.6; r.toY = gt.ey + 1.4; snd('lq-drop', 'click', 0.9); ctx.tone({ type: 'sine', f0: 600, f1: 120, dur: 0.5, vol: 0.07 }); tell(r, 'DOWN THE DRAIN! Wheee…'); if (Math.random() < 0.8) say(pickOf(SAY.drain(r.seat.name))); return; }
-          else if (r.msgT <= 0) tell(r, 'Too solid for the drain. MELT (let go)!', 1.2);
+          if (!ice) { r.st = 'pipe'; r.t = ctx.test ? 0.8 : 1.4; r.drains++; r.toX = gt.x; r.toS = CO.exitS + 1.6; r.toY = gt.ey + 1.4; snd('lq-drop', 'click', 0.9); ctx.tone({ type: 'sine', f0: 600, f1: 120, dur: 0.5, vol: 0.07 }); tell(r, 'SHORTCUT!'); if (Math.random() < 0.8) say(pickOf(SAY.drain(r.seat.name))); return; }
+          else if (r.msgT <= 0) tell(r, 'Let go of FREEZE for the drain', 3);
         }
       }
       // the plow
@@ -434,7 +434,7 @@ export default {
         ch.root.position.set(x, PUNCH - (made && r.place === 1 ? -0.5 : 0.7), -s); ch.st.move = !made ? 'sulk' : r.place === 1 ? 'cheer' : 'dance';
         ch.root.scale.setScalar(1.25); ch.root.rotation.y = PI; scene.add(ch.root); chars.push(ch);
       });
-      for (const r of R) ctx.screen(r.seat, { kind: 'wait', title: r.st === 'fin' ? `${ORD(r.place)} into the bowl` : 'You dried up', body: r.st === 'fin' && r.place === 1 ? 'First in. Hand out sips.' : 'Bottoms up.' });
+      for (const r of R) ctx.screen(r.seat, { kind: 'wait', title: r.st === 'fin' ? `${ORD(r.place)} into the bowl` : 'You did not make it', body: r.st === 'fin' && r.place === 1 ? 'You win. Hand out 3.' : r.st === 'fin' ? '' : 'Time ran out.' });
     }
 
     // ================= every frame =================
@@ -449,10 +449,10 @@ export default {
         const it = (ctx.test ? 1.2 : 6.6) - pt, melt = ctx.test ? 0.3 : 2.8, mdur = ctx.test ? 0.5 : 1.4;
         chars.forEach((ch, i) => { const k = clamp((it - melt - i * 0.06) / mdur, 0, 1); ch.root.scale.set(1 + k * 0.7, Math.max(0.02, 1 - k), 1 + k * 0.7); ch.st.move = k > 0 ? 'panic' : 'drink'; ch.update(T, dt); R[i].grow = Math.max(0.001, (k - 0.4) / 0.6); });
         if (!said.melt && it > melt) { said.melt = 1; ctx.banner('YOU ARE THE PUNCH NOW', '', ctx.test ? 0.6 : 1.8); bloop(0.6); for (const r of R) burst(r, 8, 2.5, r.color, 0.14, 3, 0.7); }
-        if (pt <= 0) { phase = 'count'; pt = ctx.test ? 0.5 : 2.4; chars.forEach(ch => { scene.remove(ch.root); ch.dispose(); }); chars.length = 0; for (const r of R) { r.tag.visible = true; ctx.status(r.seat, { msg: 'Get ready to flow' }); } }
+        if (pt <= 0) { phase = 'count'; pt = ctx.test ? 0.5 : 2.4; chars.forEach(ch => { scene.remove(ch.root); ch.dispose(); }); chars.length = 0; for (const r of R) { r.tag.visible = true; ctx.status(r.seat, { msg: 'Get ready' }); } }
       } else if (phase === 'count') {
         const k = Math.ceil(pt / 0.8); if (!ctx.test && k !== said.count && k > 0) { said.count = k; ctx.banner(String(k), '', 0.7); ctx.tone({ type: 'square', f0: 440, f1: 440, dur: 0.12, vol: 0.06 }); }
-        if (pt <= 0) { phase = 'race'; ctx.banner('FLOW!', 'any route down', ctx.test ? 0.5 : 1.2); ctx.tone({ type: 'square', f0: 880, f1: 880, dur: 0.25, vol: 0.07 }); say(pickOf(SAY.start)); for (const r of R) tell(r, 'Downhill! Any route.', 2); }
+        if (pt <= 0) { phase = 'race'; ctx.banner('FLOW!', '', ctx.test ? 0.5 : 1.2); ctx.tone({ type: 'square', f0: 880, f1: 880, dur: 0.25, vol: 0.07 }); say(pickOf(SAY.start)); for (const r of R) tell(r, 'Go down. Any way.', 2); }
       } else if (phase === 'race') {
         raceT += dt;
         if (lastT >= 0) { lastT -= dt; if (lastT <= 0) endRace(); }
@@ -619,7 +619,7 @@ export default {
         R.forEach(r => { const s = r.st === 'fin' ? FIN : r.st === 'cloud' ? r.toS : r.s; el.dots[r.i].style.top = (clamp(s / FIN, 0, 1) * 100).toFixed(1) + '%'; el.dots[r.i].className = r.st === 'fin' ? 'fin' : r.st === 'race' ? '' : 'down'; });
         el.clock.classList.toggle('on', lastT >= 0); if (lastT >= 0) el.clockB.textContent = Math.ceil(lastT);
         // what each phone says: your place and form, or the last thing that happened to you
-        if (racing) order.forEach((r, i) => { const m = r.msgT > 0 ? r.msg : r.st === 'fin' ? `${ORD(r.place)} into the bowl!` : `${ORD(i + 1)} · ${r.form ? 'ICE 🧊' : 'WATER 💧'}${lastT >= 0 ? ` · ${Math.ceil(lastT)}s` : ''}`; if (m !== r.lastMsg) { r.lastMsg = m; ctx.status(r.seat, { msg: m }); } });
+        if (racing) order.forEach((r, i) => { const m = r.msgT > 0 ? r.msg : r.st === 'fin' ? `${ORD(r.place)} into the bowl!` : `${ORD(i + 1)} OF ${n} · ${r.form ? 'ICE 🧊' : 'WATER 💧'}${lastT >= 0 ? ` · ${Math.ceil(lastT)}s` : ''}`; if (m !== r.lastMsg) { r.lastMsg = m; ctx.status(r.seat, { msg: m }); } });
       }
     };
     G.onQuality = (lv, Lq) => { L = Lq; sun.castShadow = Lq.sh; sun.shadow.mapSize.set(Lq.map, Lq.map); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } for (const r of R) r.blob.castShadow = r.ice.castShadow = Lq.sh; for (const m of trees) m.castShadow = Lq.sh && m.userData.sh; };

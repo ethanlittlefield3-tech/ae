@@ -16,14 +16,14 @@ const SEG = 0.5, HW = 4, R = 0.32, PI = Math.PI;
 const RUN = 7, SPRINT = 9.2, SLOW = 4.6, BOOST = 9.8, LATV = 4.8, JUMPV = 6.2, GRAV = 18, DRAFT = 0.75;
 const BACK = 5.4, OFF = 2, DOWN = 0.6, SLIDE_T = 0.7, LOG = [];
 const SETS = [
-  { id: 'roofs', name: 'THE ROOFTOPS', tip: 'jump the gaps between buildings', bg: 0x3b2c4c, fog: [26, 74], hemi: [0xffd8c8, 0x2a2440, 1.35], sun: [0xffa070, 2.1], floor: 0x77737d, side: 0x55515b },
-  { id: 'market', name: 'THE MARKET', tip: 'carts cross the street. slide under the signs', bg: 0x9cc6e6, fog: [34, 86], hemi: [0xffffff, 0x6a5a40, 1.5], sun: [0xfff0d0, 2.3], floor: 0xb39a7a, side: 0x8a7a60 },
-  { id: 'tunnel', name: 'THE SUBWAY', tip: 'pillars split the platform. stay on the star\'s side', bg: 0x0c0e14, fog: [16, 52], hemi: [0xc4d4f4, 0x4a3c30, 2.1], sun: [0xc8d8ff, 0.9], floor: 0x4a4a52, side: 0x4a8ca0, dark: true },
+  { id: 'roofs', name: 'THE ROOFTOPS', tip: 'JUMP the gaps', bg: 0x3b2c4c, fog: [26, 74], hemi: [0xffd8c8, 0x2a2440, 1.35], sun: [0xffa070, 2.1], floor: 0x77737d, side: 0x55515b },
+  { id: 'market', name: 'THE MARKET', tip: 'SLIDE under signs. Mind the carts', bg: 0x9cc6e6, fog: [34, 86], hemi: [0xffffff, 0x6a5a40, 1.5], sun: [0xfff0d0, 2.3], floor: 0xb39a7a, side: 0x8a7a60 },
+  { id: 'tunnel', name: 'THE SUBWAY', tip: 'Stay on the star\'s side', bg: 0x0c0e14, fog: [16, 52], hemi: [0xc4d4f4, 0x4a3c30, 2.1], sun: [0xc8d8ff, 0.9], floor: 0x4a4a52, side: 0x4a8ca0, dark: true },
 ];
 const YELL = {
   start: ['AND... ACTION!', 'ROLLING! GO GO GO!', 'THIS IS THE BIG ONE. ACTION!'],
   star: n => [`NEW STAR: ${n}`, `${n} TAKES THE LEAD ROLE`, `GIVE ME MORE ${n}!`, `${n} IS THE STAR NOW`],
-  warn: n => [`${n}, YOU'RE OUT OF FRAME!`, `WHERE IS ${n}?`, `GET IN THE SHOT ${n}!`],
+  warn: n => [`${n}, GET BACK IN THE PICTURE!`, `${n}, CATCH UP!`],
   cut: n => [`CUT ${n}!`, `${n} IS OFF THE MOVIE`, `${n}: THANK YOU, NEXT`, `SOMEONE GET ${n} A STUNT DOUBLE`],
   fall: n => [`${n} FELL OFF A BUILDING. IN THE SCRIPT? NO.`, `${n} MISSED THE JUMP. KEEP ROLLING!`],
   trip: (a, b) => [`${a} SLID INTO ${b}. BEAUTIFUL.`, `${a} TRIPPED ${b}! KEEP IT!`],
@@ -35,8 +35,8 @@ export default {
   id: 'chasecam', title: 'CHASE CAM', color: '#FF3D5A', phoneBg: '#14060A', music: 'strungout', musicVol: 0.42,
   tagline: 'The camera only follows the star. Fall out of the shot and you are cut.',
   tags: ['Over the shoulder', 'Last one in the shot', '3 scenes'],
-  story: 'You are in a movie chase. The camera follows whoever is in front. Stay in the picture.',
-  how: ['You run by yourself. Steer, and push UP to sprint.', 'JUMP over gaps and crates. SLIDE under signs and pipes.', 'Out of the picture? You have a second to get back, or you are cut.', 'Cut? Drop crates in front of the leader.'],
+  story: 'You are in a movie chase. The camera follows the star: whoever is in front. Stay in the picture.',
+  how: ['You run by yourself. Steer, and push UP to sprint.', 'JUMP over gaps and crates. SLIDE under signs and pipes.', 'Out of the picture for 2 seconds: you are cut.', 'Cut? Drop crates in front of the star.'],
   phone: 'Stick left and right: steer\nStick up: sprint\nJUMP and SLIDE\nCut: DROP A CRATE',
   drinks: 'Cut: drink 1. Fell off a roof: drink 2. The winner hands out 3.',
   wins: 'Most points. Be the last one in the picture, or first to the end.',
@@ -237,21 +237,21 @@ export default {
       scene, camera, done: false, results: [], headline: '', C, crates, at, LOG,
       get feats() { return feats; }, get phase() { return phase; }, get sc() { return sc; }, get set() { return SET.id; }, get lead() { return lead; }, get camD() { return camD; }, get END() { return END; }, get rt() { return rt; },
     };
-    const runScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Steer · push up to sprint', buttons: [{ label: 'JUMP', sub: 'crates and gaps' }, { label: 'SLIDE', sub: 'under signs, into people' }] });
+    const runScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Steer · up: sprint', buttons: [{ label: 'JUMP', sub: 'over crates and gaps' }, { label: 'SLIDE', sub: 'under signs and pipes' }] });
     const crewScreen = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'DROP A CRATE', sub: 'in front of the star' } });
 
     function startScene() {
-      sc++; SET = SETS[FORCE >= 0 ? FORCE % 3 : (sc - 1) % 3]; phase = 'intro'; pt = ctx.test ? 1 : 3.4; rt = 0; lead = null; star = null; endWhy = '';
+      sc++; SET = SETS[FORCE >= 0 ? FORCE % 3 : (sc - 1) % 3]; phase = 'intro'; pt = ctx.test ? 1 : 4.6; rt = 0; lead = null; star = null; endWhy = '';
       buildTrack(); hud.classList.toggle('dark', !!SET.dark);
       C.forEach((c, i) => {
         const row = Math.floor(i / 4), col = i % 4, inRow = Math.min(4, n - row * 4);
         Object.assign(c, { d: 8 - row * 1.6, lat: (col - (inRow - 1) / 2) * 1.6, v: 0, y: 0, vy: 0, down: 0, slide: 0, slideCD: 0, stam: 1, boost: 0, offT: 0, out: false, fall: false, hideT: 0, crateT: 0, safeT: 0, fumble: null, warned: 0 });
-        c.ch.root.visible = true; c.ch.st.move = 'stand'; c.ch.st.spin = 0; c.ring.visible = true; runScreen(c); ctx.status(c.seat, { msg: `SCENE ${sc}: ${SET.name}` });
+        c.ch.root.visible = true; c.ch.st.move = 'stand'; c.ch.st.spin = 0; c.ring.visible = true; runScreen(c); ctx.status(c.seat, { msg: n > 1 ? 'STAY IN THE PICTURE' : 'DO NOT LET THE CAMERA PASS' });
       });
       camD = 8 - BACK - 1.6; camLat = 0.8; pace = 0;
       el.slate.innerHTML = `SCENE <b>${sc}</b> · ${SET.name} · TAKE <b>${take}</b>`; el.star.textContent = ''; cast();
-      ctx.banner(`SCENE ${sc}`, `${SET.name.toLowerCase()}: ${SET.tip}`, ctx.test ? 0.8 : 3);
-      say(n === 1 ? 'ONE RUNNER. ONE CAMERA. DO NOT LET THE BIKE PASS YOU.' : 'QUIET ON SET...', 3);
+      ctx.banner(`SCENE ${sc}`, `${SET.name}: ${SET.tip}`, ctx.test ? 0.8 : 4);
+      say(n === 1 ? 'DO NOT LET THE CAMERA PASS YOU' : 'STAY IN THE PICTURE', 3.4);
     }
     function cut(c, why) {
       if (c.out) return;
@@ -259,15 +259,15 @@ export default {
       c.out = true; c.cuts++; c.offT = OFF; c.hideT = why === 'fall' ? 1.6 : 0.9; c.ring.visible = false; c.ch.st.move = why === 'fall' ? 'panic' : 'sulk';
       if (why === 'fall') { c.falls++; c.fall = true; c.vy = -1; }
       snd('cc-clap', 0.9, 'buzz'); ctx.vibrate(c.seat, 400); stamp('CUT!'); say(pickOf(why === 'fall' ? YELL.fall(c.seat.name) : YELL.cut(c.seat.name)), 2.6);
-      crewScreen(c); ctx.status(c.seat, { msg: why === 'fall' ? 'FELL OFF THE ROOF' : 'CUT FROM THE MOVIE' }); cast();
+      crewScreen(c); ctx.status(c.seat, { msg: why === 'fall' ? 'YOU FELL · DRINK 2' : 'YOU ARE CUT · DRINK 1' }); cast();
     }
     function endScene(winner, why) {
       phase = 'over'; pt = ctx.test ? 1.4 : 3.6; star = winner; endWhy = why;
       for (const c of C) if (!c.out) { c.pts += 1; c.ch.st.move = c === winner ? 'cheer' : 'stand'; }
-      if (winner) { winner.pts += 2; winner.stars++; ctx.banner(`${winner.seat.name} IS THE STAR`, why === 'finish' ? 'first to the end of the scene' : why === 'clock' ? 'in front when the film ran out' : 'last one in the shot', pt); snd('cc-win', 0.8, 'ding'); }
-      else ctx.banner('THAT\'S A WRAP', 'nobody made the cut', pt);
+      if (winner) { winner.pts += 2; winner.stars++; ctx.banner(`${winner.seat.name} IS THE STAR`, why === 'finish' ? 'first to the end' : why === 'clock' ? 'in front when time ran out' : 'last one in the picture', pt); snd('cc-win', 0.8, 'ding'); }
+      else ctx.banner('EVERYONE IS CUT', '', pt);
       take++; cast();
-      for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: c === winner ? 'You are the star' : c.out ? 'Cut' : 'You made the cut', body: winner ? `${winner.seat.name} is the star of scene ${sc}.` : 'Nobody made the cut.' });
+      for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: c === winner ? 'You are the star' : c.out ? 'You were cut' : 'You stayed in', body: c === winner ? '3 points.' : `${c.out ? '' : '1 point. '}${winner ? `${winner.seat.name} is the star.` : 'Everyone was cut.'}` });
     }
     function finish() {
       const best = Math.max(...C.map(c => c.pts)), top = C.filter(c => c.pts === best && best > 0);
@@ -358,7 +358,7 @@ export default {
         // the other side of a fork from the camera
         if (!off) for (const f of feats) if (f.k === 'split' && Math.abs(c.d - f.d) < f.l / 2 && camD > f.d - f.l / 2 - 2 && Math.sign(c.lat - f.lat) !== Math.sign(camLat - f.lat) && Math.abs(c.lat - f.lat) > f.w) { off = true; break; }
         c.offV = V.x; c.offBehind = vz > -1;
-        if (off) { c.offT += dt; if (c.offT > 0.35 && T > c.warned) { c.warned = T + 4; if (!c.seat.bot) ctx.vibrate(c.seat, 90); if (Math.random() < 0.5) say(pickOf(YELL.warn(c.seat.name)), 1.5); } }
+        if (off) { c.offT += dt; if (c.offT > 0.35 && T > c.warned) { c.warned = T + 4; if (!c.seat.bot) ctx.vibrate(c.seat, 90); if (Math.random() < 0.5) say(pickOf(YELL.warn(c.seat.name)), 2.6); } }
         else c.offT = Math.max(0, c.offT - dt * 2);
       }
       const due = live.filter(c => c.offT >= OFF);
@@ -383,7 +383,7 @@ export default {
         const k = ctx.ctl(c.seat);
         if (c.out) {
           if (c.hideT > 0) { c.hideT -= dt; if (c.fall) { c.vy -= GRAV * dt; c.y += c.vy * dt; } if (c.hideT <= 0) c.ch.root.visible = false; }
-          if (run && T > c.crateT && (c.seat.bot ? Math.random() < dt * 0.25 : k.pressed(0)) && dropCrate(c)) { c.crateT = T + 4.5; if (!c.seat.bot) ctx.status(c.seat, { msg: 'CRATE AWAY' }); }
+          if (run && T > c.crateT && (c.seat.bot ? Math.random() < dt * 0.25 : k.pressed(0)) && dropCrate(c)) { c.crateT = T + 4.5; if (!c.seat.bot) ctx.status(c.seat, { msg: 'CRATE DROPPED' }); }
           continue;
         }
         if (!run) { c.v *= Math.max(0, 1 - dt * 3); continue; }
