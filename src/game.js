@@ -144,7 +144,7 @@ export function createGame({ renderer, net, couch, quality }) {
       <div class="ae-qr" id="ae-join" title="Copy the join link"><div class="q" id="ae-q"></div><div><h3>SCAN TO PLAY</h3><div class="code" id="ae-code">·····</div><small id="ae-link"></small></div></div>
       <div class="err" id="ae-err"></div><div class="ae-quiet" id="ae-quiet">Press any key on this screen to turn the sound on</div>
       <div class="ae-steps"><span><b>1</b>Scan the code</span><span><b>2</b>Build your body</span><span><b>3</b>Hit READY</span><span><b>4</b>Mess around</span></div>
-      <div class="ae-keys">On this screen: <b>F</b> full screen · <b>M</b> mute · <b>K</b> play from this keyboard · <b>B</b> add a bot · <b>L</b> copy the join link · <b>Q Q</b> stop a game · <b>G</b> graphics: <span id="ae-gfx"></span></div>
+      <div class="ae-keys">On this screen: <b>F</b> full screen · <b>M</b> mute · <b>K</b> play from this keyboard · <b>B</b> add a bot · <b>L</b> copy the join link · <b>Esc</b> pause or leave a game · <b>G</b> graphics: <span id="ae-gfx"></span></div>
     </div><div class="ae-sticker">NO APP<br>NO SIGN-UP<br>NO SHAME</div><div class="who" id="ae-who"></div></section>
   <section id="ae-menu"><div class="head"><h1 class="ae-h1">Pick your <em>poison</em></h1><div class="ae-sub" id="ae-picker"></div></div>
     <div class="ae-cards" id="ae-cards"></div>
@@ -192,13 +192,13 @@ export function createGame({ renderer, net, couch, quality }) {
   // ================= states =================
   // who picks the next game: the thirstiest player. While the table is dry it is the captain. A bot picks only when nobody else can.
   function whoPicks() { const live = seats.list.filter(s => s.on && !s.late), people = live.filter(s => !s.bot), from = people.length ? people : live; return from.some(s => s.sips > 0) ? seats.byUid(nextPicker(from)) : (seats.captain && seats.captain.on ? seats.captain : from[0]) || null; }
-  function set(s) { if (state === 'lobby' && s !== 'lobby' && pg) { pg.reset(); pg.show(false); } for (const c of [...document.body.classList]) if (c.startsWith('st-')) document.body.classList.remove(c); document.body.classList.add('st-' + s); state = s; rdy = new Set(); rdyAll = false; }
+  function set(s) { if (state === 'lobby' && s !== 'lobby' && pg) { pg.reset(); pg.show(false); } for (const c of [...document.body.classList]) if (c.startsWith('st-')) document.body.classList.remove(c); document.body.classList.add('st-' + s); state = s; rdy = new Set(); rdyAll = false; leaving(false); }
   const NAMEROWS = [{ id: 'head', label: 'Head', options: HEADS.map(h => h.name) }, { id: 'arms', label: 'Arms', options: ARMS.map(h => h.name) }, { id: 'legs', label: 'Legs', options: LEGS.map(h => h.name) }];
   function lobbyScreen(s, fresh) {
     seats.status(s, { name: s.name, color: seats.color(s), msg: '' });
     if (pg && state === 'lobby') { if (s.ready) pg.join(s); else pg.leave(s); }
     if (!s.ready) { if (fresh || !s.ui || s.ui.kind !== 'form') seats.screen(s, { kind: 'form', title: 'Build your body', name: true, rows: NAMEROWS, colors: COLORS, draw: 'DRAW YOUR FACE', drawHead: FACE_HEAD, random: 'SURPRISE ME', submit: 'READY', submitted: 'READY!', values: { name: s.name, ...s.spec }, sub: 'Looks only. Nobody is faster for having chicken legs.' }); return; }
-    const cap = seats.captain, mine = cap === s, links = [...(mine ? [{ id: 'start', label: 'START THE NIGHT' }] : []), { id: '_edit', label: 'CHANGE MY BODY' }, ...(s.kb || s.bot ? [] : [{ id: '_invite', label: 'INVITE', share: true }])]; // INVITE: the phone's own share sheet with the join link (see kit/couch.js)
+    const cap = seats.captain, mine = cap === s, links = [...(mine ? [{ id: 'start', label: 'START THE NIGHT' }] : []), { id: '_edit', label: 'CHANGE MY BODY' }, ...(s.kb || s.bot ? [] : [{ id: '_invite', label: 'INVITE', share: true }, { id: '_app', label: 'GET THE APP', app: true }])]; // INVITE: the phone's own share sheet with the join link. GET THE APP: how to put the controller on the Home Screen; a phone that already runs it from there leaves the button out (both: see kit/couch.js)
     if (!pg) { seats.screen(s, { kind: 'pick', title: `You're in, ${s.name}`, body: mine ? 'You are the captain. Start when the line-up looks right.' : `${cap ? cap.name : 'The captain'} starts the night.`, options: links, keep: true }); return; }
     const held = pg.holding(s); // on the stage: walk around, pick stuff up, smack people
     seats.screen(s, { kind: 'stick', hint: 'Walk around', buttons: [held ? { label: 'THROW', sub: held } : { label: 'GRAB', sub: 'pick stuff up' }, { label: 'SMACK', sub: 'hit whoever is in front' }], links });
@@ -639,15 +639,50 @@ export function createGame({ renderer, net, couch, quality }) {
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => $('ae-quiet').classList.add('hide'), { once: true }); // a browser plays no sound until its own page is touched
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.repeat) return;
-    if (e.code === 'KeyF') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (x) { } }
+    if (e.code === 'KeyF') { fullScreen(!document.fullscreenElement); }
     else if (state === 'lobby' && e.code === 'KeyK') seats.addKeyboard();
     else if (state === 'lobby' && e.code === 'KeyB') seats.addBot();
     else if (state === 'lobby' && e.code === 'KeyN') { const b = [...seats.list].reverse().find(s => s.bot); if (b) seats.remove(b); }
     else if (e.code === 'KeyG') { const order = ['auto', 'low', 'med', 'high'], pick = order[(order.indexOf(quality.pick) + 1) % order.length]; quality.set(pick); gfx(); toast(`Graphics: <b>${GFX[pick]}</b>`); }
     else if (e.code === 'KeyL') passLink(false);
+    else if (e.code === 'Escape') { const now = performance.now(); if (now - autoAsk < 700) return; leaving(!asking); } // (autoAsk: this same press already closed full screen and opened the card)
+    else if (asking && /^Arrow|^Key[ADWS]$/.test(e.code)) { const b = [...exitEl.querySelectorAll('button')], i = b.indexOf(document.activeElement), d = /Right|Down|KeyD|KeyS/.test(e.code) ? 1 : -1; b[(i + d + b.length) % b.length].focus(); e.preventDefault(); }
     else if (state === 'game' && e.code === 'KeyQ') { const now = performance.now(); if (now - quitAt < 3000) { quitAt = 0; stopGame(); } else { quitAt = now; toast('Press <b>Q</b> again to stop this game'); } }
     else if (gaunt && gaunt.random && (state === 'story' || state === 'drinks') && e.code === 'KeyQ') { const now = performance.now(); if (now - quitAt < 3000) { quitAt = 0; gaunt = null; goMenu(); toast('<b>RANDOM</b> stopped'); } else { quitAt = now; toast('Press <b>Q</b> again to stop RANDOM'); } }
   });
+  // ----- Esc on the host computer: the way out of a game, and out of anything after it -----
+  // The night stands still and a card asks: go on, skip this game (in a gauntlet or a random run), or exit to the menu. Esc
+  // again goes on. In the menu it asks about the line-up. On the line-up there is nothing to leave.
+  const exitEl = document.createElement('div'); exitEl.id = 'ae-exit'; document.body.appendChild(exitEl);
+  let asking = false, autoAsk = -1e9, repaint = false;
+  function leaving(on) {
+    on = !!on && ['game', 'story', 'drinks', 'menu'].includes(state) && (state !== 'game' || !!game); if (on === asking) return; asking = on;
+    exitEl.classList.toggle('on', on); document.body.classList.toggle('asking', on); tellHold();
+    if (!on) { if (document.activeElement && exitEl.contains(document.activeElement)) document.activeElement.blur(); return; }
+    const run = !!gaunt && state !== 'menu', what = gaunt && gaunt.random ? 'RANDOM' : 'the gauntlet', name = def && state !== 'menu' ? def.title : '';
+    exitEl.innerHTML = `<div class="box"><h2>${state === 'game' ? 'Paused' : state === 'menu' ? 'Back to the line-up?' : 'Leave?'}</h2>
+      <p>${state === 'game' ? `<b>${esc(name)}</b> waits. Leave now and nobody drinks for it.` : state === 'menu' ? 'Everyone keeps their body and their sips.' : 'The menu is one tap away.'}</p>
+      <div class="row"><button data-x="stay">${state === 'game' ? 'KEEP PLAYING' : 'STAY'}</button>${run && state !== 'drinks' ? '<button data-x="skip">SKIP THIS GAME</button>' : ''}<button class="out" data-x="out">${state === 'menu' ? 'LINE-UP' : 'EXIT TO MENU'}</button></div>
+      <small>${run ? `Exit also ends ${what}. ` : ''}<kbd>Esc</kbd> ${state === 'game' ? 'keeps playing' : 'stays here'} · <kbd>◀</kbd><kbd>▶</kbd> then <kbd>Enter</kbd> picks</small></div>`;
+    exitEl.querySelector('[data-x=out]').focus(); sfx('back', 0.5);
+  }
+  exitEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !asking) return; const x = b.dataset.x, was = state; leaving(false); if (x === 'stay') return;
+    if (was === 'menu') { goLobby(); return; }
+    if (x === 'skip' && gaunt) { if (was === 'game') stopGame(); else { gaunt.i++; gauntNext(); } return; }
+    if (was === 'game' && game) closeGame(); sfx('back', 0.6); gaunt = null; goMenu();
+  });
+  // In full screen the browser keeps Esc for itself. Chrome and Edge hand it over when asked (a long press still leaves
+  // full screen); in the others one press leaves full screen, and that opens the card too.
+  let fsMine = false;
+  function fullScreen(on) {
+    fsMine = true; setTimeout(() => { fsMine = false; }, 1500);
+    try {
+      if (!on) { document.exitFullscreen(); return; }
+      const p = document.documentElement.requestFullscreen(); if (p && p.then) p.then(() => { try { const k = navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['Escape']); if (k && k.catch) k.catch(() => { }); } catch (x) { } }, () => { });
+    } catch (x) { }
+  }
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement || fsMine || asking || state === 'menu') return; leaving(true); if (asking) autoAsk = performance.now(); });
   // The join link, for friends who cannot scan the code off this screen: they watch it over a screen share, or the code
   // is too small in their window. L copies it for the chat of the call; a tap on the card opens the share sheet on a
   // tablet or a phone (a Mac or a PC copies it too).
@@ -688,12 +723,14 @@ export function createGame({ renderer, net, couch, quality }) {
   function setDark(on) { // called over and over while it lasts: the night can move on in the dark (a game picked from a phone starts, and waits)
     on = !!on;
     if (on !== dark) { dark = on; if (on) { darkAt = performance.now(); darks++; } else if (state === 'game' && performance.now() - darkAt > 1500) toast('Paused while this window was hidden'); }
-    couch.hold(dark && state === 'game' && game ? HELD : '');
+    tellHold();
   }
+  function tellHold() { couch.hold(state !== 'game' || !game ? '' : dark ? HELD : asking ? 'Somebody pressed Esc on the big screen. The game waits.' : ''); }
   function frame(dt, draw = true) {
     t += dt; seats.update(dt); saveNight(performance.now());
     if (state === 'game' && game) {
       if (dark) return;
+      if (asking) { if (!repaint) return; repaint = false; dt = 1e-4; } // Esc: the last picture stands (drawn once more after the window changed size, which wipes it)
       let done = false;
       try { game.update(dt); if ((onePassT -= dt) <= 0) { onePassT = 1; for (const sc of [game.scene, game.world]) if (sc && sc.isObject3D) onePass(sc); } if (draw) { declutter(dt); renderer.render(game.scene, game.camera); } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
       if (done) endGame();
@@ -704,7 +741,8 @@ export function createGame({ renderer, net, couch, quality }) {
       const now = performance.now(); for (const s of [...seats.list]) if (!s.on && now - s.goneAt > 20000 && now > (s.hold || 0)) seats.remove(s);
       if (pg) pg.update(dt, t, s => seats.ctl(s));
       if (auto.need && !auto.done && seats.list.filter(s => s.ready).length >= auto.need) { auto.done = true; const g = GAMES.find(g => g.id === auto.game); for (const s of seats.list) s.ready = true; picker = seats.captain; if (g) loadGame(g).then(d => { if (state === 'lobby') startGame(d); }); else goMenu(); return; }
-    } else if (state === 'menu') spotlight(dt);
+    } else if (asking) { } // (no card counts down behind the question)
+    else if (state === 'menu') spotlight(dt);
     else if (state === 'story') {
       if (!stay || rdyAll) storyT -= dt; $('ae-bar').style.transform = `scaleX(${Math.max(0, storyT / storyT0)})`; if (storyT <= 0) { startGame(def); return; }
     } else if (state === 'drinks' && card) {
@@ -715,7 +753,7 @@ export function createGame({ renderer, net, couch, quality }) {
     }
     if (draw) stageFrame(dt);
   }
-  function resize(w, h) { W = w; H = h; cam.aspect = w / h; cam.updateProjectionMatrix(); if (state === 'story') fitStory(); if (game) try { if (game.camera.isPerspectiveCamera) { game.camera.aspect = w / h; game.camera.updateProjectionMatrix(); } game.resize && game.resize(w, h); } catch (e) { failed(e, 'resize'); } }
+  function resize(w, h) { W = w; H = h; repaint = true; cam.aspect = w / h; cam.updateProjectionMatrix(); if (state === 'story') fitStory(); if (game) try { if (game.camera.isPerspectiveCamera) { game.camera.aspect = w / h; game.camera.updateProjectionMatrix(); } game.resize && game.resize(w, h); } catch (e) { failed(e, 'resize'); } }
   function onQuality(level, L) { key.castShadow = L.sh; key.shadow.mapSize.set(L.map, L.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } if (game && game.onQuality) try { game.onQuality(level, L); } catch (e) { failed(e, 'quality'); } }
   function start() {
     roomNews(); goLobby();
@@ -727,7 +765,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   const G = {
     start, frame, resize, onQuality, setDark, get dark() { return dark; }, get darks() { return darks; }, passLink, running: true, seats, GAMES,
-    get state() { return state; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; }, get gaunt() { return gaunt; }, get build() { return build; }, gauntlet: ids => startGauntlet(ids || shuffle(GAMES.map(g => g.id))),
+    get state() { return state; }, get asking() { return asking; }, get pg() { return pg; }, get game() { return game; }, get card() { return card; }, get picker() { return picker; }, get drinksOn() { return drinksOn; }, get gaunt() { return gaunt; }, get build() { return build; }, gauntlet: ids => startGauntlet(ids || shuffle(GAMES.map(g => g.id))),
     parts: { heads: HEADS.length, arms: ARMS.length, legs: LEGS.length, face: FACE_HEAD }, // (for the tests)
     kinds: KINDS, kindOf: KIND, get shown() { return shown().map(g => g.id); }, get pool() { return pool(); }, get quick() { return quick; }, get length() { return length; }, get hidden() { return [...hidden]; },
     mins: id => minsOf(id, length), optOf: (id, k, d) => ctxFor(GAMES.find(g => g.id === id), seats.list.slice()).opt(k, d), hideTap: id => hideTap(id), // (the menu's settings, for the tests)

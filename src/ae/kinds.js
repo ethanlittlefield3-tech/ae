@@ -15,7 +15,7 @@ export const KINDS = [
 
 export const KIND = {
   bluelights: 'all', will: 'all', alley: 'all', bear: 'all', fishing: 'all', queso: 'all', strungout: 'all', liquid: 'all', pixel: 'all', barfight: 'all',
-  bodycam: 'all', mower: 'all', chasecam: 'all', elevator: 'all', minigolf: 'all', parachute: 'all', shapeup: 'all', badtrip: 'all', zombieprom: 'all',
+  bodycam: 'all', mower: 'all', chasecam: 'all', minigolf: 'all', parachute: 'all', shapeup: 'all', badtrip: 'all', zombieprom: 'all',
   sobriety: 'one', gorilla: 'one', prophunt: 'one', buzzkill: 'one', abduction: 'one', godseye: 'one', mech: 'one', snowglobe: 'one', dronestrike: 'one',
   orbit: 'one', kaiju: 'one', babysitter: 'one', nobody: 'one',
   redone: 'crew', blackfriday: 'crew', robot: 'crew', pallbearers: 'crew', trench: 'crew', surgeon: 'crew', wedding: 'crew', basement: 'crew', nightshift: 'crew', hostage: 'crew',
@@ -30,7 +30,7 @@ export const MINS = {
   bluelights: 4, will: 2, redone: 3, alley: 3, bear: 2.5, fishing: 1.5, blackfriday: 4, queso: 1.5, sobriety: 2, van: 3.5, robot: 2, pallbearers: 3,
   highjack: 4, narc: 4, strungout: 3, russian: 2.5, gorilla: 4.5, battle: 2.5, prophunt: 5, liquid: 3, trench: 2.5, pixel: 2.5, buzzkill: 2.5, heist: 5,
   abduction: 2.5, surgeon: 2, wedding: 3, godseye: 4, mech: 2, barfight: 2.5, basement: 4, nightshift: 5, sub: 4.5, moonheist: 7, grampa: 3, trainjob: 4.5,
-  snowglobe: 3, bodycam: 3, mower: 1.5, dronestrike: 4.5, chasecam: 3, hostage: 3, orbit: 3.5, elevator: 2, minigolf: 1.5, parachute: 2.5, shapeup: 2,
+  snowglobe: 3, bodycam: 3, mower: 1.5, dronestrike: 4.5, chasecam: 3, hostage: 3, orbit: 3.5, minigolf: 1.5, parachute: 2.5, shapeup: 2,
   badtrip: 3, standoff: 2, kaiju: 4, zombieprom: 3.5, babysitter: 3.5, nobody: 4,
 };
 
@@ -81,7 +81,6 @@ export const LEN = {
   chasecam: { short: { ccscenes: 2 }, long: { cclen: 520 } },
   hostage: { short: { hgt: 130 }, long: { hgt: 260 } },
   orbit: { short: { orr: 2 }, long: { orr: 5 } },
-  elevator: { short: { elraces: 2 }, long: { elraces: 4 } },
   minigolf: { short: { mgholes: 2 } },
   parachute: { short: { lpj: 2 }, long: { lpj: 5 } },
   shapeup: { short: { surounds: 2 }, long: { surounds: 4 } },

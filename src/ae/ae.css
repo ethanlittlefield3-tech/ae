@@ -173,7 +173,18 @@ body.st-lobby #ae-lobby, body.st-menu #ae-menu, body.st-story #ae-story, body.st
 /* a phone joined or came back: a slip of paper slides in at the top right, whatever is on screen */
 #ae-toast { position: fixed; right: 14px; top: 14px; z-index: 12; padding: 8px 14px 8px 12px; border-left: 5px solid var(--ember); border-radius: 8px; background: #0E1512f0; color: var(--ink); font: 600 clamp(12px, 1.3vw, 18px) var(--font); letter-spacing: .04em; box-shadow: 0 6px 18px #0008; transform: translateX(calc(100% + 30px)); transition: transform .35s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none; }
 #ae-toast.on { transform: none; } #ae-toast b { color: var(--ember); }
-body.nomouse, body.nomouse * { cursor: none !important; } /* the mouse rests: no pointer in the picture */
+/* Esc on the host computer: the game waits behind this card */
+#ae-exit { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; background: #070B09b8; }
+#ae-exit.on { display: grid; }
+#ae-exit .box { width: min(860px, 88vw); padding: clamp(18px, 3vw, 44px) clamp(18px, 3.4vw, 52px); background: #0E1512; border: 4px solid var(--ember); border-radius: 26px; text-align: center; color: var(--ink); box-shadow: 0 18px 60px #000c; }
+#ae-exit h2 { margin: 0; font: 800 clamp(30px, 4.6vw, 76px)/1 var(--font); letter-spacing: .05em; color: var(--ember); }
+#ae-exit p { margin: .7em 0 1.3em; font: 600 clamp(15px, 1.6vw, 26px)/1.3 var(--font); } #ae-exit p b { color: var(--ember); }
+#ae-exit .row { display: flex; justify-content: center; gap: clamp(8px, 1.2vw, 18px); }
+#ae-exit button { flex: 1 1 0; min-height: 3.2em; padding: .5em .8em; font: 800 clamp(14px, 1.5vw, 24px)/1.1 var(--font); letter-spacing: .06em; color: var(--ink); background: #1A2620; border: 3px solid var(--line); border-radius: 16px; cursor: pointer; }
+#ae-exit button:hover { border-color: var(--ink); }
+#ae-exit button:focus { outline: none; border-color: var(--ember); background: var(--ember); color: #0E1512; }
+#ae-exit small { display: block; margin-top: 1.5em; font: 600 clamp(13px, 1.1vw, 18px)/1.4 var(--font); color: var(--dim); } #ae-exit kbd { margin: 0 .15em; }
+body.nomouse:not(.asking), body.nomouse:not(.asking) * { cursor: none !important; } /* the mouse rests: no pointer in the picture */
 /* the big screen's page on a phone or tablet held upright: the picture would be a thin strip, so it asks to be turned */
 #ae-turn { display: none; position: fixed; inset: 0; z-index: 40; place-items: center; padding: 9vw; background: #0E1512; color: var(--ink); text-align: center; font: 600 4.4vw/1.45 var(--font); letter-spacing: .03em; }
 #ae-turn b { display: block; font: 800 9.5vw/1 var(--font); color: var(--ember); letter-spacing: .06em; margin-bottom: 5vw; }
@@ -2605,33 +2616,6 @@ body:has(.hud-hostage) #ae-kb { left: 12px; right: auto; top: auto; bottom: 12px
 .hud-orbit.or-fullmoon::before { background: radial-gradient(ellipse at 50% 55%, transparent 55%, #3a0a0099 100%); }
 .hud-orbit .ae-banner { color: var(--or); }
 
-/* ---------- ELEVATOR: a brass floor indicator, a button panel with everyone on it, the finish board ---------- */
-.hud-elevator .ind { position: absolute; left: 50%; top: 2vh; transform: translateX(-50%); text-align: center; padding: .9vh 2.2vw 1vh; background: linear-gradient(#3a2c14, #1c150a); border: .3vw solid #C9A24A; border-radius: 1.6vw 1.6vw .6vw .6vw; box-shadow: 0 .5vh 0 #0008, inset 0 0 1.4vw #000a; }
-.hud-elevator .ind b { display: block; font: 800 clamp(20px, 2.6vw, 44px)/1 var(--font); letter-spacing: .3em; color: #FFC24A; text-shadow: 0 0 .6vw #FF8A00, 3px 3px 0 #000; }
-.hud-elevator .ind .race { display: block; margin-top: .7vh; font: 800 clamp(12px, 1.07vw, 18px)/1 var(--font); letter-spacing: .2em; color: #F4EFE2; }
-.hud-elevator .panel { position: absolute; left: 1.6vw; top: 13vh; bottom: 7vh; width: 4.6vw; min-width: 48px; background: linear-gradient(90deg, #8a7a5a, #d8c08a 45%, #8a7a5a); border-radius: 1vw; border: .25vw solid #3a2c14; box-shadow: .4vw .4vw 0 #0008; }
-.hud-elevator .panel .fb { position: absolute; left: 50%; transform: translate(-50%, 50%); }
-.hud-elevator .panel .fb u { display: flex; align-items: center; justify-content: center; width: 2.3vw; height: 2.3vw; min-width: 24px; min-height: 24px; border-radius: 50%; text-decoration: none; font: 800 clamp(12px, 1.07vw, 18px)/1 var(--font); color: #5a4a2a; background: #efe3c0; border: .15vw solid #5a4a2a; transition: all .2s; }
-.hud-elevator .panel .fb.lit u { color: #14110A; background: #FFC24A; box-shadow: 0 0 .9vw #FF8A00; }
-.hud-elevator .panel .fb.goal u { color: #fff; background: #FF6A2B; border-color: #fff; animation: elgoal .8s ease-in-out infinite alternate; }
-.hud-elevator .panel i { position: absolute; width: .9vw; height: .9vw; min-width: 9px; min-height: 9px; transform: translate(-50%, 50%); margin-left: 3vw; border-radius: 50%; background: var(--pc); border: 2px solid #14110A; transition: bottom .12s linear; }
-.hud-elevator .panel i.done { opacity: .35; }
-/* someone the camera left out: their name at the top or the bottom edge, pointing their way */
-.hud-elevator .off { position: absolute; display: none; left: 50%; transform: translateX(-50%); padding: .32em .65em .34em .5em; border-radius: .55em; background: #14110Ae0; border: 2px solid var(--pc); box-shadow: 0 .2em .6em #0008; color: #FFF6E4; font: 800 clamp(13px, 1.15vw, 20px)/1 var(--font); letter-spacing: .06em; white-space: nowrap; transition: left .25s ease-out; }
-.hud-elevator .off.on { display: block; }
-.hud-elevator .off.up { top: 18.5vh; } .hud-elevator .off.down { bottom: 3vh; }
-.hud-elevator .off b { color: var(--pc); margin-right: .4em; } .hud-elevator .off.up b::before { content: '\25B2'; } .hud-elevator .off.down b::before { content: '\25BC'; }
-.hud-elevator .board { position: absolute; right: 2vw; top: 3vh; display: flex; flex-direction: column; gap: .6vh; }
-.hud-elevator .board p { margin: 0; padding: .4vh .8vw .4vh .3vw; font: 800 clamp(12px, 1.2vw, 20px)/1 var(--font); letter-spacing: .08em; color: #F4EFE2; background: #14110Acc; border-left: .4vw solid var(--pc); animation: elin .3s ease-out; }
-.hud-elevator .board p u { display: inline-block; width: 1.8em; text-decoration: none; color: #FFC24A; text-align: center; }
-.hud-elevator .clock { position: absolute; right: 2vw; bottom: 4vh; font: 800 clamp(18px, 2.2vw, 36px)/1 var(--font); letter-spacing: .12em; color: #FFC24A; text-shadow: 3px 3px 0 #000; }
-.hud-elevator .clock.hot { color: #FF6A2B; animation: elgoal .5s ease-in-out infinite alternate; }
-.hud-elevator .title { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%) rotate(-1.5deg); text-align: center; white-space: nowrap; font: 800 clamp(20px, 2.7vw, 44px)/1.05 var(--font); color: #F4EFE2; letter-spacing: .05em; text-shadow: 3px 3px 0 #8a5a10, 6px 6px 0 #000; opacity: 0; transition: opacity .25s; }
-.hud-elevator .title.on { opacity: 1; } .hud-elevator .title small { display: block; font-size: .45em; letter-spacing: .22em; color: #FFC24A; text-shadow: 2px 2px 0 #000; margin-top: .3em; }
-.hud-elevator .ae-banner { color: #FFC24A; }
-body:has(.hud-elevator) #ae-kb { left: auto; right: 12px; bottom: 12px; }
-@keyframes elgoal { to { filter: brightness(1.35); scale: 1.08; } }
-@keyframes elin { from { opacity: 0; translate: 2vw 0; } }
 .hud-snowglobe .sg-eyes { position: absolute; top: 34vh; display: flex; gap: 2.4vw; opacity: 0; pointer-events: none; transition: opacity .3s; }
 .hud-snowglobe .sg-eyes.r { right: 2vw; } .hud-snowglobe .sg-eyes.l { left: 2vw; }
 .hud-snowglobe .sg-eyes.on { opacity: 1; animation: sgeyes 1.8s ease-in-out both; }

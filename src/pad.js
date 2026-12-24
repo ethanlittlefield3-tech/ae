@@ -15,6 +15,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // (a browser set to block cookies refuses storage with an error: the page must still work, it only forgets its name)
 const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { } return null; };
 let saved = {}; try { saved = JSON.parse(mem('nk-me') || '{}') || {}; } catch { }
+// Running from the phone's Home Screen, in a window of its own? (asked once, at the start: a page in full screen looks the same later)
+const APP = !!navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches || !!QS.get('asapp');
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
+// An iPhone gives a Home Screen app a storage of its own, so the app would sit down as a stranger. It does keep the
+// address it was added from, and that carries who this phone is (see appUrl): taken in once, by the app only. The same
+// address opened in a browser means nothing.
+if (APP && !mem('nk-uid') && QS.get('me')) { const m = readMe(QS.get('me')); if (m) { mem('nk-uid', m.uid); saved = m.me; mem('nk-me', JSON.stringify(m.me)); if (m.room) mem('nk-room', JSON.stringify(m.room)); if (m.side != null) mem('nk-side', m.side ? '1' : '0'); } }
 let uid = mem('nk-uid'); if (!uid || QS.get('newuid')) { uid = Math.random().toString(36).slice(2, 12); if (!QS.get('newuid')) mem('nk-uid', uid); }
 const me = { name: QS.get('name') || saved.name || '', color: saved.color ?? 0, pad: true, uid };
 // the body this phone built last time (head, arms, legs and a drawn face): put back on the TV's form once, when it shows
@@ -29,7 +36,9 @@ $('pj').innerHTML = `<div class="nk-panel">
   <p class="nk-hint">Your phone is the controller. Type the code on the big screen.</p>
   <div class="nk-row"><input id="pjcode" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" autocapitalize="characters"><button id="pjgo" class="nk-main">Join</button></div>
   <p class="nk-err" id="pjerr"></p></div>`;
-$('pjcode').value = (QS.get('room') || '').toUpperCase(); $('pjcode').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+// The app opens at the same address every night: the room it was in last counts for more, and only for one night.
+const ROOM_MS = 12 * 3600e3, lastRoom = (() => { try { const r = JSON.parse(mem('nk-room') || 'null'); return r && /^[A-Z0-9]{4,5}$/.test(r.c) && Date.now() - r.t < ROOM_MS ? r.c : ''; } catch { return ''; } })();
+$('pjcode').value = APP ? lastRoom || (mem('nk-room') ? '' : QS.get('room') || '').toUpperCase() : (QS.get('room') || '').toUpperCase(); $('pjcode').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
 
 async function join() {
   if (joining) return; joining = true; try { await joinNow(); } finally { joining = false; }
@@ -40,9 +49,10 @@ async function joinNow() {
   const n = new Net(); net = n; n.on('hostmsg', got); n.on('close', (why, kind) => { if (net === n) lost(why, kind); });
   try {
     await net.joinRoom(code, me); $('pjerr').textContent = ''; document.body.classList.add('playing'); document.body.classList.remove('lost'); stayOut = false; hold('');
+    mem('nk-room', JSON.stringify({ c: code, t: Date.now() })); layout();
     S.v = -1; // the host counts this phone's screens from 1 again: whatever it sends first is new, even with a number seen before
     $('pname').textContent = me.name; net.send({ t: 'padev', e: 'hello' });
-  } catch (e) { $('pjerr').textContent = String(e); net = null; try { n.leave(); } catch { } }
+  } catch (e) { $('pjerr').textContent = APP && /No room|reach that room/.test(String(e)) ? 'That room is closed. Type the code on the big screen.' : String(e); net = null; try { n.leave(); } catch { } }
   $('pjgo').disabled = false;
 }
 $('pjgo').onclick = () => { fullscreen(); wake(); join(); }; $('pjcode').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
@@ -115,16 +125,18 @@ function patch(a, b) {
   (b.buttons || []).slice(0, 2).forEach((x, i) => { const e = document.querySelector(`#scr .bigb[data-i="${i}"]`), t = label(x); if (e && e.innerHTML !== t) e.innerHTML = t; });
   return true;
 }
-function draw() {
+function draw() { paint(); layout(); }
+function paint() {
   const ui = S.ui, scr = $('scr'); held.clear(); S.mx = S.my = S.lx = S.ly = 0; scr.className = ui.kind || '';
   const th = ui.theme || {}; document.body.style.setProperty('--acc', th.acc || 'var(--c,#ff6a2b)'); document.body.style.setProperty('--pbg', th.bg || '#0E1512');
   if (ui.kind === 'stick' || ui.kind === 'two') {
     const btns = (ui.buttons || []).slice(0, 2);
     scr.innerHTML = `<div class="zone l" id="zl"><div class="stk" id="sl"><b></b></div><div class="zhint">${esc(ui.hint || 'Move')}</div></div>
       <div class="zone r${btns.length === 2 ? ' two' : ''}" id="zr">${ui.kind === 'two' ? `<div class="stk" id="sr"><b></b></div><div class="zhint">${esc(ui.hint2 || 'Aim')}</div>` : btns.map((b, i) => `<div class="bigb" data-i="${i}">${label(b)}</div>`).join('')}</div>`;
-    if (ui.links && ui.links.length) { // small buttons along the top (START, CHANGE MY BODY): they send a pick like a menu does
-      const l = document.createElement('div'); l.className = 'opts links'; l.innerHTML = ui.links.map(o => `<button data-id="${esc(o.id)}"${o.share ? ' data-share' : ''}>${esc(o.label)}</button>`).join(''); scr.appendChild(l);
-      l.addEventListener('pointerdown', e => e.stopPropagation()); l.onclick = e => { const b = e.target.closest('button[data-id]'); if (!b) return; if (navigator.vibrate) navigator.vibrate(10); if (b.dataset.share != null) invite(b); else ev('pick', { id: b.dataset.id, v: S.v }); };
+    const links = (ui.links || []).filter(o => !(o.app && APP));
+    if (links.length) { // small buttons along the top (START, CHANGE MY BODY): they send a pick like a menu does
+      const l = document.createElement('div'); l.className = 'opts links'; l.innerHTML = links.map(o => `<button data-id="${esc(o.id)}"${o.share ? ' data-share' : ''}${o.app ? ' data-app' : ''}>${esc(o.label)}</button>`).join(''); scr.appendChild(l);
+      l.addEventListener('pointerdown', e => e.stopPropagation()); l.onclick = e => { const b = e.target.closest('button[data-id]'); if (!b) return; if (navigator.vibrate) navigator.vibrate(10); if (b.dataset.app != null) appSheet(true); else if (b.dataset.share != null) invite(b); else ev('pick', { id: b.dataset.id, v: S.v }); };
       scr.classList.add('haslinks'); linkStrip();
     }
     zone($('zl'), $('sl'), (x, y) => { S.mx = x; S.my = y; });
@@ -132,12 +144,12 @@ function draw() {
   } else if (ui.kind === 'one') {
     scr.innerHTML = `<div class="bigb" data-i="0">${label(ui.label || ui.buttons && ui.buttons[0] || 'GO')}</div>`; buttons(scr);
   } else if (ui.kind === 'pick') {
-    const opts = ui.options || [], old = scr.querySelector('.sheet'), y0 = ui.stay && old ? old.scrollTop : 0; // stay: a list tapped again and again keeps its scroll
+    const opts = (ui.options || []).filter(o => !(o.app && APP)), old = scr.querySelector('.sheet'), y0 = ui.stay && old ? old.scrollTop : 0; // stay: a list tapped again and again keeps its scroll
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}
-      <div class="opts" style="--cols:${ui.cols || (opts.length > 4 ? 2 : opts.length > 1 && opts.every(o => String(o.label).length < 9) ? 2 : 1)}">${opts.map(o => o.head ? `<div class="ohead" data-h="${esc(o.id)}"${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>` /* a heading in a long list (the menu's kinds) */ : `<button data-id="${esc(o.id)}"${o.share ? ' data-share' : ''}${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}${o.off ? ' disabled' : ''} class="${o.id === ui.sel || (ui.sels || []).includes(o.id) ? 'sel' : ''}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>
+      <div class="opts" style="--cols:${ui.cols || (opts.length > 4 ? 2 : opts.length > 1 && opts.every(o => String(o.label).length < 9) ? 2 : 1)}">${opts.map(o => o.head ? `<div class="ohead" data-h="${esc(o.id)}"${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>` /* a heading in a long list (the menu's kinds) */ : `<button data-id="${esc(o.id)}"${o.share ? ' data-share' : ''}${o.app ? ' data-app' : ''}${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}${o.off ? ' disabled' : ''} class="${o.id === ui.sel || (ui.sels || []).includes(o.id) ? 'sel' : ''}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>
       ${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
     if (y0) scr.querySelector('.sheet').scrollTop = y0;
-    scr.querySelector('.opts').onclick = e => { const b = e.target.closest('button[data-id]'); if (!b || b.disabled) return; if (navigator.vibrate) navigator.vibrate(10); if (b.dataset.share != null) { invite(b); return; } if (!ui.keep) { scr.querySelectorAll('.opts button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } ev('pick', { id: b.dataset.id, v: S.v }); };
+    scr.querySelector('.opts').onclick = e => { const b = e.target.closest('button[data-id]'); if (!b || b.disabled) return; if (navigator.vibrate) navigator.vibrate(10); if (b.dataset.app != null) { appSheet(true); return; } if (b.dataset.share != null) { invite(b); return; } if (!ui.keep) { scr.querySelectorAll('.opts button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } ev('pick', { id: b.dataset.id, v: S.v }); };
   } else if (ui.kind === 'text') {
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
   } else if (ui.kind === 'form') form(ui, scr);
@@ -145,7 +157,6 @@ function draw() {
 }
 // the strip the links sit in is as tall as they are (they wrap to two rows on a narrow phone)
 function linkStrip() { const l = document.querySelector('#scr .opts.links'); if (l) $('scr').style.setProperty('--linksh', (l.offsetHeight + 12) + 'px'); }
-addEventListener('resize', linkStrip);
 // An option or link with share: true passes the room on instead of telling the host: the phone's own share sheet
 // (a text, a group chat) with the join link, or the clipboard where there is no sheet. The friend who opens the link is in.
 function joinLink() { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', (net && net.code) || $('pjcode').value); for (const k of ['net', 'peerhost', 'peerport', 'turn']) if (QS.get(k)) u.searchParams.set(k, QS.get(k)); return u.toString(); }
@@ -157,20 +168,44 @@ async function invite(b) {
 const label = b => { const o = typeof b === 'string' ? { label: b } : b || {}; return `<span>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>`; };
 const pages = ui => (ui.pages || []).map(p => `<div class="page"><b>${esc(p.head || '')}</b>${esc(p.text)}</div>`).join('');
 
-// a floating stick: it centres wherever the thumb lands, so nobody has to look down
+// ----- how the page lies in the hand -----
+// Sideways is the better way to hold a game's buttons, and most iPhones have their rotation locked. So a page that is
+// upright can be drawn a quarter turned (body.side): TURN in the top bar does it, this phone remembers it, and the app on
+// the Home Screen starts that way. A form (its keyboard comes up upright) and the join screen are never turned, and once
+// the browser itself goes sideways there is nothing to turn.
+let sideways = mem('nk-side') === '1' || (APP && mem('nk-side') !== '0'), side = false;
+const TURN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="10" height="13" rx="2"/><path d="M8 4h7a5 5 0 0 1 5 5v5M17 11.5l3 3 3-3"/></svg>';
+function layout() {
+  const W = innerWidth, H = innerHeight, up = H > W, can = up && !!S.ui && S.ui.kind !== 'form' && document.body.classList.contains('playing');
+  const b = document.body, r = document.documentElement.style; side = can && sideways;
+  r.setProperty('--vw', W + 'px'); r.setProperty('--vh', H + 'px');
+  b.classList.toggle('side', side); b.classList.toggle('land', side || !up); b.classList.toggle('canside', can);
+  $('pside').innerHTML = TURN + (side ? 'UPRIGHT' : 'TURN'); linkStrip(); fitSticks();
+}
+$('pside').onclick = () => { sideways = !side; mem('nk-side', sideways ? '1' : '0'); letGo(); send(); draw(); };
+addEventListener('resize', layout); if (matchMedia) matchMedia('(orientation: portrait)').addEventListener('change', layout);
+
+// A stick that stands still. It used to jump to wherever the thumb landed and to trail a thumb that slid past its edge,
+// so "straight ahead" was somewhere else at every touch. Now its middle is one place on the glass, it is as big as its
+// half of the page allows, and a thumb anywhere in that half counts from that middle.
+let full = 64; // px of thumb from the middle to full tilt: far enough to hold a half tilt on purpose, near enough for a thumb that rests
+function fitSticks() {
+  for (const k of document.querySelectorAll('#scr .stk')) {
+    const z = k.parentElement, d = Math.round(Math.max(130, Math.min(z.clientHeight * 0.74, z.clientWidth * 0.84, 260))); k.style.setProperty('--d', d + 'px'); full = Math.min(64, d * 0.36);
+  }
+}
 function zone(el, knob, out) {
-  let id = null, ox = 0, oy = 0; const R = 54;
+  let id = null;
+  const at = e => {
+    const r = knob.getBoundingClientRect(), sx = (e.clientX - r.left - r.width / 2) / full, sy = (e.clientY - r.top - r.height / 2) / full;
+    let dx = side ? sy : sx, dy = side ? -sx : sy; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; } // (turned a quarter: the page's right is the glass's down)
+    const [x, y] = stick(dx, dy, 0.14, 1.15); out(x, -y); knob.firstChild.style.transform = `translate(${dx * full}px,${dy * full}px)`;
+  };
   el.addEventListener('pointerdown', e => {
-    if (id != null) return; id = e.pointerId; try { el.setPointerCapture(id); } catch { } ox = e.clientX; oy = e.clientY; const r = el.getBoundingClientRect();
-    knob.style.left = ox - r.left + 'px'; knob.style.top = oy - r.top + 'px'; knob.classList.add('on'); e.preventDefault();
+    if (id != null) return; id = e.pointerId; try { el.setPointerCapture(id); } catch { } knob.classList.add('on'); at(e); send(); e.preventDefault();
   });
-  el.addEventListener('pointermove', e => {
-    if (e.pointerId !== id) return; let dx = (e.clientX - ox) / R, dy = (e.clientY - oy) / R; const m = Math.hypot(dx, dy);
-    if (m > 1) { dx /= m; dy /= m; ox = e.clientX - dx * R; oy = e.clientY - dy * R; const r = el.getBoundingClientRect(); knob.style.left = ox - r.left + 'px'; knob.style.top = oy - r.top + 'px'; } // the stick follows a thumb that goes past its edge, so it never runs out of room
-    const [x, y] = stick(dx, dy, 0.14, 1.15); out(x, -y); knob.firstChild.style.transform = `translate(${dx * 36}px,${dy * 36}px)`;
-    if (performance.now() - lastSend >= 15 && sig() !== lastSent) send(); // with the touch itself, not with the next tick of the clock below
-  });
-  const up = e => { if (e.pointerId !== id) return; id = null; out(0, 0); knob.classList.remove('on'); knob.firstChild.style.transform = ''; knob.style.left = knob.style.top = ''; send(); };
+  el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; at(e); if (performance.now() - lastSend >= 15 && sig() !== lastSent) send(); }); // with the touch itself, not with the next tick of the clock above
+  const up = e => { if (e.pointerId !== id) return; id = null; out(0, 0); knob.classList.remove('on'); knob.firstChild.style.transform = ''; send(); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
 }
 // buttons: held state plus a press count each, so a quick tap is never lost between packets
@@ -202,6 +237,7 @@ function form(ui, scr) {
       ${ui.draw ? `<button data-draw>${esc(ui.draw)}</button>` : ''}
       ${ui.random ? `<button data-rand>${esc(ui.random)}</button>` : ''}
       <button class="go${done ? ' done' : ''}" data-go>${esc(done ? (ui.submitted || 'READY!') : (ui.submit || 'DONE'))}</button>
+      ${APP ? '' : '<button class="getapp" data-app>PUT AE ON YOUR HOME SCREEN</button>'}
       ${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
     const n = $('fname'); if (n) n.oninput = () => { V.name = n.value.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 10); me.name = V.name; save(); $('pname').textContent = V.name; push(); };
   };
@@ -218,7 +254,8 @@ function form(ui, scr) {
     else if (b.dataset.c != null) { V.color = +b.dataset.c; done = false; setColor(ui.colors[V.color]); me.color = V.color; save(); paint(); push(); }
     else if (b.dataset.rand != null) { for (const r of ui.rows || []) { const n = r.options.length - (r.id === 'head' && ui.draw != null && !cleanFace(V.face) && (ui.drawHead | 0) === r.options.length - 1 ? 1 : 0); V[r.id] = Math.floor(Math.random() * n); } done = false; keep(); paint(); push(); } // (no drawing yet: the plate head is left out)
     else if (b.dataset.draw != null) { S.pad = null; facePad(V, scr, drawn); }
-    else if (b.dataset.go != null) { done = !done; paint(); push(true); }
+    else if (b.dataset.app != null) appSheet(true);
+    else if (b.dataset.go != null) { if (!APP && !IOS && matchMedia('(pointer: coarse)').matches) fullscreen(); done = !done; paint(); push(true); }
   };
   if (S.pad && S.pad.open) facePad(V, scr, drawn); // the TV sent the form again while the plate was up: back to the drawing
 }
@@ -247,7 +284,36 @@ function facePad(V, scr, back) {
     else if (b.dataset.back != null) { P.open = false; back(null); }
   };
 }
-window.PAD = { S, send, held, get net() { return net; }, uid, joinLink, get zoomed() { return !!zoom && zoom.zoomed; } }; // for the headless test
+// ----- the controller on the phone's Home Screen: no address bar, the whole glass for the buttons -----
+// Android (Chrome, Edge, Samsung) installs it from the manifest, with a button of our own once the browser allows it. An
+// iPhone has no such button, so the sheet says where to tap; and it gets no manifest, because without one it keeps the
+// address the page has at that moment. While the sheet is up that address carries this phone's id, name and body.
+const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function readMe(s) {
+  try {
+    const m = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+    if (!m || typeof m.uid !== 'string' || !/^[a-z0-9]{4,24}$/i.test(m.uid)) return null;
+    return { uid: m.uid, me: m.me && typeof m.me === 'object' ? m.me : {}, room: m.room && typeof m.room.c === 'string' && +m.room.t ? { c: m.room.c, t: +m.room.t } : null, side: m.side };
+  } catch { return null; }
+}
+function appUrl() { const u = new URL(joinLink()); u.searchParams.set('me', b64(JSON.stringify({ uid, me: { name: me.name, color: me.color, ...(body ? { body } : {}) }, room: { c: (net && net.code) || $('pjcode').value, t: Date.now() } }))); return u.toString(); }
+let install = null, was = '';
+if (!IOS) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'pad.webmanifest'; document.head.appendChild(l); }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; if (document.body.classList.contains('app')) appSheet(true); });
+addEventListener('appinstalled', () => { install = null; appSheet(false); });
+const SHARE = '<svg class="sh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>';
+function appSheet(on) {
+  if (on && !was) { was = location.href; if (IOS) try { history.replaceState(null, '', appUrl()); } catch { } }
+  if (!on && was) { if (IOS) try { history.replaceState(null, '', was); } catch { } was = ''; }
+  document.body.classList.toggle('app', on); if (!on) return; letGo(); send();
+  $('pappin').innerHTML = `<h2>AE on your Home Screen</h2><p>It opens full screen with bigger buttons, and lies sideways even when your phone's rotation is locked.</p>
+    ${IOS ? `<ol><li>Tap <b>Share</b> ${SHARE} in Safari. On newer iPhones it is behind the <b>•••</b> button.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>AE</b> from your Home Screen. You keep your seat and your body.</li></ol>`
+      : install ? '' : '<ol><li>Open your browser\'s menu <b>⋮</b></li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li><li>Open <b>AE</b> from there. You keep your seat and your body.</li></ol>'}
+    <p>Next time, open it and type the code on the big screen.</p>
+    <div class="nk-row">${install && !IOS ? '<button data-in class="nk-main">ADD IT</button>' : ''}<button data-x>${install && !IOS ? 'NOT NOW' : 'CLOSE'}</button></div>`;
+}
+$('papp').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.in != null && install) { const p = install; install = null; try { p.prompt(); } catch { } } appSheet(false); };
+window.PAD = { S, send, held, get net() { return net; }, uid, joinLink, appUrl, appSheet, get side() { return side; }, get full() { return full; }, get app() { return APP; }, get zoomed() { return !!zoom && zoom.zoomed; } }; // for the headless test
 
 // ----- keep the phone awake and full screen while it is a controller -----
 let lock = null;
@@ -261,5 +327,6 @@ addEventListener('contextmenu', e => e.preventDefault());
 // kit/nozoom.js). If the page is zoomed anyway it says so, and a tap on that bar opens the page afresh, the one thing that
 // always resets the zoom (a plain reload brings the zoom back). The phone comes back as the same player: same browser id.
 const zoom = noZoom({ surface: '.zone, .bigb, .dcan', reset: () => { const u = new URL(location.href), code = (net && net.code) || $('pjcode').value; if (code) u.searchParams.set('room', code); u.searchParams.set('z', Date.now().toString(36)); location.replace(u.href); } });
-// from the QR code the room is in the address: join straight away
-if (QS.get('room')) join();
+layout();
+// from the QR code the room is in the address (and the app knows the room it was in tonight): join straight away
+if ($('pjcode').value) join(); else if (APP) $('pjcode').focus();

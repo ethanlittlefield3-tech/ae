@@ -19,7 +19,8 @@
 //   couch.screen(id, { kind: 'form', title, rows: [{ id, label, options: [..] }], colors: [..], name: true, submit: 'READY', values })
 //   couch.on('pick', (id, optionId) => ...)   couch.on('form', (id, values, submitted) => ...)
 //   an option, or a link of a stick screen ({ kind: 'stick', links: [{ id, label }] }), with share: true is not sent to the
-//   host: the phone opens its share sheet with the room's join link (or copies it), so anyone in the room can bring a friend in
+//   host: the phone opens its share sheet with the room's join link (or copies it), so anyone in the room can bring a friend in.
+//   With app: true it opens how to put the controller on the phone's Home Screen (a page already running from there drops it).
 // A screen stays until the next one. A phone that joins again is sent its last screen.
 //   couch.hold('The TV is paused…')   // the big screen is not showing: every phone says so over its buttons, also one
 //   that joins meanwhile, until couch.hold('')
