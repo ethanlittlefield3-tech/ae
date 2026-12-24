@@ -191,7 +191,7 @@ export default {
       if (spin) { gunS.idx = Math.floor(rnd() * CH); gunS.k = 0; gun.spinV = 30; }
     }
     function paintOdds() {
-      const p = odds(); el.odds.textContent = odd(p); el.gunN.textContent = `${gunS.B} BANG${gunS.B > 1 ? 'S' : ''} IN THE GUN`;
+      const p = odds(); el.odds.textContent = odd(p); el.gunN.textContent = `${gunS.B} BANG${gunS.B > 1 ? 'S' : ''} IN IT`;
       el.drum.forEach((d, i) => { d.className = i < gunS.k ? 'tried' : i === gunS.k ? 'next' : ''; });
       el.root.classList.toggle('hot', p >= 0.5);
     }
