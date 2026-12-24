@@ -2212,22 +2212,30 @@ try {
   await waitFor(tv, () => AE.state === 'drinks' && AE.card && AE.card.phase === 'tally', null, 15000);
   await play('chasecam');
   ok('CHASE CAM starts: seven runners and the camera bike roll', await waitFor(tv, () => AE.state === 'game' && AE.game.def.id === 'chasecam' && AE.game.C.length === 7 && AE.game.phase === 'run', null, 20000));
+  await tv$(() => { const G = AE.game; G.safe = true; G.rewind(12); }); // (nobody holds these phones: with nobody cut and the road wound back, a slow machine has the time to look)
   ok('Every phone gets a stick with JUMP and SLIDE', (await Promise.all(phones.map(p => waitFor(p, () => /JUMP/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || '') && /SLIDE/.test(document.querySelector('.bigb[data-i="1"]')?.textContent || ''), null, 8000)))).every(Boolean));
-  for (let k = 0; k < 3 && !(await tv$(() => AE.game.C[0].y > 0.05 || AE.game.C[0].vy > 0)); k++) { await tv$(() => { const G = AE.game; if (!G.C[0].out) G.place(0, G.lead.d + 0.5, 0); }); await tapB(phones[0], 0, 120 + k); await waitFor(tv, () => AE.game.C[0].y > 0.05 || AE.game.C[0].vy > 0, null, 1500); }
+  // a fork: the first runner to it picks the side, the bike goes with them (a star a little left of the middle was cut behind the wall by their own camera)
+  { const f = await tv$(() => { const G = AE.game, f = G.feats.find(f => f.k === 'split'); G.rewind(f.d - f.l / 2 - 4); G.C.forEach((c, i) => G.place(i, c.d, -1)); return { d: f.d, l: f.l }; });
+    const r = await waitFor(tv, f => { const G = AE.game, k = G.feats.find(x => x.k === 'split'); return k.side && G.camD > f.d - f.l / 2 + 1; }, f, 15000) && await tv$(() => { const G = AE.game, k = G.feats.find(x => x.k === 'split'); return { side: k.side, cam: G.camLat, star: G.lead.lat, off: G.lead.offT }; });
+    ok('At a fork the camera takes the star\'s side of the wall', r && r.side === -1 && r.cam < 0 && r.star < 0 && r.off < 0.4, JSON.stringify(r)); }
+  for (let k = 0; k < 3 && !(await tv$(() => AE.game.C[0].y > 0.05 || AE.game.C[0].vy > 0)); k++) { await tv$(() => AE.game.rewind(12)); await tapB(phones[0], 0, 120 + k); await waitFor(tv, () => AE.game.C[0].y > 0.05 || AE.game.C[0].vy > 0, null, 1500); }
   ok('JUMP jumps', await tv$(() => AE.game.C[0].y > 0.05 || AE.game.C[0].vy > 0 || AE.game.C[0].out));
-  for (let k = 0; k < 3 && !(await tv$(() => AE.game.C[1].slide > 0 || AE.game.C[1].trips > 0)); k++) { await tv$(() => { const G = AE.game; if (!G.C[1].out) G.place(1, G.lead.d + 0.5, -2.5); }); await tapB(phones[1], 1, 130 + k); await waitFor(tv, () => AE.game.C[1].slide > 0 || AE.game.C[1].trips > 0, null, 1500); }
+  for (let k = 0; k < 3 && !(await tv$(() => AE.game.C[1].slide > 0 || AE.game.C[1].trips > 0)); k++) { await tv$(() => { const G = AE.game; G.rewind(12); G.place(1, 12.5, -2.5); }); await tapB(phones[1], 1, 130 + k); await waitFor(tv, () => AE.game.C[1].slide > 0 || AE.game.C[1].trips > 0, null, 1500); }
   ok('SLIDE slides', await tv$(() => AE.game.C[1].slide > 0 || AE.game.C[1].trips > 0 || AE.game.C[1].out));
   await tv.screenshot({ path: 'tests/out/tv-chasecam.png' });
   // (these tags kept one size at any distance in a way the shell could not measure: its smallest-tag rule blew them up to four times the size)
   const tagPx = () => tv$(() => { const G = AE.game, cam = G.camera, m = cam.matrixWorldInverse.elements; return AE.state !== 'game' ? 0 : Math.max(...G.C.filter(c => !c.out && c.tag.visible).map(c => { const e = c.tag.matrixWorld.elements, dep = -(m[2] * e[12] + m[6] * e[13] + m[10] * e[14] + m[14]); return dep < 1 ? 0 : Math.hypot(e[4], e[5], e[6]) * cam.projectionMatrix.elements[5] / 2 * 720 / (c.tag.material.sizeAttenuation ? dep : 1); })); });
   { const px = await tagPx(); ok('A name in CHASE CAM is no taller than a head', px < 80, px); }
   ok('CHASE CAM draws in under 200 draw calls', (await draws()) < 200, await draws());
-  await tv$(() => { const G = AE.game; if (G.phase === 'run' && !G.C[2].out) G.place(2, G.camD - 8, 0); });
+  await tv$(() => { const G = AE.game; G.rewind(12); G.safe = false; if (G.phase === 'run' && !G.C[2].out) G.place(2, G.camD - 8, 0); });
   ok('Dropping behind the camera fills the bar, then CUT', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'run' || AE.game.C[2].out || AE.game.C[2].offT > 0.5, null, 4000) && await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'run' || AE.game.C[2].out, null, 6000));
   ok('A cut runner\'s phone gets DROP A CRATE', await tv$(() => AE.state !== 'game' || AE.game.phase !== 'run') || await waitFor(phones[2], () => /DROP A CRATE/.test(document.getElementById('scr').textContent), null, 6000));
   if (await tv$(() => AE.state === 'game' && AE.game.phase === 'run' && AE.game.C[2].out)) {
     await tv$(() => { AE.game.C[2].crateT = 0; }); await tapB(phones[2], 0, 140);
     ok('DROP A CRATE drops one in front of the star', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'run' || AE.game.crates.some(k => k.on && k.by === AE.game.C[2]), null, 5000));
+    await tv$(() => { const G = AE.game, k = G.crates.find(k => k.on && k.by === G.C[2]); if (k && G.phase === 'run') { G.lead.safeT = 0; G.lead.y = G.lead.vy = 0; G.lead.down = 0; G.lead.jb = 0; Object.assign(k, { d: G.lead.d + 1.2, lat: G.lead.lat, y: 0 }); } });
+    ok('A crate that trips someone puts its dropper back in the movie', await waitFor(tv, () => AE.state !== 'game' || AE.game.phase !== 'run' || (AE.game.C[2].back && AE.game.C[2].pts >= 1), null, 6000));
+    ok('...and the phone gets JUMP and SLIDE again', await waitFor(phones[2], () => /JUMP/.test(document.getElementById('scr').textContent), null, 6000) || await tv$(() => AE.state !== 'game' || AE.game.phase !== 'run' || AE.game.C[2].out));
   }
   ok('The scene ends and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 120000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('Every cut is a sip, the star hands out 3', r.filter(x => x[2]).length >= 1 && r.every(x => x[2] ? x[1] === 3 : x[1] === 0) && r.reduce((a, x) => a + x[0], 0) >= 1, JSON.stringify(r)); }
