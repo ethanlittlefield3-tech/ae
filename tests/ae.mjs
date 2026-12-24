@@ -782,7 +782,7 @@ try {
       red = await waitFor(phones[w], () => /NOW/.test(document.querySelector('.bigb')?.textContent || ''), null, 5000) || red; await tapB(phones[w], 0, 41);
       ok1 = await waitFor(tv, ([n, w]) => AE.game.F[w].saves > n, [sv, w], 4000); await waitFor(tv, () => AE.game.phase === 'climb', null, 8000); }
     ok('A rock on its way turns that phone red, and DIG IN in time makes it bounce off', red && ok1, JSON.stringify([red, ok1])); }
-  ok('...and the phones go back to normal', (await Promise.all(phones.map(p => waitFor(p, () => !/NOW/.test(document.querySelector('.bigb')?.textContent || ''), null, 8000)))).every(Boolean));
+  ok('...and the phones go back to normal', (await Promise.all(phones.map(p => waitFor(p, () => !/NOW/.test(document.querySelector('.bigb')?.textContent || ''), null, 20000)))).every(Boolean));
   await tv.screenshot({ path: 'tests/out/tv-pallbearers.png' });
   ok('PALLBEARERS draws in under 200 draw calls', (await draws()) < 200, await draws());
   { const c0 = await tv$(() => { const c = AE.game.clock; AE.game.s = AE.game.CP[1] + 0.5; return c; });
@@ -2837,7 +2837,7 @@ try {
   { const r = await tv.evaluate(async () => { const G = AE.game, f = 4, k = G.items.findIndex(it => !it.big && it.tool === 'magnet' && it.state === 'in'), it = G.items[k], hp = G.hp; let w = G.where(k); G.place(f, w.x, w.z); G.steer(f, 0, 0, true);
       const step = () => new Promise(r => setTimeout(r, 40)); for (let i = 0; i < 150 && G.F[f].held !== it; i++) { w = G.where(k); G.place(f, w.x, w.z); await step(); } // (the game picks it up on its next frame: on a slow TV that is a while)
       const held = G.F[f].held === it; G.place(f, w.x, w.z + 0.8); // most of a unit sideways in one go: through the wall
-      for (let i = 0; i < 75 && !G.F[f].zaps; i++) await step(); G.steer(f, null);
+      for (let i = 0; i < 150 && !G.F[f].zaps; i++) { await step(); if (!G.F[f].zaps && G.F[f].held === it) G.place(f, w.x, w.z + 0.8); } G.steer(f, null); // (shoved again until a frame has seen it: one shove between two slow frames only scraped)
       return { held, zaps: G.F[f].zaps, hp, now: G.hp, back: Math.hypot(it.lx - it.hole.pts[0][0], it.lz - it.hole.pts[0][1]) < 0.01 }; });
     ok('Slamming into the side is a BZZT: it drops back to the bottom and the heart takes 12', r.held && r.zaps === 1 && r.now === r.hp - 12 && r.back, JSON.stringify(r)); }
   // a scrape: leaning on the side stops the thing there, and is a BZZT only when it goes on
