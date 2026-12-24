@@ -8,7 +8,7 @@ export const SCENES = [
   { id: 'safe', no: 3, name: 'THE EXPRESS CAR', tag: 'ONE SAFE. TOO MUCH DYNAMITE.', obj: 'PACK IT · TAKE COVER · GRAB THE GOLD', len: 34 },
   { id: 'posse', no: 4, name: 'THE POSSE', tag: 'THE LAW HAS HORSES TOO.', obj: 'SHOOT THEIR HATS OFF', len: 38 },
   { id: 'steam', no: 5, name: 'FULL STEAM', tag: 'NOBODY HERE CAN DRIVE A TRAIN.', obj: 'SHOVEL COAL · KEEP IT IN THE GREEN', len: 28 },
-  { id: 'bridge', no: 6, name: 'THE BRIDGE', tag: 'WE PUT DYNAMITE ON IT. JUST IN CASE.', obj: 'BLOW IT · AS LATE AS YOU DARE', len: 30 },
+  { id: 'bridge', no: 6, name: 'THE BRIDGE', tag: 'WE PUT DYNAMITE ON IT. JUST IN CASE.', obj: 'BLOW IT · AS LATE AS YOU DARE', len: 24 },
   { id: 'crash', no: 7, name: 'END OF THE LINE', tag: 'THE BRAKES WERE MORE OF A SUGGESTION.', obj: 'JUMP ON GREEN', len: 14 },
   { id: 'street', no: 8, name: 'MAIN STREET', tag: 'DRY GULCH. POPULATION: ANGRY.', obj: 'SHOOT THEIR HATS OFF · DUCK', len: 40 },
   { id: 'noon', no: 9, name: 'HIGH NOON', tag: "THIS TOWN AIN'T BIG ENOUGH.", obj: 'WAIT FOR IT… DRAW!', len: 34 },
@@ -75,7 +75,8 @@ export function tally(stats, { legend, split: sp = { kind: 'honor', thieves: [] 
 }
 
 // the Sheriff's draw at HIGH NOON gets quicker every round (seconds after DRAW!)
-export const sheriffDraw = (round, rnd = Math.random) => Math.max(0.32, 0.62 - round * 0.09 + (rnd() - 0.5) * 0.1);
+// (a quick thumb is 0.3 s, and the TV's own picture and the phone's way back cost another 0.1 to 0.15)
+export const sheriffDraw = (round, rnd = Math.random) => Math.max(0.36, 0.7 - round * 0.09 + (rnd() - 0.5) * 0.1);
 // THE BRIDGE: how close to the charges the posse's train was when it blew. at: the train's distance before the charges
 // (below 0: past them). Answers the grade and the bounty for it.
 export function bridgeGrade(at) {
