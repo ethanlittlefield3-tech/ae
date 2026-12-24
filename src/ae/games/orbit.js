@@ -40,7 +40,7 @@ export default {
   tagline: 'One of you is the moon. The moon is throwing rocks.',
   tags: ['Tiny planet', 'Last one standing', '3 rounds'],
   story: 'Your whole neighbourhood fits on one tiny planet: four houses, a windmill and a barbecue. Tonight the moon has a face, and it has a friend\'s voice, and it is dropping rocks. One hit and you are off the planet. There is only room for one of you down there.',
-  how: ['One friend is the MOON: the stick flies it round the planet, DROP throws one big meteor at the spot under it, SHOWER throws a handful.', 'Everyone else runs and DIVEs. A red ring shows where a meteor lands. One hit and you are off the planet: the LAST ONE STANDING wins the round.', 'Meteors leave glowing MOON ROCKS. Four of them make a SHIELD, and a shield takes one hit for you.', 'Knocked off? Aim your ring and throw PEBBLES at whoever is left. When the clock runs out it is a FULL MOON, and it rains rocks until one is left.'],
+  how: ['One friend is the MOON: the stick flies it round the planet, DROP throws one big meteor at the spot under it, SHOWER throws a handful.', 'Everyone else runs and DIVEs. A red ring shows where a meteor lands. One hit and you are off the planet: the LAST ONE STANDING wins the round.', 'Meteors leave glowing MOON ROCKS. Four of them make a SHIELD, and a shield takes one hit for you.', 'Knocked off? Aim your ring and throw PEBBLES at whoever is left. When time runs out the FULL MOON pulls everyone to its side and rains rocks until one is left.'],
   phone: 'Planet: stick runs, DIVE dashes.\nMoon: stick flies, DROP and SHOWER.\nKnocked off: aim and throw PEBBLES.',
   drinks: 'Knocked off the planet: drink 1. A moon that hits nobody drinks 2. Most points hands out 2.',
   wins: 'Most points: 3 for being the last one standing in a round. The moon gets 1 for each friend it knocks off, 3 a round at most.',
@@ -255,7 +255,8 @@ export default {
         const d = ang(f.p, m.t) * R, b = (m.small ? SBLAST : BLAST) + 0.8; if (d < b) { tangent(m.t, f.p, _a); out.addScaledVector(_a, 3 * (1 - d / b) + 0.5); if (m.k > 0.55 && d < b - 0.5 && f.dcd <= 0) dive = true; } }
       if (out.lengthSq() < 0.01) {
         let best = null, bd = f.shield ? -1 : 99; for (const r of rocks) { if (r.t < 0.5) continue; const d = ang(f.p, r.p); if (d < bd) { bd = d; best = r; } }
-        if (best) tangent(f.p, best.p, out); else { tangent(f.p, moon.sub, out).negate(); out.multiplyScalar(0.5); }
+        if (best) tangent(f.p, best.p, out); else if (full) out.crossVectors(f.p, camF).multiplyScalar(Math.sin(f.botA * 7) > 0 ? 0.5 : -0.5).addScaledVector(tangent(f.p, camF, _a), 0.3); // (round and round the side the TV shows)
+        else { tangent(f.p, moon.sub, out).negate(); out.multiplyScalar(0.5); }
         if (ang(f.p, moon.sub) * R < 2.2 && moon.cd < 0.4) { tangent(moon.sub, f.p, _a); out.addScaledVector(_a, 0.8); }
         out.addScaledVector(_b.crossVectors(f.p, out), Math.sin(T * 0.9 + f.botA) * 0.35);
       }
@@ -302,7 +303,7 @@ export default {
       if (play) { if (!moonF || moonF.seat.bot || moonF.asleep > 2) mi = botMoon(); else { const k = ctx.ctl(moonF.seat); mi = { x: k.x, y: k.y, drop: k.pressed(0), shower: k.pressed(1) }; } }
       const mm = Math.hypot(mi.x, mi.y);
       if (play) { if (mm > 0.15) { moon.sx = mi.x; moon.sy = mi.y; } else { const l = Math.hypot(moon.sx, moon.sy) || 1; moon.sx += (moon.sx / l * 0.3 - moon.sx) * Math.min(1, dt * 1.5); moon.sy += (moon.sy / l * 0.3 - moon.sy) * Math.min(1, dt * 1.5); } } // let go and it keeps circling, slowly
-      const w = MOON_W * (full ? 1.2 : 1) * (play ? 1 : 0.25);
+      const w = MOON_W * (full ? 0.55 : 1) * (play ? 1 : 0.25);
       qy.setFromAxisAngle(YX, moon.sx * w * dt); qx.setFromAxisAngle(XA, -moon.sy * w * dt); moon.Q.multiply(qy).multiply(qx).normalize();
       moon.sub.copy(ZX).applyQuaternion(moon.Q);
       if (play && mi.drop && moon.cd <= 0) drop();
@@ -355,6 +356,8 @@ export default {
         f.v += (sp - f.v) * Math.min(1, dt * (f.dive > 0 ? 30 : 10));
         if (f.stun > 0) f.v *= Math.max(0, 1 - dt * 8);
         if (f.v > 0.01) { f.p.addScaledVector(f.dir, f.v * dt / R).normalize(); pushOut(f.p, 0.35); tangent(f.p, tmp.copy(f.p).add(f.h), f.h); }
+        // a full moon pulls everyone round to the side the TV shows: nobody is hit by a rock they cannot see, and nobody sits it out behind the planet
+        if (full && play) { const front = f.p.dot(camF); if (front < 0.7) { f.p.addScaledVector(camF, (0.7 - front) * Math.min(1, dt * 5)).normalize(); pushOut(f.p, 0.35); tangent(f.p, tmp.copy(f.p).add(f.h), f.h); } }
         // grab rocks
         if (f.stun <= 0 && play) for (let i = rocks.length - 1; i >= 0; i--) { const r = rocks[i]; if (!f.shield && r.t > 0.4 && ang(f.p, r.p) * R < PICK) { rocks.splice(i, 1); f.rocks++; dirty = true; ctx.tone({ type: 'sine', f0: 880 + f.rocks * 120, f1: 1400, dur: 0.1, vol: 0.06 }); if (f.rocks >= SHIELD) { f.shield = true; ctx.sfx('ding', 0.6); ctx.vibrate(f.seat, 120); say(pickOf(SAY.shield(f.seat.name))); } runMsg(f); } } // (a shield is one hit: no stacking them)
       }
