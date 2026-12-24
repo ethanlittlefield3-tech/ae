@@ -279,9 +279,9 @@ export default {
   id: 'prophunt', title: 'PROP HUNT', color: '#FF8A1F', phoneBg: '#1A110A', music: 'prophunt', musicVol: 0.35,
   tagline: 'Hold still. Uncle Dale has a scope.',
   tags: ['Hide and shoot', 'Everyone gets the rifle', 'A round each'],
-  story: 'You are all things on Uncle Dale\'s wall. One of you is Dale, with a rifle.',
+  story: 'You all hide as things on a cabin wall. One of you is the hunter.',
   how: ['THE HUNTER: turn away from the TV while the others hide.', 'HIDING: move next to things that look like you. SWAP to change. Then LOCK IN.', 'Then the hunter looks for you. Only a few bullets.', 'Shot? You are a ghost. HAUNT shakes things to fool the hunter.'],
-  phone: 'HIDING\nStick: move\nSWAP: be something else\nLOCK IN: stay there\n\nHUNTER\nStick: aim\nFIRE',
+  phone: 'HIDING\nStick: move\nSWAP: be something else\nLOCK IN: stay there\nTAUNT: shake for 2 points\n\nHUNTER\nStick: aim\nFIRE: shoot',
   drinks: 'Shot: drink 1. Hunter who hits nobody: drink 2. Most points hands out 3.',
   wins: 'Most points. Stay hidden, and hit friends as the hunter.',
 
@@ -372,19 +372,19 @@ export default {
       get ammo() { return ammo; }, scope, get lastHaunt() { return lastHaunt; }, KINDS,
     };
     // ----- phones -----
-    const stat = e => { if (!e.seat) return; ctx.status(e.seat, { msg: (e === hunter ? 'HUNTER' : e.shot ? 'GHOST' : phase === 'hide' || phase === 'turn' || phase === 'hunt' ? 'YOU ARE: ' + KINDS[e.k].name : 'PROP HUNT') + ` · ${e.pts} PTS` }); };
+    const stat = e => { if (!e.seat) return; ctx.status(e.seat, { msg: (e === hunter ? 'HUNTER' : e.shot ? 'GHOST' : phase === 'hide' || phase === 'turn' || phase === 'hunt' ? 'YOU ARE: ' + KINDS[e.k].name : 'PROP HUNT') + `. ${e.pts} points` }); };
     function screen(e) {
       if (!e.seat) return; stat(e);
       if (phase === 'hide') {
-        if (e === hunter) ctx.screen(e.seat, { kind: 'wait', title: 'TURN AROUND', body: "You have the rifle. Turn your back on the TV and don't peek. Your phone buzzes when it is time.", sub: `${hiders.length} ${hiders.length === 1 ? 'friend is' : 'friends are'} hiding` });
-        else ctx.screen(e.seat, { kind: 'stick', hint: e.locked ? 'Locked in' : 'Move your thing', buttons: [{ label: 'SWAP', sub: KINDS[e.k].name }, { label: e.locked ? 'UNLOCK' : 'LOCK IN', sub: e.locked ? 'you are hidden' : 'when you blend in' }] });
+        if (e === hunter) ctx.screen(e.seat, { kind: 'wait', title: 'TURN AROUND', body: 'Do not look at the TV until the bell rings.', sub: `${hiders.length} ${hiders.length === 1 ? 'friend is' : 'friends are'} hiding` });
+        else ctx.screen(e.seat, { kind: 'stick', hint: e.locked ? 'Locked in' : 'Move', buttons: [{ label: 'SWAP', sub: KINDS[e.k].name }, { label: e.locked ? 'UNLOCK' : 'LOCK IN', sub: e.locked ? 'move again' : 'stay here' }] });
       } else if (phase === 'turn' || phase === 'hunt') {
         if (e === hunter) ctx.screen(e.seat, { kind: 'stick', hint: 'Aim the scope', buttons: [{ label: 'FIRE', sub: `${ammo} bullet${ammo === 1 ? '' : 's'} left` }] });
-        else if (e.shot) ctx.screen(e.seat, { kind: 'one', label: { label: 'HAUNT', sub: 'rattle stuff near the scope' }, theme: { acc: '#9FE8FF' } });
-        else ctx.screen(e.seat, { kind: 'stick', hint: 'Creep (slowly!)', buttons: [{ label: 'TAUNT', sub: e.taunts < 3 ? `+2 points · ${3 - e.taunts} left` : 'all used up' }] });
+        else if (e.shot) ctx.screen(e.seat, { kind: 'one', label: { label: 'HAUNT', sub: 'shake a thing, fool the hunter' }, theme: { acc: '#9FE8FF' } });
+        else ctx.screen(e.seat, { kind: 'stick', hint: 'Move slowly', buttons: [{ label: 'TAUNT', sub: e.taunts < 3 ? `shake: +2 points, ${3 - e.taunts} left` : 'none left' }] });
       } else if (phase === 'reveal') {
-        ctx.screen(e.seat, { kind: 'wait', title: e === hunter ? `${e.hits} hit${e.hits === 1 ? '' : 's'}` : e.shot ? 'You got shot' : 'You survived!', body: e === hunter ? (e.hits === hiders.length && hiders.length ? 'You cleared the wall. +4.' : 'Next round, somebody else gets the rifle.') : e.shot ? 'Drink 1 at the end.' : '+4 points. Nobody suspected a thing.', sub: `${e.pts} points so far` });
-      } else ctx.screen(e.seat, { kind: 'wait', title: 'PROP HUNT', body: phase === 'intro' ? 'Watch the TV: who gets the rifle?' : 'Final scores on the TV.' });
+        ctx.screen(e.seat, { kind: 'wait', title: e === hunter ? `${e.hits} hit${e.hits === 1 ? '' : 's'}` : e.shot ? 'You got shot' : 'You survived!', body: e === hunter ? (e.hits === hiders.length && hiders.length ? 'You got everyone. +4 points.' : 'Next round: a new hunter.') : e.shot ? 'Drink 1 at the end.' : '+4 points.', sub: `${e.pts} points so far` });
+      } else ctx.screen(e.seat, { kind: 'wait', title: 'PROP HUNT', body: phase === 'intro' ? 'Who is the hunter? Watch the TV.' : 'Final scores on the TV.' });
     }
     const screens = () => E.forEach(screen);
 
@@ -417,7 +417,8 @@ export default {
       silM.instanceColor.needsUpdate = true;
       scope.x = 0; scope.y = 9; phase = 'hide'; phaseT = HIDE; scopeOn(false);
       el.round.textContent = `${round}/${ROUNDS}`; el.gname.textContent = hunter.name; el.gun.style.setProperty('--pc', hunter.color);
-      screens(); sfx('ph-bell', 'ding', 0.7); ctx.banner(`${hunter.name} GETS THE RIFLE`, 'TURN AROUND. NO PEEKING.', 2.6);
+      screens(); sfx('ph-bell', 'ding', 0.7); ctx.banner(`${hunter.name} IS THE HUNTER`, '', 2.6);
+      ctx.brief({ title: `${hunter.name} IS THE HUNTER`, text: `${hunter.name}: turn around now. Everyone else: hide.`, each: s => s === hunter.seat ? { title: 'YOU ARE THE HUNTER', body: 'Turn around. Do not look until the bell rings.\n\nThen:\nStick: aim\nFIRE: shoot your friends' } : { title: 'YOU ARE HIDING', body: 'Go next to things that look like you.\n\nStick: move\nSWAP: be something else\nLOCK IN: stay there\nTAUNT, later: shake for 2 points' } });
     }
     function startTurn() {
       phase = 'turn'; phaseT = TURN; sv.x = sv.y = 0; for (const e of hiders) { e.locked = true; e.tag.visible = false; e.tilt = 0; }
@@ -430,7 +431,7 @@ export default {
       for (const e of left) { e.pts += 4; e.ch.root.visible = true; e.ch.st.move = 'cheer'; e.ch.root.position.set(e.x, e.y - KINDS[e.k].h / 2, 3); e.pop = 0; e.ch.st.vy = 5.5; e.ch.st.y = 0.01; burst(e.x, e.y, KINDS[e.k], 8); e.tag.visible = true; e.tag.position.set(e.x, e.y - KINDS[e.k].h / 2 + e.ch.height * CH + 0.35, 7); }
       if (hiders.length && !left.length) { hunter.pts += 4; say(pickOf(SAY.clear(hunter.name))); }
       if (!hunter.hits && hiders.length) { hunter.blanks++; say(pickOf(SAY.none(hunter.name))); }
-      ctx.banner(left.length ? `${left.length} SURVIVED` : 'WALL CLEARED', left.length ? left.map(e => e.name).join(' · ') : `${hunter.name} GOT EVERYONE`, 2.6);
+      ctx.banner(left.length ? `${left.length} SURVIVED` : 'WALL CLEARED', left.length ? left.map(e => e.name).join(', ') : `${hunter.name} GOT EVERYONE`, 2.6);
       if (!left.length) sfx('ph-win', 'ding', 0.8); else sfx('ph-bell', 'ding', 0.6);
       screens();
     }
@@ -578,7 +579,7 @@ export default {
       const tock = (phase === 'hunt' || phase === 'hide') && phaseT > 10 ? Math.ceil(phaseT) : -1;
       if (tock !== tockAt) { tockAt = tock; if (tock > 0) ctx.noise({ dur: 0.02, vol: 0.022, f: tock % 2 ? 3300 : 2300 }); }
       if (tick !== tickAt) { tickAt = tick; if (tick > 0) ctx.tone(phase === 'turn' ? { type: 'square', f0: 660, dur: 0.12, vol: 0.09 } : { type: 'sine', f0: tick <= 3 ? 1200 : 900, dur: 0.05, vol: tick <= 3 ? 0.09 : 0.05 }); }
-      if (phase === 'hunt') { const p = aimPoint(); for (const e of hiders) { if (e.shot || !e.seat) continue; const K = KINDS[e.k], on = Math.abs(p.x - e.x) < K.w / 2 + 0.7 && Math.abs(p.y - e.y) < K.h / 2 + 0.7; if (on !== e.onMe) { e.onMe = on; if (on && t - e.aimed > 1.5) { e.aimed = t; ctx.vibrate(e.seat, 90); } ctx.status(e.seat, { msg: on ? 'THE SCOPE IS ON YOU. FREEZE.' : 'YOU ARE: ' + KINDS[e.k].name + ` · ${e.pts} PTS` }); } } }
+      if (phase === 'hunt') { const p = aimPoint(); for (const e of hiders) { if (e.shot || !e.seat) continue; const K = KINDS[e.k], on = Math.abs(p.x - e.x) < K.w / 2 + 0.7 && Math.abs(p.y - e.y) < K.h / 2 + 0.7; if (on !== e.onMe) { e.onMe = on; if (on && t - e.aimed > 1.5) { e.aimed = t; ctx.vibrate(e.seat, 90); } if (on) ctx.status(e.seat, { msg: 'SCOPE ON YOU. STAY STILL.' }); else stat(e); } } }
       drawThings(dt);
       // the scope: aim, then a zoomed render of the wall for the disc
       if (disc.visible) {
@@ -604,10 +605,10 @@ export default {
       html(el.ammo, phase === 'hunt' || phase === 'turn' ? Array.from({ length: Math.max(3, hiders.length + 2) }, (_, i) => `<i class="${i < ammo ? '' : 'gone'}"></i>`).join('') : '');
       const left = hiders.filter(e => !e.shot).length;
       html(el.note, phase === 'hide' ? `<span><b style="color:${esc(hunter.color)}">${esc(hunter.name)}</b>: TURN AROUND. NO PEEKING.</span><small>Everyone else: blend in, then LOCK IN.</small>`
-        : phase === 'hunt' || phase === 'turn' ? `<span><b>${left}</b> ${left === 1 ? 'PROP' : 'PROPS'} ON THE WALL</span><small>Shots: ${ammo}. A miss smashes Uncle Dale's stuff.</small>`
-        : phase === 'reveal' ? `<span><b>${left}</b> SURVIVED</span><small>${round < ROUNDS ? 'The rifle goes to the next one.' : 'That was the last round.'}</small>` : '');
+        : phase === 'hunt' || phase === 'turn' ? `<span><b>${left}</b> STILL HIDDEN</span><small>Bullets left: ${ammo}</small>`
+        : phase === 'reveal' ? `<span><b>${left}</b> SURVIVED</span><small>${round < ROUNDS ? 'Next: a new hunter.' : 'That was the last round.'}</small>` : '');
       let mid = '';
-      if (phase === 'turn') mid = `<h2 class="big">${Math.max(1, Math.ceil(phaseT))}</h2><p><b style="color:${esc(hunter.color)}">${esc(hunter.name)}</b>, LOOK AT THE TV. FIND THEM.</p>`;
+      if (phase === 'turn') mid = `<h2 class="big">${Math.max(1, Math.ceil(phaseT))}</h2><p><b style="color:${esc(hunter.color)}">${esc(hunter.name)}</b>, TURN BACK. SHOOT YOUR FRIENDS.</p>`;
       else if (phase === 'final') { const rows = [...E.filter(e => e.seat)].sort((a, b) => b.pts - a.pts); mid = `<h2>FINAL SCORES</h2><div class="final">${rows.map((e, i) => `<div style="--pc:${esc(e.color)}"><em>${i + 1}</em><span>${esc(e.name)}</span><b>${e.pts}</b></div>`).join('')}</div>`; }
       html(el.mid, mid); el.mid.className = 'ph-mid p-' + phase;
       const rows = phase === 'hide' ? E : [...E].sort((a, b) => b.pts - a.pts);

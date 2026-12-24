@@ -22,10 +22,10 @@ const G_ = { box: (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl: (a, b, h, s 
 
 const DOC = {
   intro: ['This is Dr. Nobody. I am on a boat. You will be fine. Probably.', 'Dr. Nobody here, on speakerphone. Whoever has the tweezers: you are the doctor now.', 'Dr. Nobody. I cannot come in. Just get the stuff out and do not touch the sides.'],
-  go: 'Five things. Four minutes. Do NOT touch the sides.',
+  go: 'Get all five out. Do NOT touch the sides.',
   zap: ['I heard that from the boat.', 'The SIDES. What did I say about the sides.', 'That is coming out of your pay. You do not get paid.', 'Again? He is not a toaster.', 'Steady hands, people.'],
   out: ['One out. Put it in the dish, not your pocket.', 'Lovely. Do not tell me what that was.', 'Out! Somebody frame that.', 'Nice. Keep going.'],
-  twitch: 'HE IS GOING TO TWITCH! Hands still!',
+  twitch: 'TWITCH COMING! LET GO!',
   low: 'His heart is not happy. Neither am I. I am on a boat.',
   late: 'Thirty seconds. Pull faster. Carefully. Faster.',
   all: 'All five out. He is cured. Send him the bill.',
@@ -88,9 +88,9 @@ export default {
   tagline: 'One of you swallowed five things. The rest of you are the doctor now.',
   tags: ['Steady hands', 'Surgeons vs the patient', '4 minutes'],
   story: 'One of you swallowed five things. Everyone else has to get them out.',
-  how: ['SURGEONS: each thing says which tool lifts it. Hold GRAB on it.', 'Carry it slowly to the green end. Touch the side and it drops.', 'Too many touches and the patient\'s heart stops.', 'THE PATIENT: squirm and TWITCH to make them miss.'],
+  how: ['SURGEONS: each thing says which tool lifts it. Hold GRAB on it.', 'Carry it slowly to the green ring. Touch the side and it drops.', 'Too many touches and the patient\'s heart stops.', 'THE PATIENT: squirm and TWITCH to make them miss.'],
   phone: 'SURGEON\nStick: move your tool\nGRAB: hold to carry\n\nPATIENT\nStick: squirm\nTWITCH (3 a game) and GROAN',
-  drinks: 'All five out: the patient drinks 2. If not, the surgeons drink 1.',
+  drinks: 'All five out: the patient drinks 2. If not, the surgeons drink 1. Heart stopped: the last buzz drinks 2.',
   wins: 'Surgeons: get all five out in time. Patient: stop them.',
 
   create(ctx) {
@@ -201,31 +201,31 @@ export default {
 
     // ----- the phones -----
     function docScreen(f) {
-      const lab = f.held ? { label: 'LET GO', sub: 'puts it down' } : { label: 'GRAB', sub: TOOL[f.tool].name.toLowerCase() };
+      const lab = f.held ? { label: 'KEEP HOLDING', sub: 'let go to drop it' } : { label: 'GRAB', sub: 'hold it on a thing' };
       ctx.screen(f.seat, { kind: 'stick', hint: 'Move the ' + TOOL[f.tool].name.toLowerCase(), buttons: [lab] });
     }
-    function patScreen() { ctx.screen(patSeat, { kind: 'stick', hint: 'Squirm', buttons: [{ label: 'TWITCH', sub: tw ? `${tw} left` : 'none left' }, { label: 'GROAN', sub: 'say something' }] }); }
+    function patScreen() { ctx.screen(patSeat, { kind: 'stick', hint: 'Squirm', buttons: [{ label: 'TWITCH', sub: tw ? `jerk your body: ${tw} left` : 'none left' }, { label: 'GROAN', sub: 'just noise' }] }); }
     for (const f of F) docScreen(f);
     patScreen();
     function docMsg(f) {
-      if (phase === 'intro') return `${TOOL[f.tool].name}. ${TOOL[f.tool].how}`;
-      if (f.stun > 0) return 'BZZT! Hands shaking…';
-      if (f.held) return `Carry ${f.held.name} to the green ring. Slowly.`;
+      if (phase === 'intro') return `YOU HAVE THE ${TOOL[f.tool].name}`;
+      if (f.stun > 0) return 'BZZT! Wait a second.';
+      if (f.held) return 'Slowly, to the green ring.';
       const at = awakeTools(), mine = items.filter(it => it.state === 'in' && !it.big && canLift(it.k, f.tool, at)), big = items.find(it => it.big && it.state === 'in');
-      if (mine.length) return `${TOOL[f.tool].name}: ${mine.map(it => `${it.name} (${it.hole.name})`).join(', ')}`;
-      if (big) return `Help with ${big.name} in ${big.hole.name}: it takes two hands.`;
-      return 'Nothing left for your tool. Keep your hands out of the way.';
+      if (mine.length) return `Get: ${mine.map(it => `${it.name} (${it.hole.name})`).join(', ')}`;
+      if (big) return `Help lift ${big.name} (${big.hole.name})`;
+      return 'Nothing left for you. Stay clear.';
     }
     function paint() {
       const at = awakeTools();
       el.list.innerHTML = items.map(it => {
-        const who = it.big ? `${handsFor(awakeDocs().length)} HANDS` : canLift(it.k, it.tool, at) && !at.includes(it.tool) ? 'ANY TOOL' : TOOL[it.tool].name;
+        const who = it.big ? handsFor(awakeDocs().length) > 1 ? '2 PEOPLE' : 'ANY TOOL' : canLift(it.k, it.tool, at) && !at.includes(it.tool) ? 'ANY TOOL' : TOOL[it.tool].name;
         const col = it.big ? '#FFFFFF' : TOOL[it.tool].col, st = it.state === 'out' ? ' out' : it.by.length ? ' held' : '';
         return `<li class="${st}"><span class="tl" style="--tc:${col}">${who}</span><span class="nm">${esc(it.name)}</span><span class="wh">${it.state === 'out' ? 'OUT' : esc(it.hole.name)}</span></li>`;
       }).join('');
       el.tw.innerHTML = Array.from({ length: BODY.twitches }, (_, i) => `<i class="${i < tw ? 'on' : ''}">⚡</i>`).join('');
       for (const f of F) { const m = docMsg(f); if (m !== f.msg) { f.msg = m; ctx.status(f.seat, { msg: m }); } }
-      const pm = phase === 'intro' ? 'You are the PATIENT. Squirm with the stick, TWITCH three times, GROAN whenever.' : tell > 0 ? 'TWITCHING…' : tw ? `TWITCH when they are carrying something. ${tw} left.` : 'No twitches left. Squirm. Groan.';
+      const pm = phase === 'intro' ? 'YOU ARE THE PATIENT' : tell > 0 ? 'TWITCHING…' : tw ? 'TWITCH while they carry something.' : 'No twitches left. Squirm.';
       if (pm !== P_.msg) { P_.msg = pm; ctx.status(patSeat, { msg: pm }); }
     }
 
@@ -238,7 +238,7 @@ export default {
       if (it.by.includes(f)) return; it.by.push(f); f.held = it; f.suck = 0; docScreen(f);
       if (!it.big) { const w = worldOf(it); it.wx = w.x; it.wz = w.z; it.vx = it.vz = 0; }
       ctx.sfx(f.tool === 'plunger' ? 'nb-thwop' : 'nb-clink', 0.6, f.tool === 'magnet' ? 0.8 : 1.3); ctx.vibrate(f.seat, 30);
-      if (it.big && it.by.length < handsFor(awakeDocs().length)) pop(worldOf(it).x, worldOf(it).z, 'NEEDS ANOTHER HAND', 'warn');
+      if (it.big && it.by.length < handsFor(awakeDocs().length)) pop(worldOf(it).x, worldOf(it).z, 'NEEDS 2 PEOPLE', 'warn');
     }
     function zap(it, f, at) {
       const w = { x: BX + body.x + at.x, z: body.z + at.z };
@@ -333,12 +333,13 @@ export default {
       el.stamp.innerHTML = k === 'all' ? `CURED<small>all five out</small>` : k === 'flat' ? `FLATLINE<small>${esc(patSeat.name)} wins</small>` : `TIME<small>${stillIn.length} still inside</small>`; el.stamp.className = 'stamp on ' + (k === 'all' ? 'ok' : 'dead');
       ctx.sfx(k === 'all' ? 'nb-win' : 'nb-lose', 0.8); if (k === 'flat') ctx.tone({ type: 'sine', f0: 1000, f1: 1000, dur: 1.6, vol: 0.05 });
       bubble(k === 'all' ? 'I FEEL AMAZING' : k === 'flat' ? 'x_x' : 'STILL GOT IT IN ME', 3);
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: k === 'all' ? 'Cured!' : k === 'flat' ? 'Flatline' : 'Out of time', body: `You got ${f.out} out${f.zaps ? ` and buzzed ${f.zaps} time${f.zaps > 1 ? 's' : ''}` : ''}.` });
-      ctx.screen(patSeat, { kind: 'wait', title: k === 'all' ? 'Cured. Drink 2.' : 'You win', body: k === 'all' ? 'They got all five out of you.' : k === 'flat' ? 'You flatlined on them.' : 'Some of it is still in there. It is yours now.' });
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: k === 'all' ? 'All five out!' : k === 'flat' ? 'The heart stopped' : 'Out of time', body: `You got ${f.out} out${f.zaps ? ` and buzzed ${f.zaps} time${f.zaps > 1 ? 's' : ''}` : ''}.` });
+      ctx.screen(patSeat, { kind: 'wait', title: k === 'all' ? 'Cured. Drink 2.' : 'You win', body: k === 'all' ? 'They got all five out of you.' : k === 'flat' ? 'They buzzed you too many times.' : 'They ran out of time.' });
       paint();
     }
 
-    ctx.banner('DR. NOBODY', `the patient: ${patSeat.name}`, 2.6); say(pick(DOC.intro)); paint();
+    ctx.banner('DR. NOBODY', '', 2.6); say(pick(DOC.intro)); paint();
+    ctx.brief({ title: `${patSeat.name} IS THE PATIENT`, text: 'Everyone else: get the five things out.', each: s => { const f = F.find(f => f.seat === s); return !f ? { title: 'YOU ARE THE PATIENT', body: 'Make them touch the sides.\n\nStick: squirm\nTWITCH: jerk your body, 3 times a game\nGROAN: just noise' } : { title: `YOU HAVE THE ${TOOL[f.tool].name}`, body: `Get out what the TV lists for ${TOOL[f.tool].name}.\n\nStick: move\nGRAB: ${TOOL[f.tool].how}\nCarry it slowly to the green ring. Do not touch the sides.` }; } });
     for (const f of F) f.home = [f.x, f.z];
 
     const v3 = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), C = new THREE.Color();
@@ -358,7 +359,7 @@ export default {
         if (!P_.auto && (Math.abs(c.x) + Math.abs(c.y) > 0.2 || inp.tw || inp.groan)) P_.active = true;
         const sx = live ? inp.x * BODY.squirm : 0, sz = live ? -inp.y * BODY.squirm : 0, mv = 0.12 * dt; // the squirm creeps, it never jumps
         squirm.x += clamp(sx - squirm.x, -mv, mv); squirm.z += clamp(sz - squirm.z, -mv, mv);
-        if (inp.tw) { if (!startTwitch(inp.x, -inp.y) && live && !P_.auto) ctx.status(patSeat, { msg: tw ? 'Not yet: wait a moment.' : 'No twitches left.' }); }
+        if (inp.tw) { if (!startTwitch(inp.x, -inp.y) && live && !P_.auto) ctx.status(patSeat, { msg: tw ? 'Not yet. Wait a moment.' : 'No twitches left.' }); }
         if (inp.groan && P_.groanT <= 0 && phase !== 'end') { P_.groanT = 2.5; bubble(pick(GROAN), 1.8); ctx.sfx('nb-groan', 0.5, 0.7); }
         P_.groanT -= dt;
         if (tell > 0 && (tell -= dt) <= 0) { tell = 0; kick(); paint(); }

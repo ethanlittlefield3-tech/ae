@@ -616,7 +616,7 @@ try {
     ok('The badge goes to somebody else at the next stop', await waitFor(tv, c => AE.state !== 'game' || (AE.game.stop === 1 && !!AE.game.cop && AE.game.cop.i !== c), ci, 90000)); }
   ok('After the last stop the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && AE.card, null, 150000));
   { // a suspect is booked only when they fail every test at a stop, and idle phones do not fail every test kind, so a night can end with nobody booked
-    const r = await tv$(() => AE.card.rows.map(r => { const m = /booked (\d+) as the cop/.exec(r.note || ''); return [r.take, r.give, !!r.win, m ? +m[1] : -1]; })), cops = r.filter(x => x[3] >= 0);
+    const r = await tv$(() => AE.card.rows.map(r => { const m = /arrested (\d+) as the cop/.exec(r.note || ''); return [r.take, r.give, !!r.win, m ? +m[1] : -1]; })), cops = r.filter(x => x[3] >= 0);
     ok('Failed tests are sips; a cop hands out 1 per booking, and a cop who booked nobody drinks 1', r.reduce((a, x) => a + x[0], 0) >= 7 && cops.length > 0 && cops.every(x => x[3] > 0 ? x[1] === Math.min(3, x[3]) : x[1] === 0 && x[0] >= 1) && r.every(x => x[3] >= 0 || x[1] === 0), JSON.stringify(r)); }
   ok('The bodycam filter is gone afterwards', (await tv$(() => document.getElementById('cv').style.filter)) === '');
   await waitFor(tv, () => AE.card && AE.card.phase === 'tally', null, 12000);
@@ -2689,7 +2689,7 @@ try {
   { const k = await tv$(() => { const G = AE.game, k = G.items.findIndex(it => !it.big && it.tool === 'tweezers'); const w = G.where(k); G.place(0, w.x, w.z); return k; });
     const b = phones[0].locator('.bigb[data-i="0"]'); await b.dispatchEvent('pointerdown', { pointerId: 150, pointerType: 'touch', bubbles: true });
     ok('Holding GRAB on it picks it up', await waitFor(tv, k => AE.game.F[0].held === AE.game.items[k], k, 6000));
-    ok('...and the phone\'s button says LET GO', await waitFor(phones[0], () => /LET GO/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000));
+    ok('...and the phone\'s button says KEEP HOLDING', await waitFor(phones[0], () => /KEEP HOLDING/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 6000));
     await phones[0].evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 150, pointerType: 'touch', bubbles: true })));
     ok('Letting go puts it down where it is', await waitFor(tv, k => !AE.game.F[0].held && AE.game.items[k].state === 'in' && !AE.game.items[k].by.length, k, 6000)); }
   // the stick moves the tool
