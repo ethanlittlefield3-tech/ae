@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rng } from '../src/ae/rng.js';
-import { makeBomb, makeStage, solve, deal, evalCond, resolve, scrapText, COLORS } from '../src/ae/games/redone-logic.js';
+import { makeBomb, makeStage, solve, trueScraps, deal, evalCond, resolve, scrapText, COLORS } from '../src/ae/games/redone-logic.js';
 import { openCard, give, finish, totals, nextPicker } from '../src/ae/drinks.js';
 
 test('a bomb has the wires, serial, light, batteries and sticker the manual talks about', () => {
@@ -14,6 +14,7 @@ test('a bomb has the wires, serial, light, batteries and sticker the manual talk
     assert.match(b.serial, /^[A-Z][0-9][A-Z][0-9]$/);
     assert.ok(b.batteries >= 1 && b.batteries <= 3);
     assert.ok(b.light && b.sticker);
+    assert.ok(!/[BIOQSZ]/.test(b.serial), `no letter that reads as a number from the couch: ${b.serial}`);
   }
 });
 
@@ -29,6 +30,8 @@ test('every stage of the manual names exactly one wire, and it is the safe one',
       const named = solve(st, b, live);
       assert.deepEqual(named, [st.safe], `seed ${s} level ${level} k ${k} cut ${cut}: the scraps name ${named}, the safe wire is ${st.safe}`);
       for (const sc of st.scraps) assert.ok(scrapText(sc).length > 12);
+      const t = trueScraps(st, b, live), end = t[t.length - 1]; // (what the TV shows after a BANG)
+      assert.equal(live[resolve(end.target, live.map(i => b.wires[i]))], st.safe, 'the scraps shown after a BANG name the safe wire');
       live = live.filter(i => i !== st.safe); n++;
     }
   }
@@ -100,12 +103,19 @@ test('Every catalog line matches its game file (id, title, colour, tagline, tags
 });
 
 // ----- HIGHJACK: the script, the questions, the review and the drinks -----
-import { SCENES, sceneIndex, ASKS, PREZ, asksFor, topAsk, voted, review, credit, goofs, tally } from '../src/ae/games/highjack-logic.js';
+import { SCENES, sceneIndex, fallPlan, target as hjTarget, ASKS, PREZ, asksFor, topAsk, voted, review, credit, goofs, tally } from '../src/ae/games/highjack-logic.js';
 test('HIGHJACK is ten scenes in order, about five minutes long', () => {
   assert.equal(SCENES.length, 10); assert.deepEqual(SCENES.map(s => s.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.equal(sceneIndex('drop'), 0); assert.equal(sceneIndex('end'), 9); assert.equal(sceneIndex('nope'), -1);
   const len = SCENES.reduce((a, s) => a + s.len, 0); assert.ok(len >= 240 && len <= 330, `${len} s`);
   assert.ok(SCENES.every(s => s.name && s.obj && s.tag));
+});
+test('HIGHJACK: however short the movie, the earliest pull still floats down to the jet before the skydive is over', () => {
+  for (const len of [0.1, 0.65, 1, 1.4, 3]) { const F = fallPlan(len), top = F.zone[1] + F.early, down = (F.a0 - top) / F.v + (top + 2.9) / F.chute; // (2.9: a wing lies that much lower than the roof)
+    assert.ok(F.secs > down + 1, `${len}: ${F.secs} s for ${down} s`); assert.ok((F.a0 - F.zone[1]) / F.v > 7, 'and there is some falling first'); }
+});
+test('HIGHJACK: a short movie asks for a smaller box office than a long one, and a big crew for a bigger one', () => {
+  assert.ok(hjTarget(4, 0.65) < hjTarget(4) && hjTarget(4) < hjTarget(4, 1.4)); assert.ok(hjTarget(7) > hjTarget(2));
 });
 test('each crew member gets three different questions for the President, and the most picked one gets asked', () => {
   for (let s = 1; s < 50; s++) { const q = asksFor(rng(s)); assert.equal(q.length, 3); assert.equal(new Set(q).size, 3); assert.ok(q.every(i => ASKS[i])); }
@@ -130,7 +140,7 @@ test('HIGHJACK drinks: every screw-up is a sip (3 at most), the MVP hands out 3,
   assert.ok(tally([{ id: 'a', pts: 0 }], {}).every(r => r.give === 0 && !r.win), 'no points, no MVP');
 });
 test('the drinks card notes are short (they sit under each player)', () => {
-  const all = [{}, { kos: 9 }, { hits: 12 }, { bull: 1 }, { finish: 1 }, { boss: 30 }, { booted: 1 }, { sucked: 1 }, { missed: 1 }, { charred: 1 }, { off: 1 }, { flat: 3 }, { splat: 1 }, { blown: 4 }, { plant: 9 }, { kos: 1 }, { hits: 1 }];
+  const all = [{}, { kos: 9 }, { hits: 12 }, { bull: 1 }, { cash: 12 }, { finish: 1 }, { boss: 30 }, { booted: 1 }, { sucked: 1 }, { missed: 1 }, { charred: 1 }, { off: 1 }, { flat: 3 }, { splat: 1 }, { blown: 4 }, { plant: 9 }, { kos: 1 }, { hits: 1 }];
   for (const s of all) assert.ok(credit(s).length <= 15, credit(s));
 });
 
@@ -156,6 +166,17 @@ test('LIQUID: a cliff is sheer on the ridges and rapids (or a waterfall) in the 
     const ridge = C.h(x, cl.s - 0.5) - C.h(x, cl.s + 0.5), creek = C.h(C.c(cl.s), cl.s - 0.5) - C.h(C.c(cl.s), cl.s + 0.5);
     assert.ok(ridge > cl.d * 0.85, `the ${cl.name} at ${cl.s.toFixed(0)} is not sheer on the ridge (${ridge.toFixed(1)} of ${cl.d})`);
     assert.ok(creek < cl.d * 0.5, `the ${cl.name} at ${cl.s.toFixed(0)} is a wall in the creek too`);
+  }
+});
+test('LIQUID: every ice lane is ice from end to end, clear of the creek, and never steps down like a cliff', () => {
+  for (const len of [1600, 2400, 3400]) {
+    const C = makeCourse(len); assert.equal(C.lanes.length, 3);
+    for (const l of C.lanes) for (let s = l.s0 + 9; s < l.s1 - 9; s += 1) {
+      const foot = s > C.cliffs[0].s + 10 && s < C.cliffs[0].s + 26; // (at the foot of the snowfield a chute may run out into the creek)
+      const x = l.x(s); assert.ok(foot || C.surf(x, s) === 1, `length ${len}: the lane is not ice at ${s.toFixed(0)}`);
+      assert.ok(foot || Math.abs(x - C.c(s)) > LQ_GW + 2, `length ${len}: the lane runs into the creek at ${s.toFixed(0)}`);
+      if (!C.ramps.some(k => Math.abs(s - k) < 3)) assert.ok(C.h(x, s) - C.h(x, s + 1) < 1.6, `length ${len}: the lane drops ${(C.h(x, s) - C.h(x, s + 1)).toFixed(1)} at ${s.toFixed(0)}`);
+    }
   }
 });
 test('LIQUID: a short test mountain has the same sections in the same order', () => {
@@ -226,7 +247,7 @@ test('SUBMARINE drinks: screw-ups are sips (3 at most), the MVP hands out 3, the
   for (const r of sbTally([{ id: 'x', pts: 9, catches: 9 }, { id: 'y', pts: 9, kos: 9 }], { pick: ['y'] })) assert.ok(r.note.length <= 15, r.note);
 });
 
-import { ROLES as MH_ROLES, rolesFor as mhRoles, coverFor as mhCover, SCENES as MH_SCENES, sceneIndex as mhScene, NAMES as MH_NAMES, namesFor as mhNames, topPick as mhTop, voted as mhVoted, touchdown as mhTouch, SAFE_VY as MH_SAFE, PAD_HALF as MH_PAD, inBand as mhIn, scaleBand as mhBand, CHUTE as MH_CHUTE, chuteGrade as mhChute, target as mhTarget, money as mhMoney, headline as mhHead, credit as mhCredit, tally as mhTally } from '../src/ae/games/moonheist-logic.js';
+import { ROLES as MH_ROLES, rolesFor as mhRoles, coverFor as mhCover, SCENES as MH_SCENES, sceneIndex as mhScene, NAMES as MH_NAMES, namesFor as mhNames, topPick as mhTop, voted as mhVoted, touchdown as mhTouch, SAFE_VY as MH_SAFE, PAD_HALF as MH_PAD, howFor as mhHow, READ as MH_READ, cardDone as mhCard, readTime as mhRead, needle as mhNeedle, burnBand as mhBurn, lockTurns as mhLocks, inBand as mhIn, CHUTE as MH_CHUTE, chuteGrade as mhChute, target as mhTarget, money as mhMoney, headline as mhHead, credit as mhCredit, tally as mhTally } from '../src/ae/games/moonheist-logic.js';
 test('MOON HEIST hands out a different job to every crook, and every job has somebody covering it', () => {
   assert.equal(MH_ROLES.length, 7); assert.equal(new Set(MH_ROLES.map(r => r.id)).size, 7);
   for (let n = 1; n <= 7; n++) {
@@ -235,11 +256,33 @@ test('MOON HEIST hands out a different job to every crook, and every job has som
   }
   assert.deepEqual(mhRoles(1), ['pilot'], 'one player is the pilot first');
 });
-test('MOON HEIST is twelve scenes from the launch to the split, each lead is a real job', () => {
-  assert.equal(MH_SCENES.length, 12); assert.equal(new Set(MH_SCENES.map(s => s.id)).size, 12);
-  assert.equal(MH_SCENES[0].id, 'pitch'); assert.equal(MH_SCENES[1].id, 'launch'); assert.equal(MH_SCENES[11].id, 'split');
-  MH_SCENES.forEach((s, i) => { assert.equal(s.no, i + 1); assert.equal(mhScene(s.id), i); assert.ok(s.name && s.obj, s.id); if (s.lead) assert.ok(MH_ROLES.some(r => r.id === s.lead), s.id); });
-  assert.ok(MH_SCENES.reduce((a, s) => a + s.len, 0) > 420, 'a long movie, about eight minutes');
+test('MOON HEIST is ten scenes from the plan to the split, each lead is a real job', () => {
+  assert.equal(MH_SCENES.length, 10); assert.equal(new Set(MH_SCENES.map(s => s.id)).size, 10);
+  assert.equal(MH_SCENES[0].id, 'pitch'); assert.equal(MH_SCENES[1].id, 'launch'); assert.equal(MH_SCENES[9].id, 'split');
+  MH_SCENES.forEach((s, i) => { assert.equal(s.no, i + 1); assert.equal(mhScene(s.id), i); assert.ok(s.name && s.obj && s.story, s.id); if (s.lead) assert.ok(MH_ROLES.some(r => r.id === s.lead), s.id); });
+  const play = MH_SCENES.reduce((a, s) => a + s.len, 0); assert.ok(play > 300 && play < 480, 'five to eight minutes of play: ' + play);
+});
+test('MOON HEIST cards: short words, and every phone in every crew gets something to do in every scene', () => {
+  for (const s of MH_SCENES) {
+    if (s.id === 'split') { assert.ok(!s.how, 'the split explains itself'); continue; }
+    assert.ok(s.story.split(' ').length <= 12, s.id + ' story'); assert.ok(s.id === 'pitch' || s.how.length <= 3, s.id + ' lines');
+    for (const [who, words] of s.how) { assert.ok(words.split(' ').length <= 16, words); assert.ok(['ALL', 'ELSE'].includes(who) || /^\d$/.test(who) || MH_ROLES.some(r => r.id === who), who); }
+    for (let n = 1; n <= 7; n++) for (let i = 0; i < n; i++) { const jobs = MH_ROLES.filter(r => mhCover(r.id, n) === i).map(r => r.id); assert.ok(mhHow(s, jobs, n <= 2).length, `${s.id}, crew of ${n}, crook ${i}`); }
+  }
+  const launch = MH_SCENES[1]; assert.equal(mhHow(launch, ['pilot']).length, 1); assert.equal(mhHow(launch, ['hacker']).length, 1); assert.notEqual(mhHow(launch, ['pilot'])[0], mhHow(launch, ['hacker'])[0]);
+  assert.equal(mhHow(launch, ['pilot'], true).length, 2, 'in a crew of two the pilot also burns');
+});
+test('MOON HEIST cards wait for READY: all ready goes at once, most ready gives the rest six seconds, nobody is waited for longer than the most', () => {
+  assert.equal(mhCard({ ready: 3, of: 7, t: 15 }), false); assert.equal(mhCard({ ready: 7, of: 7, t: 0.2 }), false); assert.equal(mhCard({ ready: 7, of: 7, t: MH_READ.min }), true);
+  assert.equal(mhCard({ ready: 4, of: 7, t: 8, half: 3 }), false); assert.equal(mhCard({ ready: 4, of: 7, t: 3 + MH_READ.tail, half: 3 }), true);
+  assert.equal(mhCard({ ready: 0, of: 7, t: MH_READ.max }), true); assert.equal(mhCard({ ready: 0, of: 0, t: 1, max: 5 }), false); assert.equal(mhCard({ ready: 0, of: 0, t: 5, max: 5 }), true);
+  assert.ok(mhRead('one two three four five six seven eight') >= 4, 'a line stays long enough to read it out loud');
+});
+test('MOON HEIST needle: climbs while most hold, sinks while most let go, stays inside 0 and 1; the green band stays on the meter', () => {
+  let u = 0.5; for (let k = 0; k < 60; k++) u = mhNeedle(u, 1, 1 / 60); assert.ok(u > 0.8); for (let k = 0; k < 600; k++) u = mhNeedle(u, 1, 1 / 60); assert.equal(u, 1); for (let k = 0; k < 600; k++) u = mhNeedle(u, 0, 1 / 60); assert.equal(u, 0);
+  assert.ok(Math.abs(mhNeedle(0.5, 0.5, 1) - 0.5) < 0.05, 'half the crew holding keeps it about where it is');
+  for (let t = 0; t < 120; t += 0.37) { const b = mhBurn(t); assert.ok(b[0] >= 0 && b[1] <= 1 && b[1] - b[0] > 0.3, 'band at ' + t); assert.ok(mhIn((b[0] + b[1]) / 2, b)); }
+  assert.deepEqual(mhLocks(1, 7), [1, 2, 3]); assert.deepEqual(mhLocks(6, 7), [6, 0, 1]); assert.deepEqual(mhLocks(0, 1), [0, 0, 0]);
 });
 test('MOON HEIST landing: slow on the pad is perfect, too fast is a crash, off the pad is never perfect', () => {
   assert.equal(mhTouch(-1, 0).grade, 'perfect'); assert.equal(mhTouch(-1, MH_PAD + 0.5).grade, 'soft');
@@ -247,10 +290,9 @@ test('MOON HEIST landing: slow on the pad is perfect, too fast is a crash, off t
   assert.ok(mhTouch(-MH_SAFE * 2, 0).crash); assert.ok(mhTouch(-MH_SAFE * 2, 0).on);
   assert.equal(mhTouch(2, 0).grade, 'perfect', 'going up counts as not falling');
 });
-test('MOON HEIST chute and scale: the chute grades by altitude, the scale band stays inside the meter', () => {
+test('MOON HEIST chute: graded by the height it opens at', () => {
   assert.equal(mhChute(0.9), 'early'); assert.equal(mhChute(MH_CHUTE[1] + 0.1), 'bit early'); assert.equal(mhChute((MH_CHUTE[0] + MH_CHUTE[1]) / 2), 'perfect');
   assert.equal(mhChute(0.1), 'late'); assert.equal(mhChute(0.01), 'splat');
-  for (let t = 0; t < 120; t += 0.37) { const b = mhBand(t); assert.ok(b[0] >= 0 && b[1] <= 1 && b[1] - b[0] > 0.2, 'band at ' + t); assert.ok(mhIn((b[0] + b[1]) / 2, b)); }
 });
 test('MOON HEIST names, votes, money and drinks', () => {
   let x = 11; const r = () => (x = (x * 16807) % 2147483647) / 2147483647;
@@ -258,11 +300,11 @@ test('MOON HEIST names, votes, money and drinks', () => {
   assert.equal(mhTop([2, 4, 4, 2]), 2); assert.equal(mhTop([-1, null]), -1); assert.deepEqual(mhVoted(['a', 'b', 'a']), ['a']); assert.deepEqual(mhVoted([]), []);
   assert.equal(mhMoney(2500000), '$2.5M'); assert.equal(mhMoney(1000000), '$1M'); assert.equal(mhMoney(45000), '$45K'); assert.equal(mhMoney(-30000), '-$30K');
   assert.ok(mhTarget(7) > mhTarget(2)); assert.equal(mhHead(mhTarget(5), 5).win, true); assert.equal(mhHead(mhTarget(5) - 1, 5).win, false); assert.equal(mhHead(-1, 3).win, false);
-  const stats = [{ id: 'a', pts: 800000, crash: 1, burnt: 3, zaps: 2 }, { id: 'b', pts: 20000 }, { id: 'c', pts: 0, splat: 1 }];
+  const stats = [{ id: 'a', pts: 800000, crash: 1, zaps: 2 }, { id: 'b', pts: 20000 }, { id: 'c', pts: 0, splat: 1 }];
   const rows = mhTally(stats, { win: true, rat: ['c'] });
   assert.deepEqual(rows.map(r => [r.take, r.give, r.win]), [[3, 3, true], [0, 0, true], [2, 0, true]]);
   assert.ok(rows.every(r => r.note.length <= 15), rows.map(r => r.note).join());
-  for (const s of [{}, { crash: 1 }, { splat: 1 }, { burnt: 4 }, { zaps: 9 }, { spotted: 9 }, { singed: 1 }, { gasp: 1 }, { dents: 9 }, { hits: 12 }, { carried: 14 }, { wrong: 5 }]) assert.ok(mhCredit(s).length <= 15, mhCredit(s));
+  for (const s of [{}, { crash: 1 }, { splat: 1 }, { zaps: 9 }, { spotted: 9 }, { dents: 9 }, { hits: 12 }, { carried: 14 }, { wrong: 5 }]) assert.ok(mhCredit(s).length <= 15, mhCredit(s));
 });
 
 test('INSIDE GRAMPA: eight scenes in order, everybody flies before anyone flies twice, and nobody flies two in a row', async () => {
@@ -344,10 +386,10 @@ test("HIGH NOON: the Sheriff draws faster every round but never faster than 0.32
 });
 
 // ----- MINI GOLF CHAOS: the physics and the bots -----
-import { HOLES as MG_HOLES, makeHole as mgHole, step as mgStep, putt as mgPutt, canPutt as mgCan, botPlan as mgPlan, goodMoment as mgGood, hazardAt as mgHaz, windmillShut as mgShut, gatorOpen as mgOpen, rollOf as mgRoll, powerFor as mgPow } from '../src/ae/games/minigolf-course.js';
-test('MINI GOLF CHAOS has three holes, each with a tee, a cup, walls all round and a route for the bots', () => {
-  assert.equal(MG_HOLES.length, 3); assert.deepEqual(MG_HOLES.map(h => h.par), [3, 3, 4]);
-  for (const h of MG_HOLES) { assert.ok(Math.abs(h.tee.x) < h.w / 2 && Math.abs(h.cup.x) < h.w / 2); assert.ok(h.paths.length >= 1 && h.paths.every(p => p.length && p[p.length - 1].x === h.cup.x && p[p.length - 1].z === h.cup.z)); assert.equal(mgHaz(h, h.cup.x, h.cup.z), null); assert.equal(mgHaz(h, h.tee.x, h.tee.z), null); }
+import { HOLES as MG_HOLES, makeHole as mgHole, step as mgStep, putt as mgPutt, canPutt as mgCan, botPlan as mgPlan, goodMoment as mgGood, hazardAt as mgHaz, windmillShut as mgShut, gatorOpen as mgOpen, trainAt as mgTrain, gust as mgGust, trace as mgTrace, field as mgField, rollOf as mgRoll, powerFor as mgPow } from '../src/ae/games/minigolf-course.js';
+test('MINI GOLF CHAOS has five holes, each with a tee, a cup, walls all round and a route for the bots', () => {
+  assert.equal(MG_HOLES.length, 5); assert.deepEqual(MG_HOLES.map(h => h.par), [3, 3, 4, 3, 3]);
+  for (const h of MG_HOLES) { assert.ok(Math.abs(h.tee.x) < h.w / 2 && Math.abs(h.cup.x) < h.w / 2); assert.ok(h.paths.length >= 1 && h.paths.every(p => p.length && p[p.length - 1].x === h.cup.x && p[p.length - 1].z === h.cup.z)); assert.equal(mgHaz(h, h.cup.x, h.cup.z), null); assert.equal(mgHaz(h, h.tee.x, h.tee.z), null); assert.ok(mgField(h).at(h.tee.x, h.tee.z) < 25, h.id + ': the bots\' map finds a way from the tee to the cup'); }
 });
 test('a putt rolls about as far as the power says, and a ball that stops is puttable again', () => {
   for (const d of [2, 5, 9]) assert.ok(Math.abs(mgRoll(mgPow(d) * 12.5) - d) < 0.05, `${d}`);
@@ -378,7 +420,36 @@ test('bots get round every hole alone in a sensible number of strokes', () => {
     for (let run = 0; run < 6; run++) { const S = mgHole(h, 1), b = S.balls[0];
       for (let t = 0, w = 0.5; t < 60 && !b.in; t += 1 / 30) { if (mgCan(b) && (w -= 1 / 30) <= 0) { const p = mgPlan(S, b, rnd); if (mgGood(S, b, p)) { mgPutt(S, b, p.ang, p.power); w = 0.5; } } mgStep(S, 1 / 30); }
       if (b.in) { sunk++; tot += b.strokes; } }
-    assert.ok(sunk >= 5, `${h.id} sunk ${sunk}/6`); assert.ok(tot / sunk <= h.par + 3, `${h.id} avg ${tot / sunk}`); }
+    assert.ok(sunk >= 5, `${h.id} sunk ${sunk}/6`); assert.ok(tot / sunk <= h.par + 1.5, `${h.id} avg ${tot / sunk}`); }
+});
+test('a ball a friend has knocked on goes back to where it last lay after a splash, not to where its owner last putted from', () => {
+  const S = mgHole(MG_HOLES[0], 1), b = S.balls[0]; Object.assign(b, { x: -2.2, z: 0.2, vx: 0.5, vz: 0, lx: -7, lz: 0 });
+  for (let i = 0; i < 60; i++) mgStep(S, 1 / 60); const x = b.x; assert.ok(b.vx === 0 && x > -2.2);
+  b.vz = 6; let wet = false; for (let i = 0; i < 90 && !wet; i++) wet = mgStep(S, 1 / 60).some(e => e.k === 'water'); assert.ok(wet); assert.equal(b.x, x); assert.equal(b.strokes, 1);
+});
+test('THE CROSSING: a ball lying on the line is tossed off it when the train comes, and stays on the green', () => {
+  const H = MG_HOLES[4], L = H.trains[0], S = mgHole(H, 1), b = S.balls[0]; Object.assign(b, { x: L.x, z: 0, lx: L.x, lz: 0 }); let hit = 0, on = 0;
+  for (let i = 0; i < 60 * L.every; i++) { hit += mgStep(S, 1 / 60).filter(e => e.k === 'train').length; if (mgTrain(H, L, S.t).on) on++; }
+  assert.ok(hit >= 1); assert.ok(Math.abs(b.x - L.x) > 1, `${b.x}`); assert.ok(on > 60 && on < 60 * L.every - 30, 'there is a gap to putt through'); assert.equal(b.strokes, 0);
+});
+test('a gust moves every ball that is still out, a lying one too, not the one that is in; a splash it causes is on the one who blew', () => {
+  const S = mgHole(MG_HOLES[0], 3), [a, c, d] = S.balls; Object.assign(a, { x: -2.2, z: 0.6, lx: -2.2, lz: 0.6 }); Object.assign(c, { x: -6, z: -3.8 }); d.in = true; const dx = d.x;
+  mgGust(S, Math.PI / 2, 2); let wet = null; for (let i = 0; i < 120; i++) wet = mgStep(S, 1 / 60).find(e => e.k === 'water' && e.i === 0) || wet;
+  assert.ok(wet && wet.by === 2); assert.ok(c.z > -3.8 + 1 && c.z < -3.8 + 4, `${c.z}`); assert.equal(d.x, dx); assert.equal(S.gust, null);
+});
+test('the conveyor carries a ball that lies on it back, at 60 frames a second as at 30', () => {
+  for (const f of [30, 60, 120]) { const S = mgHole(MG_HOLES[2], 1), b = S.balls[0]; Object.assign(b, { x: -0.5, z: -4.2, lx: -0.5, lz: -4.2 }); for (let i = 0; i < f * 5; i++) mgStep(S, 1 / f); assert.ok(b.x < -3.2, `${f}: ${b.x}`); }
+});
+test('the dots show where a putt really goes, and stop a little past its first bounce', () => {
+  const S = mgHole(MG_HOLES[0], 1), b = S.balls[0]; Object.assign(b, { x: -6, z: 0 }); const out = new Float32Array(44);
+  const k = mgTrace(S, b, 0, mgPow(3), out); assert.ok(k >= 5 && k <= 8, `${k}`); assert.ok(Math.abs(out[k * 2 - 2] + 3) < 0.5, `${out[k * 2 - 2]}`); assert.equal(b.x, -6); assert.equal(b.strokes, 0);
+  const j = mgTrace(S, b, -Math.PI / 2, 1, out); assert.ok(j < 18 && out[j * 2 - 1] > -4.5, 'a wall 4.5 away, and not the whole way after it');
+});
+test('no hole lets a ball out, however hard seven of them are hit about, and one splash costs one stroke', () => {
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const h of MG_HOLES) { const S = mgHole(h, 7);
+    for (let k = 0; k < 900; k++) { for (const b of S.balls) if (mgCan(b)) mgPutt(S, b, rnd() * 6.283, 0.3 + rnd() * 0.7); if (k % 90 === 0) mgGust(S, rnd() * 6.283, -1);
+      const was = S.balls.map(b => b.strokes); mgStep(S, 1 / 30); S.balls.forEach((b, i) => { assert.ok(Math.abs(b.x) <= h.w / 2 && Math.abs(b.z) <= h.d / 2, `${h.id} ${b.x} ${b.z}`); assert.ok(b.strokes - was[i] <= 1, h.id); if (b.in) b.in = false, b.x = h.tee.x, b.z = h.tee.z; }); } }
 });
 
 // ----- auto quality (kit/autoq.js): when the picture steps down or up -----
@@ -577,6 +648,16 @@ test('LAST PARACHUTE: the altimeter runs from 12,000 feet to the pull at 1,000 i
 test('LAST PARACHUTE: a grab takes the chute only up close, once the wearer\'s grace is over, and not while stunned', () => {
   assert.ok(LP.canSteal(1.2, 1.7, 0, 0)); assert.ok(!LP.canSteal(2.0, 1.7, 0, 0), 'too far');
   assert.ok(!LP.canSteal(1.0, 1.7, 0.4, 0), 'the new wearer\'s grace'); assert.ok(!LP.canSteal(1.0, 1.7, 0, 0.2), 'stunned');
+});
+test('LAST PARACHUTE: GRAB goes where the stick points, bends onto a chute that is close and that way, and finds it by itself with the stick at rest', () => {
+  const near = (a, b) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9, `${a} is not ${b}`);
+  near(LP.aimGrab(1, 0, 0, null), [1, 0]); near(LP.aimGrab(0, 0, 0, null), [0, -1]); near(LP.aimGrab(0.6, 0, 0, null), [1, 0]);
+  near(LP.aimGrab(1, 0, 0, [3, 1.5]), [2 / Math.sqrt(5), 1 / Math.sqrt(5)]); near(LP.aimGrab(-1, 0, 0, [3, 1.5]), [-1, 0]); near(LP.aimGrab(1, 0, 0, [9, 3]), [1, 0]);
+  near(LP.aimGrab(0, 0, 0, [0, 4]), [0, 1]); near(LP.aimGrab(0, 0, 0, [0, 0]), [0, -1]);
+});
+test('LAST PARACHUTE: under 3,000 feet grabs and kicks come back faster and a new wearer is safe for less long', () => {
+  const a = LP.pace(3001), b = LP.pace(3000); for (const k of ['grab', 'grace', 'kick']) assert.ok(b[k] < a[k], k);
+  assert.ok(LP.pace(12000).grace > LP.pace(12000).grab, 'one lunge at a new wearer never lands');
 });
 test('LAST PARACHUTE drinks: the lander drinks nothing that jump, everyone else 1; nobody pulled, everyone drinks', () => {
   assert.deepEqual(LP.jumpSips(4, 2), [1, 1, 0, 1]); assert.deepEqual(LP.jumpSips(3, -1), [1, 1, 1]);
@@ -903,7 +984,7 @@ test('menu: minutes follow the length (a game with no SHORT keeps its own), and 
 });
 test('menu: a game has run far past its time at four times its minutes, and never sooner than fifteen (the TV stops it then)', () => {
   assert.equal(capOf('mower'), 15); assert.equal(capOf('van'), 15); // 1.5 and 3.5 minutes: the fifteen at least
-  assert.equal(capOf('moonheist'), 28); assert.equal(capOf('moonheist', 'long'), 4 * minsOf('moonheist', 'long'));
+  assert.equal(capOf('moonheist'), 24); assert.equal(capOf('moonheist', 'long'), 4 * minsOf('moonheist', 'long'));
   for (const id of CATALOG.map(g => g.id)) assert.ok(capOf(id) >= 15 && capOf(id, 'short') <= capOf(id) && capOf(id, 'long') >= capOf(id), id);
 });
 test('menu: games go in kind order, and in catalog order inside a kind', () => {
@@ -937,7 +1018,7 @@ test('STRUNG OUT: wherever a racer is, holding the button sticks a string to a b
 test('STRUNG OUT: anybody who holds and lets go keeps swinging: no roof is swung through, walls and falls are rare, and good timing is faster', () => {
   const sum = [0, 0, 0];
   for (let s = 0; s < 8; s++) for (const D of SO_TOWNS) { const T = soTown(100 + s, D, D.len);
-    [[0.75, 0.75, 0.4], [0.75, 0.5, 0.25], [0.75, 0.15, 0.2]].forEach(([aim, off, wait], k) => { const n = soRace(T, soFriend(rng(s * 10 + k + 1), aim, off, wait));
+    [[0.95, 0.9, 0.5], [0.8, 0.45, 0.35], [0.42, 0.12, 0.2]].forEach(([aim, off, wait], k) => { const n = soRace(T, soFriend(rng(s * 10 + k + 1), aim, off, wait));
       sum[k] += n.t; assert.ok(n.t < 90, `${k}: ${n.t.toFixed(0)} s to the bar`); assert.equal(n.asked > 0 && n.stick >= n.asked, true, 'every press sticks'); assert.equal(n.inside, 0, 'never inside a building'); assert.equal(n.back, 0, 'never thrown backwards'); assert.ok(n.wall <= 5 && n.falls <= 1, `${k}: ${n.wall} walls, ${n.falls} falls`); }); }
   assert.ok(sum[2] < sum[1] && sum[1] < sum[0], 'the better the timing the sooner the bar: ' + sum.map(x => x.toFixed(0)).join(', '));
 });
@@ -945,4 +1026,18 @@ test('STRUNG OUT: mashing the button, holding it for ever or never pressing it i
   let good = 0, mash = 0, held = 0, none = 0;
   for (let s = 0; s < 4; s++) for (const D of SO_TOWNS) { const T = soTown(300 + s, D, D.len); let t = 0; good += soRace(T, soFriend(rng(s + 1), 0.75, 0.4, 0.3)).t; mash += soRace(T, (c, dt) => (t += dt) % 0.24 < 0.12).t; held += soRace(T, () => true).t; const n = soRace(T, () => false); none += n.t; assert.ok(n.falls >= 3, 'a street has to be swung over'); }
   for (const v of [mash, held, none]) assert.ok(v > good * 1.2, `${[good, mash, held, none].map(x => x.toFixed(0))}`);
+});
+
+test('QUESO: stairs are solid from the room and their rail holds a climber; LEFT and RIGHT alone find the doorway and the stairs', async () => {
+  const H = await import('../src/ae/games/queso-house.js'), body = (x, y, z) => ({ x, y, z, head: 1.2, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, ground: true }), out = { x: 0, z: 0 };
+  // a walker without a jump: the stick through steer(), then the same small steps the game takes
+  const walk = (f, sx, sy, secs, stop = () => false) => { for (let t = 0; t < secs * 60 && !stop(f); t++) { H.steer(f, sx, sy, out); f.vx = out.x * 4.3; f.vz = out.z * 3.4; f.x += f.vx / 60; f.z += f.vz / 60; H.collide(f); const g = H.groundAt(f.x, f.z, f.y); f.ground = f.y - g < 0.35; f.y = f.ground ? g : f.y - 0.1; } return f; };
+  for (const s of H.STAIRS.filter(s => !s.ladder)) {
+    const len = Math.abs(s.xb - s.xa);
+    for (let u = 0.4; u < len; u += 0.2) { const f = body(s.xa + s.d * u, s.y0, 1.1); for (let k = 0; k < 60; k++) { f.z -= 0.05; H.collide(f); } assert.ok(f.z > H.RAIL, `floor ${s.i}: walked into the side of the stairs at ${u.toFixed(1)}`); }
+    for (let u = 0.6; u < len * 0.85; u += 0.2) { const x = s.xa + s.d * u, f = body(x, H.rampAt(s, x), -1.1); for (let k = 0; k < 60; k++) { f.z += 0.05; H.collide(f); } assert.ok(f.z < H.RAIL, `floor ${s.i}: fell through the rail at ${u.toFixed(1)}`); }
+  }
+  for (const z of [-1.1, -0.5, 0, 0.5, 1.1]) { const f = walk(body(-0.8, 0, z), 1, 0, 6, f => f.y > 2.9); assert.ok(f.y > 2.9, `from z ${z}: stopped at x ${f.x.toFixed(1)}, y ${f.y.toFixed(1)}`); }
+  for (const x of [6.2, 6.6, 7.2, 7.9, 8.6]) assert.ok(walk(body(x, 12, 0), 0, 1, 4, f => f.y > 14.9).y > 14.9, 'UP climbs the ladder from x ' + x);
+  assert.ok(walk(body(5.5, 0, 0.5), 1, -1, 1).y < 0.1, 'DOWN keeps you off the stairs'); assert.ok(H.steer(body(-5, 0, 0), 1, 0, out).z === 0); // nothing ahead: the stick is the stick
 });

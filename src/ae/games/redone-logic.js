@@ -15,7 +15,7 @@ export const LIGHTS = ['RED', 'GREEN', 'BLUE', 'YELLOW'];
 export const STICKERS = ['SKULL', 'DUCK', 'STAR', 'HEART'];
 export const MARKS = ['STAR', 'MOON', 'ANCHOR', 'CROWN'];
 const NAME = Object.fromEntries(COLORS.map(c => [c.id, c.name]));
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const LETTERS = 'ACDEFGHJKLMNPRTUVWXY'; // (none that reads as a number, or as another letter, from the couch: no B, I, O, Q, S or Z)
 
 export function makeBomb(nWires, rnd = Math.random) {
   // at least three colours, and one colour short of a full set, so most bombs have two wires alike ("the first RED wire")
@@ -148,6 +148,11 @@ export function solve(stage, bomb, live) {
     const at = t ? resolve(t, view) : -1; if (at >= 0) named.add(live[at]);
   }
   return [...named];
+}
+// the scraps that told the truth: the true rule, or the true pointer and the scrap it sends you to (shown on the TV after a BANG)
+export function trueScraps(stage, bomb, live) {
+  const s = stage.scraps.find(s => s.kind !== 'marked' && evalCond(s.cond, bomb, live)); if (!s) return [];
+  return s.kind === 'rule' ? [s] : [s, stage.scraps.find(m => m.kind === 'marked' && m.mark === s.mark)].filter(Boolean);
 }
 // hand the scraps round: every reader gets one before anyone gets two
 export function deal(scraps, readers, rnd = Math.random) {
