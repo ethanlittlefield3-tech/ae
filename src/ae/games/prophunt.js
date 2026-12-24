@@ -1,11 +1,14 @@
 // ---------- PROP HUNT: Uncle Dale's cabin wall, one rifle, and a lot of friends pretending to be a mounted fish ----------
 // The TV shows one flat, painted wall (the same wall every round, every night). Each round one player holds the rifle.
 // HIDE (30 s): the hunter turns their back on the TV. Everyone else steers a thing on the wall with the stick, SWAPs it
-//   for another kind of thing, and LOCKs IN when it blends in (all locked in: the hide ends early).
+//   for another kind of thing (the kind nearest to it first), and LOCKs IN when it blends in (all locked in: the hide ends early).
 // HUNT (30 s): the hunter turns round and steers a sniper scope with the stick: FIRE. Shots are few (hiders + 2).
-//   A miss shatters whatever was there. Still hidden? You may creep (slowly: the hunter may be watching) or TAUNT
-//   (your thing wiggles and squeaks: +2 points, three a round). Shot? You fall out of the wall as a ghost: HAUNT rattles
-//   something near the scope, and if the hunter shoots it within 3 seconds, that's +2 for you.
+//   A miss shatters whatever was there. Nothing on the wall ever moves by itself: a hidden thing holds still until its
+//   player creeps (slowly, and only with a stick pushed well over) or TAUNTs (your thing shakes and squeaks: +2 points,
+//   three a round). Shot? You fall out of the wall as a ghost: HAUNT shakes something real near the scope, and if the
+//   hunter shoots it within 3 seconds, that's +2 for you. So a thing that shakes is a show-off or a ghost's trick.
+// LIGHTS OUT: once, halfway through the hunt, the room goes dark for a moment. The rifle and the clock stop, and whoever
+//   is still hidden can run for it.
 // The rifle goes round until everyone has had it. Points: a hit 3, clearing the wall 4, surviving 4, a taunt 2.
 // 2D on purpose: every thing on the wall is a flat painted sprite from one atlas; all the wall's things are ONE
 // instanced draw (a per-instance rectangle of the atlas), the hiders another, so a busy wall costs a handful of draws.
@@ -14,8 +17,8 @@ import * as THREE from 'three';
 import { randomSpec } from '../chars.js';
 import { rng, shuffle } from '../rng.js';
 
-const PI = Math.PI, WW = 32, WH = 18, X0 = -16, X1 = 16, FLOOR = 1.3, PAD = 0.14, BAND_T = 1.55, BAND_B = 1.15;
-const CH = 1.05, HSPEED = 7.5, CREEP = 0.75, AIM = 10, RS = 2.6, ZOOM = 2.4, CELL = 320, COLS = 5;
+const PI = Math.PI, WW = 32, WH = 18, X0 = -16, X1 = 16, FLOOR = 1.3, PAD = 0.14, BAND_T = 1.55, BAND_B = 1.15, TAG_TOP = WH - 0.35;
+const CH = 1.05, HSPEED = 7.5, CREEP = 0.8, CREEP_AT = 0.45, RUN = 5, DARK = 2.8, AIM = 12, RS = 2.6, ZOOM = 2.4, CELL = 320, COLS = 5;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -98,7 +101,7 @@ function art() {
   });
   g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, AW, AH);
   const uv = rect.map(r => [r.left / AW, 1 - (r.top + r.ph) / AH, r.pw / AW, r.ph / AH]);
-  ART = { main, sil, uv, wall: wallCanvas(), hole: holeCanvas(), ring: ringCanvas(), glow: glowCanvas() };
+  ART = { main, sil, uv, wall: wallCanvas(), hole: holeCanvas(), ring: ringCanvas(), glow: glowCanvas(), flame: flameCanvas() };
   return ART;
 }
 function paint(x, id, OUT) {
@@ -195,21 +198,21 @@ function paint(x, id, OUT) {
       sh(rr(0.07, 0.03, 0.41, 0.13, 0.03), '#c9a227', 0.04); x.beginPath(); x.moveTo(0.1, 0.25); x.lineTo(0.1, 0.6); x.strokeStyle = '#ffffff66'; x.lineWidth = 0.035; x.stroke(); break;
   }
 }
-const W2C = 64; // wall canvas pixels per unit
+const W2C = 64, VX0 = -20, VX1 = 20, VY0 = -1.3, VY1 = 19.7; // the painting: pixels per unit, and how far it goes past the wall things hang on (the corner posts, the ceiling beam and the floor lie behind the HUD's two bands)
 function wallCanvas() {
-  const c = document.createElement('canvas'); c.width = WW * W2C; c.height = WH * W2C; const x = c.getContext('2d'), r = rng(20261215);
-  const X = v => (v - X0) * W2C, Y = v => (WH - v) * W2C;
+  const c = document.createElement('canvas'); c.width = Math.round((VX1 - VX0) * W2C); c.height = Math.round((VY1 - VY0) * W2C); const x = c.getContext('2d'), r = rng(20261215);
+  const X = v => (v - VX0) * W2C, Y = v => (VY1 - v) * W2C;
   // logs, one on top of the other, with chinking between
   x.fillStyle = '#d6c49a'; x.fillRect(0, 0, c.width, c.height);
-  for (let y = FLOOR, i = 0; y < WH; y += 0.92, i++) {
+  for (let y = FLOOR, i = 0; y < VY1; y += 0.92, i++) {
     const g = x.createLinearGradient(0, Y(y + 0.86), 0, Y(y)); g.addColorStop(0, '#9a6538'); g.addColorStop(0.35, '#8a5630'); g.addColorStop(1, '#4e2e18');
     x.fillStyle = g; x.beginPath(); x.roundRect(-20, Y(y + 0.86), c.width + 40, 0.86 * W2C, 26); x.fill();
     x.strokeStyle = '#3a2112'; x.lineWidth = 2; for (let k = 0; k < 7; k++) { const a = r() * c.width, l = 60 + r() * 220, yy = Y(y + 0.18 + r() * 0.55); x.globalAlpha = 0.35; x.beginPath(); x.moveTo(a, yy); x.lineTo(a + l, yy + (r() - 0.5) * 4); x.stroke(); }
     x.globalAlpha = 1; for (let k = 0; k < 2; k++) { const a = r() * c.width, yy = Y(y + 0.25 + r() * 0.4); x.fillStyle = '#4a2a16'; x.beginPath(); x.ellipse(a, yy, 9 + r() * 7, 6 + r() * 4, 0, 0, PI * 2); x.fill(); x.strokeStyle = '#6b3d20'; x.lineWidth = 2; x.beginPath(); x.ellipse(a, yy, 15 + r() * 6, 9 + r() * 3, 0, 0, PI * 2); x.stroke(); }
   }
   // the floor and the baseboard
-  x.fillStyle = '#4a2f1c'; x.fillRect(0, Y(FLOOR), c.width, FLOOR * W2C);
-  x.strokeStyle = '#2e1c10'; x.lineWidth = 3; for (let a = 0; a < c.width; a += 150 + r() * 80) { x.beginPath(); x.moveTo(a, Y(FLOOR)); x.lineTo(a - 40, c.height); x.stroke(); }
+  x.fillStyle = '#4a2f1c'; x.fillRect(0, Y(FLOOR), c.width, c.height - Y(FLOOR));
+  x.strokeStyle = '#2e1c10'; x.lineWidth = 3; for (let a = 0; a < c.width; a += 150 + r() * 80) { x.beginPath(); x.moveTo(a, Y(FLOOR)); x.lineTo(a + (a - c.width / 2) * 0.14, c.height); x.stroke(); }
   for (let yy = Y(FLOOR) + 26; yy < c.height; yy += 26) { x.globalAlpha = 0.4; x.beginPath(); x.moveTo(0, yy); x.lineTo(c.width, yy); x.stroke(); } x.globalAlpha = 1;
   x.fillStyle = '#2e1c10'; x.fillRect(0, Y(FLOOR + 0.16), c.width, 0.16 * W2C);
   // the stone fireplace and chimney
@@ -217,17 +220,14 @@ function wallCanvas() {
     x.fillStyle = '#3e3a35'; x.fillRect(X(a0), Y(b1), (a1 - a0) * W2C, (b1 - b0) * W2C);
     for (let yy = b0; yy < b1; yy += 0.55) for (let xx = a0 + (Math.round(yy / 0.55) % 2) * 0.35; xx < a1; xx += 0.62 + r() * 0.3) {
       const w = Math.min(0.55 + r() * 0.35, a1 - xx), h = Math.min(0.5, b1 - yy); if (w < 0.15) continue;
-      x.fillStyle = pickOf(['#8a8680', '#9c968c', '#77736e', '#a39d92', '#6e6a64']); x.beginPath(); x.roundRect(X(xx) + 2, Y(yy + h) + 2, w * W2C - 4, h * W2C - 4, 9); x.fill();
+      x.fillStyle = ['#8a8680', '#9c968c', '#77736e', '#a39d92', '#6e6a64'][Math.floor(r() * 5)]; x.beginPath(); x.roundRect(X(xx) + 2, Y(yy + h) + 2, w * W2C - 4, h * W2C - 4, 9); x.fill();
       x.fillStyle = '#ffffff14'; x.beginPath(); x.roundRect(X(xx) + 5, Y(yy + h) + 4, w * W2C - 12, h * W2C * 0.35, 6); x.fill();
     }
   };
-  stones(-2.3, 2.3, 8.0, WH); stones(-3.3, 3.3, FLOOR, 7.75);
+  stones(-2.3, 2.3, 8.0, VY1); stones(-3.3, 3.3, FLOOR, 7.75);
   x.fillStyle = '#140905'; x.beginPath(); x.moveTo(X(-1.9), Y(FLOOR)); x.lineTo(X(-1.9), Y(3.5)); x.quadraticCurveTo(X(0), Y(5.3), X(1.9), Y(3.5)); x.lineTo(X(1.9), Y(FLOOR)); x.closePath(); x.fill();
   { const g = x.createRadialGradient(X(0), Y(1.6), 10, X(0), Y(2), 2.6 * W2C); g.addColorStop(0, '#ff9a2a'); g.addColorStop(0.45, '#a8360e88'); g.addColorStop(1, '#14090500'); x.fillStyle = g; x.fill(); }
   x.fillStyle = '#3a2112'; x.beginPath(); x.roundRect(X(-1.3), Y(FLOOR + 0.42), 2.6 * W2C, 0.3 * W2C, 10); x.fill(); x.beginPath(); x.roundRect(X(-1.0), Y(FLOOR + 0.66), 2.0 * W2C, 0.26 * W2C, 10); x.fill();
-  for (const [fx, fh, col] of [[-0.6, 1.3, '#ff7a1a'], [0.1, 1.7, '#ff8f24'], [0.7, 1.2, '#ff7a1a'], [-0.2, 1.0, '#ffd04a'], [0.4, 0.9, '#ffe27a']]) {
-    x.fillStyle = col; x.beginPath(); x.moveTo(X(fx - 0.35), Y(FLOOR + 0.55)); x.quadraticCurveTo(X(fx - 0.4), Y(FLOOR + 0.55 + fh * 0.6), X(fx), Y(FLOOR + 0.55 + fh)); x.quadraticCurveTo(X(fx + 0.4), Y(FLOOR + 0.55 + fh * 0.6), X(fx + 0.35), Y(FLOOR + 0.55)); x.fill();
-  }
   // the mantel beam
   x.fillStyle = '#6a3f22'; x.strokeStyle = '#1d130b'; x.lineWidth = 4; x.beginPath(); x.roundRect(X(-3.9), Y(8.15), 7.8 * W2C, 0.45 * W2C, 6); x.fill(); x.stroke();
   x.fillStyle = '#ffffff18'; x.fillRect(X(-3.8), Y(8.15) + 4, 7.6 * W2C, 6);
@@ -250,9 +250,24 @@ function wallCanvas() {
   }
   // nails on the wall where things could hang, a few cobwebs, and the warm light of the fire
   x.fillStyle = '#2a1a10'; for (let i = 0; i < 26; i++) { x.beginPath(); x.arc(X(-15 + r() * 30), Y(3 + r() * 14), 3, 0, PI * 2); x.fill(); }
-  x.strokeStyle = '#ffffff30'; x.lineWidth = 1.5; for (const [cx, cy, s] of [[X0, WH, 1], [X1, WH, -1]]) for (let k = 1; k < 5; k++) { x.beginPath(); x.moveTo(X(cx + s * k * 0.35), Y(cy)); x.quadraticCurveTo(X(cx + s * k * 0.22), Y(cy - k * 0.22), X(cx), Y(cy - k * 0.35)); x.stroke(); }
+  x.strokeStyle = '#ffffff30'; x.lineWidth = 1.5; for (const [cx, cy, s] of [[X0 + 0.07, WH, 1], [X1 - 0.07, WH, -1]]) for (let k = 1; k < 5; k++) { x.beginPath(); x.moveTo(X(cx + s * k * 0.35), Y(cy)); x.quadraticCurveTo(X(cx + s * k * 0.22), Y(cy - k * 0.22), X(cx), Y(cy - k * 0.35)); x.stroke(); }
+  // a bear rug on the boards in front of the fire
+  x.fillStyle = '#5d2320'; x.strokeStyle = '#1d130b'; x.lineWidth = 4; x.beginPath(); x.ellipse(X(0), Y(0.15), 4.6 * W2C, 0.62 * W2C, 0, 0, PI * 2); x.fill(); x.stroke();
+  x.strokeStyle = '#c9952f'; x.lineWidth = 5; x.beginPath(); x.ellipse(X(0), Y(0.15), 4.1 * W2C, 0.48 * W2C, 0, 0, PI * 2); x.stroke(); x.strokeStyle = '#8a3a2a'; x.lineWidth = 8; x.beginPath(); x.ellipse(X(0), Y(0.15), 3.2 * W2C, 0.33 * W2C, 0, 0, PI * 2); x.stroke();
+  // the corners of the room: a round post each side, and the side walls going off into the dark
+  for (const s of [-1, 1]) {
+    { const g = x.createLinearGradient(X(s * 16.1), 0, X(s * 20), 0); g.addColorStop(0, '#120a0699'); g.addColorStop(1, '#120a06'); x.fillStyle = g; x.fillRect(Math.min(X(s * 16.1), X(s * 20)), 0, 3.9 * W2C, c.height); }
+    const px = s * 16.62, g = x.createLinearGradient(X(px - 0.55), 0, X(px + 0.55), 0); g.addColorStop(0, '#3a2112'); g.addColorStop(s < 0 ? 0.7 : 0.3, '#99663a'); g.addColorStop(1, '#4a2b17');
+    x.fillStyle = g; x.strokeStyle = '#1d130b'; x.lineWidth = 4; x.beginPath(); x.rect(X(px - 0.55), Y(VY1), 1.1 * W2C, (VY1 - 0.55) * W2C); x.fill(); x.stroke();
+    x.strokeStyle = '#3a211299'; x.lineWidth = 3; for (let i = 0; i < 16; i++) { const a = X(px - 0.4 + r() * 0.8), b = Y(1 + r() * 17); x.beginPath(); x.moveTo(a, b); x.lineTo(a + (r() - 0.5) * 6, b + 40 + r() * 90); x.stroke(); }
+  }
+  // the beam under the ceiling
+  { const g = x.createLinearGradient(0, Y(VY1), 0, Y(WH + 0.05)); g.addColorStop(0, '#24140a'); g.addColorStop(1, '#4a2c18'); x.fillStyle = g; x.fillRect(0, 0, c.width, Y(WH + 0.05)); x.fillStyle = '#1d130b'; x.fillRect(0, Y(WH + 0.05), c.width, 5); x.fillStyle = '#00000044'; x.fillRect(0, Y(WH + 0.05) + 5, c.width, 14); }
+  // the warm light of the fire, the moon coming in, and the dark at the edges
   { const g = x.createRadialGradient(X(0), Y(3), 40, X(0), Y(4), 17 * W2C); g.addColorStop(0, '#ff9a3a30'); g.addColorStop(0.5, '#ff7a1a10'); g.addColorStop(1, '#00000000'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); }
-  { const g = x.createRadialGradient(c.width / 2, c.height / 2, c.height * 0.45, c.width / 2, c.height / 2, c.width * 0.62); g.addColorStop(0, '#00000000'); g.addColorStop(1, '#0d060399'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); }
+  { const g = x.createRadialGradient(X(8.6), Y(11), 30, X(8.6), Y(11), 6 * W2C); g.addColorStop(0, '#8fc3ff26'); g.addColorStop(1, '#8fc3ff00'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); }
+  { const g = x.createRadialGradient(X(0), Y(9), 8.1 * W2C, X(0), Y(9), 20 * W2C); g.addColorStop(0, '#00000000'); g.addColorStop(1, '#0d060399'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); }
+  { const g = x.createLinearGradient(0, 0, c.width, 0); g.addColorStop(0, '#120a06'); g.addColorStop(0.05, '#120a0600'); g.addColorStop(0.95, '#120a0600'); g.addColorStop(1, '#120a06'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); }
   return c;
 }
 function holeCanvas() {
@@ -268,6 +283,11 @@ function ringCanvas() {
   x.fillRect(150, m - 1, 362 - 150, 2); x.fillRect(m - 1, 150, 2, 362 - 150);
   for (let i = -4; i <= 4; i++) if (i) { x.beginPath(); x.arc(m + i * 22, m, 2.6, 0, PI * 2); x.arc(m, m + i * 22, 2.6, 0, PI * 2); x.fill(); }
   x.fillStyle = '#ff3a2a'; x.beginPath(); x.arc(m, m, 4, 0, PI * 2); x.fill();
+  return c;
+}
+function flameCanvas() { // one tongue of fire, drawn from its foot up: the hearth is five of these, swaying
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
+  for (const [k, col] of [[1, '#ff7a1a'], [0.72, '#ffab2e'], [0.42, '#ffe88a']]) { const w = 58 * k, h = 246 * k; x.fillStyle = col; x.beginPath(); x.moveTo(64 - w * 0.75, 254); x.bezierCurveTo(64 - w * 1.35, 254 - h * 0.45, 64 - w * 0.2, 254 - h * 0.6, 64 + w * 0.1, 254 - h); x.bezierCurveTo(64 + w * 0.35, 254 - h * 0.62, 64 + w * 1.35, 254 - h * 0.4, 64 + w * 0.75, 254); x.closePath(); x.fill(); }
   return c;
 }
 function glowCanvas() {
@@ -288,11 +308,12 @@ export default {
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L();
     const HIDE = Math.max(5, ctx.opt('phhide', 30)), HUNT = Math.max(5, ctx.opt('phhunt', 30)), TURN = 3, REVEAL = ctx.test ? 3.5 : 5;
-    const ROUNDS = Math.max(1, Math.min(14, ctx.opt('phrounds', n)));
+    const ROUNDS = Math.max(1, Math.min(14, ctx.opt('phrounds', n))), BLACKOUT = ctx.opt('phdark', ctx.test ? 0 : 1) && HUNT >= 14; // (a test asks for the dark itself: G.dark)
     const A = art(), own = [], keep = o => { own.push(o); return o; };
     if (!ctx.test) for (const [nm, f] of [['ph-hit', 'kenney-impact/impactPunch_heavy_001.ogg'], ['ph-glass', 'kenney-impact/impactGlass_heavy_000.ogg'], ['ph-wood', 'kenney-impact/impactPlank_medium_000.ogg'], ['ph-metal', 'kenney-impact/impactMetal_medium_000.ogg'], ['ph-bell', 'kenney-impact/impactBell_heavy_001.ogg'], ['ph-win', 'kenney-jingles/jingles_PIZZI03.ogg']]) ctx.sound(nm, f);
     const sfx = (k, alt, v = 1) => ctx.sfx(ctx.hasSound(k) ? k : alt, v);
     const gun = () => { ctx.noise({ dur: 0.5, vol: 0.55, f: 2600 }); ctx.tone({ type: 'square', f0: 150, f1: 38, dur: 0.28, vol: 0.22 }); ctx.noise({ dur: 0.6, vol: 0.12, f: 500, at: 0.12 }); };
+    const bolt = () => { ctx.noise({ dur: 0.04, vol: 0.12, f: 2200, at: 0.3 }); ctx.noise({ dur: 0.05, vol: 0.14, f: 1500, at: 0.46 }); }; // working the bolt: the next shot is ready when it has clacked
     const squeak = () => { ctx.tone({ type: 'triangle', f0: 720, f1: 1350, dur: 0.11, vol: 0.12 }); ctx.tone({ type: 'triangle', f0: 1300, f1: 680, dur: 0.12, vol: 0.1, at: 0.13 }); };
 
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x120a06);
@@ -301,12 +322,17 @@ export default {
     scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3a2414, 1.7)); { const d = new THREE.DirectionalLight(0xffe2b8, 1.4); d.position.set(-4, 10, 20); scene.add(d); }
     const tex = (c, srgb = true) => { const t = keep(new THREE.CanvasTexture(c)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
     // the wall
-    const wallM = keep(new THREE.MeshBasicMaterial({ map: tex(A.wall) })), wallG = keep(new THREE.PlaneGeometry(WW, WH));
-    const wall = new THREE.Mesh(wallG, wallM); wall.position.set(0, WH / 2, 0); scene.add(wall);
+    const wallM = keep(new THREE.MeshBasicMaterial({ map: tex(A.wall) })), wallG = keep(new THREE.PlaneGeometry(VX1 - VX0, VY1 - VY0));
+    const wall = new THREE.Mesh(wallG, wallM); wall.position.set((VX0 + VX1) / 2, (VY0 + VY1) / 2, 0); scene.add(wall);
+    // on a window wider than the painting the dark goes on: a sheet, not the background colour, which skips the tone curve and showed the painting's edge
+    const farM = keep(new THREE.MeshBasicMaterial({ color: 0x120a06 })), farG = keep(new THREE.PlaneGeometry(120, 60)), far = new THREE.Mesh(farG, farM); far.position.set(0, 9, -1); far.renderOrder = -1; scene.add(far);
     const glowM = keep(new THREE.MeshBasicMaterial({ map: tex(A.glow), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.6 })), glowG = keep(new THREE.PlaneGeometry(6, 5));
     const glow = new THREE.Mesh(glowG, glowM); glow.position.set(0, FLOOR + 1.3, 0.04); glow.renderOrder = 1; scene.add(glow);
+    // the fire burns: its tongues sway and its light breathes over the whole room
+    const quad = keep(new THREE.PlaneGeometry(1, 1)), FL = [[-0.62, 1.35, 0.85, 0], [0.68, 1.25, 0.8, 1.7], [0.08, 1.85, 1.05, 3.1], [-0.25, 1.05, 0.7, 4.4], [0.36, 0.95, 0.65, 5.6]];
+    const flameM = keep(new THREE.MeshBasicMaterial({ map: tex(A.flame), transparent: true, depthWrite: false })), flames = new THREE.InstancedMesh(quad, flameM, FL.length); flames.renderOrder = 1; flames.position.z = 0.03; flames.frustumCulled = false; scene.add(flames);
+    const roomM = keep(new THREE.MeshBasicMaterial({ map: glowM.map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.1 })), room = new THREE.Mesh(quad, roomM); room.scale.set(26, 17, 1); room.position.set(0, 4, 2); room.renderOrder = 6; scene.add(room);
     // the things: one atlas, a per-instance rectangle of it (uvr), drawn as instances of one square
-    const quad = keep(new THREE.PlaneGeometry(1, 1));
     const thingMat = (map, extra = {}) => {
       const m = keep(new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, ...extra }));
       m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 uvr;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = uvr.xy + uv * uvr.zw;'); };
@@ -346,13 +372,16 @@ export default {
     const E = players.map((seat, i) => ({ i, seat, name: seat.name, color: ctx.color(seat), spec: seat.spec }));
     if (n === 1) for (let j = 0; j < 3; j++) E.push({ i: E.length, seat: null, name: ['RANDY', 'DOUG', 'GARY'][j], color: '#c9b79a', spec: randomSpec(j) });
     for (const e of E) {
-      Object.assign(e, { pts: 0, shotN: 0, hits: 0, blanks: 0, k: 0, x: 0, cy: 0, y: 0, locked: false, shot: false, wob: 0, cd: 0, taunts: 0, round: 0 });
+      Object.assign(e, { pts: 0, shotN: 0, hits: 0, blanks: 0, k: 0, x: 0, cy: 0, y: 0, locked: false, shot: false, wob: 0, cd: 0, taunts: 0, dy: 0, vy: 0, seen: 0, act: false });
       e.ch = ctx.makeChar(e.spec, { shadows: false }); e.ch.root.scale.setScalar(CH); e.ch.root.visible = false; e.ch.root.position.z = 3; scene.add(e.ch.root);
       e.tag = ctx.nameTag(e.name, e.color, { scale: 1.6 }); e.tag.visible = false; e.tag.position.z = 7; scene.add(e.tag);
       e.fall = null; e.bot = !e.seat || !!e.seat.bot;
     }
-    const order = shuffle(E.filter(e => e.seat), Math.random);
-    let phase = 'intro', phaseT = 2.2, round = 0, hunter = null, hiders = [], ammo = 0, fireCd = 0, scope = { x: 0, y: 9 }, t = 0, endDelay = 0, lastHaunt = null, roundShots = 0;
+    const order = shuffle(E.filter(e => e.seat), Math.random), queue = Array.from({ length: ROUNDS }, (_, i) => order[i % order.length]); // whose turn with the rifle, round by round
+    const asleep = e => !!e.seat && !e.bot && !e.seat.kb && !e.seat.on;
+    // the next with the rifle is somebody whose phone is awake: a sleeping phone keeps its place in line, and if nobody else is left the game is over
+    const nextHunter = () => { const i = queue.findIndex(e => !asleep(e)); return i < 0 ? null : queue[i]; };
+    let phase = 'intro', phaseT = 2.2, round = 0, hunter = null, hiders = [], ammo = 0, fireCd = 0, scope = { x: 0, y: 9 }, t = 0, endDelay = 0, lastHaunt = null, stepT = 0, dark = 0, darkDone = false, dimA = 0.32, gone = 0, hudT = 0, hudP = '', hurried = false;
     const bot = { t: 0, tx: 0, ty: 9, fire: false };
     // feel: the scope glides, kicks on a shot, the room shakes; the fire throws embers; the clock ticks near the end
     const sv = { x: 0, y: 0 }, cam0 = { x: 0, y: 9 }; let tockAt = -1, kick = 0, shake = 0, emberT = 0, tickAt = -1;
@@ -369,21 +398,31 @@ export default {
 
     const G = {
       scene, camera, done: false, results: [], headline: '', E, D, get phase() { return phase; }, get round() { return round; }, get hunter() { return hunter; }, get hiders() { return hiders; },
-      get ammo() { return ammo; }, scope, get lastHaunt() { return lastHaunt; }, KINDS,
+      get ammo() { return ammo; }, scope, get lastHaunt() { return lastHaunt; }, get darkness() { return dark; }, KINDS,
     };
     // ----- phones -----
-    const stat = e => { if (!e.seat) return; ctx.status(e.seat, { msg: (e === hunter ? 'HUNTER' : e.shot ? 'GHOST' : phase === 'hide' || phase === 'turn' || phase === 'hunt' ? 'YOU ARE: ' + KINDS[e.k].name : 'PROP HUNT') + ` · ${e.pts} PTS` }); };
+    // the line at the top of each phone, written when it changes. The hunter has their back to the TV: theirs says how the hiding goes
+    function line(e) {
+      if (!e.seat || e.bot) return; const me = `YOU ARE: ${KINDS[e.k].name}`; let m = `${e.pts} PTS`;
+      if (phase === 'hide') m = e === hunter ? `${hiders.filter(h => h.locked).length} OF ${hiders.length} HIDDEN · ${mmss(phaseT)}` : me;
+      else if (phase === 'turn' || phase === 'hunt') {
+        if (e === hunter) m = dark > 0 ? 'LIGHTS OUT' : `HUNTER · ${e.pts} PTS`;
+        else if (e.shot) m = e.cd > 0 ? `HAUNT AGAIN IN ${Math.ceil(e.cd)}` : `GHOST · ${e.pts} PTS`;
+        else m = dark > 0 ? 'RUN! NOBODY CAN SHOOT' : e.onMe ? 'THE SCOPE IS ON YOU. FREEZE.' : e.cd > 0 && e.taunts < 3 ? `TAUNT AGAIN IN ${Math.ceil(e.cd)}` : `${me} · ${e.pts} PTS`;
+      }
+      if (e.msg !== m) ctx.status(e.seat, { msg: e.msg = m });
+    }
     function screen(e) {
-      if (!e.seat) return; stat(e);
+      if (!e.seat) return; line(e);
       if (phase === 'hide') {
-        if (e === hunter) ctx.screen(e.seat, { kind: 'wait', title: 'TURN AROUND', body: "You have the rifle. Turn your back on the TV and don't peek. Your phone buzzes when it is time.", sub: `${hiders.length} ${hiders.length === 1 ? 'friend is' : 'friends are'} hiding` });
-        else ctx.screen(e.seat, { kind: 'stick', hint: e.locked ? 'Locked in' : 'Move your thing', buttons: [{ label: 'SWAP', sub: KINDS[e.k].name }, { label: e.locked ? 'UNLOCK' : 'LOCK IN', sub: e.locked ? 'you are hidden' : 'when you blend in' }] });
+        if (e === hunter) ctx.screen(e.seat, { kind: 'wait', title: 'TURN AROUND', body: "You have the rifle. Turn your back on the TV and don't peek. When the bell rings, turn round and shoot.", sub: `${hiders.length} ${hiders.length === 1 ? 'friend is' : 'friends are'} hiding` });
+        else ctx.screen(e.seat, { kind: 'stick', hint: e.locked ? 'Locked in' : 'Move your thing', buttons: [{ label: 'SWAP', sub: `now a ${KINDS[e.k].name}` }, { label: e.locked ? 'UNLOCK' : 'LOCK IN', sub: e.locked ? 'you are hidden' : 'when you blend in' }] });
       } else if (phase === 'turn' || phase === 'hunt') {
         if (e === hunter) ctx.screen(e.seat, { kind: 'stick', hint: 'Aim the scope', buttons: [{ label: 'FIRE', sub: `${ammo} bullet${ammo === 1 ? '' : 's'} left` }] });
         else if (e.shot) ctx.screen(e.seat, { kind: 'one', label: { label: 'HAUNT', sub: 'rattle stuff near the scope' }, theme: { acc: '#9FE8FF' } });
-        else ctx.screen(e.seat, { kind: 'stick', hint: 'Creep (slowly!)', buttons: [{ label: 'TAUNT', sub: e.taunts < 3 ? `+2 points · ${3 - e.taunts} left` : 'all used up' }] });
+        else ctx.screen(e.seat, { kind: 'stick', hint: dark > 0 ? 'RUN!' : 'Push hard to creep', buttons: [{ label: 'TAUNT', sub: e.taunts < 3 ? `shake for 2 points · ${3 - e.taunts} left` : 'all used up' }] });
       } else if (phase === 'reveal') {
-        ctx.screen(e.seat, { kind: 'wait', title: e === hunter ? `${e.hits} hit${e.hits === 1 ? '' : 's'}` : e.shot ? 'You got shot' : 'You survived!', body: e === hunter ? (e.hits === hiders.length && hiders.length ? 'You cleared the wall. +4.' : 'Next round, somebody else gets the rifle.') : e.shot ? 'Drink 1 at the end.' : '+4 points. Nobody suspected a thing.', sub: `${e.pts} points so far` });
+        ctx.screen(e.seat, { kind: 'wait', title: e === hunter ? `${e.hits} hit${e.hits === 1 ? '' : 's'}` : e.shot ? 'You got shot' : e.idle ? 'Still up there?' : 'You survived!', body: e === hunter ? (e.hits === hiders.length && hiders.length ? 'You cleared the wall. +4.' : 'Next round, somebody else gets the rifle.') : e.shot ? 'Drink 1 at the end.' : e.idle ? 'No points for a phone nobody touched.' : `+4 points. ${e.seen ? `The scope went over you ${e.seen === 1 ? 'once' : e.seen + ' times'}.` : 'Nobody suspected a thing.'}`, sub: `${e.pts} points so far` });
       } else ctx.screen(e.seat, { kind: 'wait', title: 'PROP HUNT', body: phase === 'intro' ? 'Watch the TV: who gets the rifle?' : 'Final scores on the TV.' });
     }
     const screens = () => E.forEach(screen);
@@ -394,7 +433,31 @@ export default {
       if (K.sit) { e.cy = clamp(e.cy, FLOOR, WH - K.h - 0.2); e.y = surfUnder(e.x, e.cy, K.w).y + K.h / 2; }
       else { e.cy = clamp(e.cy, FLOOR + K.h / 2 + 0.05, WH - K.h / 2 - 0.1); e.y = e.cy; }
     }
-    function swap(e, k) { const old = KINDS[e.k]; const K = KINDS[e.k = k == null ? (e.k + 1) % KINDS.length : k]; e.cy = K.sit ? e.y - old.h / 2 : e.y; settle(e); setUv(propM, e.slot, e.k); setUv(silM, e.slot, e.k); }
+    // SWAP: the kind of the thing nearest on the wall, and on every further press the next nearest, until it has moved away.
+    // (It went through all eighteen in one fixed order: up to seventeen presses to become the duck you stand next to.)
+    function nextKind(e) {
+      if (!e.near || Math.hypot(e.x - e.nx, e.dy - e.ny) > 1) { e.near = [...new Set([...D].sort((a, b) => Math.hypot(a.x - e.x, a.y - e.dy) - Math.hypot(b.x - e.x, b.y - e.dy)).map(d => d.k))]; e.ni = -1; }
+      do e.ni = (e.ni + 1) % e.near.length; while (e.near[e.ni] === e.k); return e.near[e.ni];
+    }
+    function swap(e, k) {
+      const near = k == null, old = KINDS[e.k], K = KINDS[e.k = near ? nextKind(e) : k]; e.cy = K.sit ? e.dy - old.h / 2 : e.dy; e.dy += K.sit ? (K.h - old.h) / 2 : 0; settle(e); if (!K.sit) e.dy = e.y;
+      if (near) { e.nx = e.x; e.ny = e.y; } setUv(propM, e.slot, e.k); setUv(silM, e.slot, e.k);
+    }
+    // the stick moves a thing: one that hangs slides on the wall; one that sits is lifted off its shelf and dropped where the stick lets go
+    // (x, y: where it is; dy: where it is drawn, on its way up or falling)
+    function steer(e, x, y, speed, dt) { e.x += x * speed * dt; e.cy += y * speed * dt; settle(e); }
+    function drift(e, held, dt) {
+      const K = KINDS[e.k]; if (!K.sit) { e.dy = e.y; e.vy = 0; return; }
+      const to = held ? Math.max(e.y, e.cy + K.h / 2 + 0.2) : e.y; if (!held) e.cy = e.y - K.h / 2;
+      if (e.dy <= to + 0.01) { e.dy += (to - e.dy) * Math.min(1, dt * 18); e.vy = 0; }
+      else if (held) { e.dy += (to - e.dy) * Math.min(1, dt * 18); e.vy = 0; }
+      else { e.vy -= 90 * dt; e.dy += e.vy * dt; if (e.dy <= to) { if (e.vy < -6) { e.sq = 0.45; ctx.noise({ dur: 0.05, vol: 0.05, f: 420 }); } e.dy = to; e.vy = 0; } }
+    }
+    const land = e => { e.dy = e.y; e.vy = 0; };
+    const crowd = (x, y, K, me) => { let o = 0; const at = (x2, y2, K2) => { o += Math.max(0, (K.w + K2.w) / 2 - Math.abs(x - x2)) * Math.max(0, (K.h + K2.h) / 2 - Math.abs(y - y2)); }; for (const d of D) at(d.x, d.y, KINDS[d.k]); for (const h of hiders) if (h !== me && h.goal) at(h.goal.x, h.goal.y, KINDS[h.k]); return o; };
+    function clearSpot(e) { // a bot takes the emptiest of a few places: half on top of a real thing gives it away at a glance
+      const K = KINDS[e.k]; let best = null, bo = 1e9; for (let i = 0; i < 10; i++) { const p = spot(K), y = K.sit ? p.cy + K.h / 2 : p.cy, o = crowd(p.x, y, K, e); if (o < bo) { bo = o; best = { x: p.x, cy: p.cy, y }; } } return best;
+    }
     function spot(K) { // somewhere a thing like this could plausibly be (bots and the computer's props)
       if (K.sit) { const s = pickOf(SURF.filter(s => s.x1 - s.x0 > K.w + 0.4)); return { x: s.x0 + K.w / 2 + 0.1 + Math.random() * (s.x1 - s.x0 - K.w - 0.2), cy: s.y }; }
       return { x: -14.5 + Math.random() * 29, cy: FLOOR + K.h / 2 + 0.6 + Math.random() * (WH - FLOOR - K.h - 1.2) };
@@ -402,34 +465,35 @@ export default {
 
     // ----- a round -----
     function newRound() {
-      round++; hunter = order[(round - 1) % order.length]; hiders = E.filter(e => e !== hunter); ammo = Math.max(3, hiders.length + 2); fireCd = 0; roundShots = 0; endDelay = 0; lastHaunt = null;
+      round++; hunter = nextHunter() || queue[0]; queue.splice(queue.indexOf(hunter), 1); dark = 0; darkDone = hurried = false; gone = 0; hiders = E.filter(e => e !== hunter); ammo = Math.max(3, hiders.length + 2); fireCd = 0; endDelay = 0; lastHaunt = null;
       for (const d of D) { d.broken = false; d.wob = 0; d.hauntBy = null; } decorDirty = true;
       for (let i = 0; i < 40; i++) holes.setMatrixAt(i, Z); holes.instanceMatrix.needsUpdate = true; nHole = 0; chips.length = 0;
       hunter.hits = 0;
       const spread = shuffle(hiders, Math.random);
-      for (const e of E) { e.shot = false; e.locked = false; e.wob = 0; e.cd = 0; e.taunts = 0; e.fall = null; e.tilt = 0; e.sq = 0; e.aimed = 0; e.onMe = false; e.ch.root.visible = false; e.tag.visible = false; e.slot = -1; }
+      for (const e of E) { e.shot = false; e.locked = false; e.wob = 0; e.cd = 0; e.taunts = 0; e.fall = null; e.tilt = 0; e.sq = 0; e.aimed = -9; e.onMe = false; e.seen = 0; e.act = e.idle = false; e.near = null; e.goal = null; e.ch.root.visible = false; e.tag.visible = false; e.slot = -1; }
       hiders.forEach((e, j) => {
         e.slot = j; e.k = Math.floor(Math.random() * KINDS.length); const K = KINDS[e.k];
-        const sx = -12 + 24 * (spread.indexOf(e) + 0.5) / hiders.length; e.x = sx; e.cy = K.sit ? FLOOR + 3.2 : 4.4; settle(e);
+        const sx = -12 + 24 * (spread.indexOf(e) + 0.5) / hiders.length; e.x = sx; e.cy = K.sit ? FLOOR + 3.2 : 4.4; settle(e); land(e);
         setUv(propM, j, e.k); setUv(silM, j, e.k); col.set(e.color); silM.setColorAt(j, col); e.tag.visible = true;
-        if (e.bot) { const p = spot(K); e.goal = { x: p.x, cy: p.cy, lockAt: HIDE * (0.25 + Math.random() * 0.4) }; }
+        if (e.bot) { e.goal = { ...clearSpot(e), lockAt: HIDE * (0.25 + Math.random() * 0.4) }; }
       });
       silM.instanceColor.needsUpdate = true;
       scope.x = 0; scope.y = 9; phase = 'hide'; phaseT = HIDE; scopeOn(false);
-      el.round.textContent = `${round}/${ROUNDS}`; el.gname.textContent = hunter.name; el.gun.style.setProperty('--pc', hunter.color);
+      el.round.textContent = `${round}/${round + queue.length}`; el.gname.textContent = hunter.name; el.gun.style.setProperty('--pc', hunter.color);
       screens(); sfx('ph-bell', 'ding', 0.7); ctx.banner(`${hunter.name} GETS THE RIFLE`, 'TURN AROUND. NO PEEKING.', 2.6);
     }
     function startTurn() {
-      phase = 'turn'; phaseT = TURN; sv.x = sv.y = 0; for (const e of hiders) { e.locked = true; e.tag.visible = false; e.tilt = 0; }
+      phase = 'turn'; phaseT = TURN; sv.x = sv.y = 0; for (const e of hiders) { e.locked = true; e.tag.visible = false; e.tilt = 0; e.sq = 0; if (KINDS[e.k].sit) e.cy = e.y - KINDS[e.k].h / 2; land(e); }
       if (hunter.seat) ctx.vibrate(hunter.seat, 500); screens(); sfx('ph-bell', 'ding', 0.9); scopeOn(true);
       if (hunter.bot) { bot.t = 0.6; bot.tx = scope.x; bot.ty = scope.y; }
     }
     function endHunt() {
-      phase = 'reveal'; phaseT = REVEAL; scopeOn(false);
+      phase = 'reveal'; phaseT = REVEAL; dark = 0; scopeOn(false); el.say.classList.remove('pop'); sayT = 0;
       const left = hiders.filter(e => !e.shot);
-      for (const e of left) { e.pts += 4; e.ch.root.visible = true; e.ch.st.move = 'cheer'; e.ch.root.position.set(e.x, e.y - KINDS[e.k].h / 2, 3); e.pop = 0; e.ch.st.vy = 5.5; e.ch.st.y = 0.01; burst(e.x, e.y, KINDS[e.k], 8); e.tag.visible = true; e.tag.position.set(e.x, e.y - KINDS[e.k].h / 2 + e.ch.height * CH + 0.35, 7); }
+      for (const e of left) { land(e); e.idle = !e.bot && !e.act; if (!e.idle) e.pts += 4; // (a phone nobody touched all round survives, but not for points)
+        e.ch.root.visible = true; e.ch.st.move = 'cheer'; e.ch.root.position.set(e.x, e.y - KINDS[e.k].h / 2, 3); e.pop = 0; e.ch.st.vy = 5.5; e.ch.st.y = 0.01; burst(e.x, e.y, KINDS[e.k], 8); e.tag.visible = true; e.tag.position.set(e.x, Math.min(TAG_TOP, e.y - KINDS[e.k].h / 2 + e.ch.height * CH + 0.35), 7); }
       if (hiders.length && !left.length) { hunter.pts += 4; say(pickOf(SAY.clear(hunter.name))); }
-      if (!hunter.hits && hiders.length) { hunter.blanks++; say(pickOf(SAY.none(hunter.name))); }
+      if (!hunter.hits && hiders.length && !asleep(hunter)) { hunter.blanks++; say(pickOf(SAY.none(hunter.name))); }
       ctx.banner(left.length ? `${left.length} SURVIVED` : 'WALL CLEARED', left.length ? left.map(e => e.name).join(' · ') : `${hunter.name} GOT EVERYONE`, 2.6);
       if (!left.length) sfx('ph-win', 'ding', 0.8); else sfx('ph-bell', 'ding', 0.6);
       screens();
@@ -438,32 +502,33 @@ export default {
       phase = 'final'; phaseT = ctx.test ? 3 : 5.5; scopeOn(false); hud.querySelectorAll('.ae-banner').forEach(b => b.remove()); el.say.classList.remove('pop');
       for (const e of E) { e.ch.root.visible = false; e.tag.visible = false; }
       for (const e of E.filter(e => e.seat)) screen(e);
-      const best = Math.max(...E.filter(e => e.seat).map(e => e.pts)), top = E.filter(e => e.seat && e.pts === best);
+      const best = Math.max(...E.filter(e => e.seat).map(e => e.pts)), top = E.filter(e => e.seat && best > 0 && e.pts === best);
       G.results = E.filter(e => e.seat).map(e => ({ id: e.seat.uid, take: Math.min(4, e.shotN + e.blanks * 2), give: top.includes(e) ? 3 : 0, win: top.includes(e), note: top.includes(e) ? `${e.pts} points` : e.shotN ? `Shot ${e.shotN}×` : `${e.pts} points` }));
-      G.headline = `${top.map(e => e.name).join(' & ')} ${top.length > 1 ? 'share' : 'takes'} the wall (${best} points)`;
+      G.headline = !top.length ? 'The wall wins. Nobody got a point' : `${top.map(e => e.name).join(' & ')} ${top.length > 1 ? 'share' : 'takes'} the wall (${best} points)`;
       sfx('ph-win', 'ding', 0.9);
     }
 
     // ----- the rifle -----
     function aimPoint() { const sw = phase === 'hunt' ? 1 : 0; return { x: scope.x + Math.sin(t * 1.3) * 0.06 * sw, y: scope.y + Math.sin(t * 1.9 + 1) * 0.045 * sw + kick * 0.9 }; }
+    const over = (dx, dy, K) => Math.abs(dx) < Math.max(0.27, K.w / 2 * 0.92) && Math.abs(dy) < Math.max(0.27, K.h / 2 * 0.92); // (a can is as small as a thumb can aim at)
     function under(px, py) {
-      for (let j = hiders.length - 1; j >= 0; j--) { const e = hiders[j], K = KINDS[e.k]; if (!e.shot && Math.abs(px - e.x) < K.w / 2 * 0.92 && Math.abs(py - e.y) < K.h / 2 * 0.92) return { e }; }
-      for (let j = D.length - 1; j >= 0; j--) { const d = D[j], K = KINDS[d.k]; if (!d.broken && Math.abs(px - d.x) < K.w / 2 * 0.92 && Math.abs(py - d.y) < K.h / 2 * 0.92) return { d }; }
+      for (let j = hiders.length - 1; j >= 0; j--) { const e = hiders[j], K = KINDS[e.k]; if (!e.shot && over(px - e.x, py - e.dy, K)) return { e }; }
+      for (let j = D.length - 1; j >= 0; j--) { const d = D[j], K = KINDS[d.k]; if (!d.broken && over(px - d.x, py - d.y, K)) return { d }; }
       return null;
     }
     function burst(x, y, K, nn = 16) { for (let i = 0; i < nn; i++) chips.push({ g: 22, x: x + (Math.random() - 0.5) * K.w * 0.6, y: y + (Math.random() - 0.5) * K.h * 0.6, vx: (Math.random() - 0.5) * 9, vy: 3 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - 0.5) * 16, s: 0.08 + Math.random() * 0.14, c: pickOf(K.chip), life: 1.4 }); while (chips.length > 160) chips.shift(); }
     function fire() {
-      if (phase !== 'hunt' || ammo <= 0 || fireCd > 0) return false;
-      ammo--; fireCd = 0.65; roundShots++; gun(); flash(); const p = aimPoint(), hit = under(p.x, p.y); kick = 1; shake = 0.35;
+      if (phase !== 'hunt' || ammo <= 0 || fireCd > 0 || dark > 0) return false;
+      ammo--; fireCd = 0.65; gun(); bolt(); flash(); const p = aimPoint(), hit = under(p.x, p.y); kick = 1; shake = 0.35; chips.push({ g: 20, x: p.x + RS * 0.8, y: p.y - RS * 0.7, vx: 4 + Math.random() * 2, vy: 6, r: 0, vr: 14, s: 0.3, c: '#e0b04a', life: 1.5 });
       if (hunter.seat) ctx.vibrate(hunter.seat, 60);
       if (hit && hit.e) {
         const e = hit.e, K = KINDS[e.k]; e.shot = true; e.shotN++; hunter.hits++; hunter.pts += 3; burst(e.x, e.y, K, 22);
-        e.fall = { x: e.x, y: e.y - K.h / 2, vx: (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2), vy: 8, spin: 0 }; e.ch.root.visible = true; e.ch.st.move = 'tumble';
-        shake = 0.6; sfx('ph-hit', 'thud', 1); say(pickOf(SAY.hit(hunter.name, e.name, K.name))); if (e.seat) ctx.vibrate(e.seat, 400); screen(e); stat(hunter);
+        e.fall = { x: e.x, y: e.dy - K.h / 2, vx: (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2), vy: 8, spin: 0 }; e.ch.root.visible = true; e.ch.st.move = 'tumble';
+        shake = 0.6; sfx('ph-hit', 'thud', 1); say(pickOf(SAY.hit(hunter.name, e.name, K.name))); if (e.seat) ctx.vibrate(e.seat, 400); screen(e);
         if (hiders.every(h => h.shot)) endDelay = 1.3;
       } else if (hit && hit.d) {
         const d = hit.d, K = KINDS[d.k]; d.broken = true; decorDirty = true; burst(d.x, d.y, K); sfx('ph-' + K.snd, 'thud', 0.9);
-        if (d.hauntBy && t - d.hauntT < 3 && d.hauntBy.shot) { d.hauntBy.pts += 2; say(pickOf(SAY.framed(d.hauntBy.name, K.name))); stat(d.hauntBy); } else if (Math.random() < 0.6) say(pickOf(SAY.miss(K.name)));
+        if (d.hauntBy && t - d.hauntT < 3 && d.hauntBy.shot) { d.hauntBy.pts += 2; say(pickOf(SAY.framed(d.hauntBy.name, K.name))); } else if (Math.random() < 0.6) say(pickOf(SAY.miss(K.name)));
         holeAt(p.x, p.y);
       } else { holeAt(p.x, p.y); sfx('ph-wood', 'thud', 0.6); }
       if (hunter.seat) screen(hunter);
@@ -471,19 +536,28 @@ export default {
       return true;
     }
     function holeAt(x, y) { mtx.compose(v.set(x, y, 0), q.setFromAxisAngle(ZA, Math.random() * 6), sc.set(0.42, 0.42, 1)); holes.setMatrixAt(nHole % 40, mtx); nHole++; holes.instanceMatrix.needsUpdate = true; }
-    function taunt(e) { if (e.shot || e.taunts >= 3 || e.cd > 0 || phase !== 'hunt') return false; e.taunts++; e.pts += 2; e.cd = 4; e.wob = 0.9; squeak(); screen(e); return true; }
+    function taunt(e) { if (e.shot || e.taunts >= 3 || e.cd > 0 || phase !== 'hunt' || dark > 0) return false; e.taunts++; e.pts += 2; e.cd = 4; e.wob = 0.9; squeak(); screen(e); return true; }
     function haunt(e) {
-      if (!e.shot || e.cd > 0 || phase !== 'hunt') return false;
+      if (!e.shot || e.cd > 0 || phase !== 'hunt' || dark > 0) return false;
       const near = D.filter(d => !d.broken && Math.hypot(d.x - scope.x, d.y - scope.y) > 1.0 && Math.hypot(d.x - scope.x, d.y - scope.y) < 6.5), pool = near.length ? near : D.filter(d => !d.broken);
       if (!pool.length) return false; const d = pickOf(pool); d.wob = 0.9; d.hauntBy = e; d.hauntT = t; e.cd = 4; squeak(); lastHaunt = d; return true;
     }
+
+    // ----- lights out -----
+    function lightsOut() {
+      if (phase !== 'hunt' || dark > 0) return false; dark = DARK; darkDone = true; sv.x = sv.y = 0; scopeOn(false); dim.visible = true;
+      for (const e of hiders) { e.onMe = false; if (e.shot) continue; if (e.seat) ctx.vibrate(e.seat, 250); if (e.bot && Math.random() < 0.6) { const p = clearSpot(e); if (Math.hypot(p.x - e.x, p.y - e.y) < RUN * DARK * 0.9) e.goal = p; } }
+      ctx.tone({ type: 'sawtooth', f0: 210, f1: 40, dur: 0.5, vol: 0.14 }); say('LIGHTS OUT! PROPS, RUN!'); screens(); return true;
+    }
+    function lightsOn() { dark = 0; for (const e of hiders) if (!e.shot) e.tilt = 0; scopeOn(true); ctx.noise({ dur: 0.05, vol: 0.2, f: 3000 }); sfx('ph-metal', 'ding', 0.4); screens(); }
 
     // ----- bots -----
     function botHider(e, dt) {
       if (phase === 'hide' && e.goal && !e.locked) {
         const dx = e.goal.x - e.x, dy = e.goal.cy - e.cy, d = Math.hypot(dx, dy);
-        if (d > 0.1) { const s = Math.min(d, HSPEED * 0.7 * dt) / d; e.x += dx * s; e.cy += dy * s; settle(e); e.tilt += (-Math.sign(dx) * 0.12 - e.tilt) * Math.min(1, dt * 10); } else { e.tilt *= 0.8; if (HIDE - phaseT > e.goal.lockAt) { e.locked = true; e.sq = 0.5; } }
-      } else if (phase === 'hunt' && !e.shot && Math.random() < dt * 0.12) taunt(e);
+        e.held = d > 0.1; if (e.held) { const s = Math.min(d, HSPEED * 0.7 * dt) / d; e.x += dx * s; e.cy += dy * s; settle(e); e.tilt += (-Math.sign(dx) * 0.12 - e.tilt) * Math.min(1, dt * 10); } else { e.tilt *= 0.8; if (HIDE - phaseT > e.goal.lockAt) { e.locked = true; e.sq = 0.5; } }
+      } else if (dark > 0) { if (!e.shot && e.goal) { const dx = e.goal.x - e.x, dy = e.goal.cy - e.cy, d = Math.hypot(dx, dy); e.held = d > 0.1; if (e.held) { const s = Math.min(d, RUN * dt) / d; e.x += dx * s; e.cy += dy * s; settle(e); } } }
+      else if (phase === 'hunt' && !e.shot && Math.random() < dt * 0.12) taunt(e);
       else if (phase === 'hunt' && e.shot && Math.random() < dt * 0.2) haunt(e);
     }
     function botHunter(dt) {
@@ -493,7 +567,7 @@ export default {
         const tg = alive.length && Math.random() < 0.45 ? pickOf(alive) : pickOf(real.length ? real : alive);
         if (tg) { bot.tx = tg.x + (Math.random() - 0.5) * 0.3; bot.ty = tg.y + (Math.random() - 0.5) * 0.3; bot.fire = true; }
       }
-      const dx = bot.tx - scope.x, dy = bot.ty - scope.y, d = Math.hypot(dx, dy);
+      if (dark > 0) return; const dx = bot.tx - scope.x, dy = bot.ty - scope.y, d = Math.hypot(dx, dy);
       if (d > 0.05) { const s = Math.min(d, AIM * 0.8 * dt) / d; scope.x += dx * s; scope.y += dy * s; }
       if (bot.fire && d < 0.2 && phase === 'hunt') { bot.fire = false; fire(); }
     }
@@ -513,56 +587,81 @@ export default {
       for (let j = 0; j < MAXP; j++) {
         const e = hiders[j], show = e && !e.shot && (phase === 'hide' || phase === 'turn' || phase === 'hunt' || (phase === 'reveal' && (e.pop ?? 1) < 0.5));
         if (!show) { propM.setMatrixAt(j, Z); silM.setMatrixAt(j, Z); continue; }
-        const K = KINDS[e.k]; e.wob = Math.max(0, e.wob - dt); e.sq = Math.max(0, (e.sq || 0) - dt * 2.5); put(propM, j, e.x, e.y, K, wobRot(e.wob) + (e.tilt || 0), K.sit ? -1 : 1, 1, Math.sin(e.sq * 12) * e.sq * 0.6);
-        if (phase === 'hide') put(silM, j, e.x, e.y, K, e.tilt || 0, K.sit ? -1 : 1, e.locked ? 1.04 : 1.02 + hidePulse * 0.04, Math.sin(e.sq * 12) * e.sq * 0.6); else silM.setMatrixAt(j, Z);
-        if (e.tag.visible && phase === 'hide') e.tag.position.set(e.x, e.y + K.h / 2 + 0.6, 7);
+        const K = KINDS[e.k]; e.wob = Math.max(0, e.wob - dt); e.sq = Math.max(0, (e.sq || 0) - dt * 2.5); put(propM, j, e.x, e.dy, K, wobRot(e.wob) + (e.tilt || 0), K.sit ? -1 : 1, 1, Math.sin(e.sq * 12) * e.sq * 0.6);
+        if (phase === 'hide') put(silM, j, e.x, e.dy, K, e.tilt || 0, K.sit ? -1 : 1, e.locked ? 1.04 : 1.02 + hidePulse * 0.04, Math.sin(e.sq * 12) * e.sq * 0.6); else silM.setMatrixAt(j, Z);
+        if (e.tag.visible && phase === 'hide') { const up = e.dy + K.h / 2 + 0.6; e.tag.position.set(e.x, up > TAG_TOP ? e.dy - K.h / 2 - 0.6 : up, 7); } // (near the ceiling the name goes underneath)
       }
       propM.instanceMatrix.needsUpdate = silM.instanceMatrix.needsUpdate = true;
       // chips
-      if (chips.length || chipsM._live) {
-        for (let i = 0; i < 160; i++) {
-          const c = chips[i]; if (!c) { chipsM.setMatrixAt(i, Z); continue; }
-          c.life -= dt; c.vy -= c.g * dt; if (c.g < 0) c.vx += Math.sin(t * 3 + c.r) * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt;
+      for (let i = chips.length - 1; i >= 0; i--) if ((chips[i].life -= dt) <= 0) chips.splice(i, 1);
+      while (chips.length > 160) chips.shift();
+      chipsM.count = chips.length; if (chips.length) {
+        chips.forEach((c, i) => {
+          c.vy -= c.g * dt; if (c.g < 0) c.vx += Math.sin(t * 3 + c.r) * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt;
           if (c.g > 0 && c.y < FLOOR - 0.6) { c.y = FLOOR - 0.6; c.vy *= -0.3; c.vx *= 0.6; }
-          mtx.compose(v.set(c.x, c.y, 0), q.setFromAxisAngle(ZA, c.r), sc.set(c.s, c.s * 0.7, 1)); if (c.g < 0) sc.multiplyScalar(Math.min(1, c.life)); mtx.compose(v, q, sc); chipsM.setMatrixAt(i, c.life > 0 ? mtx : Z); chipsM.setColorAt(i, col.set(c.c));
-        }
-        for (let i = chips.length - 1; i >= 0; i--) if (chips[i].life <= 0) chips.splice(i, 1);
-        chipsM._live = chips.length > 0; chipsM.instanceMatrix.needsUpdate = true; chipsM.instanceColor.needsUpdate = true;
+          const k = c.g < 0 ? Math.min(1, c.life) : Math.min(1, c.life * 4); mtx.compose(v.set(c.x, c.y, 0), q.setFromAxisAngle(ZA, c.r), sc.set(c.s * k, c.s * 0.7 * k, 1)); chipsM.setMatrixAt(i, mtx); chipsM.setColorAt(i, col.set(c.c));
+        });
+        chipsM.instanceMatrix.needsUpdate = true; chipsM.instanceColor.needsUpdate = true;
       }
     }
 
     // ----- the frame -----
     G.update = dt => {
       t += dt; phaseT -= dt; fireCd = Math.max(0, fireCd - dt); if (sayT > 0 && (sayT -= dt) <= 0) el.say.classList.remove('pop');
-      glowM.opacity = 0.5 + Math.sin(t * 7) * 0.06 + Math.sin(t * 17.3) * 0.05;
+      glowM.opacity = 0.5 + Math.sin(t * 7) * 0.06 + Math.sin(t * 17.3) * 0.05; roomM.opacity = 0.1 + Math.sin(t * 5.1) * 0.02 + Math.sin(t * 11.7) * 0.015;
+      FL.forEach(([fx, fh, fw, ph], i) => { const h = fh * (1 + Math.sin(t * 7.3 + ph) * 0.13 + Math.sin(t * 12.1 + ph * 2) * 0.07), lean = Math.sin(t * 4.7 + ph) * 0.11; mtx.compose(v.set(fx - Math.sin(lean) * h / 2, FLOOR + 0.5 + h / 2, 0), q.setFromAxisAngle(ZA, lean), sc.set(fw, h, 1)); flames.setMatrixAt(i, mtx); }); flames.instanceMatrix.needsUpdate = true;
       if (phase === 'intro') { if (phaseT <= 0) newRound(); }
       else if (phase === 'hide') {
         for (const e of hiders) {
           if (e.bot) { botHider(e, dt); continue; }
+          if (asleep(e)) { e.held = false; e.tilt = 0; continue; }
           const c = ctx.ctl(e.seat);
-          if (c.pressed(1)) { e.locked = !e.locked; e.sq = 0.5; if (e.locked) ctx.tone({ type: 'triangle', f0: 520, f1: 900, dur: 0.12, vol: 0.08 }); else sfx('click', 'click', 0.6); screen(e); }
-          if (c.pressed(0)) { swap(e); e.sq = 0.5; if (e.locked) e.locked = false; sfx('click', 'click', 0.5); screen(e); }
-          if (!e.locked && (c.x || c.y)) { const by = e.y; e.x += c.x * HSPEED * dt; e.cy += c.y * HSPEED * dt; settle(e); if (KINDS[e.k].sit && e.y < by - 0.3) e.sq = 0.45; }
+          if (c.pressed(1)) { e.act = true; e.locked = !e.locked; e.sq = 0.5; if (e.locked) ctx.tone({ type: 'triangle', f0: 520, f1: 900, dur: 0.12, vol: 0.08 }); else sfx('click', 'click', 0.6); screen(e); }
+          if (c.pressed(0)) { e.act = true; swap(e); e.sq = 0.5; if (e.locked) e.locked = false; sfx('click', 'click', 0.5); screen(e); }
+          e.held = !e.locked && !!(c.x || c.y); if (e.held) { e.act = true; steer(e, c.x, c.y, HSPEED, dt); }
           e.tilt += ((e.locked ? 0 : -c.x * 0.16) - e.tilt) * Math.min(1, dt * 10);
         }
-        if (hiders.length && hiders.every(e => e.locked) && phaseT > 3) { phaseT = 3; say('EVERYBODY IS HIDDEN'); }
+        for (const e of hiders) drift(e, e.held, dt);
+        const open = hiders.filter(e => !e.locked && !asleep(e));
+        if (hiders.length && !open.length && phaseT > 3) { phaseT = 3; say('EVERYBODY IS HIDDEN'); }
+        else if (open.length === 1 && hiders.length > 2 && phaseT > 8 && !hurried) { hurried = true; phaseT = 8; say(`HURRY UP, ${open[0].name}`); } // the rest of the room does not wait half a minute for one
         if (phaseT <= 0) startTurn();
       } else if (phase === 'turn' || phase === 'hunt') {
         if (phase === 'turn' && phaseT <= 0) { phase = 'hunt'; phaseT = HUNT; ctx.banner('OPEN FIRE', `${ammo} BULLETS`, 1.2); screens(); }
         if (hunter.bot) botHunter(dt);
-        else { const c = ctx.ctl(hunter.seat), a = Math.min(1, dt * 12); sv.x += (c.x * AIM - sv.x) * a; sv.y += (c.y * AIM - sv.y) * a; scope.x += sv.x * dt; scope.y += sv.y * dt; if (c.pressed(0)) fire(); }
+        else {
+          // the scope drags a little over anything it could hit, real or not (so the drag tells the hunter nothing): fast across the wall, slow enough to stop on a can
+          const c = ctx.ctl(hunter.seat), a = Math.min(1, dt * 14), p = aimPoint(), m = Math.hypot(c.x, c.y), k = AIM * Math.pow(m, 0.3) * (under(p.x, p.y) ? 0.55 : 1);
+          sv.x += (c.x * k - sv.x) * a; sv.y += (c.y * k - sv.y) * a; if (dark <= 0) { scope.x += sv.x * dt; scope.y += sv.y * dt; if (c.pressed(0)) fire(); }
+          gone = asleep(hunter) ? gone + dt : 0; if (phase === 'hunt' && gone > 5 && !endDelay) { say(`${hunter.name} DROPPED THE RIFLE`); endDelay = 1.2; }
+        }
         scope.x = clamp(scope.x, X0 + 0.3, X1 - 0.3); scope.y = clamp(scope.y, 0.3, WH - 0.3);
         for (const e of hiders) {
           e.cd = Math.max(0, e.cd - dt);
           if (e.bot) { botHider(e, dt); continue; }
           const c = ctx.ctl(e.seat);
           if (e.shot) { if (c.pressed(0)) haunt(e); continue; }
-          if (phase === 'hunt') { if (c.pressed(0)) taunt(e); if (c.x || c.y) { e.x += c.x * CREEP * dt; e.cy += c.y * CREEP * dt; settle(e); } }
+          e.held = false; if (phase !== 'hunt') continue;
+          if (c.pressed(0)) { e.act = true; taunt(e); }
+          const m = Math.hypot(c.x, c.y);
+          if (dark > 0) { e.held = m > 0; if (e.held) { e.act = true; steer(e, c.x, c.y, RUN, dt); e.tilt = -c.x * 0.16; } }
+          else if (m > CREEP_AT) { // a thumb that only rests on the stick moves nothing; on a shelf you creep along it, never off it (it dropped to the next shelf in one frame)
+            e.act = true; const K = KINDS[e.k], g = CREEP * (m - CREEP_AT) / (1 - CREEP_AT) / m * dt;
+            if (K.sit) { const S = surfUnder(e.x, e.y - K.h / 2, K.w); e.x = clamp(e.x + c.x * g, Math.min(e.x, S.x0 + K.w * 0.3), Math.max(e.x, S.x1 - K.w * 0.3)); } else { e.x += c.x * g; e.cy += c.y * g; }
+            settle(e);
+          }
         }
-        if (phase === 'hunt') { if (endDelay > 0 && (endDelay -= dt) <= 0) endHunt(); else if (phaseT <= 0) endHunt(); }
+        if (phase === 'hunt') {
+          for (const e of hiders) if (!e.shot) drift(e, dark > 0 && e.held, dt);
+          if (dark > 0) {
+            phaseT += dt; if ((stepT -= dt) <= 0) { stepT = 0.11; if (hiders.some(e => e.held && !e.shot)) ctx.noise({ dur: 0.03, vol: 0.07, f: 500 + Math.random() * 500 }); }
+            if ((dark -= dt) <= 0) lightsOn();
+          } else if (BLACKOUT && !darkDone && phaseT <= HUNT / 2 && ammo > 0 && !endDelay) lightsOut();
+          if (endDelay > 0 && (endDelay -= dt) <= 0) endHunt(); else if (phaseT <= 0) endHunt();
+        }
       } else if (phase === 'reveal') {
         for (const e of hiders) if (!e.shot && e.pop != null) { e.pop = Math.min(1, e.pop + dt * 4); e.ch.root.scale.setScalar(CH * e.pop); }
-        if (phaseT <= 0) { for (const e of E) { e.ch.root.visible = false; e.ch.root.scale.setScalar(CH); e.pop = null; e.tag.visible = false; } if (round >= ROUNDS) finish(); else newRound(); }
+        if (phaseT <= 0) { for (const e of E) { e.ch.root.visible = false; e.ch.root.scale.setScalar(CH); e.pop = null; e.tag.visible = false; } if (!nextHunter()) finish(); else newRound(); }
       } else if (phase === 'final') { if (phaseT <= 0 && !G.done) G.done = true; }
       // people falling out of the wall
       for (const e of E) {
@@ -578,7 +677,9 @@ export default {
       const tock = (phase === 'hunt' || phase === 'hide') && phaseT > 10 ? Math.ceil(phaseT) : -1;
       if (tock !== tockAt) { tockAt = tock; if (tock > 0) ctx.noise({ dur: 0.02, vol: 0.022, f: tock % 2 ? 3300 : 2300 }); }
       if (tick !== tickAt) { tickAt = tick; if (tick > 0) ctx.tone(phase === 'turn' ? { type: 'square', f0: 660, dur: 0.12, vol: 0.09 } : { type: 'sine', f0: tick <= 3 ? 1200 : 900, dur: 0.05, vol: tick <= 3 ? 0.09 : 0.05 }); }
-      if (phase === 'hunt') { const p = aimPoint(); for (const e of hiders) { if (e.shot || !e.seat) continue; const K = KINDS[e.k], on = Math.abs(p.x - e.x) < K.w / 2 + 0.7 && Math.abs(p.y - e.y) < K.h / 2 + 0.7; if (on !== e.onMe) { e.onMe = on; if (on && t - e.aimed > 1.5) { e.aimed = t; ctx.vibrate(e.seat, 90); } ctx.status(e.seat, { msg: on ? 'THE SCOPE IS ON YOU. FREEZE.' : 'YOU ARE: ' + KINDS[e.k].name + ` · ${e.pts} PTS` }); } } }
+      if (phase === 'hunt' && dark <= 0) { const p = aimPoint(); for (const e of hiders) { if (e.shot) continue; const K = KINDS[e.k], on = Math.abs(p.x - e.x) < K.w / 2 + 0.7 && Math.abs(p.y - e.dy) < K.h / 2 + 0.7; if (on !== e.onMe) { e.onMe = on; if (on && t - e.aimed > 1.5) { e.seen++; if (e.seat) ctx.vibrate(e.seat, 90); } e.aimed = t; } } }
+      for (const e of E) line(e);
+      glow.renderOrder = dark > 0 ? 7.5 : 1; dimA += ((dark > 0 ? 0.87 : 0.32) - dimA) * Math.min(1, dt * 14); dimM.opacity = dimA;
       drawThings(dt);
       // the scope: aim, then a zoomed render of the wall for the disc
       if (disc.visible) {
@@ -589,7 +690,7 @@ export default {
         renderer.setRenderTarget(rt); renderer.render(scene, zcam); renderer.setRenderTarget(null);
         scopeOn(true); for (const e of shown) e.tag.visible = true;
       }
-      hudFrame();
+      if ((hudT -= dt) <= 0 || phase !== hudP) { hudT = 0.08; hudP = phase; hudFrame(); }
     };
     const renderer = ctx.renderer;
 
@@ -597,15 +698,15 @@ export default {
     function hudFrame() {
       const label = { intro: 'GET READY', hide: 'HIDE', turn: 'TURN AROUND', hunt: 'HUNT', reveal: 'ROUND OVER', final: 'FINAL' }[phase];
       if (el.cs.textContent !== label) el.cs.textContent = label;
-      const clock = phase === 'hide' || phase === 'hunt' ? mmss(phaseT) : phase === 'turn' ? String(Math.max(1, Math.ceil(phaseT))) : '';
+      const clock = phase === 'hide' || phase === 'hunt' ? mmss(phaseT) : phase === 'turn' ? String(Math.max(1, Math.ceil(phaseT))) : phase === 'reveal' ? `${hiders.filter(e => !e.shot).length} LEFT` : '';
       if (el.cb.textContent !== clock) el.cb.textContent = clock;
       el.clock.className = 'ph-clock p-' + phase + ((phase === 'hunt' || phase === 'hide') && phaseT < 10 ? ' low' : '');
       const tense = phase === 'hunt' && (phaseT < 10 || ammo === 1); if (hud._tense !== tense) { hud._tense = tense; hud.classList.toggle('ph-tense', tense); }
       html(el.ammo, phase === 'hunt' || phase === 'turn' ? Array.from({ length: Math.max(3, hiders.length + 2) }, (_, i) => `<i class="${i < ammo ? '' : 'gone'}"></i>`).join('') : '');
-      const left = hiders.filter(e => !e.shot).length;
+      const left = hiders.filter(e => !e.shot).length, nh = phase === 'reveal' ? nextHunter() : null, close = phase === 'reveal' ? hiders.filter(e => !e.shot).sort((a, b) => b.seen - a.seen)[0] : null;
       html(el.note, phase === 'hide' ? `<span><b style="color:${esc(hunter.color)}">${esc(hunter.name)}</b>: TURN AROUND. NO PEEKING.</span><small>Everyone else: blend in, then LOCK IN.</small>`
-        : phase === 'hunt' || phase === 'turn' ? `<span><b>${left}</b> ${left === 1 ? 'PROP' : 'PROPS'} ON THE WALL</span><small>Shots: ${ammo}. A miss smashes Uncle Dale's stuff.</small>`
-        : phase === 'reveal' ? `<span><b>${left}</b> SURVIVED</span><small>${round < ROUNDS ? 'The rifle goes to the next one.' : 'That was the last round.'}</small>` : '');
+        : phase === 'hunt' || phase === 'turn' ? `<span><b>${left}</b> ${left === 1 ? 'PROP' : 'PROPS'} ON THE WALL</span><small>${dark > 0 ? 'Lights out: the props are running.' : 'Shaking? A show-off, or a ghost shaking something real.'}</small>`
+        : phase === 'reveal' ? `<span>${nh ? `<b style="color:${esc(nh.color)}">${esc(nh.name)}</b> IS NEXT WITH THE RIFLE` : 'THAT WAS THE LAST ROUND'}</span><small>${close && close.seen > 1 ? `${esc(close.name)} was in the scope ${close.seen} times and got away.` : ''}</small>` : '');
       let mid = '';
       if (phase === 'turn') mid = `<h2 class="big">${Math.max(1, Math.ceil(phaseT))}</h2><p><b style="color:${esc(hunter.color)}">${esc(hunter.name)}</b>, LOOK AT THE TV. FIND THEM.</p>`;
       else if (phase === 'final') { const rows = [...E.filter(e => e.seat)].sort((a, b) => b.pts - a.pts); mid = `<h2>FINAL SCORES</h2><div class="final">${rows.map((e, i) => `<div style="--pc:${esc(e.color)}"><em>${i + 1}</em><span>${esc(e.name)}</span><b>${e.pts}</b></div>`).join('')}</div>`; }
@@ -616,9 +717,9 @@ export default {
     hudFrame();
 
     // ----- test hooks -----
-    G.place = (i, x, y, k) => { const e = E[i]; if (k != null) swap(e, typeof k === 'string' ? KI[k] : k); e.x = x; e.cy = KINDS[e.k].sit ? y - KINDS[e.k].h / 2 : y; settle(e); };
+    G.place = (i, x, y, k) => { const e = E[i]; if (k != null) swap(e, typeof k === 'string' ? KI[k] : k); e.x = x; e.cy = KINDS[e.k].sit ? y - KINDS[e.k].h / 2 : y; settle(e); if (KINDS[e.k].sit) e.cy = e.y - KINDS[e.k].h / 2; land(e); };
     G.aimAt = (x, y) => { scope.x = x; scope.y = y; };
-    G.fire = fire; G.taunt = i => taunt(E[i]); G.haunt = i => haunt(E[i]);
+    G.dark = lightsOut; G.fire = fire; G.taunt = i => taunt(E[i]); G.haunt = i => haunt(E[i]);
     G.skip = () => { if (phase === 'intro') newRound(); else if (phase === 'hide') { phaseT = 0; } else if (phase === 'turn') { phaseT = 0; } else if (phase === 'hunt') endHunt(); else if (phase === 'reveal') phaseT = 0; };
     G.resize = (w, h) => {
       const a = w / h, Y0 = -BAND_B, Y1 = WH + BAND_T, cy = (Y0 + Y1) / 2, wa = (WW + 0.6) / (Y1 - Y0); // the whole wall always shows, with a band above and below
@@ -629,7 +730,7 @@ export default {
     G.resize(innerWidth, innerHeight);
     G.dispose = () => {
       for (const e of E) { e.ch.dispose(); e.tag.material.map.dispose(); e.tag.material.dispose(); }
-      for (const m of [decorM, propM, silM, holes, chipsM]) m.dispose();
+      for (const m of [decorM, propM, silM, holes, chipsM, flames]) m.dispose();
       for (const o of own) o.dispose && o.dispose();
     };
     // the scope draws the wall into a picture of its own, which needs its own shaders (no tone mapping, plain colour): made
