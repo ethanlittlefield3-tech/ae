@@ -2405,6 +2405,8 @@ try {
   await tapOpt(phones[1], 'star');
   ok('Tapping STAR on the phone strikes the star', await waitFor(tv, () => AE.game.C[1].pose === 1, null, 6000));
   await phones[1].screenshot({ path: 'tests/out/phone-shapeup.png' });
+  ok('The four pose buttons fill the phone, each with the picture of its hole', await phones[1].evaluate(() => { const q = [...document.querySelectorAll('.padb')]; return q.length === 4 && q.every(b => b.querySelector('svg path')) && q.reduce((a, b) => a + b.offsetWidth * b.offsetHeight, 0) > innerWidth * innerHeight * 0.5; }));
+  { const sm = await smallText(); ok("SHAPE UP's words on the TV read from the couch: none under 13 px", !sm.length, JSON.stringify(sm)); }
   await tapOpt(phones[2], 'squat');
   ok('...and SQUAT gets low', await waitFor(tv, () => AE.game.C[2].pose === 2, null, 6000));
   await tv.waitForTimeout(300);
@@ -2417,9 +2419,17 @@ try {
   await tapOpt(phones[3], 'plane'); await tv$(() => [0, 1, 2, 5, 6].forEach(i => AE.game.setPose(i, 0))); await tv.waitForTimeout(300);
   await tv$(() => AE.game.wall([0, 0, 0, 3, 0, 0, 0], -4, 6)); // phone 4 strikes nothing
   ok('Your own lane\'s hole: the PLANE goes through the PLANE hole, and no pose is swept', await waitFor(tv, () => AE.game.C[3].cleared === 1 && AE.game.C[3].st === 'dry' && AE.game.C[4].st === 'pool' && AE.game.C.filter(c => c.st === 'dry').length === 6, null, 10000), JSON.stringify(await tv$(() => AE.game.C.map(c => [c.st, c.pose, c.cleared]))));
-  ok('...and the phone in the pool gets SPLASH', await waitFor(phones[4], () => !!document.querySelector('.opts button[data-id="splash"]'), null, 8000));
-  await tapOpt(phones[4], 'splash');
-  ok('SPLASH soaks somebody still dry', await waitFor(tv, () => AE.game.C.some(c => c.st === 'dry' && c.wet > 0), null, 6000));
+  ok('...and the phone in the pool gets a button for everybody still dry', await waitFor(phones[4], n => document.querySelectorAll('.opts button[data-id^="sp:"]:not([disabled])').length === n, 6, 8000));
+  // (from here no wall may end the round while the checks look at it: everybody holds the right pose)
+  { const uid = await tv$(() => { const G = AE.game; G.wall([1, 1, 1, 1, 1, 1, 1], -23, 2.5); [0, 1, 2, 3, 5, 6].forEach(i => G.setPose(i, 1)); return G.C[3].seat.uid; });
+    await tapOpt(phones[4], 'sp:' + uid);
+    ok('SPLASH soaks the one you picked and washes the colour off their hole, and only theirs', await waitFor(tv, () => { const w = AE.game.walls.find(w => !w.hit); return w && w.washed.filter(Boolean).length === 1 && w.washed[3] && AE.game.C[3].wet > 0; }, null, 6000), JSON.stringify(await tv$(() => AE.game.walls.map(w => [w.washed, w.z]))));
+    ok('...then the arms rest: the buttons are off for a moment', await waitFor(phones[4], () => !!document.querySelector('.opts button[data-id^="sp:"][disabled]'), null, 3000)); }
+  ok('SHUTTERS hide every hole until the wall is close, then drop', await tv$(() => { const G = AE.game; G.wall([1, 1, 1, 1, 1, 1, 1], -16, 5, null, 'shut'); return G.walls[0].shut && G.walls[0].door; }) && await waitFor(tv, () => { const w = AE.game.walls[0]; return w && !w.hit && !w.shut; }, null, 8000) && await waitFor(tv, () => AE.game.C[3].cleared >= 2, null, 8000), JSON.stringify(await tv$(() => AE.game.C.map(c => [c.st, c.pose, c.cleared]))));
+  // a pair: 0 and 6 miss the first half, 2 the second. The round is not theirs together, and only the first two were first
+  { const r = await tv$(() => { const G = AE.game; [1, 2, 3, 5].forEach(i => G.setPose(i, 1)); [0, 6].forEach(i => G.setPose(i, 3)); G.wall([1, 1, 1, 1, 1, 1, 1], -3, 4, [1, 1, 1, 1, 1, 1, 1]); return G.C.map(c => c.st); });
+    ok('A pair: whoever misses the first half is swept by the first half', await waitFor(tv, () => { const G = AE.game; if (G.C[0].falls && G.C[6].falls) { G.setPose(2, 0); return true; } return false; }, null, 6000), JSON.stringify(r));
+    ok('...and the second half takes whoever changed for the wrong one', await waitFor(tv, () => AE.game.C[2].falls >= 2 && AE.game.C.filter(c => c.st === 'dry').length === 3, null, 6000), JSON.stringify(await tv$(() => AE.game.C.map(c => [c.st, c.pose, c.falls])))); }
   await tv$(() => AE.game.skip());
   ok('After the last round: the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win]));

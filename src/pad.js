@@ -125,6 +125,11 @@ function patch(a, b) {
   (b.buttons || []).slice(0, 2).forEach((x, i) => { const e = document.querySelector(`#scr .bigb[data-i="${i}"]`), t = label(x); if (e && e.innerHTML !== t) e.innerHTML = t; });
   return true;
 }
+// A pad button (ui.pads) is sent by the press. The click a mouse makes of the same press is thrown away wherever it lands:
+// the TV may have put up another screen in between, and the click would press whatever lies there now.
+let pressed = false;
+addEventListener('pointerdown', () => { pressed = false; }, true);
+addEventListener('click', e => { if (!pressed || !e.detail) return; pressed = false; e.stopImmediatePropagation(); e.preventDefault(); }, true); // (Enter's click has detail 0)
 function draw() { paint(); layout(); }
 function paint() {
   const ui = S.ui, scr = $('scr'); held.clear(); S.mx = S.my = S.lx = S.ly = 0; scr.className = ui.kind || '';
@@ -143,6 +148,16 @@ function paint() {
     if (ui.kind === 'two') zone($('zr'), $('sr'), (x, y) => { S.lx = x; S.ly = y; });
   } else if (ui.kind === 'one') {
     scr.innerHTML = `<div class="bigb" data-i="0">${label(ui.label || ui.buttons && ui.buttons[0] || 'GO')}</div>`;
+  } else if (ui.kind === 'pick' && ui.pads) { // a pick made in a hurry (a reaction game): the options fill the whole phone and are sent the moment a finger lands
+    // cols: how many side by side, wide: how many when the phone lies sideways (cols if left out)
+    // icon: a picture as an SVG path in a 100 x 100 box (letters, numbers and dots only, or it is left out)
+    const icon = o => typeof o.icon === 'string' && /^[MLHVCSQAZmlhvcsqaz0-9 .,-]{1,1500}$/.test(o.icon) ? `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${o.icon}"/></svg>` : '';
+    scr.innerHTML = `${ui.title ? `<h2 class="padh">${esc(ui.title)}</h2>` : ''}<div class="opts pads" style="--cols:${ui.cols || 2};--colsw:${ui.wide || ui.cols || 2}">${(ui.options || []).map(o => `<button data-id="${esc(o.id)}"${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}${o.off ? ' disabled' : ''} class="padb${o.id === ui.sel ? ' sel' : ''}">${icon(o)}<span>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span></button>`).join('')}</div>`;
+    scr.classList.add('padded');
+    const go = b => { if (!b || b.disabled) return; if (navigator.vibrate) navigator.vibrate(10); if (!ui.keep) scr.querySelectorAll('.padb').forEach(x => x.classList.toggle('sel', x === b)); ev('pick', { id: b.dataset.id, v: S.v }); };
+    const root = scr.querySelector('.pads');
+    root.addEventListener('pointerdown', e => { const b = e.target.closest('.padb'); if (!b || e.button) return; pressed = true; go(b); });
+    root.onclick = e => go(e.target.closest('.padb')); // (a click that no press came before: Enter on a keyboard, a screen reader)
   } else if (ui.kind === 'pick') {
     const opts = (ui.options || []).filter(o => !(o.app && APP)), old = scr.querySelector('.sheet'), y0 = ui.stay && old ? old.scrollTop : 0; // stay: a list tapped again and again keeps its scroll
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}
@@ -326,7 +341,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 // No zoom by accident: to the browser, mashing a button is a double tap and two thumbs moving apart are a pinch (see
 // kit/nozoom.js). If the page is zoomed anyway it says so, and a tap on that bar opens the page afresh, the one thing that
 // always resets the zoom (a plain reload brings the zoom back). The phone comes back as the same player: same browser id.
-const zoom = noZoom({ surface: '.zone, .bigb, .dcan', reset: () => { const u = new URL(location.href), code = (net && net.code) || $('pjcode').value; if (code) u.searchParams.set('room', code); u.searchParams.set('z', Date.now().toString(36)); location.replace(u.href); } });
+const zoom = noZoom({ surface: '.zone, .bigb, .padb, .dcan', reset: () => { const u = new URL(location.href), code = (net && net.code) || $('pjcode').value; if (code) u.searchParams.set('room', code); u.searchParams.set('z', Date.now().toString(36)); location.replace(u.href); } });
 layout();
 // from the QR code the room is in the address (and the app knows the room it was in tonight): join straight away
 if ($('pjcode').value) join(); else if (APP) $('pjcode').focus();
