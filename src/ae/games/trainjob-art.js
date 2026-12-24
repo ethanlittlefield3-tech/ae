@@ -264,9 +264,9 @@ export function cabooseGeo() {
 }
 export function wheelGeo() { // a wheel on its side along z: rim, spokes, hub. Radius 1 (scaled by the instance)
   const s = shapes(), R = 0xb3261e, T = 0x2b2926;
-  s.add(new THREE.TorusGeometry(0.9, 0.11, 5, 18), T).add(cyl(0.18, 0.18, 0.2, 8), T, [0, 0, 0], [PI / 2, 0, 0]);
+  s.add(new THREE.TorusGeometry(0.9, 0.11, 4, 16), T).add(cyl(0.18, 0.18, 0.2, 6), T, [0, 0, 0], [PI / 2, 0, 0]);
   for (let i = 0; i < 8; i++) s.add(box(0.07, 1.65, 0.07), R, [0, 0, 0], [0, 0, i * PI / 8]);
-  s.add(cyl(0.95, 0.95, 0.04, 18), 0x3a3733, [0, 0, -0.06], [PI / 2, 0, 0]);
+  s.add(cyl(0.95, 0.95, 0.04, 16), 0x3a3733, [0, 0, -0.06], [PI / 2, 0, 0]);
   return s.geo();
 }
 export function rodGeo() { const s = shapes(); s.add(box(3.6, 0.12, 0.06), 0xb7b2a8).add(cyl(0.08, 0.08, 0.1, 8), 0x888888, [-1.75, 0, 0], [PI / 2, 0, 0]).add(cyl(0.08, 0.08, 0.1, 8), 0x888888, [1.75, 0, 0], [PI / 2, 0, 0]); return s.geo(); }
