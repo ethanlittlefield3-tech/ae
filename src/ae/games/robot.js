@@ -259,7 +259,7 @@ export default {
     function brief(j) {
       const booted = phase === 'boot';
       job = j; phase = 'brief'; pt = ctx.test ? 1 : j ? 6 : 3.5; left = JOBT; place(j); const J = JOBS[j];
-      card(`<small>JOB ${j + 1} OF 3</small><h2>${J.name}</h2><p>${J.say}</p><i class="cd"></i>`, 'brief'); cdN = 9; el.n.textContent = `JOB ${j + 1}/3`; el.t.textContent = J.name; snd('r-servo', 0.6);
+      card(`<small>JOB ${j + 1} OF 3</small><h2>${J.name}</h2>${j || ctx.test ? `<p>${J.say}</p>` : ""}<i class="cd"></i>`, 'brief'); cdN = 9; el.n.textContent = `JOB ${j + 1}/3`; el.t.textContent = J.name; snd('r-servo', 0.6);
       for (const c of C) ctx.status(c.seat, { msg: `${c.name}: ${J.name}` });
       // every part is new before the first job (the parts stay the same after that, and the card on the TV has the next job)
       if (!j && booted) ctx.brief({ title: J.name, text: J.say, each: s => { const c = C.find(o => o.seat === s), r = c.role; return { title: `YOU ARE THE ${c.name}`, body: `Stick: ${STICK[r.s]}\n${VERB[r.b]}: ${BTN[r.b]}\n\nTalk to each other. You are one robot.` }; } });

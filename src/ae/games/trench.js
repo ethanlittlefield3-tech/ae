@@ -447,7 +447,7 @@ export default {
         { d: 4.2, p0: [9, 13, -44], l0: [0, 0, -22], p1: [3, 10, -24], l1: [0, 0, 2], card: ['A NUNCHUCK WAR PICTURE', 'TRENCH', 'somewhere in the mud · 05:58', 3.6], ev: shellsEv },
         { d: 4.4, p0: [-7, 1.3, 5.3], l0: [-5, 0.55, 8.4], p1: [5, 1.3, 5.3], l1: [7, 0.55, 8.4], sub: ['SARGE', 'Right, lads. When the whistle goes, we go. Any questions? No? Good.'] },
         { d: 3.4, p0: [-5.4, 1.0, 7.7], l0: [-8.4, 0.45, 8.2], p1: [-6.2, 0.8, 7.9], l1: [-8.4, 0.3, 8.2], sub: ['SARGE', 'Remember: keep your head d…'], ev: [[1.2, () => { shell(-9.6, 6.6, { T: 0.35, quiet: true, dmg: 0 }); }], [1.6, () => { sarge.st.move = 'sit'; sarge.root.rotation.z = 0.2; say('SARGE', '…ah. Bother. You lot are in charge now.', 2); }]], must: true },
-        { d: 3.2, p0: [0, 2.8, 3.6], l0: [0, 1.3, 8.2], p1: [0, 3.6, 2.6], l1: [0, 1.0, 8.2], sub: ['', '[ somebody finds the whistle ]'], ev: [[0.5, whistle], [1.1, () => card('PUSH 1 OF 3', 'OVER THE TOP', 'shoot the 2 machine guns', 2.4)]] },
+        { d: 3.2, p0: [0, 2.8, 3.6], l0: [0, 1.3, 8.2], p1: [0, 3.6, 2.6], l1: [0, 1.0, 8.2], sub: ['', '[ somebody finds the whistle ]'], ev: [[0.5, whistle], [1.1, () => card('PUSH 1 OF 3', 'OVER THE TOP', '', 2.4)]] },
         { d: 1.7, toGame: true },
       ], () => { setStage(1); snd('tr-big', 0.5); });
     }
