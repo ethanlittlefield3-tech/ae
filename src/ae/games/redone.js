@@ -11,14 +11,11 @@ import { P, Gp, bake, SKIN } from '../chars.js';
 import { skyDome, halos, glowTex } from '../dress.js';
 import { softPuffs } from '../puffs.js';
 import { rng } from '../rng.js';
-import { makeBomb, makeStage, deal, recolor, trueScraps, COLORS } from './redone-logic.js';
+import { makeBomb, makeStage, deal, recolor, trueScraps, scrapsFor, longest, shiftOf, secsOf, PLAN, LAST, COLORS } from './redone-logic.js';
 
 const PI = Math.PI, HEX = Object.fromEntries(COLORS.map(c => [c.id, c.hex])), NAME = Object.fromEntries(COLORS.map(c => [c.id, c.name]));
 const LIGHT_HEX = { RED: 0xff2a2a, GREEN: 0x1fe04a, BLUE: 0x2a7bff, YELLOW: 0xffcc00 }, LIGHT_CSS = { RED: '#ff6a5e', GREEN: '#5fe97c', BLUE: '#7db2ff', YELLOW: '#ffe04a' };
-// shift: seconds between tunnels (the wires change colour in each one)
-const PLAN = [{ wires: 4, cuts: 1, secs: 60, level: 0, shift: 24 }, { wires: 5, cuts: 2, secs: 85, level: 1, shift: 20 }, { wires: 6, cuts: 3, secs: 100, level: 2, shift: 16 }];
 const SPD = 24; // the train, metres a second
-const LAST = 14; // no tunnel starts its run-up with less than this on the clock: a new manual with six seconds left could not be read
 const AGAIN = 0.3; // seconds between aiming at a wire and cutting it: a nervous double tap only aims
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, esc = s => String(s).replace(/[<>&]/g, '');
 
@@ -214,7 +211,7 @@ export default {
     hud.innerHTML = `<div class="alarm"></div><div class="dark"></div><div class="side"><div class="tagx"></div><div class="cut"></div><div class="dots"><span>CUTS</span><div></div></div><div class="rule"></div><div class="solo"></div></div><div class="hold">HOLD ON</div><div class="track"><span class="lbl">NEXT TUNNEL</span><div class="line"><i class="tun"></i><b class="loco"></b></div><span class="secs"></span></div><div class="truth"></div><div class="flash"></div>`;
     const $ = q => hud.querySelector(q), el = { tag: $('.tagx'), cut: $('.cut'), rule: $('.rule'), dots: $('.dots div'), flash: $('.flash'), solo: $('.solo'), track: $('.track'), tun: $('.track .tun'), secs: $('.track .secs'), truth: $('.truth') };
 
-    let T = 0, idx = -1, first = Math.floor(rnd() * n), phase = 'brief', pt = 0, bomb = null, plan = null, live = [], stage = null, cuts = 0, left = 0, aim = -1, aimT = 0, cutter = null, snip = 0, shake = 0, tick = 0, defused = 0, used = 0;
+    let T = 0, idx = -1, first = Math.floor(rnd() * n), phase = 'brief', pt = 0, bomb = null, plan = null, live = [], stage = null, cuts = 0, left = 0, aim = -1, aimT = 0, cutter = null, snip = 0, shake = 0, tick = 0, defused = 0, used = 0, full = 60;
     let shiftT = 0, every = 0, dark = 0, joltT = 0, horn = false, clack = 0, tunnels = 0, jolts = 0, goneT = 0, lookT = 0, botT = 0, tvScraps = [], secsNow = '';
     const G = { scene, camera, done: false, results: [], headline: '', W, get phase() { return phase; }, get stage() { return stage; }, get bomb() { return bomb; }, get live() { return live; }, get cutter() { return cutter; }, get aim() { return aim; }, get left() { return left; }, get hands() { return W.filter(w => w !== cutter).map(w => w.scraps); }, get tvScraps() { return tvScraps; }, get bombNo() { return idx + 1; },
       get dark() { return dark; }, get shiftT() { return shiftT; }, get horn() { return horn; }, get glove() { return glove; }, get tunnels() { return tunnels; }, get jolts() { return jolts; }, get colors() { return live.map(i => bomb.wires[i]); } };
@@ -229,7 +226,7 @@ export default {
       for (const w of W) ctx.status(w.seat, { msg: w === cutter ? 'CUTTER' : 'READER' });
     }
     function nextBomb() {
-      idx++; plan = PLAN[Math.min(idx, PLAN.length - 1)]; bomb = makeBomb(plan.wires, rnd); live = bomb.wires.map((_, i) => i); cuts = 0; aim = -1; left = FUSE || plan.secs; used = 0; goneT = 0; stage = null;
+      idx++; plan = PLAN[Math.min(idx, PLAN.length - 1)]; bomb = makeBomb(plan.wires, rnd); live = bomb.wires.map((_, i) => i); cuts = 0; aim = -1; full = left = FUSE || secsOf(plan, longest(plan, readers().length)); used = 0; goneT = 0; stage = null;
       for (let k = 0; k < n; k++) { cutter = W[(first + idx + k) % n]; if (awake(cutter)) break; } // (a phone that is asleep loses its turn, not everybody's bomb)
       every = SHIFT >= 0 ? SHIFT : plan.shift; shiftT = every; dark = 0; joltT = nextJolt(); horn = false; clearTunnel(); hud.classList.remove('dark', 'hold', 'calm', 'late', 'boom');
       lidM.map && lidM.map.dispose(); lidM.map = plate(bomb); lidM.needsUpdate = true; buildWires(bomb); drawNums(); setBulb(LIGHT_HEX[bomb.light]); batts.forEach((b, i) => b.visible = i < bomb.batteries);
@@ -251,11 +248,12 @@ export default {
     // with nobody to read them out (you are alone, or the others are bots or asleep) the scraps go up on the TV as well as on the cutter's phone
     function onTV(list) { tvScraps = list; el.solo.innerHTML = list.map(sc => `<p><b>SCRAP ${sc.n}</b>${esc(sc.text)}</p>`).join(''); }
     function newStage() {
-      const rd = readers(), want = Math.max(plan.level >= 1 ? 4 : 3, Math.min(6, rd.length));
+      const rd = readers(), want = scrapsFor(plan, rd.length);
       stage = makeStage(bomb, live, { scraps: want, level: plan.level, rnd }); aim = -1; for (const w of W) w.scraps = [];
       deal(stage.scraps, rd.length, rnd).forEach((h, i) => { rd[i].scraps = h; }); onTV(rd.length ? [] : stage.scraps);
       for (const w of W) if (w !== cutter) { readerScreen(w); if (w.scraps.length) ctx.vibrate(w.seat, 60); }
       cutterScreen(); dots(); drawNums(); botT = 6 + Math.random() * 6;
+      every = SHIFT >= 0 ? SHIFT : shiftOf(plan, longest(plan, rd.length)); shiftT = every; horn = false; // every manual gets a whole stretch of daylight, also the one a right cut brings
     }
     // Phones that fall asleep in the middle of a bomb: a reader's scraps go to whoever holds the fewest (one of them is the true
     // one: without it the bomb could not be solved), and after three seconds the cutters go to the next friend who is awake.
@@ -264,7 +262,7 @@ export default {
       if (awake(cutter)) goneT = 0;
       else if ((goneT += dt) > 3) {
         const at = W.indexOf(cutter), next = W.map((_, k) => W[(at + 1 + k) % n]).filter(w => w !== cutter), to = next.find(person) || next.find(awake);
-        if (to) { goneT = 0; const was = cutter.seat.name; cutter = to; left += 10; if (every > 0) { shiftT = Math.max(shiftT, 12); horn = false; } lineUp(); ctx.banner(`${to.seat.name} has the cutters`, `${was}'s phone fell asleep`, ctx.test ? 0.6 : 2); ctx.vibrate(to.seat, 300); newStage(); return; }
+        if (to) { goneT = 0; const was = cutter.seat.name; cutter = to; left += 10; lineUp(); ctx.banner(`${to.seat.name} has the cutters`, `${was}'s phone fell asleep`, ctx.test ? 0.6 : 2); ctx.vibrate(to.seat, 300); newStage(); return; }
       }
       if ((lookT -= dt) > 0) return; lookT = 0.4;
       const lost = W.filter(w => w !== cutter && w.scraps.length && !awake(w)); if (!lost.length) return;
@@ -283,7 +281,7 @@ export default {
     }
     function outOfTunnel() {
       dark = 0; way = -1; tunX = -24; hud.classList.remove('dark');
-      bomb.wires = recolor(bomb, live, rnd); paintWires(); shiftT = every; joltT = Math.max(joltT, 4);
+      bomb.wires = recolor(bomb, live, rnd); paintWires(); joltT = Math.max(joltT, 4);
       ctx.banner('NEW COLOURS', 'and a new manual', ctx.test ? 0.6 : 1.4); if (ctx.hasSound('r-new')) ctx.sfx('r-new', 0.6); newStage();
     }
     // the track jolts: the cutters slip off their wire
@@ -317,7 +315,6 @@ export default {
       if (wi !== stage.safe) { bang(`${cutter.seat.name} cut the wrong wire.`); return; }
       cuts++; live = live.filter(i => i !== wi); aim = -1;
       if (cuts >= plan.cuts) { dots(); drawNums(); safe(); return; }
-      if (every > 0) { shiftT = Math.max(shiftT, 8); horn = false; } // (the tunnel is put off, so its horn blows again)
       ctx.banner('NEW SCRAPS', 'the manual just changed', 1.3); if (ctx.hasSound('r-new')) ctx.sfx('r-new', 0.6); newStage();
     }
     function touch(wi) {
@@ -361,7 +358,7 @@ export default {
       const lampBy = Math.max(0, Math.cos((runX / 7) * PI * 2)) * (Math.random() < 0.9 ? 1 : 0.2), lit = 1 - black * (0.9 - 0.4 * lampBy), blast = boomT >= 0 && boomT < 0.6 ? (1 - boomT / 0.6) * 3 : 0; hemi.intensity = 1.05 * lit + blast * 0.6; lamp.intensity = 1.9 * lit; dusk.intensity = 2.6 * (1 - black) + black * lampBy * 1.6 + blast;
       if (dark > 0) wires.forEach((w, i) => { if (!w.cut) { w.mat.emissive.setHSL((T * 1.6 + i * 0.17) % 1, 1, 0.5); w.mat.color.copy(w.mat.emissive); w.mat.emissiveIntensity = 1; } });
       // the train rocks; the camera creeps in on the bomb as the clock runs down, and leans toward the wire in the cutters
-      const push = phase === 'live' ? clamp((1 - left / plan.secs) * 1.15, 0, 1) : phase === 'safe' ? -0.25 : phase === 'boom' ? -0.5 : 0; camPush += (push - camPush) * Math.min(1, dt * 1.5); const pk = camPush, lean = tool.position.x * Math.max(0, pk);
+      const push = phase === 'live' ? clamp((1 - left / full) * 1.15, 0, 1) : phase === 'safe' ? -0.25 : phase === 'boom' ? -0.5 : 0; camPush += (push - camPush) * Math.min(1, dt * 1.5); const pk = camPush, lean = tool.position.x * Math.max(0, pk);
       const rock = Math.sin(T * 1.7) * 0.02 + Math.sin(T * 9.3) * 0.004, bob = Math.max(0, Math.sin(T * PI * 2 * SPD / 18)) * 0.006;
       shake = Math.max(0, shake - dt * 1.4); camera.position.set(CAM.x + (Math.random() - 0.5) * shake * 0.25 + rock + lean * 0.22, CAM.y + (Math.random() - 0.5) * shake * 0.25 - pk * 0.12 + bob, CAM.z - pk * 0.25);
       camera.lookAt(LOOK.x + lean * 0.3, LOOK.y - pk * 0.08, LOOK.z); camera.rotation.z += rock * 0.6;
