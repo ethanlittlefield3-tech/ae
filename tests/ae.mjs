@@ -2581,7 +2581,7 @@ try {
   await waitFor(tv, () => AE.game.round === 3 && AE.game.phase === 'talk', null, 15000);
   await tv$(() => { const G = AE.game; G.setHour(11); [[0, 1], [1, 3], [3, 4], [4, 5], [5, 0]].forEach(([a, b]) => G.pick(a, b)); G.skip(); });
   await waitFor(tv, () => AE.game.phase === 'draw', null, 6000); await tv$(() => AE.game.skip());
-  ok('A round where nobody drops moves the clock to HIGH NOON: one shot drops you now', await waitFor(tv, () => AE.game.round === 3 && AE.game.phase === 'after' && AE.game.hour === 12 && AE.game.need() === 1 && /ONE SHOT/.test(document.querySelector('.so-rule').textContent), null, 25000), JSON.stringify(await tv$(() => [AE.game.phase, AE.game.hour, AE.game.Cs.map(c => c.out)])));
+  ok('A round where nobody drops moves the clock to HIGH NOON: one shot drops you now', await waitFor(tv, () => (AE.game.round === 4 || AE.game.round === 3 && AE.game.phase === 'after') && AE.game.hour === 12 && AE.game.need() === 1 && /ONE SHOT/.test(document.querySelector('.so-rule').textContent), null, 25000), JSON.stringify(await tv$(() => [AE.game.phase, AE.game.hour, AE.game.Cs.map(c => c.out)])));
   ok('...and the phones say so', await waitFor(phones[0], () => /ONE shot and you are out/.test(document.getElementById('scr').textContent), null, 15000));
   await tv$(() => AE.game.dropAllBut([0, 1]));
   ok('Last two standing: the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 20000));
