@@ -1550,7 +1550,7 @@ body:has(.hud-godseye) #ae-kb { left: auto; right: 12px; top: 22vh; bottom: auto
 .hud-mech .mc-boss.downed .mc-knock { color: var(--mg); }
 .hud-mech .mc-boss.downed .mc-knock b { border-color: var(--mg); }
 .hud-mech .mc-boss.downed .mc-knock i { background: var(--mg); transition: none; }
-.hud-mech .mc-goal { margin-top: 1vh; text-align: center; font: 800 clamp(13px, 1.35vw, 23px)/1.1 var(--font); letter-spacing: .06em; color: #EDF3EA; text-shadow: 2px 2px 0 #000, 0 0 8px #000; }
+.hud-mech .mc-goal { position: absolute; left: 0; right: 0; bottom: 6.6vh; text-align: center; font: 800 clamp(13px, 1.35vw, 23px)/1.1 var(--font); letter-spacing: .06em; color: #EDF3EA; text-shadow: 2px 2px 0 #000, 0 0 8px #000; }
 .hud-mech .mc-pops b { position: absolute; transform: translate(-50%, -50%) scale(0); font: 900 clamp(18px, 2.2vw, 38px)/1 var(--font); font-style: italic; white-space: nowrap; color: #fff; -webkit-text-stroke: 5px #14070C; paint-order: stroke fill; pointer-events: none; opacity: 0; }
 .hud-mech .mc-pops b.good { color: var(--mg); }
 .hud-mech .mc-pops b.bad { color: var(--my); }
@@ -1564,7 +1564,7 @@ body:has(.hud-godseye) #ae-kb { left: auto; right: 12px; top: 22vh; bottom: auto
 .hud-mech .mc-call.down b, .hud-mech .mc-call.good b { color: var(--mg); text-shadow: 6px 6px 0 #14703a, 10px 10px 0 #000a; }
 .hud-mech .mc-call.stage b { color: var(--mc); text-shadow: 6px 6px 0 var(--my), 10px 10px 0 #000a; }
 .hud-mech .mc-call small { display: inline-block; margin-top: .6em; padding: .3em .9em; font: 800 clamp(12px, 1.4vw, 24px)/1 var(--font); letter-spacing: .18em; text-transform: uppercase; color: #14070C; background: #EDF3EA; transform: skewX(-12deg); box-shadow: 3px 3px 0 #000; }
-.hud-mech .mc-log { position: absolute; left: 2.4vw; bottom: 9vh; max-width: 46vw; padding: .35em .8em; font: 800 clamp(11px, 1.2vw, 20px)/1.15 var(--font); letter-spacing: .1em; color: #EDF3EA; background: #14070Ccc; border-left: 5px solid var(--mc); opacity: 0; transform: translateX(-2vw); transition: opacity .3s, transform .3s; }
+.hud-mech .mc-log { position: absolute; left: 2.4vw; bottom: 11vh; max-width: 46vw; padding: .35em .8em; font: 800 clamp(11px, 1.2vw, 20px)/1.15 var(--font); letter-spacing: .1em; color: #EDF3EA; background: #14070Ccc; border-left: 5px solid var(--mc); opacity: 0; transform: translateX(-2vw); transition: opacity .3s, transform .3s; }
 .hud-mech .mc-log.pop { opacity: 1; transform: none; }
 .hud-mech .mc-crew { position: absolute; left: 0; right: 0; bottom: 2vh; display: flex; justify-content: center; gap: .8vw; flex-wrap: wrap; }
 .hud-mech .mc-crew span { padding: .3em .8em; font: 800 clamp(10px, 1.05vw, 17px)/1 var(--font); letter-spacing: .12em; color: #14070C; background: var(--pc); border: 2px solid #14070C; transform: skewX(-12deg); box-shadow: 3px 3px 0 #000a; }
