@@ -10,6 +10,20 @@ export const feet = a => `${(Math.floor(Math.max(0, a) / 50) * 50).toLocaleStrin
 // can a grab take the chute? the grabber must be close, not stunned, and the wearer's short grace must be over
 export const canSteal = (d, reach, graceLeft, stun) => d <= reach && graceLeft <= 0 && stun <= 0;
 
+// GRAB's aim, as a direction one long: the stick's (at rest: the way the flyer faces, h), bent onto the chute when it is in
+// range and roughly that way, and straight onto it when the stick is at rest. (tx, tz) is the way to the chute, or null: out of sight.
+export const LUNGE = 6.4;
+export function aimGrab(ix, iz, h, to) {
+  const l = Math.hypot(ix, iz), rest = l < 0.2, dx = rest ? -Math.sin(h) : ix / l, dz = rest ? -Math.cos(h) : iz / l;
+  if (!to) return [dx, dz];
+  const d = Math.hypot(to[0], to[1]); if (d > LUNGE || d < 1e-4) return [dx, dz];
+  return rest || (dx * to[0] + dz * to[1]) / d > 0.5 ? [to[0] / d, to[1] / d] : [dx, dz];
+}
+
+// under 3,000 feet everything goes faster: how long GRAB takes to come back, how long a new wearer is safe, and KICK's wait
+export const LOW = 3000;
+export const pace = alt => alt <= LOW ? { grab: 0.6, grace: 0.8, kick: 2.2 } : { grab: 1.0, grace: 1.5, kick: 3.2 };
+
 // a jump's end: the wearer lands (index), or nobody does (-1). Answers each friend's sips for that jump.
 export const jumpSips = (n, lander) => Array.from({ length: n }, (_, i) => i === lander ? 0 : 1);
 
