@@ -1169,8 +1169,6 @@ body:has(.hud-prophunt) #ae-kb { top: 9vh; bottom: auto; }
 /* ---------- TRENCH: a field dispatch over the mud (khaki paper, stamped orders, dog tags) ---------- */
 .hud-trench { --tk: #D8C9A3; --ti: #1B1711; --tr: #A3301F; --to: #4B5235; --te: #FF6A2B; --tw: 'Courier New', Courier, monospace; font-family: Oxanium, sans-serif; }
 .hud-trench .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 62%, #0d0a06a8 100%); }
-.hud-trench .grain { position: absolute; inset: -20%; opacity: .5; mix-blend-mode: overlay; animation: tr-grain .45s steps(3) infinite; }
-@keyframes tr-grain { 0% { transform: translate(0, 0); } 33% { transform: translate(-4%, 3%); } 66% { transform: translate(3%, -2%); } 100% { transform: translate(-1%, 4%); } }
 .hud-trench .lb { position: absolute; left: 0; right: 0; height: 0; background: #070604; z-index: 6; transition: height .5s ease; }
 .hud-trench .lb.t { top: 0; } .hud-trench .lb.b { bottom: 0; }
 .hud-trench.cine .lb { height: 11vh; }
@@ -1197,7 +1195,7 @@ body:has(.hud-prophunt) #ae-kb { top: 9vh; bottom: auto; }
 .hud-trench .feed div.bad { color: #ff9a7a; }
 @keyframes tr-in { 0% { opacity: 0; transform: translateX(20%); } 8% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
 .hud-trench .squad { position: absolute; left: 50%; bottom: 1.6vh; transform: translateX(-50%); display: flex; gap: .7vw; z-index: 4; }
-.hud-trench .squad div { position: relative; width: 10.4vw; min-width: 100px; padding: .55vh .6vw .7vh 1vw; background: linear-gradient(170deg, #cfccc0, #9c998c); color: var(--ti); border-radius: .6vw .6vw .6vw 1.6vw; box-shadow: 3px 3px 0 #000b; border-left: .45vw solid var(--pc); }
+.hud-trench .squad div { position: relative; width: 10.4vw; min-width: 100px; padding: .55vh .6vw 1.05vh 1vw; background: linear-gradient(170deg, #cfccc0, #9c998c); color: var(--ti); border-radius: .6vw .6vw .6vw 1.6vw; box-shadow: 3px 3px 0 #000b; border-left: .45vw solid var(--pc); }
 .hud-trench .squad div::before { content: ''; position: absolute; left: .35vw; top: 50%; width: .45vw; height: .45vw; margin-top: -.22vw; border-radius: 50%; background: #3a382f; }
 .hud-trench .squad span { display: block; font: 800 clamp(11px, 1.1vw, 18px)/1 Oxanium, sans-serif; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 2em; }
 .hud-trench .squad em { display: block; margin-top: .25vh; font: 700 clamp(12px,1.04vw,17px)/1 var(--tw); letter-spacing: .08em; font-style: normal; color: #4a4636; }
@@ -1217,6 +1215,10 @@ body:has(.hud-prophunt) #ae-kb { top: 9vh; bottom: auto; }
 .hud-trench .flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; z-index: 5; }
 .hud-trench .warn { position: absolute; inset: 0; box-shadow: inset 0 0 9vw #ff2a1a66; opacity: 0; transition: opacity .15s; }
 .hud-trench .warn.on { opacity: 1; animation: alarm .35s infinite; }
+.hud-trench .squad s { position: absolute; left: 1vw; right: .6vw; bottom: .2vh; height: .42vh; min-height: 3px; background: #1b171122; text-decoration: none; } .hud-trench .squad s b { display: block; height: 100%; background: #8a6a2a; transform-origin: left; transform: scaleX(0); } .hud-trench .squad div.act s b { background: var(--te); }
+.hud-trench .way { position: absolute; left: 50%; top: 2.6vh; transform: translateX(-50%); display: flex; align-items: center; gap: .6vw; padding: .7vh 1vw; background: #0d0b07c8; opacity: 0; transition: opacity .25s; z-index: 4; white-space: nowrap; }
+.hud-trench .way.on { opacity: 1; } .hud-trench.cine .way { opacity: 0; } .hud-trench .way span { font: 800 clamp(14px, 1.35vw, 22px)/1 Oxanium, sans-serif; letter-spacing: .06em; color: var(--tk); }
+.hud-trench .way b { width: 0; height: 0; border: .55vw solid transparent; border-top: 0; border-bottom: .8vw solid var(--te); }
 .hud-trench .ae-banner { color: var(--tk); text-shadow: 4px 4px 0 #000; }
 
 /* ---------- PIXEL: everything in a 5×7 pixel font, blown up with hard edges (--px is one game pixel on this screen) ---------- */
