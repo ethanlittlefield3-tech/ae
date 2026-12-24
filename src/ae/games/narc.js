@@ -69,15 +69,15 @@ const DOGS = [{ id: 'DOG0', x: -5.6, z: -7.2, wx: -5.15, s: -1 }, { id: 'DOG1', 
 // every room has its own sabotage: the narc gets the one of the room it stands in
 const SABS = {
   GARAGE: { k: 'lights', t: 25, need: 1.5, spots: [FUSE], say: 'THE FUSE BLEW' },
-  'LIVING ROOM': { k: 'noise', t: 40, need: 2.5, spots: [SPOT.SPEAKER], lose: 1, say: 'THE NEIGHBOURS CALLED THE COPS' },
-  KITCHEN: { k: 'fire', t: 35, need: 1.5, spots: EXT, lose: 1, say: 'GREASE FIRE IN THE KITCHEN' },
+  'LIVING ROOM': { k: 'noise', t: 40, need: 2.5, spots: [SPOT.SPEAKER], lose: 1, say: 'FIX IT OR THE NARC WINS' },
+  KITCHEN: { k: 'fire', t: 35, need: 1.5, spots: EXT, lose: 1, say: 'FIX IT OR THE NARC WINS' },
   BATHROOM: { k: 'flood', t: 25, need: 2, spots: [SPOT.TOILET], say: 'THE TOILET EXPLODED' },
   BEDROOM: { k: 'locks', t: 12, say: 'SOMEBODY LOCKED EVERY DOOR' },
   BACKYARD: { k: 'fireworks', t: 10, say: 'FIREWORKS!' },
 };
-const NAME = { lights: 'LIGHTS OUT', noise: 'NOISE COMPLAINT', fire: 'GREASE FIRE', flood: 'FLOOD', locks: 'LOCKDOWN', fireworks: 'FIREWORKS' };
-const SHORT = { lights: 'LIGHTS', noise: 'COPS', fire: 'FIRE', flood: 'FLOOD', locks: 'LOCKS', fireworks: 'FIREWORKS' };
-const FIXED = { lights: 'LIGHTS BACK ON', noise: 'MUSIC DOWN. COPS CALLED OFF.', fire: 'FIRE OUT. NOBODY SAW THAT.', flood: 'TOILET PLUNGED. GROSS.' };
+const NAME = { lights: 'LIGHTS OUT', noise: 'COPS CALLED', fire: 'FIRE', flood: 'FLOOD', locks: 'LOCKDOWN', fireworks: 'FIREWORKS' };
+const BREAK = { lights: 'cut the lights', noise: 'call the cops', fire: 'start a fire', flood: 'flood this side', locks: 'lock every door', fireworks: 'set off fireworks' }; // (what the narc's ALARM does in this room)
+const FIXED = { lights: 'LIGHTS BACK ON', noise: 'MUSIC DOWN. NO COPS.', fire: 'FIRE OUT', flood: 'FLOOD FIXED' };
 const FW = [{ id: 'FW0', x: 6.6, z: 6.9 }, { id: 'FW1', x: 8.2, z: 7.2 }, { id: 'FW2', x: 10.6, z: 6.4 }, { id: 'FW3', x: 12.2, z: 5.0 }];
 // where a spot's name is painted on the floor, when straight below it would hide under a wall or the furniture
 const LBL = { FRIDGE: [-0.45, -0.8], TOWELS: [1.15, 0.1], CUPS: [0, -0.8], COOLER: [0.55, -0.8], EXT1: [0.65, 0.95], EXT2: [0.7, 0.95], DOG0: [-0.6, 0.85], DOG1: [-1.0, 0.85], DOG2: [0.65, 0.85], DOG3: [-0.65, 0.85] };
@@ -142,11 +142,11 @@ export default {
   id: 'narc', title: 'THE NARC', color: '#B07CFF', phoneBg: '#120B1A', music: 'narc', musicVol: 0.4,
   tagline: 'Everyone came as a bedsheet. One of them is a cop.',
   tags: ['Who did it', 'Narcs vs guests', '5 minutes'],
-  story: 'A party where everyone is a bedsheet ghost. One of you is secretly a cop: the NARC.',
-  how: ['Your phone tells you who you are. Keep it secret.', 'GUESTS: walk to a chore and hold USE. Finish them all to win.', 'THE NARC: tap USE next to a ghost to bust them. Do not get seen.', 'Found a body? Press ALARM. Talk, then vote someone out.'],
+  story: 'Everyone is a bedsheet ghost. One is secretly a cop: the NARC (two with 6 players or more).',
+  how: ['Your phone tells you who you are. Keep it secret.', 'GUESTS: walk to a chore and hold USE. Finish them all to win.', 'THE NARC: tap USE next to a ghost to bust them. Do not get seen.', 'Found a body? Stand by it and press ALARM. Talk, then vote someone out.'],
   phone: 'Stick: walk\nUSE: hold at a chore. Narc: tap to bust someone\nALARM: by a body, call a meeting. Narc: break something in this room',
   drinks: 'Narc wins: guests drink 2. Narc caught: the narc drinks 3. Wrong vote: drink 1.',
-  wins: 'Guests: finish the chores or catch the narc. Narc: do not get caught.',
+  wins: 'Guests: finish the chores or catch the narc. Narc: last until the clock runs out.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = !!ctx.test, SPD = TEST ? 3 : 1;
@@ -383,10 +383,10 @@ export default {
     const won = f => f.role === 'narc' ? win === 'narcs' : f.role === 'uncle' ? f.won : win === 'guests';
 
     // ----- the HUD: a party flyer -----
-    hud.innerHTML = `<div class="nc-meter"><span>PARTY METER</span><b><i></i></b><em>0%</em></div>
-      <div class="nc-clock"><span>SUNRISE IN</span><b></b></div><div class="nc-say"></div><div class="nc-alarm hide"></div><div class="nc-dark hide"></div><div class="nc-flash"></div>
+    hud.innerHTML = `<div class="nc-meter"><span>CHORES DONE</span><b><i></i></b><em>0%</em></div>
+      <div class="nc-clock"><span>${NN ? NN > 1 ? 'NARCS WIN IN' : 'NARC WINS IN' : 'SUNRISE IN'}</span><b></b></div><div class="nc-say"></div><div class="nc-alarm hide"></div><div class="nc-dark hide"></div><div class="nc-flash"></div>
       <div class="nc-flyer hide"><small>YOU ARE INVITED</small><h1>GHOST PARTY</h1><p>Come as a bedsheet. BYOB.<br>Chores before sunrise.</p><em>NO COPS</em></div>
-      <div class="nc-meet hide"><h2>PARTY MEETING</h2><p class="nc-why"></p><div class="nc-row"><div class="nc-cards"></div><div class="nc-log"><h3>WHAT THE HOUSE HEARD</h3><ol></ol></div></div><p class="nc-foot"></p></div>
+      <div class="nc-meet hide"><h2>PARTY MEETING</h2><p class="nc-why"></p><div class="nc-row"><div class="nc-cards"></div><div class="nc-log"><h3>CLUES</h3><ol></ol></div></div><p class="nc-foot"></p></div>
       <div class="nc-roster">${F.map(f => `<span style="--pc:${ctx.color(f.seat)}">${esc(f.seat.name)}</span>`).join('')}</div>`;
     const $ = s => hud.querySelector(s), el = { meter: $('.nc-meter i'), pct: $('.nc-meter em'), clock: $('.nc-clock b'), say: $('.nc-say'), alarm: $('.nc-alarm'), dark: $('.nc-dark'), flash: $('.nc-flash'), flyer: $('.nc-flyer'), meet: $('.nc-meet'), why: $('.nc-why'), cards: $('.nc-cards'), log: $('.nc-log ol'), foot: $('.nc-foot'), roster: [...hud.querySelectorAll('.nc-roster span')] };
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 3.2; };
@@ -405,47 +405,43 @@ export default {
       get clock() { return clock; }, set clock(v) { clock = v; } };
 
     // ----- the phones -----
-    const jobText = id => { const j = JOB[id]; return j.steps.length > 1 ? `${j.steps[0][0]}›${j.steps[1][0]}` : j.steps[0][0]; };
-    const todo = f => f.jobs.filter(id => !f.done.includes(id)).map(id => { const j = JOB[id], s = f.step[id] || 0; return j.steps.length < 2 ? j.steps[0][0] : s ? `${j.steps[1][0]} (${j.carry.toUpperCase()})` : jobText(id); });
+    // the places still to go to, by the names on the TV's floor: what you carry goes first, and says where it goes
+    const todo = f => f.jobs.filter(id => !f.done.includes(id)).sort((a, b) => (f.step[b] || 0) - (f.step[a] || 0)).map(id => { const j = JOB[id], s = f.step[id] || 0; return s ? `${j.steps[s][0]} (${j.carry.toUpperCase()})` : j.steps[0][0]; });
+    // what each role has to know, a line a control: the brief before the masks go on (never on the TV: a role is a secret)
     function roleText(f) {
-      const narcLine = NN ? `${NN > 1 ? 'Two narcs are' : 'A narc is'} under these sheets.` : 'No narcs tonight. Just chores.';
-      if (f.role === 'narc') { const p = partnerOf(f); return { title: 'YOU ARE THE NARC', body: `${p ? `Your partner: ${p.seat.name}.\n` : ''}Shut this party down. Tap USE next to a sheet to BUST it (then wait ${COOL}s). ALARM away from everything: sabotage the room you are in (every room has its own). ALARM at a DOG DOOR: crawl to the next one. Fake your chores. Lie at the meetings.` }; }
-      if (f.role === 'nosy') return { title: 'YOU ARE THE NOSY NEIGHBOUR', body: `You are with the guests, and you have a nose. ${narcLine} Once a round, ALARM right next to a sheet: SNIFF it. BACON = narc. BOOZE = the drunk uncle. Your chores: ${f.jobs.map(jobText).join(', ')}.` };
-      if (f.role === 'uncle') return { title: 'YOU ARE THE DRUNK UNCLE', body: 'You are on nobody\'s side. You win if the others vote you into the pool. Act suspicious. Not too suspicious. You have no chores (pretend). If a narc busts you, you lose.' };
-      return { title: 'YOU ARE A GUEST', body: `${narcLine} Hold USE at your chores: ${f.jobs.map(jobText).join(', ')}. A chore with › has two stops: you carry the stuff, and everyone can see it. ALARM by a body, or at the kitchen table, calls a PARTY MEETING.` };
+      const p = partnerOf(f), list = `Chores: ${todo(f).join(', ')}`, call = 'ALARM: by a body, call a meeting';
+      if (f.role === 'narc') return { title: 'YOU ARE THE NARC', body: `${p ? `Partner: ${p.seat.name}\n` : ''}Get rid of the guests in secret.\n\nUSE: tap next to a ghost to bust them\nALARM: break the room you are in\nALARM at a DOG DOOR: sneak away` };
+      if (f.role === 'nosy') return { title: 'YOU ARE THE NOSY NEIGHBOUR', body: `A guest who can sniff out the narc.\n\nALARM: next to a ghost, sniff who it is (once a round)\nUSE: hold at a chore\n${list}` };
+      if (f.role === 'uncle') return { title: 'YOU ARE THE DRUNK UNCLE', body: `Get voted out and you win. Act guilty.\nGet busted and you lose.\n\n${call}\nYou have no chores. Fake some.` };
+      return { title: 'YOU ARE A GUEST', body: `${NN ? 'Do your chores. Spot the narc.' : 'Do your chores. No narc tonight.'}\n\nUSE: hold at a chore\n${call}\n${list}` };
     }
     // the two buttons keep their names, and the small line under them says what a press does right here (never a word that only a narc would see on the big label)
     function padButtons(f) {
-      const d = p => Math.hypot(p.x - f.x, p.z - f.z), live = phase === 'play';
-      let u = f.alive ? 'hold at a chore' : 'a spirit still does chores', a = f.alive ? 'body? meeting!' : 'scare or sabotage', al = f.alive ? 'ALARM' : 'HAUNT';
+      const d = p => Math.hypot(p.x - f.x, p.z - f.z), live = phase === 'play', narc = f.role === 'narc', guest = teamOf(f) === 'guest', wait = s => `wait ${Math.ceil(s)}s`;
+      let u = guest ? 'hold at a chore' : !f.alive ? 'does nothing now' : narc ? 'next to a ghost' : 'fake a chore', a = !f.alive ? 'scare the extras' : f.role === 'nosy' && f.sniff > 0 ? 'next to a ghost: sniff' : 'near a body', al = f.alive ? 'ALARM' : 'HAUNT';
       if (live) {
-        const fx = sab && sab.need && sab.spots.find(s => d(s) < 0.75), c = teamOf(f) === 'guest' && choreAt(f);
-        if (fx) u = 'hold: FIX IT'; else if (c) u = 'hold: ' + c.s.id; else if (f.alive && f.role === 'narc' && f.cool <= 0 && nearestSheet(f, 1.15)) u = 'in reach';
+        const fx = f.alive && sab && sab.need && sab.spots.find(s => d(s) < 0.75), c = guest && choreAt(f), t = f.alive && nearestSheet(f, 1.15);
+        if (narc && f.alive && f.cool <= 0 && t) u = t.role === 'narc' ? 'that is your partner' : 'bust this ghost'; else if (fx) u = 'hold: FIX IT'; else if (c) u = 'hold: ' + c.s.id; else if (narc && f.alive && f.cool > 0) u = wait(f.cool);
+        const brk = sab ? 'wait' : sabCool > 0 ? wait(sabCool) : BREAK[(SABS[roomOf(f.x, f.z)] || SABS.GARAGE).k];
         if (f.alive) {
-          if (bodies.some(b => d(b) < 1.6)) { al = 'REPORT'; a = 'ALARM: a body!'; }
-          else if (d(TABLE) < 2.3 && f.bell > 0 && !sab && bellCool <= 0) a = 'ring the bell';
-          else if (f.role === 'narc' && f.ventT <= 0 && DOGS.some(g => d(g) < 0.8)) a = 'dog door';
-          else if (f.role === 'nosy' && f.sniff > 0 && nearestSheet(f, 1.15)) a = 'sniff';
-        } else if (f.role !== 'narc' && f.booT > 0) a = 'catching breath';
+          if (bodies.some(b => d(b) < 1.6)) a = 'a body! call a meeting';
+          else if (d(TABLE) < 2.3 && f.bell > 0 && !sab && bellCool <= 0) a = 'call a meeting';
+          else if (narc) a = f.ventT <= 0 && DOGS.some(g => d(g) < 0.8) ? 'dog door: sneak away' : brk;
+          else if (f.role === 'nosy' && f.sniff > 0 && t) a = 'sniff this ghost';
+        } else if (narc) a = brk; else if (f.booT > 0) a = wait(f.booT);
       }
       return [{ label: 'USE', sub: u }, { label: al, sub: a }];
     }
-    const playScreen = f => { f.btn = padButtons(f); f.btnK = JSON.stringify(f.btn); f.btnT = 0.25; ctx.screen(f.seat, { kind: 'stick', hint: f.alive ? `You: ${roomOf(f.x, f.z)}` : 'Float (spirit)', buttons: f.btn }); };
+    const playScreen = f => { f.btn = padButtons(f); f.btnK = JSON.stringify(f.btn); f.btnT = 0.25; ctx.screen(f.seat, { kind: 'stick', hint: f.alive ? `You are in: ${roomOf(f.x, f.z)}` : 'You float through walls', buttons: f.btn }); };
     function statusOf(f) {
-      if (phase === 'meeting' || phase === 'eject') return f.alive ? 'VOTE' : 'PASSED OUT';
+      if (phase === 'meeting' || phase === 'eject') return f.alive ? 'TALK, THEN VOTE' : 'YOU ARE OUT';
       if (phase === 'over') return won(f) ? 'YOU WIN' : 'YOU LOSE';
-      if (phase === 'intro') return f.alive ? `YOU ARE SHEET #${f.num}` : 'SPIRIT';
-      const room = f.alive ? roomOf(f.x, f.z) : 'SPIRIT';
-      if (f.at && f.prog > 0) return `${room} · ${f.at.j.name} ${Math.round(f.prog / f.at.t * 100)}%`;
-      if (f.role === 'narc') {
-        if (!f.alive) return `GHOST COP · HAUNT = SABOTAGE ${sab ? 'ON' : sabCool > 0 ? Math.ceil(sabCool) + 's' : 'READY'}`;
-        const p = partnerOf(f), dog = DOGS.some(g => Math.hypot(g.x - f.x, g.z - f.z) < 0.8);
-        return `${room} · NARC · BUST ${f.cool > 0 ? Math.ceil(f.cool) + 's' : 'READY'} · SAB ${sab ? 'ON' : sabCool > 0 ? Math.ceil(sabCool) + 's' : 'READY: ' + SHORT[SABS[room].k]}${dog ? (f.ventT > 0 ? ' · DOG DOOR ' + Math.ceil(f.ventT) + 's' : ' · ALARM = DOG DOOR') : ''}${p ? ` · PARTNER: ${p.alive ? roomOf(p.x, p.z) : 'OUT'}` : ''}`;
-      }
-      if (f.role === 'uncle') return f.alive ? `${room} · DRUNK UNCLE · get thrown in the pool` : 'SPIRIT · the uncle stayed dry. Haunt them.';
-      const left = todo(f), base = `${room} · ${left.length ? 'TO DO: ' + left.join(', ') : 'ALL DONE. Blend in.'}`;
-      if (f.role === 'nosy' && f.alive) return f.sniffT > 0 ? `${room} · ${f.sniffMsg}` : `${base} · ${f.sniff > 0 ? 'SNIFF READY' : 'SNIFFED'}`;
-      return base;
+      if (phase === 'intro') return f.alive ? `YOU ARE GHOST #${f.num}` : 'YOU ARE OUT';
+      if (f.sniffT > 0) return f.sniffMsg;
+      if (f.at && f.prog > 0) return `${f.at.j.name} ${Math.round(f.prog / f.at.t * 100)}%`;
+      if (f.role === 'narc') { const p = partnerOf(f); return !f.alive ? 'OUT. You can still break rooms.' : `NARC. ${!p ? 'Do not get caught.' : p.alive ? `Partner: ${p.seat.name}, ${roomOf(p.x, p.z)}` : 'Your partner is out.'}`; }
+      if (f.role === 'uncle') return f.alive ? 'DRUNK UNCLE. Get voted out.' : 'YOU ARE OUT';
+      const left = todo(f); return left.length ? `${f.alive ? '' : 'OUT. '}TO DO: ${left.join(', ')}` : 'CHORES DONE. Spot the narc.';
     }
 
     // ----- the party starts (and starts again after every meeting): everyone around the table, numbers up -----
@@ -456,15 +452,15 @@ export default {
       for (const g of guests) { g.boost = 0; g.scream = 0; g.screamT = 0; }
     }
     function startIntro(first) {
-      phase = 'intro'; introFirst = first; pt = TEST ? (first ? 1.5 : 1) : first ? 7.5 : 3.5; spawn(); bellCool = TEST ? 0 : 12;
+      phase = 'intro'; introFirst = first; pt = TEST ? (first ? 1.5 : 1) : first ? 7.5 : 4.5; spawn(); bellCool = TEST ? 0 : 12;
       for (const f of F) {
         f.sniff = f.role === 'nosy' ? 1 : 0; f.trail = f.alive ? [roomOf(f.x, f.z)] : []; f.room = '';
-        if (f.alive) ctx.screen(f.seat, first ? { kind: 'text', ...roleText(f), sub: `You are sheet #${f.num} on the TV. Remember it.` } : { kind: 'text', title: `YOU ARE SHEET #${f.num}`, body: f.role === 'narc' ? 'Back to work, officer.' : f.role === 'uncle' ? 'Back to the party. Be shady.' : 'Back to the party. Watch the sheets.', sub: 'Masks back on…' });
-        else ctx.screen(f.seat, { kind: 'text', title: 'YOU ARE A SPIRIT', body: f.role === 'narc' ? 'Ghost cop. HAUNT still sabotages the room you float in.' : 'You can still float around and finish chores. HAUNT scares the randoms off a sheet. No talking about who did it. (You will anyway.)' });
-        ctx.status(f.seat, { msg: f.alive ? `SHEET #${f.num}` : 'SPIRIT' });
+        if (f.alive) ctx.screen(f.seat, { kind: 'text', title: `YOU ARE GHOST #${f.num}`, body: `Find #${f.num} on the TV. That is you.` });
+        else ctx.screen(f.seat, { kind: 'text', title: 'YOU ARE OUT', body: `Do not tell who did it.\n${f.role === 'narc' ? 'HAUNT: break the room you are in.' : `${teamOf(f) === 'guest' ? 'USE: still do your chores.\n' : ''}HAUNT: scare the extra ghosts away.`}` });
+        ctx.status(f.seat, { msg: statusOf(f) });
       }
-      ctx.banner(first ? 'MASKS ON' : 'BACK TO THE PARTY', 'find your number', TEST ? 0.8 : first ? 3 : 2.6);
-      if (first) { say(NN ? (NN > 1 ? 'TWO OF THESE SHEETS ARE COPS' : 'ONE OF THESE SHEETS IS A COP') : 'NO NARCS TONIGHT. JUST CHORES.'); camP.copy(CAM.street.p); camT.copy(CAM.street.t); }
+      ctx.banner(first ? 'MASKS ON' : 'BACK TO THE PARTY', first ? 'Your number is on your phone. Find it.' : 'You have a new number. Check your phone.', TEST ? 0.8 : first ? 3 : 2.6);
+      if (first) { say(NN ? (NN > 1 ? 'TWO OF THESE GHOSTS ARE NARCS' : 'ONE OF THESE GHOSTS IS THE NARC') : 'NO NARC TONIGHT. JUST CHORES.'); camP.copy(CAM.street.p); camT.copy(CAM.street.t); ctx.brief({ title: 'LOOK AT YOUR PHONE', text: 'It says who you are. Do not show anyone.', each: s => roleText(F.find(f => f.seat === s)) }); }
     }
     function startPlay() { phase = 'play'; el.flyer.classList.add('hide'); for (const f of F) { f.room = f.alive ? roomOf(f.x, f.z) : 'SPIRIT'; playScreen(f); } for (const t of numTags) t.visible = false; }
 
@@ -486,14 +482,14 @@ export default {
       say(o.seat ? pickOf(SAY.bust) : pickOf(SAY.guest(o.name))); roster();
       // randoms in the same room who could see it (lights on) scream a moment later and run for the kitchen
       if (!(sab && sab.k === 'lights')) { const ev = { room, said: false }; for (const g of guests) if (g.alive && roomOf(g.x, g.z) === room && Math.hypot(g.x - o.x, g.z - o.z) < 5) { g.scream = 0.8 + rnd() * 0.5; g.ev = ev; } }
-      if (o.seat) playScreen(o);
+      if (o.seat) { o.sniffMsg = 'BUSTED! You are out.'; o.sniffT = 5; playScreen(o); }
     }
     // ----- sabotage: the narc's room decides which -----
     function sabotage(by, room) {
       const d = SABS[room] || SABS.GARAGE;
       sab = { k: d.k, t: d.t, T: d.t, fix: 0, need: d.need || 0, spots: d.spots || [], lose: !!d.lose, room, by };
       sabCool = SABC; shake = Math.max(shake, 0.3); sfx('nc-sab', 'buzz', 0.8); ctx.tone({ type: 'sawtooth', f0: 300, f1: 90, dur: 0.6, vol: 0.12 });
-      say(d.say); el.alarm.className = 'nc-alarm k-' + d.k; alarmHTML = ''; hear(`${NAME[d.k]} · started in the ${room}`);
+      say(d.say); el.alarm.className = 'nc-alarm k-' + d.k; alarmHTML = ''; hear(`${NAME[d.k]}: started in the ${room}`);
       for (const f of F) if (f.alive) ctx.vibrate(f.seat, 150);
       if (d.k === 'locks') { locked = true; sfx('nc-door', 'thud', 0.8); }
       if (d.k === 'fireworks') { fwT = 0; guests.forEach((g, i) => { if (g.alive) { g.go = FW[i % FW.length]; g.boost = 4; g.wait = 2 + rnd() * 2; } }); }
@@ -502,7 +498,7 @@ export default {
     function clearSab() { if (sab && sab.k === 'locks') locked = false; sab = null; el.alarm.classList.add('hide'); }
     function endSab(fixed) {
       if (!sab) return;
-      if (fixed) { say(FIXED[sab.k] || 'FIXED'); sfx('nc-done', 'ding', 0.8); hear(`${NAME[sab.k]} · fixed`); for (const s of sab.spots) emit(s.x, 0.8, s.z, 10, 0xFFD23A, { sp: 1.5, up: 2.5, life: 0.6, size: 0.7 }); }
+      if (fixed) { say(FIXED[sab.k] || 'FIXED'); sfx('nc-done', 'ding', 0.8); hear(`${NAME[sab.k]}: fixed`); for (const s of sab.spots) emit(s.x, 0.8, s.z, 10, 0xFFD23A, { sp: 1.5, up: 2.5, life: 0.6, size: 0.7 }); }
       else if (sab.k === 'locks') say('THE DOORS CLICK OPEN');
       clearSab(); sabCool = SABC;
     }
@@ -511,15 +507,15 @@ export default {
       const a = DOGS[i], b = DOGS[(i + 1) % DOGS.length];
       f.x = b.x; f.z = b.z; f.vx = f.vz = 0; f.ventT = 2.5; flapA[i] = 1; flapA[(i + 1) % DOGS.length] = 1;
       emit(a.x, 0.3, a.z, 8, 0x9a8a7a, { sp: 1.2, up: 1, life: 0.6, size: 1.2, grav: 1 }); emit(b.x, 0.3, b.z, 10, 0x9a8a7a, { sp: 1.4, up: 1.2, life: 0.7, size: 1.3, grav: 1 });
-      sfx('nc-flap', 'thud', 0.5); ctx.vibrate(f.seat, 40); hear(`a dog door flapped · ${roomOf(b.x, b.z)}`);
+      sfx('nc-flap', 'thud', 0.5); ctx.vibrate(f.seat, 40); hear(`a dog door flapped: ${roomOf(b.x, b.z)}`);
     }
     function sniff(f, o) {
       f.sniff--; let r;
-      if (!o.seat) r = 'a STRANGER. Nobody plays that sheet.';
-      else if (o.role === 'narc') { r = `${o.seat.name} smells like BACON. NARC!`; f.sniffNarc = o.seat.uid; }
-      else if (o.role === 'uncle') r = `${o.seat.name} smells like BOOZE.`;
-      else r = `${o.seat.name} smells like a FRIEND.`;
-      f.sniffs.push(r); f.sniffMsg = 'SNIFF: ' + r; f.sniffT = 8; ctx.vibrate(f.seat, 120); ctx.tone({ type: 'sine', f0: 500, f1: 900, dur: 0.15, vol: 0.06 });
+      if (!o.seat) r = 'Nobody plays this ghost.';
+      else if (o.role === 'narc') { r = `BACON! ${o.seat.name} is a NARC.`; f.sniffNarc = o.seat.uid; }
+      else if (o.role === 'uncle') r = `BOOZE. ${o.seat.name} is the UNCLE.`;
+      else r = `${o.seat.name} is a GUEST.`;
+      f.sniffs.push(r); f.sniffMsg = r; f.sniffT = 8; ctx.vibrate(f.seat, 120); ctx.tone({ type: 'sine', f0: 500, f1: 900, dur: 0.15, vol: 0.06 });
     }
     function boo(f) {
       f.booT = 8; emit(f.x, 1, f.z, 12, ctx.color(f.seat), { sp: 2.2, up: 1.2, life: 0.6, size: 1, grav: 0 }); ctx.tone({ type: 'sine', f0: 300, f1: 140, dur: 0.4, vol: 0.08 });
@@ -548,7 +544,7 @@ export default {
       const j = c.j, s = (f.step[j.id] || 0) + 1; f.step[j.id] = s; f.prog = 0; f.at = null; f.atKey = null;
       if (s >= j.steps.length) {
         f.done.push(j.id); meter.done++; f.carry = null; const fl = flash[SPOTS.indexOf(c.s)]; fl.t = 1.2; emit(c.s.x, 0.7, c.s.z, 10, DC[meter.done % DC.length], { sp: 1.6, up: 3.2, life: 0.9, size: 0.6, grav: 5 }); bump();
-        sfx('nc-done', 'ding', 0.5); if (Math.random() < 0.35) say(pickOf(SAY.chore)); ctx.vibrate(f.seat, 80); hear(`a chore got done · ${roomOf(c.s.x, c.s.z)}`);
+        sfx('nc-done', 'ding', 0.5); if (Math.random() < 0.35) say(pickOf(SAY.chore)); ctx.vibrate(f.seat, 80); hear(`a chore got done: ${roomOf(c.s.x, c.s.z)}`);
       } else { f.carry = j.carry; ctx.vibrate(f.seat, 50); ctx.sfx('click', 0.5); emit(c.s.x, 0.9, c.s.z, 6, j.carry === 'ice' ? 0xBFEFFF : 0xFF7FB8, { sp: 1, up: 1.5, life: 0.5, size: 0.7 }); }
     }
 
@@ -562,7 +558,7 @@ export default {
       phase = 'meeting'; meetings++; meetT = VOTE; meeting = { by, body: body ? body.o : null, votes: new Map(), reveal: false };
       clearSab(); sabCool = Math.max(sabCool, Math.min(10, SABC));
       sfx('nc-bell', 'ding', 1); ctx.tone({ type: 'triangle', f0: 990, f1: 990, dur: 0.5, vol: 0.12 });
-      const whyT = body ? (body.o.seat ? `${by.seat.name} found ${body.o.seat.name}, busted, in the ${body.room}` : `${by.seat.name} found ${body.o.name} (a guest nobody knew) in the ${body.room}`) : `${by.seat.name} rang the bell at the table`;
+      const whyT = body ? (body.o.seat ? `${by.seat.name} found ${body.o.seat.name}, busted, in the ${body.room}` : `${by.seat.name} found ${body.o.name} (nobody played them) in the ${body.room}`) : `${by.seat.name} rang the bell at the table`;
       for (const b of bodies) { b.sh.t = -1; if (b.o.seat) b.ch.root.visible = false; else { scene.remove(b.ch.root); b.ch.dispose(); } }
       bodies.length = 0;
       const live = F.filter(f => f.alive);
@@ -570,28 +566,28 @@ export default {
       for (const f of F) { f.orb.visible = false; f.prog = 0; f.at = null; f.atKey = null; f.vote = null; f.botVoteT = null; }
       for (const g of guests) { g.scream = 0; g.screamT = 0; }
       el.why.textContent = whyT; paintLog(); el.meet.classList.remove('hide'); hud.classList.add('nc-in'); paintCards(); say(pickOf(SAY.meet(by.seat.name)));
-      ctx.banner('PARTY MEETING', 'masks off. who is the narc?', TEST ? 0.8 : 2.2);
+      ctx.banner('PARTY MEETING', 'Who is the narc? Talk, then vote.', TEST ? 0.8 : 2.2);
       for (const f of F) voteScreen(f);
     }
     function voteScreen(f) {
-      if (!f.alive) return ctx.screen(f.seat, { kind: 'wait', title: 'You are passed out', body: 'Spirits do not vote. Drink quietly.' });
+      if (!f.alive) return ctx.screen(f.seat, { kind: 'wait', title: 'YOU ARE OUT', body: 'You cannot vote. Do not tell who did it.' });
       const lines = [];
-      if (f.trail.length) lines.push('Your night: ' + f.trail.join(' › '));
-      if (f.role === 'nosy') lines.push(f.sniffs.length ? 'Your nose: ' + f.sniffs.join(' / ') : 'You have not sniffed anybody yet.');
-      if (f.role === 'uncle') lines.push('You WANT the pool. Act shady.');
-      if (f.role === 'narc') { const p = partnerOf(f); lines.push(p ? `Partner: ${p.seat.name}${p.alive ? '' : ' (out)'}. Push the vote onto somebody else.` : 'Push the vote onto somebody else.'); }
-      lines.push('Argue out loud. Vote here. You can change it until time is up.');
-      ctx.screen(f.seat, { kind: 'pick', title: 'WHO IS THE NARC?', body: lines.join('\n'), sel: f.vote, options: [...F.filter(o => o.alive && o !== f).map(o => ({ id: 'v:' + o.seat.uid, label: o.seat.name, color: ctx.color(o.seat) })), { id: 'skip', label: 'SKIP', sub: 'no idea' }] });
+      if (f.trail.length) lines.push('You were in: ' + f.trail.join(', '));
+      if (f.role === 'nosy') lines.push(f.sniffs.length ? 'You sniffed: ' + f.sniffs.join(' ') : 'You sniffed nobody yet.');
+      if (f.role === 'uncle') lines.push('Get voted out and you win.');
+      if (f.role === 'narc') { const p = partnerOf(f); lines.push(`Blame somebody else.${p ? ` Your partner: ${p.seat.name}${p.alive ? '' : ' (out)'}.` : ''}`); }
+      lines.push('Talk, then tap who to vote out.');
+      ctx.screen(f.seat, { kind: 'pick', title: 'WHO IS THE NARC?', body: lines.join('\n'), sel: f.vote, options: [...F.filter(o => o.alive && o !== f).map(o => ({ id: 'v:' + o.seat.uid, label: o.seat.name, color: ctx.color(o.seat) })), { id: 'skip', label: 'SKIP', sub: 'vote nobody out' }] });
     }
     function paintLog() {
       const rows = heard.filter(h => h.r === round).slice(-8);
-      el.log.innerHTML = rows.length ? rows.map(h => `<li><i>${mmss(h.c)}</i>${esc(h.txt)}</li>`).join('') : '<li class="none">Nothing. Suspiciously quiet.</li>';
+      el.log.innerHTML = rows.length ? rows.map(h => `<li><i>${mmss(h.c)}</i>${esc(h.txt)}</li>`).join('') : '<li class="none">No clues this time.</li>';
     }
     function paintCards() {
       const m = meeting; if (!m) return; const by = new Map(); let k = 0;
       for (const [uid, v] of m.votes) { const o = F.find(o => o.seat.uid === uid); if (!by.has(v)) by.set(v, []); by.get(v).push(`<s style="--vc:${ctx.color(o.seat)};animation-delay:${(0.2 + k++ * 0.2).toFixed(2)}s"></s>`); }
       const dots = id => (by.get(id) || []).join('');
-      el.cards.innerHTML = F.map(f => `<div class="nc-card${f.alive ? '' : ' dead'}${m.reveal && ejected === f ? ' out' : ''}" style="--pc:${ctx.color(f.seat)};--od:${(0.55 + m.votes.size * 0.2).toFixed(2)}s"><b>${esc(f.seat.name)}</b><small>${!f.alive && ejected !== f ? (f.out === 'pool' ? 'IN THE POOL' : 'BUSTED') : m.votes.has(f.seat.uid) ? 'VOTED' : 'thinking…'}</small>${m.reveal ? `<i>${dots(f.seat.uid)}</i>` : ''}</div>`).join('') + (m.reveal ? `<div class="nc-card skip"><b>SKIP</b><i>${dots('skip')}</i></div>` : '');
+      el.cards.innerHTML = F.map(f => `<div class="nc-card${f.alive ? '' : ' dead'}${m.reveal && ejected === f ? ' out' : ''}" style="--pc:${ctx.color(f.seat)};--od:${(0.55 + m.votes.size * 0.2).toFixed(2)}s"><b>${esc(f.seat.name)}</b><small>${!f.alive && ejected !== f ? (f.out === 'pool' ? 'IN THE POOL' : 'BUSTED') : m.votes.has(f.seat.uid) ? 'VOTED' : 'NOT YET'}</small>${m.reveal ? `<i>${dots(f.seat.uid)}</i>` : ''}</div>`).join('') + (m.reveal ? `<div class="nc-card skip"><b>SKIP</b><i>${dots('skip')}</i></div>` : '');
     }
     function onVote(f, id) {
       if (phase !== 'meeting' || !f.alive) return;
@@ -614,12 +610,12 @@ export default {
         ejected.alive = false; ejected.out = 'pool'; ejected.carry = null; if (uncle) ejected.won = true;
         if (!narc) for (const f of F) if (f.vote === ejected.seat.uid) f.wrong++;
         const left = narcs().filter(f => f.alive).length;
-        verdict = narc ? 'WAS A NARC' : uncle ? 'WANTED THAT' : 'WAS NOT A NARC';
+        verdict = narc ? 'WAS A NARC' : uncle ? 'WAS THE UNCLE' : 'WAS NOT A NARC';
         EJ.foot = `<b>${esc(ejected.seat.name)}</b> goes in the pool…`;
-        EJ.sub = narc ? (left ? `${left} narc left` : 'no narcs left') : uncle ? 'the drunk uncle wins. the party goes on' : `${left} narc${left === 1 ? '' : 's'} still out there`;
+        EJ.sub = narc ? (left ? `${left} narc left` : 'No narcs left') : uncle ? 'Getting voted out is how the uncle wins' : `${left} narc${left === 1 ? ' is' : 's are'} still here`;
       } else EJ.foot = tie ? 'A tie. Nobody goes in the pool.' : 'Skipped. Nobody goes in the pool.';
       el.foot.textContent = 'The votes are in…';
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: ejected ? `${ejected.seat.name} goes in the pool` : 'Nobody goes in', body: ejected ? (ejected === f ? (f.role === 'uncle' ? 'Cannonball! You win.' : 'Swim.') : ejected.role === 'narc' ? 'It WAS a narc!' : ejected.role === 'uncle' ? 'That was the drunk uncle. He wanted that.' : 'Oops. Innocent.') : 'Back to the party.' });
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: ejected ? `${ejected.seat.name} goes in the pool` : 'Nobody is voted out', body: ejected ? (ejected === f ? (f.role === 'uncle' ? 'You wanted that. You win!' : 'You are out.') : ejected.role === 'narc' ? 'That was a narc!' : ejected.role === 'uncle' ? 'That was the drunk uncle. The uncle wins.' : 'That was not a narc.') : 'Back to the party.' });
       roster();
     }
     // the pool film: the crew lines up behind the pool, the loser is thrown in, splash, the verdict
@@ -649,11 +645,11 @@ export default {
     // ----- who won -----
     function check() {
       if (win) return true; const nonNarc = F.filter(f => f.alive && f.role !== 'narc').length, narcLive = narcs().filter(f => f.alive).length;
-      if (meter.total > 0 && meter.done >= meter.total) return over('guests', 'THE PARTY IS LEGENDARY. Every chore done.');
+      if (meter.total > 0 && meter.done >= meter.total) return over('guests', 'EVERY CHORE IS DONE.');
       if (NN > 0 && narcLive === 0) return over('guests', 'EVERY NARC IS IN THE POOL.');
-      if (NN > 0 && (nonNarc === 0 || (n >= 4 && narcLive >= nonNarc))) return over('narcs', 'THE NARCS OUTNUMBER THE GUESTS. Party\'s over.');
-      if (sab && sab.lose && sab.t <= 0) return over('narcs', sab.k === 'fire' ? 'THE KITCHEN BURNED DOWN. Party\'s over.' : 'THE COPS SHOWED UP. Nobody turned the music down.');
-      if (clock <= 0) return over(NN ? 'narcs' : 'guests', NN ? 'THE SUN CAME UP. The narcs outlasted the party.' : 'SUNRISE. Good enough.');
+      if (NN > 0 && (nonNarc === 0 || (n >= 4 && narcLive >= nonNarc))) return over('narcs', 'TOO FEW GUESTS LEFT.');
+      if (sab && sab.lose && sab.t <= 0) return over('narcs', sab.k === 'fire' ? 'NOBODY PUT THE FIRE OUT.' : 'NOBODY TURNED THE SPEAKER DOWN.');
+      if (clock <= 0) return over(NN ? 'narcs' : 'guests', NN ? 'TIME IS UP.' : 'TIME IS UP.');
       return false;
     }
     function over(w, txt) {
@@ -668,7 +664,7 @@ export default {
       }
       const nn = narcs().map(f => f.seat.name).join(' & '), unc = F.find(f => f.role === 'uncle');
       confT = 2.4; ctx.banner(w === 'narcs' ? 'THE NARCS WIN' : 'THE GUESTS WIN', NN ? `the narc${NN > 1 ? 's were' : ' was'} ${nn}` : txt, pt); say(txt); sfx('nc-win', 'ding', 0.9);
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: won(f) ? 'YOU WIN' : 'YOU LOSE', body: `${txt}${NN ? `\nThe narc${NN > 1 ? 's were' : ' was'}: ${nn}.` : ''}${unc ? `\nThe drunk uncle was ${unc.seat.name}${unc.won ? ' (and he got his swim)' : ''}.` : ''}` });
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: won(f) ? 'YOU WIN' : 'YOU LOSE', body: `${txt}${NN ? `\nThe narc${NN > 1 ? 's were' : ' was'}: ${nn}.` : ''}${unc ? `\nThe drunk uncle was ${unc.seat.name}${unc.won ? ' (voted out: wins too)' : ''}.` : ''}` });
       return true;
     }
     function finish() {
@@ -677,11 +673,11 @@ export default {
         const tm = teamOf(f), w = won(f), star = tm === 'guest' && w && best > 0 && f.done.length === best;
         let take = (tm === 'narc' && !w ? 3 : 0) + (tm === 'guest' && !w ? 2 : 0) + (tm === 'uncle' && !w ? 1 : 0) + Math.min(2, f.wrong) + f.firstOut;
         const give = (tm === 'narc' && w ? 2 : 0) + (tm === 'uncle' && w ? 3 : 0) + (star ? 2 : 0);
-        const note = tm === 'narc' ? (w ? `Narc. Busted ${f.busts}. Got away with it.` : 'Narc. Caught.') : tm === 'uncle' ? (w ? 'Drunk uncle. Got his swim.' : 'Drunk uncle. Stayed dry.') : `${f.role === 'nosy' ? 'Nosy. ' : ''}${f.done.length}/${f.jobs.length} chores${f.wrong ? ` · voted out an innocent ×${f.wrong}` : ''}${f.firstOut ? ' · busted first' : ''}`;
+        const note = tm === 'narc' ? (w ? `Narc. Busted ${f.busts}. Not caught.` : 'Narc. Caught.') : tm === 'uncle' ? (w ? 'Drunk uncle. Got voted out.' : 'Drunk uncle. Never voted out.') : `${f.role === 'nosy' ? 'Nosy. ' : ''}${f.done.length}/${f.jobs.length} chores${f.wrong ? ` · voted out an innocent ×${f.wrong}` : ''}${f.firstOut ? ' · busted first' : ''}`;
         return { id: f.seat.uid, take, give, win: w, note };
       });
       const unc = F.find(f => f.role === 'uncle' && f.won);
-      G.headline = (win === 'narcs' ? `${narcs().map(f => f.seat.name).join(' & ')} shut the party down` : NN ? `The guests caught ${narcs().map(f => f.seat.name).join(' & ')}` : 'The party was legendary') + (unc ? `, and ${unc.seat.name} got his swim` : '');
+      G.headline = (win === 'narcs' ? `${narcs().map(f => f.seat.name).join(' & ')} shut the party down` : NN ? `The guests caught ${narcs().map(f => f.seat.name).join(' & ')}` : 'The party was legendary') + (unc ? `, and ${unc.seat.name} got voted out on purpose` : '');
       G.done = true;
     }
 
@@ -728,7 +724,7 @@ export default {
       // the phases
       if (phase === 'intro') { if (pt <= 0) startPlay(); }
       else if (phase === 'meeting') {
-        meetT -= dt; el.foot.textContent = `Vote on your phone · ${Math.max(0, Math.ceil(meetT))}`;
+        meetT -= dt; el.foot.textContent = `Talk, then vote on your phone: ${Math.max(0, Math.ceil(meetT))}`;
         if (meeting.panicT > 0 && (meeting.panicT -= dt) <= 0 && meeting.by.alive) meeting.by.ch.st.move = 'stand';
         for (const f of F) if (f.alive) f.ch.root.rotation.y = Math.sin(T * 0.6 + f.i * 1.9) * 0.4 * Math.max(0, Math.sin(T * 0.23 + f.i));
         if (meetT <= 0) endVote();
@@ -739,7 +735,7 @@ export default {
         const roll = 0.3 + EJ.nv * 0.2;
         if (et < roll && (EJ.drum -= dt * SPD) <= 0) { EJ.drum = 0.085; ctx.tone({ type: 'triangle', f0: 120 + et * 50, f1: 80, dur: 0.06, vol: 0.05 }); }
         if (et >= roll + 0.25 && !EJ.said) { EJ.said = 1; el.foot.innerHTML = EJ.foot; ctx.tone({ type: 'square', f0: ejected ? 330 : 520, f1: ejected ? 165 : 520, dur: 0.3, vol: 0.08 }); if (ejected) { ejected.ch.st.move = 'panic'; ejected.ch.root.rotation.y = 0; } }
-        if (et >= Math.max(EJ_CUT, roll + 1.3) && !EJ.cut) { EJ.cut = 1; EJ.at = et; el.meet.classList.add('hide'); hud.classList.remove('nc-in'); if (ejected) poolScene(); else ctx.banner('NOBODY GOES IN', 'the party goes on', 2 / SPD); }
+        if (et >= Math.max(EJ_CUT, roll + 1.3) && !EJ.cut) { EJ.cut = 1; EJ.at = et; el.meet.classList.add('hide'); hud.classList.remove('nc-in'); if (ejected) poolScene(); else ctx.banner('NOBODY IS OUT', 'Back to the chores', 2 / SPD); }
         if (ejected && EJ.cut) ejectTick(dt);
         if (EJ.cut && et - EJ.at >= (ejected ? EJ_END : 1.8)) backToParty();
       }
@@ -758,12 +754,12 @@ export default {
       el.clock.textContent = mmss(Math.max(0, clock)); el.clock.parentElement.classList.toggle('late', clock < 60);
       if (sab) {
         const t = Math.max(0, Math.ceil(sab.t)), bar = sab.need ? `<i style="--k:${(sab.fix / sab.need).toFixed(2)}"></i>` : `<i style="--k:${(sab.t / sab.T).toFixed(2)}"></i>`;
-        const h = sab.k === 'lights' ? `<b>LIGHTS OUT</b> fix the FUSE BOX (GARAGE) ${bar}`
-          : sab.k === 'noise' ? `<b>COPS IN ${t}</b> turn the SPEAKER down (LIVING ROOM) ${bar}`
-          : sab.k === 'fire' ? `<b>GREASE FIRE ${t}</b> BOTH extinguishers at once ${bar}`
-          : sab.k === 'flood' ? `<b>FLOOD</b> plunge the TOILET (BATHROOM) ${bar}`
-          : sab.k === 'locks' ? `<b>LOCKDOWN ${t}</b> every door is locked ${bar}`
-          : `<b>FIREWORKS ${t}</b> everybody looks up ${bar}`;
+        const h = sab.k === 'lights' ? `<b>LIGHTS OUT</b> hold USE at FUSE BOX (GARAGE) ${bar}`
+          : sab.k === 'noise' ? `<b>COPS IN ${t}</b> hold USE at SPEAKER (LIVING ROOM) ${bar}`
+          : sab.k === 'fire' ? `<b>FIRE ${t}</b> 2 of you: hold USE at both FIRE EXT. ${bar}`
+          : sab.k === 'flood' ? `<b>FLOOD</b> hold USE at TOILET (BATHROOM) ${bar}`
+          : sab.k === 'locks' ? `<b>LOCKDOWN ${t}</b> all doors are locked ${bar}`
+          : `<b>FIREWORKS ${t}</b> the extra ghosts run outside ${bar}`;
         if (h !== alarmHTML) { alarmHTML = h; el.alarm.innerHTML = h; }
       }
       // ----- the players -----
@@ -818,7 +814,7 @@ export default {
         g.boost -= dt; g.screamT -= dt;
         if (g.scream > 0 && (g.scream -= dt) <= 0) {
           g.screamT = 2.6; g.go = TSPOT; g.boost = 3.5; g.wait = 3;
-          if (g.ev && !g.ev.said) { g.ev.said = true; hear(`a scream · ${g.ev.room}`); say(`SOMEBODY SCREAMED IN THE ${g.ev.room}`); ctx.tone({ type: 'sawtooth', f0: 900, f1: 1300, dur: 0.35, vol: 0.06 }); }
+          if (g.ev && !g.ev.said) { g.ev.said = true; hear(`a scream: ${g.ev.room}`); say(`SOMEBODY SCREAMED IN THE ${g.ev.room}`); ctx.tone({ type: 'sawtooth', f0: 900, f1: 1300, dur: 0.35, vol: 0.06 }); }
         }
         const sp = g.sp * (g.boost > 0 ? 1.55 : 1) * slow(g);
         if (!g.go) { g.wait -= dt; g.vx *= 0.8; g.vz *= 0.8; if (g.wait <= 0) { const k = Math.floor(rnd() * (SPOTS.length + 2)); g.go = k < SPOTS.length ? SPOTS[k] : TSPOT; g.wait = 1.5 + rnd() * 5; } }
