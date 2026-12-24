@@ -1044,8 +1044,22 @@ try {
       ok('The dreadnought\'s MEGA BEAM charges, then cuts through the ships in front of it', await waitFor(tv, ([i, j, h]) => AE.game.F[i].beams > 0 && (AE.game.hp(j) < h || AE.game.F[j].dead > 0), d, 8000), JSON.stringify(d)); }
     { const h0 = await tv$(() => { const G = AE.game; G.setKeg(-100); return G.ST[1].hp; });
       ok('A full keg fires the KEG CANNON down the middle into the other station', await waitFor(tv, h => AE.game.ST[1].hp <= h - 600 && AE.game.keg.lock > 0, h0, 8000), JSON.stringify(await tv$(() => [AE.game.ST[1].hp, AE.game.keg.m, AE.game.keg.lock]))); }
+    // the side with more ships by the keg pours: one stray ship of the other side only slows it (it used to stop it for everybody)
+    { const d = await tv$(() => { const G = AE.game; G.keg.lock = 0; G.keg.fire = null; G.setKeg(0);
+        for (const f of G.F) { for (const s of f.ships) { s.alive = true; s.hp = s.max; } f.dead = 0; for (const g of f.fighters) g.alive = false; f.fz = -99; f.ax = G.ST[f.team].x + G.ST[f.team].dir * 13; }
+        const by = (t, r) => G.F.find(f => f.team === t && f.role === r), a = by(0, 'dread'), c = by(0, 'carrier'), b = by(1, 'carrier'); G.place(a.i, -8, -3, 0); G.place(c.i, -7, 5, 0); G.place(b.i, 8, 0, Math.PI);
+        for (const f of G.F) if (![a, b, c].includes(f)) G.place(f.i, G.ST[f.team].x + G.ST[f.team].dir * 13, f.slotZ, f.head); let m = 0; for (let k = 0; k < 12; k++) { G.update(1 / 30); m = Math.min(m, G.keg.m); } return [m, G.keg.to]; });
+      ok('More ships by the keg than the other side: it pours for them, contested or not', d[0] < -0.5, JSON.stringify(d)); }
+    // a dreadnought parked at home cannot reach the other station, and an asteroid stops the beam
+    { const d = await tv$(() => { const G = AE.game, o = G.ROCKS[0]; return { home: [0, 1].map(t => { const x0 = G.ST[t].x + G.ST[t].dir * 17.5; return Math.abs(G.ST[1 - t].x - x0) - 7 - G.beamEnd(x0, 0, G.ST[t].dir, 0); }), rock: G.beamEnd(o.x - 12, o.z, 1, 0), far: 12 }; });
+      ok('A MEGA BEAM from the starting place falls short of the other station, and an asteroid stops it', d.home.every(x => x > 1) && d.rock < d.far, JSON.stringify(d)); }
+    // what is left of a wolf pack closes up and keeps the pack's speed (it crawled at a quarter of it)
+    { const v = await tv$(() => { const G = AE.game, f = G.F.find(f => f.role === 'wolves'); for (const s of f.ships) { s.alive = true; s.hp = s.max; } f.dead = 0; G.sink(f.i, 3); const c = f.ships.find(s => s.alive); return [c.ox, c.oz, f.RL.ships[0][1], f.RL.ships[0][2]]; });
+      ok('The last ship of a pack takes the lead place in the formation', v[0] === v[2] && v[1] === v[3], JSON.stringify(v)); }
     { const w = fi[4]; await tv$(i => AE.game.wipe(i), w);
-      ok('A sunk fleet: the phone says SPACE DUST', await waitFor(phones[4], () => /SPACE DUST/.test(document.getElementById('scr').textContent), null, 6000));
+      ok('A sunk fleet: the phone says SPACE DUST', await waitFor(phones[4], () => /SPACE DUST/.test(document.getElementById('scr').textContent) && !!document.getElementById('zl'), null, 6000));
+      await tv$(i => { const f = AE.game.F[i]; f.dead = f.build = 12; f.mash = 0; }, w); await tapB(phones[4], 0, 65); if (!await waitFor(tv, i => AE.game.F[i].mash > 0, w, 3000)) await holdB(phones[4], 0, 66);
+      ok('...a tap on BUILD FASTER brings the new fleet closer', await waitFor(tv, i => AE.game.F[i].mash > 0, w, 6000)); await tv$(i => { AE.game.F[i].dead = Math.min(AE.game.F[i].dead, 3); }, w);
       ok('...and the station builds a new fleet a few seconds later', await waitFor(tv, i => AE.game.F[i].dead <= 0 && AE.game.F[i].ships.every(s => s.alive), w, 12000) && await waitFor(phones[4], () => /BOOST/.test(document.getElementById('scr').textContent), null, 8000)); }
     { const px = await tagPx(); ok("Every admiral's name tag reads from the couch: letters 14 px or more on a 720-line TV", px >= 13.9, px); }
     // a tag a game keeps the same size on the screen (no size attenuation: its scale is a share of the screen, not metres) is
