@@ -101,6 +101,6 @@ export function holeOf(pose, { hip, arm, s = 1, half = 1 }) {
 
 // The same outline as an SVG path in a 100 x 100 box, feet at the bottom: the picture on the phone's button and in the TV's key.
 export function iconOf(pose) {
-  const pts = holeOf(pose, { hip: 0.62, arm: 0.6, s: 1, half: 1.4 }), k = 92 / 2.45, f = v => Math.round(v * 10) / 10;
+  const pts = holeOf(pose, { hip: 0.62, arm: 0.6, s: 1, half: 1.4 }), k = 92 / 2.12, f = v => Math.round(v * 10) / 10;
   return 'M' + pts.map(([x, y]) => `${f(50 + x * k)} ${f(96 - y * k)}`).join('L') + 'Z';
 }
