@@ -36,11 +36,11 @@ export default {
   id: 'badtrip', title: 'BAD TRIP', color: '#C77DFF', phoneBg: '#160B22', music: 'surgeon', musicVol: 0.4,
   tagline: 'The TV is lying to you. One friend is sober. Listen to them.',
   tags: ['First person', 'One sober sitter', 'A new universe each trip'],
-  story: 'Somebody spiked the punch. Everybody drank it except one friend, who is now the TRIP SITTER. The hallway out of this party breathes, the floor has holes that are not there and floor where there are holes, and all your friends are lizards. The sitter\'s phone shows what is real. Do what the sitter says.',
-  how: ['Everyone but the TRIP SITTER walks the hallway in their own first-person view. Find the real door at the end.', 'The TV lies: floor can be a hole, a hole can be floor, a door can be painted on, a wall can be the way through.', 'The sitter\'s phone shows the truth. Sitter: talk them through it. FLASH shows the truth on the TV for a moment, HOLD IT freezes everybody.', 'Hold TIPTOE to walk slowly: you cannot fall, but the clock keeps going. Every trip is a new universe and a new sitter.'],
-  phone: 'Tripping: stick walks (up is forward), hold TIPTOE to creep.\nSitter: the real map, FLASH and HOLD IT. Talk!',
-  drinks: 'The worst friend of every trip drinks 1, and so does everyone who never got out. A sitter who gets the whole crew out hands out 1; one who gets nobody out drinks 1. Most points hands out 2.',
-  wins: 'Most points: out is 3, first out 2 more, second out 1 more. The sitter gets a point for every friend they get out.',
+  story: 'Everyone drank the spiked punch but one friend. The TV lies. Only the sober phone is right.',
+  how: ['TRIPPING: walk down the hallway and find the real door.', 'Floors, holes, walls and doors on the TV can all be fake.', 'THE SITTER: your phone has the real map. Call out safe squares, like C4.', 'Not sure? Hold TIPTOE. It is slow, but you can not fall.'],
+  phone: 'TRIPPING\nStick: walk and turn\nTIPTOE: hold to walk safely\n\nSITTER\nRead the map and talk\nFLASH: show the truth on the TV\nHOLD IT: freeze everyone',
+  drinks: 'Did not get out: drink 1. Worst each trip: drink 1 more. Sitter who saves nobody: drink 1. Most points gives 2.',
+  wins: 'Most points. Get out early, or get your friends out as the sitter.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test;
@@ -113,11 +113,12 @@ export default {
       Wd = WORLDS[worlds[trip % WORLDS.length]]; T = makeHall(rnd, trip); Tv = truthView(T); paintWorld(); lay(art.real, Tv, (r, c) => T[r][c] === P); newLie(true); sinceShift = 9;
       crew.forEach((f, k) => { const c = clamp(Math.round((k + 0.5) / crew.length * COLS - 0.5), 0, COLS - 1), r = k % 2; f.x = xOf(c) + (k % 3 - 1) * 0.3; f.z = zOf(r) + 0.3; f.cp = { x: f.x, z: f.z };
         Object.assign(f, { out: false, outT: 0, best: 0, falls: 0, bonks: 0, fall: 0, woke: 9, bonkCd: 0, bonkAt: -1, nudge: 0, face: 0, msg: '', msgT: 0, spd: 0, vx: 0, vz: 0, turn: 0, know: new Set(), path: null, pathT: 0 }); });
-      el.spare.innerHTML = sitter ? `<small>the only sober one</small><b style="color:${ctx.color(sitter.seat)}">${esc(sitter.seat.name)}</b><small>listen to them</small>` : '';
+      el.spare.innerHTML = sitter ? `<small>THE SITTER</small><b style="color:${ctx.color(sitter.seat)}">${esc(sitter.seat.name)}</b><small>do what they say</small>` : '';
       buildViews(); screens();
       el.trip.textContent = `TRIP ${trip + 1} / ${TRIPS}`; el.uni.textContent = Wd.name;
-      el.sit.innerHTML = sitter ? `<small>TRIP SITTER</small><b style="color:${ctx.color(sitter.seat)}">${esc(sitter.seat.name)}</b><span class="ch">FLASH <i>${flashes}</i> · HOLD IT <i>${holds}</i></span>` : `<small>TRIP SITTER</small><b>THE VOICE IN YOUR HEAD</b><span class="ch">flashes the truth now and then</span>`;
-      ctx.banner(`TRIP ${trip + 1}: ${Wd.name}`, sitter ? `${sitter.seat.name} is sober · listen to them` : 'nobody is sober · good luck', INTRO);
+      el.sit.innerHTML = sitter ? `<small>THE SITTER</small><b style="color:${ctx.color(sitter.seat)}">${esc(sitter.seat.name)}</b><span class="ch">FLASH <i>${flashes}</i> · HOLD IT <i>${holds}</i></span>` : `<small>NO SITTER</small><b>A VOICE IN YOUR HEAD</b><span class="ch">shows the truth now and then</span>`;
+      ctx.banner(`TRIP ${trip + 1}: ${Wd.name}`, sitter ? '' : 'Get to the exit. Some doors are fake.', INTRO);
+      if (sitter) { const nm = sitter.seat.name; ctx.brief({ title: `${nm} IS THE SITTER`, text: 'The TV lies. Listen to them and get out.', each: s => s === sitter.seat ? { title: 'YOU ARE THE SITTER', body: 'Your phone has the real map. Call out safe squares, like C4.\n\nFLASH: show the truth on the TV\nHOLD IT: freeze everyone' } : { title: 'YOU ARE TRIPPING', body: `The TV lies. ${nm} knows the way. Get to the exit.\n\nStick: walk and turn\nTIPTOE: hold it, slow but you can not fall` } }); }
       ctx.tone({ type: 'sine', f0: 220, f1: 660, dur: 1.2, vol: 0.08 }); ctx.tone({ type: 'sine', f0: 330, f1: 990, dur: 1.2, vol: 0.05 });
       board();
     }
@@ -125,21 +126,21 @@ export default {
     function sitterScreen() {
       if (!sitter) return;
       const seat = sitter.seat, more = seat.kb ? { body: phoneMap(T) } : { map: { rows: mapRows(T), pal: PAL, top: LETTERS, side: Array.from({ length: NZ - START + 1 }, (_, i) => NZ - START - i || '') } };
-      ctx.screen(seat, { kind: 'pick', title: 'YOU ARE SOBER', ...more, keep: true, stay: true, cols: 2, wide: 1,
-        options: [{ id: 'flash', label: `FLASH (${flashes})`, sub: 'the truth on the TV', off: flashes <= 0 || phase !== 'play' }, { id: 'hold', label: `HOLD IT (${holds})`, sub: 'everybody freezes', off: holds <= 0 || phase !== 'play' }],
-        sub: 'This is what is real. The dots are your friends, the ✕ are holes. Call out the squares!' });
+      ctx.screen(seat, { kind: 'pick', title: 'YOU ARE THE SITTER', ...more, keep: true, stay: true, cols: 2, wide: 1,
+        options: [{ id: 'flash', label: `FLASH (${flashes})`, sub: 'truth on the TV', off: flashes <= 0 || phase !== 'play' }, { id: 'hold', label: `HOLD IT (${holds})`, sub: 'freeze everyone', off: holds <= 0 || phase !== 'play' }],
+        sub: 'Dots: your friends. ✕: a hole. Call out safe squares!' });
       dots();
     }
     // the friends on the sitter's map, five times a second at most (the top bar's own pace): [column, row from the top, colour, letter]
     function dots() {
       if (!sitter || sitter.seat.bot) return; const list = [];
       if (phase !== 'after') for (const f of crew) if (!f.out && f.fall <= 0) list.push([Math.round((f.x / S + (COLS - 1) / 2) * 10) / 10, Math.round((NZ - 1 - Math.max(START - 1, -f.z / S)) * 10) / 10, f.color, String(f.seat.name)[0] || '']);
-      ctx.status(sitter.seat, { msg: 'TRIP SITTER: TALK THEM OUT', dots: list });
+      ctx.status(sitter.seat, { msg: 'THE SITTER. Talk them out.', dots: list });
     }
     function crewScreen(f) {
-      if (f.out) { ctx.screen(f.seat, { kind: 'text', title: 'YOU GOT OUT', body: 'Your view on the TV shows what is real now.\nShout. Help the others.' }); ctx.status(f.seat, { msg: 'OUT' }); return; }
-      ctx.screen(f.seat, { kind: 'stick', hint: 'Walk · up is forward', buttons: [{ label: 'TIPTOE', sub: 'hold: slow, no falling' }] });
-      ctx.status(f.seat, { msg: sitter ? `${sitter.seat.name} IS SOBER` : 'NOBODY IS SOBER' });
+      if (f.out) { ctx.screen(f.seat, { kind: 'text', title: 'YOU GOT OUT', body: 'Your view on the TV is real now.\nHelp the others get out.' }); ctx.status(f.seat, { msg: 'YOU ARE OUT. Help them.' }); return; }
+      ctx.screen(f.seat, { kind: 'stick', hint: 'Up is forward', buttons: [{ label: 'TIPTOE', sub: 'hold: safe' }] });
+      ctx.status(f.seat, { msg: sitter ? `LISTEN TO ${sitter.seat.name}` : 'GET TO THE EXIT' });
     }
     function screens() { sitterScreen(); for (const f of crew) crewScreen(f); }
     function doFlash(by) { if (phase !== 'play') return false; flashT = FLASH_T; el.flash.classList.remove('on'); void el.flash.offsetWidth; el.flash.classList.add('on'); ctx.tone({ type: 'sine', f0: 1600, f1: 400, dur: 0.5, vol: 0.09 });
@@ -282,7 +283,7 @@ export default {
       }
       if ((uiT -= dt) > 0) return; uiT = 0.1;
       for (const v of views) { const f = v.f, set = (k, val) => { if (v.txt[k] !== val) { v.txt[k] = val; v[k].textContent = val; } };
-        set('nm', f.falls ? `fell ${f.falls}×` : ''); set('sq', f.out || f.fall > 0 ? '' : squareName(rowAt(f.z), colAt(f.x))); set('ok', phase === 'after' ? 'you made it' : v.on ? `this is real · help ${v.on.seat.name}` : 'you made it'); set('ms', f.msgT > 0 ? f.msg : (phase === 'intro' ? 'GET READY' : ''));
+        set('nm', f.falls ? `fell ${f.falls}×` : ''); set('sq', f.out || f.fall > 0 ? '' : squareName(rowAt(f.z), colAt(f.x))); set('ok', phase === 'after' ? 'you made it' : v.on ? `this is real: help ${v.on.seat.name}` : 'you made it'); set('ms', f.msgT > 0 ? f.msg : (phase === 'intro' ? 'GET READY' : ''));
         v.d.classList.toggle('out', f.out); v.d.classList.toggle('fell', f.fall > 0); v.d.classList.toggle('truth', (flashT > 0 || phase === 'after') && !f.out); }
       { const real = flashT > 0 || phase === 'after', t = real ? 'THE TRUTH' : 'WHAT THE TV SAYS'; if (el.cap.textContent !== t) { el.cap.textContent = t; el.cap.classList.toggle('real', real); } }
       const left = Math.max(0, LIMIT - tT), s = Math.ceil(left); if (s !== lastSec) { lastSec = s; el.clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; el.clock.classList.toggle('low', s <= 10 && phase === 'play'); }
@@ -298,8 +299,8 @@ export default {
       const worst = crew.length ? Fs[sc.rank[sc.rank.length - 1]] : null;
       tripRows.push({ trip, world: Wd.name, sitter: sitter ? sitter.i : -1, out: crew.filter(f => f.out).map(f => f.i), worst: worst ? worst.i : -1 });
       const nOut = crew.filter(f => f.out).length;
-      ctx.banner(`${nOut} OF ${crew.length} GOT OUT`, worst ? `worst trip: ${worst.seat.name} · drink 1` : '', AFTER);
-      for (const f of Fs) ctx.screen(f.seat, { kind: 'wait', title: f === sitter ? (nOut === crew.length ? 'Everybody got out' : nOut ? `${nOut} got out` : 'Nobody got out') : f.out ? 'You got out' : 'You did not get out', body: f === worst ? 'Worst trip. Drink 1.' : trip + 1 < TRIPS ? 'Next trip in a moment…' : 'That was the last trip.' });
+      ctx.banner(`${nOut} OF ${crew.length} GOT OUT`, worst ? `Worst trip: ${worst.seat.name}. Drink 1.` : '', AFTER);
+      for (const f of Fs) ctx.screen(f.seat, { kind: 'wait', title: f === sitter ? (nOut === crew.length ? 'Everybody got out' : nOut ? `${nOut} got out` : 'Nobody got out') : f.out ? 'You got out' : 'You did not get out', body: f === worst ? 'Worst trip. Drink 1.' : trip + 1 < TRIPS ? 'Next trip soon.' : 'That was the last trip.' });
       el.stop.classList.remove('on'); board();
     }
     function finish() {
@@ -314,7 +315,7 @@ export default {
     G.onPick = (s, id) => { if (sitter && s === sitter.seat && !s.bot) sitterPick(id); }; // (a bot's seat presses any button it is shown after a second or two: here it would throw away the flashes, so a bot sitter plays by botSitter alone)
     G.update = dt => {
       tt += dt; art.tick(tt); pt -= dt; if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
-      if (phase === 'intro') { if (pt <= 0) { phase = 'play'; sitterScreen(); ctx.banner('WALK', 'find the real door', 0.9); } }
+      if (phase === 'intro') { if (pt <= 0) { phase = 'play'; sitterScreen(); ctx.banner('WALK', 'Find the real door', 0.9); } }
       else if (phase === 'after') { if (pt <= 0) { if (trip + 1 >= TRIPS) { if (!G.done) finish(); } else startTrip(); } }
       const play = phase === 'play';
       if (play) {

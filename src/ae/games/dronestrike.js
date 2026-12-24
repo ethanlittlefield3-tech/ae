@@ -51,11 +51,11 @@ export default {
   id: 'dronestrike', title: 'DRONE STRIKE', color: '#4FE3FF', phoneBg: '#06121A', music: 'buzzkill', musicVol: 0.4,
   tagline: 'One drone. Forty water balloons. Nowhere good to hide.',
   tags: ['Top-down', 'One pilot vs everyone', 'A pilot each round'],
-  story: 'Somebody brought a drone to the barbecue and taped a bucket of water balloons under it. The yard has a gazebo, two trees, a trampoline and a couple of tables. That is not enough places to hide. Also, all the beer is out on the grass.',
-  how: ['The pilot flies the drone with the stick, DROPs balloons on anyone out in the open, and can SCAN once in a while: thermal shows everyone, even under cover.', 'Everyone else hides. Under a table or a tree the drone cannot see you, but running under there shakes it. Push the stick a little to creep.', 'Beers on the grass are points. DIVE out of a balloon\'s shadow.', 'Balloons break covers. Once you are soaked, HECKLE throws a flip-flop: hit the drone and it spins.'],
-  phone: 'Pilot: stick flies, DROP a balloon, SCAN in thermal.\nEveryone else: stick runs (a little = creep), DIVE.\nSoaked: HECKLE throws a flip-flop at the drone.',
-  drinks: 'Every time you get soaked: 1 sip. A pilot who soaks nobody drinks 2. The top score hands out 2.',
-  wins: 'Most points wins: beers and surviving a round for hiders, soaks for pilots.',
+  story: 'One of you flies a drone full of water balloons. Everyone else hides.',
+  how: ['THE PILOT: fly over people and DROP balloons. SCAN shows who is hiding. Everybody flies once.', 'EVERYONE ELSE: hide under trees and tables. Move slowly, or they shake.', 'Balloon shadow on you? DIVE.', 'Soaked? HECKLE throws a flip-flop. Hit the drone to make it spin.'],
+  phone: 'PILOT\nStick: fly\nDROP: a balloon\nSCAN: see who is hiding\n\nHIDING\nStick: run (a little: creep)\nDIVE: jump out of the way\nSoaked: HECKLE',
+  drinks: 'Soaked: drink 1. Pilot who soaks nobody: drink 2. Most points hands out 2.',
+  wins: 'Most points: a beer 1, staying dry 3. The pilot: 2 a friend soaked, 3 more for everyone.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = ctx.test;
@@ -256,12 +256,12 @@ export default {
 
     // ----- phone screens -----
     function hiderScreen(c, force) {
-      const hint = c.hid ? `UNDER ${c.hid.name}` : 'Run (a little = creep)';
+      const hint = c.hid ? `UNDER ${c.hid.name}` : 'Run and hide';
       if (!force && c.ui === hint) return; c.ui = hint;
-      ctx.screen(c.seat, { kind: 'stick', hint, buttons: [{ label: 'DIVE', sub: 'out of the way' }] });
+      ctx.screen(c.seat, { kind: 'stick', hint, buttons: [{ label: 'DIVE', sub: 'dodge a balloon' }] });
     }
-    const pilotScreen = c => { c.ui = 'pilot'; ctx.screen(c.seat, { kind: 'stick', hint: 'Fly the drone', buttons: [{ label: 'DROP', sub: 'a water balloon' }, { label: 'SCAN', sub: 'thermal' }] }); };
-    const outScreen = c => { c.ui = 'out'; ctx.screen(c.seat, { kind: 'one', label: { label: 'HECKLE', sub: 'throw a flip-flop at the drone' } }); };
+    const pilotScreen = c => { c.ui = 'pilot'; ctx.screen(c.seat, { kind: 'stick', hint: 'Fly the drone', buttons: [{ label: 'DROP', sub: 'a water balloon' }, { label: 'SCAN', sub: 'see who is hiding' }] }); };
+    const outScreen = c => { c.ui = 'out'; ctx.screen(c.seat, { kind: 'one', label: { label: 'HECKLE', sub: 'throw a flip-flop' } }); };
 
     function startRound() {
       round++; phase = 'hide'; pt = HIDE; clock = CLOCK; roundSoaks = 0; canT = 0.4;
@@ -273,11 +273,12 @@ export default {
       balls.length = 0; flops.length = 0; sayT = 0; autoWas = null;
       for (const k of cans) { k.on = false; k.g.visible = false; }
       for (const c of Cv) { c.wrecked = false; c.hp = c.hpMax; c.fall = 0; c.rus = 0; c.hit = 0; c.top.rotation.set(0, 0, 0); c.top.position.set(c.tx, c.y, c.tz); c.top.scale.setScalar(1); } gone();
-      for (const c of hiders()) { c.ui = ''; hiderScreen(c, true); ctx.status(c.seat, { msg: 'HIDE' }); }
-      if (pilot) { ctx.screen(pilot.seat, { kind: 'wait', title: 'TURN AROUND', body: 'Back to the TV. No peeking while they hide. Your phone buzzes when the drone is up.' }); ctx.status(pilot.seat, { msg: 'PILOT' }); pilot.ui = 'peek'; }
-      el.pil.textContent = pilot ? `PILOT: ${pilot.seat.name}` : 'AUTOPILOT'; el.pil.style.color = pilot ? ctx.color(pilot.seat) : '#EDF3EA'; el.rnd.textContent = `ROUND ${round} / ${ROUNDS}`;
+      for (const c of hiders()) { c.ui = ''; hiderScreen(c, true); ctx.status(c.seat, { msg: 'HIDE AND STAY DRY' }); }
+      if (pilot) { ctx.screen(pilot.seat, { kind: 'wait', title: 'TURN AROUND', body: 'Do not look at the TV while they hide. Your phone buzzes when the drone is up.' }); ctx.status(pilot.seat, { msg: 'SOAK YOUR FRIENDS' }); pilot.ui = 'peek'; }
+      el.pil.textContent = pilot ? `PILOT: ${pilot.seat.name}` : 'IT FLIES ITSELF'; el.pil.style.color = pilot ? ctx.color(pilot.seat) : '#EDF3EA'; el.rnd.textContent = `ROUND ${round} / ${ROUNDS}`;
       el.peek.classList.toggle('on', !!pilot); hud.classList.add('hiding');
-      roster(); ctx.banner(pilot ? `${pilot.seat.name} FLIES` : 'THE DRONE FLIES ITSELF', 'everyone else: HIDE', TEST ? 0.8 : 2.2);
+      roster(); ctx.banner(pilot ? `${pilot.seat.name} FLIES` : 'THE DRONE FLIES ITSELF', 'Everyone else: hide', TEST ? 0.8 : 2.2);
+      ctx.brief({ title: pilot ? `${pilot.seat.name} FLIES THE DRONE` : 'THE DRONE FLIES ITSELF', text: 'Everyone else: hide under trees and tables. Grab beers for points.', each: s => pilot && s === pilot.seat ? { title: 'YOU FLY THE DRONE', body: 'First turn around while they hide.\nThen soak your friends.\n\nStick: fly\nDROP: a balloon\nSCAN: see who is hiding' } : { title: 'HIDE FROM THE DRONE', body: 'Get under a tree or a table.\n\nStick: run (push a little: creep)\nDIVE: dodge a balloon\nBeers on the grass: points' } });
     }
     function launch() {
       phase = 'strike'; el.peek.classList.remove('on'); hud.classList.remove('hiding');
@@ -291,7 +292,7 @@ export default {
       if (pilot) { if (!left.length && hiders().length) { pilot.score += drone.auto ? 0 : 3; pop(pilot.x, pilot.z, '+3 ALL OF THEM', '#FFD23A'); } pilot.ch.st.move = roundSoaks ? 'cheer' : 'sulk'; if (!roundSoaks) pilot.dry = (pilot.dry || 0) + 1; }
       ctx.banner(!left.length ? 'EVERYBODY IS SOAKED' : `${left.map(c => c.seat.name).join(' & ')} STAYED DRY`, pilot ? `${pilot.seat.name} soaked ${roundSoaks}` : '', pt);
       ctx.sfx(ctx.hasSound('ds-win') ? 'ds-win' : 'ding', 0.8); roster(); hud.classList.remove('scan'); ctx.canvas.style.filter = '';
-      for (const c of Cs) ctx.screen(c.seat, { kind: 'wait', title: c.pilot ? (roundSoaks ? `You soaked ${roundSoaks}` : 'You soaked nobody') : c.out ? 'Soaked' : 'You stayed dry', body: `Score: ${c.score}` });
+      for (const c of Cs) ctx.screen(c.seat, { kind: 'wait', title: c.pilot ? (roundSoaks ? `You soaked ${roundSoaks}` : 'You soaked nobody') : c.out ? 'Soaked' : 'You stayed dry', body: `Your points: ${c.score}` });
     }
     function finish() {
       const best = Math.max(...Cs.map(c => c.score)), top = Cs.filter(c => c.score === best && best > 0);
@@ -311,7 +312,7 @@ export default {
     function scan() {
       if (phase !== 'strike' || drone.scans <= 0 || drone.stun > 0 || drone.scanT > 0 || drone.scanCd > 0) return false;
       drone.scans--; drone.scanT = SCAN_T; drone.scanCd = SCAN_T + SCAN_CD; hud.classList.add('scan'); ctx.canvas.style.filter = 'grayscale(1) brightness(.5) contrast(1.35)';
-      ctx.sfx(ctx.hasSound('ds-scan') ? 'ds-scan' : 'click', 0.5); ctx.tone({ type: 'square', f0: 1400, f1: 1500, dur: 0.15, vol: 0.05 }); say('THERMAL');
+      ctx.sfx(ctx.hasSound('ds-scan') ? 'ds-scan' : 'click', 0.5); ctx.tone({ type: 'square', f0: 1400, f1: 1500, dur: 0.15, vol: 0.05 }); say('SCANNING');
       for (const c of live()) if (c.hid && !c.seat.bot) ctx.vibrate(c.seat, 200);
       return true;
     }
@@ -319,7 +320,7 @@ export default {
       c.out = true; c.soaked++; roundSoaks++; c.dive = 0; c.ch.root.visible = true; c.hid = null; c.ch.st.move = 'sit'; c.ch.st.squash = 1; c.heck = 1; c.wet = 0; c.drip = 4;
       const by = pilot && !b.auto; if (by) { pilot.score += 2; pilot.soaks++; ctx.vibrate(pilot.seat, 90); }
       ctx.vibrate(c.seat, 500); say(pickOf(SAY.soak(by ? pilot.seat.name : 'THE DRONE', c.seat.name))); pop(c.x, c.z, by ? 'SOAKED +2' : 'SOAKED', '#4FE3FF'); shake = 0.4;
-      outScreen(c); ctx.status(c.seat, { msg: 'SOAKED' }); roster();
+      outScreen(c); ctx.status(c.seat, { msg: 'SOAKED: HIT THE DRONE' }); roster();
       if (!live().length) endRound();
     }
     function land(b) {

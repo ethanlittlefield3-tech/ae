@@ -16,12 +16,12 @@ const BIN = { x: 2.55, z: 1.62, r: 0.5 }, COOLER = { x: -2.55, z: 1.62, r: 0.5 }
 const BOUND = { x0: -3.3, x1: 3.35, z0: -1.25, z1: 2.05 };
 const TOOLS = ['scalpel', 'tongs', 'sponge', 'stapler', 'paddles', 'syringe'];
 const TOOL = {
-  scalpel: { name: 'SCALPEL', act: 'CUT', sub: 'hold and trace', col: '#D9E3EA' },
-  tongs: { name: 'TONGS', act: 'GRAB', sub: 'hold, carry, let go', col: '#9FB3C2' },
-  sponge: { name: 'SPONGE', act: 'MOP', sub: 'hold over blood', col: '#FFD23A' },
-  stapler: { name: 'STAPLER', act: 'STAPLE', sub: 'tap on the marks', col: '#8C96A0' },
-  paddles: { name: 'PADDLES', act: 'ZAP', sub: 'hold to charge, let go', col: '#FF8A2B' },
-  syringe: { name: 'SYRINGE', act: 'JAB', sub: 'hold on the IV', col: '#5FE0FF' },
+  scalpel: { name: 'SCALPEL', act: 'CUT', sub: 'hold it on the line', job: 'Cut the patient open. Later, cut things loose.', how: 'hold it along the dotted line', col: '#D9E3EA' },
+  tongs: { name: 'TONGS', act: 'GRAB', sub: 'hold, carry, let go', job: 'Take out what does not belong.', how: 'hold it, carry, let go over the bin', col: '#9FB3C2' },
+  sponge: { name: 'SPONGE', act: 'MOP', sub: 'hold it over blood', job: 'Clean up the blood.', how: 'hold it over the blood', col: '#FFD23A' },
+  stapler: { name: 'STAPLER', act: 'STAPLE', sub: 'tap on each spot', job: 'Staple the bleeding spots. At the end, staple the patient shut.', how: 'tap it on each spot', col: '#8C96A0' },
+  paddles: { name: 'PADDLES', act: 'ZAP', sub: 'hold, then let go', job: 'Knock out live things. Restart a stopped heart.', how: 'hold it on the spot, then let go. Not near friends!', col: '#FF8A2B' },
+  syringe: { name: 'SYRINGE', act: 'JAB', sub: 'hold it on the IV', job: 'Keep the patient asleep.', how: 'hold it on the IV in the arm. Let go when it is full', col: '#5FE0FF' },
 };
 const ORGANS = {
   heart: { name: 'HEART', x: -1.05, z: -0.18, col: 0xc8202c },
@@ -117,11 +117,11 @@ export default {
   id: 'surgeon', title: 'DRUNK SURGEON', color: '#2EE6C8', phoneBg: '#062220', music: 'surgeon', musicVol: 0.36,
   tagline: 'One patient. Seven surgeons. Nobody is sober.',
   tags: ['Co-op', 'One patient each time', '3 patients'],
-  story: 'The real surgeons are at the bar. You are the night shift. Three patients are on the way in, each with something inside them that should not be, and the only thing steadier than your hands is the heart monitor. For now.',
-  how: ['Your phone moves your hand. You hold ONE tool, and it changes with every patient.', 'An arrow in your color shows where your tool is needed. The orders on the left say why.', 'Your hand sways, more with every sip tonight. Off the dotted line, the patient bleeds.', 'PADDLES knock out live things and restart the heart. Hands off when they ZAP!'],
-  phone: 'Stick: move your hand.\nBig button: use your tool (hold it).\nSWAP: take the tool that is needed most.',
-  drinks: 'Drink 1 for every blunder you make (nick, yank an organ, zap a friend), up to 3. Drink 1 for every patient the crew loses. Save every one and everyone hands out 1. The MVP hands out 2 more.',
-  wins: 'Save most of the patients.',
+  story: 'You are the doctors tonight. Your hands shake. Good luck.',
+  how: ['You each hold ONE tool. You get a new one with every patient.', 'An arrow in your color shows where your tool is needed.', 'Go slow. Cutting off the line is bad.', 'PADDLES knock out live things and restart the heart. Hands off when they ZAP!'],
+  phone: 'Stick: move your hand\nBig button: hold to use your tool\nSWAP: get the tool that is needed',
+  drinks: 'Mess up: drink 1 (3 at most). Lose a patient: everyone drinks 1. The best doctor hands out 2.',
+  wins: 'Save most of the patients. You all win together.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), NCASE = clamp(ctx.opt('surcases', 3) | 0, 1, CASES.length), WOB = ctx.opt('surwob', 1), load = LOAD[clamp(n, 1, 7) - 1];
@@ -354,38 +354,40 @@ export default {
     function orders() {
       const o = [], it = items, W = cs.who, add = (k, t, hot = 0) => o.push({ k, t, hot });
       if (phase !== 'cut' && phase !== 'work' && phase !== 'close') return o;
-      if (awake) add('syringe', `${W.he.toUpperCase()} IS AWAKE! Jab the IV`, 1);
-      if (flat && heartGone && !newHeartIn()) add('tongs', 'NO HEART! New heart from the cooler', 1); else if (flat) add('paddles', `FLATLINE! Zap the heart <em>${shocks}/2</em>`, 1);
+      if (awake) add('syringe', `${W.he.toUpperCase()} IS AWAKE! Hold JAB on the IV`, 1);
+      if (flat && heartGone && !newHeartIn()) add('tongs', 'NO HEART! Put the new one in', 1); else if (flat) add('paddles', `HEART STOPPED! Zap it <em>${shocks}/2</em>`, 1);
       if (phase === 'work') {
         const l = it.find(loose); if (l) add('tongs', `PUT THE ${l.name} BACK!`, 1);
-        const z = it.find(x => x.kind === 'live' && x.state === 'in' && x.dazed > 0 && !x.by); if (z) add('tongs', `The ${z.name} is out cold. Bin it!`, 1);
+        const z = it.find(x => x.kind === 'live' && x.state === 'in' && x.dazed > 0 && !x.by); if (z) add('tongs', `The ${z.name} is knocked out. Bin it!`, 1);
       }
-      if (!awake && sleep < 0.3) add('syringe', 'WAKING UP! Hold on the IV', 1);
-      if (bleeders.length) add('stapler', `Staple the bleeders <em>${bleeders.length}</em>`, +(bleeders.length > 2));
+      if (!awake && sleep < 0.3) add('syringe', 'WAKING UP! Hold JAB on the IV', 1);
+      if (bleeders.length) add('stapler', `Staple the bleeding spots <em>${bleeders.length}</em>`, +(bleeders.length > 2));
       if (phase === 'cut') add('scalpel', `Cut along the dotted line <em>${cut.filter(Boolean).length}/${SEGS}</em>`);
       if (phase === 'work') {
         const c = it.filter(cutLoose); if (c.length) add('scalpel', `Cut loose: ${c.slice(0, 2).map(x => (x.old ? 'OLD ' : '') + x.name).join(', ')}${c.length > 2 ? ` <em>+${c.length - 2}</em>` : ''}`);
-        const nw = it.find(x => x.isNew && x.state === 'in' && !x.by && !oldIn(x)); if (nw) add('tongs', `${nw.name}: cooler to belly`);
-        const g = it.filter(x => junk(x) && x.kind !== 'live' && ripe(x)); if (g.length) add('tongs', `Bin: ${g.slice(0, 2).map(x => (x.old ? 'OLD ' : '') + x.name).join(', ')}${g.length > 2 ? ` <em>+${g.length - 2}</em>` : ''}`);
+        const nw = it.find(x => x.isNew && x.state === 'in' && !x.by && !oldIn(x)); if (nw) add('tongs', `Put the ${nw.name} in <small>from the cooler</small>`);
+        const g = it.filter(x => junk(x) && x.kind !== 'live' && ripe(x)); if (g.length) add('tongs', `Put in the bin: ${g.slice(0, 2).map(x => (x.old ? 'OLD ' : '') + x.name).join(', ')}${g.length > 2 ? ` <em>+${g.length - 2}</em>` : ''}`);
         const v = it.filter(x => x.kind === 'live' && x.state === 'in' && x.dazed <= 0); if (v.length) add('paddles', `Zap the ${v.map(x => x.name).join(' and the ')}`);
       }
       if (phase === 'close') add('stapler', `Staple ${W.him} shut <em>${marks.filter(Boolean).length}/${MARKS}</em>`);
       const wet = puddles.reduce((a, p) => a + p.r, 0); if (wet > 0.12) add('sponge', 'Mop up the blood', +(wet > 1.6));
-      if (!awake && sleep >= 0.3 && sleep < 0.7) add('syringe', `Top up ${W.his} sleep at the IV`);
+      if (!awake && sleep >= 0.3 && sleep < 0.7) add('syringe', `Hold JAB on the IV: more sleep`);
       const seen = {}; return o.filter(x => !seen[x.k] && (seen[x.k] = 1)).sort((a, b) => b.hot - a.hot);
     }
-    const TIPS = { scalpel: 'Hold CUT over the dotted line. Not off it.', tongs: 'Hold GRAB on a thing, let go over the bin.', sponge: 'Hold MOP over the blood.', stapler: 'Tap STAPLE on a bleeder or a mark.', paddles: 'Hold ZAP, then let go. Friends too close get it too!', syringe: 'Hold JAB on the IV. Let go when the meter is full.' };
+    // everyone holds a different tool, and another one with every patient: before the first cut each phone says what its own is for
+    function toolBrief() { ctx.brief({ title: caseI ? 'NEW PATIENT, NEW TOOLS' : 'EVERYONE HAS ONE TOOL', text: 'The list on the left says what to do. Follow your arrow.', each: s => { const t = TOOL[F.find(f => f.seat === s).tool]; return { title: `YOU HAVE THE ${t.name}`, body: `${t.job}\n\nStick: move your hand\n${t.act}: ${t.how}${n < 6 ? '\nSWAP: get the tool that is needed' : ''}` }; } }); }
+    const TIPS = { scalpel: 'hold CUT on the dotted line', tongs: 'hold GRAB, let go over the bin', sponge: 'hold MOP over the blood', stapler: 'tap STAPLE on each spot', paddles: 'hold ZAP, then let go', syringe: 'hold JAB until it is full' };
     let ordersHtml = '', lastOrders = [], rows = 0;
     const wanted = f => lastOrders.find(x => x.k !== f.tool && !holders(x.k).length); // the tool SWAP would bring
     function paintOrders() {
       const o = orders(); lastOrders = o;
       el.xray.classList.toggle('on', phase === 'intro'); el.case.classList.toggle('mini', phase === 'cut' || phase === 'work' || phase === 'close');
-      const h = o.map(x => { const hs = holders(x.k); return `<div class="row${x.hot ? ' hot' : ''}"><span class="tl" style="--tc:${TOOL[x.k].col}">${TOOL[x.k].name}</span><span class="tx">${x.t}</span><span class="who">${hs.length ? hs.map(f => `<i style="color:${ctx.color(f.seat)}">${esc(f.seat.name)}</i>`).join(' ') : '<i class="none">NOBODY · SWAP!</i>'}</span></div>`; }).join('');
+      const h = o.map(x => { const hs = holders(x.k); return `<div class="row${x.hot ? ' hot' : ''}"><span class="tl" style="--tc:${TOOL[x.k].col}">${TOOL[x.k].name}</span><span class="tx">${x.t}</span><span class="who">${hs.length ? hs.map(f => `<i style="color:${ctx.color(f.seat)}">${esc(f.seat.name)}</i>`).join(' ') : '<i class="none">NOBODY: SWAP!</i>'}</span></div>`; }).join('');
       if (h !== ordersHtml) { ordersHtml = h; el.orders.innerHTML = h ? `<h3>ORDERS</h3>${h}` : ''; }
       for (const f of F) {
         const mine = o.find(x => x.k === f.tool), t = TOOL[f.tool].name; f.order = !!mine;
         if (mine && mine.hot && !f.called && !f.seat.bot) ctx.vibrate(f.seat, 90); f.called = !!(mine && mine.hot); // an urgent order for this tool: the phone buzzes once
-        const w = !mine && n < 6 && wanted(f), m = f.stun > 0 ? `${f.why} Wait…` : f.nap ? 'The nurse has your hand. Move the stick to take it back.' : mine ? `${t}: ${mine.t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')}` : w ? `SWAP for the ${TOOL[w.k].name}!` : `${t}: ${TIPS[f.tool]}`;
+        const w = !mine && n < 6 && wanted(f), m = f.stun > 0 ? `${f.why} Wait…` : f.nap ? 'Move your stick to take your hand back' : mine ? `${t}: ${mine.t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')}` : w ? `SWAP for the ${TOOL[w.k].name}!` : `${t}: ${TIPS[f.tool]}`;
         if (m !== f.msg) { f.msg = m; ctx.status(f.seat, { msg: m }); }
       }
     }
@@ -443,7 +445,7 @@ export default {
       setTool(f, k); pop(f.x, f.z, TOOL[k].name, 'tool'); ctx.sfx('click', 0.6); paintOrders(); return true;
     }
 
-    for (const f of F) ctx.status(f.seat, { msg: 'Scrub in…' });
+    for (const f of F) ctx.status(f.seat, { msg: 'Get ready' });
     startCase();
 
     // ----- the clock -----
@@ -451,7 +453,7 @@ export default {
     const HURT = [0.45, 0.75, 1.1, 1.25, 1.4, 1.5, 1.5][clamp(n, 1, 7) - 1]; // how fast vitals run out: a small crew gets longer
     // between two patients: one more round, everyone's tool moves on to the next hand, and the table is cleared
     function nextRound() {
-      phase = 'round'; phT = 0; el.stamp.className = 'stamp'; pt = ctx.test ? 0.6 : 2.6; round++; slide = 1; say(SAY.round); ctx.banner('ANOTHER ROUND', n > 1 ? 'and pass your tool along' : 'for the nerves', 2.2);
+      phase = 'round'; phT = 0; el.stamp.className = 'stamp'; pt = ctx.test ? 0.6 : 2.6; round++; slide = 1; say(SAY.round); ctx.banner('ANOTHER ROUND', n > 1 ? 'everyone gets a new tool' : 'for the nerves', 2.2);
       empties.forEach((g, i) => { g.visible = i <= round; });
       for (const f of F) { const k = RING[(f.i + round) % RING.length]; if (k !== f.tool) { setTool(f, k); ctx.vibrate(f.seat, 90); } pop(f.x, f.z, n > 1 ? TOOL[k].name : 'GLUG', 'tool'); }
       paintOrders();
@@ -468,7 +470,7 @@ export default {
       T += dt; const busy = phase === 'cut' || phase === 'work' || phase === 'close'; phT += dt;
       const go = p => { phase = p; phT = 0; };
       // phases
-      if (phase === 'intro') { if ((pt -= dt) <= 0) { go('cut'); say(SAY.cut); ctx.sfx('ding'); paintOrders(); } }
+      if (phase === 'intro') { if ((pt -= dt) <= 0) { go('cut'); say(SAY.cut); ctx.sfx('ding'); paintOrders(); if (!caseI || n > 1) toolBrief(); } }
       else if (phase === 'cut') { if (cut.every(Boolean)) { go('work'); work = 0; say(SAY.open); ctx.sfx('sg-squish', 1, 0.7); cavity.visible = true; for (const p of puddles) p.r *= 0.6; } }
       else if (phase === 'work') {
         work += dt;

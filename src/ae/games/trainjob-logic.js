@@ -3,17 +3,29 @@
 
 // the movie, in order. len: seconds at full length (the TV page scales them with ?tjlen=)
 export const SCENES = [
-  { id: 'ride', no: 1, name: 'THE RIDE', tag: 'THE GOLD TRAIN WAITS FOR NOBODY.', obj: 'CATCH THE TRAIN · JUMP ON', len: 32 },
-  { id: 'roof', no: 2, name: 'THE ROOF', tag: 'MIND YOUR HEADS.', obj: 'PUNCH THE GUARDS OFF · DUCK!', len: 38 },
-  { id: 'safe', no: 3, name: 'THE EXPRESS CAR', tag: 'ONE SAFE. TOO MUCH DYNAMITE.', obj: 'PACK IT · TAKE COVER · GRAB THE GOLD', len: 34 },
+  { id: 'ride', no: 1, name: 'THE RIDE', tag: 'THE GOLD TRAIN WAITS FOR NOBODY.', obj: 'CATCH THE TRAIN AND JUMP ON', len: 32 },
+  { id: 'roof', no: 2, name: 'THE ROOF', tag: 'MIND YOUR HEADS.', obj: 'PUNCH THE GUARDS OFF. DUCK FOR BRIDGES', len: 38 },
+  { id: 'safe', no: 3, name: 'THE EXPRESS CAR', tag: 'ONE SAFE. TOO MUCH DYNAMITE.', obj: 'BLOW UP THE SAFE. GRAB THE GOLD', len: 34 },
   { id: 'posse', no: 4, name: 'THE POSSE', tag: 'THE LAW HAS HORSES TOO.', obj: 'SHOOT THEIR HATS OFF', len: 38 },
-  { id: 'steam', no: 5, name: 'FULL STEAM', tag: 'NOBODY HERE CAN DRIVE A TRAIN.', obj: 'SHOVEL COAL · KEEP IT IN THE GREEN', len: 28 },
-  { id: 'bridge', no: 6, name: 'THE BRIDGE', tag: 'WE PUT DYNAMITE ON IT. JUST IN CASE.', obj: 'BLOW IT · AS LATE AS YOU DARE', len: 24 },
-  { id: 'crash', no: 7, name: 'END OF THE LINE', tag: 'THE BRAKES WERE MORE OF A SUGGESTION.', obj: 'JUMP ON GREEN', len: 14 },
-  { id: 'street', no: 8, name: 'MAIN STREET', tag: 'DRY GULCH. POPULATION: ANGRY.', obj: 'SHOOT THEIR HATS OFF · DUCK', len: 40 },
-  { id: 'noon', no: 9, name: 'HIGH NOON', tag: "THIS TOWN AIN'T BIG ENOUGH.", obj: 'WAIT FOR IT… DRAW!', len: 34 },
-  { id: 'split', no: 10, name: 'THE SPLIT', tag: 'HONOR AMONG THIEVES. ALLEGEDLY.', obj: 'SPLIT IT · OR TAKE IT ALL', len: 40 },
+  { id: 'steam', no: 5, name: 'FULL STEAM', tag: 'NOBODY HERE CAN DRIVE A TRAIN.', obj: 'SHOVEL COAL. KEEP THE BAR GREEN', len: 28 },
+  { id: 'bridge', no: 6, name: 'THE BRIDGE', tag: 'WE PUT DYNAMITE ON IT. JUST IN CASE.', obj: 'BLOW IT UP JUST BEFORE THEY CROSS', len: 24 },
+  { id: 'crash', no: 7, name: 'END OF THE LINE', tag: 'THE BRAKES WERE MORE OF A SUGGESTION.', obj: 'JUMP WHEN THE BAR IS GREEN', len: 14 },
+  { id: 'street', no: 8, name: 'MAIN STREET', tag: 'DRY GULCH. POPULATION: ANGRY.', obj: 'SHOOT THEIR HATS OFF. DUCK TO HIDE', len: 40 },
+  { id: 'noon', no: 9, name: 'HIGH NOON', tag: "THIS TOWN AIN'T BIG ENOUGH.", obj: 'TAP WHEN THE TV SAYS DRAW', len: 34 },
+  { id: 'split', no: 10, name: 'THE SPLIT', tag: 'HONOR AMONG THIEVES. ALLEGEDLY.', obj: 'SPLIT THE GOLD OR TAKE IT ALL', len: 40 },
 ];
+// what everyone reads as a scene with new buttons starts: the goal (also on the TV), then a line a control
+export const BRIEF = {
+  ride: ['Ride up next to the train and jump on.', 'Stick up: go faster\nStick left, right: steer\nHOP: over rocks\nJUMP: shows up next to the train'],
+  roof: ['Punch the guards off the train. Do not fall off.', 'Stick: move\nPUNCH: tap it\nDUCK: hold it when a low bridge comes'],
+  safe: ['Blow up the safe, then grab the gold.', 'PACK IT: tap at the safe until the bar is green\nThen run to a gold ring\nDIVE: grab gold, or tackle'],
+  posse: ['Riders are after you. Shoot their hats off.', 'Stick: aim\nFIRE: tap it'],
+  steam: ['Drive the train. Keep the bar in the green.', 'SHOVEL: more coal, more speed. Too much blows up\nWHISTLE: tap it when a cow is on the track'],
+  bridge: ['Blow up the bridge just before their train crosses it.', 'PLUNGE: half of you must push it\nToo early or too late pays less.'],
+  crash: ['The train will crash. Jump off when the bar is green.', 'JUMP: tap it on green, not before'],
+  street: ['Shoot the hats off everyone in the street.', 'Stick: aim\nFIRE: tap it\nDUCK: hold it to hide when they aim at you'],
+  noon: ['Be faster than the Sheriff.', 'DRAW: tap it when the TV says DRAW!\nToo early? You shoot your own foot.\nAny other word is a trick.'],
+};
 export const sceneIndex = id => SCENES.findIndex(s => s.id === id);
 
 // the bounty in dollars, the way a wanted poster writes it

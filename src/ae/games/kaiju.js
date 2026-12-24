@@ -46,7 +46,7 @@ const SAY = {
   rocket: (n, g) => [`${n} HIT ${g} WITH A ROCKET`, `${g} DID NOT LIKE THAT`, `${n} FIRED AT ${g}`, `RIGHT IN THE CHEST, ${n}`],
   crate: ['THE ARMY SENT A ROCKET', 'ROCKET CRATE COMING DOWN', 'SOMEBODY GET THAT ROCKET'],
   crush: g => [`${g} STEPPED ON THE ROCKET`, 'NO ROCKET FOR YOU'],
-  rage: g => [`${g} IS ON A RAMPAGE`, 'RAMPAGE', 'THE ARMY HAS LEFT'],
+  rage: g => ['EVERY STOMP KNOCKS A BUILDING DOWN NOW'],
 };
 const TAGLINE = ['TONIGHT ONLY', 'IN TERRIFYING 3-D', 'NOW SHOWING', 'THE CITY WILL NEVER BE THE SAME', 'SEE IT WITH SOMEONE BRAVE'];
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
@@ -58,12 +58,12 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export default {
   id: 'kaiju', title: 'KAIJU NIGHT', color: '#FF5E3A', phoneBg: '#120818', music: 'robot', musicVol: 0.42,
   tagline: 'One of you is two hundred feet tall. The rest of you are looking up.',
-  tags: ['First person', 'One giant vs everyone', '3 reels'],
-  story: 'The drive-in is showing a monster movie tonight, and the monster looks a lot like one of your friends. Same head. Same arms. Two hundred feet taller. Every screen on the TV is somebody\'s eyes: you are down on the pavement, and it fills the sky. The alleys are too narrow for its feet. Probably.',
-  how: ['Every screen is somebody\'s eyes. One friend is THE GIANT (the big screen): stick UP walks, LEFT and RIGHT turn. STOMP leaps a stride ahead onto the ring. ROAR blows everyone near off their feet.', 'Everyone else is tiny, down in the street: stick UP runs, LEFT and RIGHT turn. DIVE rolls you out from under a foot. Hide for 75 seconds.', 'A foot is wider than an alley. Near a building it lands on the ROOF (grey ring) and knocks the building down (big ones take more). In the open street the ring is RED.', 'Three reels, a new giant each time. The last 20 seconds of a reel are a RAMPAGE.'],
-  phone: 'Stick UP moves, LEFT and RIGHT turn.\nTiny: DIVE. Giant: STOMP and ROAR.',
-  drinks: 'Every time the giant stomps you, drink 1. If more than half of the tiny friends survive a reel without a stomp, the giant drinks 3. Most points hands out 2.',
-  wins: 'Most points: 3 for every reel you get through without a stomp, 1 for every friend you stomp as the giant.',
+  tags: ['First person', 'One giant vs everyone', '3 rounds'],
+  story: 'One of you is a giant monster. Everyone else is tiny and has to hide.',
+  how: ['THE GIANT: walk, and STOMP on the ring in front of you. ROAR knocks people over.', 'TINY: run into the alleys. The giant\'s foot does not fit. Red ring on you? DIVE.', 'First to a ROCKET CRATE fires it and dazes the giant.', 'The giant can knock buildings down, so keep moving.'],
+  phone: 'Stick up: walk\nStick left and right: turn\n\nTINY: DIVE\nGIANT: STOMP and ROAR',
+  drinks: 'Stomped: drink 1. If most of you survive, the giant drinks 3. Most points hands out 2.',
+  wins: 'Most points: a round not stomped 3, a rocket 2. The giant: 1 a stomp.',
 
   create(ctx) {
     const { players, hud, renderer } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();
@@ -406,7 +406,7 @@ export default {
         const big = who === gi.f, cam = new THREE.PerspectiveCamera(big ? 84 : 74, 1, big ? 1.5 : 0.12, 900); cam.rotation.order = 'YXZ';
         const p = document.createElement('div'); p.className = 'kj-p ' + (big ? 'giant' : 'tiny'); p.style.setProperty('--pc', ctx.color(who.seat));
         p.innerHTML = big
-          ? `<div class="tag"><b>${esc(who.seat.name)}</b> THE GIANT</div><div class="key"><i class="r"></i>RED SQUASHES <i class="g"></i>GREY HITS A ROOF</div><div class="roar"><i></i><span>ROAR</span></div><div class="pins">${tinies().map(f => `<u style="--pc:${ctx.color(f.seat)}"><s></s>${esc(f.seat.name)}</u>`).join('')}</div><div class="sup">ROCKET CRATE</div><div class="msg"></div>`
+          ? `<div class="tag"><b>${esc(who.seat.name)}</b> THE GIANT</div><div class="key"><i class="r"></i>RED: YOU HIT <i class="g"></i>GREY: YOU MISS</div><div class="roar"><i></i><span>ROAR</span></div><div class="pins">${tinies().map(f => `<u style="--pc:${ctx.color(f.seat)}"><s></s>${esc(f.seat.name)}</u>`).join('')}</div><div class="sup">ROCKET CRATE</div><div class="msg"></div>`
           : `<div class="tag"><b>${esc(who.seat.name)}</b></div><div class="dir"><i>▲</i><span></span></div><div class="sup"></div><div class="cover"></div><div class="lid"></div><div class="foot">FOOT!<small>DIVE</small></div><div class="flatd">STOMPED</div><div class="msg"></div>`;
         el.panels.appendChild(p);
         const q = s => p.querySelector(s);
@@ -428,15 +428,15 @@ export default {
 
     const blink = f => { const v = views.find(v => v.who === f); if (!v || v.big) return; v.q.lid.classList.remove('on'); void v.q.lid.offsetWidth; v.q.lid.classList.add('on'); }; // eyes shut and open again: a cut to another place, not a swing of the picture
 
-    let T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, rage = false, lastSec = -1, dirty = true, prog = 0;
+    let T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, rage = false, lastSec = -1, dirty = true, prog = 0, titled = false;
     const GAP = TEST ? 1e9 : CRATE_GAP, GAP_1 = TEST ? 1e9 : CRATE_1; // (the night test drops its own: G.dropCrate)
     const crate = { on: false, t: GAP_1, x: 0, z: 0, y: 0 }, fly = { by: null, t: 0, x: 0, z: 0 }; let boomT = 9;
     const G = {
       scene, camera, world, crate, declutter: false, done: false, results: [], headline: '', F, B, gi, HIDES, lands: 0, roofs: 0, AIM_D,
       get phase() { return phase; }, get round() { return round; }, get giantIdx() { return gi.f ? F.indexOf(gi.f) : -1; }, get rage() { return rage; }, get tR() { return tR; }, get survivors() { return survivors(); }, get views() { return views; }, get dazed() { return gi.daze > 0; }, get flying() { return !!fly.by; },
     };
-    const giantScreen = () => { if (gi.f) { ctx.screen(gi.f.seat, { kind: 'stick', hint: 'UP walks · LEFT and RIGHT turn', buttons: [{ label: 'STOMP', sub: 'a stride ahead, on the ring' }, { label: 'ROAR', sub: 'blow them out of hiding' }] }); ctx.status(gi.f.seat, { msg: 'YOU ARE THE GIANT' }); } };
-    const tinyScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'UP runs · LEFT and RIGHT turn', buttons: [{ label: 'DIVE', sub: 'roll out from under' }] }); ctx.status(f.seat, { msg: 'HIDE IN THE ALLEYS' }); };
+    const giantScreen = () => { if (gi.f) { ctx.screen(gi.f.seat, { kind: 'stick', hint: 'Up: walk. Sides: turn', buttons: [{ label: 'STOMP', sub: 'lands on the ring' }, { label: 'ROAR', sub: 'knocks people over' }] }); ctx.status(gi.f.seat, { msg: 'STOMP ON EVERYONE' }); } };
+    const tinyScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Up: run. Sides: turn', buttons: [{ label: 'DIVE', sub: 'dodge the foot' }] }); ctx.status(f.seat, { msg: 'HIDE IN THE ALLEYS' }); };
 
     // everything close to where something heavy lands feels it
     const quake = (x, z, k) => { for (const f of tinies()) { const d = hyp(f.x - x, f.z - z); f.quake = Math.max(f.quake, k * clamp(1.4 - d / 45, 0, 1)); } const gv = views.find(v => v.big); if (gv) gv.shake = Math.max(gv.shake, k * 0.5); };
@@ -463,7 +463,7 @@ export default {
     }
     function hitGiant() {
       const f = fly.by; fly.by = null; gi.daze = DAZE_T; gi.cheer = 0; boomT = 0; addDust(gi.x, gi.y + GH() * 0.55, gi.z, 9, 6); sfx('kj-boom', 'thud', 0.9, 0.8);
-      say(pickOf(SAY.rocket(f.seat.name, giName()))); if (gi.f) { viewMsg(gi.f, `${f.seat.name} HIT YOU`); ctx.vibrate(gi.f.seat, 400); ctx.status(gi.f.seat, { msg: 'DAZED' }); gi.msg = ''; }
+      say(pickOf(SAY.rocket(f.seat.name, giName()))); if (gi.f) { viewMsg(gi.f, `${f.seat.name} HIT YOU`); ctx.vibrate(gi.f.seat, 400); ctx.status(gi.f.seat, { msg: 'DAZED: WAIT' }); gi.msg = ''; }
     }
     function collapse(b) {
       b.alive = false; b.fall = 0; addChunks(b, 30); addDust(b.x, 2, b.z, Math.max(b.w, b.d) * 0.9, 7); quake(b.x, b.z, 1); rubble(b);
@@ -498,7 +498,7 @@ export default {
     function roar() {
       if (gi.rcd > 0 || gi.air > 0 || gi.daze > 0) return; gi.rcd = ROAR_CD; gi.roarT = 0; gi.cheer = 1; roarSound(); quake(gi.x, gi.z, 0.7);
       let k = 0;
-      for (const f of tinies()) { if (f.flat > 0) continue; const dx = f.x - gi.x, dz = f.z - gi.z, d = hyp(dx, dz); if (d > ROAR_R) continue; const v = ROAR_V * (1 - d / ROAR_R * 0.4) / (d || 1); f.px = dx * v; f.pz = dz * v; f.shake = SHAKE_T; ctx.vibrate(f.seat, 250); viewMsg(f, 'BLOWN OUT'); k++; }
+      for (const f of tinies()) { if (f.flat > 0) continue; const dx = f.x - gi.x, dz = f.z - gi.z, d = hyp(dx, dz); if (d > ROAR_R) continue; const v = ROAR_V * (1 - d / ROAR_R * 0.4) / (d || 1); f.px = dx * v; f.pz = dz * v; f.shake = SHAKE_T; ctx.vibrate(f.seat, 250); viewMsg(f, 'KNOCKED OVER'); k++; }
       if (k) say(pickOf(SAY.roar(giName())));
     }
 
@@ -515,9 +515,10 @@ export default {
       tinies().forEach((f, i) => { const s = spots[i % spots.length]; Object.assign(f, { x: s.x + (rnd() - 0.5) * 2, z: s.z + (rnd() - 0.5) * 2, v: 0, px: 0, pz: 0, dive: 0, dcd: 0, flat: 0, safe: 0, shake: 0, quake: 0, w: 0, duck: 0, went: 0, stomped: 0, pitch: 0.5 }); f.h = Math.atan2(gi.x - f.x, gi.z - f.z); f.bot.t = 0; f.ch.root.visible = true; tinyScreen(f); }); // everyone starts looking at it
       if (gi.f) { gi.f.ch.root.visible = false; gi.f.giantN++; giantScreen(); }
       buildViews();
-      el.reel.textContent = `REEL ${round} / ${ROUNDS}`; el.surv.innerHTML = `SURVIVORS <b>${tinies().length} / ${tinies().length}</b>`; el.rage.classList.remove('on'); hud.classList.remove('kj-raging'); el.end.classList.remove('on');
-      el.title.querySelector('small').textContent = pickOf(TAGLINE); el.title.querySelector('big').textContent = `200-FOOT ${giName()}`; el.title.querySelector('i').textContent = gi.f ? 'everyone else: run and hide' : 'run and hide';
-      el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on');
+      el.reel.textContent = `ROUND ${round} / ${ROUNDS}`; el.surv.innerHTML = `SURVIVORS <b>${tinies().length} / ${tinies().length}</b>`; el.rage.classList.remove('on'); hud.classList.remove('kj-raging'); el.end.classList.remove('on');
+      el.title.querySelector('small').textContent = pickOf(TAGLINE); el.title.querySelector('big').textContent = `200-FOOT ${giName()}`; el.title.querySelector('i').textContent = gi.f ? 'Everyone else: run and hide' : 'Run and hide';
+      el.title.classList.remove('on'); titled = false; // (it comes up in the frames that follow: under a brief it would play to nobody)
+      ctx.brief({ title: gi.f ? `${giName()} IS THE GIANT` : 'A GIANT IS COMING', text: 'Everyone else: hide in the alleys between the buildings.', each: s => gi.f && s === gi.f.seat ? { title: 'YOU ARE THE GIANT', body: 'Stomp on everyone.\n\nStick: up walks, left and right turn\nSTOMP: lands on the ring\nROAR: knocks people over' } : { title: 'YOU ARE TINY', body: 'Hide in the alleys. The foot does not fit.\n\nStick: up runs, left and right turn\nDIVE: dodge the foot\nRocket crate: touch it to fire' } });
       dirty = true;
     }
     function endRound() {
@@ -528,12 +529,12 @@ export default {
       el.end.classList.add('on'); el.rage.classList.remove('on');
       ctx.banner(`${s} OF ${k} SURVIVED`, !gi.f ? '' : s > k / 2 ? `${giName()} drinks 3` : `${giName()} stomped ${k - s}`, pt);
       sfx('kj-win', 'ding', 0.8);
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === gi.f ? 'The giant goes home' : f.stomped ? 'Stomped' : 'You survived', body: f === gi.f ? (s > k / 2 ? `More than half got away. Drink 3.` : `You stomped ${k - s} of ${k}.`) : f.stomped ? `Stomped ${f.stomped}× this reel.` : f.won ? 'Not a scratch. 3 points.' : 'You never moved. No points for that.' });
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === gi.f ? 'Round over' : f.stomped ? 'Stomped' : 'You survived', body: f === gi.f ? (s > k / 2 ? `Most of them got away. Drink 3.` : `You stomped ${k - s} of ${k}.`) : f.stomped ? `Stomped ${f.stomped} time${f.stomped === 1 ? '' : 's'}. Drink ${f.stomped}, 4 a game at most.` : f.won ? '3 points.' : 'You never moved. No points.' });
       dirty = true;
     }
     function finish() {
       const best = Math.max(...F.map(score)), top = F.filter(f => score(f) === best && best > 0);
-      G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(4, f.flatAll) + f.take, give: top.includes(f) ? 2 : 0, win: top.includes(f), note: [f.clean ? `got through ${f.clean} reel${f.clean === 1 ? '' : 's'} clean` : '', f.stomps ? `stomped ${f.stomps} as the giant` : '', f.rk ? `fired ${f.rk} rocket${f.rk === 1 ? '' : 's'}` : '', f.flatAll ? `stomped ${f.flatAll}×` : '', f.take >= 3 ? 'let more than half get away' : ''].filter(Boolean).join(' · ') || 'kept their head down' }));
+      G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(4, f.flatAll) + f.take, give: top.includes(f) ? 2 : 0, win: top.includes(f), note: [f.clean ? `got through ${f.clean} round${f.clean === 1 ? '' : 's'} clean` : '', f.stomps ? `stomped ${f.stomps} as the giant` : '', f.rk ? `fired ${f.rk} rocket${f.rk === 1 ? '' : 's'}` : '', f.flatAll ? `stomped ${f.flatAll}×` : '', f.take >= 3 ? 'let more than half get away' : ''].filter(Boolean).join(' · ') || 'kept their head down' }));
       G.headline = top.length ? `${top.map(f => f.seat.name).join(' & ')} ${top.length > 1 ? 'steal' : 'steals'} the picture` : 'The monster wins';
       G.done = true;
     }
@@ -586,7 +587,7 @@ export default {
     G.update = dt => {
       T += dt; pt -= dt;
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
-      if (phase === 'intro') { if (pt <= 0) { phase = 'play'; el.title.classList.remove('on'); ctx.banner('RUN', '', 0.8); } }
+      if (phase === 'intro') { if (!titled && pt < INTRO - 0.15) { titled = true; el.title.classList.add('on'); } if (pt <= 0) { phase = 'play'; el.title.classList.remove('on'); ctx.banner('RUN', '', 0.8); } }
       else if (phase === 'over') { if (pt <= 0) { if (round >= ROUNDS) { if (!G.done) finish(); } else startRound(); } }
       const play = phase === 'play';
       if (play) {
@@ -661,10 +662,10 @@ export default {
         const c = f.ch;
         if (f.flat > 0) {
           f.flat -= dt;
-          if (f.flat <= 0 && play) { const s = farSpot(); f.x = s.x; f.z = s.z; f.h = Math.atan2(gi.x - f.x, gi.z - f.z); f.safe = SAFE_T; f.pitch = 0.3; f.w = 0; blink(f); ctx.status(f.seat, { msg: 'BACK UP. HIDE' }); viewMsg(f, 'BACK ON YOUR FEET'); dirty = true; }
+          if (f.flat <= 0 && play) { const s = farSpot(); f.x = s.x; f.z = s.z; f.h = Math.atan2(gi.x - f.x, gi.z - f.z); f.safe = SAFE_T; f.pitch = 0.3; f.w = 0; blink(f); ctx.status(f.seat, { msg: 'YOU ARE BACK: HIDE' }); viewMsg(f, 'YOU ARE BACK: HIDE'); dirty = true; }
         }
         f.safe -= dt; f.shake -= dt; f.dcd -= dt; f.dive -= dt; f.quake = Math.max(0, f.quake - dt * 1.6);
-        if ((f.deepT -= dt) <= 0) { f.deepT = 0.2; const was = f.deep; f.deep = deepAt(f.x, f.z); f.sees = seesIt(f); if (was !== f.deep && play && f.flat <= 0 && !f.seat.bot) ctx.status(f.seat, { msg: f.deep ? 'HIDDEN' : 'IN THE OPEN' }); }
+        if ((f.deepT -= dt) <= 0) { f.deepT = 0.2; const was = f.deep; f.deep = deepAt(f.x, f.z); f.sees = seesIt(f); if (was !== f.deep && play && f.flat <= 0 && !f.seat.bot) ctx.status(f.seat, { msg: f.deep ? 'HIDDEN' : 'IN THE OPEN: HIDE' }); }
         let inp = { x: 0, y: 0, p0: false };
         if (play && f.flat <= 0) { if (f.seat.bot) inp = botTiny(f, dt); else { const k = ctx.ctl(f.seat); inp = { x: k.x, y: k.y, p0: k.pressed(0) }; } }
         if (f.shake > 0) inp = { x: 0, y: 0, p0: false };
@@ -768,7 +769,7 @@ export default {
             const seen = Math.abs(r) < 1.2 && tmp.z < 1 && Math.abs(tmp.x) < 0.7, X = seen ? clamp(tmp.x, -0.48, 0.48) : r > 0 ? -0.48 : 0.48, Y1 = seen ? clamp(tmp.y, 0, 0.3) : 0.1;
             v.q.sup.style.transform = `translate(${((X + 1) / 2 * w).toFixed(1)}px, ${((1 - Y1) / 2 * h).toFixed(1)}px)`; const ft = Math.round(hyp(cx, cz) * 4 / 5) * 5; setTxt(v, 'sd', v.q.sup, seen ? `▼ ROCKET ${ft} FT` : r > 0 ? `◀ ROCKET ${ft} FT` : `ROCKET ${ft} FT ▶`); } }
         const st = f.flat > 0 ? 'flat' : f.safe > 0 ? 'safe' : f.deep ? 'hid' : 'open';
-        if (v.txt.st !== st) { v.txt.st = st; v.q.cover.textContent = { flat: '', safe: 'CAN\'T BE STOMPED YET', hid: 'HIDDEN', open: 'IN THE OPEN' }[st]; v.p.dataset.st = st; }
+        if (v.txt.st !== st) { v.txt.st = st; v.q.cover.textContent = { flat: '', safe: 'SAFE FOR A MOMENT', hid: 'HIDDEN', open: 'IN THE OPEN' }[st]; v.p.dataset.st = st; }
         const foot = play && gi.air > 0 && f.flat <= 0 && f.safe <= 0 && !coverAt(gi.tx, gi.tz) && hyp(f.x - gi.tx, f.z - gi.tz) < SQUASH + 0.6;
         setCls(v, 'ft', v.p, 'danger', foot);
       }

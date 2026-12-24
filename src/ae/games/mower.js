@@ -22,7 +22,7 @@ const SAY = {
   ram: (a, b) => [`${a} RAMMED ${b}`, `${b}'S ENGINE DIED`, `${a} KILLED ${b}'S ENGINE`, `ROAD RAGE: ${a}`],
   gnome: n => [`${n} HIT A GNOME`, `GNOME DOWN (${n})`, `${n} V GNOME: GNOME WINS`, `THAT GNOME HAD A FAMILY, ${n}`],
   dog: n => [`THE DOG GOT ${n}`, `${n} GOT BIT`, `GOOD BOY! (${n} IS NOT OK)`, `THE DOG HATES ${n}`],
-  can: n => [`${n} GOT THE BIG DECK`, `${n}: WIDE LOAD`, `${n} IS MOWING DOUBLE`],
+  can: n => [`${n} GOT THE BIG MOWER`, `${n}: WIDE LOAD`, `${n} IS MOWING DOUBLE`],
 };
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -31,11 +31,11 @@ export default {
   id: 'mower', title: 'MOWER', color: '#8BE04E', phoneBg: '#0d1f0b', music: 'fishing', musicVol: 0.45,
   tagline: 'A planet the size of a back yard. Mow the most of it.',
   tags: ['Everyone for themselves', 'Steal their stripes', 'Tiny planet'],
-  story: 'Dad said whoever mows the lawn gets the car this weekend. Dad did not say the lawn is an entire planet. Dad did not say there are seven of you and seven mowers. Dad has gone to the store.',
-  how: ['Point the stick where you want to go. Every blade you cut turns your colour. Most lawn at the buzzer wins.', 'Drive over someone else\'s stripes and they are yours now.', 'TURBO into someone and their engine dies: PULL the cord to start it again.', 'Gnomes kill your engine. The dog gets out and goes after whoever is winning.', 'The mirror in the corner shows the far side of the planet.'],
-  phone: 'Stick: point it where you want to go. Let go and you roll straight on.\nTURBO: a burst. Turbo into someone to kill their engine.\nEngine dead? Tap PULL! to start it.',
-  drinks: 'Your engine dies (gnome, dog or a ram): drink 1. Last place drinks 2 more. Most lawn hands out 2.',
-  wins: 'Most lawn at the buzzer.',
+  story: 'Whoever mows the most lawn gets Dad\'s car. The lawn is a whole planet.',
+  how: ['Point the stick where you want to go. The grass you cut is yours.', 'Drive over a friend\'s grass to steal it. TURBO into them to kill their engine.', 'Behind the planet? Find your name in the mirror, and steer by the mirror.', 'Do not hit gnomes. Watch out for the dog.'],
+  phone: 'Stick: point where you want to go\nTURBO: go fast, ram a friend\nEngine dead: tap PULL!',
+  drinks: 'Engine dies: drink 1 (3 at most). Last place drinks 2. The winner hands out 2.',
+  wins: 'Have the most lawn when time runs out.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test;
@@ -208,7 +208,7 @@ export default {
     let dirty = false;
 
     // ----- HUD: a suburban look: a wooden YARD OF THE MONTH sign, a striped lawn clock, a lawn bar, THE FAR SIDE mirror -----
-    hud.innerHTML = `<div class="mw-sign"><small>YARD OF THE MONTH</small><b>—</b><i></i></div><div class="mw-clock"><b>1:30</b><small>TILL DAD'S HOME</small></div>
+    hud.innerHTML = `<div class="mw-sign"><small>MOST LAWN</small><b>—</b><i></i></div><div class="mw-clock"><b>1:30</b><small>TIME LEFT</small></div>
       <div class="mw-say"></div><div class="mw-bar"><div class="mw-fill"></div><div class="mw-names"></div></div><div class="mw-mirror"><small>THE FAR SIDE</small></div><div class="mw-board"></div>`;
     const $ = s => hud.querySelector(s);
     const el = { lead: $('.mw-sign b'), clock: $('.mw-clock b'), clockO: $('.mw-clock'), say: $('.mw-say'), fill: $('.mw-fill'), names: $('.mw-names'), mirror: $('.mw-mirror'), board: $('.mw-board') };
@@ -233,8 +233,8 @@ export default {
     };
 
     // ----- phones -----
-    const mainScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Point where you want to go', buttons: [{ label: 'TURBO', sub: f.turboCD > 0 ? 'wait…' : 'ready' }] }); f.shown = f.turboCD > 0 ? 'w' : 'r'; };
-    const pullScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Your engine died', buttons: [{ label: 'PULL!', sub: `${Math.max(1, PULLS - f.pulls)} more` }] }); f.shown = 'p' + f.pulls; };
+    const mainScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Point to drive', buttons: [{ label: 'TURBO', sub: f.turboCD > 0 ? 'wait…' : 'go fast, ram a friend' }] }); f.shown = f.turboCD > 0 ? 'w' : 'r'; };
+    const pullScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Your engine died', buttons: [{ label: 'PULL!', sub: `tap ${Math.max(1, PULLS - f.pulls)} more` }] }); f.shown = 'p' + f.pulls; };
     const screenKey = f => f.stall ? 'p' + f.pulls : f.turboCD > 0 ? 'w' : 'r';
 
     let T = 0, phase = 'intro', pt = INTRO, tR = 0, lastBeep = 99, dogSaid = false;
@@ -281,7 +281,7 @@ export default {
       else if (why === 'gnome') { f.gnomesHit++; say(pickOf(SAY.gnome(f.seat.name)), false, 1); S('mw-gnome', 'thud', 0.8); }
       else if (why === 'dog') { f.bites++; say(pickOf(SAY.dog(f.seat.name)), true, 2); ctx.tone({ type: 'square', f0: 420, f1: 300, dur: 0.12, vol: 0.06 }); ctx.tone({ type: 'square', f0: 440, f1: 320, dur: 0.12, vol: 0.06, at: 0.16 }); }
       ctx.tone({ type: 'sawtooth', f0: 180, f1: 40, dur: 0.5, vol: 0.05 });
-      if (!f.seat.bot) { ctx.vibrate(f.seat, 300); ctx.status(f.seat, { msg: 'ENGINE DIED · PULL!' }); f.msg = ''; }
+      if (!f.seat.bot) { ctx.vibrate(f.seat, 300); ctx.status(f.seat, { msg: 'ENGINE DEAD! TAP PULL!' }); f.msg = ''; }
       pullScreen(f); return true;
     }
     function pull(f) {
@@ -427,8 +427,8 @@ export default {
       phase = 'over'; pt = TEST ? 1.4 : 5; sayT = 0; S('mw-buzz', 'ding', 0.9); ctx.tone({ type: 'square', f0: 220, f1: 220, dur: 0.9, vol: 0.08 });
       const by = [...F].sort((a, b) => b.cells - a.cells), top = by[0];
       ctx.banner(top.cells ? `${top.seat.name} GETS THE CAR` : 'NOBODY MOWED', `${pct(top)}% of the lawn`, pt);
-      el.board.innerHTML = `<b>LAWN OF THE MONTH</b>${by.map((f, k) => `<p style="--pc:${f.col}"><span>${k + 1}. ${esc(f.seat.name)}</span><em>${pct(f)}%</em></p>`).join('')}`; el.board.className = 'mw-board on';
-      for (const f of F) { f.ch.st.move = f === top ? 'cheer' : 'drive'; ctx.screen(f.seat, { kind: 'wait', title: f === top ? 'You get the car' : `${pct(f)}% of the lawn`, body: f === top ? 'Dad is so proud. Hand out 2.' : f.stalls ? `Your engine died ${f.stalls}×. Drink up.` : 'Not your weekend.' }); }
+      el.board.innerHTML = `<b>MOST LAWN</b>${by.map((f, k) => `<p style="--pc:${f.col}"><span>${k + 1}. ${esc(f.seat.name)}</span><em>${pct(f)}%</em></p>`).join('')}`; el.board.className = 'mw-board on';
+      for (const f of F) { f.ch.st.move = f === top ? 'cheer' : 'drive'; ctx.screen(f.seat, { kind: 'wait', title: f === top ? 'You get the car' : `${pct(f)}% of the lawn`, body: f === top ? 'You win. Hand out 2.' : f.stalls ? `Your engine died ${f.stalls}×.` : `${top.seat.name} wins.` }); }
       paintBar();
     }
     function finish() {
@@ -538,7 +538,7 @@ export default {
       // ----- HUD and phones -----
       if ((barT -= dt) <= 0) {
         barT = 0.25; paintBar();
-        if (going) for (const f of F) { if (f.stall || f.seat.bot) continue; const msg = f.big > 0 ? `BIG DECK · ${pct(f)}% OF THE LAWN` : dog.tgt === f && dog.out && !dog.nap ? `THE DOG IS COMING · ${pct(f)}%` : `${f.far ? 'IN THE MIRROR · ' : ''}${pct(f)}% OF THE LAWN${f === lead ? ' · ♛' : ''}`; if (msg !== f.msg) { f.msg = msg; ctx.status(f.seat, { msg }); } }
+        if (going) for (const f of F) { if (f.stall || f.seat.bot) continue; const msg = f.big > 0 ? `BIG MOWER! ${pct(f)}% OF THE LAWN` : dog.tgt === f && dog.out && !dog.nap ? 'THE DOG IS AFTER YOU! RUN!' : f.far ? `YOU ARE IN THE MIRROR · ${pct(f)}%` : `${pct(f)}% OF THE LAWN${f === lead ? ' · 1ST' : ''}`; if (msg !== f.msg) { f.msg = msg; ctx.status(f.seat, { msg }); } }
       }
       const left = Math.max(0, Math.ceil(going ? LIMIT - tR : phase === 'over' ? 0 : LIMIT)); const cs = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; if (cs !== clockS) el.clock.textContent = clockS = cs; el.clockO.classList.toggle('hot', going && left <= 10);
       fitCam(dt); for (const f of F) if (f.seat.bot || !going || f.stall) f.far = f.p.dot(camDir) < (f.far ? 0.1 : -0.1);
@@ -553,9 +553,9 @@ export default {
     };
     W = ctx.canvas.clientWidth || innerWidth; H = ctx.canvas.clientHeight || innerHeight; layout();
     paintBar(); fitCam(1);
-    for (const f of F) { onSphere(f.mower, f.p, f.h, 0.01); ctx.screen(f.seat, { kind: 'wait', title: 'Start your engines', body: 'Point the stick where you want to go. TURBO into people.' }); }
+    for (const f of F) { onSphere(f.mower, f.p, f.h, 0.01); ctx.screen(f.seat, { kind: 'wait', title: 'Mow the most lawn', body: 'Stick: point where you want to go\nTURBO: go fast, ram a friend\nBehind the planet? Look in the mirror' }); }
     cast(false); light(camDir);
-    ctx.banner('MOWER', 'mow the most lawn before Dad gets home', TEST ? 0.8 : 2.8);
+    ctx.banner('MOWER', 'Mow the most lawn', TEST ? 0.8 : 2.8);
     return G;
   },
 };

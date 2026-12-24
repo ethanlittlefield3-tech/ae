@@ -32,11 +32,11 @@ export default {
   id: 'minigolf', title: 'MINI GOLF CHAOS', color: '#5BE37D', phoneBg: '#0B1A10', music: 'fishing', musicVol: 0.4,
   tagline: 'Three holes. Seven balls. Nobody waits their turn.',
   tags: ['Mini golf', 'Everyone at once', '3 holes'],
-  story: 'Somebody booked the crazy golf place for an hour and the guy at the desk gave up on turns after the first hole. A windmill, a volcano and a gator. Every ball goes at once, and the course is very, very small.',
-  how: ['Point the stick to aim. Hold PUTT to wind up (the arrow grows, then shrinks again), let go to hit.', 'Nobody takes turns. Hit whenever your ball has stopped.', 'Balls knock each other. Water and lava cost a stroke and send you back. The windmill whacks you away; the gator eats you if its mouth is shut.', 'Lowest total after three holes wins. Eight strokes is the most a hole can cost.'],
-  phone: 'Stick: aim.\nHold PUTT, let go to hit.',
-  drinks: 'Worst score on each hole drinks 1. Knock a friend into the water, the lava, the windmill or the gator: hand out 1. Hole in one: hand out 3. Lowest total hands out 2.',
-  wins: 'Lowest total after three holes wins.',
+  story: 'Mini golf, but everyone plays at the same time.',
+  how: ['Aim with the stick. Hold PUTT for more power. Let go to hit.', 'No turns. Hit again as soon as your ball stops.', 'Knock friends into water, lava or the gator. Stay out yourself: it adds a hit.', 'Your ball is in? GUST blows the other balls away, once.'],
+  phone: 'Stick: aim\nPUTT: hold, then let go to hit\nIn the hole: GUST blows the other balls',
+  drinks: 'Worst on a hole: drink 1. Winner: hand out 2. Knock a friend into trouble: hand out 1. Hole in one: 3.',
+  wins: 'Use the fewest hits.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L0 = ctx.quality.L();
@@ -229,17 +229,17 @@ export default {
 
     let T = 0, phase = 'intro', pt = 0, holeT = 0, limit = 75, clackT = 0, squeezed = 0, lateT = 0, bumpT = 0, puffT = 0;
     const G = { scene, camera, done: false, results: [], headline: '', Cs, get phase() { return phase; }, get S() { return S; }, get hole() { return hi; }, get left() { return limit - holeT; } };
-    const screenOf = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Aim', buttons: [{ label: 'PUTT', sub: 'hold, let go' }] });
-    const gustScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Aim the wind', buttons: [{ label: 'GUST', sub: 'once: blows every ball' }] });
+    const screenOf = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Aim', buttons: [{ label: 'PUTT', sub: 'hold, then let go' }] });
+    const gustScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Aim the wind', buttons: [{ label: 'GUST', sub: 'works once: blows every ball' }] });
     const stat = (c, msg) => { if (c.lastMsg !== msg) { c.lastMsg = msg; ctx.status(c.seat, { msg }); } };
 
     function startHole() {
       hi++; hole = order[hi]; S = makeHole(hole, n); build(hole); phase = 'intro'; pt = ctx.test ? 0.8 : 3; holeT = 0;
       limit = TLIM > 0 ? TLIM : hole.par >= 4 ? 90 : 75;
       const p0 = hole.paths[0][0];
-      Cs.forEach((c, i) => { const b = S.balls[i]; Object.assign(c, { done: false, charge: -1, pow: 0, swing: 0, bot: null, wait: 0.6 + Math.random() * 1.2, ang: Math.atan2(p0.z - b.z, p0.x - b.x), th: null, drop: 0, sinkT: 0, was: true, gust: 0, gustT: 0, wx: 0, wz: 0, px: b.x, pz: b.z }); c.q.identity(); c.gx = b.x - 0.5; c.gz = b.z + 0.25; c.ch.root.visible = true; screenOf(c); stat(c, `HOLE ${hi + 1} · PAR ${hole.par}`); });
+      Cs.forEach((c, i) => { const b = S.balls[i]; Object.assign(c, { done: false, charge: -1, pow: 0, swing: 0, bot: null, wait: 0.6 + Math.random() * 1.2, ang: Math.atan2(p0.z - b.z, p0.x - b.x), th: null, drop: 0, sinkT: 0, was: true, gust: 0, gustT: 0, wx: 0, wz: 0, px: b.x, pz: b.z, late: '' }); c.q.identity(); c.gx = b.x - 0.5; c.gz = b.z + 0.25; c.ch.root.visible = true; screenOf(c); stat(c, 'GET THE BALL IN THE HOLE'); });
       el.sign.textContent = `HOLE ${hi + 1} · ${hole.name}`; el.par.textContent = `PAR ${hole.par}`; card();
-      ctx.banner(`HOLE ${hi + 1}: ${hole.name}`, `par ${hole.par} · everybody at once`, ctx.test ? 0.8 : 2.6);
+      ctx.banner(`HOLE ${hi + 1}: ${hole.name}`, `${hi ? '' : 'Everyone plays at once. '}${{ windmill: 'Stay out of the water', volcano: 'Stay out of the lava', gator: 'Go in while its mouth is open', pinball: 'The posts kick your ball', train: 'Do not get hit by a train' }[hole.id]}`, ctx.test ? 0.8 : 2.6);
       squeezed = 0; say({ windmill: 'MIND THE BLADES', volcano: 'DON\'T TOUCH THE LAVA', gator: 'HE ONLY OPENS UP NOW AND THEN', pinball: 'FULL TILT', train: 'LOOK BOTH WAYS' }[hole.id]);
     }
     function sunk(c, b) {
@@ -250,22 +250,22 @@ export default {
     }
     // in the cup, or picked up: one gust to blow at the friends who are still out there
     function giveGust(c) { if (Cs.some(o => o !== c && !o.done)) { c.gust = 1; c.gustT = 1.5 + Math.random() * 5; c.held = true; gustScreen(c); } else waitScreen(c); }
-    const waitScreen = c => { const s = c.scores[hi]; ctx.screen(c.seat, { kind: 'wait', title: s === 1 ? 'HOLE IN ONE' : `In with ${s}`, body: `${scoreWord(s, hole.par)} on ${hole.name}. Watch the chaos.` }); };
+    const waitScreen = c => { const s = c.scores[hi]; ctx.screen(c.seat, { kind: 'wait', title: c.late ? `You get a ${s}` : s === 1 ? 'HOLE IN ONE' : `In with ${s}`, body: `${c.late || (s === 1 ? 'Hand out 3.' : `${scoreWord(s, hole.par)}.`)} Watch the others.` }); };
     function blow(c, ang) {
       c.gust = 0; gust(S, ang, c.i); gs.t = GUST.t + 0.25; gs.ang = ang; wind.visible = true; say(`${c.seat.name} BLOWS`); ctx.noise({ dur: 0.7, vol: 0.16, f: 700 }); ctx.vibrate(c.seat, 60); waitScreen(c);
     }
     function pickUp(c, s, why, wind) { // out of strokes or out of time: the hole costs s
-      const b = S.balls[c.i]; c.done = true; b.in = true; c.scores[hi] = s; c.total += s; if (wind) giveGust(c); else ctx.screen(c.seat, { kind: 'wait', title: `You take a ${s}`, body: why }); stat(c, `PICKED UP · ${s}`); card();
+      const b = S.balls[c.i]; c.done = true; c.late = why; b.in = true; c.scores[hi] = s; c.total += s; if (wind) giveGust(c); else ctx.screen(c.seat, { kind: 'wait', title: `You get a ${s}`, body: why }); stat(c, `NOT IN · YOU GET A ${s}`); card();
     }
     function endHole() {
       // out of time: two strokes for the trouble, and never less than two over par. (A ball nobody hit used to take a 2:
       // the phone that fell asleep on the tee won the game and handed out the sips.)
-      for (const c of Cs) if (!c.done) pickUp(c, Math.min(MAXS, Math.max(S.balls[c.i].strokes, hole.par) + 2), 'Time ran out. That costs two strokes, and never less than two over par.');
+      for (const c of Cs) if (!c.done) pickUp(c, Math.min(MAXS, Math.max(S.balls[c.i].strokes, hole.par) + 2), 'Time ran out. That adds 2 hits.');
       const sc = Cs.map(c => c.scores[hi]), hiS = Math.max(...sc), loS = Math.min(...sc), worst = hiS > loS ? Cs.filter(c => c.scores[hi] === hiS) : [];
       for (const c of worst) c.worst++;
       phase = 'over'; pt = ctx.test ? 1.2 : 3.4; for (const c of Cs) if (c.gust) { c.gust = 0; waitScreen(c); }
       const best = Cs.filter(c => c.scores[hi] === loS);
-      ctx.banner(`${best.map(c => c.seat.name).join(' & ')}: ${loS}`, worst.length ? `${worst.map(c => c.seat.name).join(' & ')} took ${hiS}: drink` : 'all square', pt);
+      ctx.banner(`${best.map(c => c.seat.name).join(' & ')}: ${loS}`, worst.length ? `${worst.map(c => c.seat.name).join(' & ')} took ${hiS}: drink 1` : 'A tie. Nobody drinks', pt);
       for (const c of Cs) { c.ch.st.move = worst.includes(c) ? 'sulk' : c.scores[hi] === loS ? 'cheer' : 'stand'; c.arrow.visible = false; }
       card();
     }
@@ -317,7 +317,7 @@ export default {
     }
     function hit(c, b, p) {
       putt(S, b, c.ang, p); c.charge = -1; c.pow = 0; c.swing = 1; c.was = false; snd('mg-putt', 'click', 0.4 + p * 0.5); ctx.tone({ type: 'sine', f0: 1400, f1: 700, dur: 0.05, vol: 0.05 + p * 0.05 });
-      if (b.strokes >= MAXS) stat(c, `LAST SHOT · ${b.strokes}`); else stat(c, `ROLLING · ${b.strokes} SO FAR`); card();
+      if (b.strokes >= MAXS) stat(c, 'THAT WAS YOUR LAST HIT'); else stat(c, `HOLE ${hi + 1} · ${b.strokes} HIT${b.strokes === 1 ? '' : 'S'}`); card();
     }
 
     const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
@@ -338,7 +338,7 @@ export default {
           }
           if (!k) { bot(c, b, dt); continue; }
           const down = k.down(0), can = canPutt(b) && c.drop <= 0 && holeT < limit; aim(c, k, dt, c.charge >= 0 ? 8 : 16); // (steadier while winding up)
-          if (can && !c.was) { ctx.vibrate(c.seat, 30); stat(c, b.strokes === MAXS - 1 ? 'YOUR LAST SHOT' : `YOUR SHOT · ${b.strokes} SO FAR`); } c.was = can;
+          if (can && !c.was) { ctx.vibrate(c.seat, 30); stat(c, b.strokes === MAXS - 1 ? 'HIT NOW · YOUR LAST ONE' : `HIT NOW · ${b.strokes} SO FAR`); } c.was = can;
           if (down && can) { if (c.charge < 0) c.charge = 0; c.charge += dt; const u = (c.charge / SWEEP) % 2; c.pow = Math.max(c.charge > 0.3 ? 0.06 : 0.02, u < 1 ? u : 2 - u); } // (the bottom of a swing is a soft tap: letting go there used to do nothing)
           else if (!down && c.charge >= 0) { if (can && c.pow > 0.03) hit(c, b, c.pow); else { c.charge = -1; c.pow = 0; } }
         }
@@ -348,7 +348,7 @@ export default {
         { let up = 0, left = 0; for (const c of Cs) if (!c.done) { left++; if (c.seat.on !== false) up++; }
           if (left < n && (up <= 1 || up * 3 <= n) && squeezed !== up + 1) { const s = ctx.test && TLIM ? 1e9 : up > 1 ? 20 : up ? 14 : 2; squeezed = up + 1; if (limit - holeT > s) { limit = holeT + s; const o = up === 1 && Cs.find(c => !c.done && c.seat.on !== false); if (up) say(o ? `${o.seat.name}: ${s} SECONDS LEFT` : `${s} SECONDS LEFT`); } } }
         // out of strokes: picked up once it stops; everybody in, or the clock: the hole is over (a ball still rolling when the time is up may finish)
-        for (const c of Cs) { const b = S.balls[c.i]; if (!c.done && b.strokes >= MAXS && !b.in && speed(b) === 0) pickUp(c, MAXS, 'Eight is the most a hole can cost.', true); }
+        for (const c of Cs) { const b = S.balls[c.i]; if (!c.done && b.strokes >= MAXS && !b.in && speed(b) === 0) pickUp(c, MAXS, '8 hits is the limit.', true); }
         lateT = holeT >= limit ? lateT + dt : 0; if (Cs.every(c => c.done) || (lateT > 0 && (lateT > 3 || !Cs.some(c => !c.done && speed(S.balls[c.i]) > 0)))) endHole();
       }
       // ----- the picture -----

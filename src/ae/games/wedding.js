@@ -49,11 +49,11 @@ export default {
   id: 'wedding', title: 'WEDDING CRASHERS', color: '#FF8FB8', phoneBg: '#1A0C12', music: 'queso', musicVol: 0.38,
   tagline: 'Open bar. Closed guest list. The bride\'s mom has eyes.',
   tags: ['Sneak', 'Everyone together', 'One reception'],
-  story: 'Somebody you have never met is getting married in a very big ballroom, and the bar is free. Get in through the side door, grab drinks, and smuggle them back out to the parking lot. The bride\'s mother knows every single guest by name, and the wedding planner has a clipboard. You are not on it.',
-  how: ['Move with the stick. Wait at the bar while the bartender pours, then carry the drink out the side door.', 'Moving where the bride\'s mom or the planner can see you makes them suspicious. Full suspicion and they charge.', 'Hold BLEND IN to act natural. On the dance floor it makes you invisible, even while they are chasing you.', 'When someone taps a glass for THE TOAST: freeze. Grab the bouquet when it flies.'],
-  phone: 'Stick: sneak.\nHold the button: BLEND IN.',
-  drinks: 'Every time you get thrown out, drink 1 (up to 3). The best smuggler hands out 2.',
-  wins: 'Most drinks smuggled out wins.',
+  story: 'Sneak into a wedding and steal drinks from the open bar.',
+  how: ['Wait at the bar for a drink. Carry it out the side door.', 'Do not move when the bride\'s mom or the planner is looking at you.', 'Hold BLEND IN to look normal. It works best on the dance floor.', 'Someone makes a TOAST? Stand still. In the last round every drink counts as 2.'],
+  phone: 'Stick: walk\nBLEND IN: hold to look normal',
+  drinks: 'Thrown out: drink 1 (3 at most). The best thief hands out 2.',
+  wins: 'Carry out the most drinks.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), LEN = Math.max(20, ctx.opt('wclen', 180)), TOASTS = ctx.opt('wctoast', 1) ? [0.34, 0.7] : [];
@@ -243,8 +243,8 @@ export default {
 
     // ----- the wedding program (HUD) -----
     hud.innerHTML = `<div class="prog"><small>THE RECEPTION</small><b>WEDDING<br>CRASHERS</b><i>open bar until last call</i></div>
-      <div class="clock"><small>LAST CALL IN</small><b>3:00</b></div>
-      <div class="haul"><small>SMUGGLED OUT</small><b>0</b><i>/ ${GOAL}</i></div>
+      <div class="clock"><small>TIME LEFT</small><b>3:00</b></div>
+      <div class="haul"><small>CARRIED OUT</small><b>0</b><i>/ ${GOAL}</i></div>
       <div class="mom">${W.map(w => `<div style="--wc:${w.css}"><span>${w.short}</span><b>${w.idle}</b></div>`).join('')}</div>
       <div class="roster">${Cs.map(c => `<span style="--pc:${ctx.color(c.seat)}"><em>${c.seat.name}</em><u><i></i></u><b></b></span>`).join('')}</div>
       <div class="say"></div><div class="toast"></div>`;
@@ -253,16 +253,16 @@ export default {
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 3; };
     const roster = () => { for (let i = 0; i < n; i++) { const c = Cs[i], r = el.roster[i], hot = !!chaser(c); if (r.s !== c.score) r.b.textContent = r.s = c.score; if (r.c !== c.carry) r.e.classList.toggle('carry', r.c = c.carry); if (r.h !== hot) r.e.classList.toggle('hot', r.h = hot); const k = Math.round(c.sus * 50); if (r.k !== k) { r.k = k; r.i.style.transform = `scaleX(${k / 50})`; } } };
 
-    let clk = 0, dim = 0, doubles = false, T = 0, phase = 'intro', pt = ctx.test ? 1 : 3, beat = 0, beatT = 0, total = 0;
+    let clk = 0, dim = 0, doubles = false, T = 0, phase = 'intro', pt = ctx.test ? 1 : 4.6, beat = 0, beatT = 0, total = 0;
     const toast = { st: 'off', t: 0, next: 0, grace: 0 };
     let bqDone = !ctx.opt('wcbq', 1);
     const shot = framer(camera, { pitch: 1, side: 0.86, top: 0.74, bottom: 0.8, out: 3.2, into: 1.2, pan: 2.2 });
     const G = { scene, camera, done: false, results: [], headline: '', Cs, W, mom, planner: W[1] || null, bq, toastS: toast, LEN, GOAL, crowd, get doubles() { return doubles; }, get phase() { return phase; }, get T() { return T; }, get total() { return total; } };
 
-    const screen = c => ctx.screen(c.seat, { kind: 'stick', hint: c.carry ? 'Take it out the side door' : 'Sneak to the bar', buttons: [{ label: 'BLEND IN', sub: 'hold: act natural' }] });
-    const task = c => c.carry ? 'GET IT OUT THE SIDE DOOR' : 'SNEAK TO THE BAR', tell = (c, msg) => ctx.status(c.seat, { msg });
+    const screen = c => ctx.screen(c.seat, { kind: 'stick', hint: c.carry ? 'Go to the side door' : 'Go to the bar', buttons: [{ label: 'BLEND IN', sub: 'hold to look normal' }] });
+    const task = c => c.carry ? 'TAKE IT OUT THE SIDE DOOR' : 'GET A DRINK AT THE BAR', tell = (c, msg) => ctx.status(c.seat, { msg });
     Cs.forEach(c => { screen(c); tell(c, task(c)); });
-    say(pickOf(SAY.start)); ctx.banner('WEDDING CRASHERS', 'get to the bar. do not get noticed.', ctx.test ? 0.8 : 2.6);
+    say(pickOf(SAY.start)); ctx.banner('WEDDING CRASHERS', 'get a drink, carry it out the side door', ctx.test ? 0.8 : 4.3);
 
     // ----- the rules -----
     function sees(w, c) { // is c in w's cone, and not behind a table? (0 = no, up to 1.35 = right in front of her)
@@ -277,18 +277,18 @@ export default {
       if (!w || w.tgt) w = W.filter(o => !o.tgt).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0];
       c.sus = 1; if (!w) return; // everyone is already chasing somebody: they will come back for you
       c.spotted++; w.st = 'chase'; w.tgt = c; w.chaseT = 0; w.lostT = 0; w.pause = 0; w.gasp = GASP; c.seen = true;
-      say(why || pickOf(SAY.spot(c.seat.name, w.short))); ctx.tone({ type: 'square', f0: 660, f1: 990, dur: 0.18, vol: 0.12 }); ctx.vibrate(c.seat, 300); tell(c, `${w.short} IS COMING: RUN`);
+      say(why || pickOf(SAY.spot(c.seat.name, w.short))); ctx.tone({ type: 'square', f0: 660, f1: 990, dur: 0.18, vol: 0.12 }); ctx.vibrate(c.seat, 300); tell(c, `${w.short} SAW YOU: RUN`);
     }
     function giveUp(w, line) { const c = w.tgt; if (c) { c.sus = 0.45; if (line) say(line); tell(c, task(c)); c.seen = false; } w.tgt = null; w.st = 'patrol'; w.pause = 1.2; }
     function caught(c, w) {
       c.caught++; c.sus = 0; c.seen = false; c.pour = 0; c.stun = 1.4; if (c.carry) { c.carry = false; c.ch.hold(null); }
       c.fly = FLY; c.fx = c.x; c.fz = c.z; pop('OUT!', c.x, c.z); toDoor(c); // (the rules put them at the door at once; the picture shows them fly there)
       w.catches++; w.tgt = null; w.st = 'patrol'; w.pause = 1.6;
-      say(pickOf(SAY.caught(c.seat.name, w.short))); snd('wc-out', 'thud', 0.9); ctx.vibrate(c.seat, 500); tell(c, c.caught <= 3 ? 'THROWN OUT: THAT IS A SIP' : 'THROWN OUT AGAIN'); screen(c); roster();
+      say(pickOf(SAY.caught(c.seat.name, w.short))); snd('wc-out', 'thud', 0.9); ctx.vibrate(c.seat, 500); tell(c, c.caught <= 3 ? 'THROWN OUT: DRINK 1' : 'THROWN OUT'); screen(c); roster();
     }
-    function grab(c) { c.carry = true; c.load = doubles ? 2 : 1; c.drinks++; c.ch.hold(c.load > 1 ? c.two : c.glass); snd('wc-grab', 'ding', 0.7); ctx.vibrate(c.seat, 80); tell(c, c.load > 1 ? 'A DOUBLE! OUT THE SIDE DOOR' : 'GOT ONE: OUT THE SIDE DOOR'); screen(c); roster(); }
+    function grab(c) { c.carry = true; c.load = doubles ? 2 : 1; c.drinks++; c.ch.hold(c.load > 1 ? c.two : c.glass); snd('wc-grab', 'ding', 0.7); ctx.vibrate(c.seat, 80); tell(c, c.load > 1 ? 'A DOUBLE! OUT THE SIDE DOOR' : task(c)); screen(c); roster(); }
     function score(c) {
-      c.carry = false; c.ch.hold(null); say(pickOf(SAY.score(c.seat.name))); snd('wc-score', 'ding', 0.7); gain(c, c.load); tell(c, `${c.score} SMUGGLED: GO AGAIN`); screen(c);
+      c.carry = false; c.ch.hold(null); say(pickOf(SAY.score(c.seat.name))); snd('wc-score', 'ding', 0.7); gain(c, c.load); tell(c, `${c.score} OUT. GET ANOTHER`); screen(c);
     }
     function gain(c, k) { // drinks out of the door, or the bouquet
       const had = total; c.score += k; total += k; el.haul.textContent = total; pop(k > 1 ? '+2' : '+1', c.x, c.z); roster();
@@ -296,9 +296,9 @@ export default {
     }
     G.place = (i, x, z) => { const c = Cs[i]; c.x = x; c.z = z; c.vx = c.vz = 0; c.stun = c.fly = 0; };
     G.spot = (i, w = 0) => spot(Cs[i], null, W[w]);
-    G.toast = () => { toast.st = 'warn'; toast.t = ctx.test ? 1 : 2.6; el.toast.innerHTML = '<b>*CLINK CLINK*</b>THE TOAST: FREEZE'; el.toast.classList.add('on'); snd('wc-clink', 'ding', 0.8); };
-    G.bouquet = () => { bqDone = true; bq.on = true; bq.fly = 1; let x = 0, z = 0; for (let k = 0; k < 40; k++) { x = -15 + rnd() * 30; z = -8 + rnd() * 17; if (!blocked(x, z, 0.6)) break; } bq.x = x; bq.z = z; bq.g.visible = true; say('THE BRIDE THROWS THE BOUQUET'); ctx.banner('BOUQUET!', 'grab it: worth 2', 1.6); };
-    G.double = () => { doubles = true; el.clockBox.classList.add('dbl'); el.clockBox.querySelector('small').textContent = 'DOUBLES UNTIL'; ctx.banner('DOUBLES!', 'last round: every glass counts twice', 2.2); snd('wc-clink', 'ding', 0.8); barPad.material.color.set(0xff8fb8); };
+    G.toast = () => { toast.st = 'warn'; toast.t = ctx.test ? 1 : 2.6; el.toast.innerHTML = '<b>*CLINK CLINK*</b>A TOAST IS COMING: STAND STILL'; el.toast.classList.add('on'); snd('wc-clink', 'ding', 0.8); };
+    G.bouquet = () => { bqDone = true; bq.on = true; bq.fly = 1; let x = 0, z = 0; for (let k = 0; k < 40; k++) { x = -15 + rnd() * 30; z = -8 + rnd() * 17; if (!blocked(x, z, 0.6)) break; } bq.x = x; bq.z = z; bq.g.visible = true; say('THE BRIDE THROWS THE BOUQUET'); ctx.banner('BOUQUET!', 'grab it: counts as 2 drinks', 1.6); };
+    G.double = () => { doubles = true; el.clockBox.classList.add('dbl'); el.clockBox.querySelector('small').textContent = 'DOUBLES! TIME LEFT'; ctx.banner('DOUBLES!', 'last round: every drink counts as 2', 2.2); snd('wc-clink', 'ding', 0.8); barPad.material.color.set(0xff8fb8); };
     G.end = () => { if (phase === 'sneak') { T = LEN; } };
     function blocked(x, z, r) { for (const [tx, tz] of TABLES) if (Math.hypot(x - tx, z - tz) < T_R + r) return true; return false; }
     function pushOut(o, r) {
@@ -311,14 +311,14 @@ export default {
       phase = 'over'; pt = ctx.test ? 1.2 : 3.8; for (const w of W) { w.st = 'patrol'; w.tgt = null; }
       toast.st = 'off'; el.toast.classList.remove('on'); bq.on = false; bq.g.visible = false;
       const best = Math.max(...Cs.map(c => c.score)), top = best > 0 ? Cs.filter(c => c.score === best) : []; stars = top.length ? top : Cs;
-      for (const c of Cs) { c.top = top.includes(c); c.stun = c.fly = c.pour = c.sus = 0; c.q.visible = c.ex.visible = false; c.ch.st.spin = 0; c.ch.st.move = c.top ? 'cheer' : 'sulk'; c.h = c.top ? 0 : c.h; ctx.screen(c.seat, { kind: 'wait', title: 'LAST CALL', body: `You smuggled out ${c.score}. You got thrown out ${c.caught}×.` }); }
+      for (const c of Cs) { c.top = top.includes(c); c.stun = c.fly = c.pour = c.sus = 0; c.q.visible = c.ex.visible = false; c.ch.st.spin = 0; c.ch.st.move = c.top ? 'cheer' : 'sulk'; c.h = c.top ? 0 : c.h; ctx.screen(c.seat, { kind: 'wait', title: 'Time is up', body: `You carried out ${c.score}. You got thrown out ${c.caught}×.` }); }
       // the last picture: whoever won, on the dance floor in the spotlight, below the words
       stars.forEach((c, i) => { const row = i / 4 | 0, inRow = Math.min(4, stars.length - row * 4); c.x = (i % 4 - (inRow - 1) / 2) * 1.7; c.z = 2 + row * 1.6; c.h = 0; }); follow.position.set(11.5, 0, 13.2); cut = true;
       Cs.filter(c => !stars.includes(c)).forEach((c, i, a) => { c.x = (i - (a.length - 1) / 2) * 1.7; c.z = -4.3; c.h = 0; });
       for (const w of W) { w.x = w.wi ? 7.2 : -7.2; w.z = -4.6; w.h = w.look = 0; w.tag.visible = false; } for (const f of crowd.folk) if (!f.sit && f.hz > 1) { f.hx = f.x = (f.hx < 0 ? -4.6 : 4.6) + Math.sin(f.ph) * 0.5; f.z = f.hz; }
       el.say.classList.remove('pop');
-      ctx.banner('LAST CALL', total >= GOAL ? `${total} drinks smuggled out: the party is crashed` : `only ${total} of ${GOAL}: amateurs`, pt);
-      G.results = Cs.map(c => ({ id: c.seat.uid, take: Math.min(3, c.caught), give: top.includes(c) ? 2 : 0, win: top.includes(c), note: `${c.score} smuggled${c.bouquets ? ' · caught the bouquet' : ''}${c.caught ? ` · thrown out ${c.caught}×` : ''}` }));
+      ctx.banner('LAST CALL', total >= GOAL ? `${total} drinks carried out: the party is crashed` : `only ${total} of ${GOAL} drinks: amateurs`, pt);
+      G.results = Cs.map(c => ({ id: c.seat.uid, take: Math.min(3, c.caught), give: top.includes(c) ? 2 : 0, win: top.includes(c), note: `${c.score} carried out${c.bouquets ? ' · caught the bouquet' : ''}${c.caught ? ` · thrown out ${c.caught}×` : ''}` }));
       G.headline = top.length ? `${top.map(c => c.seat.name).join(' & ')} drank the open bar dry` : 'Nobody got a single drink out';
     }
 
@@ -378,7 +378,7 @@ export default {
         }
         c.x += c.vx * dt; c.z += c.vz * dt; pushOut(c, RAD);
         if (!live || c.stun > 0) continue;
-        if (!c.carry && atBar(c.x, c.z)) { if (c.pour === 0) tell(c, doubles ? 'POURING A DOUBLE…' : 'POURING…'); c.pour += dt; if (c.pour >= POUR) { c.pour = 0; grab(c); } } else if (c.pour > 0) { c.pour = 0; if (!c.carry) tell(c, task(c)); }
+        if (!c.carry && atBar(c.x, c.z)) { if (c.pour === 0) tell(c, doubles ? 'WAIT FOR YOUR DOUBLE' : 'WAIT FOR YOUR DRINK'); c.pour += dt; if (c.pour >= POUR) { c.pour = 0; grab(c); } } else if (c.pour > 0) { c.pour = 0; if (!c.carry) tell(c, task(c)); }
         if (c.carry && inDoor(c.x, c.z)) score(c);
         // their eyes: the one who sees you best builds your suspicion, faster the faster you go. Whoever stands still for the toast is just a guest
         const v0 = Math.hypot(c.vx, c.vz), moving = v0 > 0.6; let hunted = chaser(c);
@@ -388,7 +388,7 @@ export default {
           if (v > 0) { const rate = 1.3 * v * (c.blend ? (hides ? 0 : 0.12) : 0.3 + 0.7 * Math.min(1, v0 / SP_CARRY)) * (c.carry ? 1.6 : 1); c.sus = Math.min(1, c.sus + rate * dt); if (c.sus >= 1) { spot(c, null, by); hunted = chaser(c); } }
           else c.sus = Math.max(0, c.sus - dt * (inDoor(c.x, c.z) ? 0.6 : 0.22));
         }
-        if (!hunted && !c.seen && c.sus > 0.3) { c.seen = true; tell(c, 'SHE SEES YOU: BLEND IN'); ctx.vibrate(c.seat, 70); } else if (!hunted && c.seen && c.sus < 0.1) { c.seen = false; tell(c, c.pour > 0 ? 'POURING…' : task(c)); }
+        if (!hunted && !c.seen && c.sus > 0.3) { c.seen = true; tell(c, 'SHE SEES YOU: BLEND IN'); ctx.vibrate(c.seat, 70); } else if (!hunted && c.seen && c.sus < 0.1) { c.seen = false; tell(c, c.pour > 0 ? 'WAIT FOR YOUR DRINK' : task(c)); }
         c.q.visible = c.sus > 0.15 && !hunted; c.ex.visible = !!hunted; if (c.q.visible) c.q.material.opacity = 0.4 + c.sus * 0.6;
       }
       // the crashers do not stack

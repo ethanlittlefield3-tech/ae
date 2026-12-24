@@ -161,7 +161,7 @@ function paint() {
     root.onclick = e => go(e.target.closest('.padb')); // (a click that no press came before: Enter on a keyboard, a screen reader)
   } else if (ui.kind === 'pick') {
     const opts = (ui.options || []).filter(o => !(o.app && APP)), old = scr.querySelector('.sheet'), y0 = ui.stay && old ? old.scrollTop : 0; // stay: a list tapped again and again keeps its scroll
-    scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}
+    scr.innerHTML = `<div class="sheet${ui.card ? ' card' : ''}">${ui.card ? `<div class="read"><h2>${esc(ui.title || '')}</h2><div class="body">${controls(ui.body)}</div></div>` : `${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}${pages(ui)}${ui.body ? `<div class="body">${esc(ui.body)}</div>` : ''}`}
       <div class="opts" style="--cols:${ui.cols || (opts.length > 4 ? 2 : opts.length > 1 && opts.every(o => String(o.label).length < 9) ? 2 : 1)}${ui.wide ? `;--colsw:${ui.wide | 0}` : ''}">${opts.map(o => o.head ? `<div class="ohead" data-h="${esc(o.id)}"${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>` /* a heading in a long list (the menu's kinds) */ : `<button data-id="${esc(o.id)}"${o.share ? ' data-share' : ''}${o.app ? ' data-app' : ''}${o.color ? ` style="--oc:${esc(hexOf(o.color))}"` : ''}${o.off ? ' disabled' : ''} class="${o.id === ui.sel || (ui.sels || []).includes(o.id) ? 'sel' : ''}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>
       ${ui.sub ? `<div class="sub">${esc(ui.sub)}</div>` : ''}</div>`;
     if (mapOf(ui)) { const sh = scr.querySelector('.sheet'), d = document.createElement('div'); d.className = 'pmap'; d.appendChild(document.createElement('canvas')); sh.classList.add('hasmap'); sh.prepend(d); } else S.dots = null;
@@ -201,6 +201,9 @@ async function invite(b) {
   try { await navigator.clipboard.writeText(url); say('LINK COPIED'); } catch { say(url.replace(/^https?:\/\//, '')); }
 }
 const label = b => { const o = typeof b === 'string' ? { label: b } : b || {}; return `<span>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>`; };
+// what the buttons do, a line each ('Stick: run'), with a line in capitals over each role's own (card: true: the words and the
+// buttons share the page, so READY never has to be scrolled for)
+const controls = t => String(t || '').split('\n').map(l => { const m = /^([^:.]{1,34}):\s+(.+)$/.exec(l); return !l.trim() ? '<div class="gap"></div>' : l.length < 24 && l === l.toUpperCase() && !m ? `<div class="who">${esc(l)}</div>` : m ? `<div><b>${esc(m[1])}:</b> ${esc(m[2])}</div>` : `<div>${esc(l)}</div>`; }).join('');
 const pages = ui => (ui.pages || []).map(p => `<div class="page"><b>${esc(p.head || '')}</b>${esc(p.text)}</div>`).join('');
 
 // ----- how the page lies in the hand -----

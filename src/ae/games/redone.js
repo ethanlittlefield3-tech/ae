@@ -52,11 +52,11 @@ export default {
   id: 'redone', title: 'CUT THE RED ONE', color: '#FF4A3D', phoneBg: '#1A0707', music: 'redone', musicVol: 0.45,
   tagline: 'A bomb on a moving train. One of you has the cutters. The wires keep changing colour.',
   tags: ['First person', 'Co-op', 'Train', '3 bombs'],
-  story: 'There is a bomb in the baggage car of the 9:15 express. One of you holds the cutters and is not allowed to read. Everyone else has a scrap of the manual, and only one scrap is telling the truth. Every tunnel, the wires change colour. Shout louder.',
-  how: ['The CUTTER sees wires on their phone. Tap a wire to aim, tap it again to cut.', 'Everyone else reads their scrap OUT LOUD. Check it against the bomb on the TV.', 'TUNNEL: the lights go out, the wires change colour and everybody gets a new scrap. Cut before the next one.', 'HOLD ON: a jolt knocks the cutters off their wire. Aim again.', 'Wrong wire or out of time: BANG. Three bombs, a new cutter each time.'],
-  phone: 'The cutter gets the wires: tap to aim, tap again to cut.\nEveryone else gets a scrap of the manual to read out loud.\nIn every tunnel the wires change colour and the manual changes too.',
-  drinks: 'BANG: everyone drinks 1, the cutter 2. Defuse it and you hand out 1. Fastest hands out 2 more.',
-  wins: 'Defuse your bomb to win.',
+  story: 'There is a bomb on the train. One of you cuts the wires. The others know which one.',
+  how: ['THE CUTTER: the wires are on your phone. Tap one to aim, tap again to cut.', 'EVERYONE ELSE: read your note OUT LOUD. Only one note is right.', 'The right note is the one that matches the bomb on the TV.', 'In a tunnel, the wires and the notes all change.'],
+  phone: 'CUTTER\nTap a wire to aim\nTap it again to cut\n\nEVERYONE ELSE\nRead your note out loud',
+  drinks: 'BANG: everyone drinks 1, the cutter 2. Stop the bomb: hand out 1. The fastest hands out 2 more.',
+  wins: 'Cut the right wire before time runs out.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, BOMBS = Math.max(1, Math.min(9, ctx.opt('bombs', 3))), FUSE = ctx.opt('fuse', 0), L = ctx.quality.L(), rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
@@ -223,7 +223,7 @@ export default {
       const others = W.filter(w => w !== cutter);
       others.forEach((w, i) => { const r = w.ch.root; r.visible = true; r.position.set((i - (others.length - 1) / 2) * Math.min(0.66, 3.55 / Math.max(1, others.length)), 0.2, -1.5); r.rotation.set(0, 0, 0); w.ch.st.move = 'panic'; w.trip = 0; });
       cutter.ch.root.visible = false; setGlove(cutter.seat); el.cut.innerHTML = `CUTTER: <b style="--pc:${ctx.color(cutter.seat)}">${esc(cutter.seat.name)}</b>`;
-      for (const w of W) ctx.status(w.seat, { msg: w === cutter ? 'CUTTER' : 'READER' });
+      for (const w of W) ctx.status(w.seat, { msg: w === cutter ? 'YOU ARE THE CUTTER' : 'READ YOUR NOTE OUT LOUD' });
     }
     function nextBomb() {
       idx++; plan = PLAN[Math.min(idx, PLAN.length - 1)]; bomb = makeBomb(plan.wires, rnd); live = bomb.wires.map((_, i) => i); cuts = 0; aim = -1; full = left = FUSE || secsOf(plan, longest(plan, readers().length)); used = 0; goneT = 0; stage = null;
@@ -232,21 +232,23 @@ export default {
       lidM.map && lidM.map.dispose(); lidM.map = plate(bomb); lidM.needsUpdate = true; buildWires(bomb); drawNums(); setBulb(LIGHT_HEX[bomb.light]); batts.forEach((b, i) => b.visible = i < bomb.batteries);
       rig.visible = wedge.visible = true; scorch.visible = false; bits.visible = false; boomT = -1; for (let i = 0; i < PN; i++) puffs.set(i, 0, 0, 0, 0, null, 0); puffs.flush(); for (const w of W) { soot(w, false); w.scraps = []; w.tag.visible = true; } tvScraps = []; shown = ''; drawClock(left);
       lineUp(); el.tag.textContent = `BOMB ${idx + 1} OF ${BOMBS}`; el.solo.innerHTML = ''; el.track.style.display = every > 0 ? '' : 'none'; dots();
-      phase = 'brief'; pt = ctx.test ? 0.8 : 3.4; ctx.banner(`BOMB ${idx + 1}`, `${cutter.seat.name} has the cutters`, pt);
-      for (const w of W) ctx.screen(w.seat, w === cutter ? { kind: 'wait', title: 'You have the cutters', body: 'You cannot see the manual. Make them read it to you. Mind the tunnels.' } : { kind: 'wait', title: 'You have the manual', body: 'A scrap of it, anyway. Read it OUT LOUD when it shows up.' });
+      phase = 'brief'; pt = ctx.test ? 0.8 : 3.4; ctx.banner(`BOMB ${idx + 1}`, '', pt);
+      for (const w of W) ctx.screen(w.seat, w === cutter ? { kind: 'wait', title: 'YOU ARE THE CUTTER', body: readers().length ? 'Your friends tell you which wire to cut.' : 'Find the note that matches the bomb.' } : { kind: 'wait', title: 'YOU ARE A READER', body: 'Read your note out loud when it comes.' });
+      const name = cutter.seat.name, tn = every > 0, rd = readers().length;
+      ctx.brief({ title: `${name} IS THE CUTTER`, text: rd ? 'Everyone else: read your note out loud.' : 'Find the note that matches the bomb.', each: s => s === cutter.seat ? { title: 'YOU ARE THE CUTTER', body: `${rd ? 'Your friends tell you which wire to cut.' : 'Find the note that matches the bomb.'}\n\nTap a wire: aim\nTap it again: cut${tn ? '\nTunnel: the wires change colour' : ''}` } : { title: 'YOU ARE A READER', body: `Read your note OUT LOUD.\nIt is right only if it matches the bomb on the TV.${tn ? '\n\nTunnel: you get a new note' : ''}` } });
     }
-    function dots() { el.dots.innerHTML = Array.from({ length: plan.cuts }, (_, i) => `<i class="${i < cuts ? 'ok' : ''}"></i>`).join(''); el.rule.textContent = readers().length ? 'Readers: shout your scrap. Only ONE is telling the truth.' : 'Only ONE scrap is telling the truth.'; }
+    function dots() { el.dots.innerHTML = Array.from({ length: plan.cuts }, (_, i) => `<i class="${i < cuts ? 'ok' : ''}"></i>`).join(''); el.rule.textContent = `The right note matches the bomb. ${plan.cuts - cuts} cut${plan.cuts - cuts === 1 ? '' : 's'} to go.`; }
     function cutterScreen() {
       if (dark > 0) return;
-      ctx.screen(cutter.seat, { kind: 'pick', title: aim < 0 ? 'Tap a wire to aim' : 'Tap it AGAIN to cut', cols: 2, wide: live.length, sel: aim < 0 ? undefined : 'w' + aim, keep: true, pages: tvScraps.length ? tvScraps.map(s => ({ head: 'SCRAP ' + s.n, text: s.text })) : undefined,
-        options: live.map((wi, k) => ({ id: 'w' + wi, label: `${k + 1} · ${NAME[bomb.wires[wi]]}`, color: HEX[bomb.wires[wi]] })), sub: 'Wires are listed left to right. Cut ones are gone. In a tunnel they change colour.' });
+      ctx.screen(cutter.seat, { kind: 'pick', title: aim < 0 ? 'Tap a wire to aim' : 'Tap it AGAIN to cut', cols: 2, wide: live.length, sel: aim < 0 ? undefined : 'w' + aim, keep: true, pages: tvScraps.length ? tvScraps.map(s => ({ head: 'NOTE ' + s.n, text: s.text })) : undefined,
+        options: live.map((wi, k) => ({ id: 'w' + wi, label: `${k + 1}: ${NAME[bomb.wires[wi]]}`, color: HEX[bomb.wires[wi]] })), sub: 'The numbers are on the TV too.' });
     }
     function readerScreen(w) {
-      if (w.scraps.length) ctx.screen(w.seat, { kind: 'text', title: 'Read it out loud', pages: w.scraps.map(s => ({ head: 'SCRAP ' + s.n, text: s.text })), sub: 'Only one scrap in the room is true. Count only the wires that are still in one piece. A tunnel changes everything.' });
-      else ctx.screen(w.seat, { kind: 'wait', title: 'Your scrap went to a friend', body: 'You get a new one when the manual changes.' });
+      if (w.scraps.length) ctx.screen(w.seat, { kind: 'text', title: 'READ IT OUT LOUD', pages: w.scraps.map(s => ({ head: 'NOTE ' + s.n, text: s.text })), sub: 'Right only if it matches the bomb on the TV. Do not count cut wires.' });
+      else ctx.screen(w.seat, { kind: 'wait', title: 'A friend has your note', body: 'You get a new one soon.' });
     }
     // with nobody to read them out (you are alone, or the others are bots or asleep) the scraps go up on the TV as well as on the cutter's phone
-    function onTV(list) { tvScraps = list; el.solo.innerHTML = list.map(sc => `<p><b>SCRAP ${sc.n}</b>${esc(sc.text)}</p>`).join(''); }
+    function onTV(list) { tvScraps = list; el.solo.innerHTML = list.map(sc => `<p><b>NOTE ${sc.n}</b>${esc(sc.text)}</p>`).join(''); }
     function newStage() {
       const rd = readers(), want = scrapsFor(plan, rd.length);
       stage = makeStage(bomb, live, { scraps: want, level: plan.level, rnd }); aim = -1; for (const w of W) w.scraps = [];
@@ -262,7 +264,7 @@ export default {
       if (awake(cutter)) goneT = 0;
       else if ((goneT += dt) > 3) {
         const at = W.indexOf(cutter), next = W.map((_, k) => W[(at + 1 + k) % n]).filter(w => w !== cutter), to = next.find(person) || next.find(awake);
-        if (to) { goneT = 0; const was = cutter.seat.name; cutter = to; left += 10; lineUp(); ctx.banner(`${to.seat.name} has the cutters`, `${was}'s phone fell asleep`, ctx.test ? 0.6 : 2); ctx.vibrate(to.seat, 300); newStage(); return; }
+        if (to) { goneT = 0; const was = cutter.seat.name; cutter = to; left += 10; lineUp(); ctx.banner(`${to.seat.name} IS THE CUTTER NOW`, `${was}'s phone fell asleep`, ctx.test ? 0.6 : 2); ctx.vibrate(to.seat, 300); newStage(); return; }
       }
       if ((lookT -= dt) > 0) return; lookT = 0.4;
       const lost = W.filter(w => w !== cutter && w.scraps.length && !awake(w)); if (!lost.length) return;
@@ -276,37 +278,37 @@ export default {
       if (phase !== 'live' || dark > 0) return;
       dark = DARK; tunnels++; aim = -1; horn = false; way = 1; tunX = 37; tun.visible = true; hud.classList.add('dark'); hud.classList.remove('hold');
       ctx.noise({ dur: 0.8, vol: 0.3, f: 260 }); shake = Math.max(shake, 0.25);
-      for (const w of W) ctx.screen(w.seat, w === cutter ? { kind: 'wait', title: 'TUNNEL', body: 'Pitch black. The wires are changing colour. Hands off.' } : { kind: 'wait', title: 'TUNNEL', body: 'The wires are changing colour. Your scrap is no good now: a new one is coming.' });
+      for (const w of W) ctx.screen(w.seat, w === cutter ? { kind: 'wait', title: 'TUNNEL', body: 'Wait. The wires change colour.' } : { kind: 'wait', title: 'TUNNEL', body: 'Forget your note. A new one is coming.' });
       for (const w of W) ctx.vibrate(w.seat, 150);
     }
     function outOfTunnel() {
       dark = 0; way = -1; tunX = -24; hud.classList.remove('dark');
       bomb.wires = recolor(bomb, live, rnd); paintWires(); joltT = Math.max(joltT, 4);
-      ctx.banner('NEW COLOURS', 'and a new manual', ctx.test ? 0.6 : 1.4); if (ctx.hasSound('r-new')) ctx.sfx('r-new', 0.6); newStage();
+      ctx.banner('NEW COLOURS', 'New notes too. Read them out loud.', ctx.test ? 0.6 : 1.4); if (ctx.hasSound('r-new')) ctx.sfx('r-new', 0.6); newStage();
     }
     // the track jolts: the cutters slip off their wire
     function jolt() {
       if (phase !== 'live' || dark > 0) return;
       jolts++; shake = Math.max(shake, 0.75); hud.classList.remove('hold'); ctx.noise({ dur: 0.4, vol: 0.4, f: 320 }); ctx.tone({ type: 'sine', f0: 90, f1: 40, dur: 0.3, vol: 0.18 });
       for (const w of W) if (w !== cutter && w.ch.root.visible && rnd() < 0.6) { w.trip = 0.9; w.ch.st.move = 'tumble'; }
-      if (aim >= 0) { aim = -1; botT = Math.max(botT, 1.5); ctx.vibrate(cutter.seat, 200); ctx.banner('JOLT', 'the cutters slipped: aim again', ctx.test ? 0.5 : 1.1); cutterScreen(); }
+      if (aim >= 0) { aim = -1; botT = Math.max(botT, 1.5); ctx.vibrate(cutter.seat, 200); ctx.banner('JOLT', 'Your aim slipped. Aim again.', ctx.test ? 0.5 : 1.1); cutterScreen(); }
       joltT = nextJolt();
     }
     function bang(why) {
       phase = 'boom'; pt = ctx.test ? 1.2 : 5; shake = 1; rig.visible = wedge.visible = false; scorch.visible = true; dark = 0; clearTunnel(); hud.classList.remove('calm', 'dark', 'hold', 'late'); hud.classList.add('boom'); el.flash.classList.remove('go'); void el.flash.offsetWidth; el.flash.classList.add('go');
       ctx.sfx(ctx.hasSound('r-bang') ? 'r-bang' : 'thud', 1); if (ctx.hasSound('r-low')) ctx.sfx('r-low', 0.9); ctx.noise({ dur: 0.9, vol: 0.5, f: 500 }); boomT = 0; toss(false);
-      for (const w of W) { w.take += w === cutter ? 2 : 1; w.ch.root.visible = true; w.tag.visible = w !== cutter; soot(w, true); w.ch.st.move = w === cutter ? 'sit' : 'tumble'; w.trip = w === cutter ? 0 : 0.7; ctx.vibrate(w.seat, 400); ctx.screen(w.seat, { kind: 'wait', title: 'BANG', body: w === cutter ? `${why} That is 2 sips.` : `${cutter.seat.name} blew you up. Drink.` }); }
-      cutter.ch.root.position.set(0, TOP, -0.35); cutter.ch.root.rotation.set(0, 0, 0); cutter.blew = true; cutter.note = cutter.win ? `${cutter.note} · blew one up` : 'Blew everyone up'; // a cutter who defused an earlier bomb keeps that on the card
+      for (const w of W) { w.take += w === cutter ? 2 : 1; w.ch.root.visible = true; w.tag.visible = w !== cutter; soot(w, true); w.ch.st.move = w === cutter ? 'sit' : 'tumble'; w.trip = w === cutter ? 0 : 0.7; ctx.vibrate(w.seat, 400); ctx.screen(w.seat, { kind: 'wait', title: 'BANG', body: w === cutter ? `${why} Drink 2.` : `${why} Drink 1.` }); }
+      cutter.ch.root.position.set(0, TOP, -0.35); cutter.ch.root.rotation.set(0, 0, 0); cutter.blew = true; cutter.note = cutter.win ? `${cutter.note}. Blew one up` : 'Blew everyone up'; // a cutter who defused an earlier bomb keeps that on the card
       // who had it right all along
       const t = stage ? trueScraps(stage, bomb, live) : [], at = stage ? live.indexOf(stage.safe) : -1, had = s => { const w = W.find(w => w.scraps.includes(s)); return w ? `<b style="--pc:${ctx.color(w.seat)}">${esc(w.seat.name)}</b> had it: ` : ''; };
-      el.truth.innerHTML = t.length ? `<h3>THE TRUE ONE</h3>${t.map(s => `<p>${had(s)}${esc(s.text)}</p>`).join('')}<h4>It was wire ${at + 1}, <i style="--wc:${HEX[bomb.wires[stage.safe]]}">${NAME[bomb.wires[stage.safe]]}</i></h4>` : '';
+      el.truth.innerHTML = t.length ? `<h3>THE RIGHT NOTE</h3>${t.map(s => `<p>${had(s)}${esc(s.text)}</p>`).join('')}<h4>It was wire ${at + 1}, <i style="--wc:${HEX[bomb.wires[stage.safe]]}">${NAME[bomb.wires[stage.safe]]}</i></h4>` : '';
       ctx.banner('BANG', why, pt);
     }
     function safe() {
-      phase = 'safe'; pt = ctx.test ? 1.2 : 3.4; defused++; cutter.give += 1; cutter.win = true; cutter.time = used; cutter.note = (cutter.blew ? 'Blew one up · ' : '') + `Defused it in ${Math.round(used)} s`;
+      phase = 'safe'; pt = ctx.test ? 1.2 : 3.4; defused++; cutter.give += 1; cutter.win = true; cutter.time = used; cutter.note = (cutter.blew ? 'Blew one up. ' : '') + `Stopped it in ${Math.round(used)} s`;
       hud.classList.add('calm'); hud.classList.remove('hold', 'late'); setBulb(0x2aff5a); drawClock(Math.max(0, left), true); toss(true); ctx.sfx(ctx.hasSound('r-ok') ? 'r-ok' : 'ding', 0.9);
-      for (const w of W) { w.ch.st.move = 'cheer'; w.trip = 0; ctx.screen(w.seat, { kind: 'wait', title: 'Defused', body: w === cutter ? 'Steady hands on a moving train. You hand out a sip.' : `${cutter.seat.name} did it. Somehow.` }); }
-      ctx.banner('DEFUSED', `${cutter.seat.name} with ${Math.ceil(left)} s to spare`, pt);
+      for (const w of W) { w.ch.st.move = 'cheer'; w.trip = 0; ctx.screen(w.seat, { kind: 'wait', title: 'BOMB STOPPED', body: w === cutter ? 'You hand out 1.' : `${cutter.seat.name} did it.` }); }
+      ctx.banner('BOMB STOPPED', `${cutter.seat.name} had ${Math.ceil(left)} seconds left`, pt);
     }
     function cut(wi) {
       const w = wires[wi]; if (!w || w.cut || phase !== 'live' || dark > 0) return;
@@ -315,7 +317,7 @@ export default {
       if (wi !== stage.safe) { bang(`${cutter.seat.name} cut the wrong wire.`); return; }
       cuts++; live = live.filter(i => i !== wi); aim = -1;
       if (cuts >= plan.cuts) { dots(); drawNums(); safe(); return; }
-      ctx.banner('NEW SCRAPS', 'the manual just changed', 1.3); if (ctx.hasSound('r-new')) ctx.sfx('r-new', 0.6); newStage();
+      ctx.banner('NEW NOTES', 'Read them out loud', 1.3); if (ctx.hasSound('r-new')) ctx.sfx('r-new', 0.6); newStage();
     }
     function touch(wi) {
       if (phase !== 'live' || dark > 0 || !live.includes(wi)) return;
@@ -327,8 +329,8 @@ export default {
     G.cut = cut; G.tunnel = tunnel; G.jolt = jolt; G.touch = touch; // for the tests
     function finish() {
       const fast = W.filter(w => w.time != null).sort((a, b) => a.time - b.time); if (fast.length > 1) { fast[0].give += 2; fast[0].note += ' · fastest'; } // (somebody has to have been slower)
-      G.results = W.map(w => ({ id: w.seat.uid, take: w.take, give: w.give, win: w.win, note: w.note || (w.take ? `Blown up ${w.take}×` : 'Read like a pro') }));
-      G.headline = defused === BOMBS ? `All ${BOMBS} bombs defused. Unbelievable.` : defused ? `${defused} of ${BOMBS} bombs defused` : 'Every single bomb went off'; G.done = true;
+      G.results = W.map(w => ({ id: w.seat.uid, take: w.take, give: w.give, win: w.win, note: w.note || (w.take ? `Blown up. Drinks ${w.take}` : 'Read well') }));
+      G.headline = defused === BOMBS ? `All ${BOMBS} bombs stopped.` : defused ? `${defused} of ${BOMBS} bombs stopped` : 'Every bomb went off'; G.done = true;
     }
     // a window narrower than 16:9 keeps the whole bomb in the picture
     G.resize = (w, h) => { const a = Math.max(0.5, w / h), t = Math.tan(FOV * PI / 360) * Math.max(1, 1.7 / a); camera.fov = Math.atan(t) * 360 / PI; camera.aspect = w / h; camera.updateProjectionMatrix(); };

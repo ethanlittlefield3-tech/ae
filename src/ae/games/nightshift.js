@@ -171,11 +171,11 @@ export default {
   id: 'nightshift', title: 'NIGHT SHIFT', color: '#8CFFC1', phoneBg: '#061410', music: 'bear', musicVol: 0.3,
   tagline: 'A gas station at 3 AM. Keep the customers happy. Spot the one that is not human.',
   tags: ['Horror', 'Whole crew together', '1 AM to 6 AM'],
-  story: 'You are the night shift at the only gas station on Route 9. The fog is in, the radio is weird, and the customers keep coming: coffee, hot dogs, smokes, gas on pump 3. Keep them happy or the review tanks. But some of them are not people. They are wearing people. The cat knows. The cameras know. If you serve one, the lights go out.',
-  how: ['Move with the stick. USE grabs things (coffee, hot dogs, smokes, ice, the key) and hands them over. Gas and lotto: USE at the register.', 'Hold KICK OUT on a customer to throw them out. Throw out a real person and the review drops.', 'Not human: the cat hisses, no shadow, weird money, the head turns all the way round. Stand at the camera desk: the cams show what they really are.', 'Serve one, or let one wait, and it hunts. Taken into the fog? Mash BANG to come back. Power out? The breaker is outside.'],
-  phone: 'Stick: move.\nUSE: grab, hand over, ring up.\nHold KICK OUT: throw a customer out.',
-  drinks: 'Throw out a real customer: drink 1. Get taken: drink 2. Serve something that is not human: drink 1. Employee of the Month hands out 2.',
-  wins: 'Most points at 6 AM is Employee of the Month (if the store is still open).',
+  story: 'You work nights at a gas station. Some customers are not human: fakes.',
+  how: ['Bring customers what they ask for. USE picks things up and hands them over.', 'Hold KICK OUT to throw a fake out.', 'Fakes: the cat hisses, no shadow, odd money, spinning head. Cameras show them too.', 'Serve a fake and it hunts you: run, or hold FIGHT IT. Taken? Tap BANG fast to get back.'],
+  phone: 'Stick: walk\nUSE: pick up, hand over, take money\nKICK OUT: hold to throw a fake out',
+  drinks: 'Real person thrown out, or a fake served: drink 1. Taken: drink 2. Store closed: drink 1. Best worker gives 2.',
+  wins: 'Most points at 6 AM. Keep the store open.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), LEN = Math.max(30, ctx.opt('nslen', 300)), AUTO = !!ctx.opt('nsauto', 1), BANGS = Math.max(1, ctx.opt('nsbang', 10));
@@ -441,12 +441,12 @@ export default {
     hud.innerHTML = `<div class="ns-dark"></div><div class="ns-bubs"></div>
       <div class="ns-sign"><small>ROUTE 9 · FUEL &amp; FOOD · OPEN 24 HRS</small><b>NIGHT SHIFT</b></div>
       <div class="ns-clock"><b>1:00</b><i>AM</i></div>
-      <div class="ns-rev"><small>TONIGHT'S REVIEW</small><span class="ns-stars">${'<i><em></em></i>'.repeat(5)}</span><b>3.0</b></div>
-      <div class="ns-cam off"><div class="ns-camtop"><i></i><span>CAM 2 · REGISTER</span><em>REC</em></div><div class="ns-camv"></div><div class="ns-static"><b>NO SIGNAL</b><small>NOBODY IS WATCHING THE CAMS</small></div></div>
+      <div class="ns-rev"><small>STORE RATING</small><span class="ns-stars">${'<i><em></em></i>'.repeat(5)}</span><b>3.0</b></div>
+      <div class="ns-cam off"><div class="ns-camtop"><i></i><span>CAM 2 · REGISTER</span><em>REC</em></div><div class="ns-camv"></div><div class="ns-static"><b>NO SIGNAL</b><small>STAND AT THE CAMERA DESK</small></div></div>
       <div class="ns-cat"><small>THE CAT</small><b>IS ASLEEP</b></div>
-      <div class="ns-card"><small>TIME CARDS</small>${F.map(f => `<span style="--pc:${ctx.color(f.seat)}"><em>${f.seat.name}</em><i></i><b>0</b></span>`).join('')}</div>
+      <div class="ns-card"><small>POINTS</small>${F.map(f => `<span style="--pc:${ctx.color(f.seat)}"><em>${f.seat.name}</em><i></i><b>0</b></span>`).join('')}</div>
       <div class="ns-radio"><b>KNTE 1290 AM</b><span><i></i></span></div>
-      <div class="ns-say"></div><div class="ns-tell"></div><div class="ns-power"><b>POWER'S OUT</b><small>THE BREAKER IS OUTSIDE · HOLD USE ON IT</small></div><div class="ns-flash"></div>`;
+      <div class="ns-say"></div><div class="ns-tell"></div><div class="ns-power"><b>POWER'S OUT</b><small>GO OUTSIDE. HOLD USE AT THE BREAKER.</small></div><div class="ns-flash"></div>`;
     const el = { dark: hud.querySelector('.ns-dark'), clock: hud.querySelector('.ns-clock b'), clockBox: hud.querySelector('.ns-clock'), stars: [...hud.querySelectorAll('.ns-stars em')], rev: hud.querySelector('.ns-rev b'), cam: hud.querySelector('.ns-cam'), camv: hud.querySelector('.ns-camv'),
       cat: hud.querySelector('.ns-cat b'), catBox: hud.querySelector('.ns-cat'), card: [...hud.querySelectorAll('.ns-card span')], radio: hud.querySelector('.ns-radio i'), say: hud.querySelector('.ns-say'), tell: hud.querySelector('.ns-tell'), power: hud.querySelector('.ns-power'), flash: hud.querySelector('.ns-flash') };
     const bubs = hud.querySelector('.ns-bubs'), cardB = el.card.map(e => e.querySelector('b')), cardI = el.card.map(e => e.querySelector('i'));
@@ -497,13 +497,13 @@ export default {
     function rate(d, why) { stars = Math.max(0, Math.min(5, stars + d)); el.rev.textContent = stars.toFixed(1); el.stars.forEach((e, i) => { e.style.width = Math.max(0, Math.min(1, stars - i)) * 100 + '%'; }); el.rev.parentElement.classList.toggle('low', stars < 1.5); if (d < 0) { el.rev.parentElement.classList.remove('hit'); void el.rev.offsetWidth; el.rev.parentElement.classList.add('hit'); } if (stars <= 0 && phase === 'shift') { closedAt = clockStr(); finish(true); } }
     rate(0);
     function screen(f) {
-      if (f.taken) { const u = 'taken'; if (f.ui !== u) { f.ui = u; ctx.screen(f.seat, { kind: 'one', label: { label: 'BANG ON THE GLASS', sub: 'mash it: get back inside' } }); } return; }
+      if (f.taken) { const u = 'taken'; if (f.ui !== u) { f.ui = u; ctx.screen(f.seat, { kind: 'one', label: { label: 'BANG', sub: 'tap fast to get back' } }); } return; }
       if (phase === 'over') return;
-      const st = near(f), give = f.hold && taker(f), use = give ? 'HAND OVER' : st ? (st === ST.cams ? 'WATCHING' : st === ST.breaker ? (outage ? 'FIX THE POWER' : 'BREAKER: OK') : st === ST.reg ? 'RING UP' : st.label) : 'USE';
-      const sub = give ? ITEMS[f.hold].label.toLowerCase() : st === ST.breaker && outage ? 'hold it' : st === ST.coffee ? 'stand still while it pours' : st ? '' : 'grab / hand over';
-      const hint = f.hold ? `Holding: ${ITEMS[f.hold].label}` : 'Move';
+      const st = near(f), give = f.hold && taker(f), use = 'USE'; // (the button keeps its name; the small line says what it does right here)
+      const sub = give ? 'hand over the ' + ITEMS[f.hold].label.toLowerCase() : !st ? 'pick up or hand over' : st === ST.breaker ? (outage ? 'hold: fix the power' : 'the power is fine') : st === ST.coffee ? 'coffee: wait here' : st === ST.reg ? 'take money: gas, lotto' : st === ST.cams ? 'you watch the cameras' : st.label.toLowerCase();
+      const hint = f.hold ? `You have: ${ITEMS[f.hold].label}` : 'Move';
       // KICK OUT says who it would throw out (never who the copy is: that is for the crew to work out)
-      const at = hunterBy(f) ? 'hunt' : kickable(f), kl = at === 'hunt' ? 'FIGHT IT' : 'KICK OUT', ks = at === 'hunt' ? 'hold when it is close!' : at && at.look ? 'hold: the ' + at.look.toLowerCase() : 'hold: not human!';
+      const at = hunterBy(f) ? 'hunt' : kickable(f), kl = at === 'hunt' ? 'FIGHT IT' : 'KICK OUT', ks = at === 'hunt' ? 'hold it when it is close' : at && at.look ? 'hold: the ' + at.look.toLowerCase() : 'hold it on a fake';
       const u = use + '|' + sub + '|' + hint + '|' + kl + ks; if (u === f.ui) return; f.ui = u;
       ctx.screen(f.seat, { kind: 'stick', hint, buttons: [{ label: use, sub }, { label: kl, sub: ks }] });
     }
@@ -558,14 +558,14 @@ export default {
     }
     function after(f, c) { // one of their wants done: a mimic you just fed turns; a person with everything leaves happy
       snd('ns-ring', 'ding', 0.6);
-      if (c.mimic) { f.fed++; f.score -= 1; fedN++; rate(-0.3); say(`${f.seat.name} FED IT. IT ATE THE BAG TOO.`); tellCrew(f, 'THAT WAS NOT A CUSTOMER'); teach(c); hunt(c, f); return; }
-      if (c.done.every(Boolean)) { const fast = T - c.servedT < 0 ? 0 : c.pmax - c.patience < 12; served++; f.served++; f.score += 1; rate((fast ? 0.2 : 0.13) * (5.5 - stars) / 2.5); say(pickOf(SAY.served(f.seat.name))); tellCrew(f, `${f.served} SERVED`); leave(c, 'happy'); }
+      if (c.mimic) { f.fed++; f.score -= 1; fedN++; rate(-0.3); say(`${f.seat.name} FED IT. IT ATE THE BAG TOO.`); tellCrew(f, 'THAT WAS A FAKE. RUN.'); teach(c); hunt(c, f); return; }
+      if (c.done.every(Boolean)) { const fast = T - c.servedT < 0 ? 0 : c.pmax - c.patience < 12; served++; f.served++; f.score += 1; rate((fast ? 0.2 : 0.13) * (5.5 - stars) / 2.5); say(pickOf(SAY.served(f.seat.name))); tellCrew(f, `SERVED: ${f.served}`); leave(c, 'happy'); }
       card();
     }
     function tellCrew(f, msg) { f.msgT = 3; ctx.status(f.seat, { msg }); } // a word in the phone's top bar; after three seconds it says what is wanted again
     function ring(f) { // the register: the longest-waiting person who wants gas or a lotto ticket
       const c = C.filter(c => !c.gone && c.st === 'wait' && c.want.some((w, k) => (w === 'gas' || w === 'lotto') && !c.done[k])).sort((a, b) => a.born - b.born)[0];
-      if (!c) { tellCrew(f, 'NOBODY TO RING UP'); return false; }
+      if (!c) { tellCrew(f, 'Nobody is paying now.'); return false; }
       const i = c.want.findIndex((w, k) => (w === 'gas' || w === 'lotto') && !c.done[k]); c.done[i] = true; fillBubble(c); after(f, c); return true;
     }
     function dropHeld(f) { if (f.held) f.held.traverse(o => o.isMesh && o.geometry.dispose()); f.held = null; f.hold = null; f.ch.hold(null); }
@@ -574,8 +574,8 @@ export default {
       f.kick = 0; f.kickOn = null; f.kickLock = true; if (c.gone) return; // (let go before the next one: a thumb held a second too long threw out the customer behind)
       if (c.st === 'hunt') { shoo(c, f); return; }
       snd('ns-kick', 'thud', 0.8); ctx.vibrate(f.seat, 200);
-      if (c.mimic) { caught++; f.caught++; f.score += 3; rate(0.25); reveal(c); say(pickOf(SAY.caught(f.seat.name))); teach(c); tellCrew(f, 'GOOD EYE');
-        for (const o of F) if (o !== f && !o.taken && near(o) === ST.cams) { o.score += 1; o.spots++; tellCrew(o, 'SPOTTED ON CAMERA: +1'); } } // whoever watches the cameras has a hand in it
+      if (c.mimic) { caught++; f.caught++; f.score += 3; rate(0.25); reveal(c); say(pickOf(SAY.caught(f.seat.name))); teach(c); tellCrew(f, 'RIGHT. IT WAS A FAKE.');
+        for (const o of F) if (o !== f && !o.taken && near(o) === ST.cams) { o.score += 1; o.spots++; tellCrew(o, 'FAKE ON YOUR CAMERA: +1'); } } // whoever watches the cameras has a hand in it
       else { wrongN++; f.wrong++; f.score -= 2; rate(-0.7); leave(c, 'storm'); c.el.querySelector('i').textContent = 'I\'M CALLING CORPORATE'; say(pickOf(SAY.wrong(f.seat.name))); tellCrew(f, 'THAT WAS A REAL PERSON'); flash('red'); }
       card();
     }
@@ -586,18 +586,18 @@ export default {
     function hunt(c, f) {
       if (c.st === 'hunt' || c.gone) return; c.st = 'hunt'; c.t = 0; c.slot = -1; c.el.classList.add('gone'); hunting++;
       layerAll(c.form, true); c.form.scale.setScalar(1); c.hunt = { tgt: f && !f.taken ? f : null, path: [], pT: 0 }; c.speed = 6.3;
-      say(pickOf(SAY.hunt)); ctx.banner('RUN', 'the lights are out. it is hunting.', 1.6); flash('red'); snd('ns-out', 'thud', 1);
+      say(pickOf(SAY.hunt)); ctx.banner('RUN', 'Or get close and hold FIGHT IT.', 1.6); flash('red'); snd('ns-out', 'thud', 1);
       ctx.tone({ type: 'sawtooth', f0: 220, f1: 1600, dur: 1.1, vol: 0.14 }); F.forEach(o => ctx.vibrate(o.seat, 400));
     }
     function shoo(c, f) { hunting = Math.max(0, hunting - 1); c.st = 'flee'; c.t = 0; c.hunt = null; f.score += 2; caught++; f.caught++; rate(0.1); say(`${f.seat.name} DROVE IT OFF`); tellCrew(f, 'YOU DROVE IT OFF'); snd('ns-kick', 'thud', 1); card(); }
     function take(c, f) { // it got you
       hunting = Math.max(0, hunting - 1); c.st = 'drag'; c.t = 0; c.drag = f; c.hunt = null; c.speed = 8;
       f.taken = { t: 0, bangs: 0, st: 'drag' }; f.takenN++; takenN++; f.score -= 1; f.hold = null; f.ch.hold(null); f.kick = 0; f.kickOn = null; rate(-0.3);
-      say(pickOf(SAY.taken(f.seat.name))); ctx.banner('TAKEN', `${f.seat.name} is in the fog`, 2); flash('black'); ctx.vibrate(f.seat, 900); screen(f); card();
-      tellCrew(f, 'YOU ARE IN THE FOG');
+      say(pickOf(SAY.taken(f.seat.name))); ctx.banner('TAKEN', `${f.seat.name} taps BANG to get back`, 2); flash('black'); ctx.vibrate(f.seat, 900); screen(f); card();
+      tellCrew(f, 'TAKEN. Tap BANG fast.');
       if (AUTO) { doppelFor = f.seat; doppelT = 4 + rnd() * 3; } // something will be back soon wearing your face
     }
-    function backIn(f) { f.taken = null; f.x = DI.x; f.z = DI.z + 0.4; f.stun = 0.6; f.ui = ''; screen(f); say(pickOf(SAY.back(f.seat.name))); tellCrew(f, 'BACK INSIDE'); card(); }
+    function backIn(f) { f.taken = null; f.x = DI.x; f.z = DI.z + 0.4; f.stun = 0.6; f.ui = ''; screen(f); say(pickOf(SAY.back(f.seat.name))); tellCrew(f, 'YOU ARE BACK'); card(); }
     function powerCut() { if (outage) return; outage = true; snd('ns-out', 'thud', 0.7); ctx.tone({ type: 'sine', f0: 120, f1: 40, dur: 1.2, vol: 0.2 }); say('THE POWER WENT OUT'); el.power.classList.add('on'); F.forEach(f => { f.ui = ''; }); }
     function powerOn(f) { outage = false; el.power.classList.remove('on'); snd('ns-hum', 'ding', 0.6); if (f) { f.score += 1; say(`${f.seat.name} GOT THE POWER BACK`); tellCrew(f, 'POWER BACK'); } F.forEach(o => { o.ui = ''; }); card(); }
     function card() { el.card.forEach((e, i) => { const f = F[i]; txt(cardB[i], f.score); txt(cardI[i], f.taken ? 'IN THE FOG' : f.hold ? ITEMS[f.hold].label : ''); e.classList.toggle('gone', !!f.taken); }); }
@@ -607,10 +607,10 @@ export default {
       for (const c of C) if (!c.gone && c.st !== 'flee') { if (c.mimic) { if (c.st !== 'reveal') reveal(c); } else leave(c, 'happy'); }
       hunting = 0; outage = false; el.power.classList.remove('on'); el.tell.classList.remove('on');
       const best = Math.max(...F.map(f => f.score)), top = !closed && best > 0 ? F.filter(f => f.score === best) : [];
-      for (const f of F) { if (f.taken) { f.x = DI.x; f.z = DI.z + 0.4; } f.taken = null; f.ch.st.move = top.includes(f) ? 'cheer' : 'sulk'; ctx.screen(f.seat, { kind: 'wait', title: closed ? 'CORPORATE CLOSED THE STORE' : '6 AM. THE SUN IS UP.', body: `${f.served} served · ${f.caught} not-humans thrown out${f.wrong ? ` · ${f.wrong} real people thrown out` : ''}${f.takenN ? ` · taken ${f.takenN}×` : ''}` }); }
-      ctx.banner(closed ? 'CLOSED' : '6:00 AM', closed ? `corporate closed the store at ${closedAt} AM` : `the day shift is here. ${caught} things that were not human, thrown out.`, pt);
+      for (const f of F) { if (f.taken) { f.x = DI.x; f.z = DI.z + 0.4; } f.taken = null; f.ch.st.move = top.includes(f) ? 'cheer' : 'sulk'; ctx.screen(f.seat, { kind: 'wait', title: closed ? 'THE STORE GOT CLOSED' : '6 AM. YOU MADE IT.', body: `Served: ${f.served}\nFakes thrown out: ${f.caught}${f.wrong ? `\nReal people thrown out: ${f.wrong}` : ''}${f.takenN ? `\nTaken: ${f.takenN}` : ''}` }); }
+      ctx.banner(closed ? 'CLOSED' : '6:00 AM', closed ? `The rating hit 0 at ${closedAt} AM` : `${caught} fake${caught === 1 ? '' : 's'} thrown out`, pt);
       txt(el.clock, closed ? closedAt : '6:00');
-      G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(3, f.wrong + f.takenN * 2 + f.fed + (closed ? 1 : 0)), give: top.includes(f) ? 2 : 0, win: top.includes(f), note: `${f.score} pts · ${f.served} served · ${f.caught} caught${f.wrong ? ` · ${f.wrong} wrong` : ''}${f.takenN ? ` · taken ${f.takenN}×` : ''}` }));
+      G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(3, f.wrong + f.takenN * 2 + f.fed + (closed ? 1 : 0)), give: top.includes(f) ? 2 : 0, win: top.includes(f), note: `${f.score} points, ${f.served} served, ${f.caught} fakes out${f.wrong ? `, ${f.wrong} wrong` : ''}${f.takenN ? `, taken ${f.takenN}×` : ''}` }));
       G.headline = closed ? `Corporate closed the store at ${closedAt} AM` : top.length ? `${top.map(f => f.seat.name).join(' & ')}: Employee of the Month. The day shift has questions.` : 'Nobody is Employee of the Month';
       if (!closed) sunrise = 0.001;
     }
@@ -630,8 +630,8 @@ export default {
     G.close = () => { stars = 0.05; rate(-1); };
     G.layout = fitCam; G._cc = { camQ, RT, ccCam, deskQ };
 
-    F.forEach(f => { screen(f); ctx.status(f.seat, { msg: 'CLOCKED IN' }); });
-    say(pickOf(SAY.start)); ctx.banner('NIGHT SHIFT', 'keep them happy. spot the ones that are not human.', ctx.test ? 0.8 : 3);
+    F.forEach(f => { screen(f); ctx.status(f.seat, { msg: 'Serve people. Kick out fakes.' }); });
+    say(pickOf(SAY.start)); ctx.banner('NIGHT SHIFT', 'Serve people. Kick out the fakes.', ctx.test ? 0.8 : 3);
 
     // ----- bots -----
     function botThink(f, dt) {
@@ -688,7 +688,7 @@ export default {
     const v3 = new THREE.Vector3();
     G.update = dt => {
       if (phase === 'shift') T += dt; pt -= dt; bigT += dt;
-      if (phase === 'intro' && pt <= 0) { phase = 'shift'; ctx.banner('1:00 AM', 'the shift starts', 1); radio(RADIO[0][1]); radioI = 0; }
+      if (phase === 'intro' && pt <= 0) { phase = 'shift'; ctx.banner('1:00 AM', 'Go!', 1); radio(RADIO[0][1]); radioI = 0; }
       else if (phase === 'over' && pt <= 0 && !G.done) G.done = true;
       const live = phase === 'shift', frac = T / LEN;
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
@@ -796,7 +796,7 @@ export default {
           if (!c.fpath) c.fpath = [...route(c.x, c.z, DI.x, DI.z), [DO.x, DO.z], [c.x * 0.3 + (rnd() - 0.5) * 8, -23.5]];
           const [a, b2, done] = steer(c, c.fpath, c.st === 'drag' ? 6.5 : 9); vx = a; vz = b2;
           const d = c.ch ? c.ch.body : c.body; d.visible = false; (c.legs || []).forEach(l => { l.visible = false; }); layerAll(c.form, true); c.form.scale.setScalar(1.12);
-          if (c.st === 'drag' && c.drag) { const f = c.drag; f.x = c.x - Math.sin(c.h) * 0.9; f.z = c.z - Math.cos(c.h) * 0.9; f.ch.st.move = 'tumble'; if ((done || c.z < -18) && f.taken && f.taken.st === 'drag') { f.taken.st = 'fog'; f.x = (rnd() - 0.5) * 10; f.z = -19; f.h = 0; c.drag = null; ctx.screen(f.seat, { kind: 'one', label: { label: 'BANG ON THE GLASS', sub: 'mash it: get back inside' } }); } } // hand them to the fog once and let go: they may bang their way back in before it is gone
+          if (c.st === 'drag' && c.drag) { const f = c.drag; f.x = c.x - Math.sin(c.h) * 0.9; f.z = c.z - Math.cos(c.h) * 0.9; f.ch.st.move = 'tumble'; if ((done || c.z < -18) && f.taken && f.taken.st === 'drag') { f.taken.st = 'fog'; f.x = (rnd() - 0.5) * 10; f.z = -19; f.h = 0; c.drag = null; ctx.screen(f.seat, { kind: 'one', label: { label: 'BANG', sub: 'tap fast to get back' } }); } } // hand them to the fog once and let go: they may bang their way back in before it is gone
           if (done || c.z < -22) { if (c.drag && c.drag.taken && c.drag.taken.st === 'drag') { c.drag.taken.st = 'fog'; c.drag.x = 0; c.drag.z = -19; } drop(c); continue; }
         }
         else if (c.st === 'hunt') {

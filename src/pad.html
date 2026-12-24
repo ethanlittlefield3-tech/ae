@@ -63,6 +63,10 @@ body:not(.land) #scr .zone.l,body:not(.land) #scr.two .zone.r{top:30%}
 .sheet{position:absolute;inset:0;overflow-y:auto;touch-action:pan-y;padding:14px 16px 20px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
 .sheet h2{margin:0;font:800 clamp(20px,5.5vmin,30px)/1.1 var(--font);letter-spacing:.06em;color:var(--acc);text-transform:uppercase}
 .sheet .body{font:600 clamp(17px,4.6vmin,24px)/1.35 var(--font);color:#EDF3EA;white-space:pre-line}
+/* a card of rules: the words in one part, READY in the other, both always on the screen (side by side when the phone lies down) */
+.sheet.card{overflow:hidden;display:grid;grid-template:minmax(0,1fr) auto auto/minmax(0,1fr);gap:10px} .sheet.card .read{overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.sheet.card .body{margin-top:10px;white-space:normal;font-size:clamp(19px,5.4vmin,28px)} .sheet.card .body b{color:var(--acc)} .sheet.card .body .who{font-weight:800;letter-spacing:.1em;font-size:.8em;color:#A0B0A6} .sheet.card .body .gap{height:.55em}
+body.land .sheet.card{grid-template:minmax(0,1fr) auto/minmax(0,1.35fr) minmax(0,1fr);column-gap:18px} body.land .sheet.card .read{grid-row:1/3} body.land .sheet.card .opts{align-self:center;grid-template-columns:1fr;max-height:100%;overflow-y:auto} body.land .sheet.card .body{font-size:clamp(15px,4.4vmin,22px)}
 .sheet .sub{font:500 14px/1.3 var(--font);color:#A0B0A6}
 .sheet.center{justify-content:center;align-items:center;text-align:center}
 .sheet h2::after{content:"";display:block;width:2.2em;height:4px;margin-top:.3em;border-radius:99px;background:currentColor;opacity:.9;transform:rotate(-1.5deg);transform-origin:left}

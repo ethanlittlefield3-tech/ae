@@ -32,11 +32,11 @@ export default {
   id: 'bear', title: 'BEAR CAMP', color: '#7BD389', phoneBg: '#07120B', music: 'bear', musicVol: 0.45,
   tagline: 'There is a bear. Be faster than one friend.',
   tags: ['Top-down', 'Last camper standing', '3 rounds'],
-  story: 'Somebody left the hot dogs out, and now there is a bear in the campsite. You do not have to outrun the bear. You only have to outrun your friends, and the forest is very, very dark.',
-  how: ['Move with the stick. The bear goes for whoever is closest, and it gets faster.', 'When it REARS UP it is about to charge in a straight line. Get off the red strip.', 'The button SHOVES the friend in front of you onto their backside. Nobody there? You DIVE.', 'Eaten? You come back as a RACCOON. Run into people and press TRIP.', 'The last camper standing wins the round. Three rounds.'],
-  phone: 'Stick: run.\nButton: SHOVE a friend, or DIVE (as a raccoon: TRIP).',
-  drinks: 'The first one eaten each round drinks 1. Whoever wins the most rounds hands out 2.',
-  wins: 'Most rounds survived wins.',
+  story: 'There is a bear in the camp. Do not be the slowest.',
+  how: ['The bear chases whoever is closest.', 'When it stands up, it is about to charge. Get off the red strip.', 'SHOVE a friend to knock them down. Nobody close? You DIVE.', 'Eaten? Come back as a raccoon and TRIP people.'],
+  phone: 'Stick: run\nButton: SHOVE or DIVE\nEaten? TRIP a friend',
+  drinks: 'First one eaten: drink 1. Most rounds won hands out 2.',
+  wins: 'Be the last one the bear has not eaten.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, ROUNDS = Math.max(1, ctx.opt('rounds', 3)), LIMIT = Math.max(10, ctx.opt('round', 90)), L = ctx.quality.L();
@@ -199,7 +199,7 @@ export default {
     hud.innerHTML = `<div class="rec"><i></i>REC</div><div class="stamp"></div><div class="batt"><b></b></div><div class="mode">NIGHT MODE · CAM 2</div>
       <div class="roster">${Cs.map(c => `<span style="--pc:${ctx.color(c.seat)}">${c.seat.name}<b></b></span>`).join('')}</div><div class="say"></div><div class="claw"><i></i><i></i><i></i></div>`;
     const el = { stamp: hud.querySelector('.stamp'), say: hud.querySelector('.say'), batt: hud.querySelector('.batt b'), claw: hud.querySelector('.claw'), roster: [...hud.querySelectorAll('.roster span')] };
-    let hot = null; const mark = c => { if (c === hot) return; const tell = (o, msg) => { if (o && !o.out) ctx.status(o.seat, { msg }); }; tell(hot, `ROUND ${round} OF ${ROUNDS}`); hot = c; tell(hot, 'IT WANTS YOU'); el.roster.forEach((e, i) => e.classList.toggle('hot', Cs[i] === hot)); }; // whose turn it is to run: on their phone and in the list
+    let hot = null; const mark = c => { if (c === hot) return; const tell = (o, msg) => { if (o && !o.out) ctx.status(o.seat, { msg }); }; tell(hot, `ROUND ${round} OF ${ROUNDS}`); hot = c; tell(hot, 'BEAR IS AFTER YOU: RUN'); el.roster.forEach((e, i) => e.classList.toggle('hot', Cs[i] === hot)); }; // whose turn it is to run: on their phone and in the list
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 3; };
     const roster = () => el.roster.forEach((e, i) => { const c = Cs[i]; e.classList.toggle('out', c.out); e.querySelector('b').textContent = (c.out ? ' 🦝' : '') + (c.wins ? ' ' + '★'.repeat(c.wins) : ''); });
 
@@ -209,7 +209,7 @@ export default {
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), dist = (ax, az, bx, bz) => { const x = ax - bx, z = az - bz; return Math.sqrt(x * x + z * z); };
     const roar = (v = 1) => { ctx.sfx(ctx.hasSound('bc-roar') ? 'bc-roar' : 'thud', v, 0.6); ctx.tone({ type: 'sawtooth', f0: 125, f1: 52, dur: 0.8, vol: 0.18 * v }); ctx.noise({ dur: 0.6, vol: 0.12 * v, f: 420 }); };
 
-    const humanScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'SHOVE', sub: 'a friend in front · nobody there: DIVE' }] });
+    const humanScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'SHOVE', sub: 'nobody close? you DIVE' }] });
     function restand() { // everything the bear broke stands again
       for (const t of tents) { t.flat = false; t.up = 1; }
       for (const t of loose) { t.flat = false; t.hp = t.kind === 'rock' ? 2 : 1; t.v = null; t.jolt = 0; t.g.visible = true; t.g.position.set(t.x, 0, t.z); t.g.rotation.set(0, 0, 0); t.g.scale.set(1, 1, 1); } lit(); layStones();
@@ -219,7 +219,7 @@ export default {
       Cs.forEach((c, i) => { const a = i / n * PI * 2 + 0.3; Object.assign(c, { x: Math.cos(a) * 4, z: Math.sin(a) * 3.3, h: a, vx: 0, vz: 0, out: false, stun: 0, up: 0, wind: 0, rh: a, cool: 0, want: 0, act: 0, dive: 0, fly: 0, hop: 0 }); c.ch.root.visible = true; c.coon.visible = false; c.ctag.visible = true; c.ch.st.move = 'stand'; c.ch.st.spin = 0; c.warn.visible = false; humanScreen(c); ctx.status(c.seat, { msg: `ROUND ${round} OF ${ROUNDS}` }); });
       restand(); way.t = 0;
       const s = rnd() < 0.5 ? -1 : 1; Object.assign(bear, { x: s * (AX + 3), z: (rnd() - 0.5) * 3, h: -s * PI / 2, v: 0, tgt: null, eats: 0, on: false, st: 'watch', t: 0, next: 4.5, hid: 0, wise: 0, leap: 0, fast: 0, up: 0, open: 0, roll: 0, swipe: 0, lean: 0 }); // it comes up one of the two trails
-      roster(); say(round === 1 ? 'SOMETHING IS IN THE TREES' : `ROUND ${round}. IT IS STILL HUNGRY.`); ctx.banner(`ROUND ${round}`, 'do not be the closest one', ctx.test ? 0.8 : 2.4);
+      roster(); say(round === 1 ? 'SOMETHING IS IN THE TREES' : `ROUND ${round}. IT IS STILL HUNGRY.`); ctx.banner(`ROUND ${round}`, 'the bear chases whoever is closest', ctx.test ? 0.8 : 2.9);
     }
     function eat(c) { // a swipe, and they fly: they land across the camp as a raccoon
       c.out = true; c.eaten++; c.stun = c.dive = 0; c.warn.visible = false; c.fly = FLY; c.fx = c.x; c.fz = c.z;
@@ -227,14 +227,14 @@ export default {
       if (!firstOut) { firstOut = c; c.first++; }
       bear.eats++; bear.st = 'eat'; bear.t = 1.35; bear.swipe = 1; bear.v = 0; bear.tgt = null; bear.next = Math.max(bear.next, 2); lane.visible = false; shake = 0.9; slow = 0.22; roar(); ctx.sfx('thud', 0.9); ctx.vibrate(c.seat, 500); puff(c.x, 0.7, c.z, 10, 3.5, 0.2);
       el.claw.classList.remove('on'); void el.claw.offsetWidth; el.claw.classList.add('on'); say(pickOf(SAY.eat(c.seat.name))); roster();
-      ctx.screen(c.seat, { kind: 'stick', hint: 'You are a raccoon now', buttons: [{ label: 'TRIP', sub: 'run into a camper' }] }); ctx.status(c.seat, { msg: 'RACCOON' });
+      ctx.screen(c.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'TRIP', sub: 'get close to a friend' }] }); ctx.status(c.seat, { msg: 'EATEN: YOU ARE A RACCOON' });
     }
     function endRound() {
       const left = Cs.filter(c => !c.out); phase = 'over'; hot = null; for (const c of Cs) c.ctag.visible = false; pt = ctx.test ? 1.2 : 3.4; lane.visible = false;
       for (const c of left) { c.wins++; c.dive = c.stun = c.act = 0; c.ch.st.spin = 0; c.ch.st.move = 'cheer'; }
-      ctx.banner(left.length ? `${left.map(c => c.seat.name).join(' & ')} SURVIVED` : 'THE BEAR ATE EVERYONE', firstOut ? `${firstOut.seat.name} went first: that is a sip` : '', pt);
+      ctx.banner(left.length ? `${left.map(c => c.seat.name).join(' & ')} SURVIVED` : 'THE BEAR ATE EVERYONE', firstOut ? `${firstOut.seat.name} was eaten first and drinks 1` : '', pt);
       ctx.sfx(ctx.hasSound('bc-win') ? 'bc-win' : 'ding', 0.8); roster(); bear.on = false;
-      for (const c of Cs) { c.warn.visible = false; ctx.screen(c.seat, { kind: 'wait', title: c.out ? 'Eaten' : 'You survived', body: c === firstOut ? 'You went first. Drink.' : c.out ? 'Mmm. Crunchy.' : 'For now.' }); }
+      for (const c of Cs) { c.warn.visible = false; ctx.screen(c.seat, { kind: 'wait', title: c.out ? 'Eaten' : 'You survived', body: c === firstOut ? 'You were eaten first. Drink 1.' : c.out ? 'Mmm. Crunchy.' : 'For now.' }); }
     }
     function finish() {
       const best = Math.max(...Cs.map(c => c.wins)), top = Cs.filter(c => c.wins === best && best > 0);

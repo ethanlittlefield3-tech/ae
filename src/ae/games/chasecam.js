@@ -19,14 +19,14 @@ const RUN = 7, SPRINT = 9.2, SLOW = 4.6, BOOST = 9.8, LATV = 5.2, JUMPV = 6.2, G
 const BACK = 7.6, TIGHT = 1.5, CAMY = 3.3, BIKE = 8.5, OFF = 2, GRACE = 2.2, DOWN = 0.6, SLIDE_T = 0.7, LOG = [];
 const PRESS = 0.18, EDGE = 0.1, CRANE = 12.5, RELOAD = 4, YELLOW = 0xffd23a, BLUE = 0x4fd8ff; // BIKE: its top speed, under a sprint's: a star on an energy drink pulls ahead of the bike too, and does not have everybody cut at once; TIGHT: how much closer the bike rides by the end of a scene; PRESS: a tap this early still counts; EDGE: how long feet hang on past a roof's edge
 const SETS = [
-  { id: 'roofs', name: 'THE ROOFTOPS', tip: 'jump the gaps between buildings', bg: 0x3b2c4c, fog: [26, 74], hemi: [0xffd8c8, 0x2a2440, 1.35], sun: [0xffa070, 2.1], floor: 0x9a94a4, side: 0x7a7080 },
-  { id: 'market', name: 'THE MARKET', tip: 'carts cross the street. slide under the signs', bg: 0x9cc6e6, fog: [34, 86], hemi: [0xffffff, 0x6a5a40, 1.5], sun: [0xfff0d0, 2.3], floor: 0xc4ab88, side: 0x8a7a60 },
-  { id: 'tunnel', name: 'THE SUBWAY', tip: 'pillars split the platform. stay on the star\'s side', bg: 0x0c0e14, fog: [16, 52], hemi: [0xc4d4f4, 0x4a3c30, 2.1], sun: [0xc8d8ff, 0.9], floor: 0x7c7e8c, side: 0x9ac4cc, dark: true },
+  { id: 'roofs', name: 'THE ROOFTOPS', tip: 'JUMP the gaps', bg: 0x3b2c4c, fog: [26, 74], hemi: [0xffd8c8, 0x2a2440, 1.35], sun: [0xffa070, 2.1], floor: 0x9a94a4, side: 0x7a7080 },
+  { id: 'market', name: 'THE MARKET', tip: 'SLIDE under signs. Dodge the carts', bg: 0x9cc6e6, fog: [34, 86], hemi: [0xffffff, 0x6a5a40, 1.5], sun: [0xfff0d0, 2.3], floor: 0xc4ab88, side: 0x8a7a60 },
+  { id: 'tunnel', name: 'THE SUBWAY', tip: 'Stay on the star\'s side of the wall', bg: 0x0c0e14, fog: [16, 52], hemi: [0xc4d4f4, 0x4a3c30, 2.1], sun: [0xc8d8ff, 0.9], floor: 0x7c7e8c, side: 0x9ac4cc, dark: true },
 ];
 const YELL = {
   start: ['AND... ACTION!', 'ROLLING! GO GO GO!', 'THIS IS THE BIG ONE. ACTION!'],
   star: n => [`NEW STAR: ${n}`, `${n} TAKES THE LEAD ROLE`, `GIVE ME MORE ${n}!`, `${n} IS THE STAR NOW`],
-  warn: n => [`${n}, YOU'RE OUT OF FRAME!`, `WHERE IS ${n}?`, `GET IN THE SHOT ${n}!`],
+  warn: n => [`${n}, GET BACK IN THE PICTURE!`, `${n}, CATCH UP!`],
   cut: n => [`CUT ${n}!`, `${n} IS OFF THE MOVIE`, `${n}: THANK YOU, NEXT`, `SOMEONE GET ${n} A STUNT DOUBLE`],
   fall: n => [`${n} FELL OFF A BUILDING. IN THE SCRIPT? NO.`, `${n} MISSED THE JUMP. KEEP ROLLING!`],
   trip: (a, b) => [`${a} SLID INTO ${b}. BEAUTIFUL.`, `${a} TRIPPED ${b}! KEEP IT!`],
@@ -39,11 +39,11 @@ export default {
   id: 'chasecam', title: 'CHASE CAM', color: '#FF3D5A', phoneBg: '#14060A', music: 'strungout', musicVol: 0.42,
   tagline: 'The camera only follows the star. Fall out of the shot and you are cut.',
   tags: ['Over the shoulder', 'Last one in the shot', '3 scenes'],
-  story: 'You are the stunt runners in the big chase of a very expensive action movie. There is one camera, on the back of a motorbike, and the director only films the star: whoever is out in front. Everyone else has to stay in the shot. Over the rooftops, through the market, down into the subway. Fall out of frame and you are cut from the movie.',
-  how: ['You run by yourself. Stick LEFT and RIGHT to steer, push it UP to sprint (watch the bar), pull it DOWN to ease off.', 'JUMP clears crates and the gaps between roofs. SLIDE gets under signs and pipes, and sliding into someone trips them.', 'The camera rides behind whoever is in front. Drop behind it, run wide out of the frame, or take the other side of a wall and you have a second and a half to get back in. The bike never slows down, so even the star can be cut.', 'Cut? You join the stunt crew: drop crates in front of the star. Last one in the shot, or first to the end, is the star of the scene.'],
-  phone: 'Stick: steer. Up to sprint.\nJUMP and SLIDE.\nCut? DROP A CRATE in front of the star.',
-  drinks: 'Every cut is a sip (falling off a roof is two). The biggest star hands out 3.',
-  wins: 'Star of a scene 3 points, still in the shot at the end 1, a crate that trips someone 1. Most points wins.',
+  story: 'You are in a movie chase. The camera follows the star: whoever is in front. Stay in the picture.',
+  how: ['You run by yourself. Steer, and push UP to sprint.', 'Yellow arrows: JUMP. Blue bars: SLIDE.', 'Out of the picture for 2 seconds: you are cut.', 'Cut? Drop crates in front of the star. Trip a friend and you are back in.'],
+  phone: 'Stick left and right: steer\nStick up: sprint\nJUMP and SLIDE\nCut: DROP A CRATE',
+  drinks: 'Cut: drink 1. Fell off a roof: drink 2. The winner hands out 3.',
+  wins: 'Most points. Be the last one in the picture, or first to the end.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L();
@@ -269,22 +269,22 @@ export default {
       scene, camera, done: false, results: [], headline: '', C, crates, at, LOG,
       get feats() { return feats; }, get phase() { return phase; }, get sc() { return sc; }, get set() { return SET.id; }, get lead() { return lead; }, get camD() { return camD; }, get camLat() { return camLat; }, get END() { return END; }, get rt() { return rt; },
     };
-    const runScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Steer · push up to sprint', buttons: [{ label: 'JUMP', sub: 'crates and gaps' }, { label: 'SLIDE', sub: 'under signs, into people' }] });
-    const crewScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Swing over the road', buttons: [{ label: 'DROP A CRATE', sub: c.back ? 'trip someone: 1 point' : 'trip someone and you are back in' }] });
+    const runScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Steer · up: sprint', buttons: [{ label: 'JUMP', sub: 'over crates and gaps' }, { label: 'SLIDE', sub: 'under signs, into friends' }] });
+    const crewScreen = c => ctx.screen(c.seat, { kind: 'stick', hint: 'Swing left and right', buttons: [{ label: 'DROP A CRATE', sub: c.back ? 'trip a friend: 1 point' : 'trip one: back in' }] });
     const tell = (c, msg) => { if (c.msg !== msg) { c.msg = msg; ctx.status(c.seat, { msg }); } };
 
     function startScene() {
-      sc++; SET = SETS[FORCE >= 0 ? FORCE % 3 : (sc - 1) % 3]; phase = 'intro'; pt = ctx.test ? 1 : 3.4; rt = 0; lead = null; star = null; close = 0; kick = 0;
+      sc++; SET = SETS[FORCE >= 0 ? FORCE % 3 : (sc - 1) % 3]; phase = 'intro'; pt = ctx.test ? 1 : 4.4; rt = 0; lead = null; star = null; close = 0; kick = 0;
       buildTrack(); hud.classList.toggle('dark', !!SET.dark); hud.classList.remove('wrap');
       C.forEach((c, i) => {
         const row = Math.floor(i / 4), col = i % 4, inRow = Math.min(4, n - row * 4);
         Object.assign(c, { d: 8 - row * 1.3, lat: (col - (inRow - 1) / 2) * 1.6, v: 0, y: 0, vy: 0, down: 0, slide: 0, slideCD: 0, stam: 1, boost: 0, offT: 0, out: false, fall: false, hideT: 0, crateT: 0, safeT: 0, fumble: null, warned: 0, jb: 0, sb: 0, gapT: 0, aim: 0, sway: 0, back: false, yaw: 0, why: '', msg: '' });
-        c.ch.root.visible = true; c.ch.st.move = 'stand'; c.ch.st.spin = 0; c.ring.visible = true; runScreen(c); tell(c, `SCENE ${sc}: ${SET.name}`);
+        c.ch.root.visible = true; c.ch.st.move = 'stand'; c.ch.st.spin = 0; c.ring.visible = true; runScreen(c); tell(c, n > 1 ? 'STAY IN THE PICTURE' : 'DO NOT LET THE CAMERA PASS');
       });
       camD = 8 - BACK; craneD = 8 + CRANE; camLat = 0.8; pace = 0;
       el.slate.innerHTML = `SCENE <b>${sc}</b>/${SCENES} · ${SET.name}`; el.star.textContent = ''; cast();
-      ctx.banner(`SCENE ${sc}`, `${SET.name.toLowerCase()}: ${SET.tip}`, ctx.test ? 0.8 : 3);
-      say(n === 1 ? 'ONE RUNNER. ONE CAMERA. DO NOT LET THE BIKE PASS YOU.' : 'QUIET ON SET...', 3);
+      ctx.banner(`SCENE ${sc}`, `${SET.name}: ${SET.tip}`, ctx.test ? 0.8 : 3);
+      say(n === 1 ? 'DO NOT LET THE CAMERA PASS YOU' : 'STAY IN THE PICTURE', 3.4);
     }
     function cut(c, why) {
       if (c.out || G.safe) return;
@@ -292,7 +292,7 @@ export default {
       c.out = true; c.cuts++; c.offT = OFF; c.hideT = why === 'fall' ? 1.6 : 0.9; c.ring.visible = false; c.slide = 0; c.boost = 0; c.crateT = T + 2; c.ch.st.move = why === 'fall' ? 'panic' : 'sulk';
       if (why === 'fall') { c.falls++; c.fall = true; c.vy = -1; }
       snd('cc-clap', 0.9, 'buzz'); ctx.vibrate(c.seat, 400); stamp('CUT!'); say(pickOf(why === 'fall' ? YELL.fall(c.seat.name) : YELL.cut(c.seat.name)), 2.6);
-      crewScreen(c); tell(c, why === 'fall' ? 'FELL OFF THE ROOF' : 'CUT FROM THE MOVIE'); cast();
+      crewScreen(c); tell(c, why === 'fall' ? 'YOU FELL · DRINK 2' : 'YOU ARE CUT · DRINK 1'); cast();
     }
     // a crate of theirs tripped someone: they drop off the wire beside the star, once a scene
     function comeback(c) {
@@ -305,10 +305,10 @@ export default {
     function endScene(winner, why) {
       phase = 'over'; pt = ctx.test ? 1.4 : 3.6; hud.classList.add('wrap'); star = winner; stampT = sayT = 0;
       for (const c of C) { if (c.out) { c.ch.root.visible = c.ring.visible = false; } else c.pts += 1; }
-      if (winner) { winner.pts += 2; winner.stars++; ctx.banner(`${winner.seat.name} IS THE STAR`, why === 'finish' ? 'first to the end of the scene' : why === 'clock' ? 'in front when the film ran out' : 'last one in the shot', pt); snd('cc-win', 0.8, 'ding'); }
-      else ctx.banner('THAT\'S A WRAP', 'nobody made the cut', pt);
+      if (winner) { winner.pts += 2; winner.stars++; ctx.banner(`${winner.seat.name} IS THE STAR`, why === 'finish' ? 'first to the end' : why === 'clock' ? 'in front when time ran out' : 'last one in the picture', pt); snd('cc-win', 0.8, 'ding'); }
+      else ctx.banner('EVERYONE IS CUT', '', pt);
       cast();
-      for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: c === winner ? 'You are the star' : c.out ? 'Cut' : 'You made the cut', body: winner ? `${winner.seat.name} is the star of scene ${sc}.` : 'Nobody made the cut.' });
+      for (const c of C) ctx.screen(c.seat, { kind: 'wait', title: c === winner ? 'You are the star' : c.out ? 'You were cut' : 'You stayed in', body: c === winner ? '3 points.' : `${c.out ? '' : '1 point. '}${winner ? `${winner.seat.name} is the star.` : 'Everyone was cut.'}` });
     }
     function finish() {
       const best = Math.max(...C.map(c => c.pts)), top = C.filter(c => c.pts === best && best > 0);
@@ -419,13 +419,13 @@ export default {
       for (const c of live) {
         const p = at(c.d); V.set(p.x + p.nx * c.lat, 0.9 + c.y, p.z + p.nz * c.lat);
         const vz = Q.copy(V).applyMatrix4(inv).z; V.project(camera);
-        const back = vz > -1 || V.y < -1.12, far = Math.abs(V.x) > 1.0; let off = back || far; c.why = back ? 'SPRINT!' : 'TOO WIDE';
+        const back = vz > -1 || V.y < -1.12, far = Math.abs(V.x) > 1.0; let off = back || far; c.why = back ? 'SPRINT!' : 'GO TO THE MIDDLE';
         // the other side of a fork from the camera
         if (!off) for (const f of feats) if (f.k === 'split' && f.side && camD > f.d - f.l / 2 - 3 && behindWall(c, f)) { off = true; c.why = 'BEHIND THE WALL'; break; }
         c.offV = V.x; c.offBehind = vz > -1;
         if (off && rt < GRACE) off = false; // (the shot settles first)
-        if (off) { if (c.offT > 0.2) tell(c, 'OUT OF THE SHOT: ' + c.why); c.offT += dt; if (c.offT > 0.35 && T > c.warned) { c.warned = T + 4; if (!c.seat.bot) ctx.vibrate(c.seat, 90); if (Math.random() < 0.5) say(pickOf(YELL.warn(c.seat.name)), 1.5); } }
-        else { c.offT = Math.max(0, c.offT - dt * 2); if (!c.offT) tell(c, c === lead ? 'YOU ARE THE STAR' : 'IN THE SHOT'); }
+        if (off) { if (c.offT > 0.2) tell(c, 'OUT OF THE PICTURE: ' + c.why); c.offT += dt; if (c.offT > 0.35 && T > c.warned) { c.warned = T + 4; if (!c.seat.bot) ctx.vibrate(c.seat, 90); if (Math.random() < 0.5) say(pickOf(YELL.warn(c.seat.name)), 1.5); } }
+        else { c.offT = Math.max(0, c.offT - dt * 2); if (!c.offT) tell(c, c === lead ? 'YOU ARE THE STAR' : 'YOU ARE IN THE PICTURE'); }
       }
       const due = live.filter(c => c.offT >= OFF);
       if (due.length) {
@@ -454,7 +454,7 @@ export default {
             const sx = c.seat.bot ? Math.max(-1, Math.min(1, (c.botLat - c.aim) * 1.5)) : k.x;
             c.aim = Math.max(-HW + 0.8, Math.min(HW - 0.8, c.aim + sx * 5 * dt)); c.sway += (sx * 0.35 - c.sway) * Math.min(1, dt * 6);
             c.jb = !c.seat.bot && k.pressed(0) ? 0.4 : c.jb - dt;
-            if (T > c.crateT) { tell(c, 'CRATE READY'); if ((c.seat.bot ? Math.random() < dt * 0.6 : c.jb > 0) && dropCrate(c)) { c.jb = 0; c.crateT = T + RELOAD; tell(c, 'NEXT CRATE COMING'); } }
+            if (T > c.crateT) { tell(c, 'CRATE READY! DROP IT'); if ((c.seat.bot ? Math.random() < dt * 0.6 : c.jb > 0) && dropCrate(c)) { c.jb = 0; c.crateT = T + RELOAD; tell(c, 'NEXT CRATE COMING'); } }
           }
           continue;
         }

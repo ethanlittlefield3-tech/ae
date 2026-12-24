@@ -16,12 +16,12 @@ const PI = Math.PI, RX = 18, RZ = 11, CS = 1.35, VMAX = 10, HEAVY = 0.86, ACC = 
 const GRAB_V = 21, GRAB_T = 0.22, REACH = 1.7, BUFFER = 0.25, KICK_R = 3.0, KICK_V = 17, KICK_STUN = 0.7, PEEK = 2.5, NFX = 48;
 const LOSE_STUN = 0.55, BIRD_R = 1.1, BIRD_V = 11, WARN = 1.6, PICK_R = 1.4, QUIET = 1.5, CLOUD_Y = 2.4, MAXB = 8, NSTREAK = 70, NDECK = 36;
 const SAY = {
-  steal: (a, b) => [`${a} RIPPED IT OFF ${b}`, `${a} HAS THE CHUTE`, `${b} IS A ROCK NOW`, `${a} SAYS MINE`, `${b} GOT MUGGED AT 300 MPH`],
-  bird: n => [`${n} HIT A GOOSE`, `GOOSE 1, ${n} 0`, `${n} GOT HONKED`, `THE CHUTE IS LOOSE`],
+  steal: (a, b) => [`${a} RIPPED IT OFF ${b}`, `${a} HAS THE PARACHUTE`, `${b} IS A ROCK NOW`, `${a} SAYS MINE`, `${b} GOT MUGGED AT 300 MPH`],
+  bird: n => [`${n} HIT A GOOSE`, `GOOSE 1, ${n} 0`, `${n} GOT HONKED`, `THE PARACHUTE IS LOOSE`],
   loose: ['IT\'S LOOSE', 'GRAB IT', 'FREE PARACHUTE'],
   cloud: n => [`${n} IS IN THE CLOUDS`, `WHERE DID ${n} GO`],
   kick: n => [`${n} SAID BACK OFF`, `${n} KICKED THE CROWD`],
-  low: ['3,000 FEET: EVERYTHING IS FASTER', '3,000 FEET: GRAB, GRAB, GRAB'],
+  low: ['LAST CHANCE! GRAB IT!'],
   pond: ['THE POND IS FULL', 'EVERYONE ELSE FOUND THE POND', 'BELLY FLOPS ALL ROUND'],
 };
 // how far out (x, z) is: over 1 is past the edge of the sky, and k * (x, z) is back on it. (An ellipse cut the corners off: the TV
@@ -104,11 +104,11 @@ export default {
   id: 'parachute', title: 'LAST PARACHUTE', color: '#4FC3FF', phoneBg: '#0B2A44', music: 'highjack', musicVol: 0.4,
   tagline: 'Seven friends. One plane. One parachute.',
   tags: ['Skydive', 'Everyone for themselves', '3 jumps'],
-  story: 'The pilot said the plane was fine. The pilot was wrong. There is one parachute on board and seven of you, and the door is already open. It is a long way down. Whoever is wearing it at 1,000 feet gets to pull.',
-  how: ['Everyone falls together, seen from above. The stick flies you around the sky.', 'No chute? GRAB rips it off whoever wears it: get close first. Wearing it? You are heavier, and KICK shoves everyone near you away.', 'Clouds hide whoever is inside them. Geese knock the chute loose: then it flutters free, and the first to touch it has it.', 'Whoever wears the chute at 1,000 feet pulls and lands. Three jumps.'],
-  phone: 'Stick flies. No chute: GRAB rips it off them.\nWearing it: KICK shoves them off.',
-  drinks: 'Whoever wears it at 1,000 feet lands and hands out 2. Everyone else drinks 1 for every jump.',
-  wins: 'Most landings wins; on a tie, the longest time wearing the chute.',
+  story: 'You all jumped out of a plane. There is only one parachute.',
+  how: ['Fly to whoever has the parachute and GRAB it.', 'Got it? KICK everyone away.', 'Clouds hide you, but not for long. Geese knock the parachute loose.', 'Whoever wears it at 1,000 feet lands safely.'],
+  phone: 'Stick: fly\nGRAB: take the parachute\nWearing it: KICK friends away',
+  drinks: 'Every jump: land with it and hand out 2. Everyone else drinks 1.',
+  wins: 'Land with the parachute the most times.',
 
   create(ctx) {
     const { players, hud } = ctx, TEST = ctx.test;
@@ -188,12 +188,12 @@ export default {
     // ----- the TV: a wrist altimeter, the jump, who wears it -----
     hud.innerHTML = `<div class="lp-white"></div><div class="lp-top"><span class="lp-jump"></span><span class="lp-who"></span></div>
       <div class="lp-alt"><div class="lp-dial"><i class="lp-red"></i><b class="lp-needle"></b><span class="lp-ft">12,000 FT</span></div></div>
-      <div class="lp-roster"></div><div class="lp-say"></div><div class="lp-honk">HONK</div><div class="lp-count"><small>PULL IN</small><b></b></div><div class="lp-edge"></div>`;
+      <div class="lp-roster"></div><div class="lp-say"></div><div class="lp-honk">HONK</div><div class="lp-count"><small>OPENS IN</small><b></b></div><div class="lp-edge"></div>`;
     const $ = s => hud.querySelector(s), el = { jump: $('.lp-jump'), who: $('.lp-who'), needle: $('.lp-needle'), ft: $('.lp-ft'), roster: $('.lp-roster'), say: $('.lp-say'), honk: $('.lp-honk'), white: $('.lp-white'), alt: $('.lp-alt'), count: $('.lp-count'), num: $('.lp-count b') };
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 2.4; };
     let dirty = true;
     const roster = () => { el.roster.innerHTML = [...F].sort((a, b) => b.landed - a.landed || a.i - b.i).map(f => `<span style="--pc:${ctx.color(f.seat)}" class="${C.who === f.i ? 'has' : ''}"><em>${esc(f.seat.name)}</em><b>${'▼'.repeat(f.landed) || '·'}</b></span>`).join('');
-      const w = C.who >= 0 ? F[C.who] : null; el.who.innerHTML = w ? `CHUTE: <b style="color:${ctx.color(w.seat)}">${esc(w.seat.name)}</b>${w.cloud ? ' <small>IN A CLOUD</small>' : ''}` : 'CHUTE: <b>LOOSE</b>'; };
+      const w = C.who >= 0 ? F[C.who] : null; el.who.innerHTML = w ? `PARACHUTE: <b style="color:${ctx.color(w.seat)}">${esc(w.seat.name)}</b>${w.cloud ? ' <small>IN A CLOUD</small>' : ''}` : 'PARACHUTE: <b>NOBODY HAS IT</b>'; };
 
     let T = 0, phase = 'intro', pt = 0, jump = 0, tJ = 0, alt = TOP, lander = -1, lowSaid = false, field = false, count = 0, thruT = 0;
     const G = {
@@ -203,8 +203,8 @@ export default {
     // ----- phones -----
     const phone = f => {
       const has = C.who === f.i;
-      ctx.screen(f.seat, { kind: 'stick', hint: has ? 'Keep it away from them' : 'Chase the chute', buttons: [has ? { label: 'KICK', sub: f.kr ? 'shove them off' : 'catching your breath' } : { label: 'GRAB', sub: 'rip it off them' }] });
-      ctx.status(f.seat, { msg: has ? (f.hid > PEEK ? 'THEY SEE YOUR RIBBON' : lowSaid ? 'HOLD ON TO IT' : 'YOU HAVE THE CHUTE') : C.who < 0 ? 'THE CHUTE IS LOOSE' : 'GET THE CHUTE' });
+      ctx.screen(f.seat, { kind: 'stick', hint: has ? 'Fly away' : 'Fly to the parachute', buttons: [has ? { label: 'KICK', sub: f.kr ? 'push friends away' : 'wait…' } : { label: 'GRAB', sub: C.who < 0 ? 'or just touch it' : 'take the parachute' }] });
+      ctx.status(f.seat, { msg: has ? (f.hid > PEEK ? 'RIBBON SHOWS! LEAVE THE CLOUD' : lowSaid ? 'ALMOST THERE! KEEP IT!' : 'YOU HAVE IT! KEEP IT!') : C.who < 0 ? 'THE PARACHUTE IS LOOSE!' : 'GET THE PARACHUTE' });
     };
     const give = (i, from = -1) => {
       const old = C.who; C.who = i; C.lock = -1;
@@ -226,21 +226,21 @@ export default {
       if (C.who >= 0) C.who = -1; C.x = 0; C.z = 0; C.vx = C.vz = 0; C.lock = -1; scene.add(pack); pack.scale.setScalar(1.4);
       canopy.visible = false; for (const f of F) phone(f);
       el.jump.textContent = `JUMP ${jump} / ${JUMPS}`; el.alt.classList.remove('low'); hud.classList.remove('lp-low'); el.count.classList.remove('on');
-      ctx.banner(`JUMP ${jump}`, 'one parachute · whoever wears it at 1,000 feet lands', TEST ? 0.8 : INTRO); dirty = true;
+      ctx.banner(`JUMP ${jump}`, 'Have the parachute at 1,000 feet', TEST ? 0.8 : INTRO); dirty = true;
     }
     // the picture jumps down to the field: the sky's things go, the field's come
     function setField(on) {
       field = on; yard.visible = on; el.alt.classList.toggle('gone', on); ground.visible = streakI.visible = cloudI.mesh.visible = fluffI.mesh.visible = deckI.mesh.visible = !on;
       if (!on) { for (let k = 0; k < 8; k++) ringI.setMatrixAt(k, _m.makeScale(0, 0, 0)); ringI.instanceMatrix.needsUpdate = true; return; }
       let k = 0; for (const f of F) { f.wet = false; f.spin = 0; f.ch.st.spin = 0; f.slot = f.i === lander ? -1 : k++; }
-      scene.fog.near = 45; scene.fog.far = 170; say(lander < 0 ? 'THE CHUTE LANDED. NOBODY WAS IN IT' : F.length > 1 ? pickOf(SAY.pond) : 'ON THE X'); sayT = 9;
+      scene.fog.near = 45; scene.fog.far = 170; say(lander < 0 ? 'THE PARACHUTE LANDED. NOBODY WAS IN IT' : F.length > 1 ? pickOf(SAY.pond) : 'ON THE X'); sayT = 9;
     }
     function endJump() {
       hud.classList.remove('lp-low'); el.count.classList.remove('on'); phase = 'land'; pt = LAND; lander = C.who; flock = null; canopy.visible = true; canopy.scale.setScalar(0.01); cloudI.mesh.visible = fluffI.mesh.visible = false; sayT = 0;
       const sips = jumpSips(F.length, lander); F.forEach((f, k) => { f.missed += sips[k]; if (k === lander) f.landed++; });
-      if (lander >= 0) { const w = F[lander]; snd('lp-pull', 'ding', 0.8); ctx.banner(`${w.seat.name} PULLS`, 'lands and hands out 2 · everyone else drinks 1', CUT); }
-      else { snd('lp-pull', 'buzz', 0.6); ctx.banner('NOBODY PULLED', 'the chute lands by itself · everyone drinks 1', CUT); }
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f.i === lander ? 'You pulled!' : 'SPLASH', body: f.i === lander ? 'You land. Hand out 2.' : 'You land in the pond. Drink 1.' });
+      if (lander >= 0) { const w = F[lander]; snd('lp-pull', 'ding', 0.8); ctx.banner(`${w.seat.name} LANDS`, 'Hands out 2. Everyone else drinks 1', CUT); }
+      else { snd('lp-pull', 'buzz', 0.6); ctx.banner('NOBODY HAD IT', 'Everyone drinks 1', CUT); }
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f.i === lander ? 'You had it!' : 'No parachute', body: f.i === lander ? 'You land safely. Hand out 2.' : 'You land in the pond. Drink 1.' });
       dirty = true;
     }
     function finish() {

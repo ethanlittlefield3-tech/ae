@@ -41,11 +41,11 @@ export default {
   id: 'gorilla', title: 'GORILLA WARFARE', color: '#A6FF3B', phoneBg: '#120A06', music: 'gorilla', musicVol: 0.42,
   tagline: 'One of you is forty storeys of gorilla. The rest of you live here.',
   tags: ['City smash', 'One gorilla vs everyone', 'Everyone gets a turn'],
-  story: 'Something very big climbed out of the harbour at rush hour, and it is wearing your friend\'s bandana. The news chopper is live over downtown. One of you is the gorilla. The rest of you are commuters with somewhere to be. Every round somebody new gets to be the gorilla.',
-  how: ['Each round one player is the GORILLA. Stomp with the stick. SMASH brings both fists down: buildings crack, then fall on whoever is near.', 'GORILLA: GRAB a little guy in front of you, then THROW them across town. Flattening people runs up the damage bill.', 'LITTLE GUYS: run the streets and slip down the alleys. DIVE rolls you out from under a fist. Grabbed? Mash WRIGGLE.', 'Crates of fireworks lie around. Run over one, then press ROCKET. A few rockets in quick succession and the gorilla is DAZED.'],
-  phone: 'Gorilla: stick stomps, SMASH, GRAB / THROW.\nLittle guys: stick runs, DIVE, ROCKET (find a crate first).',
-  drinks: 'Every time you get flattened, drink 1 (4 at most). The gorilla with the biggest damage bill hands out 3, and anyone never flattened hands out 1.',
-  wins: 'The gorilla with the biggest damage bill wins.',
+  story: 'One of you is a giant gorilla. Everyone else is in the city it is smashing.',
+  how: ['THE GORILLA: SMASH buildings and flatten people. GRAB someone and THROW them.', 'EVERYONE ELSE: run, hide in the alleys and DIVE away from its fists.', 'Grabbed? Mash WRIGGLE.', 'Pick up a red crate and fire the ROCKET. A few hits make the gorilla dizzy.'],
+  phone: 'GORILLA\nStick: walk\nSMASH\nGRAB, then THROW\n\nCITY\nStick: run\nDIVE: dodge\nROCKET: find a red crate first',
+  drinks: 'Flattened: drink 1, 4 at most. Best gorilla hands out 3. Never flattened: hand out 1.',
+  wins: 'Do the most damage when you are the gorilla.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = ctx.test;
@@ -311,8 +311,8 @@ export default {
     // ----- the news broadcast -----
     hud.innerHTML = `<div class="gw-bug"><b>● LIVE</b><span>ACTION 9 · SKY CAM</span></div>
       <div class="gw-clock"><small class="gw-rd"></small><b class="gw-t">0:00</b></div>
-      <div class="gw-bill"><small>DAMAGE SO FAR</small><b>$0M</b><em></em></div>
-      <div class="gw-rk"><small>ROCKETS</small><span></span></div>
+      <div class="gw-bill"><small>DAMAGE</small><b>$0M</b><em></em></div>
+      <div class="gw-rk"><small>ROCKET HITS</small><span></span></div>
       <div class="gw-board">${Cs.map(c => `<div style="--pc:${ctx.color(c.seat)}"><span>${c.seat.name}</span><b></b></div>`).join('')}</div>
       <div class="gw-lower"><i>BREAKING</i><b class="gw-head">GIANT GORILLA LOOSE DOWNTOWN</b><small class="gw-sub"></small></div>
       <div class="gw-tick"><div>${[...TICKER, ...TICKER].map(t => `<span>${t}</span>`).join('')}</div></div>
@@ -334,10 +334,10 @@ export default {
     function screenOf(c) {
       const held = !!ape.held, free = c.flats > SIPS, key = c.ape ? (held ? 'apeH' : 'ape') : c.st === 'held' ? 'held' : c.st === 'flat' || c.st === 'fly' ? (free ? 'flatF' : 'flat') : c.rocket ? 'runR' : 'run';
       if (key === c.scr) return; c.scr = key; // (asked every frame: the screen itself is only made when it changes)
-      ctx.screen(c.seat, c.ape ? { kind: 'stick', hint: 'Stomp', buttons: [{ label: 'SMASH', sub: 'buildings, people, cars' }, { label: held ? 'THROW' : 'GRAB', sub: held ? 'yeet them across town' : 'a little guy in front' }] }
-        : c.st === 'held' ? { kind: 'stick', hint: 'You are in a fist', buttons: [{ label: 'WRIGGLE', sub: 'mash it' }] }
-          : c.st === 'flat' || c.st === 'fly' ? { kind: 'wait', title: 'FLATTENED', body: free ? `${SIPS} drinks is the limit. This one is free.` : phase === 'play' ? 'Drink 1. You are back in a moment.' : 'Drink 1.' }
-            : { kind: 'stick', hint: 'Run', buttons: [{ label: 'DIVE', sub: 'roll out from under a fist' }, { label: 'ROCKET', sub: c.rocket ? 'fire at the gorilla!' : 'run over a red crate first' }] });
+      ctx.screen(c.seat, c.ape ? { kind: 'stick', hint: 'Walk', buttons: [{ label: 'SMASH', sub: 'buildings, people, cars' }, { label: held ? 'THROW' : 'GRAB', sub: held ? 'throw them far away' : 'a person in front' }] }
+        : c.st === 'held' ? { kind: 'stick', hint: 'The gorilla has you', buttons: [{ label: 'WRIGGLE', sub: 'mash it to get free' }] }
+          : c.st === 'flat' || c.st === 'fly' ? { kind: 'wait', title: 'FLATTENED', body: (free ? `No drink: ${SIPS} is the most.` : 'Drink 1.') + (phase === 'play' ? ' You will be back soon.' : '') }
+            : { kind: 'stick', hint: 'Run', buttons: [{ label: 'DIVE', sub: 'dodge the fists' }, { label: 'ROCKET', sub: c.rocket ? 'fire at the gorilla!' : 'find a red crate first' }] });
     }
 
     // ----- the city: put it back up for a new gorilla -----
@@ -373,21 +373,22 @@ export default {
       littles().forEach((c, k) => { const p = outer[(k * 3 + round) % outer.length]; Object.assign(c, { x: p.x + (rnd() - 0.5), z: p.z + (rnd() - 0.5), h: Math.atan2(-p.x, -p.z), vx: 0, vz: 0, st: 'run', t: 0, safe: 0, dive: 0, cool: 0, rocket: false, roundFlats: 0, scr: '' }); c.little++; c.ch.root.visible = true; c.ch.root.scale.setScalar(MAN_S); c.ch.st.spin = 0; c.ch.st.move = 'stand'; c.rk.visible = false; });
       for (let k = 0; k < CRATES(); k++) spawnCrate();
       el.rd.textContent = `ROUND ${round} OF ${APES}`; lowerT = TEST ? 2 : 7; el.head.textContent = `GIANT GORILLA LOOSE DOWNTOWN`; el.sub.textContent = `WITNESSES SAY IT IS "DEFINITELY ${apeC.seat.name}"`;
-      for (const c of Cs) { c.scr = ''; ctx.status(c.seat, { msg: c.ape ? 'YOU ARE THE GORILLA' : `ROUND ${round}: RUN` }); screenOf(c); }
-      ctx.banner(`${apeC.seat.name} IS THE GORILLA`, `round ${round} of ${APES} · everyone else: run`, TEST ? 0.9 : 3);
+      for (const c of Cs) { c.scr = ''; ctx.status(c.seat, { msg: c.ape ? 'YOU ARE THE GORILLA: SMASH' : 'RUN FROM THE GORILLA' }); screenOf(c); }
+      ctx.banner(`${apeC.seat.name} IS THE GORILLA`, `Round ${round} of ${APES}`, TEST ? 0.9 : 3);
+      ctx.brief({ title: `${apeC.seat.name} IS THE GORILLA`, text: 'Everyone else: run from the gorilla.', each: s => s === apeC.seat ? { title: 'YOU ARE THE GORILLA', body: 'Do as much damage as you can.\n\nStick: walk\nSMASH: buildings and people\nGRAB: pick someone up, then THROW' } : { title: 'YOU LIVE IN THE CITY', body: 'Do not get flattened.\n\nStick: run\nDIVE: dodge the fists\nRed crate: get a ROCKET, fire it at the gorilla' } });
       board(); rkPips();
     }
     function spawnCrate() { const c = crates.find(c => !c.on); if (!c) return; const p = streetSpot(ape); Object.assign(c, { x: p.x, z: p.z, on: true }); }
-    const sipsOf = c => { const k = Math.min(SIPS, c.flats) - Math.min(SIPS, c.flats - c.roundFlats); return k ? `That is ${k} sip${k === 1 ? '' : 's'}.` : `You already hit the limit of ${SIPS}.`; };
+    const sipsOf = c => { const k = Math.min(SIPS, c.flats) - Math.min(SIPS, c.flats - c.roundFlats); return k ? `Drink ${k}.` : `No drink: ${SIPS} is the most.`; };
     function endRound() {
       phase = 'over'; pt = TEST ? 1.2 : 3.6; apeC.bill = Math.max(apeC.bill, own_);
       if (ape.held) { const v = ape.held; ape.held = null; v.st = 'run'; v.fy = 0; pushOut(v, MAN_R); }
       for (const c of littles()) { if (c.st === 'dive') c.st = 'run'; c.ch.st.spin = 0; } // (caught in the middle of a roll, they stayed upside down for the whole card)
       roar();
-      ctx.banner(`${money(bill)} IN DAMAGE`, `${apeC.seat.name}: ${apeC.apeFlatsR || 0} flattened · ${apeC.apeFallsR || 0} buildings down`, pt);
+      ctx.banner(`${money(bill)} IN DAMAGE`, `${apeC.apeFlatsR || 0} people flattened, ${apeC.apeFallsR || 0} buildings down`, pt);
       el.head.textContent = `DAMAGE PUT AT ${money(bill)}`; el.sub.textContent = ape.auto ? 'NOBODY WAS DRIVING' : `${apeC.seat.name} HAS NO COMMENT`; lowerT = 0;
       play('gw-win', 'ding', 0.8);
-      for (const c of Cs) { c.scr = ''; ctx.screen(c.seat, { kind: 'wait', title: c.ape ? money(bill) : c.roundFlats ? `Flattened ${c.roundFlats}×` : 'You made it', body: c.ape ? 'That is your damage bill. Frame it.' : c.roundFlats ? sipsOf(c) : 'Not a scratch. Smug.' }); }
+      for (const c of Cs) { c.scr = ''; ctx.screen(c.seat, { kind: 'wait', title: c.ape ? money(bill) : c.roundFlats ? `Flattened ${c.roundFlats}×` : 'You made it', body: c.ape ? 'That is how much damage you did.' : c.roundFlats ? sipsOf(c) : 'The gorilla did not get you.' }); }
       board();
     }
     function finish() {

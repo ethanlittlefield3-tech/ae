@@ -54,11 +54,11 @@ export default {
   id: 'buzzkill', title: 'BUZZKILL', color: '#B6FF3B', phoneBg: '#0A120C', music: 'buzzkill', musicVol: 0.38,
   tagline: 'One of you is running for the bus. Everyone else is a drone full of fireworks.',
   tags: ['First person', 'One runner vs drones', '3 rounds'],
-  story: 'Somebody ate the last slice of birthday cake and is running for the 2 AM bus. Everyone else just got a racing drone with a fistful of fireworks taped under it. Every screen on the TV is somebody\'s eyes. The runner has a bat, legs, and no friends.',
-  how: ['One player is THE RUNNER (the big screen). Stick UP runs, left and right turn. HOLD SPRINT. Low things you hop by yourself.', 'Everyone else flies a DRONE. It follows the runner by itself: line up with the stick, then tap DIVE.', 'Touch the runner and you go off. BOOM blows you up early, for a near miss. Walls only bump you.', 'Runner: watch the mirror, dodge, and SWAT as a drone dives in. Reach the bus before your hearts run out. A new runner each round.'],
-  phone: 'Runner: stick UP to run, turn left and right. SPRINT (hold), SWAT (tap when a drone dives in).\nDrone: it follows by itself. Stick lines you up, DIVE goes for the runner, BOOM blows you up.',
-  drinks: 'Blown up runner drinks 3, missed the bus 2. Every time your drone gets swatted, a sip (2 at most). Runner who makes the bus hands out 3. The drone that finishes the runner hands out 2.',
-  wins: 'Most points wins: making the bus 5 (+1 per heart left), 1 per swat; drones 1 per heart taken, 2 for the finish.',
+  story: 'One of you runs for the last bus. Everyone else flies a drone full of fireworks.',
+  how: ['RUNNER: get to the bus before your time or your hearts run out.', 'Watch the mirror. SWAT when a drone dives at you.', 'DRONES: you follow the runner by yourself. Line up, then DIVE into them.', 'A new runner every round.'],
+  phone: 'RUNNER\nStick: up runs, left and right turn\nSPRINT: hold\nSWAT: hit a drone\n\nDRONE\nStick: line up\nDIVE: fly at the runner\nBOOM: blow up now',
+  drinks: 'Runner blown up: drink 3. Late: 2. Swatted: 1 (2 at most). Make the bus: hand out 3. Finish the runner: 2.',
+  wins: 'Most points. Make the bus, or hit the runner with your drone.',
 
   create(ctx) {
     const { players, hud, renderer } = ctx, n = players.length, L0 = ctx.quality.L();
@@ -374,7 +374,7 @@ export default {
         if (!isR) { cam.rotation.order = 'YXZ'; cam.layers.enable(1); }
         const p = document.createElement('div'); p.className = 'bz-p ' + (isR ? 'run' : 'drone'); p.style.setProperty('--pc', ctx.color(who.seat));
         p.innerHTML = isR
-          ? `<div class="tag"><b>${esc(who.seat.name)}</b> THE RUNNER</div><div class="hearts"></div><div class="stam"><i></i></div><div class="sec"></div><div class="mir"></div><div class="warn"></div><div class="hurt"></div><div class="msg"></div>`
+          ? `<div class="tag"><b>${esc(who.seat.name)}</b> RUNNER</div><div class="hearts"></div><div class="stam"><i></i></div><div class="sec"></div><div class="mir"></div><div class="warn"></div><div class="hurt"></div><div class="msg"></div>`
           : `<div class="tag"><b>${esc(who.seat.name)}</b><span class="rec">● REC</span></div><div class="osd tr"></div><div class="osd bl"></div><div class="tgt"><i></i></div><div class="xh"></div><div class="static"><b>NO SIGNAL</b><small></small></div><div class="msg"></div>`;
         el.panels.appendChild(p);
         return { who, cam, p, q: Object.fromEntries([...p.querySelectorAll('[class]')].map(e => { const c = e.className.split(' '); return [c[c.length > 1 ? 1 : 0], e]; })), rect: null, warn: [], txt: {} };
@@ -419,10 +419,11 @@ export default {
       droneIM.instanceColor.needsUpdate = true; glowIM.instanceColor.needsUpdate = true;
       buildViews(); el.round.innerHTML = `ROUND ${round + 1}/${ROUNDS} · <b style="color:${ctx.color(R.seat)}">${esc(R.seat.name)}</b> RUNS`;
       el.track.querySelectorAll('span').forEach(s => s.remove()); { const sp = document.createElement('span'); sp.style.setProperty('--pc', ctx.color(R.seat)); el.track.appendChild(sp); }
-      ctx.screen(R.seat, { kind: 'stick', hint: 'UP runs, left / right turns', buttons: [{ label: 'SPRINT', sub: 'hold' }, { label: 'SWAT', sub: 'as one dives in' }] }); ctx.status(R.seat, { msg: 'YOU ARE THE RUNNER' });
-      for (const d of D) if (d.seat) { ctx.screen(d.seat, { kind: 'stick', hint: 'Line up behind the runner', buttons: [{ label: 'DIVE', sub: 'at the runner' }, { label: 'BOOM', sub: 'blow up now' }] }); ctx.status(d.seat, { msg: `GET ${R.seat.name}` }); }
-      big(`${R.seat.name} RUNS`, 'GET TO THE BUS · EVERYONE ELSE: GET THEM', ctx.test ? 1.2 : 3.4);
+      ctx.screen(R.seat, { kind: 'stick', hint: 'Up: run · left, right: turn', buttons: [{ label: 'SPRINT', sub: 'hold to go faster' }, { label: 'SWAT', sub: 'when a drone dives' }] }); ctx.status(R.seat, { msg: 'GET TO THE BUS!' });
+      for (const d of D) if (d.seat) { ctx.screen(d.seat, { kind: 'stick', hint: 'Line up with the runner', buttons: [{ label: 'DIVE', sub: 'fly at the runner' }, { label: 'BOOM', sub: 'blow up now' }] }); ctx.status(d.seat, { msg: `GET ${R.seat.name}` }); }
+      big(`${R.seat.name} RUNS`, '', ctx.test ? 1.2 : 3.4);
       say(pickOf(SAY.start(R.seat.name)), true); ctx.vibrate(R.seat, 300);
+      ctx.brief({ title: `${R.seat.name} IS THE RUNNER`, text: n > 1 ? 'Everyone else flies a drone. Stop them before the bus.' : 'Get to the bus. The drones are after you.', each: s => s === R.seat ? { title: 'YOU ARE THE RUNNER', body: 'Get to the bus. Watch your mirror.\n\nStick: up runs, left and right turn\nSPRINT: hold\nSWAT: hit drones that dive at you' } : { title: 'YOU ARE A DRONE', body: 'Blow up the runner. You follow them by yourself.\n\nStick: line up\nDIVE: fly at the runner\nBOOM: blow up now' } });
     }
     let bigT = 0;
     function big(t, s = '', secs = 2) { el.big.innerHTML = `${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}`; el.big.classList.remove('pop'); void el.big.offsetWidth; el.big.classList.add('pop'); bigT = secs; }
@@ -433,7 +434,7 @@ export default {
       if (how === 'esc') { sR.pts += 5 + R.hearts; big('ESCAPED!', sum || `${R.seat.name} made the bus`, 4); say(pickOf(SAY.esc(R.seat.name)), true); snd('bz-bus', 'ding', 0.8); ctx.vibrate(R.seat, 400); R.ch.st.move = 'cheer'; }
       else if (how === 'late') { big('MISSED THE BUS', sum || `${R.seat.name} is walking home`, 4); say(pickOf(SAY.late(R.seat.name)), true); snd('bz-boom', 'buzz', 0.5); R.ch.st.move = 'sulk'; }
       else { big('BLOWN UP', `${by && by.seat ? by.seat.name : 'The drones'} finished ${R.seat.name}${sum ? ' · ' + sum : ''}`, 4); R.ch.st.move = 'tumble'; }
-      for (const s of players) ctx.screen(s, { kind: 'wait', title: how === 'esc' ? `${R.seat.name} made the bus` : how === 'late' ? `${R.seat.name} missed the bus` : `${R.seat.name} got blown up`, body: round + 1 < ROUNDS ? 'Next runner in a moment…' : 'That was the last round.' });
+      for (const s of players) ctx.screen(s, { kind: 'wait', title: how === 'esc' ? `${R.seat.name} made the bus` : how === 'late' ? `${R.seat.name} missed the bus` : `${R.seat.name} got blown up`, body: round + 1 < ROUNDS ? 'Next: a new runner.' : 'That was the last round.' });
     }
     function finish() {
       phase = 'over'; const rows = players.map(s => ({ s, ...score.get(s) }));
@@ -668,15 +669,15 @@ export default {
             a.style.setProperty('--pc', o.d.seat ? ctx.color(o.d.seat) : '#ccc'); a.style.opacity = (0.35 + (30 - o.dist) / 30 * 0.65).toFixed(2); a.classList.toggle('hot', o.d.st === 'dive'); a.classList.toggle('up', !!up); a.style.display = '';
           }
           for (; k < v.warn.length; k++) v.warn[k].style.display = 'none';
-          set(v, 'msg', phase === 'intro' ? '' : phase === 'run' && tR < HEAD ? `RUN! DRONES ARM IN ${Math.ceil(HEAD - tR)}` : '');
+          set(v, 'msg', phase === 'intro' ? '' : phase === 'run' && tR < HEAD ? `RUN! DRONES ATTACK IN ${Math.ceil(HEAD - tR)}` : '');
           v.p.classList.toggle('danger', live.some(o => o.d.st === 'dive')); v.p.classList.toggle('sprint', sprinting); v.p.classList.toggle('last', R.hearts === 1 && phase === 'run');
         } else {
           const d = who, dist = hyp3(R.x - d.x, 1.1 - d.y, R.z - d.z);
           v.p.classList.toggle('dead', !d.alive); v.p.classList.toggle('boost', d.alive && d.st === 'dive');
-          if (!d.alive) { v.q.static.style.opacity = d.staged ? (0.3 + 0.3 * clamp(d.dead / (d.dead0 || 1), 0, 1)).toFixed(2) : '1'; set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.got ? 'TARGET HIT' : 'BOOM'}</b><small>BACK IN ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
+          if (!d.alive) { v.q.static.style.opacity = d.staged ? (0.3 + 0.3 * clamp(d.dead / (d.dead0 || 1), 0, 1)).toFixed(2) : '1'; set(v, 'static', `<b>${d.cause === 'swat' ? 'SWATTED' : d.got ? 'YOU HIT!' : 'BOOM'}</b><small>BACK IN ${Math.max(0, d.dead).toFixed(1)}</small>`, 'innerHTML'); continue; }
           set(v, 'tr', `${Math.round(dist)} m`);
           set(v, 'bl', `ALT ${Math.max(0, d.y).toFixed(0)}m · ${Math.round(Math.abs(d.spd) * 3.6)} km/h`);
-          set(v, 'msg', phase === 'intro' || (phase === 'run' && tR < HEAD) ? `ARMING ${Math.max(1, Math.ceil((phase === 'intro' ? pt + HEAD : HEAD - tR)))}` : phase !== 'run' ? '' : d.st === 'past' ? 'MISSED' : d.st === 'dive' ? '' : d.cd > 0 ? 'CHARGING' : v.lock && R.grace < 0.8 ? 'DIVE!' : '');
+          set(v, 'msg', phase === 'intro' || (phase === 'run' && tR < HEAD) ? `READY IN ${Math.max(1, Math.ceil((phase === 'intro' ? pt + HEAD : HEAD - tR)))}` : phase !== 'run' ? '' : d.st === 'past' ? 'MISSED' : d.st === 'dive' ? '' : d.cd > 0 ? 'WAIT' : v.lock && R.grace < 0.8 ? 'DIVE!' : '');
         }
       }
       // the top bar

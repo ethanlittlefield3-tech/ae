@@ -15,11 +15,11 @@ export default {
   id: 'queso', title: 'THE FLOOR IS QUESO', color: '#FFB020', phoneBg: '#1E1306', music: 'queso', musicVol: 0.4,
   tagline: 'The basement flooded with nacho cheese. Climb.',
   tags: ['Climb race', 'Everyone for themselves', 'Two climbs'],
-  story: 'Somebody left the cheese fountain on in the basement and it did not stop. Now the whole house is filling up with hot nacho cheese. Every staircase and every doorway fits exactly one person. Good luck, family.',
-  how: ['Climb the house floor by floor. The cheese never stops rising.', 'Stairs and doorways fit ONE body. Run into someone to shove them out of the way.', 'Jump over the furniture, or onto it.', 'In the cheese? You are a bubble: float under the others and POP to shake them off their feet. Two climbs.'],
-  phone: 'Stick: run.\nButton: JUMP. When you are a cheese bubble it POPS and shakes whoever is above you.',
-  drinks: 'Caught by the cheese: drink 1. The last one dry each climb hands out 2.',
-  wins: 'Last one dry wins the climb.',
+  story: 'The house is filling up with hot cheese. Climb.',
+  how: ['Run up the stairs, floor by floor. The cheese never stops.', 'Stairs and doors fit one person. Push past your friends.', 'JUMP over the furniture, or bounce off a friend\'s head.', 'Caught by the cheese? POP under your friends to knock them down.'],
+  phone: 'Stick: run\nJUMP\nIn the cheese: POP',
+  drinks: 'Caught by the cheese: drink 1. The last one dry hands out 2.',
+  wins: 'Be the last one dry.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, CLIMBS = Math.max(1, ctx.opt('climbs', 2)), RISE = ctx.opt('rise', 1), L = ctx.quality.L(); let dead = false;
@@ -51,7 +51,7 @@ export default {
       <div class="stick"><div class="tube"><div class="fill"></div></div>${NAMES.map((nm, i) => `<label style="bottom:${(i * FH + 0.2) / (NF * FH) * 100}%">${nm}</label>`).join('')}${F.map((f, i) => `<i style="--pc:${ctx.color(f.seat)};--k:${i - (n - 1) / 2}"><b></b></i>`).join('')}</div>
       <div class="dry"></div><div class="title"></div>`);
     const el = { fill: hud.querySelector('.stick .fill'), dots: [...hud.querySelectorAll('.stick i')], labels: [...hud.querySelectorAll('.stick label')], climb: hud.querySelector('.climb'), dry: hud.querySelector('.dry'), title: hud.querySelector('.title') };
-    let titleT = 0; function title(a, b = '', secs = 1.8) { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
+    let titleT = 0; function title(a, b = '', secs = 1.8) { if (!ctx.test) secs = Math.max(secs, 1 + 0.35 * `${a} ${b}`.trim().split(/\s+/).length); el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
     const meter = y => clamp((y + 0.2) / (NF * FH), 0, 1);
     // the page is only touched when something on it moved by a pixel or so
     const was = { fill: -1, dry: '', dots: F.map(() => -1), ins: F.map(() => null), wet: -1 };
@@ -65,23 +65,23 @@ export default {
     let surge = false, raftOf = null, T = 0, phase = 'intro', climb = 0, ct = 0, shake = 0, order = [], calm = 1; const INTRO = ctx.test ? 1 : 3.4; let pt = INTRO;
     const cam = { x: 0, y: 3.5, d: 0 };
     const G = { scene, camera, done: false, results: [], headline: '', F, STAIRS, BLOCKS, groundAt, get cheese() { return cheese; }, set cheese(v) { cheese = v; }, get phase() { return phase; }, get climb() { return climb; }, get cam() { return cam; } };
-    const pad = f => ctx.screen(f.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'JUMP', sub: 'hop over the furniture' }] });
+    const pad = f => ctx.screen(f.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'JUMP', sub: 'over the furniture' }] });
 
     function startClimb() {
       climb++; ct = 0; cheese = -2.4; surge = false; order = []; cam.d = 0; raftOf = null; queso.raft.scale.setScalar(0); el.climb.textContent = `CLIMB ${climb} OF ${CLIMBS}`;
-      F.forEach((f, i) => { const [x, z] = SPAWN[(i + (climb - 1) * 3) % SPAWN.length]; Object.assign(f, { x, z, y: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, in: false, best: 0, face: PI / 2, popCd: 0, want: 0, slow: 0, air: 0, ground: true }); f.ch.root.scale.setScalar(SIZE); f.tag.visible = true; f.bub.visible = false; if (climb > 1) pad(f); ctx.status(f.seat, { msg: 'CLIMB!' }); });
+      F.forEach((f, i) => { const [x, z] = SPAWN[(i + (climb - 1) * 3) % SPAWN.length]; Object.assign(f, { x, z, y: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, in: false, best: 0, face: PI / 2, popCd: 0, want: 0, slow: 0, air: 0, ground: true }); f.ch.root.scale.setScalar(SIZE); f.tag.visible = true; f.bub.visible = false; if (climb > 1) pad(f); ctx.status(f.seat, { msg: 'Climb! Run up the stairs' }); });
     }
     function catchIn(f) {
       f.in = true; f.caught++; f.popCd = 0; order.push(f); f.tag.visible = false; f.ch.root.scale.setScalar(BSIZE); f.bub.visible = true; queso.splash(f.x, cheese, f.z, 16, 5.5); shake = Math.max(shake, 0.35);
       ctx.sfx('thud', 0.7, 0.6); ctx.vibrate(f.seat, 260); ctx.noise({ dur: 0.35, vol: 0.12, f: 500 }); ctx.tone({ type: 'sine', f0: 420, f1: 90, dur: 0.4, vol: 0.09 });
-      ctx.screen(f.seat, { kind: 'stick', hint: 'Float', buttons: [{ label: 'POP', sub: 'shake whoever is above you' }] }); ctx.status(f.seat, { msg: 'You are cheese now' });
+      ctx.screen(f.seat, { kind: 'stick', hint: 'Float', buttons: [{ label: 'POP', sub: 'knocks friends above you' }] }); ctx.status(f.seat, { msg: 'Caught! Float under them and POP' });
       const dry = F.filter(o => !o.in);
-      if (dry.length === 1 && n > 1) endClimb(dry[0]); else if (!dry.length) endClimb(null); else title(`${f.seat.name} is in the queso`, `${NAMES[floorOf(f.best)].toLowerCase()} level`);
+      if (dry.length === 1 && n > 1) endClimb(dry[0]); else if (!dry.length) endClimb(null); else title(`${f.seat.name} is in the cheese`);
     }
     function endClimb(last) {
       phase = 'between'; pt = ctx.test ? 1.2 : 3.6;
-      if (last) { last.wins++; raftOf = last; title(`${last.seat.name} is the last one dry`, climb < CLIMBS ? 'next climb' : 'and that is the night', pt); ctx.sfx('ding', 0.8); }
-      else title('Everyone is cheese', climb < CLIMBS ? 'next climb' : '', pt);
+      if (last) { last.wins++; raftOf = last; title(`${last.seat.name} is the last one dry`, climb < CLIMBS ? 'next: climb again' : '', pt); ctx.sfx('ding', 0.8); }
+      else title('The cheese got everyone', climb < CLIMBS ? 'next: climb again' : '', pt);
     }
     function botCtl(f) {
       const c = { x: 0, y: 0, jump: false }; let tx, tz;
@@ -123,7 +123,7 @@ export default {
       else if (phase === 'between') { if ((pt -= dt) <= 0) { if (climb < CLIMBS) { phase = 'play'; startClimb(); ctx.banner(`CLIMB ${climb}`, '', 0.9); } else end(); } }
       else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
       const play = phase === 'play';
-      if (play) { ct += dt; if (!surge && F.some(f => !f.in && f.y > (NF - 1) * FH - 0.2)) { surge = true; title('THE CHEESE SURGES', 'someone made the roof', 1.6); ctx.noise({ dur: 0.6, vol: 0.12, f: 300 }); shake = Math.max(shake, 0.4); } cheese += dt * (0.3 + ct * 0.005) * RISE * (ct < 2.5 ? 0.3 : 1) * (surge ? 2.4 : 1); }
+      if (play) { ct += dt; if (!surge && F.some(f => !f.in && f.y > (NF - 1) * FH - 0.2)) { surge = true; title('THE CHEESE IS FASTER NOW', 'someone is on the roof', 1.6); ctx.noise({ dur: 0.6, vol: 0.12, f: 300 }); shake = Math.max(shake, 0.4); } cheese += dt * (0.3 + ct * 0.005) * RISE * (ct < 2.5 ? 0.3 : 1) * (surge ? 2.4 : 1); }
 
       for (const f of F) {
         const st = f.ch.st, c = ctx.ctl(f.seat), bot = f.seat.bot && play && !f.in ? botCtl(f) : null; let sx = bot ? bot.x : c.x, sy = bot ? bot.y : c.y; const sm = Math.hypot(sx, sy); if (sm > 1) { sx /= sm; sy /= sm; }
@@ -189,12 +189,12 @@ export default {
     function end() {
       phase = 'over'; pt = ctx.test ? 1.2 : 3.6;
       const top = Math.max(...F.map(f => f.wins)), champs = F.filter(f => f.wins === top && top > 0);
-      G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(CLIMBS, f.caught), give: f.wins * 2, win: champs.includes(f), note: f.wins ? `Last one dry ${f.wins}x` : `Cheesed ${f.caught}x` }));
-      G.headline = champs.length ? `${champs.map(f => f.seat.name).join(' & ')} stayed dry the longest` : 'Everyone ended up in the queso';
-      title(G.headline, 'the house is ruined', pt);
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f.wins ? 'Still dry!' : 'Cheesed', body: f.wins ? `Last one dry ${f.wins} time${f.wins > 1 ? 's' : ''}.` : 'You went in the queso.' });
+      G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(CLIMBS, f.caught), give: f.wins * 2, win: champs.includes(f), note: f.wins ? `Last one dry ${f.wins}x` : `Caught ${f.caught}x` }));
+      G.headline = champs.length ? `${champs.map(f => f.seat.name).join(' & ')} stayed dry the longest` : 'The cheese got everyone';
+      title(G.headline, '', pt);
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f.wins ? 'Last one dry!' : 'Caught', body: f.wins ? `${f.wins} time${f.wins > 1 ? 's' : ''}. Hand out ${f.wins * 2}.` : `The cheese got you. Drink ${Math.min(CLIMBS, f.caught)}.` });
     }
-    for (const f of F) pad(f);
+    for (const f of F) { pad(f); ctx.status(f.seat, { msg: 'Get ready to climb' }); }
     aim(0);
     G.dispose = () => {
       dead = true; for (const f of F) { f.ch.dispose(); for (const t of [f.tag, f.bub.children[0]]) { t.material.map.dispose(); t.material.dispose(); } }

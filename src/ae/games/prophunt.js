@@ -299,11 +299,11 @@ export default {
   id: 'prophunt', title: 'PROP HUNT', color: '#FF8A1F', phoneBg: '#1A110A', music: 'prophunt', musicVol: 0.35,
   tagline: 'Hold still. Uncle Dale has a scope.',
   tags: ['Hide and shoot', 'Everyone gets the rifle', 'A round each'],
-  story: "Uncle Dale's hunting cabin. Somebody found Dale's special moonshine, and now all of you are stuff on his wall. Dale knows every single thing on that wall, and he keeps a rifle by the door. Each round one of you is Dale. Everybody else: hold. Very. Still.",
-  how: ['Each round one of you gets the rifle and turns their back on the TV.', 'HIDE (30 s): steer your thing with the stick. SWAP to be something else. LOCK IN when you blend in.', 'HUNT (30 s): the hunter scopes the wall with the stick and FIRES. Few bullets. A miss smashes Uncle Dale\'s stuff.', 'Still hidden: creep slowly, or TAUNT for points. Shot: you are a ghost. HAUNT rattles stuff near the scope to waste a bullet.'],
-  phone: 'Hiding: stick moves your thing, SWAP changes it, LOCK IN.\nHunter: turn your back, then the stick aims the scope. FIRE.\nShot: HAUNT rattles things near the scope.',
-  drinks: 'Every time you get shot: 1 sip. A hunter who hits nobody: 2. The top score hands out 3.',
-  wins: 'Most points once everyone has had the rifle. A hit 3, clearing the wall 4, surviving 4, a taunt 2.',
+  story: 'You all hide as things on a cabin wall. One of you is the hunter.',
+  how: ['THE HUNTER: turn away from the TV while the others hide.', 'HIDING: move next to things that look like you, then LOCK IN. SWAP changes what you are.', 'Then the hunter looks for you with a few bullets. TAUNT shakes you for points.', 'Shot? You are a ghost. HAUNT shakes things to fool the hunter.'],
+  phone: 'HIDING\nStick: move\nSWAP: be something else\nLOCK IN: stay there\nTAUNT: shake for 2 points\n\nHUNTER\nStick: aim\nFIRE: shoot',
+  drinks: 'Shot: drink 1. Hunter who hits nobody: drink 2. Most points hands out 3.',
+  wins: 'Most points. Stay hidden, and hit friends as the hunter.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L();
@@ -406,24 +406,24 @@ export default {
       if (!e.seat || e.bot) return; const me = `YOU ARE: ${KINDS[e.k].name}`; let m = `${e.pts} PTS`;
       if (phase === 'hide') m = e === hunter ? `${hiders.filter(h => h.locked).length} OF ${hiders.length} HIDDEN · ${mmss(phaseT)}` : me;
       else if (phase === 'turn' || phase === 'hunt') {
-        if (e === hunter) m = dark > 0 ? 'LIGHTS OUT' : `HUNTER · ${e.pts} PTS`;
+        if (e === hunter) m = dark > 0 ? 'LIGHTS OUT. You can not fire.' : `HUNTER · ${e.pts} PTS`;
         else if (e.shot) m = e.cd > 0 ? `HAUNT AGAIN IN ${Math.ceil(e.cd)}` : `GHOST · ${e.pts} PTS`;
-        else m = dark > 0 ? 'RUN! NOBODY CAN SHOOT' : e.onMe ? 'THE SCOPE IS ON YOU. FREEZE.' : e.cd > 0 && e.taunts < 3 ? `TAUNT AGAIN IN ${Math.ceil(e.cd)}` : `${me} · ${e.pts} PTS`;
+        else m = dark > 0 ? 'RUN! NOBODY CAN SHOOT' : e.onMe ? 'SCOPE ON YOU. STAY STILL.' : e.cd > 0 && e.taunts < 3 ? `TAUNT AGAIN IN ${Math.ceil(e.cd)}` : `${me} · ${e.pts} PTS`;
       }
       if (e.msg !== m) ctx.status(e.seat, { msg: e.msg = m });
     }
     function screen(e) {
       if (!e.seat) return; line(e);
       if (phase === 'hide') {
-        if (e === hunter) ctx.screen(e.seat, { kind: 'wait', title: 'TURN AROUND', body: "You have the rifle. Turn your back on the TV and don't peek. When the bell rings, turn round and shoot.", sub: `${hiders.length} ${hiders.length === 1 ? 'friend is' : 'friends are'} hiding` });
-        else ctx.screen(e.seat, { kind: 'stick', hint: e.locked ? 'Locked in' : 'Move your thing', buttons: [{ label: 'SWAP', sub: `now a ${KINDS[e.k].name}` }, { label: e.locked ? 'UNLOCK' : 'LOCK IN', sub: e.locked ? 'you are hidden' : 'when you blend in' }] });
+        if (e === hunter) ctx.screen(e.seat, { kind: 'wait', title: 'TURN AROUND', body: 'Do not look at the TV until the bell rings. Then shoot your friends.', sub: `${hiders.length} ${hiders.length === 1 ? 'friend is' : 'friends are'} hiding` });
+        else ctx.screen(e.seat, { kind: 'stick', hint: e.locked ? 'Locked in' : 'Move', buttons: [{ label: 'SWAP', sub: `now a ${KINDS[e.k].name}` }, { label: e.locked ? 'UNLOCK' : 'LOCK IN', sub: e.locked ? 'move again' : 'stay here' }] });
       } else if (phase === 'turn' || phase === 'hunt') {
         if (e === hunter) ctx.screen(e.seat, { kind: 'stick', hint: 'Aim the scope', buttons: [{ label: 'FIRE', sub: `${ammo} bullet${ammo === 1 ? '' : 's'} left` }] });
-        else if (e.shot) ctx.screen(e.seat, { kind: 'one', label: { label: 'HAUNT', sub: 'rattle stuff near the scope' }, theme: { acc: '#9FE8FF' } });
-        else ctx.screen(e.seat, { kind: 'stick', hint: dark > 0 ? 'RUN!' : 'Push hard to creep', buttons: [{ label: 'TAUNT', sub: e.taunts < 3 ? `shake for 2 points · ${3 - e.taunts} left` : 'all used up' }] });
+        else if (e.shot) ctx.screen(e.seat, { kind: 'one', label: { label: 'HAUNT', sub: 'shake a thing, fool the hunter' }, theme: { acc: '#9FE8FF' } });
+        else ctx.screen(e.seat, { kind: 'stick', hint: dark > 0 ? 'RUN!' : 'Push hard to creep', buttons: [{ label: 'TAUNT', sub: e.taunts < 3 ? `shake: 2 points, ${3 - e.taunts} left` : 'none left' }] });
       } else if (phase === 'reveal') {
-        ctx.screen(e.seat, { kind: 'wait', title: e === hunter ? `${e.hits} hit${e.hits === 1 ? '' : 's'}` : e.shot ? 'You got shot' : e.idle ? 'Still up there?' : 'You survived!', body: e === hunter ? (e.hits === hiders.length && hiders.length ? 'You cleared the wall. +4.' : 'Next round, somebody else gets the rifle.') : e.shot ? 'Drink 1 at the end.' : e.idle ? 'No points for a phone nobody touched.' : `+4 points. ${e.seen ? `The scope went over you ${e.seen === 1 ? 'once' : e.seen + ' times'}.` : 'Nobody suspected a thing.'}`, sub: `${e.pts} points so far` });
-      } else ctx.screen(e.seat, { kind: 'wait', title: 'PROP HUNT', body: phase === 'intro' ? 'Watch the TV: who gets the rifle?' : 'Final scores on the TV.' });
+        ctx.screen(e.seat, { kind: 'wait', title: e === hunter ? `${e.hits} hit${e.hits === 1 ? '' : 's'}` : e.shot ? 'You got shot' : e.idle ? 'You did not play' : 'You survived!', body: e === hunter ? (e.hits === hiders.length && hiders.length ? 'You got everyone. +4 points.' : 'Next round: a new hunter.') : e.shot ? 'Drink 1 at the end.' : e.idle ? 'Touch your phone to get points.' : `+4 points. ${e.seen ? `The scope went over you ${e.seen === 1 ? 'once' : e.seen + ' times'}.` : 'The scope never found you.'}`, sub: `${e.pts} points so far` });
+      } else ctx.screen(e.seat, { kind: 'wait', title: 'PROP HUNT', body: phase === 'intro' ? 'Who is the hunter? Watch the TV.' : 'Final scores on the TV.' });
     }
     const screens = () => E.forEach(screen);
 
@@ -480,7 +480,8 @@ export default {
       silM.instanceColor.needsUpdate = true;
       scope.x = 0; scope.y = 9; phase = 'hide'; phaseT = HIDE; scopeOn(false);
       el.round.textContent = `${round}/${round + queue.length}`; el.gname.textContent = hunter.name; el.gun.style.setProperty('--pc', hunter.color);
-      screens(); sfx('ph-bell', 'ding', 0.7); ctx.banner(`${hunter.name} GETS THE RIFLE`, 'TURN AROUND. NO PEEKING.', 2.6);
+      screens(); sfx('ph-bell', 'ding', 0.7); ctx.banner(`${hunter.name} IS THE HUNTER`, '', 2.6);
+      ctx.brief({ title: `${hunter.name} IS THE HUNTER`, text: `${hunter.name}: turn around now. Everyone else: hide.`, each: s => s === hunter.seat ? { title: 'YOU ARE THE HUNTER', body: 'Turn around. Do not look until the bell rings.\n\nThen:\nStick: aim\nFIRE: shoot your friends' } : { title: 'YOU ARE HIDING', body: 'Go next to things that look like you.\n\nStick: move\nSWAP: be something else\nLOCK IN: stay there\nTAUNT, later: shake for 2 points' } });
     }
     function startTurn() {
       phase = 'turn'; phaseT = TURN; sv.x = sv.y = 0; for (const e of hiders) { e.locked = true; e.tag.visible = false; e.tilt = 0; e.sq = 0; if (KINDS[e.k].sit) e.cy = e.y - KINDS[e.k].h / 2; land(e); }
@@ -704,11 +705,11 @@ export default {
       const tense = phase === 'hunt' && (phaseT < 10 || ammo === 1); if (hud._tense !== tense) { hud._tense = tense; hud.classList.toggle('ph-tense', tense); }
       html(el.ammo, phase === 'hunt' || phase === 'turn' ? Array.from({ length: Math.max(3, hiders.length + 2) }, (_, i) => `<i class="${i < ammo ? '' : 'gone'}"></i>`).join('') : '');
       const left = hiders.filter(e => !e.shot).length, nh = phase === 'reveal' ? nextHunter() : null, close = phase === 'reveal' ? hiders.filter(e => !e.shot).sort((a, b) => b.seen - a.seen)[0] : null;
-      html(el.note, phase === 'hide' ? `<span><b style="color:${esc(hunter.color)}">${esc(hunter.name)}</b>: TURN AROUND. NO PEEKING.</span><small>Everyone else: blend in, then LOCK IN.</small>`
-        : phase === 'hunt' || phase === 'turn' ? `<span><b>${left}</b> ${left === 1 ? 'PROP' : 'PROPS'} ON THE WALL</span><small>${dark > 0 ? 'Lights out: the props are running.' : 'Shaking? A show-off, or a ghost shaking something real.'}</small>`
-        : phase === 'reveal' ? `<span>${nh ? `<b style="color:${esc(nh.color)}">${esc(nh.name)}</b> IS NEXT WITH THE RIFLE` : 'THAT WAS THE LAST ROUND'}</span><small>${close && close.seen > 1 ? `${esc(close.name)} was in the scope ${close.seen} times and got away.` : ''}</small>` : '');
+      html(el.note, phase === 'hide' ? `<span><b style="color:${esc(hunter.color)}">${esc(hunter.name)}</b>: TURN AROUND. NO PEEKING.</span><small>Everyone else: hide, then LOCK IN.</small>`
+        : phase === 'hunt' || phase === 'turn' ? `<span><b>${left}</b> ${left === 1 ? 'PROP' : 'PROPS'} ON THE WALL</span><small>${dark > 0 ? 'Lights out. Nobody can shoot now.' : `Bullets left: ${ammo}. Shaking? A friend, or a ghost's trick.`}</small>`
+        : phase === 'reveal' ? `<span>${nh ? `<b style="color:${esc(nh.color)}">${esc(nh.name)}</b> IS THE NEXT HUNTER` : 'THAT WAS THE LAST ROUND'}</span><small>${close && close.seen > 1 ? `${esc(close.name)} was in the scope ${close.seen} times and got away.` : ''}</small>` : '');
       let mid = '';
-      if (phase === 'turn') mid = `<h2 class="big">${Math.max(1, Math.ceil(phaseT))}</h2><p><b style="color:${esc(hunter.color)}">${esc(hunter.name)}</b>, LOOK AT THE TV. FIND THEM.</p>`;
+      if (phase === 'turn') mid = `<h2 class="big">${Math.max(1, Math.ceil(phaseT))}</h2><p><b style="color:${esc(hunter.color)}">${esc(hunter.name)}</b>, TURN BACK. SHOOT YOUR FRIENDS.</p>`;
       else if (phase === 'final') { const rows = [...E.filter(e => e.seat)].sort((a, b) => b.pts - a.pts); mid = `<h2>FINAL SCORES</h2><div class="final">${rows.map((e, i) => `<div style="--pc:${esc(e.color)}"><em>${i + 1}</em><span>${esc(e.name)}</span><b>${e.pts}</b></div>`).join('')}</div>`; }
       html(el.mid, mid); el.mid.className = 'ph-mid p-' + phase;
       const rows = phase === 'hide' ? E : [...E].sort((a, b) => b.pts - a.pts);

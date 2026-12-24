@@ -8,9 +8,9 @@
 export const BELLY = { ax: 3.15, az: 1.95 }; // the belly is an ellipse this wide and this tall
 export const TOOLS = ['tweezers', 'magnet', 'plunger'];
 export const TOOL = {
-  tweezers: { name: 'TWEEZERS', grab: 0.16, col: '#D9E3EA', how: 'Hold GRAB right on it. Let go to put it down.' },
-  magnet: { name: 'MAGNET', grab: 0.32, col: '#FF4A3D', how: 'Hold GRAB near it. It swings: go slow.' },
-  plunger: { name: 'PLUNGER', grab: 0.2, col: '#FFB020', how: 'Hold GRAB still on it until it sticks. THWOP.' },
+  tweezers: { name: 'TWEEZERS', grab: 0.16, col: '#D9E3EA', how: 'hold it right on the thing' },
+  magnet: { name: 'MAGNET', grab: 0.32, col: '#FF4A3D', how: 'hold it near the thing' },
+  plunger: { name: 'PLUNGER', grab: 0.2, col: '#FFB020', how: 'hold it still until it sticks' },
 };
 // the junk: which tool lifts it, and how big it is
 export const JUNK = {

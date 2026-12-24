@@ -37,11 +37,11 @@ export default {
   id: 'standoff', title: 'STANDOFF', color: SUN, phoneBg: '#1E0F08', music: 'trainjob', musicVol: 0.35,
   tagline: 'Everybody has a finger gun. Nobody has a plan.',
   tags: ['Talk it out', 'Last two standing', 'Shoot in secret'],
-  story: 'A one-street town. The sun is coming up. Somebody owes somebody money, somebody kissed somebody\'s cousin, and now all of you are standing in a circle in the dust with a finger gun. Mortimer the undertaker has a tape measure out. He would love to sell a box or two. Talk your way out, make a deal, then break it. Two shots and you are down. Last two standing walk away.',
-  how: ['Fifteen seconds: make deals OUT LOUD. "I\'ll shoot BO if you shoot BO."', 'Then, in secret on your phone, pick one friend to shoot. Or DUCK (twice a game).', 'Two shots and you are down. One shot only takes your hat. A duck makes every shot at you miss.', 'A round where nobody drops moves the clock toward noon. At HIGH NOON one shot drops you.', 'The TV shows who shot whom. Last two standing win.'],
-  phone: 'Pick a friend to shoot, or DUCK.\nKnocked out: guess who drops next.',
-  drinks: 'Dropped: 2 (first one down: 3). Every graze is a sip. The last two standing hand out 3, the best shot hands out 2, and a right guess from the undertaker\'s bench hands out a sip.',
-  wins: 'The last two standing win.',
+  story: 'You are standing in a circle, pointing finger guns. Make a deal. Or break it.',
+  how: ['First, talk OUT LOUD. Make a deal, or lie.', 'Then secretly pick who to shoot, or DUCK. You can duck twice a game.', 'Two shots in one round and you are out. At HIGH NOON one shot is enough.', 'The TV shows who shot who.'],
+  phone: 'Pick a friend to shoot, or DUCK\nOut? Guess who is next',
+  drinks: 'Out: drink 2, first one out 3. Hit but not out: drink 1. Last two standing hand out 3, best shot 2.',
+  wins: 'Be one of the last two standing.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L();
@@ -206,7 +206,7 @@ export default {
     hud.innerHTML = `<div class="so-bars"><i></i><i></i></div>
       <div class="so-top"><div class="so-clock"><div class="dial"><i class="h"></i><i class="m"></i></div><div class="ct"><small>TOWN CLOCK</small><b></b></div></div>
         <div class="so-phase"><b class="what"></b><span class="sub"></span><div class="tm"><b></b></div></div>
-        <div class="so-rule"><small>DROPS YOU</small><b></b></div></div>
+        <div class="so-rule"><small>YOU ARE OUT AFTER</small><b></b></div></div>
       <div class="so-mort"><b>MORTIMER · UNDERTAKER</b><span></span></div>
       <div class="so-posters">${Cs.map(c => `<div class="p" style="--pc:${c.hex}"><small>WANTED</small><b class="nm">${c.name}</b><span class="dk"></span><span class="st"></span></div>`).join('')}</div>
       <div class="so-pop"></div><div class="so-flash"></div>`;
@@ -235,49 +235,49 @@ export default {
         e.querySelector('.dk').innerHTML = c.out ? '' : Array.from({ length: DUCKS }, (_, k) => `<i class="${k < c.ducks ? '' : 'used'}"></i>`).join('');
         let st = '';
         if (c.win) st = 'WALKS AWAY';
-        else if (c.out && !(r && r.down.includes(c.i))) st = c.slept ? 'ASLEEP' : 'DOWN';
-        else if (r) { const p = r.picks[c.i]; st = p === 'duck' ? 'DUCKED' : p == null ? 'FROZE' : told || c.shotT != null ? `➜ ${Cs[p].name}` : '…'; } // (the arrow comes with the shot)
+        else if (c.out && !(r && r.down.includes(c.i))) st = c.slept ? 'ASLEEP' : 'OUT';
+        else if (r) { const p = r.picks[c.i]; st = p === 'duck' ? 'DUCKED' : p == null ? 'NO PICK' : told || c.shotT != null ? `➜ ${Cs[p].name}` : '…'; } // (the arrow comes with the shot)
         else if (picking() && !c.out) st = c.pick != null ? 'LOCKED IN' : phase === 'draw' ? '…' : 'TALKING';
-        else if (c.out) st = 'DOWN';
+        else if (c.out) st = 'OUT';
         e.querySelector('.st').textContent = st;
       });
     }
     function screen(c) {
       if (!c.seat) return; const s = c.seat;
       if (s.bot) { ctx.screen(s, { kind: 'wait', title: 'bot' }); return; }
-      if (phase === 'over') { ctx.screen(s, { kind: 'wait', title: c.win ? 'You walk away' : c.out ? 'Down in the dust' : 'Still standing', body: c.win ? 'Last ones standing.' : '', sub: c.drops ? `You helped drop ${c.drops}.` : '' }); return; }
-      if (phase === 'intro') { ctx.screen(s, { kind: 'wait', title: 'Step into the circle', body: 'Hand by your hip. Look at your friends. Do not trust them.' }); return; }
+      if (phase === 'over') { ctx.screen(s, { kind: 'wait', title: c.win ? 'You win' : c.out ? 'You are out' : 'Still standing', body: c.win ? 'You are still standing.' : '', sub: c.drops ? `You helped knock out ${c.drops}.` : '' }); return; }
+      if (phase === 'intro') { ctx.screen(s, { kind: 'wait', title: 'Step into the circle', body: 'Look at your friends. Do not trust them.' }); return; }
       const others = alive().filter(o => o !== c);
       if (c.out) {
-        if (picking()) { ctx.screen(s, { kind: 'pick', title: 'Undertaker\'s bench', body: 'Who drops this round? A right guess hands out a sip.', cols: 2, wide: Math.min(4, alive().length + 1), keep: true, stay: true, sel: c.call == null ? null : c.call === 'none' ? 'unone' : 'u' + c.call, options: [...alive().map(o => ({ id: 'u' + o.i, label: o.name, color: o.hex })), { id: 'unone', label: 'NOBODY' }] }); return; }
+        if (picking()) { ctx.screen(s, { kind: 'pick', title: 'You are out: guess', body: 'Who goes out this round? Guess right and hand out 1.', cols: 2, wide: Math.min(4, alive().length + 1), keep: true, stay: true, sel: c.call == null ? null : c.call === 'none' ? 'unone' : 'u' + c.call, options: [...alive().map(o => ({ id: 'u' + o.i, label: o.name, color: o.hex })), { id: 'unone', label: 'NOBODY' }] }); return; }
         const now = last && last.round === round && c.down === round; // (dropped just now: by whom?)
-        ctx.screen(s, { kind: 'wait', title: c.slept ? 'Asleep in the dust' : now ? 'You are down' : 'Down in the dust', body: now && !c.slept ? `Shot by ${last.by[c.i].map(i => Cs[i].name).join(' & ')}.` : c.callRight === round ? 'You called it. One sip to hand out.' : '', sub: 'You still guess who drops next.' }); return;
+        ctx.screen(s, { kind: 'wait', title: 'You are out', body: c.slept ? 'You did not pick two times.' : now ? `Shot by ${last.by[c.i].map(i => Cs[i].name).join(' & ')}.` : c.callRight === round ? 'You guessed right. Hand out 1.' : '', sub: 'You still guess who is next.' }); return;
       }
       if (picking()) {
         const tn = c.pick == null ? '' : c.pick === 'duck' ? 'You are DUCKING.' : `You are shooting ${Cs[c.pick].name}.`;
         // (the same words through the talk and the draw: a new screen at DRAW! dropped every tap that was on its way in)
-        ctx.screen(s, { kind: 'pick', title: 'Shoot or duck', body: `${nd() === 1 ? 'ONE shot drops you now.' : 'Two shots drop you.'} ${tn ? tn + ' You can still change it.' : 'Pick one, in secret.'}`, cols: others.length > 3 ? 2 : 1, wide: Math.min(4, others.length + 1), keep: true, stay: true, sel: pickId(c.pick),
+        ctx.screen(s, { kind: 'pick', title: 'Shoot or duck', body: `${nd() === 1 ? 'ONE shot and you are out.' : 'Two shots and you are out.'} ${tn ? tn + ' You can still change it.' : 'Pick in secret.'}`, cols: others.length > 3 ? 2 : 1, wide: Math.min(4, others.length + 1), keep: true, stay: true, sel: pickId(c.pick),
           options: [{ id: 'duck', label: 'DUCK', color: '#A98B5D', sub: c.ducks ? `${c.ducks} left` : 'none left', off: !c.ducks }, ...others.map(o => ({ id: 's' + o.i, label: o.name, color: o.hex }))] });
         return;
       }
-      if (phase === 'stare') { ctx.screen(s, { kind: 'wait', title: 'Steady…', body: c.pick === 'duck' ? 'Ducking.' : c.pick == null ? 'You froze. Hands up!' : `Aiming at ${Cs[c.pick].name}.` }); return; }
+      if (phase === 'stare') { ctx.screen(s, { kind: 'wait', title: 'Steady…', body: c.pick === 'duck' ? 'Ducking.' : c.pick == null ? (c.miss ? 'No pick again. You are out.' : 'You did not pick. Next time you are out.') : `Aiming at ${Cs[c.pick].name}.` }); return; }
       const r = last; const h = r ? r.hits[c.i] || 0 : 0;
-      ctx.screen(s, { kind: 'wait', title: h ? `Grazed! ${h > 1 ? `${h} shots` : 'Your hat is gone'}` : 'Still standing', body: r ? (r.by[c.i].length ? `Shot by ${r.by[c.i].map(i => Cs[i].name).join(' & ')}.` : r.picks[c.i] === 'duck' ? 'You ducked.' : 'Nobody hit you.') : '', sub: [mine(c), `Ducks left: ${c.ducks}`].filter(Boolean).join(' ') });
+      ctx.screen(s, { kind: 'wait', title: h ? 'Hit once. Drink 1' : 'Still standing', body: r ? (r.by[c.i].length ? `Shot by ${r.by[c.i].map(i => Cs[i].name).join(' & ')}.` : r.picks[c.i] === 'duck' ? 'You ducked.' : 'Nobody hit you.') : '', sub: [mine(c), `Ducks left: ${c.ducks}`].filter(Boolean).join(' ') });
     }
     // what your own shot did
-    const mine = c => { const p = last && last.picks[c.i]; if (p == null || p === 'duck') return ''; const n = Cs[p].name; return last.picks[p] === 'duck' ? `You shot at ${n}. They ducked.` : last.down.includes(p) ? `You helped drop ${n}.` : `You grazed ${n}.`; };
+    const mine = c => { const p = last && last.picks[c.i]; if (p == null || p === 'duck') return ''; const n = Cs[p].name; return last.picks[p] === 'duck' ? `You shot at ${n}. They ducked.` : last.down.includes(p) ? `You helped knock out ${n}.` : `You hit ${n}.`; };
     const screens = () => { for (const c of Cs) screen(c); };
-    const status = c => c.seat && ctx.status(c.seat, { msg: c.win ? 'WALKS AWAY' : c.out ? 'DOWN' : phase === 'draw' ? (c.pick == null ? 'DRAW! PICK NOW' : 'LOCKED IN') : `STANDING · ${c.ducks} DUCK${c.ducks === 1 ? '' : 'S'}` });
+    const status = c => c.seat && ctx.status(c.seat, { msg: c.win ? 'YOU WIN' : c.out ? 'OUT' : phase === 'draw' ? (c.pick == null ? 'DRAW! PICK NOW' : 'LOCKED IN') : `STANDING · ${c.ducks} DUCK${c.ducks === 1 ? '' : 'S'}` });
 
     function startRound() {
       flush(); round++; told = false; inAll = false; phase = 'talk'; pt = TALK; last = last && { ...last, old: true };
       for (const c of Cs) { c.pick = null; c.call = null; c.ducking = 0; c.botT = 0.6 + rnd() * (TALK * 0.7 + DRAW * 0.2); c.shotAt = null; c.shotT = null; status(c); }
-      el.what.textContent = `ROUND ${round}: MAKE YOUR DEALS`; el.sub.textContent = 'OUT LOUD · THEN PICK IN SECRET';
+      el.what.textContent = `ROUND ${round}: MAKE A DEAL`; el.sub.textContent = 'TALK OUT LOUD, THEN PICK IN SECRET';
       say(pickOf(SAY.talk)); paintTop(); paintPosters(); screens();
-      ctx.banner(`ROUND ${round}`, nd() === 1 ? 'one shot drops you' : 'two shots drop you', ctx.test ? 0.6 : 1.8);
+      ctx.banner(`ROUND ${round}`, nd() === 1 ? 'one shot and you are out' : 'two shots and you are out', ctx.test ? 0.6 : 3);
     }
     function startDraw() {
-      phase = 'draw'; pt = DRAW; el.what.textContent = 'DRAW!'; el.sub.textContent = 'LOCK IT IN ON YOUR PHONE'; popText('DRAW!', 'draw'); say(pickOf(SAY.draw));
+      phase = 'draw'; pt = DRAW; el.what.textContent = 'DRAW!'; el.sub.textContent = 'SHOOT A FRIEND, OR DUCK'; popText('DRAW!', 'draw'); say(pickOf(SAY.draw));
       snd('so-draw', 'ding', 0.7); for (const c of Cs) { status(c); if (c.seat && !c.out) ctx.vibrate(c.seat, c.pick == null ? 350 : 120); }
       paintPosters();
     }
@@ -311,7 +311,7 @@ export default {
       const gap = ctx.test ? 0.05 : Math.max(0.3, Math.min(0.5, 2.4 / Math.max(1, slots.length))), end = AIM + slots.length * gap;
       phase = 'after'; told = false; pt = end + HOLD; el.root.classList.remove('stare'); frameAll(live, r.down); cam.cut = true;
       for (const s of r.shots) { const c = Cs[s.from]; c.shotAt = s.to; c.shotHit = s.hit; }
-      el.what.textContent = r.shots.length ? 'WHO SHOT WHO' : 'NOT ONE SHOT'; el.sub.textContent = ''; el.pop.className = 'so-pop'; paintPosters();
+      el.what.textContent = r.shots.length ? 'WHO SHOT WHO' : 'NOBODY SHOT'; el.sub.textContent = ''; el.pop.className = 'so-pop'; paintPosters();
       const seen = {}; slots.forEach((sl, j) => sl.forEach(s => job(AIM + j * gap, () => fire(s, seen[s.to] = (seen[s.to] || 0) + 1, r.down.includes(s.to) && seen[s.to] === k))));
       if (!slots.length) job(AIM, () => popText('…', 'quiet'));
       sleepers.forEach((i, j) => job(end + j * 0.2, () => fall(Cs[i])));
@@ -339,9 +339,9 @@ export default {
       else if (grazed != null) line = pickOf(SAY.graze(Cs[grazed].name));
       else line = pickOf(SAY.quiet);
       say(line);
-      el.what.textContent = r.down.length ? `${r.down.map(i => Cs[i].name).join(' & ')} DOWN` : sleepers.length ? 'ASLEEP ON THEIR FEET' : 'EVERYBODY STILL STANDING';
-      el.sub.textContent = quiet && !noon() ? 'THE CLOCK MOVES TOWARD NOON' : quiet ? 'NOBODY DROPPED' : `${alive().length} LEFT STANDING`;
-      if (noon() && !wasNoon) { wasNoon = true; if (!over.over) job(ctx.test ? 0.3 : 0.9, () => { snd('so-bell', 'ding', 0.9); ctx.banner('HIGH NOON', 'one shot drops you now', ctx.test ? 0.8 : 2.2); say(pickOf(SAY.noon)); }); }
+      el.what.textContent = r.down.length ? `${r.down.map(i => Cs[i].name).join(' & ')} OUT` : sleepers.length ? 'NO PICK TWO TIMES: OUT' : 'EVERYBODY STILL STANDING';
+      el.sub.textContent = quiet && !noon() ? 'THE CLOCK MOVES TOWARD NOON' : quiet ? 'NOBODY IS OUT' : `${alive().length} LEFT STANDING`;
+      if (noon() && !wasNoon) { wasNoon = true; if (!over.over) job(ctx.test ? 0.3 : 0.9, () => { snd('so-bell', 'ding', 0.9); ctx.banner('HIGH NOON', 'now one shot and you are out', ctx.test ? 0.8 : 2.2); say(pickOf(SAY.noon)); }); }
       paintTop(); paintPosters(); screens(); for (const c of Cs) status(c);
     }
     // little delayed jobs, counted on the game's own clock (never a page timer), in the order they are due
@@ -362,17 +362,17 @@ export default {
       // they walk off side by side, down the street toward the camera, with the town and the fallen behind them
       winners.forEach((c, k) => { c.fall = -1; c.yaw = 0; c.ch.st.spin = 0; c.ch.root.position.set(R + 1.9 + (k % 2) * 0.25, 0, (k - (winners.length - 1) / 2) * 1.5); c.ch.root.rotation.y = PI / 2; }); walkers = winners;
       const names = winners.map(c => c.name).join(' & ');
-      if (over.why === 'sheriff') { say(SAY.sheriff[0]); ctx.banner(winners.length ? names : 'NOBODY WINS', 'the sheriff rode in: fewest holes wins', pt); }
+      if (over.why === 'sheriff') { say(SAY.sheriff[0]); ctx.banner(winners.length ? names : 'NOBODY WINS', 'the sheriff rode in: hit the fewest times wins', pt); }
       else if (over.draw) { say(SAY.draws[0]); ctx.banner(names, 'a draw in the dust', pt); }
-      else { say(winners.length ? pickOf(SAY.win(names)) : 'THE HOUSE ALWAYS WINS. I AM THE HOUSE.'); ctx.banner(winners.length ? `${names} WALK${winners.length > 1 ? '' : 'S'} AWAY` : 'NOBODY WALKS AWAY', '', pt); }
+      else { say(winners.length ? pickOf(SAY.win(names)) : 'THE HOUSE ALWAYS WINS. I AM THE HOUSE.'); ctx.banner(winners.length ? `${names} WALK${winners.length > 1 ? '' : 'S'} AWAY` : 'NOBODY WALKS AWAY', winners.length ? 'last standing' : 'everybody is out', pt); }
       el.what.textContent = winners.length ? names : 'NOBODY'; el.sub.textContent = over.why === 'sheriff' ? 'THE SHERIFF RODE IN' : 'WALK AWAY';
       snd('so-win', 'ding', 0.8); paintPosters(); screens(); for (const c of Cs) status(c);
     }
     function results() {
       const real = Cs.filter(c => c.seat), t = tally(real, n);
       G.results = real.map((c, k) => {
-        const bits = [c.win ? (over.draw ? 'Shared the draw' : TGT > 1 ? 'Walked away' : 'Last one standing') : c.slept ? 'Fell asleep standing up' : c.out ? (c.first ? 'Down first' : `Down in round ${c.down}`) : 'Still standing',
-          t[k].deadeye ? `best shot (${c.drops} drop${c.drops > 1 ? 's' : ''})` : '', c.grazes ? `${c.grazes} graze${c.grazes > 1 ? 's' : ''}` : '', c.calls ? `${c.calls} right guess${c.calls > 1 ? 'es' : ''}` : ''].filter(Boolean);
+        const bits = [c.win ? (over.draw ? 'Shared the draw' : TGT > 1 ? 'Walked away' : 'Last one standing') : c.slept ? 'Fell asleep standing up' : c.out ? (c.first ? 'First one out' : `Out in round ${c.down}`) : 'Still standing',
+          t[k].deadeye ? `best shot (${c.drops} knocked out)` : '', c.grazes ? `hit ${c.grazes}×` : '', c.calls ? `${c.calls} right guess${c.calls > 1 ? 'es' : ''}` : ''].filter(Boolean);
         return { id: c.seat.uid, take: t[k].take, give: t[k].give, win: c.win, note: bits.join(' · ') };
       });
       const w = Cs.filter(c => c.win && c.seat);
@@ -514,7 +514,7 @@ export default {
     G.dropAllBut = keepI => { for (const c of Cs) if (!keepI.includes(c.i) && !c.out) { if (!firstDown) { firstDown = true; c.first = true; } fall(c); } over = { over: true, winners: [...keepI], draw: false, why: 'last' }; finish(); };
 
     for (const c of Cs) { status(c); screen(c); }
-    say(pickOf(SAY.open)); ctx.banner('STANDOFF', 'last two standing', ctx.test ? 0.8 : 2.8);
+    say(pickOf(SAY.open)); ctx.banner('STANDOFF', TGT === 1 ? 'last one standing wins' : 'last two standing win', ctx.test ? 0.8 : 3.2);
     el.what.textContent = 'STEP INTO THE CIRCLE'; el.sub.textContent = ''; paintTop(); paintPosters();
     return G;
   },

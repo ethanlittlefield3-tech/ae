@@ -27,7 +27,7 @@ const SOLID = [
 ];
 const POND = { x: -1.5, z: 2.5, r: 1.55 };
 const TRACK = 5.35, TRAIN_W = 0.42, CAR_GAP = 0.22, CAR_R = 0.42;   // the toy train's loop near the edge, its speed (rad/s), its cars
-const PICK = { COCOA: { t: 6, say: 'COCOA: A GRIP THAT NEVER RUNS OUT' }, BOOTS: { t: 7, say: 'SPIKED BOOTS: NO SLIDING, NO FLYING' } };
+const PICK = { COCOA: { t: 6, say: 'COCOA: HOLD ON ALL YOU WANT' }, BOOTS: { t: 7, say: 'SPIKED BOOTS: YOU CAN NOT SLIDE' } };
 const SAY = {
   fall: n => [`${n} FELL IN THE GUTTER`, `${n} IS GLITTER NOW`, `BYE ${n}`, `${n} WENT OVER THE EDGE`, `${n} IS SLEEPING WITH THE GLITTER`],
   shake: ['SHAKE SHAKE SHAKE', 'BLIZZARD!', 'EVERYBODY UP', 'THE KID IS SHAKING IT', 'SNOW DAY'],
@@ -42,11 +42,11 @@ export default {
   id: 'snowglobe', title: 'SNOW GLOBE', color: '#8FE3FF', phoneBg: '#071722', music: 'moonheist', musicVol: 0.4,
   tagline: 'A tiny town in a snow globe. One of you has the mittens on.',
   tags: ['One vs the rest', 'Last one standing', 'Everyone gets the mittens'],
-  story: 'Grandma\'s snow globe from the gift shop: one tiny town, one tavern, one very unlucky snowman. You are all two inches tall and living in it. Somebody\'s cousin just found it on the coffee table, and the cousin has their mittens on.',
-  how: ['One friend is THE KID: the stick tilts the globe, SHAKE throws everyone into the water, SPIN turns the town.', 'Everyone else lives in the town. Run uphill. The edge of the town drops into the gutter: fall in and you are out.', 'HOLD ON grabs the tree, the lamp, the snowman or the sign. Your grip runs out. The pond is ice.', 'Fell in? Blow BUBBLES up under whoever is near the edge.'],
-  phone: 'The kid: stick tilts, SHAKE, SPIN.\nIn the town: stick runs, HOLD ON grabs the nearest thing, HOP hops.\nIn the gutter: stick swims round, BUBBLE.',
-  drinks: 'Fall in the gutter: drink 1. If half the town is still standing when the clock runs out, the kid drinks 1. The winner hands out 2.',
-  wins: 'Most points: 2 for every round you are still standing, 1 for everyone you tip into the gutter as the kid, 1 for every friend your bubbles send over.',
+  story: 'You live in a snow globe. One of you is the kid who shakes it.',
+  how: ['THE KID: tilt, SHAKE and SPIN the globe to throw everyone off.', 'EVERYONE ELSE: run uphill. Fall off and you are out.', 'HOLD ON runs you to the nearest thing with a blue ring. Your grip runs out.', 'Fell in? Roll a BUBBLE at your friends to lift them.'],
+  phone: 'THE KID\nStick: tilt\nSHAKE and SPIN\n\nIN TOWN\nStick: run\nHOLD ON and HOP\n\nFELL IN\nStick: swim\nBUBBLE',
+  drinks: 'Fall in: drink 1. If half of you are still up, the kid drinks 1. The winner hands out 2.',
+  wins: 'Most points: still up at the end 2. The kid: 1 a friend thrown off.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test;
@@ -300,10 +300,10 @@ export default {
     };
 
     // ----- screens -----
-    const kidScreen = () => { if (!kid) return; ctx.screen(kid.seat, { kind: 'stick', hint: 'Tilt the globe', buttons: [{ label: 'SHAKE', sub: secs(shakeCD) }, { label: 'SPIN', sub: secs(spinCD) }] }); kid.shown = secs(shakeCD) + secs(spinCD); };
+    const kidScreen = () => { if (!kid) return; ctx.screen(kid.seat, { kind: 'stick', hint: 'Tilt the globe', buttons: [{ label: 'SHAKE', sub: shakeCD > 0 ? secs(shakeCD) : 'throw them in the air' }, { label: 'SPIN', sub: spinCD > 0 ? secs(spinCD) : 'fling them to the edge' }] }); kid.shown = secs(shakeCD) + secs(spinCD); };
     const secs = t => t > 0 ? `in ${Math.ceil(t)}` : 'ready';
-    const inScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Run uphill', buttons: [{ label: 'HOLD ON', sub: 'tree · lamp · snowman · sign' }, { label: 'HOP' }] }); ctx.status(f.seat, { msg: 'STAY IN THE TOWN' }); };
-    const outScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Swim round the gutter', buttons: [{ label: 'BUBBLE', sub: 'across the town' }] }); ctx.status(f.seat, { msg: 'IN THE GUTTER · BUBBLE THEM' }); };
+    const inScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Run uphill', buttons: [{ label: 'HOLD ON', sub: 'the nearest blue ring' }, { label: 'HOP', sub: 'a small jump' }] }); ctx.status(f.seat, { msg: 'DON\'T FALL OFF' }); };
+    const outScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Swim', buttons: [{ label: 'BUBBLE', sub: 'roll it at a friend' }] }); ctx.status(f.seat, { msg: 'YOU ARE OUT: BUBBLE YOUR FRIENDS' }); };
 
     // ----- rounds -----
     function startRound() {
@@ -319,10 +319,11 @@ export default {
       things.forEach((t, i) => { const a = i / things.length * PI * 2 + 1.1 + rnd(), r = 3.6 + rnd() * 1.2; Object.assign(t, { x: Math.cos(a) * r, z: Math.sin(a) * r, y: 0, vx: 0, vz: 0, vy: 0, gone: 0 }); pushOut(t, t.r); t.g.visible = true; });
       for (const p of fl) { const a = rnd() * PI * 2, r = Math.sqrt(rnd()) * (R - 0.2); Object.assign(p, { x: Math.cos(a) * r, z: Math.sin(a) * r, y: 3 + rnd() * 5, vx: 0, vy: -0.3, vz: 0, rest: false, drawn: false }); }
       snowStir = 1;
-      if (kid) { kidScreen(); ctx.status(kid.seat, { msg: 'YOU ARE THE KID' }); ctx.vibrate(kid.seat, 200); }
+      if (kid) { kidScreen(); ctx.status(kid.seat, { msg: 'YOU ARE THE KID: SHAKE THEM OFF' }); ctx.vibrate(kid.seat, 200); }
       el.kid.innerHTML = kid ? `<span style="color:${ctx.color(kid.seat)}">${esc(kid.seat.name)}</span>` : 'A COUSIN';
       el.round.textContent = `ROUND ${round} OF ${ROUNDS}`; el.board.className = 'sg-board'; paintRoster();
-      ctx.banner(`ROUND ${round}`, kid ? `${kid.seat.name} has the mittens on · everyone else: stay in town` : 'a cousin found the globe · stay in town', TEST ? 0.8 : 2.8);
+      ctx.banner(`ROUND ${round}`, kid ? `${kid.seat.name} is the kid` : 'Do not fall off the edge', TEST ? 0.8 : 2.8);
+      ctx.brief({ title: kid ? `${kid.seat.name} IS THE KID` : 'A KID HAS THE GLOBE', text: 'Everyone else: do not fall off the edge.', each: s => kid && s === kid.seat ? { title: 'YOU ARE THE KID', body: 'Throw everyone off the edge.\n\nStick: tilt the globe\nSHAKE: throw them in the air\nSPIN: fling them to the edge' } : { title: 'YOU LIVE IN THE GLOBE', body: 'Do not fall off the edge.\n\nStick: run uphill\nHOLD ON: when the globe shakes\nHOP: a small jump' } });
       S('sg-bell', 'ding', 0.6);
     }
     function endRound(why) {
@@ -330,13 +331,13 @@ export default {
       const ins = inside(), left = ins.filter(f => !f.out);
       for (const f of left) { if (f.awake || f.seat.bot) f.stood++; f.ch.st.move = 'cheer'; } // (a phone that never touched its stick is not paid for standing there)
       if (kid && ins.length && left.length * 2 >= ins.length) { kid.take++; kid.kidTake++; }
-      ctx.banner(left.length ? (left.length > 2 ? `${left.length} STILL STANDING` : `${left.map(f => f.seat.name).join(' & ')} STILL STANDING`) : 'EVERYONE IN THE GUTTER', why, pt);
+      ctx.banner(left.length ? (left.length > 2 ? `${left.length} STILL STANDING` : `${left.map(f => f.seat.name).join(' & ')} STILL STANDING`) : 'EVERYONE FELL IN', why, pt);
       S('sg-bell', 'ding', 0.8);
       const pts = f => f.stood * 2 + f.knocks + f.assists;
-      el.board.innerHTML = `<b>SOUVENIR SHOP</b>${[...F].sort((a, b) => pts(b) - pts(a)).map(f => `<p style="--pc:${ctx.color(f.seat)}"><span>${esc(f.seat.name)}</span><em>${pts(f)}</em></p>`).join('')}`; el.board.className = 'sg-board on';
+      el.board.innerHTML = `<b>POINTS</b>${[...F].sort((a, b) => pts(b) - pts(a)).map(f => `<p style="--pc:${ctx.color(f.seat)}"><span>${esc(f.seat.name)}</span><em>${pts(f)}</em></p>`).join('')}`; el.board.className = 'sg-board on';
       for (const f of F) {
-        const body = f === kid ? (left.length * 2 >= ins.length && ins.length ? `${left.length} still standing. Drink 1.` : `${f.knocks} in the gutter so far. Nice.`) : f.out ? 'You fell in. Drink 1.' : 'Still standing. Smug.';
-        ctx.screen(f.seat, { kind: 'wait', title: f === kid ? 'Mittens off' : f.out ? 'Glitter' : 'You made it', body });
+        const body = f === kid ? (left.length * 2 >= ins.length && ins.length ? `Still standing: ${left.length}. Drink 1.` : `Friends thrown off: ${f.knocks}.`) : f.out ? 'Drink 1.' : f.awake ? '2 points.' : 'You never moved. No points.';
+        ctx.screen(f.seat, { kind: 'wait', title: f === kid ? 'Round over' : f.out ? 'You fell in' : 'You made it', body });
       }
     }
     function finish() {
@@ -417,7 +418,7 @@ export default {
       say(pickOf(SAY.fall(f.seat.name)), true); S('sg-splash', 'thud', 0.9); ctx.tone({ type: 'sine', f0: 900, f1: 200, dur: 0.5, vol: 0.08 });
       if (!f.seat.bot) ctx.vibrate(f.seat, 400);
       outScreen(f); paintRoster();
-      if (kid) ctx.status(kid.seat, { msg: `THE KID · ${kid.knocks} IN THE GUTTER` });
+      if (kid) ctx.status(kid.seat, { msg: `THROWN OFF: ${kid.knocks}` });
     }
     function bubble(f) {
       if (f.bubCD > 0 || !f.out) return false; f.bubCD = BUB_CD;
@@ -496,14 +497,14 @@ export default {
     G.update = dt => {
       T += dt; pt -= dt;
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
-      if (phase === 'intro') { if (pt <= 0) { phase = 'live'; ctx.banner('HERE COME THE MITTENS', '', TEST ? 0.5 : 1.2); } }
+      if (phase === 'intro') { if (pt <= 0) { phase = 'live'; ctx.banner('HOLD ON', '', TEST ? 0.5 : 1.2); } }
       else if (phase === 'over') { if (pt <= 0) { if (round >= ROUNDS) { if (!G.done) finish(); return; } startRound(); } }
       const live = phase === 'live';
       if (live) {
         tR += dt; shakeCD = Math.max(0, shakeCD - dt); spinCD = Math.max(0, spinCD - dt);
-        const left = LIMIT - tR; if (left <= 10 && left > 0 && Math.ceil(left) !== lastBeep) { if (lastBeep > 10) { hud.classList.add('sg-hot', 'sg-mom'); mom = true; shakeCD = Math.min(shakeCD, 0.5); say("MOM'S COMING! LAST SHAKES!", true); if (kid && !kid.seat.bot) ctx.vibrate(kid.seat, 300); } lastBeep = Math.ceil(left); ctx.tone({ type: 'triangle', f0: 1568, f1: 1568, dur: 0.08, vol: 0.05 }); }
-        if (tR >= LIMIT) endRound('the cousin got bored');
-        else if (inside().length && !standing().length) endRound('the kid tipped the whole town');
+        const left = LIMIT - tR; if (left <= 10 && left > 0 && Math.ceil(left) !== lastBeep) { if (lastBeep > 10) { hud.classList.add('sg-hot', 'sg-mom'); mom = true; shakeCD = Math.min(shakeCD, 0.5); say("10 SECONDS LEFT! MOM IS COMING!", true); if (kid && !kid.seat.bot) ctx.vibrate(kid.seat, 300); } lastBeep = Math.ceil(left); ctx.tone({ type: 'triangle', f0: 1568, f1: 1568, dur: 0.08, vol: 0.05 }); }
+        if (tR >= LIMIT) endRound('Time is up');
+        else if (inside().length && !standing().length) endRound('The kid got everyone');
       }
       // ----- the kid -----
       let sx = 0, sy = 0;
@@ -683,7 +684,7 @@ export default {
       }
       blob.instanceMatrix.needsUpdate = true;
       // ----- phones: grip left, once in a while -----
-      if (live && Math.floor(T * 2) !== Math.floor((T - dt) * 2)) for (const f of standing()) { const msg = f.boots > 0 ? `SPIKED BOOTS · ${Math.ceil(f.boots)}s` : f.cocoa > 0 && !f.hold ? `COCOA · HOLD ON ALL YOU WANT · ${Math.ceil(f.cocoa)}s` : f.hold ? `HOLDING ${f.hold.n.replace('THE ', '')} · GRIP ${Math.round(f.grip * 100)}%` : wind > 0 ? 'SHAKE COMING! HOLD ON!' : f.grip < 0.3 ? 'NO GRIP LEFT · RUN' : onIce(f) ? 'ON THE ICE!' : Math.hypot(f.x, f.z) > R - 1.2 ? 'THE EDGE! GET IN!' : 'STAY IN THE TOWN'; if (msg !== f.shownMsg) { f.shownMsg = msg; ctx.status(f.seat, { msg }); } }
+      if (live && Math.floor(T * 2) !== Math.floor((T - dt) * 2)) for (const f of standing()) { const msg = f.boots > 0 ? `SPIKED BOOTS · ${Math.ceil(f.boots)}s` : f.cocoa > 0 && !f.hold ? `COCOA: HOLD ON ALL YOU WANT · ${Math.ceil(f.cocoa)}s` : f.hold ? `HOLDING ON · GRIP ${Math.round(f.grip * 100)}%` : wind > 0 ? 'SHAKE COMING! HOLD ON!' : f.grip < 0.3 ? 'NO GRIP LEFT: RUN' : onIce(f) ? 'ICE: YOU SLIDE HERE' : Math.hypot(f.x, f.z) > R - 1.2 ? 'THE EDGE! RUN BACK!' : 'DON\'T FALL OFF'; if (msg !== f.shownMsg) { f.shownMsg = msg; ctx.status(f.seat, { msg }); } }
       // ----- HUD -----
       const left = Math.max(0, Math.ceil(live ? LIMIT - tR : phase === 'over' ? 0 : LIMIT)); if (left !== clockN) { clockN = left; el.clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; } el.clockO.classList.toggle('hot', live && left <= 10);
       fitCam();

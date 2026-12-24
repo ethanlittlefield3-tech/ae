@@ -21,13 +21,13 @@ const G_ = { box: (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl: (a, b, h, s 
 
 // ----- the jobs: seat 1 gets the first, and so on -----
 const ROLES = [
-  { k: 'rifle', name: 'RIFLEMAN', cd: 0.42, dmg: 3, range: 14, sp: 5.0, spread: 0.03, act: ['GRENADE', 'lob one at them', 9], tip: 'Rifle: steady shots' },
-  { k: 'mg', name: 'GUNNER', cd: 0.085, dmg: 1.1, range: 12, sp: 4.3, spread: 0.13, act: ['FULL AUTO', 'three seconds of it', 12], tip: 'Machine gun: hose them' },
-  { k: 'medic', name: 'MEDIC', cd: 0.34, dmg: 1.5, range: 10, sp: 5.4, spread: 0.06, act: ['PATCH UP', 'gets friends near you up', 13], tip: 'Quick revives; friends near you heal' },
-  { k: 'bomb', name: 'BOMBER', cd: 1.25, dmg: 9, range: 11, sp: 4.9, spread: 0, act: ['BIG ONE', 'a whole crate of it', 11], tip: 'Grenades: lob them at crowds' },
-  { k: 'sapper', name: 'SAPPER', cd: 0.75, dmg: 1.6, range: 6.5, sp: 5.0, spread: 0.32, pellets: 5, act: ['DYNAMITE', 'clears wire and nests', 10], tip: 'Shotgun; cuts wire and plants charges faster' },
-  { k: 'radio', name: 'RADIO', cd: 0.3, dmg: 1.4, range: 11, sp: 5.0, spread: 0.07, act: ['CALL SHELLS', 'on the crowd ahead', 15], tip: 'Shells on the biggest crowd' },
-  { k: 'sniper', name: 'SNIPER', cd: 1.25, dmg: 13, range: 21, sp: 4.6, spread: 0, pierce: 3, act: ['BIG SHOT', 'through all of them', 9], tip: 'Long shots, through three of them' },
+  { k: 'rifle', name: 'RIFLEMAN', cd: 0.42, dmg: 3, range: 14, sp: 5.0, spread: 0.03, act: ['GRENADE', 'throw one at them', 9], tip: 'Your rifle shoots straight and far.' },
+  { k: 'mg', name: 'GUNNER', cd: 0.085, dmg: 1.1, range: 12, sp: 4.3, spread: 0.13, act: ['FULL AUTO', 'shoot like crazy, 3 seconds', 12], tip: 'Your machine gun shoots very fast.' },
+  { k: 'medic', name: 'MEDIC', cd: 0.34, dmg: 1.5, range: 10, sp: 5.4, spread: 0.06, act: ['PATCH UP', 'gets friends near you up', 13], tip: 'You get friends up fast. Friends near you heal.' },
+  { k: 'bomb', name: 'BOMBER', cd: 1.25, dmg: 9, range: 11, sp: 4.9, spread: 0, act: ['BIG ONE', 'throw a huge grenade', 11], tip: 'You throw grenades. Walk toward crowds.' },
+  { k: 'sapper', name: 'SAPPER', cd: 0.75, dmg: 1.6, range: 6.5, sp: 5.0, spread: 0.32, pellets: 5, act: ['DYNAMITE', 'blows up wire and guns', 10], tip: 'You cut wire and plant dynamite fast. Shoot from up close.' },
+  { k: 'radio', name: 'RADIO', cd: 0.3, dmg: 1.4, range: 11, sp: 5.0, spread: 0.07, act: ['CALL SHELLS', 'bombs the biggest crowd', 15], tip: 'You can call in bombs on a crowd.' },
+  { k: 'sniper', name: 'SNIPER', cd: 1.25, dmg: 13, range: 21, sp: 4.6, spread: 0, pierce: 3, act: ['BIG SHOT', 'hits everyone in line', 9], tip: 'You shoot far, through three enemies at once.' },
 ];
 // ----- the other side: the Greycoats -----
 const ET = {
@@ -100,11 +100,11 @@ export default {
   id: 'trench', title: 'TRENCH', color: '#C9A050', phoneBg: '#15120C', music: 'trench', musicVol: 0.42,
   tagline: 'Wrong field. Wrong century. Take the hill.',
   tags: ['Top-down war', 'Whole squad together', '3 pushes'],
-  story: 'The boys went looking for the paintball place and walked into fog. When it cleared they had helmets, rifles and a sergeant screaming at them. Then the sergeant caught one. Somebody has to finish his war: three pushes, one big gun, a lot of mud.',
-  how: ['The stick walks. Your gun fires BY ITSELF at the closest enemy. Walk toward one to aim at it.', 'Everyone has a job with its own move on the second button. It comes back after a few seconds.', 'Red rings on the mud are shells coming in: DIVE out. Craters, trenches and sandbags save you. Stand in the wire to cut it.', 'Down? A friend stands next to you. Nobody comes? You come back from the rear, while the reinforcements last.'],
-  phone: 'Stick: walk. Your gun fires by itself.\nDIVE: dodge. The other button is your job\'s move.\nRed rings are shells: move!',
-  drinks: 'Every time you go down, drink 1 (max 3). Lose the battle: everybody drinks 1 more. The hero of the squad hands out 3 if you take the hill (1 if you don\'t).',
-  wins: 'Take the hill together. The hero (most kills and objectives) wins.',
+  story: 'You are soldiers now. Take the hill together.',
+  how: ['Walk forward. Your gun shoots by itself at whoever is closest.', 'Red rings mean a bomb is coming. DIVE out.', 'The other button is your own special move. It comes back after a few seconds.', 'Down? Crawl to a friend. Standing next to you gets you up.'],
+  phone: 'Stick: walk\nDIVE: dodge\nOther button: your special move',
+  drinks: 'You go down: drink 1 (3 at most). Lose: everyone drinks 1. The hero hands out 3.',
+  wins: 'Take the hill together. The best soldier is the hero.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), rich = !ctx.test;
@@ -329,7 +329,7 @@ export default {
       if (nst.hp <= 0) {
         nst.dead = true; nst.crew.hp = 0; killE(nst.crew, null); nst.gun.rotation.x = 0.6; boom(nst.x, nst.z - 0.3, 1.6, 0, 'p', null); nst.smoke = 1; puff(nst.x, 1.2, nst.z, 6, 'fire', { jx: 1.2, sp: 2 }); shake = Math.min(1.4, shake + 0.5); if (!ctx.test) slow = Math.max(slow, 0.35); if (by) ctx.vibrate(by.seat, 160);
         if (stage === 1 && !pushed.has(1)) bigPush(1);
-        if (by) { by.score += 6; by.nests++; } dispatch(by ? `${by.seat.name} silenced a machine gun` : 'A machine gun went quiet', by);
+        if (by) { by.score += 6; by.nests++; } dispatch(by ? `${by.seat.name} broke a machine gun` : 'A machine gun is broken', by);
       }
     }
 
@@ -357,7 +357,7 @@ export default {
       p.hp = 0; p.down = true; p.downs++; p.rev = 0; p.bleed = 0; p.downT = 0; p.dive = 0; p.auto = 0; ctx.vibrate(p.seat, 320); snd('tr-down', 0.5);
       tell(p, 'DOWN! Crawl to a friend'); dispatch(`${p.seat.name} is down${why === 'wire' ? ' in the wire' : ''}`, p, true);
     }
-    function getUp(f, by, hp = 55) { f.down = false; f.hp = hp; f.inv = 2; f.rev = 0; f.bleed = 0; f.help.visible = false; if (by) { by.score += 4; by.revives++; dispatch(`${by.seat.name} got ${f.seat.name} back up`, by); } tell(f, 'Back in it'); ctx.vibrate(f.seat, 80); puff(f.x, 1, f.z, 6, 'heal', { jx: 0.6 }); }
+    function getUp(f, by, hp = 55) { f.down = false; f.hp = hp; f.inv = 2; f.rev = 0; f.bleed = 0; f.help.visible = false; if (by) { by.score += 4; by.revives++; dispatch(`${by.seat.name} got ${f.seat.name} back up`, by); } tell(f, goal()); ctx.vibrate(f.seat, 80); puff(f.x, 1, f.z, 6, 'heal', { jx: 0.6 }); }
 
     // ================= the sergeant (opening scene only), the flag and the big gun =================
     const sarge = ctx.makeChar({ head: 7, arms: 2, legs: 1, color: 6 }, { shadows: false }); sarge.root.position.set(-8.4, H(-8.4, 8.2), 8.2); sarge.root.rotation.y = PI / 2; scene.add(sarge.root);
@@ -384,7 +384,7 @@ export default {
     const beamM = inst(new THREE.CylinderGeometry(0.2, 0.32, 5, 10, 1, true).translate(0, 2.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), 6, { order: 1 });
     const tickM = inst(new THREE.BoxGeometry(0.16, 0.05, 0.42), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), 420, { order: 1 });
 
-    const SIGN = {}; for (const [k, t] of [['gun', 'MACHINE GUN'], ['flag', 'THE FLAG'], ['charge', 'CHARGE HERE']]) SIGN[k] = Array.from({ length: k === 'charge' ? 3 : k === 'gun' ? 2 : 1 }, () => { const o = ctx.nameTag(t, '#FFB36B', { scale: 1.7 }); o.visible = false; o.userData.aeTag = 1; scene.add(o); return o; });
+    const SIGN = {}; for (const [k, t] of [['gun', 'MACHINE GUN'], ['flag', 'THE FLAG'], ['charge', 'STAND HERE']]) SIGN[k] = Array.from({ length: k === 'charge' ? 3 : k === 'gun' ? 2 : 1 }, () => { const o = ctx.nameTag(t, '#FFB36B', { scale: 1.7 }); o.visible = false; o.userData.aeTag = 1; scene.add(o); return o; });
 
     // ================= rain and drifting ash: one line set that follows the camera =================
     const RAIN = 700, rainPos = new Float32Array(RAIN * 6), rainSeed = new Float32Array(RAIN * 3);
@@ -395,7 +395,7 @@ export default {
     // ================= the HUD: a field dispatch =================
     hud.innerHTML = `<div class="vig"></div><div class="lb t"></div><div class="lb b"></div>
       <div class="ord"><i>FIELD ORDERS · <span class="pu">PUSH 1 OF 3</span></i><b>OVER THE TOP</b><em></em><div class="bar"><u></u></div></div>
-      <div class="tix"><i>REINFORCEMENTS</i><div class="tg"></div></div>
+      <div class="tix"><i>LIVES LEFT</i><div class="tg"></div></div>
       <div class="feed"></div>
       <div class="squad">${F.map(f => `<div style="--pc:${ctx.color(f.seat)}"><span>${esc(f.seat.name)}</span><em>${f.r.name}</em><i><b></b></i><u>0</u><s><b></b></s></div>`).join('')}</div>
       <div class="card"><em></em><h2></h2><p></p></div><div class="sub"></div><div class="skip"></div><div class="flash"></div><div class="warn"></div><div class="way"><b></b><span></span></div>`;
@@ -408,9 +408,9 @@ export default {
     let hudKey = '', wayK = '';
     function orders() {
       const s = Math.max(1, stage); let head = '', line = '', k = 0;
-      if (s === 1) { const left = NESTS.filter(o => o.stage === 1 && !o.dead).length; head = 'SILENCE THE GUNS'; line = `${2 - left} / 2 MACHINE GUNS`; k = (2 - left) / 2; }
-      else if (s === 2) { head = capT > 0 ? 'HOLD THE CROSSROADS' : 'TAKE THE CROSSROADS'; line = capFoe ? 'CONTESTED: CLEAR THEM OUT' : capIn ? `${capIn} OF YOU ON THE FLAG` : 'STAND BY THE FLAG'; k = cap; }
-      else if (s === 3) { const d = CH.filter(c => c.done).length; head = fuse > 0 ? 'GET CLEAR!' : 'PLANT THE CHARGES'; line = fuse > 0 ? `${Math.ceil(fuse)}… GET OUT OF THE PIT` : `${d} / 3 CHARGES`; k = fuse > 0 ? 1 - fuse / FUSE : (d + Math.max(...CH.map(c => c.done ? 0 : c.p))) / 3; }
+      if (s === 1) { const left = NESTS.filter(o => o.stage === 1 && !o.dead).length; head = 'SHOOT THE MACHINE GUNS'; line = `${2 - left} OF 2 DONE`; k = (2 - left) / 2; }
+      else if (s === 2) { head = 'STAND BY THE FLAG'; line = capFoe ? 'ENEMIES AT THE FLAG: SHOOT THEM' : capIn ? `${capIn} OF YOU AT THE FLAG` : 'NOBODY AT THE FLAG'; k = cap; }
+      else if (s === 3) { const d = CH.filter(c => c.done).length; head = fuse > 0 ? 'RUN!' : 'PLANT DYNAMITE'; line = fuse > 0 ? `${Math.ceil(fuse)}… AWAY FROM THE BIG GUN` : `${d} OF 3. STAND IN THE LIGHT`; k = fuse > 0 ? 1 - fuse / FUSE : (d + Math.max(...CH.map(c => c.done ? 0 : c.p))) / 3; }
       const key = `${s}|${head}|${line}|${(k * 50) | 0}`; if (key === hudKey) return; hudKey = key;
       el.ordP.textContent = `PUSH ${s} OF 3`; el.ordB.textContent = head; el.ordE.textContent = line; el.bar.style.transform = `scaleX(${clamp(k, 0, 1).toFixed(3)})`; hud.classList.toggle('alarm', s === 3 && fuse > 0);
     }
@@ -429,13 +429,13 @@ export default {
     function cine(name, list, after) {
       if (!CINE && name !== 'end') { for (const s of list) if (s.at) s.at(); after && after(); return; }
       phase = 'cine'; cineName = name; shots.length = 0; shots.push(...list.map(s => ({ ...s, d: s.d * (ctx.test ? 0.4 : 1) }))); shotI = 0; shotT = 0; cineAfter = after; skipVotes = new Set(); cineFrom = null;
-      hud.classList.add('cine'); for (const f of F) if (!f.out) f.padK = '', ctx.screen(f.seat, { kind: 'one', label: { label: 'SKIP', sub: 'half the squad skips the scene' } });
+      hud.classList.add('cine'); for (const f of F) if (!f.out) f.padK = '', ctx.screen(f.seat, { kind: 'one', label: { label: 'SKIP', sub: 'half of you must tap' } });
       paintSkip(); startShot();
     }
     function startShot() { const s = shots[shotI]; if (!s) return; s.done = new Set(); if (s.at) s.at(); if (s.sub) say(s.sub[0], s.sub[1], s.d + 0.2); if (s.card) card(...s.card); cineFrom = { p: camera.position.clone(), l: cl.clone() }; }
     function endCine() {
       if (phase !== 'cine') return; for (let i = shotI; i < shots.length; i++) for (const [t, fn] of shots[i].ev || []) if (!(shots[i].done && shots[i].done.has(t))) { if (shots[i].must) fn(); }
-      hud.classList.remove('cine'); el.skip.textContent = ''; phase = 'play'; const a = cineAfter; cineAfter = null; a && a(); if (phase === 'play' && !ending) playScreens();
+      hud.classList.remove('cine'); el.skip.textContent = ''; phase = 'play'; const a = cineAfter; cineAfter = null; a && a(); if (phase === 'play' && !ending) { playScreens(); if (stage === 1) jobBrief(); }
     }
     const humans = () => F.filter(f => !f.seat.bot && !f.out && f.seat.on !== false);
     function paintSkip() { const h = humans().length, need = Math.max(1, Math.ceil(h / 2)); el.skip.textContent = h ? `SKIP ${skipVotes.size} / ${need}` : ''; }
@@ -450,14 +450,17 @@ export default {
       for (const f of humans()) { const c = ctx.ctl(f.seat); if (c.pressed(0) && !skipVotes.has(f.seat.uid)) { skipVotes.add(f.seat.uid); paintSkip(); ctx.sfx('click', 0.5); } }
       if (humans().length && skipVotes.size >= Math.ceil(humans().length / 2) && phase === 'cine') endCine();
     }
+    const goal = () => ['', 'Shoot the 2 machine guns', 'Stand by the flag', 'Stand in the light'][Math.max(1, stage)];
+    // everyone has a different job, so the first push stops to say whose is whose
+    function jobBrief() { ctx.brief({ title: 'PUSH 1 OF 3', text: 'Shoot the 2 machine guns. Red ring: a bomb is coming. DIVE!', each: s => { const r = F.find(o => o.seat === s).r; return { title: `YOU ARE THE ${r.name}`, body: `${r.tip}\n\nStick: walk. Your gun shoots by itself\nDIVE: dodge bombs\n${r.act[0]}: ${r.act[1]}` }; } }); }
     // a phone in the battle: the stick, DIVE and the job's move; down, it crawls, shouts, or gives up and comes back from the rear
     function padFor(f) {
       const key = f.out ? 'out' : f.down ? `down${tickets > 0}` : `up${f.actT <= 0}`; if (key === f.padK || phase !== 'play') return; f.padK = key;
-      if (f.out) ctx.screen(f.seat, { kind: 'wait', title: 'OUT OF THE FIGHT', body: stage < 3 ? 'No reinforcements left. You are back when the next push starts.' : 'No reinforcements left. Cheer the boys on.' });
-      else if (f.down) ctx.screen(f.seat, { kind: 'stick', hint: 'Crawl to a friend', buttons: [{ label: 'HELP!', sub: 'shout' }, tickets > 0 ? { label: 'COME BACK', sub: 'uses a reinforcement' } : { label: 'HOLD ON', sub: 'no reinforcements left' }] });
-      else ctx.screen(f.seat, { kind: 'stick', hint: `${f.r.name} · your gun fires by itself`, buttons: [{ label: 'DIVE', sub: 'dodge the shells' }, { label: f.r.act[0], sub: f.actT <= 0 ? f.r.act[1] : 'not ready yet' }] });
+      if (f.out) ctx.screen(f.seat, { kind: 'wait', title: 'OUT OF THE FIGHT', body: stage < 3 ? 'No lives left. You are back when the next push starts.' : 'No lives left. Cheer the others on.' });
+      else if (f.down) ctx.screen(f.seat, { kind: 'stick', hint: 'Crawl to a friend', buttons: [{ label: 'HELP!', sub: 'call a friend' }, tickets > 0 ? { label: 'COME BACK', sub: 'costs 1 of the lives' } : { label: 'HOLD ON', sub: 'no lives left' }] });
+      else ctx.screen(f.seat, { kind: 'stick', hint: 'Walk. Your gun shoots by itself', buttons: [{ label: 'DIVE', sub: 'dodge the bombs' }, { label: f.r.act[0], sub: f.actT <= 0 ? f.r.act[1] : 'not ready yet' }] });
     }
-    function playScreens() { for (const f of F) { f.padK = ''; padFor(f); if (!f.out) tell(f, `${['', 'Silence both guns', 'Stand on the flag', 'Stand on a charge'][Math.max(1, stage)]}`); } }
+    function playScreens() { for (const f of F) { f.padK = ''; padFor(f); if (!f.out) tell(f, goal()); } }
 
     // ================= the battle's state =================
     let idleT = 0, idleK = '', reach = 99;
@@ -498,7 +501,7 @@ export default {
         { d: 4.2, p0: [9, 13, -44], l0: [0, 0, -22], p1: [3, 10, -24], l1: [0, 0, 2], card: ['A NUNCHUCK WAR PICTURE', 'TRENCH', 'somewhere in the mud · 05:58', 3.6], ev: shellsEv, long: true },
         { d: 4.4, p0: [-7, 1.3, 5.3], l0: [-5, 0.55, 8.4], p1: [5, 1.3, 5.3], l1: [7, 0.55, 8.4], sub: ['SARGE', 'Right, lads. When the whistle goes, we go. Any questions? No? Good.'], long: true },
         { d: 3.4, p0: [-5.4, 1.0, 7.7], l0: [-8.4, 0.45, 8.2], p1: [-6.2, 0.8, 7.9], l1: [-8.4, 0.3, 8.2], sub: ['SARGE', 'Remember: keep your head d…'], ev: [[1.2, () => { shell(-9.6, 6.6, { T: 0.35, quiet: true, dmg: 0 }); }], [1.6, () => { sarge.st.move = 'sit'; sarge.root.rotation.z = 0.2; say('SARGE', '…ah. Bother. You lot are in charge now.', 2); }]], must: true, long: true },
-        { d: 3.2, p0: [0, 2.8, 3.6], l0: [0, 1.3, 8.2], p1: [0, 3.6, 2.6], l1: [0, 1.0, 8.2], sub: ['', '[ somebody finds the whistle ]'], ev: [[0.5, whistle], [1.1, () => card('PUSH 1 OF 3', 'OVER THE TOP', 'cut the wire · silence the guns', 2.4)]] },
+        { d: 3.2, p0: [0, 2.8, 3.6], l0: [0, 1.3, 8.2], p1: [0, 3.6, 2.6], l1: [0, 1.0, 8.2], sub: ['', '[ somebody finds the whistle ]'], ev: [[0.5, whistle], [1.1, () => card('PUSH 1 OF 3', 'OVER THE TOP', '', 2.4)]] },
         { d: 1.7, toGame: true },
       ].filter(q => !(again && q.long)), () => { setStage(1); snd('tr-big', 0.5); });
     }
@@ -506,8 +509,8 @@ export default {
     function toStage2() {
       setStage(2);
       cine('s2', [
-        { d: 3.4, p0: [0, 18, -30], l0: [0, 0, -44], p1: [0, 13, -50], l1: [0, 0, -63], sub: ['RADIO', 'The guns are quiet. Good show, whoever you are.'], card: ['PUSH 2 OF 3', 'THE CROSSROADS', 'take the flag · hold it', 2.8] },
-        { d: 2.8, p0: [-3.6, 2.3, -57], l0: [0, 1.6, -62], p1: [3.4, 2.0, -57.4], l1: [0, 1.4, -62], sub: ['RADIO', 'Take the crossroads and hold it till that flag is ours.'] },
+        { d: 3.4, p0: [0, 18, -30], l0: [0, 0, -44], p1: [0, 13, -50], l1: [0, 0, -63], sub: ['RADIO', 'The guns are quiet. Good show, whoever you are.'], card: ['PUSH 2 OF 3', 'THE CROSSROADS', 'stand by the flag until it is yours', 3.8] },
+        { d: 2.8, p0: [-3.6, 2.3, -57], l0: [0, 1.6, -62], p1: [3.4, 2.0, -57.4], l1: [0, 1.4, -62], sub: ['RADIO', 'Get to the flag and stand by it till it is ours.'] },
         { d: 1.6, toGame: true },
       ]);
     }
@@ -515,7 +518,7 @@ export default {
       setStage(3);
       cine('s3', [
         { d: 3.6, p0: [-6, 12, -74], l0: [0, 2, -92], p1: [-9, 9, -86], l1: [0, 3, -100], sub: ['RADIO', 'Hear that? That is OLD THUNDER. It has been shelling the valley all morning.'], ev: [[1.1, () => thunderFire(true)]] },
-        { d: 3.0, p0: [9, 6, -93], l0: [0, 2.5, -100], p1: [7, 4.6, -105], l1: [0, 2, -100], sub: ['RADIO', 'Three charges on the gun. Then run.'], card: ['PUSH 3 OF 3', 'OLD THUNDER', 'plant three charges · then run', 2.8] },
+        { d: 3.0, p0: [9, 6, -93], l0: [0, 2.5, -100], p1: [7, 4.6, -105], l1: [0, 2, -100], sub: ['RADIO', 'Plant dynamite in the three lights. Then run.'], card: ['PUSH 3 OF 3', 'OLD THUNDER', 'plant dynamite 3 times, then run', 3.8] },
         { d: 1.6, toGame: true },
       ]);
     }
@@ -601,7 +604,7 @@ export default {
 
     // ================= the frame =================
     if (rich) for (const [nm, f] of [['tr-boom', 'kenney-scifi/explosionCrunch_000.ogg'], ['tr-big', 'kenney-scifi/lowFrequency_explosion_000.ogg'], ['tr-down', 'kenney-impact/impactPunch_heavy_001.ogg']]) ctx.sound(nm, f);
-    for (const f of F) tell(f, `${f.r.name}: ${f.r.tip}`);
+    for (const f of F) tell(f, `You are the ${f.r.name}`);
     paintTix(); orders();
     const st0 = ctx.opt('trenchstage', 1) | 0;
     if (st0 > 1) { phase = 'play'; sarge.root.visible = false; setStage(clamp(st0, 1, 3)); playScreens(); } else { if (CINE) opening(); else { phase = 'play'; sarge.st.move = 'sit'; setStage(1); playScreens(); } }
@@ -626,7 +629,7 @@ export default {
         if (f.down) {
           st.move = 'sit'; f.downT += dt; { const c = ctx.ctl(f.seat), idle = f.seat.bot || f.seat.on === false; let sx = idle ? 0 : c.x, sy = idle ? 0 : c.y; if (idle) { const o = F.filter(o => o !== f && !o.down && !o.out).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0], d = o ? Math.hypot(o.x - f.x, o.z - f.z) : 0; if (d > 1.2) { sx = (o.x - f.x) / d; sy = -(o.z - f.z) / d; } }
             const gr = Math.min(1, dt * 8); f.vx += ((play ? sx * 1.1 : 0) - f.vx) * gr; f.vz += ((play ? -sy * 1.1 : 0) - f.vz) * gr; if (Math.hypot(sx, sy) > 0.3) f.face += angTo(f.face, Math.atan2(sx, -sy)) * Math.min(1, dt * 6);
-            if (play && !idle && c.pressed(0) && f.callT <= 0) { f.callT = 1.2; ctx.tone({ type: 'square', f0: 700, f1: 980, dur: 0.16, vol: 0.05 }); for (const o of F.filter(o => !o.down && !o.out).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z)).slice(0, 2)) { ctx.vibrate(o.seat, 120); tell(o, `${f.seat.name} needs you: stand next to them`); } }
+            if (play && !idle && c.pressed(0) && f.callT <= 0) { f.callT = 1.2; ctx.tone({ type: 'square', f0: 700, f1: 980, dur: 0.16, vol: 0.05 }); for (const o of F.filter(o => !o.down && !o.out).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z)).slice(0, 2)) { ctx.vibrate(o.seat, 120); tell(o, `Help ${f.seat.name}: stand next to them`); } }
             if (play && !idle && c.pressed(1) && f.downT > 1.2 && tickets > 0) { respawn(f); continue; } }
           const helpers = F.filter(o => o !== f && !o.down && !o.out && Math.hypot(o.x - f.x, o.z - f.z) < (o.r.k === 'medic' ? 2.3 : 1.7)), medic = helpers.some(o => o.r.k === 'medic');
           if (play) { f.rev = helpers.length ? f.rev + dt * (medic ? 2.8 : 1) : Math.max(0, f.rev - dt * 0.5); if (!helpers.length) f.bleed += dt * (F.some(o => !o.down && !o.out) ? 1 : 5); }
@@ -686,7 +689,7 @@ export default {
     function respawn(f) {
       if (tickets <= 0) { f.down = false; f.out = true; f.help.visible = false; dispatch(`${f.seat.name} is out of the fight`, f, true); return; }
       tickets--; paintTix(); const g = gameCam(); f.down = false; f.hp = 100; f.inv = 2.5; f.bleed = 0; f.rev = 0; f.help.visible = false; f.x = clamp((Math.random() - 0.5) * 10, -HX + 1, HX - 1); f.z = Math.min(11, g.tz + g.foot); f.vx = 0; f.vz = -3;
-      dispatch(`${f.seat.name} comes up from the rear`, f); tell(f, `Back from the rear (${tickets} reinforcements left)`);
+      dispatch(`${f.seat.name} is back`, f); tell(f, goal());
     }
 
     // ----- each push's goal, the waves, the shelling -----
@@ -716,7 +719,7 @@ export default {
       for (const f of F) if (!f.down && !f.out) reach = Math.min(reach, f.z);
       const k = `${stage}|${Math.floor(reach / 4)}|${WIRE.reduce((a, w) => a + w.cut, 0)}|${NESTS.map(o => o.dead ? 0 : Math.ceil(o.hp / o.max * 5)).join('')}|${Math.floor(cap * 12)}|${CH.map(c => c.done ? 9 : Math.floor(c.p * 4)).join('')}`;
       if (k !== idleK) { idleK = k; idleT = 0; return false; }
-      const was = idleT; idleT += dt; if (was < 60 && idleT >= 60) { dispatch('HQ: get moving! They have found your range', null, true); for (const f of F) if (!f.out) tell(f, 'GET MOVING! They have found your range'); }
+      const was = idleT; idleT += dt; if (was < 60 && idleT >= 60) { dispatch('HQ: keep moving! Bombs are coming', null, true); for (const f of F) if (!f.out) tell(f, 'Keep moving! Bombs are coming'); }
       if (idleT < 180) return false; lose('nobody went over the top'); return true;
     }
     function objectives(dt) {
@@ -734,23 +737,23 @@ export default {
         if (fuse > 0) { fuse -= dt; if (Math.floor(fuse * 2) !== Math.floor((fuse + dt) * 2)) ctx.tone({ type: 'square', f0: 1400, f1: 1400, dur: 0.07, vol: 0.04 }); if (fuse <= 0) win(); return; }
         for (const c of CH) {
           if (c.done) continue; const who = F.filter(f => !f.down && !f.out && Math.hypot(f.x - c.x, f.z - c.z) < 1.3); c.on = who.length > 0;
-          if (who.length) { const sap = who.find(f => f.r.k === 'sapper'); c.p += dt / 7 * (sap ? 2.5 : 1) * Math.min(1.6, 0.6 + who.length * 0.4); if (c.p >= 1) { c.done = true; c.m.visible = true; const b = sap || who[0]; c.by = b; b.score += 6; b.plants++; dispatch(`${b.seat.name} planted a charge`, b); ctx.sfx('ding', 0.6, 0.8); if (!pushed.has(3)) bigPush(3); } }
+          if (who.length) { const sap = who.find(f => f.r.k === 'sapper'); c.p += dt / 7 * (sap ? 2.5 : 1) * Math.min(1.6, 0.6 + who.length * 0.4); if (c.p >= 1) { c.done = true; c.m.visible = true; const b = sap || who[0]; c.by = b; b.score += 6; b.plants++; dispatch(`${b.seat.name} planted dynamite`, b); ctx.sfx('ding', 0.6, 0.8); if (!pushed.has(3)) bigPush(3); } }
           else c.p = Math.max(0, c.p - dt * 0.1);
         }
-        if (CH.every(c => c.done)) { fuse = FUSE; card('', 'GET CLEAR!', 'eight seconds · out of the pit', 2); snd('tr-down', 0.6); for (const f of F) ctx.vibrate(f.seat, 200); }
+        if (CH.every(c => c.done)) { fuse = FUSE; card('', 'RUN!', 'it blows up in 8 seconds', ctx.test ? 2 : 3.2); snd('tr-down', 0.6); for (const f of F) ctx.vibrate(f.seat, 200); }
       }
     }
     // a big push: their whistles, a warning, then a crowd over the top (once in each push)
     const pushed = new Set(); let pushQ = null;
     function bigPush(s) {
-      pushed.add(s); dispatch(s === 2 ? 'COUNTERATTACK! Hold the flag!' : s === 3 ? 'They\'re pouring down the hill!' : 'Whistles! They\'re coming over!', null, true);
+      pushed.add(s); dispatch(s === 2 ? 'Many enemies! Stay at the flag!' : s === 3 ? 'They\'re pouring down the hill!' : 'Whistles! They\'re coming over!', null, true);
       if (rich) for (let i = 0; i < 3; i++) ctx.tone({ type: 'sine', f0: 1700, f1: 1650, dur: 0.22, vol: 0.035, at: i * 0.3 });
-      for (const f of F) if (!f.out) tell(f, s === 2 ? 'COUNTERATTACK! Stay on the flag' : 'HERE THEY COME!');
+      for (const f of F) if (!f.out) tell(f, s === 2 ? 'Many enemies! Stay at the flag' : 'Many enemies are coming!');
       pushQ = { s, t: 1.6, left: 2 };
     }
     function pushStep(dt) {
       if (!pushQ || cleared) { if (cleared) pushQ = null; return; } if ((pushQ.t -= dt) > 0) return;
-      const s = pushQ.s, k = Math.round((1.5 + n) * HARD), cap0 = Math.round((34 + n * 6) * HARD); pushQ.t = 2.2; if (--pushQ.left <= 0) pushQ = null; shake = Math.min(1.4, shake + 0.3);
+      const s = pushQ.s, k = Math.round((1.5 + n) * HARD), cap0 = Math.round((34 + n * 6) * HARD); pushQ.t = 2.2; if (--pushQ.left <= 0) { pushQ = null; for (const f of F) if (!f.down && !f.out) tell(f, goal()); } shake = Math.min(1.4, shake + 0.3);
       for (let i = 0; i < k && live < cap0; i++) {
         const x = (i / Math.max(1, k - 1) - 0.5) * 20 + (Math.random() - 0.5) * 1.5;
         if (s === 1) spawnE(i % 3 === 2 ? 'rifle' : 'rush', x, -42.5 - Math.random(), { st: 'push' });

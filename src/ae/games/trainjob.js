@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { SKIN } from '../chars.js';
 import { rng } from '../rng.js';
-import { SCENES, sceneIndex, money, review, split, tally, credit, sheriffDraw, bridgeGrade, target } from './trainjob-logic.js';
+import { SCENES, BRIEF, sceneIndex, money, review, split, tally, credit, sheriffDraw, bridgeGrade, target } from './trainjob-logic.js';
 import * as A from './trainjob-art.js';
 
 const { ROOF, CARS, WHEELS, HORSE, SAFE, COVER, BR, DEEP, POPS, SIGNS } = A;
@@ -30,11 +30,11 @@ export default {
   id: 'trainjob', title: 'WILD WEST TRAIN JOB', color: '#E2724E', phoneBg: '#1E100A', music: 'trainjob', musicVol: 0.45,
   tagline: 'Horses. A gold train. A bridge full of dynamite. High noon.',
   tags: ['Co-op movie', 'Everyone together', '10 scenes'],
-  story: "The Iron Duchess hauls a whole mine's worth of gold across the desert every Tuesday, and today is Tuesday. Your gang has horses, a plan, and a worrying amount of dynamite. Ride the train down, fight your way along the roof, blow the safe, lose the posse, blow the bridge, and settle it with the Sheriff of Dry Gulch at high noon. Then split the gold. Fairly. Probably.",
-  how: ['Your phone is a stick and a button. The button changes every scene and says what it does.', 'Catch the train on horseback, punch the guards off the roof, blow the safe, shoot the posse\'s hats off.', 'Duck under the low bridges. Never draw before the TV says DRAW.', 'At the end you split the gold, or take it all. Everyone picks in secret.'],
-  phone: 'Watch the big screen.\nYour button changes every scene.',
-  drinks: 'Every screw-up is a sip (3 at most). The Most Wanted hands out 3. A lone thief hands out 2 and everyone else drinks 1; caught in a standoff, every thief drinks 2.',
-  wins: 'A LEGEND ending (60% or more) and the whole gang wins. A lone thief always wins.',
+  story: 'Rob a train full of gold, scene by scene, like in a cowboy movie.',
+  how: ['You have a stick and one or two buttons.', 'Every scene is different. Your phone says what the buttons do.', 'Mess up and the movie goes on, but your score drops.', 'At the end, secretly choose: share the gold, or take it all.'],
+  phone: 'Stick and one or two buttons\nThey change in every scene',
+  drinks: 'Mess up: drink 1 (3 at most). The best player hands out 3. Thieves who get caught drink 2.',
+  wins: 'Get a score of 60% or more together. Or be the only one who steals the gold.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L0 = ctx.quality.L(), test = !!ctx.test;
@@ -371,8 +371,9 @@ export default {
     for (const c of C) { c.el = document.createElement('div'); c.el.className = 'tg'; c.el.style.setProperty('--pc', c.col); c.el.innerHTML = `<i></i><b>${esc(c.seat.name)}</b><span class="pb"><u></u></span>`; el.tags.appendChild(c.el); c.elI = c.el.querySelector('i'); c.elU = c.el.querySelector('.pb u'); }
     const bar = (c, v) => { if (v == null) c.el.classList.remove('pbon'); else { c.el.classList.add('pbon'); c.elU.style.setProperty('--pv', clamp(v, 0, 1).toFixed(3)); } };
     let subT = 0, bigT = 0;
-    function say(who, text, hold = 2.6) { el.sub.innerHTML = (who ? `<b>${esc(who)}:</b> ` : '') + esc(text); el.sub.classList.remove('on'); void el.sub.offsetWidth; el.sub.classList.add('on'); subT = T + hold; }
-    function big(text, small = '', hold = 1.4, cls = '') { el.big.className = 'big ' + cls; el.big.style.setProperty('--k', Math.min(1, 14.5 / text.length).toFixed(3)); el.big.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); void el.big.offsetWidth; el.big.classList.add('on'); bigT = T + hold; }
+    const readable = (hold, ...a) => (test ? hold : Math.max(hold, 1 + 0.35 * a.join(' ').split(' ').filter(Boolean).length)); // (nothing goes away before it can be read)
+    function say(who, text, hold = 2.6) { hold = readable(hold, text); el.sub.innerHTML = (who ? `<b>${esc(who)}:</b> ` : '') + esc(text); el.sub.classList.remove('on'); void el.sub.offsetWidth; el.sub.classList.add('on'); subT = T + hold; }
+    function big(text, small = '', hold = 1.4, cls = '') { if (small) hold = readable(hold, text, small); el.big.className = 'big ' + cls; el.big.style.setProperty('--k', Math.min(1, 14.5 / text.length).toFixed(3)); el.big.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); void el.big.offsetWidth; el.big.classList.add('on'); bigT = T + hold; }
     function flash(a = 0.6, col = '#fff') { el.flash.style.background = col; el.flash.style.transition = 'none'; el.flash.style.opacity = a; void el.flash.offsetWidth; el.flash.style.transition = 'opacity .35s'; el.flash.style.opacity = 0; }
     const POWS = ['POW!', 'BAM!', 'WHAM!', 'BONK!', 'SMACK!', 'THWACK!', 'KAPOW!', 'OOF!'];
     const powAt = [];
@@ -560,8 +561,9 @@ export default {
       }
       setsOn(S.sets); S.enter(); prep(i); snap(); if (!S.noPush) { const back = _p.copy(CAM.p).sub(CAM.t); CAM.p.addScaledVector(back, 0.2); CAM.p.y += 0.5; }
       card(m); flash(0.5); whoosh(0.18, 1400, 0.35); if (i > 0) snd('tj-sting', 'ding', 0.45); cutT = T + 0.5;
-      for (const c of C) { pad(c); status(c, `${String(m.no).padStart(2, '0')} · ${m.name}`); }
+      for (const c of C) { pad(c); status(c, m.obj.split('. ')[0]); }
       hud.className = 'hud-trainjob cut sc-' + m.id;
+      const b = BRIEF[m.id]; if (b) ctx.brief({ title: m.name, text: b[0], each: () => ({ title: m.name, body: b[0] + '\n\n' + b[1] }) });
     }
     // the scene wraps up: after `delay` seconds the next one cuts in
     const wrap = (delay = 1.2) => { if (ending < 0) ending = st + delay; };
@@ -606,8 +608,8 @@ export default {
         say('', 'Tuesday. Gold day. The Iron Duchess waits for nobody.', 2.8); whistle();
       },
       pad(c) {
-        if (c.st === 'ride') return { kind: 'stick', hint: 'Up = whip · steer', buttons: [c.k.can ? { label: 'JUMP!', sub: 'onto the train' } : { label: 'HOP', sub: 'over the rocks' }] };
-        return { kind: 'wait', title: c.st === 'leap' ? 'YEEHAW!' : 'ABOARD', body: 'Hold on to your hat.' };
+        if (c.st === 'ride') return { kind: 'stick', hint: 'Stick up: go faster', buttons: [c.k.can ? { label: 'JUMP!', sub: 'onto the train' } : { label: 'HOP', sub: 'over rocks' }] };
+        return { kind: 'wait', title: c.st === 'leap' ? 'YEEHAW!' : 'ABOARD', body: 'You are on the train. Wait for the others.' };
       },
       bot(c) {
         if (c.st !== 'ride' || !S.live || c.stun > 0) return ZERO;
@@ -619,7 +621,7 @@ export default {
         return { ...ZERO, x: clamp((tz - h.z) * 0.8, -1, 1), y, p0 };
       },
       step(dt) {
-        if (!S.live && st > S.intro) { S.live = true; big('RIDE!', 'stick up to whip · catch the train', 1.6, 'gold'); snd('tj-sting', 'ding', 0.4); CAM.wfov = 50; CAM.rate = 2.2; }
+        if (!S.live && st > S.intro) { S.live = true; big('RIDE!', 'STICK UP TO GO FASTER', 1.6, 'gold'); snd('tj-sting', 'ding', 0.4); CAM.wfov = 50; CAM.rate = 2.2; }
         const riders = [];
         for (const c of C) {
           const h = c.h;
@@ -740,7 +742,7 @@ export default {
         C.forEach((c, k) => { c.st = 'roof'; c.x = AFT + 0.4 + (k % 4) * 2.4 + (k >> 2) * 1.2; c.z = (k % 2 ? 0.5 : -0.5); c.y = roofAt(c.x); c.face = PI / 2; });
         rcam(); say('THE CONDUCTOR', 'Outlaws on the roof! Get up there, boys!', 2.6);
       },
-      pad(c) { return c.st === 'roof' ? { kind: 'stick', hint: 'Move', buttons: [{ label: 'PUNCH', sub: 'knock them off' }, { label: 'DUCK', sub: 'hold it: low bridge!' }] } : { kind: 'wait', title: 'OFF THE TRAIN', body: 'Climbing back on…' }; },
+      pad(c) { return c.st === 'roof' ? { kind: 'stick', hint: 'Move', buttons: [{ label: 'PUNCH', sub: 'knock guards off' }, { label: 'DUCK', sub: 'hold it for low bridges' }] } : { kind: 'wait', title: 'OFF THE TRAIN', body: 'You climb back on by yourself.' }; },
       bot(c) {
         if (c.st !== 'roof' || c.stun > 0) return ZERO;
         if (S.hz && S.hz.x - c.x < 11 && S.hz.x - c.x > -1.2) return { ...ZERO, d1: true };
@@ -832,9 +834,9 @@ export default {
         say('', 'The express car. One safe. Two crates of dynamite.', 2.4);
       },
       pad(c) {
-        if (S.ph === 'pack') return { kind: 'stick', hint: 'Move', buttons: [{ label: 'PACK IT', sub: 'at the safe: not too much!' }] };
-        if (S.ph === 'fuse') return { kind: 'stick', hint: 'RUN! Behind something!', buttons: [{ label: 'TAKE COVER', sub: 'stand in a gold ring' }] };
-        return { kind: 'stick', hint: 'Move', buttons: [{ label: 'DIVE', sub: 'grab gold · tackle' }] };
+        if (S.ph === 'pack') return { kind: 'stick', hint: 'Go to the safe', buttons: [{ label: 'PACK IT', sub: 'stop when it is green' }] };
+        if (S.ph === 'fuse') return { kind: 'stick', hint: 'Run to a gold ring!', buttons: [{ label: 'TAKE COVER', sub: 'stand in a gold ring' }] };
+        return { kind: 'stick', hint: 'Move', buttons: [{ label: 'DIVE', sub: 'grab gold, tackle friends' }] };
       },
       bot(c) {
         if (c.st !== 'car' || c.stun > 0 || c.k.dive > 0) return ZERO;
@@ -868,15 +870,15 @@ export default {
           carPose(c);
         }
         if (S.ph === 'pack') {
-          paintDyn(); const p = S.pack, v = p < 0.75 ? 'MORE' : p <= 1.25 ? 'JUST RIGHT' : 'TOO MUCH!';
+          paintDyn(); const p = S.pack, v = p < 0.75 ? 'NEEDS MORE' : p <= 1.25 ? 'JUST RIGHT, STOP' : 'TOO MUCH!';
           meter('DYNAMITE', p / 1.5, { zone: [0.5, 1.25 / 1.5], val: v, cls: p > 1.25 ? 'hot' : '' });
           for (const c of C) bar(c, null);
           if (t > 3 && p >= 0.75 && st - S.packT > 1.4) S.fuseAt = t; // packed, and nobody wants to add to it: no sense in waiting for the clock
           if (t >= S.fuseAt) {
             S.boomAt = t + 5; S.len = Math.min(S.len, (S.boomAt + 16) * LEN);
-            S.ph = 'fuse'; padAll(); big('FUSE IS LIT!', 'TAKE COVER!', 1.6, 'red'); snd('tj-bell', 'ding', 0.5);
+            S.ph = 'fuse'; padAll(); big('FUSE IS LIT!', 'RUN TO A GOLD RING!', 1.6, 'red'); snd('tj-bell', 'ding', 0.5);
             EXTRA_RINGS = SPOTS.slice(0, S.slots).map(s => ({ x: s.x, z: s.z, col: 0xffd23a, s: 1.2 }));
-            say('', S.slots < n ? `There's cover for ${S.slots}. There are ${n} of you.` : 'Behind the crates. Now.', 2.4);
+            say('', S.slots < n ? `${S.slots} gold rings. ${n} of you.` : 'One gold ring each.', 2.4);
           }
         } else if (S.ph === 'fuse') {
           const k = clamp((t - S.fuseAt) / (S.boomAt - S.fuseAt), 0, 1); meter('FUSE', 1 - k, { cls: 'hot', val: `${Math.max(0, Math.ceil((S.boomAt - t) * LEN))}` });
@@ -955,7 +957,7 @@ export default {
         aim(V(3.4, ROOF + 5.4, -9.8), V(3.4, 2.4, 13)); CAM.wfov = 56; lightAt(3, 0, 6, 26);
         say('', 'The posse. Fresh horses, fresh hats, and a grudge.', 2.4);
       },
-      pad() { return { kind: 'stick', hint: 'Aim', buttons: [{ label: 'FIRE', sub: 'shoot their hats off' }] }; },
+      pad() { return { kind: 'stick', hint: 'Aim', buttons: [{ label: 'FIRE', sub: 'tap it to shoot' }] }; },
       bot(c) {
         if (c.stun > 0) return ZERO;
         const pts = [...DYN.map(d => ({ x: d.x, y: d.y, z: d.z, w: 3 })), ...PS.filter(r => r.st === 'aim' || r.st === 'ride').map(r => ({ ...hatTop(r), w: r.st === 'aim' ? 2 : 1 }))];
@@ -1018,7 +1020,7 @@ export default {
         fireM.visible = true; scrollV = S.vG; bitSlide = scrollV; say('', 'Uncouple the cars. The law has a train too.', 2.4); snd('tj-metal', 'thud', 0.6);
         steamCam(true);
       },
-      pad() { return { kind: 'stick', hint: 'Shovel to keep it green', buttons: [{ label: 'SHOVEL', sub: 'coal in the fire' }, { label: 'WHISTLE', sub: 'cows on the line!' }] }; },
+      pad() { return { kind: 'stick', hint: 'Keep the bar green', buttons: [{ label: 'SHOVEL', sub: 'more speed' }, { label: 'WHISTLE', sub: 'scares cows away' }] }; },
       bot(c) {
         let p0 = false, p1 = false;
         if (c.stun <= 0 && S.p < 0.66 && st > (c.k.nextP ?? 0)) { p0 = true; c.k.nextP = st + 0.25 + rnd() * 0.3; }
@@ -1056,7 +1058,7 @@ export default {
         const cw = S.cow;
         if (cw) {
           cw.x -= scrollV * dt;
-          if (!cw.warned && cw.x - NOSE < 95) { cw.warned = true; aim(V(11, 8.6, 3.4), V(46, 1.2, 0), 9); CAM.wfov = 38; S.camT = 3.4; snap(); flash(0.2); big('COW ON THE LINE!', 'WHISTLE!', 1.6, 'red'); ctx.noise({ dur: 0.3, vol: 0.08, f: 300 }); }
+          if (!cw.warned && cw.x - NOSE < 95) { cw.warned = true; aim(V(11, 8.6, 3.4), V(46, 1.2, 0), 9); CAM.wfov = 38; S.camT = 3.4; snap(); flash(0.2); big('COW ON THE TRACK!', 'TAP WHISTLE!', 1.6, 'red'); ctx.noise({ dur: 0.3, vol: 0.08, f: 300 }); }
           if (cw.gone) { cw.z += 5 * dt; cowM.rotation.y = 0; }
           else if (cw.fly) { cw.vy -= 12 * dt; cw.y += cw.vy * dt; cw.r += dt * 7; cw.x += (scrollV * 0.6) * dt; }
           else if (cw.x < NOSE + 1) { cw.fly = true; cw.vy = 11; S.slowT = 2; earn(-100, 'COW'); pow(NOSE, 3, 0, 'MOOOO!', 'red'); CAM.shake = 0.6; snd('tj-punch3', 'thud', 0.8); for (const c of C) if (rnd() < 0.5) { c.stun = 0.6; } }
@@ -1096,7 +1098,7 @@ export default {
         say('', 'The gang hops off at the far side with the plunger. The Iron Duchess rolls on without them.', 2.8);
         paintList('ON THE PLUNGER', C.map(c => [c, '…']));
       },
-      pad(c) { return { kind: 'one', label: { label: S.pressed && S.pressed.has(c) ? 'PUSHED' : 'PLUNGE', sub: `half the gang has to push (${S.need})` } }; },
+      pad(c) { return { kind: 'one', label: { label: S.pressed && S.pressed.has(c) ? 'PUSHED' : 'PLUNGE', sub: S.pressed && S.pressed.has(c) ? 'wait for the others' : `${S.need} of you must push` } }; },
       bot(c) {
         if (!S.law || S.blown || S.pressed.has(c)) return ZERO;
         const nose = LT.position.x + NOSE; c.k.at ??= -6.2 + rnd() * 4.5 + (c.i % 3) * 0.4;
@@ -1159,7 +1161,7 @@ export default {
         say('', 'Dry Gulch. End of the line. The brakes have opinions.', 2.4); whistle();
         ccam(true);
       },
-      pad(c) { return c.st === 'roof' ? { kind: 'one', label: { label: 'JUMP!', sub: 'before the buffers. Not too soon' } } : { kind: 'wait', title: c.st === 'rode' ? 'RODE IT IN' : 'JUMPED', body: 'Dust yourself off.' }; },
+      pad(c) { return c.st === 'roof' ? { kind: 'one', label: { label: 'JUMP!', sub: 'when the bar is green' } } : { kind: 'wait', title: c.st === 'rode' ? 'RODE IT IN' : 'JUMPED', body: 'Watch the big screen.' }; },
       bot(c) { if (c.st !== 'roof' || S.hit) return ZERO; c.k.at ??= 0.5 + rnd() * 1.7; return tti() < c.k.at ? { ...ZERO, p0: true } : ZERO; },
       step(dt) {
         const k = dt / LEN, t = tt();
@@ -1231,7 +1233,7 @@ export default {
         startWave(); streetCam(COVERS[0].x); CAM.wfov = 52; paintBottles();
         say('A DEPUTY', 'There they are! The train robbers!', 2.2);
       },
-      pad(c) { return { kind: 'stick', hint: 'Aim', buttons: [{ label: 'FIRE', sub: 'hats off' }, { label: 'DUCK', sub: 'hold it behind cover' }] }; },
+      pad(c) { return { kind: 'stick', hint: 'Aim', buttons: [{ label: 'FIRE', sub: 'tap it to shoot' }, { label: 'DUCK', sub: 'hold it to hide' }] }; },
       bot(c) {
         if (c.stun > 0 || S.moving >= 0) return ZERO;
         const threat = DEP.find(d => d.st === 'aim' && d.tg === c && d.t > 0.55); if (threat) return { ...ZERO, d1: true };
@@ -1311,7 +1313,7 @@ export default {
         say('', 'High noon. Dry Gulch holds its breath.', 2.4); snd('tj-bell', 'ding', 0.4, 0.7);
         weedsOn = true; for (const w of WEED) { w.z = 20 + rnd() * 10; w.x = 60 + rnd() * 30; w.vz = -3 - rnd() * 2; }
       },
-      pad(c) { return c.k.out ? { kind: 'wait', title: 'OUCH', body: 'Your foot. Sit this round out.' } : { kind: 'one', label: { label: 'DRAW', sub: S.ph === 'draw' ? 'NOW!' : 'only when the TV says DRAW!' } }; },
+      pad(c) { return c.k.out ? { kind: 'wait', title: 'TOO EARLY', body: 'You shot your own foot. Sit this round out.' } : { kind: 'one', label: { label: 'DRAW', sub: S.ph === 'draw' ? 'NOW!' : 'wait for DRAW! on the TV' } }; },
       bot(c) { if (S.ph !== 'draw' || c.k.out || c.k.rt != null) return ZERO; c.k.react ??= 0.24 + rnd() * 0.45; return st - S.drawSt > c.k.react ? { ...ZERO, p0: true } : ZERO; },
       step(dt) {
         S.t += dt; const L = Math.max(0.35, Math.min(1, LEN));
@@ -1387,8 +1389,8 @@ export default {
         say('', 'Sundown. A campfire. More gold than anybody has ever seen.', 2.6);
       },
       pad(c) {
-        if (S.ph === 'pick' && !S.pick.has(c)) return { kind: 'pick', title: 'THE GOLD', body: 'In secret: split it fair, or take it all? If two of you take it, nobody gets it.', options: [{ id: 'split', label: 'SPLIT IT', sub: 'fair shares' }, { id: 'take', label: 'TAKE IT ALL', sub: 'if nobody else does…' }], cols: 2 };
-        return { kind: 'wait', title: S.pick.has(c) ? 'PICKED' : 'THE SPLIT', body: 'Keep a straight face.' };
+        if (S.ph === 'pick' && !S.pick.has(c)) return { kind: 'pick', title: 'THE GOLD', body: 'Pick in secret. If two or more take it all, nobody gets any gold.', options: [{ id: 'split', label: 'SPLIT IT', sub: 'share it fairly' }, { id: 'take', label: 'TAKE IT ALL', sub: 'works if only you do' }], cols: 2 };
+        return { kind: 'wait', title: S.pick.has(c) ? 'PICKED' : 'THE SPLIT', body: 'Do not say what you picked.' };
       },
       onPick(c, id) { if (S.ph !== 'pick' || S.pick.has(c) || (id !== 'split' && id !== 'take')) return; if (c.seat.bot) return; choose(c, id); },
       bot() { return ZERO; },
@@ -1396,7 +1398,7 @@ export default {
         S.t += dt; const L = Math.max(0.3, Math.min(1, LEN));
         HILL.flame.scale.set(1 + Math.sin(T * 13) * 0.08, 1 + Math.sin(T * 9.7) * 0.15, 1 + Math.cos(T * 11) * 0.08); HILL.light.intensity = 5.5 + Math.sin(T * 17) * 0.8;
         if (Math.random() < 0.25) fireS.add({ x: (rnd() - 0.5) * 0.3, y: 0.6, z: (rnd() - 0.5) * 0.3, vy: 1.6, life: 0.6, s0: 0.3, s1: 0.1, c0: 0xffc040, c1: 0xff3000, a: 0.8, drag: 0.5 });
-        if (S.ph === 'talk' && S.t > 2.6 * L) { S.ph = 'pick'; S.t = 0; padAll(); big('SPLIT IT?', 'or take it all · pick on your phone', 1.8, 'gold'); paintList('THE GOLD', C.map(c => [c, '…'])); }
+        if (S.ph === 'talk' && S.t > 2.6 * L) { S.ph = 'pick'; S.t = 0; padAll(); big('SPLIT IT OR TAKE IT?', 'PICK ON YOUR PHONE', 1.8, 'gold'); paintList('THE GOLD', C.map(c => [c, '…'])); }
         else if (S.ph === 'pick') {
           for (const c of C) { if (S.pick.has(c)) continue; if (awake(c)) { /* (a phone that is asleep splits: the lone thief always wins, and nobody wins by sleeping) */ c.k.pt ??= 1 + rnd() * 2.4; if (S.t > c.k.pt * L) choose(c, c.seat.bot && rnd() < 0.15 ? 'take' : 'split'); } }
           if (S.pick.size >= n || S.t > (L < 0.5 ? 12 * L : Math.max(9.5, 12 * L))) { // (the short version still leaves time to think it over)

@@ -19,10 +19,10 @@ const SECS = [45, 45, 45, 60, 50, 42, 36, 32], SPARES = [0, 2, 1]; // seconds in
 const ROADS = [{ h: true, c: -4.2 }, { h: true, c: 4.2 }, { h: false, c: -7 }, { h: false, c: 7 }], ROAD_W = 1.1;
 const SOLID = [{ x: 0, z: 0, r: 1.45 }, { x: -3.6, z: -1.9, r: 0.65 }, { x: 3.6, z: 1.9, r: 0.65 }, { x: -10, z: -1.2, r: 0.6 }, { x: 10, z: 1.2, r: 0.6 }, { x: -10.4, z: 6.1, r: 0.5 }, { x: 3.6, z: -6.1, r: 0.6 }];
 const ABIL = [
-  { k: 'laser', name: 'LASER', sub: 'orbital strike', cd: 4.5, col: '#FF3D5A' },
-  { k: 'car', name: 'CAR', sub: 'hack a car', cd: 6.5, col: '#FFB21F' },
-  { k: 'cage', name: 'CAGE', sub: 'lock them in', cd: 9, col: '#B07CFF' },
-  { k: 'drone', name: 'DRONE', sub: 'send a hunter', cd: 11, col: '#3FE7FF' },
+  { k: 'laser', name: 'LASER', sub: 'one blast', cd: 4.5, col: '#FF3D5A' },
+  { k: 'car', name: 'CAR', sub: 'down a road', cd: 6.5, col: '#FFB21F' },
+  { k: 'cage', name: 'CAGE', sub: 'a trap', cd: 9, col: '#B07CFF' },
+  { k: 'drone', name: 'DRONE', sub: 'a chaser', cd: 11, col: '#3FE7FF' },
 ];
 const LASER_W = 1.15, LASER_R = 1.55, CAR_W = 0.95, CAR_T = 0.9, CAR_L = 1.65, CAR_V = 24, CAGE_R = 2.4, CAGE_T = 4.5, DRONE_V = 5.2, DRONE_TURN = 1.7, DRONE_LIFE = 7, DRONE_HIT = 0.8;
 const SAY = {
@@ -42,11 +42,11 @@ export default {
   id: 'godseye', title: "GOD'S EYE", color: '#FF3D7F', phoneBg: '#12050A', music: 'abduction', musicVol: 0.4,
   tagline: 'One of you just became the city\'s super computer. The rest of you are on its list.',
   tags: ['One vs the rest', 'Survive the clock', 'Everyone gets a turn'],
-  story: 'Somebody plugged their phone into the city\'s brand new super computer to charge it, and now they ARE the super computer. It runs the traffic, the satellites, the bollards and every delivery drone downtown, and it has decided the rest of you are a problem. The police are on their way. Last that long.',
-  how: ['One friend is GOD\'S EYE: the stick flies the targeting eye, USE fires the power it shows, NEXT swaps power.', 'Four powers, each on its own timer: LASER from orbit, a hacked CAR down a road, a CAGE of bollards, a hunter DRONE.', 'Everyone else: run with the stick, DASH out of trouble. Red on the ground means move.', 'Hit? You are DOWN. Stand next to a downed friend to REBOOT them. Anyone still up when the clock hits zero scores.'],
-  phone: 'Runners: stick runs, DASH dodges. Stand by a downed friend to reboot them.\nGOD\'S EYE: stick aims, USE fires, NEXT swaps power.',
-  drinks: 'Still DOWN when the round ends: 1 sip. GOD\'S EYE: 1 sip for every 2 friends still standing.',
-  wins: 'Most points. Finish a round standing: 2. Reboot a friend: 1. As GOD\'S EYE: 1 a hit, 3 more for taking out everyone.',
+  story: 'One of you is a super computer that runs the city, and wants the rest of you gone.',
+  how: ['THE COMPUTER: aim the eye, then fire. NEXT changes the weapon. Everybody gets a turn.', 'EVERYONE ELSE: run. Red on the ground means move. DASH to dodge.', 'Friend down? Stand next to them to get them up.', 'You are down? Crawl to a friend.'],
+  phone: 'RUNNER\nStick: run\nDASH: dodge\n\nCOMPUTER\nStick: aim\nLASER: fire\nNEXT: change weapon',
+  drinks: 'Down when the round ends: drink 1. The computer drinks 1 for every 2 friends still standing.',
+  wins: 'Most points: standing at the end 2, friend helped up 1. The computer: 1 a hit, 3 for getting everyone.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test;
@@ -207,7 +207,7 @@ export default {
     // ----- the HUD: the computer's own interface -----
     hud.innerHTML = `<div class="ge-scan"></div><div class="ge-frame"><i></i><i></i><i></i><i></i></div>
       <div class="ge-top"><div class="ge-logo"><span class="ge-eye"><b></b></span><div><strong>GOD'S EYE</strong><small class="ge-op"></small></div></div>
-      <div class="ge-clock"><small>SURVIVE</small><b>1:15</b></div><div class="ge-round"></div></div>
+      <div class="ge-clock"><small>TIME LEFT</small><b>1:15</b></div><div class="ge-round"></div></div>
       <div class="ge-rec"><i></i>LIVE · CAM 01 · CITY HALL PLAZA</div>
       <div class="ge-abil">${ABIL.map(a => `<div class="ge-a" style="--ac:${a.col}"><b>${a.name}</b><small>${a.sub}</small><i></i></div>`).join('')}</div>
       <div class="ge-roster"></div><div class="ge-log"></div><div class="ge-card"></div><div class="ge-glitch"></div>`;
@@ -231,17 +231,17 @@ export default {
 
     // ----- phones -----
     const runScreen = f => {
-      if (f.down) ctx.screen(f.seat, { kind: 'stick', hint: 'DOWN: crawl to a friend', buttons: [{ label: 'HELP!', sub: 'shout for a reboot' }] });
-      else ctx.screen(f.seat, { kind: 'stick', hint: 'Run. Red on the ground means move.', buttons: [{ label: 'DASH', sub: 'dodge' }] });
+      if (f.down) ctx.screen(f.seat, { kind: 'stick', hint: 'DOWN: crawl to a friend', buttons: [{ label: 'HELP!', sub: 'call a friend over' }] });
+      else ctx.screen(f.seat, { kind: 'stick', hint: 'Run. Stay off the red.', buttons: [{ label: 'DASH', sub: 'dodge' }] });
     };
     let opKey = '';
     // NEXT goes to the next power that is ready, past the ones still charging (to the very next one if none is)
     const nextSel = () => { for (let k = 1; k < ABIL.length; k++) { const j = (sel + k) % ABIL.length; if (cd[j] <= 0) return j; } return (sel + 1) % ABIL.length; };
     const opScreen = () => {
       if (!op) return; const a = ABIL[sel], nx = ABIL[nextSel()], rd = cd[sel] <= 0, key = sel + ':' + rd + ':' + nx.k; if (key === opKey) return; opKey = key;
-      ctx.screen(op.seat, { kind: 'stick', hint: 'Aim the eye', theme: { acc: a.col }, buttons: [{ label: a.name, sub: rd ? 'READY: fire' : 'charging…' }, { label: 'NEXT', sub: nx.name }] });
+      ctx.screen(op.seat, { kind: 'stick', hint: 'Aim the eye', theme: { acc: a.col }, buttons: [{ label: a.name, sub: rd ? 'READY: fire' : 'wait…' }, { label: 'NEXT', sub: `weapon: ${nx.name}` }] });
     };
-    const statusAll = () => { for (const f of runners()) { const msg = f.down ? 'DOWN · crawl to a friend' : `SURVIVE · ${Math.max(0, Math.ceil(LIMIT - tR))}s`; if (msg !== f.lastMsg) { f.lastMsg = msg; ctx.status(f.seat, { msg }); } } };
+    const statusAll = () => { for (const f of runners()) { const msg = f.down ? 'DOWN: CRAWL TO A FRIEND' : `DON'T GET HIT · ${Math.max(0, Math.ceil(LIMIT - tR))}s`; if (msg !== f.lastMsg) { f.lastMsg = msg; ctx.status(f.seat, { msg }); } } };
 
     // ----- rounds -----
     function startRound() {
@@ -251,11 +251,12 @@ export default {
       for (const l of LASERS) killLaser(l); for (const c of CARS) killCar(c); for (const d of DRONES) killDrone(d); killCage();
       const rs = runners();
       rs.forEach((f, k) => { const a = k / rs.length * PI * 2 + 0.4, r = 3.4; Object.assign(f, { role: 'run', x: Math.cos(a) * r * 1.5, z: Math.sin(a) * r * 0.9, h: a, vx: 0, vz: 0, down: false, rev: 0, inv: 0, dashT: 0, dashCd: 0, want: 0, helpT: 0, rTake: 0, y: 0, vy: 0, kx: 0, kz: 0, spare: SPARES[RUNS.length] || 0, wake: 0, lastMsg: '' }); f.ch.root.rotation.x = 0; circleOut(f, RAD); f.ch.root.visible = true; f.ring.visible = true; f.ch.st.move = 'stand'; runScreen(f); ctx.vibrate(f.seat, 120); });
-      if (op) { op.role = 'op'; op.ch.root.visible = false; op.ring.visible = false; op.help.visible = false; opScreen(); ctx.status(op.seat, { msg: 'YOU ARE GOD\'S EYE · TAKE THEM OUT' }); }
+      if (op) { op.role = 'op'; op.ch.root.visible = false; op.ring.visible = false; op.help.visible = false; opScreen(); ctx.status(op.seat, { msg: 'HIT YOUR FRIENDS' }); }
       G.aim(0, -AZ + 1.5);
-      el.op.innerHTML = op ? `OPERATOR <b style="color:${ctx.color(op.seat)}">${esc(op.seat.name)}</b>` : 'OPERATOR <b>AUTONOMOUS</b>';
+      el.op.innerHTML = op ? `COMPUTER: <b style="color:${ctx.color(op.seat)}">${esc(op.seat.name)}</b>` : 'COMPUTER: <b>ITSELF</b>';
       el.round.textContent = `ROUND ${round}/${ROUNDS}`; paintRoster(); el.card.className = 'ge-card';
-      ctx.banner(`ROUND ${round}`, op ? `${op.seat.name} is the computer · everyone else: survive ${LIMIT} seconds` : `the computer runs itself · survive ${LIMIT} seconds`, TEST ? 0.8 : 2.8);
+      ctx.banner(`ROUND ${round}`, `Stay standing for ${LIMIT} seconds`, TEST ? 0.8 : 2.8);
+      ctx.brief({ title: op ? `${op.seat.name} IS THE COMPUTER` : 'THE COMPUTER RUNS ITSELF', text: 'Everyone else: run. Red on the ground means move.', each: s => op && s === op.seat ? { title: 'YOU ARE THE COMPUTER', body: `Hit your friends before the time is up.\n\nStick: aim\n${ABIL[sel].name}: fire\nNEXT: change weapon` } : { title: 'YOU ARE A RUNNER', body: 'Stay standing. Stay off the red.\n\nStick: run\nDASH: dodge\nFriend down? Stand next to them' } });
       log(op ? `NEW ADMINISTRATOR: ${op.seat.name.toUpperCase()}` : 'NO ADMINISTRATOR. RUNNING ON INSTINCT.', true); snd('ge-hack', 'ding', 0.6);
     }
     function endRound(why) {
@@ -266,13 +267,13 @@ export default {
       for (const f of rs) if (f.down) f.take++;
       const owe = Math.ceil(st.length / 2); if (op) { op.take += owe; if (!st.length && !auto) { op.wipes++; op.pts += 3; } }
       if (st.length) callPolice(); else { slow = TEST ? 0 : 0.7; if (!TEST) pt += 0.4; }
-      ctx.banner(st.length ? (st.length === rs.length ? 'NOBODY WENT DOWN' : `${st.length > 3 ? st.length + ' MADE IT' : st.map(f => f.seat.name).join(' & ') + ' MADE IT'}`) : 'EVERYONE IS OFFLINE', why, pt);
+      ctx.banner(st.length ? (st.length === rs.length ? 'NOBODY WENT DOWN' : `${st.length > 3 ? st.length + ' MADE IT' : st.map(f => f.seat.name).join(' & ') + ' MADE IT'}`) : 'EVERYONE IS DOWN', why, pt);
       snd('ge-win', 'ding', 0.8);
       el.card.innerHTML = `<b>SCOREBOARD</b>${[...F].sort((a, b) => b.pts - a.pts).map(f => `<p style="--pc:${ctx.color(f.seat)}"><span>${esc(f.seat.name)}</span><em>${f.pts}</em></p>`).join('')}`; el.card.className = 'ge-card on board'; cardT = pt;
       for (const f of F) {
-        const sips = k => ctx.drinksOn ? ` Drink ${k}.` : '', nx = round < ROUNDS && order[round % n] === f.i ? ' Next round, YOU are the computer.' : '';
-        const body = (f === op ? `${f.kos} hit${f.kos === 1 ? '' : 's'}. ${st.length ? `${st.length} still standing.${sips(owe)}` : 'You got everyone.'}` : f.down ? `Taken out.${sips(1)}` : 'You made it.') + nx;
-        ctx.screen(f.seat, { kind: 'wait', title: f === op ? 'Computer off' : f.down ? 'Offline' : 'You survived', body });
+        const sips = k => ctx.drinksOn ? k ? ` Drink ${k}.` : '' : '', nx = round < ROUNDS && order[round % n] === f.i ? ' You are the computer next.' : '';
+        const body = (f === op ? st.length ? `Still standing: ${st.length}.${sips(owe)}` : 'You got everyone.' : f.down ? `You were down at the end.${sips(1)}` : '2 points.') + nx;
+        ctx.screen(f.seat, { kind: 'wait', title: f === op ? 'Round over' : f.down ? 'You are down' : 'You made it', body });
       }
     }
     function finish() {
@@ -309,11 +310,11 @@ export default {
       if (!f || f.down || f.inv > 0 || f === op || phase !== 'hunt') return false;
       f.down = true; f.rev = 0; f.hits++; f.rTake++; f.dashT = 0; f.vx = f.vz = 0; if (op && !auto) { op.kos++; op.pts++; }
       G.by[how] = (G.by[how] || 0) + 1; f.y = 0.01; f.vy = 6.2; f.kx = kx; f.kz = kz; f.ch.st.move = 'tumble'; burst(f.x, 0.9, f.z, f.ring.userData.c, 9, 5); shake = Math.max(shake, 0.5); glitch(); ctx.vibrate(f.seat, 500); snd('ge-thud', 'thud', 0.9);
-      log(pickOf(SAY.hit(f.seat.name.toUpperCase())), true); card('OFFLINE', `${f.seat.name} · ${how}`, ctx.color(f.seat)); runScreen(f); f.lastMsg = ''; paintRoster();
-      if (op && !auto) ctx.status(op.seat, { msg: `GOD'S EYE · ${op.kos} HIT${op.kos === 1 ? '' : 'S'}` });
+      log(pickOf(SAY.hit(f.seat.name.toUpperCase())), true); card('DOWN', `${f.seat.name} · ${how}`, ctx.color(f.seat)); runScreen(f); f.lastMsg = ''; paintRoster();
+      if (op && !auto) ctx.status(op.seat, { msg: `${op.kos} HIT${op.kos === 1 ? '' : 'S'}` });
       if (!up().length) {
         const s = f.spare > 0 ? f : RUNS.find(o => o.spare > 0); // nobody left up: somebody with a spare life gets back up by themselves
-        if (s) { s.spare--; s.wake = 1.5; log(pickOf(SAY.spare(s.seat.name.toUpperCase()))); paintRoster(); } else endRound('the computer took out everyone');
+        if (s) { s.spare--; s.wake = 1.5; log(pickOf(SAY.spare(s.seat.name.toUpperCase()))); paintRoster(); } else endRound('The computer hit everyone');
       }
       return true;
     }
@@ -335,7 +336,7 @@ export default {
           l.ring.position.set(l.x, 0.06, l.z); l.ring.material.opacity = 0.6 + Math.sin(T0 * 30) * 0.3; l.disc.position.set(l.x, 0.05, l.z); l.disc.scale.setScalar(Math.max(0.01, k * LASER_R)); l.col.position.set(l.x, 12, l.z); l.col.scale.set(0.05, 1, 0.05); l.col.material.opacity = 0.25 + k * 0.3;
           if (l.t >= LASER_W) { l.st = 'boom'; l.t = 0; shake = Math.max(shake, 0.6); snd('ge-boom', 'thud', 1); ctx.tone({ type: 'sawtooth', f0: 160, f1: 40, dur: 0.6, vol: 0.14 });
             burst(l.x, 0.3, l.z, REDC, 16, 7); puff(l.x, 0.4, l.z, 0x5a4a50, 7); l.wave = 0; l.glow.visible = l.shock.visible = true; l.glow.position.set(l.x, 0.08, l.z); l.shock.position.set(l.x, 0.07, l.z);
-            for (const f of runners()) { const dx = f.x - l.x, dz = f.z - l.z, d = Math.hypot(dx, dz); if (d < LASER_R + RAD * 0.5) knock(f, 'orbital laser', dx / (d || 1) * 4, dz / (d || 1) * 4); }
+            for (const f of runners()) { const dx = f.x - l.x, dz = f.z - l.z, d = Math.hypot(dx, dz); if (d < LASER_R + RAD * 0.5) knock(f, 'hit by the laser', dx / (d || 1) * 4, dz / (d || 1) * 4); }
             for (const d of DRONES) if (d.on && Math.hypot(d.x - l.x, d.z - l.z) < LASER_R + 0.3) wreck(d);
             l.scorch.position.set(l.x, 0.04, l.z); l.scorch.scale.setScalar(LASER_R); l.scorch.visible = true; l.scT = 3; }
         } else {
@@ -351,7 +352,7 @@ export default {
         else {
           c.pos += c.sgn * CAR_V * dt; c.lane.material.opacity = 0.25;
           const r = c.r; c.g.position.set(r.h ? c.pos : r.c, 0, r.h ? r.c : c.pos); c.g.rotation.y = heading(r, c.sgn);
-          for (const f of runners()) { const along = r.h ? f.x : f.z, perp = (r.h ? f.z : f.x) - r.c; if (Math.abs(perp) < CAR_W + RAD * 0.8 && Math.abs(along - c.pos) < CAR_L + RAD) { const s = Math.sign(perp || 1) * 2.6, a = c.sgn * 7; knock(f, 'hacked car', r.h ? a : s, r.h ? s : a); } }
+          for (const f of runners()) { const along = r.h ? f.x : f.z, perp = (r.h ? f.z : f.x) - r.c; if (Math.abs(perp) < CAR_W + RAD * 0.8 && Math.abs(along - c.pos) < CAR_L + RAD) { const s = Math.sign(perp || 1) * 2.6, a = c.sgn * 7; knock(f, 'hit by a car', r.h ? a : s, r.h ? s : a); } }
           for (const d of DRONES) if (d.on && d.y < 2.4 && Math.abs((r.h ? d.z : d.x) - r.c) < CAR_W + 0.3 && Math.abs((r.h ? d.x : d.z) - c.pos) < CAR_L + 0.3) wreck(d);
           if (c.sgn * c.pos > c.L) killCar(c);
         }
@@ -420,16 +421,16 @@ export default {
       T0 += dt; pt -= dt; shake = Math.max(0, shake - dt * 1.5); sinceUse += dt;
       if ((logT -= dt) <= 0) el.log.classList.remove('pop');
       if ((cardT -= dt) <= 0) el.card.classList.remove('on');
-      if (phase === 'intro') { if (pt <= 0) { phase = 'hunt'; ctx.banner('SURVIVE', 'the computer is online', TEST ? 0.6 : 1.4); log('ALL SYSTEMS ONLINE. HELLO.', true); ctx.tone({ type: 'sine', f0: 80, f1: 600, dur: 1.2, vol: 0.12 }); } }
+      if (phase === 'intro') { if (pt <= 0) { phase = 'hunt'; ctx.banner('RUN', 'Stay off the red', TEST ? 0.6 : 1.4); log('ALL SYSTEMS ONLINE. HELLO.', true); ctx.tone({ type: 'sine', f0: 80, f1: 600, dur: 1.2, vol: 0.12 }); } }
       else if (phase === 'over') { if (pt <= 0) { if (round >= ROUNDS) finish(); else startRound(); } }
       const hunting = phase === 'hunt';
       if (hunting && !G.hold) {
         tR += dt; for (let k = 0; k < cd.length; k++) { const was = cd[k]; cd[k] = Math.max(0, cd[k] - dt); if (was > 0 && cd[k] <= 0) opScreen(); }
         const left = LIMIT - tR;
-        if (left <= HOT && !over15) { over15 = true; hud.classList.add('ge-hot'); log(`OVERCLOCKING. ${Math.round(HOT)} SECONDS TO THE POLICE.`, true); ctx.banner('OVERCLOCK', 'everything recharges faster', TEST ? 0.5 : 1.4); }
+        if (left <= HOT && !over15) { over15 = true; hud.classList.add('ge-hot'); log(`OVERCLOCKING. ${Math.round(HOT)} SECONDS TO THE POLICE.`, true); ctx.banner(`${Math.round(HOT)} SECONDS LEFT`, 'The weapons are faster now', TEST ? 0.5 : 1.4); }
         if (over15) for (let k = 0; k < cd.length; k++) if (cd[k] > 0 && (cd[k] = Math.max(0, cd[k] - dt * 0.5)) <= 0) opScreen();
         if (left <= 10 && Math.ceil(left) !== lastBeep && left > 0) { lastBeep = Math.ceil(left); ctx.tone({ type: 'square', f0: 1000, f1: 1000, dur: 0.05, vol: 0.05 }); }
-        if (tR >= LIMIT) endRound('the police turned the computer off');
+        if (tR >= LIMIT) endRound('Time is up');
       }
       // the operator's eye
       if (hunting || phase === 'intro' && op && !op.seat.bot) { // (the eye can already be flown while everybody spreads out)

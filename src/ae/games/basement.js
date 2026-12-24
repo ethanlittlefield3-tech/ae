@@ -41,13 +41,13 @@ const PU = 3.75, PV = 2.55, EYE = 1.58; // where you stand at your job, in every
 
 // ----- the jobs: the first one is always given out, then the next, and so on -----
 const JOBS = {
-  breaker: { room: 'utility', name: 'THE BREAKER BOX', btn: 'FLIP', sub: 'in the green', hint: 'FLIP when the needle is in the green' },
-  keg: { room: 'bar', name: 'THE KEG', btn: 'POUR', sub: 'hold, let go at the line', hint: 'Hold POUR. Let go between the lines' },
-  furnace: { room: 'furnace', name: 'THE FURNACE', btn: 'VENT', sub: 'hold: let steam out', hint: 'Hold VENT to keep the needle in the green' },
-  laptop: { room: 'office', name: 'THE LAPTOP', btn: 'ENTER', sub: 'after 4 arrows', hint: 'Stick: type the 4 arrows, then ENTER', stick: true },
-  cams: { room: 'den', name: 'THE CAMERAS', btn: 'LURE', sub: 'when you see BUDDY', hint: 'Stick: find BUDDY. LURE sends it away', stick: true },
-  washer: { room: 'laundry', name: 'THE WASHER', btn: 'KICK', sub: 'straightens it (loud)', hint: 'Stick: keep the dot in the middle', stick: true },
-  arcade: { room: 'arcade', name: 'THE ARCADE', btn: 'HIT', sub: 'when a note hits the line', hint: 'HIT when a note reaches the line' },
+  breaker: { room: 'utility', name: 'THE BREAKER BOX', btn: 'FLIP', sub: 'in the green', hint: 'FLIP when the needle is in the green', tell: 'Keep the power on.\n\nFLIP: press when the needle is in the green' },
+  keg: { room: 'bar', name: 'THE KEG', btn: 'POUR', sub: 'hold, then let go', hint: 'Hold POUR. Let go between the lines', tell: 'Fill the glasses.\n\nPOUR: hold, let go between the lines' },
+  furnace: { room: 'furnace', name: 'THE FURNACE', btn: 'VENT', sub: 'hold: cool it down', hint: 'Hold VENT to keep the needle in the green', tell: 'Keep the needle in the green.\n\nVENT: hold to cool it down' },
+  laptop: { room: 'office', name: 'THE LAPTOP', btn: 'ENTER', sub: 'after 4 arrows', hint: 'Stick: type the 4 arrows, then ENTER', tell: 'Type the 4 arrows from the TV.\n\nStick: one arrow at a time\nENTER: after the 4th', stick: true },
+  cams: { room: 'den', name: 'THE CAMERAS', btn: 'LURE', sub: 'when you see BUDDY', hint: 'Stick: find BUDDY. LURE sends it away', tell: 'Keep BUDDY away from your friends.\n\nStick: move on the map, find BUDDY\nLURE: send it away when you see it', stick: true },
+  washer: { room: 'laundry', name: 'THE WASHER', btn: 'KICK', sub: 'fixes it (loud)', hint: 'Stick: keep the dot in the middle', tell: 'Keep the dot in the middle.\n\nStick: push the dot back\nKICK: fixes it, but BUDDY hears', stick: true },
+  arcade: { room: 'arcade', name: 'THE ARCADE', btn: 'HIT', sub: 'note on the line', hint: 'HIT when a note reaches the line', tell: 'Play the notes on the TV.\n\nHIT: press when a note reaches the line' },
 };
 const JOB_ORDER = ['breaker', 'keg', 'furnace', 'laptop', 'cams', 'washer', 'arcade'];
 const NIGHTS = [
@@ -69,11 +69,11 @@ export default {
   id: 'basement', title: 'HEY BUDDY', color: '#FF2E4D', phoneBg: '#0B0A0F', music: 'basement', musicVol: 0.36,
   tagline: 'Somebody bought a party robot for the basement. It locked the door.',
   tags: ['Basement horror', 'A job each', '3 nights'],
-  story: 'Somebody ordered a party robot off a very cheap website and set it up in the basement. It calls itself BUDDY. It locked the door upstairs, it killed the lights, and it says the party ends at 6 AM. Everyone has a job down here. Keep the basement running, keep your flashlight handy, and do not let BUDDY serve you.',
-  how: ['Everyone gets a job in their own room. The big button does it (some jobs use the stick). Work makes the night go faster.', 'BUDDY rolls the hall. When it shows up in your doorway, HOLD LIGHT: you turn round and shine your flashlight on it until it backs off. The battery runs out.', 'If BUDDY reaches you it serves you (a sip) and turns every clock back 20 minutes.', 'Get to 6 AM. Three nights, a new job each night, more BUDDY each night.'],
-  phone: 'Big button: your job (some jobs use the stick).\nLIGHT (hold): turn round and shine your flashlight at the door.',
-  drinks: 'Every time BUDDY serves you, a sip (4 at most). Lose a night and everyone drinks 1 more. The hardest worker hands out 2. Never served? Hand out 1.',
-  wins: 'Most points wins: 1 per job done, 3 for every time you send BUDDY away, 3 for a save on the cameras, minus 3 every time BUDDY serves you. A phone nobody is holding earns nothing.',
+  story: 'A cheap party robot named BUDDY locked you in the basement. Last until 6 AM.',
+  how: ['Everyone has a job. Your phone shows it. Working makes the night go faster.', 'BUDDY in your doorway? Hold LIGHT until it leaves.', 'Your battery runs out, so let go of LIGHT when BUDDY is gone.', 'If BUDDY gets you, you drink and the clock goes back. Tap CHUG fast to get up.'],
+  phone: 'Big button: do your job. Some jobs use the stick\nLIGHT: hold it to scare BUDDY away',
+  drinks: 'BUDDY gets you: drink 1. Lose a night: everyone drinks 1. Best worker gives 2. Never caught: give 1.',
+  wins: 'Most points. Do your job and scare BUDDY away.',
 
   create(ctx) {
     const { players, hud, renderer } = ctx, n = players.length;
@@ -571,7 +571,7 @@ export default {
         case 'home': if (move(B, spd, dt)) { B.st = 'dock'; B.t = 2.5; } return;
         case 'wait': if (B.t <= 0) B.st = HUNT ? 'pick' : 'homing'; if (B.st === 'homing') home(B); return;
         case 'pick': { const back = B.back; B.back = null; const s = back && back.job && back.served <= 0 && !busy(back) ? back : chooseTarget(B); if (!s) { B.st = 'wait'; B.t = 1.2; return; } B.tgt = s; B.again = s === back; B.feint = !B.again && Math.random() < (ni ? 0.26 : 0.12); routeToRoom(B, s.room, doorAt(s.room, 0.35)); B.st = 'go'; if (B.faceMode !== 'smile') drawFace(B, 'smile'); return; }
-        case 'go': if (move(B, spd, dt)) { B.st = 'peek'; B.t = N.peek * (0.8 + Math.random() * 0.4) * (blackout ? 0.8 : 1); drawFace(B, 'stare'); chime(); say(B, S, B.again ? SAY.again : SAY.peek); ctx.vibrate(S.seat, 160); ctx.status(S.seat, { msg: 'BUDDY IS AT YOUR DOOR · HOLD LIGHT' }); } return;
+        case 'go': if (move(B, spd, dt)) { B.st = 'peek'; B.t = N.peek * (0.8 + Math.random() * 0.4) * (blackout ? 0.8 : 1); drawFace(B, 'stare'); chime(); say(B, S, B.again ? SAY.again : SAY.peek); ctx.vibrate(S.seat, 160); ctx.status(S.seat, { msg: 'BUDDY IS HERE. HOLD LIGHT.' }); } return;
         case 'peek': faceTo(B, S.px, S.pz, dt); if (B.t <= 0) { if (B.feint) { say(B, S, SAY.feint); drawFace(B, 'smile'); if (ni && Math.random() < 0.55) B.back = S; leave(B); } else { B.st = 'creep'; B.stage = 0; B.t = N.stage * (blackout ? 0.75 : 1); drawFace(B, 'grin'); } } return;
         case 'creep':
           faceTo(B, S.px, S.pz, dt);
@@ -589,7 +589,7 @@ export default {
     }
     function repel(B, S) {
       S.repels++; S.linger = 0.6; B.glare = 0; drawFace(B, 'glitch'); say(B, S, SAY.flee); snd('bd-glitch', 'buzz', 0.7); ctx.tone({ type: 'sawtooth', f0: 900, f1: 120, dur: 0.5, vol: 0.06 });
-      feed(`${S.seat.name} SENT ${BNAME[B.k]} AWAY`); leave(B, 'flee'); ctx.status(S.seat, { msg: 'IT BACKED OFF' }); ctx.vibrate(S.seat, 40);
+      feed(`${S.seat.name} SENT ${BNAME[B.k]} AWAY`); leave(B, 'flee'); ctx.status(S.seat, { msg: 'BUDDY IS GONE. LET GO.' }); ctx.vibrate(S.seat, 40);
     }
     function grab(B, S) {
       B.st = 'serve'; B.t = 2.8; drawFace(B, 'grin'); B.armT = 1;
@@ -597,20 +597,20 @@ export default {
       const back = Math.min(20, clock); clock -= back;
       snd('bd-scare', 'thud', 1); snd('bd-glitch2', 'buzz', 0.8); ctx.noise({ dur: 0.45, vol: 0.22, f: 2600 }); ctx.tone({ type: 'sawtooth', f0: 220, f1: 55, dur: 0.6, vol: 0.14 });
       ctx.vibrate(S.seat, 700); say(B, S, SAY.serve);
-      feed(`${BNAME[B.k]} SERVED ${S.seat.name}${back > 0 ? ' · CLOCKS BACK 20 MIN' : ''}`, true);
-      S.chug = 0; S.hot = -1; ctx.screen(S.seat, { kind: 'one', label: { label: 'CHUG', sub: `SERVED! ${BNAME[B.k]} got you. Tap fast to get back up` } });
-      const crew = SS.filter(x => x.job); if (crew.length > 1 && crew.every(x => x.served > 0)) loseNight('EVERYBODY GOT SERVED');
+      feed(`${BNAME[B.k]} GOT ${S.seat.name}${back > 0 ? '. CLOCK GOES BACK 20 MIN.' : ''}`, true);
+      S.chug = 0; S.hot = -1; ctx.screen(S.seat, { kind: 'one', label: { label: 'CHUG', sub: `${BNAME[B.k]} GOT YOU! Tap fast to get up` } });
+      const crew = SS.filter(x => x.job); if (crew.length > 1 && crew.every(x => x.served > 0)) loseNight('BUDDY GOT EVERYBODY');
     }
     function lure(S, B) { // a noise at the far end of the hall: the BUDDY on this camera goes to see what that was
       if (['serve', 'flee', 'frozen', 'off', 'lunge', 'dock', 'home', 'lure', 'look'].includes(B.st)) return false;
       ctx.tone({ type: 'square', f0: 520, f1: 880, dur: 0.18, vol: 0.06 }); ctx.tone({ type: 'square', f0: 880, f1: 520, dur: 0.18, vol: 0.06, at: 0.2 });
       const was = B.tgt, saving = was && was !== S && urgent(B) > 1, x = B.x > 0 ? -11.5 : 11.5;
       route(B, [...exitPts(B), { x, z: 0 }]); B.st = 'lure'; B.from = B.tgt; B.tgt = null; B.back = null; B.glare = 0; drawFace(B, 'stare'); say(B, null, 'WHAT WAS THAT?');
-      if (saving) { S.saves++; feed(`${S.seat.name}'S CAMERAS SAVED ${was.seat.name}`); ctx.status(was.seat, { msg: `${S.seat.name} PULLED IT AWAY` }); } else unit(S, 1);
+      if (saving) { S.saves++; feed(`${S.seat.name}'S CAMERAS SAVED ${was.seat.name}`); ctx.status(was.seat, { msg: `${S.seat.name} SAVED YOU` }); } else unit(S, 1);
       return true;
     }
     function reboot(S) { rebootT = 6; for (const B of BB) if (!['off', 'dock', 'home', 'serve'].includes(B.st)) { if (B.tgt && B.tgt !== S && ['peek', 'creep', 'lunge'].includes(B.st)) S.saves++; B.back = null; B.path = []; B.prev = B.st; B.st = 'frozen'; B.t = 6; B.tgt = null; drawFace(B, 'load', '0'); }
-      feed(`${S.seat.name} HACKED BUDDY · REBOOTING`, true); big('BUDDY IS REBOOTING', `${S.seat.name} hacked it`, 2.4); snd('bd-glitch', 'buzz', 0.8); }
+      feed(`${S.seat.name} HACKED BUDDY`, true); big('BUDDY IS OFF', `${S.seat.name} hacked it. Off for 6 seconds.`, 2.4); snd('bd-glitch', 'buzz', 0.8); }
 
     // ================= views: a rectangle of the TV each =================
     const TOP = 0.08;
@@ -646,7 +646,7 @@ export default {
       views = [];
       SS.forEach((S, i) => {
         const p = document.createElement('div'); p.className = 'bd-p job'; p.style.setProperty('--pc', ctx.color(S.seat)); p.dataset.job = S.job || '';
-        p.innerHTML = `<div class="cctv"><b>● REC</b><span class="cn"></span></div><div class="tag"><b>${esc(S.seat.name)}</b><span>${esc(S.job ? JOBS[S.job].name : '')}</span></div><div class="wid">${widgetHtml(S.job)}</div><div class="batt"><i></i></div><div class="lt">LIGHT</div><div class="noisy">TOO LOUD</div><div class="shine"><b>HOLD IT ON BUDDY</b><i><em></em></i></div><div class="say"></div><div class="dng"></div><div class="hint">${esc(S.job ? JOBS[S.job].hint : '')}</div><div class="scare"><b>HEY BUDDY</b></div><div class="srv"><b>SERVED</b><div class="cup"><em></em></div><small class="why"></small></div><div class="pop">+</div>`;
+        p.innerHTML = `<div class="cctv"><b>● REC</b><span class="cn"></span></div><div class="tag"><b>${esc(S.seat.name)}</b><span>${esc(S.job ? JOBS[S.job].name : '')}</span></div><div class="wid">${widgetHtml(S.job)}</div><div class="batt"><i></i></div><div class="lt">LIGHT</div><div class="noisy">TOO LOUD</div><div class="shine"><b>HOLD IT ON BUDDY</b><i><em></em></i></div><div class="say"></div><div class="dng"></div><div class="hint">${esc(S.job ? JOBS[S.job].hint : '')}</div><div class="scare"><b>HEY BUDDY</b></div><div class="srv"><b>CAUGHT</b><div class="cup"><em></em></div><small class="why"></small></div><div class="pop">+</div>`;
         el.panels.appendChild(p); const v = { kind: 'job', S, p, q: grab$(p), cell: cells[i], txt: {} }; v.w = v.q.wid ? Object.fromEntries(['w-dial', 'nd', 'w-glass', 'beer', 'w-therm', 'mk', 'w-code', 'w-bal', 'dot', 'w-lane', 'w-map'].map(k => [k, v.q.wid.querySelector('.' + k)]).filter(e => e[1])) : {};
         v.w.code = v.w['w-code'] ? [...v.w['w-code'].querySelectorAll('span')] : []; v.w.kbd = v.q.wid.querySelector('kbd'); v.w.hack = v.q.wid.querySelector('.w-hack em'); v.w.map = v.w['w-map'] ? [...v.w['w-map'].children] : []; v.w.shine = v.q.shine.querySelector('em'); v.w.cup = v.q.srv.querySelector('.cup em'); v.w.notes = []; views.push(v);
       });
@@ -668,7 +668,7 @@ export default {
     let bigT = 0;
     function feed(t, hot = false) { const d = document.createElement('div'); d.textContent = t; if (hot) d.className = 'hot'; el.feed.prepend(d); while (el.feed.children.length > 3) el.feed.lastChild.remove(); setTimeout(() => d.classList.add('old'), 3200); }
     // the phone: your job's button and LIGHT. While BUDDY is at your door the page itself turns red (the same screen with new words, so a held thumb stays held)
-    function jobScreen(S, hot = 0) { const j = JOBS[S.job]; S.hot = hot; ctx.screen(S.seat, { kind: 'stick', hint: j.stick ? j.hint.replace(/\..*/, '') : 'Not used for this job', buttons: [{ label: j.btn, sub: j.sub }, hot ? { label: 'LIGHT!', sub: 'HOLD: BUDDY is at your door' } : { label: 'LIGHT', sub: 'hold: shine at the door' }], theme: hot ? { acc: '#FFD23A', bg: '#5A0716' } : {} }); if (!hot) ctx.status(S.seat, { msg: `${j.name} · ${ROOMS[RM[j.room].i].name}` }); }
+    function jobScreen(S, hot = 0) { const j = JOBS[S.job]; S.hot = hot; ctx.screen(S.seat, { kind: 'stick', hint: j.stick ? j.hint.replace(/\..*/, '') : 'No stick for this job', buttons: [{ label: j.btn, sub: j.sub }, hot ? { label: 'LIGHT!', sub: 'hold: BUDDY is at your door' } : { label: 'LIGHT', sub: 'hold: scare BUDDY away' }], theme: hot ? { acc: '#FFD23A', bg: '#5A0716' } : {} }); if (!hot) ctx.status(S.seat, { msg: `YOUR JOB: ${j.name}` }); }
     function startNight() {
       ni++; N = { ...(NIGHTS[Math.min(ni, NIGHTS.length - 1)]) }; if (ni >= NIGHTS.length) { N.speed *= 1 + 0.1 * (ni - 2); N.stage *= 0.92; N.line = 'BUDDY NEVER SLEEPS'; }
       hunters = n < 3 ? 1 : clamp(Math.round(n / 3.5 + ni * 0.5), 1, 3); if (ni === 2 && hunters < 2) N.line = 'BUDDY STOPPED CHARGING';
@@ -687,16 +687,18 @@ export default {
       BB = BUD.slice(0, hunters); BUD.forEach((B, k) => { B.on = k < hunters; B.root.visible = B.on; const p = W(ROOMS[0], 1.9 + k * 1.2, 3.3); Object.assign(B, { x: p.x, z: p.z, h: PI, room: 0, st: 'dock', t: N.calm * (ctx.test ? 0.2 : 1) + k * 3, path: [], tgt: null, from: null, back: null, watched: 0, glare: 0, stage: 0, glide: 0 }); drawFace(B, 'sleep'); });
       lockM.color.set(0xff2030);
       buildViews(); el.nt.innerHTML = `NIGHT <b>${ni + 1}</b>/${NN}`;
-      big(`NIGHT ${ni + 1}`, hunters > 1 && ni > 0 ? `${N.line} · ${hunters} BUDDIES` : N.line, ctx.test ? 1.2 : 4.4);
+      big(`NIGHT ${ni + 1}`, hunters > 1 && ni > 0 ? `${N.line}. ${hunters} BUDDIES NOW.` : N.line, ctx.test ? 1.2 : 4.4);
       el.fade.classList.remove('on'); el.feed.innerHTML = '';
       ctx.tone({ type: 'sine', f0: 110, f1: 55, dur: 1.4, vol: 0.18 });
+      // a new job for everyone every night: the night waits until they have read it
+      ctx.brief({ title: `NIGHT ${ni + 1} OF ${NN}`, text: 'Your phone has your job. BUDDY at your door? Hold LIGHT.', each: s => { const S = SS.find(x => x.seat === s), j = S && S.job && JOBS[S.job]; return j ? { title: `YOUR JOB: ${j.name}`, body: `${j.tell}\nLIGHT: hold if BUDDY is at your door` } : {}; } });
     }
     function dawn() {
       phase = 'dawn'; pt = ctx.test ? 1.6 : 6; nightsWon++; nightLost.push(false);
       for (const B of BB) { B.st = 'off'; drawFace(B, ni + 1 >= NN ? 'text' : 'sleep', 'SEE YOU TONIGHT'); }
       lockM.color.set(0x30ff60); snd('bd-bell', 'ding', 1); for (let k = 0; k < 4; k++) ctx.tone({ type: 'square', f0: 1320, f1: 1320, dur: 0.12, vol: 0.06, at: k * 0.25 });
-      big('6:00 AM', ni + 1 >= NN ? 'THE DOOR UPSTAIRS CLICKS OPEN' : `NIGHT ${ni + 1} SURVIVED · BUDDY SERVED ${SS.reduce((a, S) => a + S.servedN, 0) - served0}`, ctx.test ? 1.4 : 5);
-      for (const S of SS) if (S.job) { S.served = 0; S.scare = 0; ctx.screen(S.seat, { kind: 'wait', title: '6:00 AM', body: ni + 1 >= NN ? 'The door upstairs is open. You made it out.' : `You made it through night ${ni + 1}. Next night: a new job.` }); }
+      big('6:00 AM', ni + 1 >= NN ? 'THE DOOR IS OPEN' : `NIGHT ${ni + 1} SURVIVED. PEOPLE CAUGHT: ${SS.reduce((a, S) => a + S.servedN, 0) - served0}`, ctx.test ? 1.4 : 5);
+      for (const S of SS) if (S.job) { S.served = 0; S.scare = 0; ctx.screen(S.seat, { kind: 'wait', title: '6:00 AM', body: ni + 1 >= NN ? 'The door is open. You made it out.' : `Night ${ni + 1} is over. Next night: a new job.` }); }
     }
     function loseNight(why) {
       if (phase !== 'night') return; phase = 'lost'; pt = ctx.test ? 1.6 : 6; lost++; nightLost.push(true);
@@ -709,11 +711,11 @@ export default {
       const topW = Math.max(...SS.map(S => S.work)), bestP = Math.max(...rows.map(r => r.pts));
       G.results = rows.map(({ S, pts }) => {
         const take = Math.min(5, Math.min(4, S.servedN) + lost), worker = topW > 0 && S.work === topW, give = Math.min(3, (worker ? 2 : 0) + (S.servedN === 0 && (S.work >= 3 || S.repels) ? 1 : 0));
-        const note = worker ? `Hardest worker (${Math.round(S.work)} jobs)` : S.servedN ? `Served ${S.servedN}×` : S.repels ? `Never served · sent BUDDY away ${S.repels}×` : 'Never served';
+        const note = worker ? `Hardest worker (${Math.round(S.work)} jobs)` : S.servedN ? `Caught ${S.servedN}×` : S.repels ? `Never caught. Sent BUDDY away ${S.repels}×` : 'Never caught';
         return { id: S.seat.uid, take, give, win: pts === bestP, note };
       });
       const most = SS.slice().sort((a, b) => b.servedN - a.servedN)[0], clean = SS.filter(S => S.servedN === 0);
-      G.headline = `${lost ? `BUDDY won ${lost} night${lost > 1 ? 's' : ''}` : 'The crew made it to 6 AM'}. ${most && most.servedN ? `${most.seat.name} got served ${most.servedN}×` : 'Nobody got served'}${clean.length && most && most.servedN ? `, ${clean[0].seat.name} never did` : ''}`;
+      G.headline = `${lost ? `BUDDY won ${lost} night${lost > 1 ? 's' : ''}` : 'The crew made it to 6 AM'}. ${most && most.servedN ? `${most.seat.name} got caught ${most.servedN}×` : 'Nobody got caught'}${clean.length && most && most.servedN ? `, ${clean[0].seat.name} never did` : ''}`;
       G.done = true;
     }
 
@@ -877,12 +879,12 @@ export default {
           v.q.batt.firstChild.style.transform = `scaleX(${S.batt.toFixed(3)})`; v.q.batt.classList.toggle('low', S.batt < 0.25);
           if (S.light) { const g = clamp((th ? th.glare : S.linger > 0 ? N.glare : 0) / N.glare, 0, 1).toFixed(3); if (w.gl !== g) w.shine.style.transform = `scaleX(${w.gl = g})`; c.toggle('aimed', !!th || S.linger > 0); }
           set(v, 'say', S.sayT > 0 && S.served <= 0 ? S.say : ''); v.q.say.style.color = S.sayC || '';
-          if (floor) { set(v, 'why', `CHUG TO GET UP · ${Math.ceil(S.served)}`); w.cup.style.transform = `scaleY(${clamp(S.served / SERVE_T, 0, 1).toFixed(3)})`; }
+          if (floor) { set(v, 'why', `CHUG TO GET UP: ${Math.ceil(S.served)}`); w.cup.style.transform = `scaleY(${clamp(S.served / SERVE_T, 0, 1).toFixed(3)})`; }
           if (S.pop > 0.45) { v.q.pop.classList.remove('on'); void v.q.pop.offsetWidth; v.q.pop.classList.add('on'); S.pop = 0.44; }
           if (camMode) { const C = CAMS[t.c]; set(v, 'cn', `CAM ${t.c + 1} · ${C.name}`); c.toggle('static', BB.some(B => out(B) && C.cam.position.distanceTo(_v.set(B.x, 1.4, B.z)) < 2.2)); } else c.remove('static');
           if (S.job === 'breaker') { const d = w['w-dial'], z = `${((t.z - t.zw / 2) * 180).toFixed(1)}`; if (w.z !== z) { w.z = z; d.style.setProperty('--z0', z + 'deg'); d.style.setProperty('--zw', (t.zw * 180).toFixed(1) + 'deg'); } d.classList.toggle('ok', t.flash > 0); d.classList.toggle('bad', t.miss > 0); set(v, 'w-res', t.flash > 0 ? 'POWER UP!' : t.miss > 0 ? 'MISSED' : `POWER ${Math.round(power * 100)}%`); }
           else if (S.job === 'keg') { w['w-glass'].classList.toggle('over', t.fill > 0.96); set(v, 'w-res', t.resT > 0 ? t.res : t.pour ? 'POURING…' : `${S.pints} PINT${S.pints === 1 ? '' : 'S'}`); }
-          else if (S.job === 'furnace') { w['w-therm'].classList.toggle('red', t.p > 0.9); set(v, 'w-res', t.bang > 0 ? 'BANG!' : t.p > 0.9 ? 'TOO HOT · VENT!' : t.p < 0.45 ? 'TOO COLD' : t.vent ? 'VENTING…' : 'GOOD'); }
+          else if (S.job === 'furnace') { w['w-therm'].classList.toggle('red', t.p > 0.9); set(v, 'w-res', t.bang > 0 ? 'BANG!' : t.p > 0.9 ? 'TOO HOT: VENT!' : t.p < 0.45 ? 'TOO COLD' : t.vent ? 'VENTING…' : 'GOOD'); }
           else if (S.job === 'laptop') { t.code.forEach((d, i) => { const e = w.code[i], s = ARW[d]; if (e.textContent !== s) e.textContent = s; e.classList.toggle('on', i < t.at); }); w.kbd.classList.toggle('on', t.at >= 4); w['w-code'].classList.toggle('bad', t.bad > 0); w['w-code'].classList.toggle('ok', t.ok > 0); w.hack.style.transform = `scaleX(${t.hack.toFixed(3)})`; }
           else if (S.job === 'washer') { w['w-bal'].classList.toggle('red', Math.abs(t.w) > 0.8); set(v, 'w-res', t.bang > 0.4 ? 'THUMP!' : Math.abs(t.w) < 0.3 ? 'STEADY' : t.cd > 0 ? `KICK IN ${Math.ceil(t.cd)}` : 'HOLD IT!'); }
           else if (S.job === 'arcade') { const l = w['w-lane'].classList; l.toggle('hit', t.flash > 0); l.toggle('miss', t.miss > 0); set(v, 'w-res', t.combo ? `COMBO ×${t.combo}` : 'HIT ON THE LINE'); }
@@ -914,9 +916,9 @@ export default {
       else if (phase === 'fade' && pt <= 0) startNight();
       if (phase === 'night') {
         tN += dt; clock += dt * N.base * CLOCKX * (blackout ? 0.6 : 1); { const b = SS.find(S => S.job === 'breaker'), asleep = b && b.still > 12; power = clamp(power + dt * (asleep && blackout ? 1 / 30 : -N.drain * (asleep ? 0.3 : 1)), 0, 1); } // (nobody at the breaker: the old generator helps, badly)
-        if (!blackout && power <= 0) { blackout = true; big('BLACKOUT', 'SOMEBODY FLIP THE BREAKER', 2); feed('BLACKOUT · BUDDY LIKES THE DARK', true); ctx.tone({ type: 'sawtooth', f0: 120, f1: 40, dur: 0.9, vol: 0.12 }); }
+        if (!blackout && power <= 0) { blackout = true; big('BLACKOUT', 'BREAKER: FLIP THE POWER BACK ON', ctx.test ? 2 : 3.2); feed('BLACKOUT. BUDDY IS FASTER IN THE DARK.', true); ctx.tone({ type: 'sawtooth', f0: 120, f1: 40, dur: 0.9, vol: 0.12 }); }
         if (blackout && power > 0.2) { blackout = false; feed('THE LIGHTS ARE BACK'); }
-        const half = Math.floor(clock / 60); if (half !== lastHalf && half > 0 && half < 6) { lastHalf = half; ctx.tone({ type: 'sine', f0: 880, f1: 880, dur: 0.3, vol: 0.05 }); if (half === 5) { lastCall = true; big('LAST CALL', 'BUDDY IS IN A HURRY', 1.8); feed('5 AM · LAST CALL', true); ctx.tone({ type: 'sawtooth', f0: 330, f1: 220, dur: 0.5, vol: 0.08 }); ctx.tone({ type: 'sawtooth', f0: 330, f1: 220, dur: 0.5, vol: 0.08, at: 0.6 }); } }
+        const half = Math.floor(clock / 60); if (half !== lastHalf && half > 0 && half < 6) { lastHalf = half; ctx.tone({ type: 'sine', f0: 880, f1: 880, dur: 0.3, vol: 0.05 }); if (half === 5) { lastCall = true; big('LAST CALL', 'BUDDY IS FASTER NOW', ctx.test ? 1.8 : 3); feed('5 AM. LAST CALL.', true); ctx.tone({ type: 'sawtooth', f0: 330, f1: 220, dur: 0.5, vol: 0.08 }); ctx.tone({ type: 'sawtooth', f0: 330, f1: 220, dur: 0.5, vol: 0.08, at: 0.6 }); } }
         if (rebootT > 0) rebootT -= dt;
       }
       for (const S of SS) stepStation(S, dt);

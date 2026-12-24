@@ -34,11 +34,11 @@ export default {
   id: 'bluelights', title: 'BLUE LIGHTS', color: '#3FA0FF', phoneBg: '#081020', music: 'bluelights', musicVol: 0.42,
   tagline: 'The party got loud. The cops got called. Run.',
   tags: ['Side-scroller', 'Last one running', '3 runs'],
-  story: 'Somebody set off fireworks indoors, and now the whole street is flashing red and blue. Cut through the backyards in the dark. Every run brings more cops: a helicopter, sprinklers, and an officer who really wants to use his taser. The last one not in handcuffs wins the run.',
-  how: ['You run by yourself. Stick UP and DOWN to change lanes, LEFT and RIGHT to drop back or push ahead.', 'JUMP fences, hedges, pools and gnomes. DUCK under the clotheslines.', 'Grab stuff in your lane: a TRAMPOLINE launches you, a DONUT buys off one hit, an ENERGY DRINK sends you flying ahead.', 'Run 2 brings the helicopter (its light slows you) and sprinklers. Run 3 brings the taser: when your lane glows red, JUMP.', 'Every hit throws you back toward the flashlights. Reach them and you are busted. Busted? You get the police dog.'],
-  phone: 'Stick: left and right to drop back or push ahead, up and down to change lanes.\nButtons: JUMP and DUCK.',
-  drinks: 'Busted in a run: 1 sip. Whoever gets away the most hands out 2.',
-  wins: 'Whoever gets away the most wins.',
+  story: 'The cops are here. Run through the backyards and do not get caught.',
+  how: ['You run by yourself. Move up and down to change lanes.', 'JUMP over fences and pools. DUCK under clotheslines.', 'Every hit slows you down. Fall back to the cops and you are busted.', 'Lane glows red? That is the taser. JUMP.'],
+  phone: 'Stick up and down: change lanes\nStick left and right: slow down, speed up\nJUMP and DUCK\nBusted? Stick up and down: pick a lane, then SEND DOG',
+  drinks: 'Busted: drink 1. Whoever gets away the most hands out 2.',
+  wins: 'Be the last one running.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, RUNS = Math.max(1, ctx.opt('runs', 3)), rich = !ctx.test;
@@ -203,16 +203,16 @@ export default {
     const G = { scene, camera, done: false, results: [], headline: '', R, obs, dog, dogs, items, heli, taser, sprinkler, get level() { return level; }, get phase() { return phase; }, get run() { return run; }, get speed() { return v; }, get camX() { return camX; } };
 
     function startRun() {
-      run++; phase = 'intro'; pt = ctx.test ? 1 : 3; camX = 0; v = 0; tRun = 0; nextX = 24; lastKind = ''; for (const d of dogs) { d.on = false; d.g.visible = false; d.cool = 2; }
+      run++; phase = 'intro'; pt = ctx.test ? 1 : 3.6; camX = 0; v = 0; tRun = 0; nextX = 24; lastKind = ''; for (const d of dogs) { d.on = false; d.g.visible = false; d.cool = 2; }
       chunks.forEach((g, i) => { g.position.x = i * CH - CH; }); // the street starts over with the run (it had scrolled far ahead: runs 2 and 3 had no houses)
       level = RUNS === 1 ? 2 : Math.min(2, run - 1);
       for (const o of obs) o.mesh.visible = false; obs.length = 0; for (const it of items) it.mesh.visible = false; items.length = 0;
       sprinkler.on = false; sprinkler.g.visible = false; taser.on = false; taser.mesh.visible = taser.bolt.visible = false; taser.cool = ctx.test ? 1 : 6;
       heli.on = level >= 1; heli.g.visible = heli.beam.visible = heli.ring.visible = heli.on; heli.px = 3; heli.t = 0; cops.forEach((c, i) => { c.ch.root.visible = i < 2 + level; });
-      R.forEach((p, i) => { p.out = false; p.stun = 0; p.push = 0; p.px = n === 1 ? 0 : -2.4 + i * (4.8 / (n - 1)); p.lane = p.home; p.z = laneZ(p.lane); p.wx = p.px; p.buf = p.duckT = p.safe = 0; p.eye = null; p.duck = false; p.vz = 0; p.vx = 0; p.flick = 0; p.held = false; p.ch.root.rotation.x = 0; p.shield = false; p.donut.visible = false; p.boost = 0; p.wet = 0; p.ch.st.spin = 0; p.ch.st.y = 0; p.ch.st.vy = 0; p.ch.root.visible = true; ctx.screen(p.seat, { kind: 'stick', hint: 'Back / ahead · up / down: lane', buttons: ['JUMP', 'DUCK'] }); tell(p, `RUN ${run} OF ${RUNS}`); });
+      R.forEach((p, i) => { p.out = false; p.stun = 0; p.push = 0; p.px = n === 1 ? 0 : -2.4 + i * (4.8 / (n - 1)); p.lane = p.home; p.z = laneZ(p.lane); p.wx = p.px; p.buf = p.duckT = p.safe = 0; p.eye = null; p.duck = false; p.vz = 0; p.vx = 0; p.flick = 0; p.held = false; p.ch.root.rotation.x = 0; p.shield = false; p.donut.visible = false; p.boost = 0; p.wet = 0; p.ch.st.spin = 0; p.ch.st.y = 0; p.ch.st.vy = 0; p.ch.root.visible = true; ctx.screen(p.seat, { kind: 'stick', hint: 'Up, down: lanes', buttons: ['JUMP', 'DUCK'] }); tell(p, `RUN ${run} OF ${RUNS}`); });
       el.run.textContent = `RUN ${run}/${RUNS}`; el.perps.forEach((e, i) => { e.classList.remove('out', 'near'); R[i].near = false; e.querySelector('b').textContent = R[i].wins ? '★'.repeat(R[i].wins) : ''; });
       say(level >= 2 ? 'TASER AUTHORIZED. HE HAS BEEN WAITING ALL NIGHT.' : level >= 1 ? 'AIR UNIT IS UP. STAY OUT OF THE LIGHT.' : 'NOISE COMPLAINT. UNITS RESPONDING.');
-      ctx.banner(run === 1 ? 'GET READY' : `RUN ${run}`, level >= 2 ? 'the taser is out · jump when your lane glows red' : level >= 1 ? 'helicopter up · sprinklers on' : 'jump the fences · duck the clotheslines', ctx.test ? 0.8 : 2.4);
+      ctx.banner(run === 1 ? 'GET READY' : `RUN ${run}`, level >= 2 ? 'lane glows red? jump' : level >= 1 ? 'stay out of the helicopter light' : 'jump over fences, duck under clotheslines', ctx.test ? 0.8 : 3.4);
     }
     // twin: this one belongs with the one before it (one jump over both, or over the first and DUCK down under the washing)
     function spawn(twin = false) {
@@ -239,7 +239,7 @@ export default {
       p.out = true; p.busts++; p.ch.st.move = 'sit'; shake = 0.75; el.perps[R.indexOf(p)].classList.add('out'); ctx.vibrate(p.seat, 300);
       ctx.sfx(ctx.hasSound('bl-bust') ? 'bl-bust' : 'buzz', 0.8); say(`${p.seat.name} IS IN CUSTODY`); chat = 3;
       p.aim = p.want = p.lane; p.held = true; p.flick = 0.3; p.shield = false; p.donut.visible = false; p.ch.st.spin = 0; p.ch.root.rotation.x = 0; for (let i = 0; i < 4; i++) puff(camX + p.px + i * 0.2, p.z, 0.45, 0.4, 0.7);
-      ctx.screen(p.seat, { kind: 'stick', hint: 'Up / down: pick a lane', buttons: ['SIC \'EM'] }); tell(p, 'BUSTED');
+      ctx.screen(p.seat, { kind: 'stick', hint: 'Up, down: pick a lane', buttons: [{ label: 'SEND DOG', sub: 'down your lane' }] }); tell(p, 'BUSTED');
     }
     function knock(p, kind) {
       if (p.shield && kind !== 'water' && kind !== 'light') { p.shield = false; p.donut.visible = false; say(`${p.seat.name} BRIBED AN OFFICER WITH A DONUT`); chat = 3; ctx.tone({ type: 'triangle', f0: 700, f1: 900, dur: 0.12, vol: 0.12 }); return; }
@@ -264,7 +264,7 @@ export default {
     }
     function endRun() {
       const left = R.filter(p => !p.out); phase = 'over'; pt = ctx.test ? 1.2 : 3.2; taser.on = false; taser.mesh.visible = taser.bolt.visible = false; for (const d of dogs) { d.on = false; d.g.visible = false; }
-      if (left.length) { for (const p of left) { p.wins++; p.ch.st.move = 'cheer'; } ctx.banner(`${left.map(p => p.seat.name).join(' & ')} GOT AWAY`, n > 1 ? 'everyone else: that is a sip' : '', pt); ctx.sfx(ctx.hasSound('bl-win') ? 'bl-win' : 'ding', 0.8); say('SUSPECT LOST. REPEAT, SUSPECT LOST.'); }
+      if (left.length) { for (const p of left) { p.wins++; p.ch.st.move = 'cheer'; } ctx.banner(`${left.map(p => p.seat.name).join(' & ')} GOT AWAY`, n > 1 ? 'everyone else drinks 1' : '', pt); ctx.sfx(ctx.hasSound('bl-win') ? 'bl-win' : 'ding', 0.8); say('SUSPECT LOST. REPEAT, SUSPECT LOST.'); }
       else { ctx.banner('EVERYBODY IS BUSTED', '', pt); say('ALL SUSPECTS IN CUSTODY. GOOD WORK.'); }
       for (const p of R) ctx.screen(p.seat, { kind: 'wait', title: p.out ? 'Busted' : 'You got away', body: p.out ? 'The back of a squad car is not that bad.' : 'Like a greased raccoon.' });
     }
@@ -343,7 +343,7 @@ export default {
           if (phase === 'run') {
             if (p.seat.bot) { if ((p.flick -= dt) <= 0) { p.flick = 0.22; p.aim += Math.sign(p.want - p.aim); } if (Math.random() < dt * 0.25) { if (p.aim === p.want) release(p); const a = R.filter(q => !q.out); if (a.length) p.want = a[Math.floor(Math.random() * a.length)].lane; } }
             else { p.aim = Math.max(0, Math.min(LANES - 1, p.aim + laneStep(p, c.rx ?? c.x, c.ry ?? c.y, dt))); if (c.pressed(0)) release(p); }
-            tell(p, kennel ? 'BUSTED: DOG READY' : 'BUSTED: DOGS OUT');
+            tell(p, kennel ? 'BUSTED: DOG READY' : 'BUSTED: NO DOG YET');
           }
         } else if (phase === 'run') {
           const sx = bot ? bot.x : c.x, duck = bot ? bot.duck : c.down(1);

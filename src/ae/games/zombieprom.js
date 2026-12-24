@@ -42,11 +42,11 @@ export default {
   id: 'zombieprom', title: 'ZOMBIE PROM', color: '#B6FF3B', phoneBg: '#120A1E', music: 'prom', musicVol: 0.42,
   tagline: 'One friend came to prom dead. It is catching.',
   tags: ['Top-down', 'Zombie tag', '3 rounds'],
-  story: 'The gym has a disco ball, a punch bowl and a banner that says A NIGHT TO REMEMBER. Somebody spiked the punch with something that was not alcohol, and one of your friends is now slow, green and very interested in your neck. Every friend they bite joins them. The DJ will not stop the music.',
-  how: ['One friend starts as the ZOMBIE: slow, but BITE lunges. Anyone a zombie touches turns into a zombie too.', 'Humans run. SHOVE knocks a zombie over, or knocks a friend down in front of one.', 'Walk into the photo booth, under the punch table, under the bleachers or into the mascot suit to HIDE. One at a time, and only for a few seconds. After your first two seconds in there, a zombie who BITES at the door pulls you out. Burst out first and you knock over whoever is waiting.', 'Halfway through, the PROM CROWN drops. A human still wearing it at the bell scores double. Three rounds, a new first zombie each time.'],
-  phone: 'Human: stick runs, SHOVE.\nZombie: stick shambles, BITE lunges.',
-  drinks: 'The first one bitten each round drinks 1. If nobody survives a round, the first zombie hands out 2.',
-  wins: 'Most points: 3 for surviving a round (6 with the crown on), 1 for every friend you bite.',
+  story: 'One of you came to prom as a zombie. Do not get bitten.',
+  how: ['ZOMBIES: BITE to jump at people. Everyone you touch turns into a zombie.', 'HUMANS: run. SHOVE knocks zombies and friends over.', 'Walk into a hiding place to hide, but only for a few seconds.', 'Grab the PROM CROWN and survive for double points. SHOVE knocks it off.'],
+  phone: 'HUMAN\nStick: run\nSHOVE: knock someone over\n\nZOMBIE\nStick: walk\nBITE: jump at someone',
+  drinks: 'First one bitten: drink 1. Nobody survives: the first zombie hands out 2.',
+  wins: 'Most points. Survive the round, or bite friends as a zombie.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();
@@ -228,9 +228,9 @@ export default {
     let lastS = -1, last = null; // the clock as written; the last human left
 
     // ----- the phones -----
-    const humanScreen = c => { if (c.npc || c.ui === 'h') return; c.ui = 'h'; ctx.screen(c.seat, { kind: 'stick', hint: 'Run. Hide. Shove.', buttons: [{ label: 'SHOVE', sub: 'whoever is in front' }] }); };
-    const hiderScreen = c => { if (c.npc || c.ui === 'd') return; c.ui = 'd'; ctx.screen(c.seat, { kind: 'stick', hint: 'Let go to stay hidden.', buttons: [{ label: 'BURST OUT', sub: 'or push the stick' }] }); };
-    const zombieScreen = c => { if (c.npc || c.ui === 'z') return; c.ui = 'z'; ctx.screen(c.seat, { kind: 'stick', hint: 'You are a zombie. Get them.', buttons: [{ label: 'BITE', sub: 'lunge, or pull them out of hiding' }], theme: { acc: '#B6FF3B', bg: '#0C160A' } }); };
+    const humanScreen = c => { if (c.npc || c.ui === 'h') return; c.ui = 'h'; ctx.screen(c.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'SHOVE', sub: 'knock them over' }] }); };
+    const hiderScreen = c => { if (c.npc || c.ui === 'd') return; c.ui = 'd'; ctx.screen(c.seat, { kind: 'stick', hint: 'Let go to stay hidden', buttons: [{ label: 'BURST OUT', sub: 'knock over who waits' }] }); };
+    const zombieScreen = c => { if (c.npc || c.ui === 'z') return; c.ui = 'z'; ctx.screen(c.seat, { kind: 'stick', hint: 'Walk', buttons: [{ label: 'BITE', sub: 'jump at someone' }], theme: { acc: '#B6FF3B', bg: '#0C160A' } }); };
 
     function setZombie(c, on) {
       c.z_ = on; if (on) green(c, 1); else unGreen(c);
@@ -251,12 +251,13 @@ export default {
         setZombie(c, c === firstZ); c.ch.root.visible = true; c.ch.st.move = 'stand'; c.ch.hold(null);
         if (c.npc) continue;
         if (c.z_) zombieScreen(c); else humanScreen(c);
-        ctx.status(c.seat, { msg: c.z_ ? `ROUND ${round}: YOU ARE THE ZOMBIE` : `ROUND ${round} OF ${ROUNDS}` });
+        ctx.status(c.seat, { msg: c.z_ ? 'YOU ARE THE ZOMBIE' : 'DO NOT GET BITTEN' });
       }
       if (!firstZ.npc) { firstZ.firsts++; ctx.vibrate(firstZ.seat, 400); }
       el.round.textContent = `ROUND ${round} / ${ROUNDS}`;
-      roster(); say(round === 1 ? pickOf(SAY.start) : `ROUND ${round}. THE PUNCH IS STILL OUT.`);
-      ctx.banner(`${firstZ.seat.name} CAME BACK WRONG`, 'everyone else: RUN', TEST ? 0.8 : 2.6);
+      roster(); say(round === 1 ? pickOf(SAY.start) : `ROUND ${round}`);
+      ctx.banner(`${firstZ.seat.name} IS THE ZOMBIE`, '', TEST ? 0.8 : 2.6);
+      ctx.brief({ title: `${firstZ.seat.name} IS THE ZOMBIE`, text: 'Everyone else: run. Do not get bitten.', each: s => s === firstZ.seat ? { title: 'YOU ARE THE ZOMBIE', body: 'Turn everyone into zombies.\n\nStick: walk\nBITE: jump at someone, or pull them out of hiding' } : { title: 'YOU ARE HUMAN', body: 'Do not get bitten. If you do, you are a zombie too.\n\nStick: run. Walk into a hiding place to hide\nSHOVE: knock someone over' } });
     }
     function bite(z, h, how) { // z turns h
       if (h.z_ || h.turn > 0) return;
@@ -267,11 +268,11 @@ export default {
       if (paid) { z.pts++; z.bites++; }
       if (!firstBit) { firstBit = h; }
       shake = 0.45; snd('zp-bite', 'thud', 1); ctx.tone({ type: 'sawtooth', f0: 220, f1: 70, dur: 0.45, vol: 0.14 });
-      if (!h.npc) { ctx.vibrate(h.seat, 450); zombieScreen(h); ctx.status(h.seat, { msg: 'YOU ARE A ZOMBIE NOW' }); }
+      if (!h.npc) { ctx.vibrate(h.seat, 450); zombieScreen(h); ctx.status(h.seat, { msg: 'YOU ARE A ZOMBIE. Bite them.' }); }
       if (how !== 'crown') say(how ? pickOf(SAY.pull(z.seat.name, h.seat.name, how)) : pickOf(SAY.tag(z.seat.name, h.seat.name)));
       roster();
       if (!humans().length) endRound();
-      else if (HU.length === 1 && n > 2 && !last) { last = HU[0]; ctx.banner(`${last.seat.name} IS THE LAST HUMAN`, 'everyone else: get them', TEST ? 0.6 : 1.3); if (!last.npc) ctx.vibrate(last.seat, 300); }
+      else if (HU.length === 1 && n > 2 && !last) { last = HU[0]; ctx.banner(`${last.seat.name} IS THE LAST HUMAN`, 'Zombies: get them', TEST ? 0.6 : 1.3); if (!last.npc) ctx.vibrate(last.seat, 300); }
     }
     // knocked over: nobody can be put down again the moment they are up, or one friend with a SHOVE kept a zombie on the floor all round
     function knock(v, vx, vz, t) { v.vx = vx; v.vz = vz; v.lunge = 0; v.shv = 0; if (v.tough > 0) { v.vx *= 0.8; v.vz *= 0.8; return false; } v.stun = t; v.tough = t + (v.z_ ? TOUGH_Z : TOUGH_H); burst(v.x, v.z, 0xd8c8b0, 5, 1.6, 0.4); return true; }
@@ -282,21 +283,21 @@ export default {
     function hide(c, s, sx = 0, sy = 0) { c.armed = Math.hypot(sx, sy) < 0.35; c.inx = sx; c.iny = sy; c.buf = 0; c.hid = s; s.occ = c; c.hideT = HIDE_MAX; c.leaveT = 0; c.vx = c.vz = 0; c.x = s.x; c.z = s.z; c.ch.root.visible = false; s.wig = 0.4; snd('zp-hide', 'click', 0.6); c.door = ''; c.atDoor = false; hiderScreen(c); hidMsg(c); roster(); }
     // the phone of a hider: how long is left, and that somebody is at the door (a buzz too, where phones can)
     function hidMsg(c) { if (c.npc) return; const s = c.hid, left = Math.max(1, Math.ceil(c.hideT)); let at = false; for (const z of ZO) if (z.turn <= 0 && z.stun <= 0 && Math.hypot(z.x - s.x, z.z - s.z) < 1.7) at = true;
-      if (c.door && at === c.atDoor && left === c.doorS) return; c.doorS = left; const m = `${at ? 'SOMEBODY IS AT THE DOOR' : `HIDING ${s.name}`} · ${left}`; if (at && !c.atDoor) ctx.vibrate(c.seat, 120); c.atDoor = at; c.door = m; ctx.status(c.seat, { msg: m }); }
+      if (c.door && at === c.atDoor && left === c.doorS) return; c.doorS = left; const m = `${at ? 'ZOMBIE OUTSIDE! BURST OUT' : `HIDING ${s.name}`}: ${left}`; if (at && !c.atDoor) ctx.vibrate(c.seat, 120); c.atDoor = at; c.door = m; ctx.status(c.seat, { msg: m }); }
     function unhide(c, spotted, quiet) {
       const s = c.hid; if (!s) return; s.occ = null; s.lock = HIDE_LOCK; c.hid = null; c.hideCd = HIDE_CD; c.ch.root.visible = true;
       const dx = s.x - s.bx, dz = s.z - s.bz, d = Math.hypot(dx, dz) || 1; c.x = s.x + dx / d * 0.5; c.z = s.z + dz / d * 0.5; c.h = Math.atan2(dx, dz); c.grace = 0.5; c.safe = POP_SAFE;
       // bursting out on purpose knocks over any zombie waiting at the door
       if (!spotted && !quiet) for (const z of zombies()) { if (z.turn > 0) continue; const ex = z.x - c.x, ez = z.z - c.z, ed = Math.hypot(ex, ez); if (ed < 1.6) { z.tough = 0; knock(z, ex / (ed || 1) * 6, ez / (ed || 1) * 6, KNOCK); loose(z, c, ex / (ed || 1), ez / (ed || 1)); c.bursts = (c.bursts || 0) + 1; say(pickOf(SAY.burst(c.seat.name, z.seat.name, s.name))); snd('zp-fall', 'thud', 0.9); } }
       burst(c.x, c.z, 0xffffff, 5, 1.8, 0.35); if (!c.z_) humanScreen(c);
-      snd('zp-out', 'click', 0.6); if (spotted) say(pickOf(SAY.spotted(c.seat.name, s.name))); if (!c.npc) ctx.status(c.seat, { msg: spotted ? 'SPOTTED!' : 'OUT IN THE OPEN' }); roster();
+      snd('zp-out', 'click', 0.6); if (spotted) say(pickOf(SAY.spotted(c.seat.name, s.name))); if (!c.npc) ctx.status(c.seat, { msg: spotted ? 'SPOTTED!' : 'YOU ARE OUT. RUN.' }); roster();
     }
     function dropCrown() {
       crownDone = true; crown.on = true; crown.wait = 0; crown.who = null; for (const c of ALL) c.crown = false;
       // somewhere on the dance floor away from the zombies
       let best = null, bd = -1; for (let k = 0; k < 14; k++) { const x = -7 + rnd() * 14, z = -2 + rnd() * 7; if (blocked(x, z, 0.6)) continue; const d = Math.min(...zombies().map(o => Math.hypot(o.x - x, o.z - z))); if (d > bd) { bd = d; best = [x, z]; } }
       [crown.x, crown.z] = best || [0, 3]; crown.g.visible = true; crown.g.position.set(crown.x, 0, crown.z); crown.mesh.position.y = 0.5;
-      ctx.banner('THE PROM CROWN', 'grab it and survive: double points', TEST ? 0.8 : 1.4); snd('zp-crown', 'ding', 0.7); say('THE CROWN IS UP FOR GRABS');
+      ctx.banner('THE PROM CROWN', 'Grab it and survive: double points', TEST ? 0.8 : 1.4); snd('zp-crown', 'ding', 0.7); say('THE CROWN IS UP FOR GRABS');
     }
     function endRound() {
       if (phase !== 'play') return; phase = 'over'; pt = TEST ? 1.2 : 3.4;
@@ -306,14 +307,14 @@ export default {
       for (const c of zombies()) if (c.turn <= 0) c.ch.st.move = 'dance';
       const wipe = !humans().length;
       if (wipe && !firstZ.npc) { firstZ.wipes++; firstZ.pts += 2; }
-      ctx.banner(wipe ? 'EVERYBODY IS A ZOMBIE' : `${left.map(c => c.seat.name).join(' & ')} SURVIVED PROM`, wipe && !firstZ.npc ? `${firstZ.seat.name} hands out 2` : firstBit ? `${firstBit.seat.name} got bitten first: that is a sip` : '', pt);
+      ctx.banner(wipe ? 'EVERYBODY IS A ZOMBIE' : `${left.map(c => c.seat.name).join(' & ')} SURVIVED PROM`, wipe && !firstZ.npc ? `${firstZ.seat.name} hands out 2` : firstBit ? `${firstBit.seat.name} was bitten first: drink 1` : '', pt);
       snd('zp-bell', 'ding', 0.8); roster();
-      for (const c of Cs) { c.ui = ''; ctx.screen(c.seat, { kind: 'wait', title: c.z_ ? (c === firstZ ? (wipe ? 'You got everyone' : 'Patient zero') : 'Zombie') : 'You survived prom', body: c === firstBit ? 'Bitten first. Drink.' : `Points: ${c.pts}` }); }
+      for (const c of Cs) { c.ui = ''; ctx.screen(c.seat, { kind: 'wait', title: c.z_ ? (c === firstZ ? (wipe ? 'You got everyone' : 'You did not get everyone') : 'You got bitten') : 'You survived', body: c === firstBit ? 'Bitten first. Drink 1.' : `Points: ${c.pts}` }); }
       if (firstBit && !firstBit.npc) firstBit.fb = (firstBit.fb || 0) + 1;
     }
     function finish() {
       const best = Math.max(...Cs.map(c => c.pts)), top = Cs.filter(c => c.pts === best && best > 0);
-      G.results = Cs.map(c => ({ id: c.seat.uid, take: c.fb || 0, give: c.wipes * 2, win: top.includes(c), note: `${c.pts} pts · survived ${c.survived} · bit ${c.bites}${c.fb ? ` · bitten first ${c.fb}×` : ''}` }));
+      G.results = Cs.map(c => ({ id: c.seat.uid, take: c.fb || 0, give: c.wipes * 2, win: top.includes(c), note: `${c.pts} points, survived ${c.survived}, bit ${c.bites}${c.fb ? `, bitten first ${c.fb}×` : ''}` }));
       G.headline = top.length ? `${top.map(c => c.seat.name).join(' & ')} ${top.length > 1 ? 'are' : 'is'} PROM ROYALTY` : 'Nobody survived prom';
       G.done = true;
     }
@@ -464,7 +465,7 @@ export default {
           const k = c.npc ? null : ctx.ctl(c.seat); let b = c.seat.bot ? (c.z_ ? botZombie(c) : botHuman(c)) : null;
           if (!b) { // a zombie whose phone does nothing (asleep, gone, put down) walks by itself until its stick moves
             if (Math.hypot(k.x, k.y) > 0.2 || k.pressed(0)) { c.idle = 0; c.moved = true; } else c.idle += dt;
-            const auto = c.z_ && c.idle > (c.seat.on === false ? Math.min(1, AUTO_T) : AUTO_T); if (auto !== c.auto) { c.auto = auto; ctx.status(c.seat, { msg: auto ? 'YOUR ZOMBIE IS SLEEPWALKING. MOVE THE STICK.' : 'YOU ARE A ZOMBIE' }); }
+            const auto = c.z_ && c.idle > (c.seat.on === false ? Math.min(1, AUTO_T) : AUTO_T); if (auto !== c.auto) { c.auto = auto; ctx.status(c.seat, { msg: auto ? 'ARE YOU THERE? MOVE THE STICK.' : 'YOU ARE A ZOMBIE' }); }
             if (auto) b = botZombie(c);
           }
           act(c, b ? b.x : k.x, b ? b.y : k.y, b ? b.press : k.pressed(0), dt);

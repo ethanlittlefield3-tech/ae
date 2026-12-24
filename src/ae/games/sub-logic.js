@@ -3,17 +3,29 @@
 
 // the movie, in order. len: seconds at full length (the TV page scales them with ?sblen=)
 export const SCENES = [
-  { id: 'dive', no: 1, name: 'DIVE! DIVE!', tag: 'BOUGHT AT A POLICE AUCTION.', obj: 'GET DOWN THE HATCH', len: 16 },
-  { id: 'quiet', no: 2, name: 'SILENT RUNNING', tag: 'THERE IS A DESTROYER UP THERE.', obj: 'TIPTOE · CATCH WHAT FALLS', len: 34 },
-  { id: 'charges', no: 3, name: 'DEPTH CHARGES', tag: 'THEY HEARD THE PAN.', obj: 'HOLD PATCH ON THE LEAKS', len: 34 },
-  { id: 'duel', no: 4, name: 'TORPEDO DUEL', tag: 'A GOLD SUBMARINE. OF COURSE.', obj: 'STEER TOGETHER · FIRE', len: 46 },
-  { id: 'flood', no: 5, name: 'FLOODING', tag: 'HIS LAST TORPEDO GOT US.', obj: 'OPEN EACH DOOR · SEAL IT BEHIND', len: 32 },
-  { id: 'crush', no: 6, name: 'CRUSH DEPTH', tag: 'GOING DOWN. FAST.', obj: 'BLOW THE TANKS ON GREEN', len: 28 },
-  { id: 'dark', no: 7, name: 'LIGHTS OUT', tag: 'SOMETHING IS ON THE HULL.', obj: 'SHINE YOUR LIGHT ON IT', len: 36 },
+  { id: 'dive', no: 1, name: 'DIVE! DIVE!', tag: 'BOUGHT AT A POLICE AUCTION.', obj: 'GET DOWN A HATCH', len: 16 },
+  { id: 'quiet', no: 2, name: 'SILENT RUNNING', tag: 'THERE IS A DESTROYER UP THERE.', obj: 'WALK SLOW. CATCH WHAT FALLS', len: 34 },
+  { id: 'charges', no: 3, name: 'DEPTH CHARGES', tag: 'THEY HEARD THE PAN.', obj: 'PATCH THE LEAKS', len: 34 },
+  { id: 'duel', no: 4, name: 'TORPEDO DUEL', tag: 'A GOLD SUBMARINE. OF COURSE.', obj: 'SINK THE GOLD SUB', len: 46 },
+  { id: 'flood', no: 5, name: 'FLOODING', tag: 'HIS LAST TORPEDO GOT US.', obj: 'OPEN DOORS. SEAL THEM BEHIND YOU', len: 32 },
+  { id: 'crush', no: 6, name: 'CRUSH DEPTH', tag: 'GOING DOWN. FAST.', obj: 'PRESS BLOW ON THE GREEN', len: 28 },
+  { id: 'dark', no: 7, name: 'LIGHTS OUT', tag: 'SOMETHING IS ON THE HULL.', obj: 'BURN THE TENTACLES WITH LIGHT', len: 36 },
   { id: 'board', no: 8, name: 'BOARDED', tag: 'IT GOT IN.', obj: 'PUNCH THE TENTACLES', len: 38 },
-  { id: 'kraken', no: 9, name: 'THE KRAKEN', tag: 'MOTHER.', obj: 'STEER · FIRE AT THE EYES', len: 62 },
+  { id: 'kraken', no: 9, name: 'THE KRAKEN', tag: 'MOTHER.', obj: 'SHOOT THE KRAKEN IN THE EYES', len: 62 },
   { id: 'surface', no: 10, name: 'SURFACE', tag: 'AIR. SWEET, SALTY AIR.', obj: 'NAME THE SEQUEL', len: 34 },
 ];
+// what everyone reads as a scene with new buttons starts: the goal (also on the TV), then a line a control
+export const BRIEF = {
+  dive: ['Get everyone down a hatch when the alarm goes.', 'Stick: run to a hatch\nDIVE IN: tap it at the hatch\nOnly one fits at a time.'],
+  quiet: ['Be quiet. There is a warship above you.', 'Stick: walk. Push it only a little\nCATCH: tap it on a ring when something falls\nAbout to sneeze? Hold the button.'],
+  charges: ['Patch every leak before the sub fills up.', 'Stick: run to a leak\nPATCH: hold it\nBig leaks need two people.'],
+  duel: ['Sink the gold sub. Dodge its red torpedoes.', 'Stick: steer. The sub goes where most of you point\nFIRE: shoot when the sight is green'],
+  flood: ['Run right, away from the water. Every door is shut.', 'CRANK IT: mash it to open a door\nSEAL IT: mash it to shut the door when everyone is through\nJUMP: over junk'],
+  crush: ['The sub is sinking. Press BLOW when the needle is on green.', 'Stick: run to a red wheel\nBLOW: once on every green\nMiss the green and you lose time.'],
+  dark: ['Tentacles are on the sub. Burn them off with light.', 'Stick: aim your flashlight\nLIGHT: hold it on a tentacle\nA big eye? All shine on it.'],
+  board: ['Tentacles got in. Punch them all.', 'Stick: move\nPUNCH: stand close and tap\nGrabbed? Mash WRIGGLE.'],
+  kraken: ['Shoot the kraken in the eyes. Get out of the red lane.', 'Stick: steer. The sub goes where most of you point\nFIRE: shoot when the sight is green\nGrabbed? Mash SHAKE.'],
+};
 export const sceneIndex = id => SCENES.findIndex(s => s.id === id);
 
 // the sequel's title: every phone picks one of three, the most picked goes on the poster

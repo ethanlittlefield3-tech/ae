@@ -121,8 +121,8 @@ function describe(view, i) {
 }
 
 export function scrapText(s) {
-  if (s.kind === 'marked') return `${s.mark} SCRAP: cut ${targetText(s.target)}.`;
-  if (s.kind === 'pointer') return `IF ${condText(s.cond)}, do what the ${s.mark} SCRAP says.`;
+  if (s.kind === 'marked') return `${s.mark} NOTE: cut ${targetText(s.target)}.`;
+  if (s.kind === 'pointer') return `IF ${condText(s.cond)}, do what the ${s.mark} NOTE says.`;
   return `IF ${condText(s.cond)}, cut ${targetText(s.target)}.`;
 }
 

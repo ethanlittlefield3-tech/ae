@@ -82,11 +82,11 @@ export default {
   id: 'van', title: 'GETAWAY VAN', color: '#F2B33D', phoneBg: '#2A1A10', music: 'van', musicVol: 0.42,
   tagline: 'Two vans. One boat. Lots of cops.',
   tags: ['Two crews', 'One job each', 'Race to the boat'],
-  story: 'Two crews hit the same bank on the same night. Now two vans with no roofs are tearing out of town with a million dollars each in the back, every one of you working one pedal, and there is room on the boat for exactly one crew. Across the city through the roadblocks, down the highway under a police helicopter, out to the docks where somebody keeps dropping shipping containers, and onto a boat that will wait for exactly nobody.',
-  how: ['Two crews, two vans, one boat: the first van to the boat wins. Lean into the other van, brake-check it, leave it your cops. Fill the heat meter and the cops box you in: $200,000 out of the bag buys you out, an empty bag means busted.', 'Your phone runs one part of your van: STEER, GAS, BRAKE, HORN or throwing CASH out the back. Your phone tells you what to do right now.', 'Bends are tight: the yellow sign means slow down, or you slide into the wall. Roadblocks have one gap; spike strips cover half the road.', 'Cops that drive over cash stop to pick it up. Brake hard with a cop on your bumper and he eats the back doors (not the SWAT truck). HONK at a biker and he falls off.', 'A dye pack in the bag? Throw it out before it pops. Lose the helicopter under a bridge. Watch the red rings at the docks. If the heat meter fills, you are busted.'],
-  phone: 'Your phone shows your job, and a hint for it.\nIt changes at every leg.',
-  drinks: 'First van to the boat: its MVP hands out 3 and the other crew drinks 1 each. A busted crew all drink, the driver 2.',
-  wins: 'The crew whose van reaches the boat first wins.',
+  story: 'Two teams robbed the same bank. There is one boat. First van there gets it.',
+  how: ['You each do one job in the van: steer, gas, brake, horn or cash. Your phone says which.', 'Slow down for turns. Go through the gap in roadblocks.', 'Throw CASH and the cops stop to pick it up. HONK at bikers.', 'Heat bar full? Pay the cops to get out. Under $50,000 left? You are busted.'],
+  phone: 'Your phone shows your job and how to do it\nJobs change along the way',
+  drinks: 'Losing van: drink 1 each, its driver 2 if the cops caught you. Best player in the winning van hands out 3.',
+  wins: 'Get your van to the boat first.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), NLEGS = Math.max(1, Math.min(3, ctx.opt('vanlegs', 3))), LENK = Math.max(0.15, ctx.opt('vanlen', 1));
@@ -439,15 +439,22 @@ export default {
 
     // ----- phones: each shows its job -----
     // in a race each phone wears its van's colour, and its status line says which van it is in
-    const say = (c, m) => { c.msg = m; ctx.status(c.seat, { msg: RACE ? `${c.crew.short} VAN · ${m}` : m }); };
+    const IDLE = { steer: 'STEER', gas: 'HOLD GAS', brake: 'WAIT FOR A TURN', horn: 'WAIT FOR A CAR', cash: 'WAIT FOR A COP' }, CALM = new Set(Object.values(IDLE)); // (with nothing to do, the line also says whose van it is)
+    const say = (c, m) => { c.msg = m; ctx.status(c.seat, { msg: RACE && CALM.has(m) ? `${c.crew.short} VAN · ${m}` : m }); };
     function padFor(c) {
       const j = c.job, extra = has('brake') ? 'HONK' : 'BRAKE', theme = RACE ? { acc: c.crew.col, bg: c.crew.bg } : undefined;
-      if (j === 'steer') ctx.screen(c.seat, { kind: 'stick', theme, hint: 'Left and right to steer', buttons: [{ label: extra, sub: extra === 'BRAKE' ? 'hold for the bends' : 'traffic moves' }] });
-      else if (j === 'gas') ctx.screen(c.seat, { kind: 'one', theme, label: { label: 'GAS', sub: 'hold to floor it. let go before the bends' } });
-      else if (j === 'brake') ctx.screen(c.seat, { kind: 'one', theme, label: { label: 'BRAKE', sub: 'hold for the bends. stomp it with a cop on your bumper' } });
-      else if (j === 'horn') ctx.screen(c.seat, { kind: 'one', theme, label: { label: 'HONK', sub: 'the traffic moves out of the way' } });
-      else ctx.screen(c.seat, { kind: 'stick', theme, hint: 'Aim left and right', buttons: [{ label: 'THROW CASH', sub: 'cops stop for money' }] });
-      say(c, JOB[j].name);
+      if (j === 'steer') ctx.screen(c.seat, { kind: 'stick', theme, hint: 'Steer', buttons: [{ label: extra, sub: extra === 'BRAKE' ? 'hold in turns' : 'cars move over' }] });
+      else if (j === 'gas') ctx.screen(c.seat, { kind: 'one', theme, label: { label: 'GAS', sub: 'hold, let go before turns' } });
+      else if (j === 'brake') ctx.screen(c.seat, { kind: 'one', theme, label: { label: 'BRAKE', sub: 'hold in turns' } });
+      else if (j === 'horn') ctx.screen(c.seat, { kind: 'one', theme, label: { label: 'HONK', sub: 'cars move over' } });
+      else ctx.screen(c.seat, { kind: 'stick', theme, hint: 'Aim left or right', buttons: [{ label: 'THROW CASH', sub: 'cops stop for it' }] });
+      say(c, IDLE[j]);
+    }
+    // a new job on every phone: the game waits while they read it
+    function jobBrief(li) {
+      ctx.brief({ title: li ? 'NEW JOBS' : 'ONE JOB EACH', text: li ? 'Your phone says what you do now.' : `Your phone says yours. ${RACE ? 'First van to the boat wins.' : 'Drive to the boat.'}`, each: s => { const c = C.find(c => c.seat === s); if (!c) return null; const k = c.crew; if (k.out) return { title: 'YOUR VAN IS OUT', body: 'Watch the other van.' };
+        const has = j => k.M.some(c => c.job === j), at = RACE ? `You are in the ${k.short} van.\n\n` : '';
+        return { title: `YOUR JOB: ${JOB[c.job].name}`, body: at + { steer: `Stick: steer\n${has('brake') ? 'HONK: cars move over' : 'BRAKE: hold in turns'}`, gas: 'GAS: hold to go fast\nLet go before turns', brake: 'BRAKE: hold in turns\nCop right behind you? Hit BRAKE', horn: 'HONK: cars move over\nBiker next to you? HONK', cash: 'THROW CASH: cops stop for it\nStick: aim, or let go and it aims itself\nDYE PACK? Throw it out fast' }[c.job] }; } });
     }
     function dealJobs(li) {
       for (const k of R) { use(k); if (k.out) continue; for (const c of M) { c.job = jobOf(c, li); padFor(c); }
@@ -491,6 +498,7 @@ export default {
       el.card.querySelector('p').innerHTML = R.filter(k => !k.out).map(k => (RACE ? `<span class="vn" style="--pc:${k.col}">${k.name}</span>` : '') + k.M.map(c => `<span style="--pc:${ctx.color(c.seat)}"><em>${JOB[c.job].name}</em>${esc(c.seat.name)}</span>`).join('')).join(RACE ? '<i class="brk"></i>' : '');
       el.card.classList.remove('on'); void el.card.offsetWidth; el.card.classList.add('on');
       if (li > 0) { ctx.sfx('ding', 0.6); for (const c of C) ctx.vibrate(c.seat, 120); }
+      jobBrief(li);
       radio(li === 0 ? (RACE ? 'ALL UNITS: TWO VANS. TWO. NEITHER HAS A ROOF.' : RADIO[0]) : RADIO[1 + Math.floor(rnd() * (RADIO.length - 1))], 4);
     }
     function spawnCar(d) {
@@ -527,7 +535,7 @@ export default {
         Object.assign(p, { on: true, d, lat, t: T, by: c, land: T + 0.45, blue: true }); dye = null; dyeDone = true; c.dyes++; c.pts += 2; c.cd = T + CASH_CD; flash(c, 500); c.swing = 0.01;
         call('DYE PACK OUT', c.seat.name, 1.2); radio(RADIO_EV.tossed[0], 3); snd('vn-cash', 'click', 0.7); return;
       }
-      if (loot < WAD) { if (T > c.cd) { c.cd = T + 1.5; ctx.status(c.seat, { msg: 'BAG IS EMPTY' }); } return; }
+      if (loot < WAD) { if (T > c.cd) { c.cd = T + 1.5; ctx.status(c.seat, { msg: 'NO CASH LEFT' }); } return; }
       c.cd = T + CASH_CD; loot -= WAD; c.thrown += WAD; flash(c); c.swing = 0.01; const tk = cur.el.take; tk.classList.remove('hit'); void tk.offsetWidth; tk.classList.add('hit');
       const p = piles.find(p => !p.on) || piles.reduce((a, b) => a.t < b.t ? a : b), lat = Math.max(-leg.hw + 0.8, Math.min(leg.hw - 0.8, van.lat + c.aim * 3 + (Math.random() - 0.5) * 0.6)), d = van.d - 5 - van.v * 0.25;
       Object.assign(p, { on: true, d, lat, t: T, by: c, land: T + 0.45, blue: false });
@@ -560,14 +568,14 @@ export default {
     function bust(hard) {
       if (phase !== 'drive' || cur.out || cur.box) return; const k = cur;
       if (!hard && loot >= 50000) { k.bribe = Math.min(loot, BRIBE); k.box = T + BOX; k.boxMin = T + Math.min(BOX, 1.8); heat = 1; dye = null; k.boxes = (k.boxes || 0) + 1; snd('vn-bust', 'buzz', 0.6); reactAll('panic', 1);
-        for (const c of M) { say(c, 'BOXED IN: TAP TO PAY FASTER'); ctx.vibrate(c.seat, 300); }
-        call(`${k.short} VAN BOXED IN`, `a ${money(k.bribe)} bribe gets them out`, 1.6); radio(`WE HAVE THE ${k.short} VAN. THEY ARE OFFERING US MONEY. WE ARE LISTENING.`, 4); return; }
+        for (const c of M) { say(c, 'STUCK: TAP TO PAY FASTER'); ctx.vibrate(c.seat, 300); }
+        call(`${k.short} VAN IS STUCK`, `they pay the cops ${money(k.bribe)} to get out`, 1.6); radio(`WE HAVE THE ${k.short} VAN. THEY ARE OFFERING US MONEY. WE ARE LISTENING.`, 4); return; }
       k.out = 'busted'; k.bustT = T; heat = 1; dye = null;
-      for (const c of M) { c.ch.st.move = 'cheer'; ctx.screen(c.seat, { kind: 'wait', title: 'BUSTED', body: RACE ? 'Hands where they can see them. Cheer for the other van, or don\'t.' : 'Hands where they can see them.' }); ctx.vibrate(c.seat, 400); }
+      for (const c of M) { c.ch.st.move = 'cheer'; ctx.screen(c.seat, { kind: 'wait', title: 'BUSTED', body: RACE ? 'The cops caught you. Your van is out.' : 'The cops caught you.' }); ctx.vibrate(c.seat, 400); }
       snd('vn-bust', 'buzz', 0.9); crewHud();
-      if (racing().length) { ctx.banner(`${k.short} VAN BUSTED`, 'the other van is still out there', 1.6); radio(`${k.short} VAN IN CUSTODY. ONE MORE TO GO.`, 4); pop(`${k.short} VAN IS OUT!`, '#ff5a4a'); return; }
+      if (racing().length) { ctx.banner(`${k.short} VAN BUSTED`, 'the other van drives on', 1.6); radio(`${k.short} VAN IN CUSTODY. ONE MORE TO GO.`, 4); pop(`${k.short} VAN IS OUT!`, '#ff5a4a'); return; }
       phase = 'busted'; bustT = T; pt = ctx.test ? 1.5 : 7.5; noSigns(); rollCredits();
-      ctx.banner('BUSTED', RACE ? 'both vans. nobody gets the boat' : 'the van is evidence now', Math.min(pt, 1.8)); radio('SUSPECTS IN CUSTODY. ALSO A LOT OF LOOSE MONEY.', 5);
+      ctx.banner('BUSTED', RACE ? 'both vans are out' : 'the cops got you', Math.min(pt, 1.8)); radio('SUSPECTS IN CUSTODY. ALSO A LOT OF LOOSE MONEY.', 5);
     }
     const BOX = ctx.test ? 2 : 6; // seconds in the box; every tap from the crew takes a bit off
     // the bribe is paid: the cops count it, the van goes
@@ -739,7 +747,7 @@ export default {
           const slot = [[-(VL + c.len) / 2 - 0.4, 0], [0, 2.4], [0, -2.4], [(VL + c.len) / 2 + 0.6, 0.3], [-(VL + c.len) / 2 - 6, 1.5], [-12, -1.5], [-16, 0]][mine.indexOf(c)] || [-20, 0];
           c.d += (van.d + slot[0] - c.d) * Math.min(1, dt * 2.5); c.lat += (van.lat + slot[1] - c.lat) * Math.min(1, dt * 2.5); c.lat = Math.max(-leg.hw + c.wid / 2, Math.min(leg.hw - c.wid / 2, c.lat)); c.v = 0; c.yaw *= 1 - dt * 3; c.tilt = 0;
         } else if (live) {
-          if (!c.entered && gap < 40) { c.entered = true; if (c.kind === 'bike') radio(RADIO_EV.bike[Math.floor(Math.random() * 2)], 3); if (c.kind === 'swat') { radio(RADIO_EV.swat[Math.floor(Math.random() * 2)], 3); call('SWAT', 'it does not stop for much', 1.4); } }
+          if (!c.entered && gap < 40) { c.entered = true; if (c.kind === 'bike') radio(RADIO_EV.bike[Math.floor(Math.random() * 2)], 3); if (c.kind === 'swat') { radio(RADIO_EV.swat[Math.floor(Math.random() * 2)], 3); call('SWAT TRUCK', 'cash barely slows it', 1.4); } }
           if (c.stop > 0) { c.stop -= dt; c.v = Math.max(c.why === 'cash' ? 1 : 0, c.v - 22 * dt); c.spin *= 1 - dt * 1.5; c.yaw += c.spin * dt; if (c.stop <= 0) { c.yaw = 0; c.spin = 0; c.tilt = 0; } }
           else {
             // catch up fast from far away, then sit on the bumper (a car), come alongside (a bike) or shove (the truck)
@@ -819,7 +827,7 @@ export default {
         const show = van.d > END * 0.18 && phase !== 'title'; heli.g.visible = show;
         if (show) {
           if (!heli.tk || (heli.tk.out && racing().length)) heli.tk = L0;
-          if (!heli.seen) { heli.seen = true; heli.lock = true; radio(RADIO_EV.chopper[Math.floor(Math.random() * 2)], 3); ctx.banner('SKY ONE', RACE ? 'it lights up the van in front. lose it under a bridge' : 'its light builds heat. lose it under a bridge', 1.8); }
+          if (!heli.seen) { heli.seen = true; heli.lock = true; radio(RADIO_EV.chopper[Math.floor(Math.random() * 2)], 3); ctx.banner('HELICOPTER', RACE ? 'it follows the first van. hide under a bridge' : 'its light fills your heat. hide under a bridge', 1.8); }
           if (heli.lost > 0 && (heli.lost -= dt) <= 0) { heli.lock = true; heli.tk = L0; radio(RACE ? `SKY ONE HAS THE ${L0.short} VAN.` : 'SKY ONE HAS THEM AGAIN.', 2.5); }
           use(heli.tk);
           const ahead = 26 + Math.sin(T * 0.4) * 4, p = at(Math.min(S.length * SEG - 1, van.d + ahead)), side = Math.sin(T * 0.27) * 6;
@@ -856,30 +864,30 @@ export default {
       for (const e of evs) {
         const ahead = e.d - van.d;
         if (e.k === 'block' && !e.hit) {
-          if (live && ahead > 0 && ahead < 70) { warn = { t: 'ROADBLOCK', s: `GAP ON THE ${e.gapLat < -0.5 ? 'LEFT' : e.gapLat > 0.5 ? 'RIGHT' : 'MIDDLE'}`, e }; if (!e.warned) { e.warned = true; radio(RADIO_EV.block[Math.floor(Math.random() * 2)], 3); } }
+          if (live && ahead > 0 && ahead < 70) { warn = { t: 'ROADBLOCK', s: `GO ${e.gapLat < -0.5 ? 'LEFT' : e.gapLat > 0.5 ? 'RIGHT' : 'MIDDLE'}`, e }; if (!e.warned) { e.warned = true; radio(RADIO_EV.block[Math.floor(Math.random() * 2)], 3); } }
           if (live && Math.abs(ahead) < VL / 2 + 0.6 && Math.abs(van.lat - e.gapLat) > e.gh - VW / 2 + 0.25) {
             e.hit = true; van.v *= 0.35; heat += 0.12; crash('block', true); call('THROUGH THE ROADBLOCK', tag('that hurt'), 1.4); e.fly = { vy: 6, vx: van.v * 0.4 + 6, w: (Math.random() - 0.5) * 3 };
             const w = worldOf(e.d, van.lat); puff(w.x, w.z, 1.4); spark(w.x, 1, w.z, 14, 8); radio('THEY WENT THROUGH IT. THEY WENT RIGHT THROUGH IT.', 3);
-          } else if (live && ahead < -VL && !e['passed' + crew.i]) { e['passed' + crew.i] = true; const dr = who('steer')[0]; if (dr) dr.pts += 2; call('THREADED IT', dr ? tag(dr.seat.name) : '', 1); }
+          } else if (live && ahead < -VL && !e['passed' + crew.i]) { e['passed' + crew.i] = true; const dr = who('steer')[0]; if (dr) dr.pts += 2; call('THROUGH THE GAP', dr ? tag(dr.seat.name) : '', 1); }
         }
         if (e.k === 'spikes' && !e.hit) {
-          if (live && ahead > 0 && ahead < 55 && !warn) warn = { t: 'SPIKE STRIP', s: `ON THE ${e.a < -0.5 ? 'LEFT' : 'RIGHT'}`, e };
+          if (live && ahead > 0 && ahead < 55 && !warn) warn = { t: 'SPIKES', s: `STAY ${e.a < -0.5 ? 'RIGHT' : 'LEFT'}`, e };
           if (live && !e.warned && ahead < 55) { e.warned = true; radio(RADIO_EV.spikes[Math.floor(Math.random() * 2)], 3); }
           if (live && Math.abs(ahead) < VL / 2 && van.lat + VW / 2 > e.a && van.lat - VW / 2 < e.b) {
-            e.hit = true; van.flat = 9; van.flatDir = van.lat > (e.a + e.b) / 2 ? 1 : -1; shake = Math.max(shake, 0.5); snd('vn-crash', 'thud', 0.6); call('BLOWN TYRE', tag('it pulls to one side now'), 1.4); radio('STRIP GOT ONE OF THEIR TYRES. ONE.', 3);
+            e.hit = true; van.flat = 9; van.flatDir = van.lat > (e.a + e.b) / 2 ? 1 : -1; shake = Math.max(shake, 0.5); snd('vn-crash', 'thud', 0.6); call('FLAT TIRE', tag('it pulls to one side'), 1.4); radio('STRIP GOT ONE OF THEIR TYRES. ONE.', 3);
             const w = worldOf(van.d, van.lat); spark(w.x, 0.4, w.z, 12, 6);
           }
         }
-        if (e.k === 'over' && live && Math.abs(ahead) < 4.5 && heli.lock && heli.tk === crew) { heli.lock = false; heli.lost = 7; radio(RADIO_EV.lost[Math.floor(Math.random() * 2)], 3); call('LOST THE CHOPPER', 'under the bridge', 1.2); }
+        if (e.k === 'over' && live && Math.abs(ahead) < 4.5 && heli.lock && heli.tk === crew) { heli.lock = false; heli.lost = 7; radio(RADIO_EV.lost[Math.floor(Math.random() * 2)], 3); call('LOST THE HELICOPTER', 'under the bridge', 1.2); }
       }
       for (const k of crates) {
         if (!k.on) continue;
-        if (k.st === 1 && live && !warn && k.d - van.d > 0) warn = { t: 'CRATE!', s: `${k.lat < -0.5 ? 'LEFT' : k.lat > 0.5 ? 'RIGHT' : 'MIDDLE'} LANE`, e: k };
+        if (k.st === 1 && live && !warn && k.d - van.d > 0) warn = { t: 'CRATE FALLING', s: `${k.lat < -0.5 ? 'ON THE LEFT' : k.lat > 0.5 ? 'ON THE RIGHT' : 'IN THE MIDDLE'}`, e: k };
         if (k.st === 2 && live && !k['hit' + crew.i] && Math.abs(k.d - van.d) < (5.6 + VL) / 2 && Math.abs(k.lat - van.lat) < (2.4 + VW) / 2) { k['hit' + crew.i] = true; k.hit = true; van.v *= 0.3; van.lv += (van.lat >= k.lat ? 1 : -1) * 5; crash('crate', true); call('CONTAINER', RACE ? `${crew.short} VAN · ow` : 'ow', 1); }
       }
       // the dye pack: once a leg, some way in, a bag starts hissing. A cash thrower has five seconds to throw it out.
       if (live && !dyeDone && !dye && van.d > END * dyeAt && has('cash')) { dye = { t: ctx.test ? 99 : 5 }; el.dyebox.classList.add('on'); for (const c of who('cash')) ctx.vibrate(c.seat, 250); snd('vn-scrape', 'buzz', 0.5); }
-      if (dye && live) { dye.t -= dt; el.dyeT.textContent = Math.max(0, Math.ceil(dye.t)); if (dye.t <= 0) { dye = null; dyeDone = true; el.dyebox.classList.remove('on'); loot = Math.max(0, loot - 100000); el.dye.classList.add('on'); dyeSplat = T + 1.2; call('DYE PACK', tag('a hundred grand, ruined'), 1.6); radio(RADIO_EV.dye[Math.floor(Math.random() * 2)], 3); snd('vn-crash', 'thud', 0.6); for (const c of M) c.ch.st.move = 'panic'; } }
+      if (dye && live) { dye.t -= dt; el.dyeT.textContent = Math.max(0, Math.ceil(dye.t)); if (dye.t <= 0) { dye = null; dyeDone = true; el.dyebox.classList.remove('on'); loot = Math.max(0, loot - 100000); el.dye.classList.add('on'); dyeSplat = T + 1.2; call('DYE PACK', tag('$100,000 ruined'), 1.6); radio(RADIO_EV.dye[Math.floor(Math.random() * 2)], 3); snd('vn-crash', 'thud', 0.6); for (const c of M) c.ch.st.move = 'panic'; } }
       crew.warn = warn;
     }
 
@@ -914,12 +922,12 @@ export default {
       const w = crew.warn, lim = nextLimit(van.d, 10 + van.v * 1.3), bend = van.v > lim.v + 1 && lim.d - van.d < 45, bn = bikeNear(), b = crew.bumper, rv = rivalBehind();
       for (const c of M) {
         if (c.seat.bot) continue; let m = '', buzz = false;
-        if (c.job === 'steer') { m = w ? `${w.t}: ${w.s}` : van.flat > 0 ? `TYRE'S GONE: IT PULLS ${van.flatDir > 0 ? 'RIGHT' : 'LEFT'}` : heli.lock && heli.g.visible && heli.tk === crew ? 'CHOPPER ON YOU: FIND A BRIDGE' : bend && !has('brake') ? 'BEND: HOLD BRAKE' : 'STEER'; buzz = !!w && !w.e['bz' + crew.i]; if (w) w.e['bz' + crew.i] = true; }
-        else if (c.job === 'gas') m = bend ? 'BEND AHEAD: LET GO' : van.flat > 0 ? "TYRE'S GONE: EASY" : 'FLOOR IT';
-        else if (c.job === 'brake') { m = rv ? 'OTHER VAN ON YOUR BUMPER: STOMP!' : b && b.kind !== 'swat' ? 'COP ON YOUR BUMPER: STOMP!' : b ? 'TRUCK BEHIND: DON\'T BOTHER' : bend ? 'BEND AHEAD: BRAKE' : 'BRAKE'; buzz = !!rv || (!!b && b.kind !== 'swat'); }
-        else if (c.job === 'horn') { m = bn ? 'BIKER! HONK HIM OFF' : traffic.some(t => !t.wreck && t.d - van.d > 4 && t.d - van.d < 26 && Math.abs(t.lat - van.lat) < 2.4) ? 'CAR AHEAD: HONK!' : 'HONK'; buzz = bn; }
+        if (c.job === 'steer') { m = w ? `${w.t}: ${w.s}` : van.flat > 0 ? `FLAT TIRE: STEER ${van.flatDir > 0 ? 'LEFT' : 'RIGHT'}` : heli.lock && heli.g.visible && heli.tk === crew ? 'HELICOPTER: FIND A BRIDGE' : bend && !has('brake') ? 'TURN AHEAD: HOLD BRAKE' : IDLE.steer; buzz = !!w && !w.e['bz' + crew.i]; if (w) w.e['bz' + crew.i] = true; }
+        else if (c.job === 'gas') m = bend ? 'TURN AHEAD: LET GO' : IDLE.gas;
+        else if (c.job === 'brake') { m = rv ? 'VAN BEHIND YOU: BRAKE!' : b && b.kind !== 'swat' ? 'COP BEHIND YOU: BRAKE!' : bend ? 'TURN AHEAD: BRAKE' : b ? 'TRUCK BEHIND: DON\'T BRAKE' : IDLE.brake; buzz = !!rv || (!!b && b.kind !== 'swat'); }
+        else if (c.job === 'horn') { m = bn ? 'BIKER NEXT TO YOU: HONK!' : traffic.some(t => !t.wreck && t.d - van.d > 4 && t.d - van.d < 26 && Math.abs(t.lat - van.lat) < 2.4) ? 'CAR AHEAD: HONK!' : IDLE.horn; buzz = bn; }
         else if (dye) { m = `DYE PACK! THROW IT! ${Math.max(0, Math.ceil(dye.t))}`; buzz = true; }
-        else { let k = null; for (const p of cops) if (p.on && p.stop <= 0 && van.d - p.d > 2 && van.d - p.d < 24 && (!k || p.d > k.d)) k = p; m = (k ? `COP BEHIND, ${k.lat < van.lat - 0.8 ? 'LEFT' : k.lat > van.lat + 0.8 ? 'RIGHT' : 'MIDDLE'} · ` : '') + money(loot); }
+        else { let k = null; for (const p of cops) if (p.on && p.stop <= 0 && van.d - p.d > 2 && van.d - p.d < 24 && (!k || p.d > k.d)) k = p; m = k ? `COP ON THE ${k.lat < van.lat - 0.8 ? 'LEFT' : k.lat > van.lat + 0.8 ? 'RIGHT' : 'MIDDLE'}: THROW` : IDLE.cash; }
         if (m !== c.msg) say(c, m);
         if (buzz && T > c.buzzT) { c.buzzT = T + 1.4; ctx.vibrate(c.seat, 90); }
       } }

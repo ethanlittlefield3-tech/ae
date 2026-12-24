@@ -45,11 +45,11 @@ export default {
   id: 'orbit', title: 'ORBIT', color: '#FFD95A', phoneBg: '#090A1C', music: 'moonheist', musicVol: 0.4,
   tagline: 'One of you is the moon. The moon is throwing rocks.',
   tags: ['Tiny planet', 'Last one standing', '3 rounds'],
-  story: 'Your whole neighbourhood fits on one tiny planet: four houses, a windmill and a barbecue. Tonight the moon has a face, and it has a friend\'s voice, and it is dropping rocks. One hit and you are off the planet. There is only room for one of you down there.',
-  how: ['One friend is the MOON: the stick flies it round the planet, DROP throws one big meteor at the spot under it, SHOWER throws a handful.', 'Everyone else runs and DIVEs. A red ring shows where a meteor lands. One hit and you are off the planet: the LAST ONE STANDING wins the round.', 'Meteors leave glowing MOON ROCKS. Four of them make a SHIELD, and a shield takes one hit for you.', 'Knocked off? Aim your ring and throw PEBBLES at whoever is left. When time runs out the FULL MOON pulls everyone to its side and rains rocks until one is left.'],
-  phone: 'Planet: stick runs, DIVE dashes.\nMoon: stick flies, DROP and SHOWER.\nKnocked off: aim and throw PEBBLES.',
-  drinks: 'Knocked off the planet: drink 1. A moon that hits nobody drinks 2. Most points hands out 2.',
-  wins: 'Most points: 3 for being the last one standing in a round. The moon gets 1 for each friend it knocks off, 3 a round at most.',
+  story: 'You live on a tiny planet. One of you is the moon, and it throws rocks.',
+  how: ['THE MOON: fly around and DROP a big rock, or a SHOWER of small ones.', 'EVERYONE ELSE: a red ring shows where a rock will land. Run or DIVE.', 'One hit and you are out. Pick up 4 glowing rocks for a SHIELD.', 'Out? Throw PEBBLES at whoever is left. At FULL MOON rocks fall everywhere.'],
+  phone: 'PLANET\nStick: run\nDIVE: dodge\n\nMOON\nStick: fly\nDROP and SHOWER\n\nOUT\nAim and throw PEBBLES',
+  drinks: 'Knocked off: drink 1. A moon that hits nobody drinks 2. Most points hands out 2.',
+  wins: 'Most points: last one standing 3. The moon: 1 a friend.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();
@@ -214,11 +214,11 @@ export default {
       scene, camera, done: false, results: [], headline: '', F, rocks, meteors, moon, R,
       get phase() { return phase; }, get round() { return round; }, get moonIdx() { return moonF ? F.indexOf(moonF) : -1; }, get full() { return full; }, get tR() { return tR; }, get standing() { return standing().map(f => F.indexOf(f)); }, get winners() { return winners.map(f => F.indexOf(f)); },
     };
-    const moonScreen = () => { if (moonF) { ctx.screen(moonF.seat, { kind: 'stick', hint: 'Fly the moon', buttons: [{ label: 'DROP', sub: 'one big rock' }, { label: 'SHOWER', sub: 'a handful' }] }); moonF.told = ''; } };
+    const moonScreen = () => { if (moonF) { ctx.screen(moonF.seat, { kind: 'stick', hint: 'Fly the moon', buttons: [{ label: 'DROP', sub: 'one big rock' }, { label: 'SHOWER', sub: 'a few small rocks' }] }); ctx.status(moonF.seat, { msg: 'HIT YOUR FRIENDS' }); moonF.told = ''; } };
     const moonMsg = () => { const t = moon.scd > 0 ? 'SHOWER: WAIT' : 'SHOWER IS READY'; if (moonF.told !== t) { moonF.told = t; ctx.status(moonF.seat, { msg: t }); } };
-    const runMsg = f => ctx.status(f.seat, { msg: f.shield ? 'SHIELD UP' : full ? 'JUST DODGE' : `ROCKS ${f.rocks} / ${SHIELD}` });
-    const runScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Run round the planet', buttons: [{ label: 'DIVE', sub: 'a quick dash' }] }); runMsg(f); };
-    const pebScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Aim your ring', buttons: [{ label: 'PEBBLE', sub: 'throw it at whoever is left' }] }); ctx.status(f.seat, { msg: 'OFF THE PLANET' }); };
+    const runMsg = f => ctx.status(f.seat, { msg: f.shield ? 'YOU HAVE A SHIELD' : full ? 'DODGE THE ROCKS' : `GLOWING ROCKS: ${f.rocks} OF ${SHIELD}` });
+    const runScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Run', buttons: [{ label: 'DIVE', sub: 'dodge' }] }); runMsg(f); };
+    const pebScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Aim your ring', buttons: [{ label: 'PEBBLE', sub: 'hit whoever is left' }] }); ctx.status(f.seat, { msg: 'YOU ARE OUT: THROW PEBBLES' }); };
 
     function spawnRock(p) { if (full) return; if (rocks.length >= MAXR) rocks.shift(); rocks.push({ p: p.clone(), t: 0, life: ROCK_LIFE, ph: Math.random() * 6 }); }
     function startRound() {
@@ -232,7 +232,8 @@ export default {
       clock(LIMIT); moon.cap.visible = !!moonF; if (moonF) { moon.capM.color.copy(moonF.col); moonF.ch.root.visible = false; moonF.out = false; moonF.roundHits = 0; moonF.asleep = 0; moonScreen(); }
       for (let i = 0; i < 6; i++) { offsetOn(camF, 1 + rnd() * 6, rnd, _a); spawnRock(_a); }
       el.round.textContent = `ROUND ${round} / ${ROUNDS}`; el.moon.innerHTML = moonF ? `THE MOON: <b style="color:${ctx.color(moonF.seat)}">${esc(moonF.seat.name)}</b>` : 'THE MOON: <b>ITSELF</b>'; el.full.classList.remove('on'); hud.classList.remove('or-fullmoon'); 
-      ctx.banner(`ROUND ${round}`, moonF ? `${moonF.seat.name} is the moon · be the last one standing` : 'the moon is on its own · stay on the planet', TEST ? 0.8 : INTRO); dirty = true;
+      ctx.banner(`ROUND ${round}`, moonF ? `${moonF.seat.name} is the moon` : 'The moon flies itself', TEST ? 0.8 : INTRO); dirty = true;
+      ctx.brief({ title: moonF ? `${moonF.seat.name} IS THE MOON` : 'THE MOON FLIES ITSELF', text: 'Everyone else: do not get hit. Be the last one on the planet.', each: s => moonF && s === moonF.seat ? { title: 'YOU ARE THE MOON', body: 'Hit your friends with rocks.\n\nStick: fly\nDROP: one big rock\nSHOWER: a few small rocks' } : { title: 'YOU ARE ON THE PLANET', body: 'Red ring: a rock lands there. Move.\n\nStick: run\nDIVE: dodge\n4 glowing rocks: a SHIELD' } });
     }
     // one is left (or, with one runner, they outlasted the full moon): the round is over
     function endRound(who) {
@@ -244,7 +245,7 @@ export default {
       ctx.banner(names || (moonF ? moonF.seat.name : 'THE MOON'), names ? `last one${who.length > 1 ? 's' : ''} standing` : 'cleared the planet', pt);
       if (moonF) say(moonF.roundHits ? `${moonF.seat.name} KNOCKED OFF ${moonF.roundHits}` : `${moonF.seat.name} HIT NOBODY: DRINK 2`); sayT = pt;
       ctx.sfx(ctx.hasSound('or-win') ? 'or-win' : 'ding', 0.8);
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === moonF ? 'The moon sets' : who.includes(f) ? 'LAST ONE STANDING' : 'Off the planet', body: f === moonF ? (f.roundHits ? `You knocked off ${f.roundHits}.` : 'You hit nobody. Drink 2.') : who.includes(f) ? `${LAST_P} points.` : 'Drink 1.' });
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: f === moonF ? 'Round over' : who.includes(f) ? 'LAST ONE STANDING' : 'You are out', body: f === moonF ? (f.roundHits ? `You knocked off ${f.roundHits}.` : 'You hit nobody. Drink 2.') : who.includes(f) ? `${LAST_P} points.` : 'Drink 1.' });
       dirty = true;
     }
     function finish() {

@@ -18,14 +18,14 @@ const LEN0 = 1700;
 // [id, name on the TV, start (at 1700), slope, creek offset, creek swing, the tip the TV shows]
 const SEC = [
   ['summit', 'THE SUMMIT', 0, 0.06, 0, 0, ''],
-  ['snow', 'THE SNOWFIELD', 30, 0.26, 0, 9, 'freeze and take an ice chute, or ride the creek'],
-  ['pines', 'THE PINES', 232, 0.3, 0, 21, 'ride the creek, or cut through the trees'],
-  ['road', 'THE ROAD', 468, 0.0, 0, 21, 'drains are a shortcut for water. mind the plow'],
-  ['creek', 'THE CREEK', 492, 0.28, 0, 19, 'hop over the beaver dam'],
-  ['hot', 'HOT ROCKS', 702, 0.27, 4, 18, 'hot rock boils water. ice skates on it. mind the goats'],
+  ['snow', 'THE SNOWFIELD', 30, 0.26, 0, 9, 'hold FREEZE on the ice lanes'],
+  ['pines', 'THE PINES', 232, 0.3, 0, 21, 'follow the creek, or cut through the trees'],
+  ['road', 'THE ROAD', 468, 0.0, 0, 21, 'drains are shortcuts for water. dodge the plow'],
+  ['creek', 'THE CREEK', 492, 0.28, 0, 19, 'HOP over the beaver dam'],
+  ['hot', 'HOT ROCKS', 702, 0.27, 4, 18, 'hot rock boils water. hold FREEZE'],
   ['drop', 'THE BIG DROP', 930, 0.27, -13, 4, 'land in the water'],
-  ['ski', 'THE SKI RUN', 950, 0.31, -14, 3, 'freeze and take the piste. hit the jumps'],
-  ['village', 'THE VILLAGE', 1262, 0.19, -5, 10, 'freeze and take the icy street to the bowl'],
+  ['ski', 'THE SKI RUN', 950, 0.31, -14, 3, 'hold FREEZE on the ice. use the jumps'],
+  ['village', 'THE VILLAGE', 1262, 0.19, -5, 10, 'hold FREEZE on the icy street'],
 ];
 const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;

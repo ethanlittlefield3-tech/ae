@@ -22,9 +22,9 @@ const PI = Math.PI, SEG = 12, S0 = -24, HALF = 3, LEDGE = 2.05, BRIDGE = 1.75, S
 const pickOf = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LEGS = [
-  { name: 'THE FOOTHILLS', sub: 'mud, pines and the first rocks', kinds: ['mud', 'scree', 'mud'] },
-  { name: 'THE GOAT PASS', sub: 'ledges, a rope bridge, and goats', kinds: ['scree', 'mud', 'ice'] },
-  { name: 'THE SUMMIT', sub: 'ice, wind and avalanches', kinds: ['ice', 'ice', 'scree'] },
+  { name: 'THE FOOTHILLS', sub: 'mud and falling rocks', kinds: ['mud', 'scree', 'mud'] },
+  { name: 'THE GOAT PASS', sub: 'goats and a rope bridge', kinds: ['scree', 'mud', 'ice'] },
+  { name: 'THE SUMMIT', sub: 'ice, wind and falling rocks', kinds: ['ice', 'ice', 'scree'] },
 ];
 const SAY = {
   start: ['Dearly beloved. Lift.', 'He wanted to be buried at the top. Of course he did.', 'On three. One. Two. Go.'],
@@ -54,11 +54,11 @@ export default {
   id: 'pallbearers', title: 'PALLBEARERS', color: '#D9D4C7', phoneBg: '#121212', music: 'pallbearers', musicVol: 0.42,
   tagline: 'Grampa wants the top of the mountain. Carry him.',
   tags: ['3D climb', 'Whole crew together', '4 minutes'],
-  story: 'Grampa left one last wish: to be buried at the top of the mountain. Nobody read the small print. Three legs: muddy foothills, a goat pass with a rope bridge, and an icy summit. The mountain throws rocks, goats and weather at you, and grampa keeps shifting in the box. Drop him, and he goes back down without you.',
-  how: ['Everyone carries. Push the stick UP to climb faster. Lean left and right TOGETHER to steer round rocks.', 'When your phone buzzes, your feet are slipping: hit DIG IN fast. Miss it and the coffin tips.', 'When the lid rattles, grampa is about to roll: lean the OTHER way. Lean into the wind. Let goats pass.', 'Tip the GRAMPA-O-METER too far and he slides back to the last rest stop. Four minutes to the grave.'],
-  phone: 'Stick: UP to climb, left and right to lean.\nButton: DIG IN, the moment your phone buzzes.',
-  drinks: 'Every slip is a sip. Drop grandpa and everyone drinks 1. Reach the top and everyone toasts him (1), and the steadiest pallbearer hands out 2. Run out of time: everyone drinks 2.',
-  wins: 'Reach the grave: everyone wins.',
+  story: 'Grampa wants to be buried on top of the mountain. Carry the coffin up together.',
+  how: ['Everyone pushes UP to climb. Lean the same way to steer around rocks.', 'Phone turns red or buzzes? Hit DIG IN fast, or you fall.', 'Coffin tipping? Lean the other way.', 'Tip too far and Grampa slides back down.'],
+  phone: 'Stick up: climb\nStick left and right: lean\nDIG IN: when your phone turns red or buzzes',
+  drinks: 'Slip: drink 1. Everyone drinks 1 for each drop, 1 at the top, 2 if too late. The steadiest hands out 2.',
+  wins: 'Reach the top in time. You all win together.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), rich = !ctx.test;
@@ -343,7 +343,7 @@ export default {
     const SLOTS = players.map((_, i) => {
       const isTail = tail && i === n - 1, row = Math.floor(i / 2), side = isTail ? 0 : (i % 2 ? 1 : -1);
       const off = isTail ? CL / 2 + 0.4 : (half - 1) / 2 * 0.8 - row * 0.8; // along the path: + is uphill
-      const role = isTail ? 'THE HEAD END' : `${rows === 1 ? '' : row === 0 ? 'FRONT ' : row === rows - 1 ? 'BACK ' : 'MIDDLE '}${side < 0 ? 'LEFT' : 'RIGHT'}`;
+      const role = isTail ? 'FRONT MIDDLE' : `${rows === 1 ? '' : row === 0 ? 'FRONT ' : row === rows - 1 ? 'BACK ' : 'MIDDLE '}${side < 0 ? 'LEFT' : 'RIGHT'}`;
       return { side, off, role, lat: side * SIDE };
     });
     const F = players.map((seat, i) => {
@@ -352,10 +352,10 @@ export default {
       return { seat, ch, tag, ...SLOTS[i], lx: 0, fwd: 0, px: 0, py: 0, pz: 0, x: 0, slipT: 0, rockT: 0, brace: 0, fallT: 0, plant: 0, cool: 0, hitCd: 0, alarm: false, slips: 0, saves: 0, hits: 0, goats: 0, pushT: 0, upT: 0, label: 0, bot: { t: 0, x: 0, y: 0.9, dig: -1 } };
     });
     // (an iPhone's browser cannot buzz: while its feet are going, or a rock is coming at it, a phone also turns red)
-    const stickScreen = f => ctx.screen(f.seat, { kind: 'stick', hint: `${f.role}: UP climbs, lean steers`, buttons: [f.alarm ? { label: 'DIG IN!', sub: 'NOW' } : { label: 'DIG IN', sub: 'when your phone buzzes' }], ...(f.alarm ? { theme: { bg: '#B3261E' } } : {}) });
+    const stickScreen = f => ctx.screen(f.seat, { kind: 'stick', hint: 'Up: climb. Left, right: lean', buttons: [f.alarm ? { label: 'DIG IN!', sub: 'NOW' } : { label: 'DIG IN', sub: 'when your phone turns red' }], ...(f.alarm ? { theme: { bg: '#B3261E' } } : {}) });
     const alarm = (f, on) => { if (f.alarm !== on) { f.alarm = on; if (!f.seat.bot) stickScreen(f); } };
     const awake = f => f.seat.on !== false; // a phone that is asleep or gone: grampa's weight is still shared, but nobody waits for it, and nothing trips it up
-    const swap = k => { const step = n > 2 ? 3 : 1; F.forEach((f, i) => Object.assign(f, SLOTS[(i + k * step) % n])); for (const f of F) { stickScreen(f); ctx.status(f.seat, { msg: `Swap shoulders: you carry ${f.role}` }); } };
+    const swap = k => { const step = n > 2 ? 3 : 1; F.forEach((f, i) => Object.assign(f, SLOTS[(i + k * step) % n])); for (const f of F) { stickScreen(f); ctx.status(f.seat, { msg: `New place: ${f.role}` }); } };
 
     // ----- the HUD: a funeral programme, the GRAMPA-O-METER, the leg, the altitude with its rest stops, the pastor -----
     hud.innerHTML = `<div class="pb-film"></div><div class="pb-card">IN LOVING MEMORY<b>GRAMPA</b><i>carried by his favourite idiots</i></div><div class="pb-leg"></div>
@@ -404,8 +404,8 @@ export default {
       slip: i => startSlip(F[i]), rock: (lat, s0, r) => spawnRock(lat, s0, r), coffinZ: () => coffinB ? coffinB.translation().z : 0,
       goat: (s, dir) => spawnGoat(s, dir), gust: dir => { wind.dir = dir || 1; wind.warn = 0.01; wind.blow = 0; }, get load() { return load; }, set load(v) { load = v; }, roll: dir => { shift.dir = dir || 1; shift.warn = 0.01; },
     };
-    for (const f of F) { stickScreen(f); ctx.status(f.seat, { msg: `You carry ${f.role}` }); }
-    say('Lift on three.'); ctx.banner('PALLBEARERS', 'lift on three', ctx.test ? 0.8 : 3);
+    for (const f of F) { stickScreen(f); ctx.status(f.seat, { msg: `Your place: ${f.role}` }); }
+    say('Lift on three.'); ctx.banner('PALLBEARERS', 'push UP together to climb', ctx.test ? 0.8 : 3);
 
     const latMax = () => Math.min(hw(S - CL / 2 - 0.6), hw(S), hw(S + CL / 2 + 0.6)) - 0.95, latSoon = () => Math.min(latMax(), hw(S + CL / 2 + 1.8) - 0.95);
     function startSlip(f) {
@@ -422,17 +422,17 @@ export default {
       label(f, 'on', 'DIG IN!'); alarm(f, true); ctx.vibrate(f.seat, 350); ctx.status(f.seat, { msg }); ctx.tone({ type: 'square', f0: 500, f1: 900, dur: 0.12, vol: 0.05 });
     }
     const calm = f => { f.rockT = 0; f.bot.dig = 9; if (f.slipT <= 0) { if (f.label <= 0) label(f, '', ''); alarm(f, false); } };
-    function brace(f) { f.brace = Math.max(0.5, f.rockT) + 0.3; f.rockT = 0; f.plant = f.brace; alarm(f, false); label(f, 'ok', 'BRACED', f.brace); ctx.status(f.seat, { msg: 'Braced. Hold on.' }); }
+    function brace(f) { f.brace = Math.max(0.5, f.rockT) + 0.3; f.rockT = 0; f.plant = f.brace; alarm(f, false); label(f, 'ok', 'BRACED', f.brace); ctx.status(f.seat, { msg: 'Good. Hold on' }); }
     // braced: it bounces off
     function held(f, what) {
-      f.brace = 0.15; f.plant = 0.2; f.rockT = 0; f.hitCd = 0.8; f.saves++; alarm(f, false); label(f, 'ok', 'HELD', 0.8); ctx.vibrate(f.seat, 60); ctx.status(f.seat, { msg: what === 'goat' ? 'The goat respects you now.' : 'You held.' }); f.ch.st.squash = 0.75;
+      f.brace = 0.15; f.plant = 0.2; f.rockT = 0; f.hitCd = 0.8; f.saves++; alarm(f, false); label(f, 'ok', 'HELD', 0.8); ctx.vibrate(f.seat, 60); ctx.status(f.seat, { msg: what === 'goat' ? 'The goat gave up. Push UP' : 'Saved. Push UP' }); f.ch.st.squash = 0.75;
       snd('pb-thud', 'thud', 0.6, 1.2); load += (f.side || 1) * 0.2; if (Math.random() < 0.5) say(pickOf(SAY.held(f.seat.name)));
     }
     function slipped(f, why) {
       f.slipT = f.rockT = f.brace = 0; alarm(f, false); f.fallT = 0.9; f.slips++; ctx.vibrate(f.seat, 200); snd('pb-slip', 'thud', 0.7, 0.8 + Math.random() * 0.3);
       { const fs = -f.pz, pk = patchAt(fs, f.px); puff(f.px, f.py + 0.1, f.pz, why === 'slip' ? 7 : 10, pk && pk.kind === 'mud' ? 0x5a4a3a : pk && pk.kind === 'ice' ? 0xf4f6f8 : dirt(fs), why === 'slip' ? 1 : 1.6); }
       const side = f.side || (Math.random() < 0.5 ? -1 : 1); tiltV += side * (why === 'slip' ? 0.35 : 0.5); load += side * (why === 'slip' ? 0.95 : 1.15); tilt += side * 0.08;
-      label(f, 'bad', why === 'rock' ? 'OOF' : why === 'goat' ? 'BAAA' : 'SLIPPED', 1); ctx.status(f.seat, { msg: why === 'goat' ? 'Goated. That is a sip.' : 'Slipped. That is a sip.' });
+      label(f, 'bad', why === 'rock' ? 'OOF' : why === 'goat' ? 'BAAA' : 'SLIPPED', 1); ctx.status(f.seat, { msg: (why === 'goat' ? 'A goat hit you' : why === 'rock' ? 'A rock hit you' : 'You slipped') + (ctx.drinksOn ? '. Drink 1' : '') });
       if (why === 'goat') say(pickOf(SAY.goat(f.seat.name))); else if (Math.random() < 0.6) say(pickOf(why === 'rock' ? SAY.hit(f.seat.name) : SAY.slip(f.seat.name)));
     }
     function knockPastor() { if (pastor.down > -3) return; pastor.down = 1.8; pastor.hits++; snd('pb-thud', 'thud', 0.5, 1.3); if (Math.random() < 0.7) say(pickOf(SAY.down)); }
@@ -442,13 +442,13 @@ export default {
       ctx.tone({ type: 'triangle', f0: 520, f1: 380, dur: 0.35, vol: 0.06 }); if (Math.random() < 0.6) say(pickOf(SAY.goatSee)); return g;
     }
     function reachLeg(k) {
-      leg = k; const L_ = LEGS[k]; ctx.banner(`LEG ${k + 1}: ${L_.name}`, k ? `rest stop: +${REST} seconds · swap shoulders` : L_.sub, ctx.test ? 1 : 2.6);
+      leg = k; const L_ = LEGS[k]; ctx.banner(`LEG ${k + 1}: ${L_.name}`, k ? `+${REST} seconds. Watch out: ${L_.sub}` : `watch out: ${L_.sub}`, ctx.test ? 1 : 2.6);
       if (k) { clock += REST; snd('pb-bell', 'ding', 0.7); say(k === 1 ? 'Rest stop. Swap shoulders. Thirty seconds. Fifteen. Keep moving.' : 'Swap shoulders. The summit. It gets cold up here. He does not mind.'); swap(k); }
     }
     function dropIt() {
       phase = 'drop'; pt = ctx.test ? 2 : 3.4; drops++; dropSign = Math.sign(tilt) || 1; shift.warn = 0; wind.warn = wind.blow = 0;
-      ctx.banner('GRAMPA IS LOOSE', 'everybody drinks', ctx.test ? 1 : 2.4); say(pickOf(SAY.slide)); snd('pb-thud', 'thud', 1, 0.6);
-      ctx.tone({ type: 'sawtooth', f0: 300, f1: 70, dur: 1.1, vol: 0.12 }); shake(0.7, 0.18); puff(LAT, h(S) + 0.3, -S, 20, dirt(S), 1.8, 2.4); load = 0; for (const k of rocks) k.aim = null; for (const f of F) { ctx.vibrate(f.seat, 500); f.slipT = f.rockT = f.brace = 0; alarm(f, false); label(f, '', '', 0); ctx.status(f.seat, { msg: 'He is sliding! Run!' }); }
+      ctx.banner('YOU DROPPED GRAMPA', ctx.drinksOn ? 'everybody drinks 1' : '', ctx.test ? 1 : 2.4); say(pickOf(SAY.slide)); snd('pb-thud', 'thud', 1, 0.6);
+      ctx.tone({ type: 'sawtooth', f0: 300, f1: 70, dur: 1.1, vol: 0.12 }); shake(0.7, 0.18); puff(LAT, h(S) + 0.3, -S, 20, dirt(S), 1.8, 2.4); load = 0; for (const k of rocks) k.aim = null; for (const f of F) { ctx.vibrate(f.seat, 500); f.slipT = f.rockT = f.brace = 0; alarm(f, false); label(f, '', '', 0); ctx.status(f.seat, { msg: 'You dropped him! Wait' }); }
       lid.visible = false; arm.visible = false;
       if (coffinB) {
         coffinB.setBodyType(R.RigidBodyType.Dynamic, true); coffinB.setLinvel({ x: dropSign * 1.4, y: 2.2, z: 4.5 }, true); coffinB.setAngvel({ x: 0, y: dropSign * 0.8, z: -dropSign * 2.5 }, true);
@@ -465,7 +465,7 @@ export default {
       if (coffinB) { coffinB.setBodyType(R.RigidBodyType.KinematicPositionBased, true); coffinB.setLinvel({ x: 0, y: 0, z: 0 }, true); coffinB.setAngvel({ x: 0, y: 0, z: 0 }, true); coffinB.setTranslation({ x: LAT, y: h(S) + LIFT, z: -S }, true); }
       if (grampsB) { ph.remove(grampsB); grampsB = null; } gramps.visible = false; lid.visible = true;
       phase = 'regroup'; pt = ctx.test ? 0.6 : 1.6; ctx.banner('PICK HIM UP', `${drops} drop${drops > 1 ? 's' : ''} so far`, ctx.test ? 0.6 : 1.6);
-      for (const f of F) ctx.status(f.seat, { msg: 'Back under him' });
+      for (const f of F) ctx.status(f.seat, { msg: 'Go on. Push UP' });
     }
     // ----- the end: awards for the eulogy, one each, the best first -----
     function awards() {
@@ -487,7 +487,7 @@ export default {
       const aw = awards(), best = made ? [...aw].find(([, a]) => a.title === 'STEADIEST PALLBEARER')?.[0] : null;
       G.results = F.map(f => ({ id: f.seat.uid, take: f.slips + drops + (made ? 1 : 2), give: f === best ? 2 : 0, win: made, note: aw.has(f) ? aw.get(f).title : `${f.slips} slip${f.slips === 1 ? '' : 's'} · ${f.saves} dug in` }));
       G.headline = made ? (drops ? `Grampa made it to the top. Eventually. (${drops} drop${drops > 1 ? 's' : ''})` : 'Grampa made it to the top without a single drop') : 'Grampa is buried halfway up a mountain';
-      if (made) { ctx.banner('HE MADE IT', 'lower him in', ctx.test ? 1 : 3); say(SAY.top); snd('pb-top', 'ding', 0.9); } else { ctx.banner('OUT OF TIME', 'everybody drinks 2', pt); say(SAY.late); }
+      if (made) { ctx.banner('HE MADE IT', 'lower him in', ctx.test ? 1 : 3); say(SAY.top); snd('pb-top', 'ding', 0.9); } else { ctx.banner('OUT OF TIME', ctx.drinksOn ? 'everybody drinks 2' : '', pt); say(SAY.late); }
       el.eulogy.innerHTML = `<h3>${made ? 'A FEW WORDS' : 'HERE LIES GRAMPA'}</h3><p>${made ? 'Carried to the top by' : 'Almost carried to the top by'}</p>${F.map(f => `<div><b style="color:${ctx.color(f.seat)}">${esc(f.seat.name)}</b>${aw.has(f) ? `<em>${aw.get(f).title}</em><small>${aw.get(f).line}</small>` : `<small>${f.slips} slip${f.slips === 1 ? '' : 's'}, ${f.saves} dug in</small>`}</div>`).join('')}<p class="foot">${drops ? `Dropped ${drops} time${drops > 1 ? 's' : ''}. ` : 'Never dropped. '}${pastor.hits ? `The pastor went down ${pastor.hits} time${pastor.hits > 1 ? 's' : ''}.` : 'The pastor survived.'}</p>`;
       eulT = ctx.test ? 0.2 : made ? 3.2 : 1.5; // (counted by dt in update)
       for (const f of F) { ctx.screen(f.seat, { kind: 'wait', title: made ? 'He made it' : 'Out of time', body: aw.has(f) ? `${aw.get(f).title}: ${aw.get(f).line}.` : made ? 'Toast to grampa.' : 'He is buried right here now.' }); }
@@ -513,7 +513,7 @@ export default {
     G.update = dt => {
       T += dt; pt -= dt; if ((sayT -= dt) <= 0) el.say.classList.remove('on');
       const climbing = phase === 'climb'; if (climbing) { climbT += dt; firm -= dt; } if (eulT > 0 && (eulT -= dt) <= 0) el.eulogy.classList.add('on');
-      if (phase === 'intro' && pt <= 0 && ph) { phase = 'climb'; ctx.banner('LIFT', LEGS[0].name.toLowerCase(), 1.2); say(pickOf(SAY.start)); ctx.sfx('ding'); for (const f of F) ctx.status(f.seat, { msg: 'Climb. Together.' }); }
+      if (phase === 'intro' && pt <= 0 && ph) { phase = 'climb'; ctx.banner('LIFT', '', 1.2); say(pickOf(SAY.start)); ctx.sfx('ding'); for (const f of F) ctx.status(f.seat, { msg: 'Push UP together to climb' }); }
       else if (phase === 'drop') { const v = coffinB ? coffinB.linvel() : { x: 0, y: 0, z: 0 }; if (pt <= 0 || (pt < (ctx.test ? 1.4 : 2.4) && Math.hypot(v.x, v.z) < 0.4)) pickUp(); }
       else if (phase === 'regroup' && pt <= 0) phase = 'climb';
       else if (phase === 'over' && pt <= 0) G.done = true;
@@ -526,7 +526,7 @@ export default {
         const up = awake(f); if (climbing && up) f.upT += dt; f.cool -= dt; f.plant -= dt; f.brace -= dt; f.hitCd -= dt; if (f.rockT > 0 && (f.rockT -= dt) <= 0) calm(f); if (f.label > 0 && (f.label -= dt) <= 0) label(f, '', '');
         if (press && climbing && f.fallT <= 0) {
           if (f.rockT > 0) { brace(f); snd('pb-thud', 'thud', 0.35, 1.5); puff(f.px, f.py + 0.05, f.pz, 6, dirt(-f.pz), 0.6, 1.5); }
-          else if (f.slipT > 0) { f.slipT = 0; f.saves++; f.plant = 0.4; alarm(f, false); label(f, 'ok', 'DUG IN', 0.8); ctx.status(f.seat, { msg: 'Dug in. Nice.' }); ctx.tone({ type: 'triangle', f0: 400, f1: 600, dur: 0.1, vol: 0.06 }); tilt *= 0.85; load *= 0.7; if (Math.random() < 0.3) say(pickOf(SAY.save(f.seat.name))); }
+          else if (f.slipT > 0) { f.slipT = 0; f.saves++; f.plant = 0.4; alarm(f, false); label(f, 'ok', 'DUG IN', 0.8); ctx.status(f.seat, { msg: 'Saved. Push UP' }); ctx.tone({ type: 'triangle', f0: 400, f1: 600, dur: 0.1, vol: 0.06 }); tilt *= 0.85; load *= 0.7; if (Math.random() < 0.3) say(pickOf(SAY.save(f.seat.name))); }
           else if (f.cool <= 0) { f.plant = 0.5; f.cool = 0.9; f.ch.st.squash = 0.8; puff(f.px, f.py + 0.05, f.pz, 5, dirt(-f.pz), 0.6, 1.3); snd('pb-thud', 'thud', 0.25, 1.7); }
         }
         if (f.slipT > 0 && (f.slipT -= dt) <= 0) slipped(f, 'slip');
@@ -579,8 +579,8 @@ export default {
         // rocks: every few seconds, more often higher up; a rockslide in leg 1, an avalanche in leg 3
         const prog = S / TOP;
         if (ROCKS && (nextRock -= dt) <= 0) { nextRock = (4.4 + Math.random() * 2.6) / (1 + prog * 0.5) / ROCKS * (leg === 1 ? 1.4 : 1); const k = spawnRock(); if (k && Math.random() < 0.3) say(pickOf(SAY.rock)); }
-        if (ROCKS && !said.slide1 && S > Math.max(14, CP[1] * 0.55)) { said.slide1 = 1; ctx.banner('ROCKSLIDE', 'lean together', 1.6); shake(1.4, 0.05); for (let i = 0; i < 4; i++) slides.push({ t: 0.35 * i }); }
-        if (ROCKS && !said.slide2 && CP[2] > 0 && S > clamp(CP[2] + SEG * 2 + 2, CP[2] + 4, TOP - 10) && S < TOP - 6) { said.slide2 = 1; ctx.banner('AVALANCHE', 'lean together!', 1.8); shake(2, 0.07); ctx.tone({ type: 'sawtooth', f0: 60, f1: 40, dur: 1.6, vol: 0.12 }); for (let i = 0; i < 5; i++) slides.push({ t: 0.35 * i, r: 0.5 + Math.random() * 0.25 }); }
+        if (ROCKS && !said.slide1 && S > Math.max(14, CP[1] * 0.55)) { said.slide1 = 1; ctx.banner('ROCKSLIDE', 'lean the same way to dodge', 1.6); shake(1.4, 0.05); for (let i = 0; i < 4; i++) slides.push({ t: 0.35 * i }); }
+        if (ROCKS && !said.slide2 && CP[2] > 0 && S > clamp(CP[2] + SEG * 2 + 2, CP[2] + 4, TOP - 10) && S < TOP - 6) { said.slide2 = 1; ctx.banner('AVALANCHE', 'lean the same way to dodge', 1.8); shake(2, 0.07); ctx.tone({ type: 'sawtooth', f0: 60, f1: 40, dur: 1.6, vol: 0.12 }); for (let i = 0; i < 5; i++) slides.push({ t: 0.35 * i, r: 0.5 + Math.random() * 0.25 }); }
         if (prog > 0.5 && !said.half) { said.half = 1; say(SAY.half); }
         if (prog > 0.9 && !said.near) { said.near = 1; say(SAY.near); }
         if (S >= TOP) finish(true);
@@ -717,9 +717,9 @@ export default {
       if (el.go._n !== need) { el.go._n = need; el.go.textContent = need < 0 ? '◀◀' : need > 0 ? '▶▶' : ''; el.go.className = 'pb-go' + (need ? need < 0 ? ' on left' : ' on right' : ''); }
       if (need) { V.set(LAT, h(S) + LIFT, -S).project(camera); el.go.style.transform = `translate(${((V.x * 0.5 + 0.5) * innerWidth + need * Math.min(innerWidth, innerHeight * 1.78) * 0.19).toFixed(0)}px, ${((0.5 - V.y * 0.5) * innerHeight).toFixed(0)}px) translate(-50%, -50%)`; }
       const lp = (50 + clamp(lean, -1, 1) * 46).toFixed(1) + '%'; if (el.lean._t !== lp) { el.lean._t = lp; el.lean.style.left = lp; }
-      if (shift.warn > 0) warn(shift.dir > 0 ? '⚠ HE IS ROLLING RIGHT · LEAN LEFT' : '⚠ HE IS ROLLING LEFT · LEAN RIGHT', 0.1);
-      else if (wind.warn > 0 || wind.blow > 0) warn(wind.dir > 0 ? '≋ WIND FROM THE LEFT · LEAN LEFT ≋' : '≋ WIND FROM THE RIGHT · LEAN RIGHT ≋', 0.1);
-      else if (goatNear) warn('GOAT CROSSING · STOP PUSHING, LET IT PASS', 0.1);
+      if (shift.warn > 0) warn(shift.dir > 0 ? '⚠ GRAMPA ROLLS RIGHT: LEAN LEFT' : '⚠ GRAMPA ROLLS LEFT: LEAN RIGHT', 0.1);
+      else if (wind.warn > 0 || wind.blow > 0) warn(wind.dir > 0 ? '≋ WIND: LEAN LEFT ≋' : '≋ WIND: LEAN RIGHT ≋', 0.1);
+      else if (goatNear) warn('GOAT! STOP PUSHING, LET IT PASS', 0.1);
       warnT -= dt; const wtxt = warnT > 0 ? warnTxt : ''; if (el.warn._t !== wtxt) { el.warn._t = wtxt; el.warn.textContent = wtxt; el.warn.classList.toggle('on', !!wtxt); }
       const legTxt = `LEG ${leg + 1} OF 3 · ${LEGS[leg].name}`; if (el.leg._t !== legTxt) { el.leg._t = legTxt; el.leg.textContent = legTxt; }
       const sec = Math.ceil(clock); if (el.clockT._t !== sec) { el.clockT._t = sec; el.clockT.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; el.clock.classList.toggle('late', clock < 30 && phase !== 'over'); if (climbing && sec <= 15 && sec > 0) ctx.tone({ type: 'square', f0: sec <= 5 ? 1200 : 900, f1: sec <= 5 ? 1200 : 900, dur: 0.05, vol: 0.04 }); }
