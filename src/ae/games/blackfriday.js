@@ -6,8 +6,10 @@
 // in four hours, each with its own trouble. Last until closing with TVs left on the pallet.
 // The horde is three instanced meshes steered by flow fields on a 1-unit grid: a handful of draw calls for 300 shoppers.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, Gp, bake, SKIN } from '../chars.js';
 import { framer } from '../shot.js';
+import { glowTex, pools } from '../dress.js';
 
 const HX = 17, HZ = 10.5, ZMIN = -14.5, CELL = 1, GW = 34, GH = 25, PI = Math.PI, RAD = 0.4, SRAD = 0.3;
 const DOORS = [-10, 0, 10], DOOR_W = 1.6, DOOR_NAME = ['LEFT', 'MIDDLE', 'RIGHT'], PAD_Z = -9.2, PAD_R = 1.05, SHUT_T = 15, SHUT_CD = 30;
@@ -30,20 +32,20 @@ const TYPES = [
   { k: 'crasher', name: 'DOOR-CRASHER', hp: 2, sp: 4.4, dps: 7, body: 0xd8352a, acc: 0xffffff, s: 0.95, loot: 0.7 },
   { k: 'streamer', name: 'LIVESTREAMER', hp: 4, sp: 2.2, dps: 5, body: 0xff6fb5, acc: 0x15151a, s: 1, loot: 0 },
   { k: 'manager', name: 'WANTS THE MANAGER', hp: 14, sp: 1.75, dps: 22, body: 0x7d5bbf, acc: 0xf2cf6a, s: 1.4, loot: 0 },
-  { k: 'reseller', name: 'RESELLER', hp: 12, sp: 5.1, dps: 4, body: 0x2e3440, acc: 0x39ff6a, s: 1.05, loot: 1, heavy: true },
+  { k: 'reseller', name: 'RESELLER', hp: 12, sp: 5.1, dps: 4, body: 0x3d4a66, acc: 0x39ff6a, s: 1.05, loot: 1, heavy: true },
 ];
 // the boss: a giant shopper on a mobility scooter. She drives for the TVs, rams the staff and throws coupons.
 const BOSS = { k: 'boss', name: 'THE BIG SPENDER', hp: 1, sp: 2.3, dps: 0, body: 0x7d5bbf, acc: 0xf2cf6a, s: 2.4, loot: 0, heavy: true };
-const BOSS_R = 1.15, BOSS_SAY = ['PRICE MATCH!', 'I HAVE A COUPON!', 'IS THIS ON SALE?', 'OUT OF MY WAY!', 'I WAS HERE FIRST!'];
+const BOSS_R = 1.15, LIFT = 1.9, BOSS_SAY = ['PRICE MATCH!', 'I HAVE A COUPON!', 'IS THIS ON SALE?', 'OUT OF MY WAY!', 'I WAS HERE FIRST!'];
 const SKINS = [0xf1c7a5, 0xd9a47c, 0xb07650, 0x7a4b31, 0xffdcc0, 0x5a3a26].map(c => new THREE.Color(c));
 const WEAPONS = [
-  { k: 'gun', name: 'PRICE-TAG GUN', cd: 0.13, range: 10.5 },
-  { k: 'cannon', name: 'T-SHIRT CANNON', cd: 0.72, range: 11.5 },
-  { k: 'mop', name: 'MOP', cd: 0.34, range: 2.5 },
-  { k: 'blower', name: 'LEAF BLOWER', cd: 0.1, range: 5 },
-  { k: 'scanner', name: 'BARCODE SCANNER', cd: 0.55, range: 9 },
-  { k: 'rocket', name: 'CLEARANCE FIREWORKS', cd: 1.1, range: 11 },
-  { k: 'cart', name: 'CART RETURN', cd: 0.9, range: 8 },
+  { k: 'gun', name: 'PRICE-TAG GUN', hud: 'TAG GUN', cd: 0.13, range: 10.5 },
+  { k: 'cannon', name: 'T-SHIRT CANNON', hud: 'T-SHIRTS', cd: 0.72, range: 11.5 },
+  { k: 'mop', name: 'MOP', hud: 'MOP', cd: 0.34, range: 2.5 },
+  { k: 'blower', name: 'LEAF BLOWER', hud: 'BLOWER', cd: 0.1, range: 5 },
+  { k: 'scanner', name: 'BARCODE SCANNER', hud: 'SCANNER', cd: 0.55, range: 9 },
+  { k: 'rocket', name: 'CLEARANCE FIREWORKS', hud: 'FIREWORKS', cd: 0.95, range: 11 },
+  { k: 'cart', name: 'CART RETURN', hud: 'CARTS', cd: 0.9, range: 8 },
 ];
 const RANKS = [{ name: 'TRAINEE', ko: 0 }, { name: 'CLERK', ko: 20 }, { name: 'SUPERVISOR', ko: 50 }, { name: 'ASSISTANT MANAGER', ko: 100 }];
 const UPS = { gun: 'one more tag per shot', cannon: 'bigger T-shirt blasts', mop: 'a longer, harder mop', blower: 'a stronger, longer gust', scanner: 'faster, harder beeps', rocket: 'bigger fireworks', cart: 'carts come faster and hit harder' };
@@ -60,6 +62,7 @@ const POWERS = [
   { k: 'pa', name: 'PA ANNOUNCEMENT', col: 0x3aa8ff, say: 'free TVs in aisle 9' },
 ];
 const STAFF_SPOTS = [[0, 4.2], [-2.2, 4.6], [2.2, 4.6], [-4.4, 3.6], [4.4, 3.6], [-1.1, 2.6], [1.1, 2.6]];
+const BREAK_T = 12; // a phone nobody touches for this long goes on break: its weapon rests until a stick moves
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 function weaponProp(k) { // each stands upright, handle at the bottom (the hand turns it forward)
@@ -85,7 +88,8 @@ export default {
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L0 = Math.max(10, ctx.opt('close', 240)), L = ctx.quality.L(), rich = !ctx.test;
-    let CAP = Math.max(20, ctx.opt('cap', 300)), CLOSE = L0; const HORDE = ctx.opt('horde', 1), STOCK = Math.max(1, ctx.opt('stock', 24)), HOUR = L0 / 4, BOSS_AT = ctx.opt('bfboss', L0 * 0.68), LOOT = Math.min(1, 0.3 + n * 0.1); // fewer thieves for a small crew
+    // (a slow machine draws fewer shoppers)
+    const CAP0 = Math.max(20, ctx.opt('cap', 300)), capAt = q => ctx.test || q !== 'low' ? CAP0 : Math.min(CAP0, 200); let CAP = capAt(ctx.quality.level), CLOSE = L0; const HORDE = ctx.opt('horde', 1), STOCK = Math.max(1, ctx.opt('stock', 24)), HOUR = L0 / 4, BOSS_AT = ctx.opt('bfboss', L0 * 0.68), LOOT = Math.min(1, 0.2 + n * 0.12); // fewer thieves for a small crew
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0d14); scene.fog = new THREE.Fog(0x0b0d14, 40, 70);
     const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 90); camera.position.set(0, 27.5, 15.2); camera.lookAt(0, 0, 0.2);
     scene.add(new THREE.HemisphereLight(0xf4f8ff, 0x4a4438, 1.35));
@@ -98,14 +102,32 @@ export default {
     // ----- the store -----
     const PROD = [0xff6a2b, 0xffd23a, 0x57d26b, 0x3aa8ff, 0xb07cff, 0xff6fb5, 0xeeeeee, 0xd8352a];
     {
-      const tx = keep(canvasTex(128, 128, (x) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#d9dcd6' : '#eceee8'; x.fillRect(i * 32, j * 32, 32, 32); } x.fillStyle = '#c3c6bf'; for (let i = 0; i <= 4; i++) { x.fillRect(i * 32 - 1, 0, 2, 128); x.fillRect(0, i * 32 - 1, 128, 2); } }));
-      tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(HX / 2, HZ / 2);
-      const floor = new THREE.Mesh(keep(new THREE.PlaneGeometry(HX * 2, HZ * 2 + 0.5)), keep(new THREE.MeshStandardMaterial({ map: tx, roughness: 0.55 }))); floor.rotation.x = -PI / 2; floor.position.z = 0.25; floor.receiveShadow = true; scene.add(floor);
+      const FZ0 = -10.5, FW = HX * 2, FD = 21.5, U = 48; // (U: pixels per unit)
+      const tx = keep(canvasTex(FW * U, FD * U, (x, w, h) => {
+        const X = v => (v + HX) * U, Z = v => (v - FZ0) * U, box = (cx, cz, hx, hz, c) => { x.fillStyle = c; x.fillRect(X(cx - hx), Z(cz - hz), hx * 2 * U, hz * 2 * U); };
+        for (let i = 0; i < FW; i++) for (let j = 0; j < FD; j++) { x.fillStyle = (i + j) % 2 ? '#a9b1b3' : '#b7bfc0'; x.fillRect(i * U, j * U, U, U); }
+        x.fillStyle = '#939c9f'; for (let i = 0; i <= FW; i++) x.fillRect(i * U - 1, 0, 2, h); for (let j = 0; j <= FD; j++) x.fillRect(0, j * U - 1, w, 2);
+        for (const a of [-11, 11]) { box(a, -2.3, 1.5, 4.6, '#3f6f9a'); box(a, -2.3, 1.38, 4.48, '#4f86b8'); } // the blue aisles between the shelves
+        box(0, -0.4, 4.1, 2.7, '#8d1d1d'); box(0, -0.4, 3.95, 2.55, '#c2392d'); box(0, -0.4, 3.75, 2.35, '#a92a22'); // the doorbuster carpet
+        x.save(); x.fillStyle = '#ffd23a'; x.textAlign = 'center'; x.font = `800 ${U * 0.72}px Oxanium, system-ui, sans-serif`; x.fillText('DOORBUSTERS', X(0), Z(1.7)); x.restore();
+        for (const d of DOORS) { box(d, -9.6, 1.75, 0.95, '#23262b'); x.fillStyle = '#ffd23a'; for (let k = 0; k < 3; k++) { const z = -7.9 + k * 0.62; x.beginPath(); x.moveTo(X(d - 0.42), Z(z)); x.lineTo(X(d), Z(z + 0.4)); x.lineTo(X(d + 0.42), Z(z)); x.lineTo(X(d + 0.42), Z(z + 0.2)); x.lineTo(X(d), Z(z + 0.6)); x.lineTo(X(d - 0.42), Z(z + 0.2)); x.fill(); } } // the mats, and the way in
+        for (const t of [-12, -6, 6, 12]) box(t, 5.45, 1.3, 0.06, '#ffd23a');
+        x.globalCompositeOperation = 'multiply'; // shade: along the walls, and round whatever stands on the floor
+        const edge = (x0, z0, x1, z1, gx, gz) => { const g = x.createLinearGradient(X(gx ? x0 : 0), Z(gx ? 0 : z0), X(gx ? x1 : 0), Z(gx ? 0 : z1)); g.addColorStop(0, '#5d6672'); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.fillRect(Math.min(X(x0), X(x1)), Math.min(Z(z0), Z(z1)), Math.abs(X(x1) - X(x0)), Math.abs(Z(z1) - Z(z0))); };
+        edge(-HX, FZ0, HX, -8.2, 0, 1); edge(-HX, FZ0, -14.8, 11, 1, 0); edge(HX, FZ0, 14.8, 11, 1, 0); edge(-HX, 11, HX, 8.4, 0, 1);
+        x.shadowColor = '#3b4350'; x.shadowBlur = U * 0.55; for (const b of BLOCKS) { x.fillStyle = '#6b7480'; x.fillRect(X(b.x - b.hx), Z(b.z - b.hz), b.hx * 2 * U, b.hz * 2 * U); } x.shadowBlur = 0;
+        x.globalCompositeOperation = 'soft-light'; // the ceiling lamps on the polished floor
+        for (const a of [-11, -5.4, 0, 5.4, 11]) for (const z of [-6.6, 0.4, 7]) { x.save(); x.translate(X(a), Z(z)); x.scale(1, 0.62); const g = x.createRadialGradient(0, 0, 0, 0, 0, 3.3 * U); g.addColorStop(0, 'rgba(255,250,232,.85)'); g.addColorStop(1, 'rgba(255,250,232,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 3.3 * U, 0, 7); x.fill(); x.restore(); }
+      }));
+      tx.anisotropy = 4;
+      const floor = new THREE.Mesh(keep(new THREE.PlaneGeometry(FW, FD)), keep(new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6 }))); floor.rotation.x = -PI / 2; floor.position.z = FZ0 + FD / 2; floor.receiveShadow = true; scene.add(floor);
+      const glow = keep(glowTex(keep, { falloff: 1.6 })); // the lot by night: lamps, headlights, and the store's light spilling out of its doors
+      scene.add(pools(keep, [[-5, -14.4, 5.2, 3.6, 0xffdc9a, 0.55], [5, -14.4, 5.2, 3.6, 0xffdc9a, 0.55], [-15, -13.4, 4, 3, 0x7fa8ff, 0.3], [15, -13.4, 4, 3, 0x7fa8ff, 0.3], ...DOORS.map(d => [d, -12.2, 2.7, 1.7, 0xfff3d0, 0.5]), ...[-14.5, -7.2, 7.4, 15.2].map((a, k) => [a, [-18.4, -19.2, -18.8, -19.3][k] - 3, 1.5, 2.2, 0xfff0c0, 0.5])], { tex: glow, y: 0.012 }));
       const lot = new THREE.Mesh(keep(new THREE.PlaneGeometry(HX * 2 + 12, 12)), keep(new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: 0.95 }))); lot.rotation.x = -PI / 2; lot.position.set(0, -0.01, -16.5); lot.receiveShadow = true; scene.add(lot);
       const st = new THREE.Group();
       for (const b of WALL) st.add(P(G_.box(b.hx * 2, 2.2, 0.5), 0x8d1d1d, [b.x, 1.1, b.z]), P(G_.box(b.hx * 2, 0.3, 0.55), 0xffd23a, [b.x, 2.1, b.z]));
       for (const d of DOORS) {
-        st.add(P(G_.box(0.12, 2.3, 0.6), 0xbfc5cc, [d - DOOR_W, 1.15, -10.75]), P(G_.box(0.12, 2.3, 0.6), 0xbfc5cc, [d + DOOR_W, 1.15, -10.75]), P(G_.box(DOOR_W * 2 + 0.2, 0.25, 0.6), 0xbfc5cc, [d, 2.3, -10.75]), P(G_.box(DOOR_W * 2, 0.02, 1.4), 0x2b2b2b, [d, 0.012, -10.2]));
+        st.add(P(G_.box(0.12, 2.3, 0.6), 0xbfc5cc, [d - DOOR_W, 1.15, -10.75]), P(G_.box(0.12, 2.3, 0.6), 0xbfc5cc, [d + DOOR_W, 1.15, -10.75]), P(G_.box(DOOR_W * 2 + 0.2, 0.25, 0.6), 0xbfc5cc, [d, 2.3, -10.75]));
         st.add(P(G_.box(DOOR_W * 2 + 0.3, 0.3, 0.5), 0x50565e, [d, 2.55, -10.75])); // the shutter's roll box
         // the queue lanes outside
         for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const x = d + s * 1.45, z = -11.75 - k * 0.8; st.add(P(G_.cyl(0.05, 0.08, 0.9, 6), 0xbfc5cc, [x, 0.45, z]), P(G_.sph(0.07), 0xbfc5cc, [x, 0.92, z])); if (k) st.add(P(G_.box(0.03, 0.07, 0.8), 0xd8352a, [x, 0.82, z + 0.4])); }
@@ -138,7 +160,7 @@ export default {
           st.add(P(G_.cyl(0.03, 0.03, 0.9, 6), 0xbfc5cc, [b.x + 0.45, 1.1, b.z - 0.45]), P(G_.box(0.75, 0.36, 0.05), 0xffd23a, [b.x + 0.45, 1.66, b.z - 0.45]), P(G_.box(0.6, 0.1, 0.06), 0xd8352a, [b.x + 0.45, 1.66, b.z - 0.45]));
         } else if (b.k === 'till') {
           st.add(P(G_.box(b.hx * 2, 0.9, b.hz * 2), 0x50565e, [b.x, 0.45, b.z]), P(G_.box(b.hx * 2 - 0.3, 0.04, 0.5), 0x15151a, [b.x - 0.1, 0.92, b.z]), P(G_.box(0.4, 0.3, 0.35), 0x222428, [b.x + b.hx - 0.3, 1.05, b.z]), P(G_.cyl(0.03, 0.03, 1.4, 6), 0xbfc5cc, [b.x + b.hx - 0.1, 1.6, b.z - 0.3]), P(G_.box(0.4, 0.3, 0.05), 0xffd23a, [b.x + b.hx - 0.1, 2.3, b.z - 0.3]));
-          st.add(P(G_.box(2.4, 0.015, 0.09), 0xffd23a, [b.x, 0.01, 5.4]), P(G_.box(0.5, 0.35, 0.35), PROD[(b.x | 0) & 7], [b.x - b.hx + 0.4, 1.08, b.z]));
+          st.add(P(G_.box(0.5, 0.35, 0.35), PROD[(b.x | 0) & 7], [b.x - b.hx + 0.4, 1.08, b.z]));
         } else if (b.k === 'tree') { // the Christmas tree, up a month early
           st.add(P(G_.cyl(0.12, 0.12, 0.4, 8), 0x6b4423, [b.x, 0.2, b.z]));
           for (let q = 0; q < 4; q++) st.add(P(G_.cone(0.95 - q * 0.2, 0.9, 10), 0x1f6b3a, [b.x, 0.75 + q * 0.55, b.z]));
@@ -159,6 +181,10 @@ export default {
       st.add(P(G_.box(2.4, 0.03, 1.2), 0xffd23a, [0, 0.015, 9.2]), P(G_.box(2, 0.035, 0.8), 0x15151a, [0, 0.02, 9.2]));
       scene.add(bake(st, [], { shadows: true }));
       const sign = (text, w, h, x, y, z, rx) => { const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, h)), keep(new THREE.MeshBasicMaterial({ map: keep(banner(text)), transparent: true }))); m.position.set(x, y, z); m.rotation.x = rx; scene.add(m); };
+      { const G4 = [[-14.6, 'TOYS'], [-5, '70% OFF'], [5, 'TONIGHT ONLY'], [14.6, 'NO REFUNDS']]; // posters on the front wall, one mesh
+        const pt = keep(canvasTex(512, 256, x => { G4.forEach(([, t], k) => { const ox = (k % 2) * 256, oy = (k >> 1) * 128, c = ['#3aa8ff', '#ffd23a', '#ff6a2b', '#57d26b'][k]; x.fillStyle = '#0e1512'; x.fillRect(ox, oy, 256, 128); x.fillStyle = c; x.fillRect(ox + 6, oy + 6, 244, 116); x.fillStyle = '#0e1512'; x.textAlign = 'center'; x.font = '800 52px Oxanium, system-ui, sans-serif'; x.fillText(t, ox + 128, oy + 82, 226); }); }));
+        const g = mergeGeometries(G4.map(([a], k) => { const q = new THREE.PlaneGeometry(2.7, 1.25), uv = q.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (uv.getX(i) + k % 2) / 2, (uv.getY(i) + 1 - (k >> 1)) / 2); return q.rotateX(-0.12).translate(a, 1.15, -10.38); }));
+        scene.add(new THREE.Mesh(keep(g), keep(new THREE.MeshBasicMaterial({ map: pt })))); }
       sign('BLACK FRIDAY · DOORBUSTERS', 6, 1.3, 0, 3.2, -10.9, -0.4);
       sign('4K TV · $49', 2.3, 0.55, PAL.x, 3.0, PAL.z, -0.55);
     }
@@ -167,11 +193,13 @@ export default {
     // ----- the doorbuster TVs: up to 24 boxes on the pallet, and the ones being carried out -----
     const tvTex = keep(canvasTex(128, 64, (x) => { x.fillStyle = '#b98a52'; x.fillRect(0, 0, 128, 64); x.fillStyle = '#9c7040'; x.fillRect(0, 0, 128, 5); x.fillRect(0, 59, 128, 5); x.fillStyle = '#15151a'; x.fillRect(10, 11, 74, 42); const g = x.createLinearGradient(12, 13, 82, 51); g.addColorStop(0, '#3aa8ff'); g.addColorStop(1, '#b07cff'); x.fillStyle = g; x.fillRect(13, 14, 68, 36); x.fillStyle = '#ffffff'; x.font = '800 20px Oxanium, system-ui, sans-serif'; x.fillText('4K', 90, 32); x.fillStyle = '#d8352a'; x.fillRect(88, 38, 34, 14); x.fillStyle = '#ffd23a'; x.font = '800 11px system-ui, sans-serif'; x.fillText('$49', 92, 49); }));
     const tvG = keep(new THREE.BoxGeometry(0.98, 0.46, 0.6)), tvMat = keep(new THREE.MeshLambertMaterial({ map: tvTex }));
-    const stockM = instM(tvG, tvMat, 24, { sh: L.sh }), carryM = instM(tvG, tvMat, 64);
+    const stockM = instM(tvG, tvMat, 24, { sh: L.sh }), carryM = instM(tvG, tvMat, 76);
+    const thiefM = instM(keep(new THREE.ConeGeometry(0.34, 0.6, 4).rotateX(PI)), keep(new THREE.MeshBasicMaterial({ color: 0xff2a1a })), 64);
     const dum = new THREE.Object3D(), accD = new THREE.Object3D(), col = new THREE.Color();
     for (let k = 0; k < 24; k++) { const l = (k / 6) | 0, r = ((k % 6) / 3) | 0, i = k % 3; dum.position.set(PAL.x + (i - 1) * 1.03, 0.43 + l * 0.47, PAL.z + (r ? 0.32 : -0.32)); dum.rotation.set(0, ((k * 7) % 5 - 2) * 0.03, 0); dum.scale.setScalar(1); dum.updateMatrix(); stockM.setMatrixAt(k, dum.matrix); }
     let stock = STOCK, stolen = 0, carried = 0, shownStock = -1, grabbed = 0, saved = 0;
-    const showStock = () => { const c = Math.min(24, Math.ceil(stock * 24 / Math.max(24, STOCK))); if (c !== shownStock) { shownStock = c; flush(stockM, c); } };
+    const FLY = [], flyBack = (x, y, z) => { if (FLY.length < 12) FLY.push({ x, y, z, t: 0 }); }; // a saved TV sails back to the pallet (the count has it at once)
+    const showStock = () => { const c = Math.max(0, Math.min(24, Math.ceil(stock * 24 / Math.max(24, STOCK))) - FLY.length); if (c !== shownStock) { shownStock = c; flush(stockM, c); } };
     showStock();
 
     // ----- the walkable grid and the flow fields: toward the staff, toward the TVs, and out to the parking lot -----
@@ -206,26 +234,33 @@ export default {
     const nearDoor = x => DOORS.reduce((a, d) => Math.abs(d - x) < Math.abs(a - x) ? d : a, DOORS[0]);
 
     // ----- the horde: three instanced meshes -----
-    const MAXS = 320, S = [], free = [];
-    const bodyM = instM(keep(new THREE.CapsuleGeometry(0.27, 0.5, 3, 8).translate(0, 0.55, 0)), keep(new THREE.MeshLambertMaterial()), MAXS, { sh: L.sh, color: true });
-    const headM = instM(keep(new THREE.SphereGeometry(0.21, 10, 8).translate(0, 1.27, 0)), keep(new THREE.MeshLambertMaterial()), MAXS, { sh: L.sh, color: true });
+    const MAXS = CAP0 + 20, S = [], free = [];
+    const tint = (g, c) => { const nv = g.attributes.position.count, a = new Float32Array(nv * 3); for (let i = 0; i < nv; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; }, vMat = keep(new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const bodyG = mergeGeometries([tint(new THREE.CapsuleGeometry(0.27, 0.3, 2, 8).translate(0, 0.74, 0), [1, 1, 1]), tint(new THREE.CylinderGeometry(0.285, 0.31, 0.12, 8).translate(0, 0.5, 0), [0.62, 0.62, 0.62]),
+      ...[-0.13, 0.13].flatMap(x => [tint(G_.box(0.17, 0.42, 0.19).translate(x, 0.27, 0), [0.16, 0.17, 0.24]), tint(G_.box(0.19, 0.1, 0.3).translate(x, 0.05, 0.05), [0.05, 0.05, 0.05])]),
+      ...[-1, 1].map(e => tint(G_.box(0.13, 0.13, 0.44).rotateX(-0.35).translate(e * 0.31, 0.86, 0.2), [0.82, 0.82, 0.82]))]);
+    const headG = mergeGeometries([tint(new THREE.SphereGeometry(0.21, 10, 7).translate(0, 1.27, 0), [1, 1, 1]), tint(new THREE.SphereGeometry(0.235, 10, 4, 0, PI * 2, 0, 1.45).rotateX(-0.45).translate(0, 1.29, -0.02), [0.2, 0.13, 0.1])]);
+    const bodyM = instM(keep(bodyG), vMat, MAXS, { sh: L.sh, color: true });
+    const headM = instM(keep(headG), vMat, MAXS, { sh: L.sh, color: true });
     const accM = instM(keep(new THREE.BoxGeometry(1, 1, 1)), keep(new THREE.MeshLambertMaterial()), MAXS, { sh: L.sh, color: true });
-    for (let i = 0; i < MAXS; i++) { S.push({ on: false, i }); free.push(MAXS - 1 - i); }
-    const ACC = { coupon: [[0.5, 0.06, 0.3], [0.32, 0.75, 0.15]], crasher: [[0.3, 0.12, 0.42], [0, 0.06, 0.05]], streamer: [[0.12, 0.22, 0.04], [0.12, 1.45, 0.34]], manager: [[0.5, 0.22, 0.48], [0, 1.42, -0.05]], reseller: [[0.44, 0.42, 0.24], [0, 0.85, -0.3]] };
-    let live = 0, T = 0, hour = 0, shownIn = -1;
+    for (let i = 0; i < MAXS; i++) { S.push({ on: false, i, t: TYPES[0], hp: 0.5, x: 0.5, z: 0.5, vx: 0.5, vz: 0.5, kx: 0.5, kz: 0.5, face: 0.5, slip: 0.5, fall: 0.5, wet: false, ph: 0.5, sk: SKINS[0], goal: '', tv: false, grab: 0.5, hold: false, film: false, hit: 0, boss: false }); free.push(MAXS - 1 - i); }
+    const ACC = { coupon: [[0.5, 0.06, 0.3], [0.32, 0.75, 0.15]], crasher: [[0.44, 0.1, 0.44], [0, 1.36, 0]], streamer: [[0.12, 0.22, 0.04], [0.12, 1.45, 0.34]], manager: [[0.14, 0.3, 0.36], [0.42, 0.5, 0.12]], reseller: [[0.44, 0.42, 0.24], [0, 0.85, -0.3]] };
+    let thieves = 0, live = 0, T = 0, hour = 0, shownIn = -1;
     function spawn(type, door, goal) {
-      if (!free.length || live >= CAP) return null; const s = S[free.pop()], d = DOORS[door ?? (Math.random() * 3) | 0];
-      const loot = goal ? goal === 'loot' : stock > 0 && Math.random() < (type.k === 'reseller' ? 1 : (type.k === 'crasher' && hour === 1 ? 0.85 : type.loot) * LOOT);
-      Object.assign(s, { on: true, t: type, hp: type.hp * (1 + T / 400), x: d + (Math.random() - 0.5) * 2.4, z: -13.6 + Math.random() * 1.2, vx: 0, vz: 0, kx: 0, kz: 0, face: 0, slip: 0, fall: 0, wet: false, ph: Math.random() * 6, sk: SKINS[(Math.random() * SKINS.length) | 0], goal: loot ? 'loot' : 'staff', tv: false, grab: 0, hold: false, film: false, hit: 0 }); live++;
+      if (!free.length || (live >= CAP && type !== BOSS)) return null; const s = S[free.pop()], d = DOORS[door ?? (Math.random() * 3) | 0];
+      const loot = goal ? goal === 'loot' : stock > 0 && thieves < 4 + n && Math.random() < (type.k === 'reseller' ? 1 : (type.k === 'crasher' && hour === 1 ? 0.85 : type.loot) * LOOT);
+      Object.assign(s, { on: true, t: type, hp: type.hp * (1 + T / 400), x: d + (Math.random() - 0.5) * 2.4, z: -13.6 + Math.random() * 1.2, vx: 0, vz: 0, kx: 0, kz: 0, face: 0, slip: 0, fall: 0, wet: false, ph: Math.random() * 6, sk: SKINS[(Math.random() * SKINS.length) | 0], goal: loot ? 'loot' : 'staff', tv: false, grab: 0, hold: false, film: false, hit: 0, boss: false }); live++; if (loot) thieves++;
       return s;
     }
     function kill(s, by) {
-      if (s.fall) return; if (s.boss) { bossDown(s, by); return; } s.fall = 0.001; s.hp = 0;
-      if (s.tv) { s.tv = false; stock++; saved++; showStock(); el.stock.classList.remove('hit'); void el.stock.offsetWidth; el.stock.classList.add('save'); if (titleT < 0.6) title('TV SAVED', by ? `${by.seat.name} put it back on the pallet` : 'back on the pallet', 1.1); ctx.tone({ type: 'triangle', f0: 520, f1: 1040, dur: 0.14, vol: 0.06 }); }
-      if (by) { by.ko++; if (s.t.k === 'manager') { by.ko += 2; title(`${by.seat.name} handled the manager request`, 'store credit issued'); } }
+      if (s.fall) return; if (s.boss) { bossDown(s, by); return; } s.fall = 0.001; s.hp = 0; burst(s.x, 1, s.z, s.t.k === 'manager' ? 12 : 4);
+      if (s.tv) { s.tv = false; stock++; saved++; flyBack(s.x, 1.6, s.z); showStock(); el.stock.classList.remove('hit'); void el.stock.offsetWidth; el.stock.classList.add('save'); if (titleT < 0.6) title('TV SAVED', by ? `${by.seat.name} got it back` : 'back on the pallet', 1.1); ctx.tone({ type: 'triangle', f0: 520, f1: 1040, dur: 0.14, vol: 0.06 }); }
+      if (by) { by.ko++; if (s.t.k === 'manager') { by.ko += 2; if (titleT <= 0) title(`${by.seat.name} handled the manager`, 'that counts for three', 1.2); } }
       if (Math.random() < 0.35) ctx.tone({ type: 'square', f0: 900, f1: 1300, dur: 0.05, vol: 0.035 });
     }
-    function hurt(s, dmg, by, kx = 0, kz = 0) { if (!s.on || s.fall) return; const dd = dmg * (by && by.boost > 0 && by.w.k === 'blower' ? 2 : 1); s.hp -= dd; if (s.boss) { if (by) by.bd += dd; s.hitT = 0.12; return void (s.hp <= 0 && kill(s, by)); } const k = s.t.heavy ? 0.2 : 1; s.kx += kx * k; s.kz += kz * k; if (s.hp <= 0) kill(s, by); }
+    function hurt(s, dmg, by, kx = 0, kz = 0) { if (!s.on || s.fall) return; const dd = dmg * (by && by.boost > 0 && by.w.k === 'blower' ? 2 : 1); s.hp -= dd; if (s.boss) { if (by) by.bd += dd; s.hitT = 0.12; if (s.hp <= 0) return void kill(s, by);
+      if (s.tvs && s.hp < s.next3) { s.next3 = s.hp - s.max * 0.2; s.tvs--; stock++; saved++; flyBack(s.x, 1.6, s.z); showStock(); el.stock.classList.remove('hit'); void el.stock.offsetWidth; el.stock.classList.add('save'); if (titleT < 0.6) title('SHE DROPPED A TV', 'keep hitting her', 1.2); if (s.mode === 'leave') bossMode(s, 'roam'); } // (a fifth of her health shakes a TV out of the basket, and she turns round for it)
+      return; } const k = s.t.heavy ? 0.2 : 1; s.kx += kx * k; s.kz += kz * k; if (s.hp <= 0) kill(s, by); }
 
     // spatial hash for the horde
     const hit = new Float32Array(n), cams = []; // (who is being grabbed, who is filming: used again every frame)
@@ -247,30 +282,43 @@ export default {
     // ----- effects: blast rings, livestream rings -----
     const fxM = instM(keep(new THREE.RingGeometry(0.72, 1, 32).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), 16, { color: true });
     const FX = []; const ring = (x, z, r, c) => { if (FX.length >= 16) FX.shift(); FX.push({ x, z, r, c: new THREE.Color(c), t: 0 }); };
-    const camM = instM(keep(new THREE.RingGeometry(0.965, 1, 48).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0xff3d9e, transparent: true, opacity: 0.55, depthWrite: false })), 32);
+    const camG = (() => { // a stream's circle: a soft pink floor inside a thin rim
+      const g = mergeGeometries([new THREE.CircleGeometry(0.97, 40), new THREE.RingGeometry(0.97, 1, 40)].map((q, k) => { const nv = q.attributes.position.count, c = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) c.set([1, 1, 1, k ? 0.8 : 0.13], i * 4); q.setAttribute('color', new THREE.BufferAttribute(c, 4)); return q; })); return g.rotateX(-PI / 2); })();
+    const camM = instM(keep(camG), keep(new THREE.MeshBasicMaterial({ color: 0xff3d9e, vertexColors: true, transparent: true, depthWrite: false })), 32);
     function blast(x, z, r, dmg, by, c) { near(x, z, r + 0.2, s => { if (s.z < OUT_Z + 0.3) return; const dx = s.x - x, dz = s.z - z, d = Math.hypot(dx, dz); if (d < r) hurt(s, dmg, by, dx / (d || 1) * 4.5, dz / (d || 1) * 4.5); }); ring(x, z, r, c); ctx.noise && ctx.noise({ dur: 0.12, vol: 0.05, f: 900 }); }
+
+    const NB = rich ? 220 : 60, bits = []; for (let i = 0; i < NB; i++) bits.push({ t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, c: 0 });
+    const bitM = instM(keep(new THREE.PlaneGeometry(0.17, 0.26)), keep(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true })), NB, { color: true }), BITC = [0xffffff, 0xffd23a, 0x9be37a, 0xff6a2b, 0x3aa8ff].map(c => new THREE.Color(c)); let bitN = 0;
+    function burst(x, y, z, k, v = 3) { while (k-- > 0) { const b = bits[bitN++ % NB], a = Math.random() * 6.3, q = v * (0.4 + Math.random() * 0.8); b.t = 0.7 + Math.random() * 0.4; b.x = x; b.y = y; b.z = z; b.vx = Math.sin(a) * q; b.vz = Math.cos(a) * q; b.vy = 3 + Math.random() * 3; b.a = a; b.c = (Math.random() * 5) | 0; } }
+    function bitsStep(dt) { let k = 0; for (const b of bits) { if (b.t <= 0) continue; b.t -= dt; b.vy -= 11 * dt; b.x += b.vx * dt; b.y = Math.max(0.05, b.y + b.vy * dt); b.z += b.vz * dt; b.a += dt * 9; dum.position.set(b.x, b.y, b.z); dum.rotation.set(b.a, b.a * 0.7, 0); dum.scale.setScalar(Math.min(1, b.t * 4)); dum.updateMatrix(); bitM.setMatrixAt(k, dum.matrix); bitM.setColorAt(k++, BITC[b.c]); } flush(bitM, k); }
 
     // ----- shots: price tags, T-shirts, fireworks and runaway carts -----
     const MAXB = 200, B = [];
     const tagM = instM(keep(new THREE.BoxGeometry(0.2, 0.05, 0.3)), keep(new THREE.MeshBasicMaterial({ color: 0xffd23a })), MAXB);
     const shirtM = instM(keep(new THREE.BoxGeometry(0.55, 0.08, 0.5)), keep(new THREE.MeshLambertMaterial()), 40, { color: true });
-    const shoot = (f, k, dx, dz) => { if (B.length >= MAXB) return; const sp = k === 'tag' ? 24 : 15, a = Math.atan2(dx, dz) + (Math.random() - 0.5) * (k === 'tag' ? 0.12 : 0.05); B.push({ k, f, x: f.x + Math.sin(a) * 0.5, z: f.z + Math.cos(a) * 0.5, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, life: f.w.range / sp, a, c: new THREE.Color().setHSL(Math.random(), 0.8, 0.55) }); };
+    const shoot = (f, k, dx, dz) => { if (B.length >= MAXB) return; const sp = k === 'tag' ? 24 : 15, a = Math.atan2(dx, dz) + (Math.random() - 0.5) * (k === 'tag' ? 0.12 : 0.05); B.push({ k, f, x: f.x + Math.sin(a) * 0.5, z: f.z + Math.cos(a) * 0.5, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, life: f.w.range / sp, a, c: new THREE.Color().setHSL(Math.random(), 0.8, 0.5) }); };
     const R = [], rocketM = instM(keep(new THREE.ConeGeometry(0.13, 0.55, 8).rotateX(PI / 2)), keep(new THREE.MeshBasicMaterial()), 24, { color: true });
     const cartBake = bake(Gp(P(G_.box(0.7, 0.42, 0.95), 0xd9dde2, [0, 0.62, 0]), P(G_.box(0.6, 0.05, 0.85), 0x9aa0a8, [0, 0.3, 0]), P(G_.box(0.76, 0.07, 0.07), 0xd8352a, [0, 0.95, -0.55]), ...[-0.25, 0.25].flatMap(x => [-0.35, 0.35].map(z => P(G_.cyl(0.08, 0.08, 0.06, 8), 0x15151a, [x, 0.08, z], { r: [0, 0, PI / 2] })))), [], { shadows: false });
     const CT = [], cartM = instM(keep(cartBake.children[0].geometry), SKIN, 16);
     const tallAt = (x, z) => solids.some(o => !LOW.has(o.k) && Math.abs(x - o.x) < o.hx && Math.abs(z - o.z) < o.hz);
 
     // ----- the crew -----
+    const deal = WEAPONS.map((w, i) => i); for (let i = deal.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [deal[i], deal[j]] = [deal[j], deal[i]]; } // (not by seat: the captain had the price-tag gun every single night)
     const F = players.map((seat, i) => {
-      const ch = ctx.makeChar(seat.spec, { shadows: L.sh ? 'lite' : false }); ch.root.scale.setScalar(1.35); scene.add(ch.root); const w = WEAPONS[i % WEAPONS.length];
+      const ch = ctx.makeChar(seat.spec, { shadows: L.sh ? 'lite' : false }); ch.root.scale.setScalar(1.55); scene.add(ch.root); const w = WEAPONS[deal[i % deal.length]];
       const prop = bake(weaponProp(w.k), [], { shadows: false }); prop.rotation.set(PI / 2, 0, 0); ch.hold(prop);
-      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.55 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
+      const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.4 }); tag.position.y = ch.height + 0.45; ch.root.add(tag);
       const help = ctx.nameTag('HELP!', '#FF3B30', { scale: 1.4 }); help.position.y = ch.height + 1.0; help.visible = false; ch.root.add(help);
+      const rest = seat.bot ? null : ctx.nameTag('ON BREAK', '#C9D2CC', { scale: 1.3 }); if (rest) { rest.position.y = ch.height + 0.8; rest.visible = false; ch.root.add(rest); }
       const [x, z] = STAFF_SPOTS[i % STAFF_SPOTS.length];
-      return { seat, ch, w, prop, tag, help, x, z, vx: 0, vz: 0, face: PI, hp: 100, hurtT: 9, down: false, rev: 0, downs: 0, ko: 0, bd: 0, rank: 0, cd: Math.random() * 0.3, boost: 0, jack: 0, inv: 0, sw: 0, aimT: 0, bt: Math.random(), task: null, beamT: 0 };
+      return { seat, ch, w, prop, tag, help, x, z, vx: 0, vz: 0, face: PI, hp: 100, hurtT: 9, down: false, rev: 0, downs: 0, ko: 0, bd: 0, rank: 0, cd: Math.random() * 0.3, boost: 0, jack: 0, inv: 0, sw: 0, aimT: 0, bt: Math.random(), task: null, beamT: 0, idle: 0, tg: null, scan: 0, say: 0, rest, ui: {} };
     });
+    const puckG = (() => { const part = (g, c, a) => { const nv = g.attributes.position.count, cl = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) cl.set([c, c, c, a], i * 4); g.setAttribute('color', new THREE.BufferAttribute(cl, 4)); return g.index ? g.toNonIndexed() : g; };
+      const tip = new THREE.BufferGeometry(); tip.setAttribute('position', new THREE.Float32BufferAttribute([-0.3, 0, 0.92, 0.3, 0, 0.92, 0, 0, 1.45], 3)); tip.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); tip.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 2));
+      return mergeGeometries([part(new THREE.CircleGeometry(0.66, 28).rotateX(-PI / 2), 1, 0.35), part(new THREE.RingGeometry(0.66, 0.82, 28).rotateX(-PI / 2), 1, 1), part(new THREE.RingGeometry(0.82, 0.9, 28).rotateX(-PI / 2), 0.03, 0.8), part(tip, 1, 1)]); })();
+    const puckM = instM(keep(puckG), keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })), Math.max(1, n), { color: true }); F.forEach((f, i) => puckM.setColorAt(i, col.set(ctx.color(f.seat))));
     // the leaf blowers' gust, the scanners' beam and the pallet jacks
-    const gustG = keep(new THREE.ConeGeometry(1.3, 5, 14, 1, true).rotateX(-PI / 2).translate(0, 0.8, 2.6)), gustMat = keep(new THREE.MeshBasicMaterial({ color: 0xe9f6ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending }));
+    const gustG = keep(mergeGeometries(Array.from({ length: 11 }, (_, k) => { const a = (k - 5) * 0.095, q = new THREE.PlaneGeometry(0.055, 0.9 + (k * 7 % 4) * 0.5).rotateX(-PI / 2).translate(0, 0.75 + (k % 3) * 0.25, 1.9 + (k * 5 % 6) * 0.38); return q.rotateY(a); }))), gustMat = keep(new THREE.MeshBasicMaterial({ color: 0xe9f6ff, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending }));
     const beamG = keep(new THREE.BoxGeometry(0.12, 0.05, 1).translate(0, 0.95, 0.5)), beamMat = keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
     const jackG = () => bake(Gp(P(G_.box(0.9, 0.12, 1.3), 0xffa126, [0, 0.12, 0.3]), P(G_.box(0.12, 0.9, 0.12), 0x2b2b2b, [0, 0.6, -0.4]), P(G_.box(0.6, 0.08, 0.08), 0x2b2b2b, [0, 1.05, -0.45])), [], { shadows: false });
     for (const f of F) {
@@ -278,7 +326,7 @@ export default {
       if (f.w.k === 'scanner') { f.beam = new THREE.Mesh(beamG, beamMat); f.beam.visible = false; f.ch.root.add(f.beam); }
       f.jackM = jackG(); f.jackM.visible = false; f.ch.root.add(f.jackM);
     }
-    const rangeOf = f => f.w.k === 'blower' ? 5 + f.rank : f.w.k === 'mop' ? 2.5 + f.rank * 0.4 : f.w.range;
+    const rangeOf = f => f.w.k === 'blower' ? 5 + f.rank * 0.7 : f.w.k === 'mop' ? 2.5 + f.rank * 0.3 : f.w.range;
     const cdOf = f => f.w.k === 'scanner' ? 0.55 - f.rank * 0.08 : f.w.k === 'cart' ? 0.9 - f.rank * 0.15 : f.w.cd;
 
     // ----- the shutters: stand on a door's pad for a second and its shutter rolls down for a while -----
@@ -295,7 +343,7 @@ export default {
       if (down) { sh.t = SHUT_T; sh.hold = 0; solids.push(sh.blk); title(`${DOOR_NAME[sh.i]} SHUTTER DOWN`, `for ${SHUT_T} seconds`, 1.4); ctx.tone({ type: 'sawtooth', f0: 180, f1: 70, dur: 0.5, vol: 0.06 }); }
       else { sh.t = 0; sh.cd = SHUT_CD; solids.splice(solids.indexOf(sh.blk), 1); ctx.tone({ type: 'sawtooth', f0: 70, f1: 160, dur: 0.4, vol: 0.05 }); }
       for (const f of F) if (f.task === sh) f.task = null;
-      grid(); flowT = 0;
+      grid(); tallNow(); flowT = 0;
     }
     // glass doors that slide open at midnight
     const glassM = instM(keep(new THREE.BoxGeometry(DOOR_W, 2.05, 0.05)), keep(new THREE.MeshStandardMaterial({ color: 0xaee4ff, transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.3, depthWrite: false })), 6);
@@ -306,7 +354,9 @@ export default {
     const crateG = keep(new THREE.BoxGeometry(0.8, 0.8, 0.8)), crates = [], puddles = [];
     function spawnCrate(kind, x, z) {
       if (crates.length >= 2) return null; const p = kind ? POWERS.find(p => p.k === kind) : POWERS[(Math.random() * POWERS.length) | 0];
-      if (x == null) for (let k = 0; k < 30; k++) { x = (Math.random() - 0.5) * (HX * 2 - 4); z = -6 + Math.random() * 11; if (!solid[cz(z) * GW + cx(x)] && !F.some(f => Math.hypot(f.x - x, f.z - z) < 2)) break; }
+      const bad = (x, z, gap) => solid[cz(z) * GW + cx(x)] || Math.abs(x) > HX - 1.5 || z < -8 || z > 5.4 || crates.some(k => Math.hypot(k.x - x, k.z - z) < 3.5) || F.some(f => Math.hypot(f.x - x, f.z - z) < gap);
+      if (x == null) for (let k = 0; k < 40; k++) { x = (Math.random() - 0.5) * (HX * 2 - 4); z = -6 + Math.random() * 11; if (!bad(x, z, 2)) break; }
+      else if (!kind) for (let k = 0, x0 = x, z0 = z; k < 40 && bad(x, z, 0); k++) { x = x0 + (Math.random() - 0.5) * (3 + k * 0.3); z = z0 + (Math.random() - 0.5) * (3 + k * 0.3); } // (dropped by the boss, who may have gone down against a shelf)
       const m = new THREE.Mesh(crateG, keep(new THREE.MeshStandardMaterial({ color: p.col, emissive: p.col, emissiveIntensity: 0.45, roughness: 0.4 }))); m.castShadow = L.sh; m.position.set(x, 0.5, z); scene.add(m);
       const t = ctx.nameTag(p.name, '#' + p.col.toString(16).padStart(6, '0'), { scale: 1.6 }); t.position.y = 0.9; m.add(t);
       const c = { p, x, z, m }; crates.push(c); title(`${p.name} on the floor`, p.say, 1.6); return c;
@@ -321,7 +371,7 @@ export default {
       else if (k === 'jack') { f.jack = 7; title(`${f.seat.name} found a pallet jack`, 'ram them'); }
       else if (k === 'wet') { puddle(f.x, f.z - 1.5); title(`${f.seat.name} mopped the floor`, 'caution: wet'); }
       else { paT = 7; const mx = F.reduce((a, g) => a + g.x, 0) / n; paX = mx > 0 ? -14 : 14; title('ATTENTION SHOPPERS', 'free TVs in aisle 9', 2.4); el.pa.classList.add('on'); }
-      ctx.status(f.seat, { msg: c.p.name });
+      note(f, c.p.name, k === 'drink' ? 10 : k === 'jack' ? 7 : 3);
     }
 
     // ----- THE BIG SPENDER: late in the night a giant shopper rolls in on a mobility scooter. She drives for the TVs, loads
@@ -351,19 +401,19 @@ export default {
     const CP = [], cpM = instM(keep(new THREE.BoxGeometry(0.42, 0.05, 0.26)), keep(new THREE.MeshBasicMaterial({ color: 0x9be37a })), 24);
     function callBoss() {
       if (bossCalled || phase !== 'play') return boss; const s = spawn(BOSS, 1, 'staff'); if (!s) return null; bossCalled = true; boss = s;
-      const hp = Math.round((120 + 110 * n) * ctx.opt('bfbosshp', 1)); // the whole crew's weapons fire at her: she has to last about half a minute
-      Object.assign(s, { boss: true, hp, max: hp, x: 0, z: -13.4, face: 0, mode: 'enter', mt: 0, tvs: 0, act: 4.5, next: 0, stun: 0, dx: 0, dz: 1, sayT: 0, hitT: 0, rode: 0 });
+      const hp = Math.round((90 + 100 * n) * ctx.opt('bfbosshp', 1)); // the whole crew's weapons fire at her: she has to last about half a minute
+      Object.assign(s, { boss: true, hp, max: hp, x: 0, z: -13.4, face: 0, mode: 'enter', mt: 0, tvs: 0, act: 4.5, next: 0, next3: 0, stun: 0, dx: 0, dz: 1, sayT: 0, hitT: 0, rode: 0 });
       bossRoot.visible = true; el.boss.classList.add('on'); el.bossBar.style.transform = 'scaleX(1)';
-      title('BOSS WAVE: THE BIG SPENDER', 'she wants every TV on that pallet', 2.6); ctx.sfx('ding', 0.8, 0.5); ctx.tone({ type: 'square', f0: 330, f1: 300, dur: 0.6, vol: 0.08 });
+      title('BOSS WAVE: THE BIG SPENDER', 'she wants every TV on that pallet', 2.6, 1); ctx.sfx('ding', 0.8, 0.5); ctx.tone({ type: 'square', f0: 330, f1: 300, dur: 0.6, vol: 0.08 });
       for (let i = 0; i < (10 + n * 3) * HORDE; i++) spawn(TYPES[i % 4 === 0 ? 1 : 0]); // her entourage
       return s;
     }
     function bossDown(s, by) {
-      s.fall = 0.001; s.hp = 0; bossOut = 1; lane.visible = false; dizzy.visible = false; yell.visible = false; CP.length = 0;
+      s.fall = 0.001; s.hp = 0; bossOut = 1; el.bossBar.style.transform = 'scaleX(0)'; el.bossTv.textContent = 'DOWN AND OUT'; lane.visible = false; dizzy.visible = false; yell.visible = false; CP.length = 0;
       if (s.tvs) { stock += s.tvs; saved += s.tvs; s.tvs = 0; showStock(); }
-      if (by) by.ko += 10; ring(s.x, s.z, 3.2, 0xff6a2b); ring(s.x, s.z, 2.2, 0xffd23a); ctx.noise && ctx.noise({ dur: 0.5, vol: 0.12, f: 400 }); snd('bf-boom', 0.8);
+      burst(s.x, 2.4, s.z, 70, 7); if (by) by.ko += 10; ring(s.x, s.z, 3.2, 0xff6a2b); ring(s.x, s.z, 2.2, 0xffd23a); ctx.noise && ctx.noise({ dur: 0.5, vol: 0.12, f: 400 }); snd('bf-boom', 0.8);
       for (const f of F) { f.hp = 100; if (f.down) { f.down = false; f.rev = 0; f.help.visible = false; f.inv = 2; } ctx.vibrate(f.seat, 200); }
-      title('THE BIG SPENDER IS DOWN', 'store credit: the whole crew is back on its feet', 2.6); spawnCrate(null, s.x + 1.6, s.z); spawnCrate(null, s.x - 1.6, s.z);
+      title('THE BIG SPENDER IS DOWN', 'store credit: the whole crew is back on its feet', 2.6, 1); spawnCrate(null, s.x + 1.6, s.z); spawnCrate(null, s.x - 1.6, s.z);
       setTimeout(() => el.boss.classList.remove('on'), 2200);
     }
     const bossMode = (s, m) => { s.mode = m; s.mt = 0; };
@@ -398,11 +448,12 @@ export default {
           else { const h = stepTo(dist, s); if (h) { tx = h[0]; tz = h[1]; } }
           sp = BOSS.sp * hurtMul;
         } else if (s.mode === 'load') {
-          if (s.mt >= 1.4) { s.mt = 0; if (stock > 0 && s.tvs < 3) { stock--; s.tvs++; grabbed++; showStock(); el.stock.classList.remove('save'); void el.stock.offsetWidth; el.stock.classList.add('hit'); sayIt(s.tvs === 1 ? 'MINE!' : s.tvs === 2 ? 'AND THIS ONE!' : 'I NEED A BIGGER CART'); } if (s.tvs >= 3 || stock <= 0) bossMode(s, s.tvs ? 'leave' : 'roam'); }
+          if (s.mt >= LIFT) { s.mt = 0; if (stock > 0 && s.tvs < 3) { stock--; s.tvs++; s.next3 = s.hp - s.max * 0.2; grabbed++; showStock(); el.stock.classList.remove('save'); void el.stock.offsetWidth; el.stock.classList.add('hit'); sayIt(s.tvs === 1 ? 'MINE!' : s.tvs === 2 ? 'AND THIS ONE!' : 'I NEED A BIGGER CART'); } if (s.tvs >= 3 || stock <= 0) bossMode(s, s.tvs ? 'leave' : 'roam'); }
         } else if (s.mode === 'leave') {
-          const h = stepTo(distEX, s); if (h) { tx = h[0]; tz = h[1]; } else { tx = nearDoor(s.x) - s.x; tz = -1; } sp = BOSS.sp * 0.9 * hurtMul;
+          const h = stepTo(distEX, s); if (h) { tx = h[0]; tz = h[1]; } else { tx = nearDoor(s.x) - s.x; tz = Math.abs(tx) > 1.5 && s.z < -7.5 ? 0 : -1; } sp = BOSS.sp * 0.9 * hurtMul;
+          const shut = SH.find(sh => sh.t > 0 && Math.abs(sh.x - s.x) < 1.6); if (!h && shut && s.z < -9.3) { shutter(shut, false); s.stun = 2.4; ring(s.x, s.z - 1, 1.6, 0xffffff); ctx.noise && ctx.noise({ dur: 0.25, vol: 0.1, f: 300 }); title('SHE RAMMED THE SHUTTER', 'she is dizzy: hit her now', 1.6); } // (every shutter down: she opens one with her head)
           if (s.z < OUT_Z) { // out the doors with her TVs
-            stolen += s.tvs; el.stolen.textContent = `${stolen} WALKED OUT`; bossOut = -1; title('THE BIG SPENDER GOT AWAY', `with ${s.tvs} TV${s.tvs === 1 ? '' : 's'} in her basket`, 2.4);
+            stolen += s.tvs; el.stolen.textContent = `${stolen} WALKED OUT`; bossOut = -1; title('THE BIG SPENDER GOT AWAY', `with ${s.tvs} TV${s.tvs === 1 ? '' : 's'} in her basket`, 2.4, 1);
             s.tvs = 0; s.on = false; free.push(s.i); live--; bossRoot.visible = false; lane.visible = false; el.boss.classList.remove('on'); return;
           }
         }
@@ -415,7 +466,7 @@ export default {
           else { sayIt(BOSS_SAY[(Math.random() * BOSS_SAY.length) | 0]); for (let i = 0; i < 5 + n; i++) { const o = spawn(TYPES[0]); if (o) { const a = i / (5 + n) * PI * 2; o.x = s.x + Math.sin(a) * 2; o.z = Math.max(-10, s.z + Math.cos(a) * 2); } } }
         }
       }
-      if (sp > 0) { const m = Math.hypot(tx, tz) || 1; s.vx += (tx / m * sp - s.vx) * Math.min(1, dt * 4); s.vz += (tz / m * sp - s.vz) * Math.min(1, dt * 4); } else { s.vx *= 0.8; s.vz *= 0.8; }
+      if (sp > 0) { const m = Math.hypot(tx, tz) || 1; s.vx += (tx / m * sp - s.vx) * Math.min(1, dt * 4); s.vz += (tz / m * sp - s.vz) * Math.min(1, dt * 4); } else { const k = Math.exp(-dt * 13); s.vx *= k; s.vz *= k; }
       if (s.mode !== 'charge') { s.x += s.vx * dt; s.z += s.vz * dt; if (Math.hypot(s.vx, s.vz) > 0.3) { let d = Math.atan2(s.vx, s.vz) - s.face; d = Math.atan2(Math.sin(d), Math.cos(d)); s.face += d * Math.min(1, dt * 5); } }
       if (s.mode === 'honk') { let d = Math.atan2(s.dx, s.dz) - s.face; d = Math.atan2(Math.sin(d), Math.cos(d)); s.face += d * Math.min(1, dt * 10); }
       const r = BOSS_R * 0.8; for (const b of solids) { const dx = s.x - b.x, dz = s.z - b.z, ox = b.hx + r - Math.abs(dx), oz = b.hz + r - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) s.x += Math.sign(dx || 1) * ox; else s.z += Math.sign(dz || 1) * oz; } }
@@ -442,13 +493,14 @@ export default {
     const stars = r => r ? `<s>${'★'.repeat(r)}</s>` : '';
     hud.insertAdjacentHTML('beforeend', `<div class="sign"><small>STORE CLOSES IN</small><b>${fmt(CLOSE)}</b><em>${HOURS[0].t} · ${HOURS[0].name}</em></div><div class="inside"><b>0</b><small>SHOPPERS INSIDE</small></div>
       <div class="stock"><b>${STOCK}</b><small>DOORBUSTER TVs</small><i>NONE WALKED OUT</i></div><div class="best"></div><div class="pa">ATTENTION SHOPPERS: FREE TVs IN AISLE 9</div><div class="boss"><b>THE BIG SPENDER</b><i><u></u></i><em>ON A MOBILITY SCOOTER</em></div>
-      <div class="crew">${F.map(f => `<div style="--pc:${ctx.color(f.seat)}"><span>${f.seat.name}</span><i><b></b></i><em>${f.w.name}</em><u>0</u></div>`).join('')}</div><div class="title"></div>`);
+      <div class="crew">${F.map(f => `<div style="--pc:${ctx.color(f.seat)}"><span>${f.seat.name}</span><i><b></b></i><em>${f.w.hud}</em><u>0</u></div>`).join('')}</div><div class="title"></div>`);
     const el = { boss: hud.querySelector('.boss'), bossBar: hud.querySelector('.boss u'), bossTv: hud.querySelector('.boss em'), clock: hud.querySelector('.sign b'), sign: hud.querySelector('.sign'), hour: hud.querySelector('.sign em'), inside: hud.querySelector('.inside b'), stock: hud.querySelector('.stock'), stockN: hud.querySelector('.stock b'), stolen: hud.querySelector('.stock i'), best: hud.querySelector('.best'), pa: hud.querySelector('.pa'), rows: [...hud.querySelectorAll('.crew div')], title: hud.querySelector('.title') };
-    let titleT = 0; function title(a, b = '', secs = 1.8) { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
+    let titleT = 0, titleBig = 0; function title(a, b = '', secs = 1.8, big = 0) { if (titleT > 0.3 && titleBig && !big) return; titleBig = big; el.title.classList.toggle('big', !!big); el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
+    const put = (memo, k, node, v) => { if (memo[k] !== v) { memo[k] = v; node.textContent = v; } }; // (the page is only touched when a number changes)
     let best = 0; try { best = +localStorage.getItem('ae-bf-best') || 0; } catch (e) { }
     el.best.textContent = best ? `CREW BEST ${fmt(best)}` : 'NO CREW BEST YET';
 
-    let phase = 'intro', pt = ctx.test ? 1 : 4.6, lastCount = 0, spawnAcc = 0, flowT = 0, crateT = 9 + Math.random() * 5, nextBust = 45, slowT = 0, won = false, why = '', slideT = 0;
+    let phase = 'intro', pt = ctx.test ? 1 : 4.6, lastCount = 0, spawnAcc = 0, flowT = 0, crateT = 9 + Math.random() * 5, nextBust = 45, won = false, why = '', slideT = 0;
     const G = {
       scene, camera, done: false, results: [], headline: '', F, S, crates, puddles, spawnCrate, TYPES, shutters: SH,
       spawn: (k, door, goal) => spawn(TYPES.find(t => t.k === k) || TYPES[0], door, goal), kill: s => kill(s, null), blocked: (x, z) => !!solid[cz(z) * GW + cx(x)], field: (k, x, z) => ({ staff: dist, tv: distTV, out: distEX }[k])[cz(z) * GW + cx(x)],
@@ -457,12 +509,15 @@ export default {
       get stock() { return stock; }, get stolen() { return stolen; }, get carried() { return carried; }, get grabbed() { return grabbed; }, get saved() { return saved; },
     };
     for (const f of F) { ctx.screen(f.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim (fires by itself)' }); ctx.status(f.seat, { msg: f.w.name }); }
-    title('The doors open at midnight', 'a line is forming outside', ctx.test ? 1 : 1.6);
+    title('The doors open at midnight', 'a line is forming outside', ctx.test ? 1 : 1.6, 1);
     // the line outside before midnight
     for (let d = 0; d < 3; d++) for (let k = 0; k < 8; k++) { const s = spawn(TYPES[k % 3 === 2 ? 1 : k % 4 === 3 ? 2 : 0], d); if (!s) break; s.hold = true; s.x = DOORS[d] + (k % 2 ? 0.45 : -0.45) + (Math.random() - 0.5) * 0.15; s.z = -11.7 - ((k / 2) | 0) * 0.7; s.face = 0; }
     if (rich) for (const [nm, f] of [['bf-thud', 'kenney-impact/impactSoft_medium_002.ogg'], ['bf-boom', 'kenney-impact/impactPunch_heavy_001.ogg'], ['bf-down', 'kenney-impact/impactBell_heavy_000.ogg']]) ctx.sound(nm, f);
     const snd = (name, vol = 0.7) => ctx.sfx(ctx.hasSound(name) ? name : 'thud', vol, 0.9 + Math.random() * 0.2);
     let sndT = 0;
+
+    const mine = f => f.w.name + (f.rank ? ' ' + '★'.repeat(f.rank) : '');
+    function note(f, msg, secs = 3) { ctx.status(f.seat, { msg: msg || mine(f) }); f.say = msg ? secs : 0; } // (secs 0: until the next one)
 
     function botCtl(f) {
       const c = { x: 0, y: 0 }; let tx = f.x, tz = f.z, park = false;
@@ -479,22 +534,41 @@ export default {
       if (!park) { let rx = 0, rz = 0; near(f.x, f.z, 2.6, s => { if (s.boss) return; const dx = f.x - s.x, dz = f.z - s.z, d = Math.hypot(dx, dz) || 1; if (d < 2.6 && !s.tv) { rx += dx / d / d; rz += dz / d / d; } }); ax += rx * 1.6; az += rz * 1.6; }
       const q = Math.hypot(ax, az); if (q > 1) { ax /= q; az /= q; } c.x = ax; c.y = -az; return c;
     }
-    function target(f, ax, az, aimed) { // the closest shopper in range (TV thieves count as closer; in the aimed direction when the right stick is held)
-      let best = null; const rg = rangeOf(f); let bd = rg; near(f.x, f.z, rg, s => { if (s.z < -10.9 || s.hold) return; const dx = s.x - f.x, dz = s.z - f.z, d = Math.max(0.01, Math.hypot(dx, dz) - (s.boss ? BOSS_R : 0)); if (d >= rg) return; const dd = s.tv ? d * 0.7 : d; if (dd >= bd) return; if (aimed && (dx * ax + dz * az) / (d || 1) < 0.5) return; bd = dd; best = s; }); return best;
+    const TALL = []; // what a shot can't pass: shelves, walls, the tree and a shutter that is down
+    const tallNow = () => { TALL.length = 0; for (const o of solids) if (!LOW.has(o.k)) TALL.push(o); }; tallNow();
+    function clear(x0, z0, x1, z1) { // is there a straight way between two spots?
+      const dx = x1 - x0, dz = z1 - z0;
+      for (const o of TALL) {
+        let a = 0, b = 1;
+        if (Math.abs(dx) < 1e-6) { if (Math.abs(x0 - o.x) >= o.hx) continue; } else { const u = (o.x - o.hx - x0) / dx, v = (o.x + o.hx - x0) / dx; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); }
+        if (Math.abs(dz) < 1e-6) { if (Math.abs(z0 - o.z) >= o.hz) continue; } else { const u = (o.z - o.hz - z0) / dz, v = (o.z + o.hz - z0) / dz; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); }
+        if (a < b) return false;
+      }
+      return true;
     }
+    let tBest = null, tBd = 0, tF = null, tRg = 0, tAx = 0, tAz = 0, tAim = false;
+    function weigh(s) { // (one function for every search, so nothing is made)
+      if (s.z < -10.9 || s.hold || s.fall) return; const f = tF, dx = s.x - f.x, dz = s.z - f.z, m = Math.sqrt(dx * dx + dz * dz), d = Math.max(0.01, m - (s.boss ? BOSS_R : 0)); if (d >= tRg) return;
+      let dd = s.tv ? d * 0.6 : s.boss ? d * 0.7 : d; if (tAim) { const c = (dx * tAx + dz * tAz) / (m || 1); if (c < 0.8) return; dd *= 1 + (1 - c) * 4; } // aimed: whoever is closest to the line the stick points along
+      if (dd >= tBd || (f.w.k !== 'rocket' && !clear(f.x, f.z, s.x, s.z))) return; tBd = dd; tBest = s;
+    }
+    function target(f, ax, az, aimed) { // the closest shopper in range that can be hit (TV thieves and the boss count as closer; in the aimed direction when the right stick is held)
+      tF = f; tRg = tBd = rangeOf(f); tAx = ax; tAz = az; tAim = aimed; tBest = null; near(f.x, f.z, tRg, weigh); return tBest;
+    }
+    const LEAD = { gun: 1 / 24, cannon: 1 / 15, cart: 1 / 9.5 }; // (seconds a shot takes per unit: it is sent where they will be)
     function fire(f, fx, fz, tg) {
       const r = f.rank, k = f.w.k;
       if (k === 'gun') { const nS = 1 + r; for (let i = 0; i < nS; i++) { const o = (i - (nS - 1) / 2) * 0.13; shoot(f, 'tag', Math.sin(f.face + o), Math.cos(f.face + o)); } }
       else if (k === 'cannon') { shoot(f, 'shirt', fx, fz); ctx.tone({ type: 'sine', f0: 200, f1: 90, dur: 0.12, vol: 0.05 }); }
-      else if (k === 'mop') { f.sw = 0.001; const reach = rangeOf(f); near(f.x, f.z, reach + 0.2, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez) - (s.boss ? BOSS_R : 0); if (d < reach && (ex * fx + ez * fz) / (d || 1) > -0.2) hurt(s, 3 + r, f, ex / (d || 1) * 6, ez / (d || 1) * 6); }); }
-      else if (k === 'blower') { const rg = rangeOf(f); near(f.x, f.z, rg + 0.2, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez) - (s.boss ? BOSS_R : 0); if (d < rg && (ex * fx + ez * fz) / (d || 1) > 0.86) hurt(s, 0.42 * (1 + r * 0.35), f, fx * 1.8, fz * 1.8); }); }
+      else if (k === 'mop') { f.sw = 0.001; const reach = rangeOf(f); near(f.x, f.z, reach + 0.2, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez) - (s.boss ? BOSS_R : 0); if (d < reach && (ex * fx + ez * fz) / (d || 1) > -0.2) hurt(s, 2.8 + r * 0.6, f, ex / (d || 1) * 6, ez / (d || 1) * 6); }); }
+      else if (k === 'blower') { const rg = rangeOf(f); near(f.x, f.z, rg + 0.2, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, d = Math.hypot(ex, ez) - (s.boss ? BOSS_R : 0); if (d < rg && (ex * fx + ez * fz) / (d || 1) > 0.86) hurt(s, 0.36 * (1 + r * 0.28), f, fx * 1.8, fz * 1.8); }); }
       else if (k === 'scanner') { // a beam that goes through every shopper in a line
-        const len = f.w.range, dmg = 2.2 + r; f.beamT = 0.09; f.beam.scale.z = len; f.beam.visible = true;
-        near(f.x + fx * len / 2, f.z + fz * len / 2, len / 2 + 0.5, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, along = ex * fx + ez * fz; if (along < 0 || along > len) return; if (Math.abs(ex * fz - ez * fx) < 0.5 * s.t.s) hurt(s, dmg, f, fx * 2, fz * 2); });
+        const len = f.w.range, dmg = 3.4 + r * 1.4; f.beamT = 0.09; f.beam.scale.z = len; f.beam.visible = true;
+        near(f.x + fx * len / 2, f.z + fz * len / 2, len / 2 + 0.5, s => { if (s.z < -10.9) return; const ex = s.x - f.x, ez = s.z - f.z, along = ex * fx + ez * fz; if (along < 0 || along > len) return; if (Math.abs(ex * fz - ez * fx) < 0.62 * s.t.s) hurt(s, dmg, f, fx * 2, fz * 2); });
         ctx.tone({ type: 'square', f0: 1850, f1: 1850, dur: 0.05, vol: 0.03 });
       } else if (k === 'rocket') { // lob fireworks onto the target
-        const ex = tg ? tg.x : f.x + fx * 7, ez = tg ? tg.z : f.z + fz * 7, nR = r >= 2 ? 3 : 1;
-        for (let i = 0; i < nR && R.length < 24; i++) { const o = (i - (nR - 1) / 2) * 1.5; R.push({ f, x0: f.x, z0: f.z, x1: ex + fz * o, z1: ez - fx * o, t: -i * 0.08, c: new THREE.Color().setHSL(Math.random(), 0.9, 0.6), r: 2.0 + r * 0.3, dmg: 3.5 }); }
+        const ex = tg ? tg.x + (tg.vx || 0) * 0.5 : f.x + fx * 7, ez = tg ? tg.z + (tg.vz || 0) * 0.5 : f.z + fz * 7, nR = r >= 2 ? 3 : 1;
+        for (let i = 0; i < nR && R.length < 24; i++) { const o = (i - (nR - 1) / 2) * 1.5; R.push({ f, x0: f.x, z0: f.z, x1: ex + fz * o, z1: ez - fx * o, t: -i * 0.08, c: new THREE.Color().setHSL(Math.random(), 0.9, 0.6), r: 2.2 + r * 0.35, dmg: 4.5 + r * 0.5 }); }
         ctx.tone({ type: 'sawtooth', f0: 300, f1: 900, dur: 0.25, vol: 0.035 });
       } else if (k === 'cart') { // send a cart rolling through them
         if (CT.length < 16) CT.push({ f, x: f.x + fx * 0.7, z: f.z + fz * 0.7, vx: fx * 9.5, vz: fz * 9.5, a: Math.atan2(fx, fz), life: f.w.range / 9.5, hit: new Set(), dmg: 3 + r });
@@ -503,7 +577,7 @@ export default {
     }
     function promote(f) {
       f.rank++; const rk = RANKS[f.rank]; title(`${f.seat.name}: ${rk.name}`, UPS[f.w.k], 1.8); ctx.vibrate(f.seat, 160); ctx.sfx('ding', 0.6, 1.5);
-      ctx.status(f.seat, { msg: `PROMOTED: ${rk.name}` }); const row = el.rows[F.indexOf(f)]; row.children[2].innerHTML = f.w.name + stars(f.rank); row.classList.remove('promo'); void row.offsetWidth; row.classList.add('promo');
+      note(f, `PROMOTED: ${rk.name}`); const row = el.rows[F.indexOf(f)]; row.children[2].innerHTML = f.w.hud + stars(f.rank); row.classList.remove('promo'); void row.offsetWidth; row.classList.add('promo');
     }
 
     // the camera: the three doors and the whole crew, as close as that can be
@@ -514,30 +588,28 @@ export default {
       if (boss && boss.on && !boss.fall) shot.add(boss.x, 4, boss.z);
       shot.aim(dt, { near: 21, far: 60, cx: 3, cz0: -6, cz1: 1 });
     }
-    aim(0); G.resize = () => aim(0);
+    aim(0); G.resize = () => aim(0); G.onQuality = q => { CAP = capAt(q); };
     G.update = dt => {
       T += dt; if ((titleT -= dt) <= 0) el.title.classList.remove('on');
       const play = phase === 'play';
       if (phase === 'intro') {
         pt -= dt; const c = Math.ceil(pt);
-        if (!ctx.test && c <= 3 && c >= 1 && c !== lastCount) { lastCount = c; title(String(c), 'they are pressing on the glass', 0.95); ctx.tone({ type: 'square', f0: 660, f1: 660, dur: 0.1, vol: 0.05 }); }
+        if (!ctx.test && c <= 3 && c >= 1 && c !== lastCount) { lastCount = c; title(String(c), 'they are pressing on the glass', 0.95, 1); ctx.tone({ type: 'square', f0: 660, f1: 660, dur: 0.1, vol: 0.05 }); }
         if (pt <= 0) { phase = 'play'; T = 0; slideT = 0.001; for (const s of S) s.hold = false; ctx.banner('DOORS OPEN!', '', 1); ctx.sfx('ding'); }
       }
       else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
       if (slideT > 0 && slideT < 1) { slideT = Math.min(1, slideT + dt / 0.7); glass(1 - (1 - slideT) ** 2); }
       if (play) {
         // the hours of the night
-        const h = Math.min(3, Math.floor(T / HOUR)); if (h !== hour) { hour = h; title(`${HOURS[h].t}: ${HOURS[h].name}`, HOURS[h].say, 2.2); el.hour.textContent = `${HOURS[h].t} · ${HOURS[h].name}`; ctx.sfx('ding', 0.6, 0.8); }
+        const h = Math.min(3, Math.floor(T / HOUR)); if (h !== hour) { hour = h; title(`${HOURS[h].t}: ${HOURS[h].name}`, HOURS[h].say, 2.2, 1); el.hour.textContent = `${HOURS[h].t} · ${HOURS[h].name}`; ctx.sfx('ding', 0.6, 0.8); }
         // the horde comes faster and faster; a doorbuster rush at one door every 45 s
-        const TE = Math.min(T, 140) + Math.max(0, T - 140) * 0.55, ranks = F.reduce((a, f) => a + f.rank, 0), rate = (1.2 + TE * 0.055) * (0.55 + n * 0.22) * HORDE * (1 + ranks * 0.06); spawnAcc += dt * rate;
-        const wC = hour === 1 ? 0.7 : 0.35, wS = hour === 2 ? 0.62 : 0.25, wM = hour === 3 ? Math.max(0.08, T > 50 ? 0.05 + T * 0.0004 : 0) * 2.2 : T > 50 ? 0.05 + T * 0.0004 : 0, wR = (hour === 1 ? 0.38 : hour > 1 ? 0.22 : T > 10 ? 0.1 : 0) * LOOT, wT = 0.4 + wC + wS + wM + wR;
+        const TE = Math.min(T, 140) + Math.max(0, T - 140) * 0.25, ranks = F.reduce((a, f) => a + f.rank, 0), rate = (1.2 + TE * 0.055) * (0.16 + n * 0.21) * HORDE * (1 + ranks * 0.06); spawnAcc += dt * rate;
+        const wC = hour === 1 ? 0.7 : 0.35, wS = hour === 2 ? 0.62 : 0.25, wM = hour === 3 ? Math.max(0.08, T > 50 ? 0.05 + T * 0.0004 : 0) * 1.5 : T > 50 ? 0.05 + T * 0.0004 : 0, wR = (hour === 1 ? 0.38 : hour > 1 ? 0.22 : T > 10 ? 0.1 : 0) * LOOT, wT = 0.4 + wC + wS + wM + wR;
         while (spawnAcc >= 1) { spawnAcc -= 1; let r = Math.random() * wT; const k = (r -= 0.4) < 0 ? 0 : (r -= wC) < 0 ? 1 : (r -= wS) < 0 ? 2 : (r -= wM) < 0 ? 3 : 4; spawn(TYPES[k]); }
         if (!bossCalled && T >= BOSS_AT && BOSS_AT > 0) callBoss();
-        if (T >= nextBust) { nextBust += 45; const door = (Math.random() * 3) | 0; for (let i = 0; i < (20 + n * 6) * HORDE; i++) spawn(TYPES[i % 7 === 0 ? 3 : i % 3 === 0 ? 4 : 1], door); title('DOORBUSTER DEAL', `at the ${DOOR_NAME[door]} doors`, 1.8); ctx.sfx('ding', 0.6, 0.7); }
+        if (T >= nextBust) { nextBust += 45; const door = (Math.random() * 3) | 0; for (let i = 0; i < (5 + n * 5) * HORDE; i++) spawn(TYPES[i % 7 === 0 ? 3 : i % 3 === 0 ? 4 : 1], door); title('DOORBUSTER DEAL', `at the ${DOOR_NAME[door]} doors`, 1.8, 1); ctx.sfx('ding', 0.6, 0.7); }
         if ((crateT -= dt) <= 0) { crateT = 14 + Math.random() * 6; spawnCrate(); }
         if (T >= CLOSE) end(true);
-        // a slow machine draws fewer shoppers
-        slowT = dt > 1 / 32 ? slowT + dt : Math.max(0, slowT - dt); if (slowT > 3 && CAP > 120 && !ctx.test) { CAP -= 40; slowT = 0; }
         // the shutters
         for (const sh of SH) {
           if (sh.t > 0) { if ((sh.t -= dt) <= 0) shutter(sh, false); continue; }
@@ -560,25 +632,27 @@ export default {
       // ----- the crew -----
       for (const f of F) {
         const st = f.ch.st, c = ctx.ctl(f.seat), bot = f.seat.bot ? botCtl(f) : null; let sx = bot ? bot.x : c.x, sy = bot ? bot.y : c.y; const sm = Math.hypot(sx, sy); if (sm > 1) { sx /= sm; sy /= sm; }
-        f.boost -= dt; f.jack -= dt; f.inv -= dt; f.hurtT += dt; f.jackM.visible = f.jack > 0;
+        if (f.say > 0 && (f.say -= dt) <= 0) note(f, ''); f.boost -= dt; f.jack -= dt; f.inv -= dt; f.hurtT += dt; f.jackM.visible = f.jack > 0;
         if (f.beam && (f.beamT -= dt) <= 0) f.beam.visible = false;
         if (f.down) {
           st.move = 'tumble'; f.vx = f.vz = 0; const helper = F.find(o => o !== f && !o.down && Math.hypot(o.x - f.x, o.z - f.z) < 1.6);
           f.rev = helper ? f.rev + dt : Math.max(0, f.rev - dt * 0.5); f.help.visible = Math.floor(T * 4) % 2 === 0 || !!helper;
-          if (f.rev >= 2) { f.down = false; f.hp = 55; f.inv = 2; f.rev = 0; f.help.visible = false; title(`${helper.seat.name} got ${f.seat.name} back up`, 'back to work'); ctx.status(f.seat, { msg: 'Back on shift' }); ctx.vibrate(f.seat, 80); }
-        } else if (!play) { st.move = phase === 'over' ? (won ? 'cheer' : 'sulk') : 'stand'; f.vx = f.vz = 0; if (f.gust) f.gust.visible = false; }
+          if (f.rev >= 2) { f.down = false; f.hp = 55; f.inv = 2; f.rev = 0; f.idle = 0; f.help.visible = false; title(`${helper.seat.name} got ${f.seat.name} back up`, 'back to work'); note(f, 'Back on shift'); ctx.vibrate(f.seat, 80); }
+        } else if (phase === 'over') { st.move = won ? 'cheer' : 'sulk'; f.vx = f.vz = 0; if (f.gust) f.gust.visible = false; }
         else {
-          const sp = f.jack > 0 ? 8.2 : 5.2;
+          const sp = f.jack > 0 ? 8.8 : 5.9; // (before midnight the crew can walk to where they want to stand)
           f.vx += (sx * sp - f.vx) * Math.min(1, dt * 12); f.vz += (-sy * sp - f.vz) * Math.min(1, dt * 12);
           // the weapon
-          const aimed = !bot && Math.hypot(c.ax || 0, c.ay || 0) > 0.35, ax = aimed ? c.ax : 0, az = aimed ? -c.ay : 0, am = Math.hypot(ax, az) || 1;
+          const aimed = !bot && Math.hypot(c.ax || 0, c.ay || 0) > 0.3, ax = aimed ? c.ax : 0, az = aimed ? -c.ay : 0, am = Math.hypot(ax, az) || 1; let shot = false, dx = 0, dz = 0;
+          if (!bot && play) { f.idle = aimed || sm > 0.12 ? 0 : f.idle + dt; const off = f.idle > BREAK_T; if (off !== f.off) { f.off = off; f.rest.visible = off; note(f, off ? 'ON BREAK: move a stick' : '', 0); } } // nobody at the stick: no shoppers stopped, or a sleeping phone wins the night
           f.cd -= dt * (f.boost > 0 && f.w.k !== 'blower' ? 2 : 1);
-          const tg = target(f, ax / am, az / am, aimed && f.w.k !== 'mop'); let shot = false, dx = 0, dz = 0;
-          if (tg) { dx = tg.x - f.x; dz = tg.z - f.z; if (aimed) { dx = ax; dz = az; } shot = true; }
-          if (shot) { f.aimT = 0.35; let d = Math.atan2(dx, dz) - f.face; d = Math.atan2(Math.sin(d), Math.cos(d)); f.face += d * Math.min(1, dt * 18); }
+          if (!play || f.off) f.tg = null; else if ((f.scan -= dt) <= 0 || !f.tg || !f.tg.on || f.tg.fall || aimed) { f.scan = 0.1; f.tg = target(f, ax / am, az / am, aimed); }
+          const tg = f.tg;
+          if (tg) { dx = tg.x - f.x; dz = tg.z - f.z; const ld = Math.sqrt(dx * dx + dz * dz) * (LEAD[f.w.k] || 0); dx += tg.vx * ld; dz += tg.vz * ld; shot = true; }
+          if (shot || aimed) { f.aimT = 0.35; if (!shot) { dx = ax; dz = az; } let d = Math.atan2(dx, dz) - f.face; d = Math.atan2(Math.sin(d), Math.cos(d)); f.face += d * Math.min(1, dt * 18); if (Math.abs(d) > 0.6) shot = false; } // (turn first, then fire)
           else if (Math.hypot(f.vx, f.vz) > 0.4 && (f.aimT -= dt) <= 0) { let d = Math.atan2(f.vx, f.vz) - f.face; d = Math.atan2(Math.sin(d), Math.cos(d)); f.face += d * Math.min(1, dt * 12); }
-          if (f.gust) { f.gust.visible = shot; f.gust.scale.setScalar(rangeOf(f) / 5); }
-          if (shot && f.cd <= 0) { f.cd = cdOf(f); fire(f, Math.sin(f.face), Math.cos(f.face), aimed ? null : tg); }
+          if (f.gust) { f.gust.visible = !!tg; const k = rangeOf(f) / 5; f.gust.scale.set(k, 1, k * (0.8 + (T * 3 % 1) * 0.2)); }
+          if (shot && f.cd <= 0) { f.cd = cdOf(f); fire(f, Math.sin(f.face), Math.cos(f.face), tg); }
           if (f.sw > 0) { f.sw += dt; st.move = 'swing'; st.swingT = Math.min(1, f.sw / 0.3); if (f.sw >= 0.3) f.sw = 0; }
           else st.move = f.jack > 0 ? 'drive' : Math.hypot(f.vx, f.vz) > 0.5 ? 'run' : 'stand';
           st.rate = 12;
@@ -597,8 +671,9 @@ export default {
 
       // ----- the horde -----
       const up = F.filter(f => !f.down); hit.fill(0);
-      cams.length = 0; for (const s of S) if (s.on && !s.fall && s.film) cams.push(s);
-      let bi = 0, ci = 0, ri = 0, carriedNow = 0;
+      thieves = 0; for (const s of S) if (s.on && !s.fall && s.goal === 'loot') thieves++; // (no more than so many at once are after the TVs, or one rush empties the pallet in ten seconds; the rest come for the crew)
+      cams.length = 0; for (const s of S) if (s.on && !s.fall && s.film) { let lone = true; for (const c of cams) if ((c.x - s.x) ** 2 + (c.z - s.z) ** 2 < 12) { lone = false; break; } if (lone && cams.length < 10) cams.push(s); } // (streamers side by side are one stream, or the floor drowns in rings)
+      let hi = 0, bi = 0, ci = 0, ri = 0, carriedNow = 0; const shoveK = 1 - Math.exp(-dt * 42), holdK = 1 - Math.exp(-dt * 6.3), crewK = 1 - Math.exp(-dt * 17), slipK = Math.exp(-dt * 6.3), damp = Math.exp(-dt * 6); // (the same at 30 and at 120 frames a second)
       for (const s of S) {
         if (!s.on) continue;
         if (s.boss) { bossStep(s, dt); continue; }
@@ -618,27 +693,27 @@ export default {
               go = false; look = PAL; s.grab += dt;
               if (s.grab >= GRAB && stock > 0) { s.grab = 0; s.tv = true; stock--; grabbed++; showStock(); el.stock.classList.remove('save'); void el.stock.offsetWidth; el.stock.classList.add('hit'); ctx.noise && ctx.noise({ dur: 0.08, vol: 0.04, f: 500 }); if (titleT < 0.3) title('TV GRABBED', 'stop them before the doors', 1.1); }
             } else {
-              let tgt = null; for (const f of up) if (Math.hypot(f.x - s.x, f.z - s.z) < 1.4) tgt = f;
+              let tgt = null; for (const f of up) if ((f.x - s.x) ** 2 + (f.z - s.z) ** 2 < 1.96) tgt = f;
               const h = tgt || distTV[cz(s.z) * GW + cx(s.x)] === 0 ? null : stepTo(distTV, s); if (tgt) { tx = tgt.x - s.x; tz = tgt.z - s.z; } else if (h) { tx = h[0]; tz = h[1]; } else { tx = PAL.x - s.x; tz = PAL.z - s.z; }
             }
           } else {
             // a livestreamer stops to film the nearest employee
-            let tgt = null, td = t.k === 'streamer' ? CAM_R : 3.2; if (paT <= 0) for (const f of up) { const d = Math.hypot(f.x - s.x, f.z - s.z); if (d < td) { td = d; tgt = f; } }
+            let tgt = null, td = t.k === 'streamer' ? CAM_R : 3.2; if (paT <= 0) for (const f of up) { const d = Math.sqrt((f.x - s.x) ** 2 + (f.z - s.z) ** 2); if (d < td) { td = d; tgt = f; } }
             if (tgt && t.k === 'streamer') { go = false; look = tgt; s.film = s.z > -10.4; }
             else if (tgt) { tx = tgt.x - s.x; tz = tgt.z - s.z; }
             else { const h = stepTo(dist, s); if (h) { tx = h[0]; tz = h[1]; } else { tx = nearDoor(s.x) - s.x; tz = 1; } }
           }
           if (s.tv) carriedNow++;
           s.ph += dt * (s.slip > 0 || !go ? (s.grab > 0 ? 14 : 0) : 9);
-          const tm = Math.hypot(tx, tz) || 1, wet = inPuddle(s.x, s.z);
+          const tm = Math.sqrt(tx * tx + tz * tz) || 1, wet = inPuddle(s.x, s.z);
           if (wet && !s.wet && Math.random() < 0.4) s.slip = 1.3; s.wet = wet; s.slip -= dt;
           let hype = false; for (const c of cams) if (c !== s && (c.x - s.x) ** 2 + (c.z - s.z) ** 2 < HYPE_R * HYPE_R) { hype = true; break; }
           const sp = !go || s.slip > 0 ? 0 : t.sp * (1 + T * 0.0025) * (wet ? 0.4 : 1) * (paT > 0 && !s.tv ? 1.25 : 1) * (hype ? 1.35 : 1) * (s.tv ? 0.85 : 1);
           s.vx += (tx / tm * sp - s.vx) * Math.min(1, dt * 6); s.vz += (tz / tm * sp - s.vz) * Math.min(1, dt * 6);
-          if (s.slip > 0) { s.vx *= 0.9; s.vz *= 0.9; }
+          if (s.slip > 0) { s.vx *= slipK; s.vz *= slipK; }
           // shove apart from the shoppers around
           shove(s); const px = SHV[0], pz = SHV[1];
-          s.x += (s.vx + s.kx) * dt + px * (s.hold ? 0.1 : 0.5); s.z += (s.vz + s.kz) * dt + pz * (s.hold ? 0.1 : 0.5); const damp = Math.exp(-dt * 6); s.kx *= damp; s.kz *= damp;
+          s.x += (s.vx + s.kx) * dt + px * (s.hold ? holdK : shoveK); s.z += (s.vz + s.kz) * dt + pz * (s.hold ? holdK : shoveK); s.kx *= damp; s.kz *= damp;
           for (const b of solids) { const dx = s.x - b.x, dz = s.z - b.z, ox = b.hx + SRAD - Math.abs(dx), oz = b.hz + SRAD - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) s.x += Math.sign(dx || 1) * ox; else s.z += Math.sign(dz || 1) * oz; } }
           s.x = Math.max(-HX + SRAD, Math.min(HX - SRAD, s.x)); s.z = Math.max(ZMIN + 0.3, Math.min(HZ - SRAD, s.z));
           if (look) { let d = Math.atan2(look.x - s.x, look.z - s.z) - s.face; d = Math.atan2(Math.sin(d), Math.cos(d)); s.face += d * Math.min(1, dt * 8); }
@@ -650,20 +725,22 @@ export default {
             continue;
           }
           // grab at the staff (TV carriers are too busy)
-          if (play && !s.tv && !s.hold) for (let q = 0; q < n; q++) { const f = F[q]; if (f.down) continue; const dx = f.x - s.x, dz = f.z - s.z, d = Math.hypot(dx, dz); if (d < 0.78) { if (f.jack <= 0 && f.inv <= 0) hit[q] += t.dps; if (d > 1e-3) { const k = (0.78 - d) / d * 0.25; f.x += dx * k; f.z += dz * k; s.x -= dx * k; s.z -= dz * k; } } }
+          if (play && !s.tv && !s.hold) for (let q = 0; q < n; q++) { const f = F[q]; if (f.down) continue; const dx = f.x - s.x, dz = f.z - s.z; if (dx < 0.78 && dx > -0.78 && dz < 0.78 && dz > -0.78) { const d = Math.sqrt(dx * dx + dz * dz); if (d < 0.78) { if (f.jack <= 0 && f.inv <= 0) hit[q] += t.dps; if (d > 1e-3) { const k = (0.78 - d) / d * crewK; f.x += dx * k; f.z += dz * k; s.x -= dx * k; s.z -= dz * k; } } } }
           dum.position.set(s.x, Math.abs(Math.sin(s.ph)) * 0.08, s.z); dum.rotation.set(s.slip > 0 ? -1.2 : s.grab > 0 ? 0.35 : 0, s.face, s.slip > 0 ? 0 : Math.sin(s.ph) * 0.08, 'YXZ');
-          if (s.film && ri < 32) { accD.position.set(s.x, 0.04, s.z); accD.rotation.set(0, 0, 0); accD.scale.setScalar(HYPE_R * (0.96 + Math.sin(T * 5 + s.i) * 0.04)); accD.updateMatrix(); camM.setMatrixAt(ri++, accD.matrix); }
+          if (s.film && ri < 32 && phase !== 'over' && cams.includes(s)) { accD.position.set(s.x, 0.04, s.z); accD.rotation.set(0, 0, 0); accD.scale.setScalar(HYPE_R * (0.96 + Math.sin(T * 5 + s.i) * 0.04)); accD.updateMatrix(); camM.setMatrixAt(ri++, accD.matrix); }
         }
         dum.scale.setScalar(s.t.s); dum.updateMatrix();
         bodyM.setMatrixAt(bi, dum.matrix); bodyM.setColorAt(bi, col.setHex(s.t.body)); headM.setMatrixAt(bi, dum.matrix); headM.setColorAt(bi, s.sk);
-        const [sz, ps] = ACC[s.t.k]; accD.position.set(ps[0], ps[1], ps[2]); accD.rotation.set(0, 0, 0); accD.scale.set(sz[0], sz[1], sz[2]); accD.updateMatrix(); accD.matrix.premultiply(dum.matrix);
+        const ac = ACC[s.t.k], sz = ac[0], ps = ac[1]; accD.position.set(ps[0], ps[1], ps[2]); accD.rotation.set(0, 0, 0); accD.scale.set(sz[0], sz[1], sz[2]); accD.updateMatrix(); accD.matrix.premultiply(dum.matrix);
         accM.setMatrixAt(bi, accD.matrix); accM.setColorAt(bi, col.setHex(s.t.acc)); bi++;
-        if (s.tv && ci < 64) { accD.position.set(0, 1.72, 0.05); accD.rotation.set(0.15, 0, 0); accD.scale.set(0.8, 0.8, 0.8); accD.updateMatrix(); accD.matrix.premultiply(dum.matrix); carryM.setMatrixAt(ci++, accD.matrix); }
+        if (s.tv && ci < 64) { accD.position.set(0, 1.72, 0.05); accD.rotation.set(0.15, 0, 0); accD.scale.set(0.8, 0.8, 0.8); accD.updateMatrix(); accD.matrix.premultiply(dum.matrix); carryM.setMatrixAt(ci++, accD.matrix); // and a red arrow over every thief, so the whole room sees where the TV is going
+          accD.position.set(s.x, 3.1 + Math.sin(T * 9 + s.i) * 0.18, s.z); accD.rotation.set(0, T * 3, 0); accD.scale.setScalar(1); accD.updateMatrix(); thiefM.setMatrixAt(hi++, accD.matrix); }
       }
       for (const m of [bodyM, headM, accM]) flush(m, bi);
-      flush(carryM, ci); flush(camM, ri);
+      for (let k = FLY.length - 1; k >= 0; k--) { const e = FLY[k]; e.t += dt / 0.55; if (e.t >= 1) { FLY.splice(k, 1); showStock(); continue; } const q = e.t; accD.position.set(e.x + (PAL.x - e.x) * q, e.y + Math.sin(q * PI) * 2.6 + q * 0.6, e.z + (PAL.z - e.z) * q); accD.rotation.set(0, q * PI * 2, 0); accD.scale.setScalar(0.9); accD.updateMatrix(); carryM.setMatrixAt(ci++, accD.matrix); }
+      flush(carryM, ci); flush(camM, ri); flush(thiefM, hi);
       carried = carriedNow;
-      if (play && stock + carried <= 0) end(false, 'sold');
+      if (play && stock + carried + (boss && boss.on && !boss.fall ? boss.tvs : 0) <= 0) end(false, 'sold'); // (what is in her basket can still be won back)
 
       // ----- damage to the crew -----
       sndT -= dt;
@@ -673,7 +750,7 @@ export default {
         else if (f.hurtT > 2.5) f.hp = Math.min(100, f.hp + 12 * dt);
         if (f.hp <= 0) {
           f.hp = 0; f.down = true; f.downs++; f.rev = 0; f.sw = 0; f.task = null; if (f.gust) f.gust.visible = false; snd('bf-down', 0.6); ctx.vibrate(f.seat, 300);
-          ctx.status(f.seat, { msg: 'DOWN! A friend has to stand next to you' }); title(`${f.seat.name} got trampled`, n > 1 ? 'stand next to them' : 'that is the night');
+          note(f, 'DOWN! A friend has to stand next to you', 0); title(`${f.seat.name} got trampled`, n > 1 ? 'stand next to them' : 'that is the night');
           // the shoppers who trampled them back off a little
           near(f.x, f.z, 2.4, s => { const dx = s.x - f.x, dz = s.z - f.z, d = Math.hypot(dx, dz) || 1; s.kx += dx / d * 6; s.kz += dz / d * 6; });
           if (F.every(o => o.down)) end(false, 'down');
@@ -684,8 +761,8 @@ export default {
       let ti = 0, si = 0;
       for (let k = B.length - 1; k >= 0; k--) {
         const b = B[k]; b.life -= dt; b.x += b.vx * dt; b.z += b.vz * dt; let gone = b.life <= 0 || tallAt(b.x, b.z);
-        if (!gone) near(b.x, b.z, 0.6, s => { if (gone || s.fall || s.hold) return; if (Math.hypot(s.x - b.x, s.z - b.z) < 0.42 * s.t.s) { gone = true; if (b.k === 'tag') hurt(s, 1.4, b.f, b.vx * 0.04, b.vz * 0.04); else blast(b.x, b.z, 1.7 + b.f.rank * 0.4, 3 + b.f.rank, b.f, 0xfff1a8); } });
-        if (gone) { if (b.k === 'shirt' && b.life <= 0) blast(b.x, b.z, 1.7 + b.f.rank * 0.4, 3 + b.f.rank, b.f, 0xfff1a8); B.splice(k, 1); continue; }
+        if (!gone) near(b.x, b.z, 0.6, s => { if (gone || s.fall || s.hold) return; if (Math.hypot(s.x - b.x, s.z - b.z) < 0.42 * s.t.s) { gone = true; if (b.k === 'tag') hurt(s, 1.9, b.f, b.vx * 0.04, b.vz * 0.04); else blast(b.x, b.z, 1.7 + b.f.rank * 0.4, 3 + b.f.rank, b.f, b.c.getHex()); } });
+        if (gone) { if (b.k === 'shirt' && b.life <= 0) blast(b.x, b.z, 1.7 + b.f.rank * 0.4, 3 + b.f.rank, b.f, b.c.getHex()); B.splice(k, 1); continue; }
         dum.position.set(b.x, 0.9, b.z); dum.rotation.set(0, b.a + (b.k === 'shirt' ? T * 12 : 0), 0); dum.scale.setScalar(1); dum.updateMatrix();
         if (b.k === 'tag') tagM.setMatrixAt(ti++, dum.matrix); else { shirtM.setMatrixAt(si, dum.matrix); shirtM.setColorAt(si++, b.c); }
       }
@@ -709,7 +786,7 @@ export default {
         dum.position.set(c.x, Math.abs(Math.sin(T * 30 + k)) * 0.03, c.z); dum.rotation.set(0, c.a, 0); dum.scale.setScalar(1); dum.updateMatrix(); cartM.setMatrixAt(ki++, dum.matrix);
       }
       flush(cartM, ki);
-      couponsStep(dt);
+      couponsStep(dt); bitsStep(dt);
       // blast rings fade out
       let fi = 0;
       for (let k = FX.length - 1; k >= 0; k--) { const e = FX[k]; e.t += dt / 0.4; if (e.t >= 1) { FX.splice(k, 1); continue; } accD.position.set(e.x, 0.06, e.z); accD.rotation.set(0, 0, 0); accD.scale.setScalar(e.r * (0.35 + 0.65 * e.t)); accD.updateMatrix(); fxM.setMatrixAt(fi, accD.matrix); fxM.setColorAt(fi++, col.copy(e.c).multiplyScalar(1 - e.t)); }
@@ -722,16 +799,17 @@ export default {
       }
       flush(shutM, SH.some(sh => sh.h > 0.03) ? 3 : 0); flush(padM, 3);
 
+      F.forEach((f, i) => { dum.position.set(f.x, 0.035, f.z); dum.rotation.set(0, f.face, 0); dum.scale.setScalar(f.off ? 0.8 : 1); dum.updateMatrix(); puckM.setMatrixAt(i, dum.matrix); }); flush(puckM, n);
       for (const f of F) { f.ch.root.position.set(f.x, 0, f.z); f.ch.root.rotation.y = f.face; f.ch.root.visible = !(f.inv > 0 && f.inv < 3 && Math.floor(T * 14) % 2 === 0); f.ch.update(T, dt); }
       for (const k of crates) { k.m.rotation.y = T * 1.5; k.m.position.y = 0.5 + Math.sin(T * 3) * 0.1; }
       for (let k = puddles.length - 1; k >= 0; k--) if ((puddles[k].t -= dt) <= 0) dropPuddle(puddles[k]);
 
       aim(dt);
       // ----- the HUD -----
-      el.clock.textContent = phase === 'over' ? (won ? 'CLOSED' : fmt(CLOSE - T)) : fmt(CLOSE - (play ? T : 0)); el.sign.classList.toggle('low', play && CLOSE - T < 30);
-      const inN = S.reduce((a, s) => a + (s.on && !s.fall && s.z > -10.5 ? 1 : 0), 0); if (inN !== shownIn) { shownIn = inN; el.inside.textContent = inN; }
-      const sn = String(stock); if (el.stockN.textContent !== sn) el.stockN.textContent = sn; el.stock.classList.toggle('low', stock <= Math.max(3, STOCK * 0.2));
-      F.forEach((f, i) => { const r = el.rows[i]; r.children[1].firstChild.style.transform = `scaleX(${(f.hp / 100).toFixed(3)})`; r.children[3].textContent = f.ko; r.classList.toggle('down', f.down); r.classList.toggle('pow', f.boost > 0 || f.jack > 0); });
+      put(el, 'ck', el.clock, phase === 'over' ? (won ? 'CLOSED' : fmt(CLOSE - T)) : fmt(CLOSE - (play ? T : 0))); el.sign.classList.toggle('low', play && CLOSE - T < 30);
+      let inN = 0; for (const s of S) if (s.on && !s.fall && s.z > -10.5) inN++; if (inN !== shownIn) { shownIn = inN; el.inside.textContent = inN; }
+      put(el, 'sk', el.stockN, stock); el.stock.classList.toggle('low', stock <= Math.max(3, STOCK * 0.2));
+      for (let i = 0; i < n; i++) { const f = F[i], r = el.rows[i], h = Math.round(f.hp) / 100; if (h !== f.ui.h) { f.ui.h = h; r.children[1].firstChild.style.transform = `scaleX(${h})`; } put(f.ui, 'ko', r.children[3], f.ko); r.classList.toggle('down', f.down); r.classList.toggle('rest', !!f.off && !f.down); r.classList.toggle('pow', f.boost > 0 || f.jack > 0); }
     };
 
     function end(closed, how = '') {
@@ -739,15 +817,16 @@ export default {
       const lasted = Math.min(T, CLOSE), newBest = closed ? lasted > best + 0.5 || !best : lasted > best + 0.5; if (newBest) try { localStorage.setItem('ae-bf-best', String(Math.round(lasted))); } catch (e) { }
       const top = Math.max(...F.map(f => f.ko)), tops = F.filter(f => f.ko === top && top > 0), big = closed || (newBest && best > 0), crewSip = Math.floor(stolen / 8);
       const slayer = bossOut === 1 ? F.reduce((a, f) => f.bd > a.bd ? f : a, F[0]) : null; if (boss && boss.on && !boss.fall) { lane.visible = false; CP.length = 0; }
+      if (closed) el.sign.firstElementChild.textContent = 'THE STORE IS';
       if (closed) for (const s of S) if (s.on && !s.fall) { s.slip = 99; }
       ctx.sfx('ding', 0.7, closed ? 1.2 : 0.6);
-      title(closed ? 'THE STORE IS CLOSED' : why === 'sold' ? 'SOLD OUT' : 'The store fell', closed ? `${stock} of ${STOCK} TVs still on the pallet` : why === 'sold' ? `every doorbuster TV walked out after ${fmt(lasted)}` : `you lasted ${fmt(lasted)}${newBest ? ', a new crew best' : ''}`, pt);
+      title(closed ? 'THE STORE IS CLOSED' : why === 'sold' ? 'SOLD OUT' : 'The store fell', closed ? `${stock} of ${STOCK} TVs still on the pallet` : why === 'sold' ? `every doorbuster TV walked out after ${fmt(lasted)}` : `you lasted ${fmt(lasted)}${newBest ? ', a new crew best' : ''}`, pt, 1);
       G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(3, f.downs) + crewSip + (bossOut === -1 ? 1 : 0), give: (tops.includes(f) ? (big ? 3 : 1) : 0) + (f === slayer ? 2 : 0), win: tops.includes(f), note: `Stopped ${f.ko} · ${RANKS[f.rank].name.toLowerCase()} · down ${f.downs}x${f === slayer ? ' · beat the boss' : ''}${crewSip ? ` · ${stolen} TVs gone` : ''}` }));
       G.headline = closed ? `The crew held the store until closing with ${stock} TVs left${tops.length ? `, ${tops.map(f => f.seat.name).join(' & ')} stopped the most` : ''}` : why === 'sold' ? `Sold out: every doorbuster TV walked out after ${fmt(lasted)}` : `The shoppers took the store after ${fmt(lasted)}${newBest ? ' (a new crew best)' : ''}`;
       for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: closed ? 'Store closed!' : why === 'sold' ? 'Sold out' : 'Overrun', body: `You stopped ${f.ko} shoppers, made ${RANKS[f.rank].name.toLowerCase()} and went down ${f.downs} time${f.downs === 1 ? '' : 's'}.` });
     }
     G.dispose = () => {
-      for (const f of F) { f.ch.hold(null); f.ch.dispose(); f.prop.traverse(o => o.isMesh && o.geometry.dispose()); f.jackM.traverse(o => o.isMesh && o.geometry.dispose()); for (const t of [f.tag, f.help]) { t.material.map.dispose(); t.material.dispose(); } }
+      for (const f of F) { f.ch.hold(null); f.ch.dispose(); f.prop.traverse(o => o.isMesh && o.geometry.dispose()); f.jackM.traverse(o => o.isMesh && o.geometry.dispose()); for (const t of [f.tag, f.help, f.rest]) if (t) { t.material.map.dispose(); t.material.dispose(); } }
       for (const k of crates) k.m.traverse(o => { if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } });
       for (const p of [...puddles]) dropPuddle(p);
       scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });
