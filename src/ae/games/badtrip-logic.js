@@ -12,6 +12,11 @@ export const solidT = t => t === W || t === P;
 export const doorRow = r => r >= START && (r - START) % (ROOM + 1) === ROOM;
 export const roomOf = r => r < START ? -1 : Math.floor((r - START) / (ROOM + 1));
 
+// every square past the start has a name, C4: a letter for its column (A on the left) and a number that grows toward the
+// exit. It is painted on the floor, printed on the TV's map and on the sitter's, so "go to C4" means one thing to everybody.
+export const LETTERS = 'ABCDEFG';
+export const squareName = (r, c) => r < START || r >= NZ || c < 0 || c >= COLS ? '' : LETTERS[c] + (r - START + 1);
+
 const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
 
 // the real door of a door row
@@ -79,11 +84,13 @@ export function makeLie(T, rnd, trip = 0) {
 // what the truth looks like when it is drawn: a painted door is a wall
 export const truthView = T => T.map(row => row.map(t => t === P ? W : t));
 
-// the sitter's phone: the truth as a little map, the exit at the top (forward is up, as on the TV)
+// the sitter's phone: the truth as a map, the exit at the top (forward is up, as on the TV), a letter a square
+export const mapRows = T => { const out = []; for (let r = NZ - 1; r >= START - 1; r--) out.push(T[r].map(t => t === H ? 'o' : t === W || t === P ? '#' : t === D ? 'D' : t === X ? 'X' : '.').join('')); return out; };
+// the same in one line of signs a square, for the TV's own keyboard seat, which has no picture to draw on
 export const EMOJI = { [F]: '⬜', [H]: '⬛', [W]: '🧱', [D]: '🚪', [P]: '🧱', [X]: '🏁' };
 export const phoneMap = T => { const out = []; for (let r = NZ - 1; r >= START; r--) out.push(T[r].map(t => EMOJI[t]).join('')); return out.join('\n'); };
 
-// one trip's score. crew: [{ id, out, outT, best, falls, on }], sitter: { id, onFrac } or null.
+// one trip's score. A crew of one has no worst friend: they drink for not getting out, never for being alone. crew: [{ id, out, outT, best, falls, on }], sitter: { id, onFrac } or null.
 // Out first beats out later; then the furthest row; then fewest falls. The worst friend of the trip drinks 1, and
 // everyone who never got out drinks 1. Out is 3 points, the first out 2 more, the second 1 more. The sitter gets a
 // point for every friend out, hands out 1 when the whole crew got out and drinks 1 when nobody did. A sitter whose
@@ -94,7 +101,7 @@ export function scoreTrip(crew, sitter) {
   const outs = rank.filter(c => c.out);
   outs.forEach((c, i) => { res.get(c.id).pts = 3 + (i === 0 ? 2 : i === 1 ? 1 : 0); });
   for (const c of crew) if (!c.out) res.get(c.id).take += 1;
-  if (rank.length) { const w = rank[rank.length - 1]; res.get(w.id).take += 1; res.get(w.id).worst = true; }
+  if (rank.length > 1) { const w = rank[rank.length - 1]; res.get(w.id).take += 1; res.get(w.id).worst = true; }
   if (sitter) {
     const s = { take: 0, give: 0, pts: 0, worst: false }, here = sitter.onFrac >= 0.5;
     if (here) { s.pts = outs.length; if (crew.length && outs.length === crew.length) s.give = 1; }

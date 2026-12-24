@@ -797,6 +797,8 @@ test('BAD TRIP: the TV lies (never the truth), a painted door always looks open,
     assert.ok(diff >= 4, `seed ${seed}: ${diff} lies`);
     const m = BT.phoneMap(T).split('\n');
     assert.equal(m.length, BT.NZ - BT.START); assert.ok(m[0].includes('🏁'), 'the exit is the top line');
+    const R = BT.mapRows(T); assert.equal(R.length, m.length + 1, 'the squares they start on lie under row 1'); assert.ok(R.every(l => l.length === BT.COLS && /^[.o#DX]+$/.test(l)), 'a letter a square'); assert.equal(R.join('').split('X').length, 2, 'one exit'); assert.equal(R.join('').split('D').length, BT.ROOMS, 'one real door a wall');
+    for (let r = BT.START; r < BT.NZ; r++) for (let c = 0; c < BT.COLS; c++) assert.equal(R[BT.NZ - 1 - r][c] === 'o', T[r][c] === BT.H, BT.squareName(r, c));
     assert.ok(m.every(l => [...l].length === BT.COLS || [...l].filter(ch => ch !== '\uFE0F').length === BT.COLS), 'one emoji a tile');
   }
 });
@@ -807,6 +809,10 @@ test('BAD TRIP: the worst friend of a trip drinks, so does whoever never got out
   assert.equal(res.get('b').pts, 5); assert.equal(res.get('a').pts, 4); assert.equal(res.get('c').pts, 0); assert.equal(res.get('zz').pts, 0);
   assert.equal(res.get('zz').take, 2, 'a phone that never moved: never out and the worst'); assert.equal(res.get('c').take, 1); assert.equal(res.get('a').take, 0);
   assert.equal(res.get('s').pts, 2); assert.equal(res.get('s').give, 0); assert.equal(res.get('s').take, 0);
+  // a crew of one has nobody to be worse than: out is no drink, not out is one
+  assert.equal(BT.scoreTrip([{ id: 'a', out: true, outT: 5, best: 13, falls: 1 }], { id: 's', onFrac: 1 }).res.get('a').take, 0);
+  assert.equal(BT.scoreTrip([{ id: 'a', out: false, outT: 0, best: 4, falls: 1 }], null).res.get('a').take, 1);
+  assert.equal(BT.squareName(BT.START, 0), 'A1'); assert.equal(BT.squareName(BT.NZ - 1, BT.COLS - 1), 'G12'); assert.equal(BT.squareName(0, 0), '');
   // the whole crew out: the sitter hands out 1, and the last one out is still the worst
   const all = BT.scoreTrip([{ id: 'a', out: true, outT: 5, best: 13, falls: 0 }, { id: 'b', out: true, outT: 8, best: 13, falls: 0 }], { id: 's', onFrac: 0.9 });
   assert.equal(all.res.get('s').give, 1); assert.equal(all.res.get('b').take, 1); assert.equal(all.res.get('a').take, 0);

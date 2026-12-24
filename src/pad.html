@@ -87,6 +87,10 @@ body.land .opts.pads{grid-template-columns:repeat(var(--colsw,2),1fr)} body.land
 .page{background:#f1e9d2;color:#22201a;border-radius:6px;padding:14px 16px;font:600 clamp(17px,4.8vmin,24px)/1.35 Georgia,"Times New Roman",serif;box-shadow:0 0 0 3px #0003 inset,0 6px 14px rgba(0,0,0,.4);transform:rotate(-.6deg);white-space:pre-line}
 .page + .page{transform:rotate(.5deg)}
 .page b{display:block;font:800 12px var(--font);letter-spacing:.2em;color:#8a2f1c;margin-bottom:6px}
+/* a map beside the buttons (ui.map): always whole, never scrolled; above them on a phone held upright */
+.sheet.hasmap{overflow:hidden;gap:8px;padding:10px 12px 12px} .sheet.hasmap .pmap{order:1;flex:1;min-height:0;display:grid;place-items:center} .sheet.hasmap h2{order:0} .sheet.hasmap .opts{order:2;flex:none} .sheet.hasmap .sub{order:3;flex:none;margin:0}
+.pmap canvas{display:block}
+body.land .sheet.hasmap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:16px} body.land .sheet.hasmap .pmap{grid-column:1;grid-row:1/-1} body.land .sheet.hasmap h2{grid-column:2;grid-row:1} body.land .sheet.hasmap .opts{grid-column:2;grid-row:2;grid-template-columns:1fr} body.land .sheet.hasmap .sub{grid-column:2;grid-row:3}
 /* the form (build your body) */
 .frow{display:flex;align-items:center;gap:8px}
 .frow > span{width:62px;font:700 12px var(--font);letter-spacing:.18em;color:#A0B0A6;text-transform:uppercase;flex:none}
