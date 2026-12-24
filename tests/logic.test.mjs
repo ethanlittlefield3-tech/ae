@@ -179,7 +179,7 @@ test('in a tunnel the wires still in one piece change colour, the cut ones keep 
   }
 });
 
-import { SCENES as SB_SCENES, sceneIndex as sbScene, SEQUELS as SB_SEQ, BLAME as SB_BLAME, picksFor as sbPicks, topPick as sbTop, voted as sbVoted, steer as sbSteer, noiseOf as sbNoise, needleAt as sbNeedle, inGreen as sbGreen, blowLift as sbLift, target as sbTarget, review as sbReview, money as sbMoney, credit as sbCredit, goofs as sbGoofs, tally as sbTally } from '../src/ae/games/sub-logic.js';
+import { SCENES as SB_SCENES, sceneIndex as sbScene, SEQUELS as SB_SEQ, BLAME as SB_BLAME, picksFor as sbPicks, topPick as sbTop, voted as sbVoted, steer as sbSteer, noiseOf as sbNoise, needleAt as sbNeedle, inGreen as sbGreen, greenOf as sbGreenOf, blowLift as sbLift, target as sbTarget, review as sbReview, money as sbMoney, credit as sbCredit, goofs as sbGoofs, tally as sbTally } from '../src/ae/games/sub-logic.js';
 test('SUBMARINE is ten scenes in order, about six minutes, from the dive to the surface', () => {
   assert.equal(SB_SCENES.length, 10); assert.deepEqual(SB_SCENES.map(s => s.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.equal(sbScene('dive'), 0); assert.equal(sbScene('kraken'), 8); assert.equal(sbScene('surface'), 9); assert.equal(sbScene('nope'), -1);
@@ -195,12 +195,14 @@ test('SUBMARINE: every phone gets three different sequel titles, the most picked
   assert.deepEqual(sbVoted(['a', 'b', 'a']), ['a']); assert.deepEqual(sbVoted(['a', 'b']).sort(), ['a', 'b']); assert.deepEqual(sbVoted([null]), []);
   assert.ok(SB_BLAME.length >= 8 && SB_BLAME.every(q => q.endsWith('?')));
 });
-test('SUBMARINE steering is the room\'s average stick: a resting thumb does nothing, two crewmates pulling apart cancel out', () => {
+test('SUBMARINE steering is the average of the sticks being pushed: a resting thumb does nothing, two crewmates pulling apart cancel out', () => {
   assert.deepEqual(sbSteer([]), { x: 0, y: 0 });
   assert.deepEqual(sbSteer([{ x: 0.1, y: 0.05 }, { x: -0.12, y: 0 }]), { x: 0, y: 0 }, 'inside the dead zone');
   const all = sbSteer([{ x: 1, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 0 }]); assert.ok(Math.abs(all.x - 1) < 1e-9 && all.y === 0);
   const tug = sbSteer([{ x: 1, y: 0 }, { x: -1, y: 0 }]); assert.ok(Math.abs(tug.x) < 1e-9);
-  const half = sbSteer([{ x: 1, y: 0 }, { x: 0, y: 0 }]); assert.ok(Math.abs(half.x - 0.5) < 1e-9, 'one of two pushing gives half');
+  const one = sbSteer([{ x: 1, y: 0 }, { x: 0, y: 0 }]); assert.ok(Math.abs(one.x - 1) < 1e-9, 'a thumb at rest leaves the boat to the one who steers');
+  const few = sbSteer([{ x: 1, y: 0 }, ...Array(6).fill({ x: 0, y: 0 })]); assert.ok(Math.abs(few.x - 2 / 7) < 1e-9, 'one of seven has a share, not the whole boat');
+  const most = sbSteer([...Array(4).fill({ x: 0, y: 1 }), ...Array(3).fill({ x: 0, y: 0 })]); assert.ok(most.y > 0.99, 'more than half pushing the same way have the whole boat');
   const up = sbSteer([{ x: 0, y: 1 }, null]); assert.ok(up.y > 0.99, 'an empty seat is skipped');
 });
 test('SUBMARINE gauges: creeping is far quieter than running, the needle sweeps back and forth, a blow lifts less with a bigger crew', () => {
@@ -210,8 +212,11 @@ test('SUBMARINE gauges: creeping is far quieter than running, the needle sweeps 
   assert.ok(sbGreen(0.5) && !sbGreen(0.2) && !sbGreen(0.8));
   assert.ok(sbLift(1) > sbLift(4) && sbLift(4) > sbLift(7)); assert.ok(sbLift(7) * 7 > sbLift(1) * 1, 'a full crew still lifts more per green than one');
 });
+test('SUBMARINE crush depth: the green moves to another place after two sweeps, always whole on the bar, and stays as wide', () => {
+  const seen = new Set(); for (let c = 0; c < 40; c++) { const [a, b] = sbGreenOf(c); assert.ok(a > 0.1 && b < 0.9 && Math.abs(b - a - 0.22) < 1e-9); assert.deepEqual(sbGreenOf(c), sbGreenOf(c - c % 2)); seen.add(a); } assert.ok(seen.size >= 5);
+});
 test('SUBMARINE review: the box office against a target that grows with the crew; 60% and up is FRESH', () => {
-  assert.equal(sbTarget(1), 76); assert.equal(sbTarget(4), 118);
+  assert.equal(sbTarget(1), 203); assert.equal(sbTarget(4), 317);
   assert.ok(sbReview(sbTarget(4) * 0.55, 4).fresh); assert.ok(!sbReview(10, 4).fresh); assert.equal(sbReview(-40, 3).pct, 12);
   assert.equal(sbReview(9999, 7).pct, 99);
   assert.equal(sbMoney(12.345), '$12.3M'); assert.equal(sbMoney(1500), '$1.50B');
