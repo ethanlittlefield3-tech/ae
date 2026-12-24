@@ -628,6 +628,16 @@ test('LAST PARACHUTE: a grab takes the chute only up close, once the wearer\'s g
   assert.ok(LP.canSteal(1.2, 1.7, 0, 0)); assert.ok(!LP.canSteal(2.0, 1.7, 0, 0), 'too far');
   assert.ok(!LP.canSteal(1.0, 1.7, 0.4, 0), 'the new wearer\'s grace'); assert.ok(!LP.canSteal(1.0, 1.7, 0, 0.2), 'stunned');
 });
+test('LAST PARACHUTE: GRAB goes where the stick points, bends onto a chute that is close and that way, and finds it by itself with the stick at rest', () => {
+  const near = (a, b) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9, `${a} is not ${b}`);
+  near(LP.aimGrab(1, 0, 0, null), [1, 0]); near(LP.aimGrab(0, 0, 0, null), [0, -1]); near(LP.aimGrab(0.6, 0, 0, null), [1, 0]);
+  near(LP.aimGrab(1, 0, 0, [3, 1.5]), [2 / Math.sqrt(5), 1 / Math.sqrt(5)]); near(LP.aimGrab(-1, 0, 0, [3, 1.5]), [-1, 0]); near(LP.aimGrab(1, 0, 0, [9, 3]), [1, 0]);
+  near(LP.aimGrab(0, 0, 0, [0, 4]), [0, 1]); near(LP.aimGrab(0, 0, 0, [0, 0]), [0, -1]);
+});
+test('LAST PARACHUTE: under 3,000 feet grabs and kicks come back faster and a new wearer is safe for less long', () => {
+  const a = LP.pace(3001), b = LP.pace(3000); for (const k of ['grab', 'grace', 'kick']) assert.ok(b[k] < a[k], k);
+  assert.ok(LP.pace(12000).grace > LP.pace(12000).grab, 'one lunge at a new wearer never lands');
+});
 test('LAST PARACHUTE drinks: the lander drinks nothing that jump, everyone else 1; nobody pulled, everyone drinks', () => {
   assert.deepEqual(LP.jumpSips(4, 2), [1, 1, 0, 1]); assert.deepEqual(LP.jumpSips(3, -1), [1, 1, 1]);
   const rows = LP.tally([{ id: 'a', landed: 2, missed: 1, held: 30, steals: 3 }, { id: 'b', landed: 1, missed: 2, held: 50 }, { id: 'c', landed: 0, missed: 3, held: 0, birds: 1 }]);

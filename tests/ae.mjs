@@ -2273,6 +2273,9 @@ try {
   { const x0 = await tv$(() => AE.game.F[0].x), za = await phones[0].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
     await phones[0].mouse.move(ax, ay); await phones[0].mouse.down(); await phones[0].mouse.move(ax + 60, ay, { steps: 4 });
     ok('The stick flies a flyer across the sky', await waitFor(tv, x0 => AE.game.F[0].x > x0 + 1.5, x0, 8000), await tv$(() => AE.game.F[0].x)); await phones[0].mouse.up(); }
+  // what is drawn is what is grabbed: the middle of a body stands where the rules say its flyer is (it was drawn a body's length off)
+  { const off = await tv$(() => { const G = AE.game; return Math.max(...G.F.map(f => { const p = f.ch.body.getWorldPosition(f.ch.root.position.clone()); return Math.hypot(p.x - f.x, p.z - f.z); })); });
+    ok('Every flyer is drawn where the rules have them', off < 0.9, off); }
   // the sky is as wide as the TV shows it, corners too
   { const inView = await tv$(() => { const G = AE.game; G.place(6, 16, 8); G.update(1 / 60); const f = G.F[6]; return [f.x, f.z]; });
     ok('There is sky to fly in out to the corners', inView[0] > 14.5 && inView[1] > 7, JSON.stringify(inView)); }
@@ -2282,7 +2285,7 @@ try {
   ok('...and everyone else is told to go and get it', await waitFor(phones[3], () => /GET THE CHUTE/.test(document.getElementById('pmsg').textContent), null, 6000));
   // GRAB next to the wearer rips it off them
   for (let k = 0; k < 3 && (await tv$(() => AE.game.who)) !== 1; k++) {
-    await tv$(() => { const G = AE.game; G.F[0].grace = 0; G.F[1].stun = 0; G.F[1].gcd = 0; G.place(0, 0, 0); G.place(1, 1.0, 0); G.F[1].h = Math.PI / 2; }); await tv.waitForTimeout(100); // (facing the wearer: GRAB with the stick at rest lunges the way you face)
+    await tv$(() => { const G = AE.game; G.F[0].grace = 0; G.F[1].stun = 0; G.F[1].gcd = 0; G.place(0, 0, 0); G.place(1, 1.0, 0); G.F[1].h = -Math.PI / 2; }); await tv.waitForTimeout(100); // (facing away: GRAB with the stick at rest finds a wearer this close by itself)
     await tapB(phones[1], 0, 130 + k); await waitFor(tv, () => AE.game.who === 1, null, 2500); }
   ok('GRAB up close rips the chute off the wearer', await tv$(() => AE.game.who === 1 && AE.game.F[1].steals === 1), JSON.stringify(await tv$(() => [AE.game.who, AE.game.F[1].steals, AE.game.F[0].x, AE.game.F[1].x])));
   ok('...and the new wearer\'s phone says KICK', await waitFor(phones[1], () => /KICK/.test(document.querySelector('.bigb[data-i="0"]')?.textContent || ''), null, 8000));
@@ -2294,8 +2297,11 @@ try {
   // a cloud hides whoever is inside it
   await tv$(() => { AE.game.place(5, 8, -4); AE.game.cloudOver(5); });
   ok('A cloud over a flyer hides them and their name', await waitFor(tv, () => AE.game.F[5].cloud && !AE.game.F[5].tag.visible, null, 4000));
+  // a wearer who sits in a cloud is given away by the ribbon after a while
+  await tv$(() => { const G = AE.game; G.give(5); G.F[5].grace = 99; G.F[5].hid = 2.3; });
+  ok('A wearer who hides in a cloud too long is told the ribbon shows', await waitFor(phones[5], () => /RIBBON/.test(document.getElementById('pmsg').textContent), null, 8000), await tv$(() => [AE.game.who, AE.game.F[5].hid, AE.game.F[5].cloud]));
   // geese knock the chute loose
-  await tv$(() => { const G = AE.game; G.place(1, -6, 4); G.F[1].stun = 0; G.bird(1); });
+  await tv$(() => { const G = AE.game; G.place(1, -6, 4); G.give(1); G.F[1].grace = 99; G.F[1].stun = 0; G.bird(1); });
   ok('A goose knocks the chute off the wearer: it is loose', await waitFor(tv, () => AE.game.F[1].birds >= 1 && AE.game.who !== 1, null, 6000), JSON.stringify(await tv$(() => [AE.game.who, AE.game.F[1].birds, !!AE.game.flock])));
   await tv.screenshot({ path: 'tests/out/tv-parachute.png' }); await phones[1].screenshot({ path: 'tests/out/phone-parachute.png' });
   ok('LAST PARACHUTE draws in under 150 draw calls', (await draws()) < 150, await draws());
@@ -2304,6 +2310,7 @@ try {
   ok('A wearer whose phone went quiet loses the chute', await waitFor(tv, () => AE.game.who !== 3, null, 6000));
   await tv$(() => { AE.seats.list[3].on = true; const G = AE.game; G.give(4); G.F[4].grace = 99; G.skip(); });
   ok('At 1,000 feet the wearer pulls and lands', await waitFor(tv, () => AE.game.phase === 'land' && AE.game.F[4].landed === 1, null, 8000), await tv$(() => AE.game && [AE.game.phase, AE.game.who, AE.game.alt]));
+  ok('The picture goes down to the field: the wearer lands on the X, the rest are in the pond', await waitFor(tv, () => { const G = AE.game; return (AE.state === 'game' && G.field && G.F.every(f => f.wet)) || AE.state === 'drinks'; }, null, 20000));
   ok('The jump ends, then the drinks card', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 30000));
   { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('The lander hands out 2 and drinks nothing; everyone else drinks 1', r[4][0] === 0 && r[4][1] === 2 && r[4][2] && r.every((x, i) => i === 4 || (x[0] === 1 && !x[2])), JSON.stringify(r)); }
   }
