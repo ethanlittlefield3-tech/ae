@@ -2676,7 +2676,7 @@ body:has(.hud-nightshift) #ae-kb { top: 45vh; bottom: auto; } /* keep the keyboa
 .hud-zombieprom .zp-roster { position: absolute; left: 2.6vw; top: 3vh; display: flex; flex-direction: column; gap: .6vh; }
 .hud-zombieprom .zp-roster span { font: 800 clamp(13px, 1.15vw, 19px)/1 var(--font); letter-spacing: .08em; color: var(--pc); text-shadow: 0 0 6px #000, 0 0 2px #000; }
 .hud-zombieprom .zp-roster span.zed { color: var(--zp); font-style: italic; } .hud-zombieprom .zp-roster span b { color: #FFD23A; }
-.hud-zombieprom .zp-say { --tilt: -2deg; position: absolute; left: 14vw; right: 14vw; top: 22vh; text-align: center; font: 900 clamp(15px, 2vw, 32px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .06em; color: var(--zp); text-shadow: 3px 3px 0 #2a0b3a, 0 0 14px #b6ff3b88; opacity: 0; transition: opacity .3s; }
+.hud-zombieprom .zp-say { --tilt: -2deg; position: absolute; left: 14vw; right: 14vw; top: 13.6vh; text-align: center; font: 900 clamp(15px, 2vw, 32px)/1.1 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .06em; color: var(--zp); text-shadow: 3px 3px 0 #2a0b3a, 0 0 14px #b6ff3b88; opacity: 0; transition: opacity .3s; }
 .hud-zombieprom .zp-say.pop { opacity: 1; animation: pin .3s ease-out both; }
 /* ---------- BABYSITTER: a baby monitor made of felt, pastel with stitched edges ---------- */
 .hud-babysitter { --bsf: 'Trebuchet MS', 'Arial Rounded MT Bold', var(--font); }
