@@ -12,12 +12,12 @@ const BIN = { x: 2.55, z: 1.62, r: 0.5 }, COOLER = { x: -2.55, z: 1.62, r: 0.5 }
 const BOUND = { x0: -3.6, x1: 3.6, z0: -1.3, z1: 2.05 };
 const TOOLS = ['scalpel', 'tongs', 'sponge', 'stapler', 'paddles', 'syringe'];
 const TOOL = {
-  scalpel: { name: 'SCALPEL', act: 'CUT', sub: 'hold and trace', col: '#D9E3EA' },
-  tongs: { name: 'TONGS', act: 'GRAB', sub: 'hold, carry, let go', col: '#9FB3C2' },
-  sponge: { name: 'SPONGE', act: 'MOP', sub: 'hold over blood', col: '#FFD23A' },
-  stapler: { name: 'STAPLER', act: 'STAPLE', sub: 'tap on the marks', col: '#8C96A0' },
-  paddles: { name: 'PADDLES', act: 'ZAP', sub: 'hold to charge, let go', col: '#FF8A2B' },
-  syringe: { name: 'SYRINGE', act: 'JAB', sub: 'hold on the IV', col: '#5FE0FF' },
+  scalpel: { name: 'SCALPEL', act: 'CUT', sub: 'hold it on the line', job: 'Cut him open. Later, cut things loose.', how: 'hold it along the dotted line', col: '#D9E3EA' },
+  tongs: { name: 'TONGS', act: 'GRAB', sub: 'hold, carry, let go', job: 'Take out what he swallowed.', how: 'hold it, carry, let go over the bin', col: '#9FB3C2' },
+  sponge: { name: 'SPONGE', act: 'MOP', sub: 'hold it over blood', job: 'Clean up the blood.', how: 'hold it over the blood', col: '#FFD23A' },
+  stapler: { name: 'STAPLER', act: 'STAPLE', sub: 'tap on each spot', job: 'Staple the bleeding spots. At the end, staple him shut.', how: 'tap it on each spot', col: '#8C96A0' },
+  paddles: { name: 'PADDLES', act: 'ZAP', sub: 'hold, then let go', job: 'Start his heart when it stops.', how: 'hold it on the heart, then let go', col: '#FF8A2B' },
+  syringe: { name: 'SYRINGE', act: 'JAB', sub: 'hold it on his arm', job: 'Put him back to sleep when he wakes up.', how: 'hold it on the needle in his arm', col: '#5FE0FF' },
 };
 const ORGANS = {
   heart: { name: 'HEART', x: -1.05, z: -0.18, col: 0xc8202c },
@@ -281,7 +281,7 @@ export default {
     }
     function zap(f, tip) {
       flash('#dff6ff'); ctx.sfx('sg-zap', 0.8); ctx.tone({ type: 'sawtooth', f0: 90, f1: 40, dur: 0.3, vol: 0.12 }); burst(tip.x, surfY(tip.x, tip.z) + 0.1, tip.z, 0x9fe8ff, 24, 3, 0.03); shake = 0.5;
-      for (const o of F) if (o !== f && !o.stun && Math.hypot(o.x + o.ox - tip.x, o.z + o.oz - tip.z) < 0.95) { o.stun = 1.4; if (o.held) drop(o); blunder(f, o.x, o.z, `ZAPPED ${o.seat.name}`); ctx.vibrate(o.seat, 500); ctx.status(o.seat, { msg: 'ZAPPED! Wait for it…' }); }
+      for (const o of F) if (o !== f && !o.stun && Math.hypot(o.x + o.ox - tip.x, o.z + o.oz - tip.z) < 0.95) { o.stun = 1.4; if (o.held) drop(o); blunder(f, o.x, o.z, `ZAPPED ${o.seat.name}`); ctx.vibrate(o.seat, 500); ctx.status(o.seat, { msg: 'ZAPPED! Wait…' }); }
       const heart = items.find(it => it.k === 'heart' && it.state !== 'binned' && !it.old && (it.state === 'installed' || !it.isNew));
       const onBody = Math.abs(tip.z) < 0.85 && tip.x > -3.1 && tip.x < 3.6; if (!onBody) return;
       pat.position.y = 0.12;
@@ -297,28 +297,30 @@ export default {
     function orders() {
       const o = [], it = items;
       if (phase === 'cut') o.push({ k: 'scalpel', t: `Cut along the dotted line <em>${cut.filter(Boolean).length}/${SEGS}</em>` });
-      if (awake) o.push({ k: 'syringe', t: 'HE IS AWAKE! Jab the IV in his arm', hot: 1 });
-      if (flat) o.push({ k: heartGone && !it.some(x => x.isNew && x.state === 'installed' && x.k === 'heart') ? 'tongs' : 'paddles', t: heartGone && !it.some(x => x.isNew && x.state === 'installed' && x.k === 'heart') ? 'NO HEART! New heart from the cooler' : `FLATLINE! Zap the heart <em>${shocks}/2</em>`, hot: 1 });
+      if (awake) o.push({ k: 'syringe', t: 'HE IS AWAKE! Jab his arm', hot: 1 });
+      if (flat) o.push({ k: heartGone && !it.some(x => x.isNew && x.state === 'installed' && x.k === 'heart') ? 'tongs' : 'paddles', t: heartGone && !it.some(x => x.isNew && x.state === 'installed' && x.k === 'heart') ? 'NO HEART! Put the new one in' : `HEART STOPPED! Zap it <em>${shocks}/2</em>`, hot: 1 });
       if (phase === 'work') {
         for (const x of it) if (x.kind === 'organ' && !junk(x) && !x.isNew && x.state === 'in' && !x.attached && !x.by && !near(x.x, x.z, x.home, 0.05)) o.push({ k: 'tongs', t: `PUT THE ${x.name} BACK!`, hot: 1 });
         for (const x of it) if (x.k === cs.cut && x.attached && !x.old) o.push({ k: 'scalpel', t: `Cut the ${x.name} loose <em>${Math.round(x.cutT * 100)}%</em>` });
         for (const x of it) if (x.old && x.attached) o.push({ k: 'scalpel', t: `Cut the old ${x.name} loose <em>${Math.round(x.cutT * 100)}%</em>` });
-        for (const x of it) if (junk(x) && !(x.kind === 'organ' && x.attached) && x.state === 'in') o.push({ k: 'tongs', t: x.old ? `Old ${x.name} <small>into the bin</small>` : `Get the ${x.name} out <small>into the bin</small>` });
-        for (const x of it) if (x.isNew && x.state === 'in' && !items.some(y => y.old && y.k === x.k && y.state === 'in' && y.attached)) o.push({ k: 'tongs', t: `${x.name} from the cooler <small>into the hole</small>` });
+        for (const x of it) if (junk(x) && !(x.kind === 'organ' && x.attached) && x.state === 'in') o.push({ k: 'tongs', t: x.old ? `Get the old ${x.name} out <small>into the bin</small>` : `Get the ${x.name} out <small>into the bin</small>` });
+        for (const x of it) if (x.isNew && x.state === 'in' && !items.some(y => y.old && y.k === x.k && y.state === 'in' && y.attached)) o.push({ k: 'tongs', t: `Put the ${x.name} in <small>from the cooler</small>` });
       }
-      if (bleeders.length) o.push({ k: 'stapler', t: `Staple the bleeders <em>${bleeders.length}</em>`, hot: bleeders.length > 2 });
+      if (bleeders.length) o.push({ k: 'stapler', t: `Staple the bleeding spots <em>${bleeders.length}</em>`, hot: bleeders.length > 2 });
       if (phase === 'close') o.push({ k: 'stapler', t: `Staple him shut <em>${marks.filter(Boolean).length}/${MARKS}</em>` });
       const wet = puddles.reduce((a, p) => a + p.r, 0); if (wet > 0.35) o.push({ k: 'sponge', t: 'Mop up the blood', hot: wet > 2 });
       return o;
     }
-    const TIPS = { scalpel: 'Hold CUT over the dotted line. Not off it.', tongs: 'Hold GRAB on a thing, carry it, let go over the bin.', sponge: 'Hold MOP over the blood.', stapler: 'Tap STAPLE on a bleeder or a mark.', paddles: 'Only when he flatlines: hold ZAP on the heart, let go. Hands off!', syringe: 'When he wakes up: hold JAB on the IV in his arm.' };
+    // everyone holds a different tool: before the first cut each phone says what its own is for
+    function toolBrief() { ctx.brief({ title: 'EVERYONE HAS ONE TOOL', text: 'This screen shows which tool he needs next. Go slow.', each: s => { const t = TOOL[F.find(f => f.seat === s).tool]; return { title: `YOU HAVE THE ${t.name}`, body: `${t.job}\n\nStick: move your hand\n${t.act}: ${t.how}${n < 6 ? '\nSWAP: take a free tool' : ''}` }; } }); }
+    const TIPS = { scalpel: 'cut the dotted line', tongs: 'put junk in the bin', sponge: 'mop up blood', stapler: 'staple bleeding spots', paddles: 'wait until his heart stops', syringe: 'wait until he wakes up' };
     let ordersHtml = '', lastOrders = [];
     function paintOrders() {
       const o = phase === 'cut' || phase === 'work' || phase === 'close' ? orders() : []; lastOrders = o;
       el.xray.classList.toggle('on', phase === 'intro');
-      const h = o.slice(0, 7).map(x => { const hs = holders(x.k); return `<div class="row${x.hot ? ' hot' : ''}"><span class="tl" style="--tc:${TOOL[x.k].col}">${TOOL[x.k].name}</span><span class="tx">${x.t}</span><span class="who">${hs.length ? hs.map(f => `<i style="color:${ctx.color(f.seat)}">${esc(f.seat.name)}</i>`).join(' ') : '<i class="none">NOBODY · SWAP!</i>'}</span></div>`; }).join('');
+      const h = o.slice(0, 7).map(x => { const hs = holders(x.k); return `<div class="row${x.hot ? ' hot' : ''}"><span class="tl" style="--tc:${TOOL[x.k].col}">${TOOL[x.k].name}</span><span class="tx">${x.t}</span><span class="who">${hs.length ? hs.map(f => `<i style="color:${ctx.color(f.seat)}">${esc(f.seat.name)}</i>`).join(' ') : '<i class="none">NOBODY: SWAP!</i>'}</span></div>`; }).join('');
       if (h !== ordersHtml) { ordersHtml = h; el.orders.innerHTML = h ? `<h3>ORDERS</h3>${h}` : ''; }
-      for (const f of F) { const mine = o.find(x => x.k === f.tool), m = f.stun > 0 ? 'ZAPPED! Wait…' : mine ? `${TOOL[f.tool].name}: ${mine.t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')}` : `${TOOL[f.tool].name}: ${phase === 'intro' ? TIPS[f.tool] : 'nothing right now. ' + (n < 6 ? 'SWAP?' : TIPS[f.tool])}`; if (m !== f.msg) { f.msg = m; ctx.status(f.seat, { msg: m }); } }
+      for (const f of F) { const mine = o.find(x => x.k === f.tool), m = f.stun > 0 ? 'ZAPPED! Wait…' : mine ? `${TOOL[f.tool].name}: ${mine.t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')}` : `${TOOL[f.tool].name}: ${phase !== 'intro' && n < 6 ? 'nothing to do. SWAP?' : TIPS[f.tool]}`; if (m !== f.msg) { f.msg = m; ctx.status(f.seat, { msg: m }); } }
     }
 
     // ----- bots: drunk but keen. Each one follows the orders for its own tool, and swaps if that tool has nothing to do -----
@@ -355,7 +357,7 @@ export default {
     }
     function swapTool(f) { const i = TOOLS.indexOf(f.tool); for (let s = 1; s <= TOOLS.length; s++) { const k = TOOLS[(i + s) % TOOLS.length]; if (!holders(k).length) { setTool(f, k); pop(f.x, f.z, TOOL[k].name, 'tool'); ctx.sfx('click', 0.6); return true; } } pop(f.x, f.z, 'NO FREE TOOLS', 'warn'); return false; }
 
-    for (const f of F) ctx.status(f.seat, { msg: 'Scrub in…' });
+    for (const f of F) ctx.status(f.seat, { msg: 'Get ready' });
     startCase();
 
     // ----- the clock -----
@@ -363,7 +365,7 @@ export default {
     G.update = dt => {
       T += dt; const busy = phase === 'cut' || phase === 'work' || phase === 'close';
       // phases
-      if (phase === 'intro') { if ((pt -= dt) <= 0) { phase = 'cut'; say(SAY.cut); ctx.sfx('ding'); } }
+      if (phase === 'intro') { if ((pt -= dt) <= 0) { phase = 'cut'; say(SAY.cut); ctx.sfx('ding'); if (!caseI) toolBrief(); } }
       else if (phase === 'cut') { if (cut.every(Boolean)) { phase = 'work'; work = 0; say(SAY.open); ctx.sfx('sg-squish', 1, 0.7); cavity.visible = true; for (const p of puddles) p.r *= 0.6; } }
       else if (phase === 'work') {
         work += dt;

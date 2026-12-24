@@ -37,27 +37,27 @@ const BOSS = { k: 'boss', name: 'THE BIG SPENDER', hp: 1, sp: 2.3, dps: 0, body:
 const BOSS_R = 1.15, BOSS_SAY = ['PRICE MATCH!', 'I HAVE A COUPON!', 'IS THIS ON SALE?', 'OUT OF MY WAY!', 'I WAS HERE FIRST!'];
 const SKINS = [0xf1c7a5, 0xd9a47c, 0xb07650, 0x7a4b31, 0xffdcc0, 0x5a3a26].map(c => new THREE.Color(c));
 const WEAPONS = [
-  { k: 'gun', name: 'PRICE-TAG GUN', cd: 0.13, range: 10.5 },
-  { k: 'cannon', name: 'T-SHIRT CANNON', cd: 0.72, range: 11.5 },
-  { k: 'mop', name: 'MOP', cd: 0.34, range: 2.5 },
-  { k: 'blower', name: 'LEAF BLOWER', cd: 0.1, range: 5 },
-  { k: 'scanner', name: 'BARCODE SCANNER', cd: 0.55, range: 9 },
-  { k: 'rocket', name: 'CLEARANCE FIREWORKS', cd: 1.1, range: 11 },
-  { k: 'cart', name: 'CART RETURN', cd: 0.9, range: 8 },
+  { k: 'gun', does: 'Shoots price tags fast.', name: 'PRICE-TAG GUN', cd: 0.13, range: 10.5 },
+  { k: 'cannon', does: 'Slow, but the T-shirts explode.', name: 'T-SHIRT CANNON', cd: 0.72, range: 11.5 },
+  { k: 'mop', does: 'Hits everyone close to you. Get in there.', name: 'MOP', cd: 0.34, range: 2.5 },
+  { k: 'blower', does: 'Blows shoppers away from you.', name: 'LEAF BLOWER', cd: 0.1, range: 5 },
+  { k: 'scanner', does: 'A long beam that hits a whole line.', name: 'BARCODE SCANNER', cd: 0.55, range: 9 },
+  { k: 'rocket', does: 'Slow, but big explosions far away.', name: 'CLEARANCE FIREWORKS', cd: 1.1, range: 11 },
+  { k: 'cart', does: 'Rolls a cart through the crowd.', name: 'CART RETURN', cd: 0.9, range: 8 },
 ];
 const RANKS = [{ name: 'TRAINEE', ko: 0 }, { name: 'CLERK', ko: 20 }, { name: 'SUPERVISOR', ko: 50 }, { name: 'ASSISTANT MANAGER', ko: 100 }];
-const UPS = { gun: 'one more tag per shot', cannon: 'bigger T-shirt blasts', mop: 'a longer, harder mop', blower: 'a stronger, longer gust', scanner: 'faster, harder beeps', rocket: 'bigger fireworks', cart: 'carts come faster and hit harder' };
+const UPS = { gun: 'shoots more tags', cannon: 'bigger T-shirt blasts', mop: 'longer reach, hits harder', blower: 'blows harder and farther', scanner: 'shoots faster, hits harder', rocket: 'bigger fireworks', cart: 'carts come faster and hit harder' };
 const HOURS = [
-  { t: '12 AM', name: 'DOORS OPEN', say: 'hold the store' },
-  { t: '1 AM', name: 'TV RUSH', say: 'the door-crashers want the TVs' },
-  { t: '2 AM', name: 'GOING LIVE', say: 'livestreamers hype the crowd' },
-  { t: '3 AM', name: 'THE MANAGER IS REQUESTED', say: 'many, many managers' },
+  { t: '12 AM', name: 'DOORS OPEN', say: 'stop the shoppers' },
+  { t: '1 AM', name: 'TV RUSH', say: 'more of them want your TVs' },
+  { t: '2 AM', name: 'GOING LIVE', say: 'streamers speed up the crowd. Stop them first' },
+  { t: '3 AM', name: 'THE MANAGER IS REQUESTED', say: 'managers are tough. Shoot them together' },
 ];
 const POWERS = [
-  { k: 'drink', name: 'ENERGY DRINK', col: 0x39ff6a, say: 'double fire rate' },
-  { k: 'jack', name: 'PALLET JACK', col: 0xffa126, say: 'ride it into them' },
-  { k: 'wet', name: 'WET FLOOR SIGN', col: 0xffe14d, say: 'shoppers slip' },
-  { k: 'pa', name: 'PA ANNOUNCEMENT', col: 0x3aa8ff, say: 'free TVs in aisle 9' },
+  { k: 'drink', name: 'ENERGY DRINK', col: 0x39ff6a, say: 'grab it: shoot twice as fast' },
+  { k: 'jack', name: 'PALLET JACK', col: 0xffa126, say: 'grab it: run shoppers over' },
+  { k: 'wet', name: 'WET FLOOR SIGN', col: 0xffe14d, say: 'grab it: shoppers slip and fall' },
+  { k: 'pa', name: 'PA ANNOUNCEMENT', col: 0x3aa8ff, say: 'grab it: shoppers run the other way' },
 ];
 const STAFF_SPOTS = [[0, 4.2], [-2.2, 4.6], [2.2, 4.6], [-4.4, 3.6], [4.4, 3.6], [-1.1, 2.6], [1.1, 2.6]];
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -221,7 +221,7 @@ export default {
     }
     function kill(s, by) {
       if (s.fall) return; if (s.boss) { bossDown(s, by); return; } s.fall = 0.001; s.hp = 0;
-      if (s.tv) { s.tv = false; stock++; saved++; showStock(); el.stock.classList.remove('hit'); void el.stock.offsetWidth; el.stock.classList.add('save'); if (titleT < 0.6) title('TV SAVED', by ? `${by.seat.name} put it back on the pallet` : 'back on the pallet', 1.1); ctx.tone({ type: 'triangle', f0: 520, f1: 1040, dur: 0.14, vol: 0.06 }); }
+      if (s.tv) { s.tv = false; stock++; saved++; showStock(); el.stock.classList.remove('hit'); void el.stock.offsetWidth; el.stock.classList.add('save'); if (titleT < 0.6) title('TV SAVED', by ? `${by.seat.name} got it back` : 'it is back in the store', 1.1); ctx.tone({ type: 'triangle', f0: 520, f1: 1040, dur: 0.14, vol: 0.06 }); }
       if (by) { by.ko++; if (s.t.k === 'manager') { by.ko += 2; title(`${by.seat.name} handled the manager request`, 'store credit issued'); } }
       if (Math.random() < 0.35) ctx.tone({ type: 'square', f0: 900, f1: 1300, dur: 0.05, vol: 0.035 });
     }
@@ -317,11 +317,11 @@ export default {
     let paT = 0, paX = 0;
     function power(f, c) {
       const k = c.p.k; ctx.vibrate(f.seat, 120); ctx.sfx('ding', 0.5, 1.3);
-      if (k === 'drink') { f.boost = 10; title(`${f.seat.name} chugged an energy drink`, 'double fire rate'); }
-      else if (k === 'jack') { f.jack = 7; title(`${f.seat.name} found a pallet jack`, 'ram them'); }
-      else if (k === 'wet') { puddle(f.x, f.z - 1.5); title(`${f.seat.name} mopped the floor`, 'caution: wet'); }
+      if (k === 'drink') { f.boost = 10; title(`${f.seat.name} chugged an energy drink`, 'shoots twice as fast'); }
+      else if (k === 'jack') { f.jack = 7; title(`${f.seat.name} found a pallet jack`, 'runs shoppers over'); }
+      else if (k === 'wet') { puddle(f.x, f.z - 1.5); title(`${f.seat.name} mopped the floor`, 'shoppers slip on it'); }
       else { paT = 7; const mx = F.reduce((a, g) => a + g.x, 0) / n; paX = mx > 0 ? -14 : 14; title('ATTENTION SHOPPERS', 'free TVs in aisle 9', 2.4); el.pa.classList.add('on'); }
-      ctx.status(f.seat, { msg: c.p.name });
+      ctx.status(f.seat, { msg: k === 'jack' ? 'PALLET JACK! Run them over' : c.p.name });
     }
 
     // ----- THE BIG SPENDER: late in the night a giant shopper rolls in on a mobility scooter. She drives for the TVs, loads
@@ -354,7 +354,7 @@ export default {
       const hp = Math.round((120 + 110 * n) * ctx.opt('bfbosshp', 1)); // the whole crew's weapons fire at her: she has to last about half a minute
       Object.assign(s, { boss: true, hp, max: hp, x: 0, z: -13.4, face: 0, mode: 'enter', mt: 0, tvs: 0, act: 4.5, next: 0, stun: 0, dx: 0, dz: 1, sayT: 0, hitT: 0, rode: 0 });
       bossRoot.visible = true; el.boss.classList.add('on'); el.bossBar.style.transform = 'scaleX(1)';
-      title('BOSS WAVE: THE BIG SPENDER', 'she wants every TV on that pallet', 2.6); ctx.sfx('ding', 0.8, 0.5); ctx.tone({ type: 'square', f0: 330, f1: 300, dur: 0.6, vol: 0.08 });
+      title('BOSS WAVE: THE BIG SPENDER', 'shoot her together, stay off the red lane', 3.6); ctx.sfx('ding', 0.8, 0.5); ctx.tone({ type: 'square', f0: 330, f1: 300, dur: 0.6, vol: 0.08 });
       for (let i = 0; i < (10 + n * 3) * HORDE; i++) spawn(TYPES[i % 4 === 0 ? 1 : 0]); // her entourage
       return s;
     }
@@ -363,7 +363,7 @@ export default {
       if (s.tvs) { stock += s.tvs; saved += s.tvs; s.tvs = 0; showStock(); }
       if (by) by.ko += 10; ring(s.x, s.z, 3.2, 0xff6a2b); ring(s.x, s.z, 2.2, 0xffd23a); ctx.noise && ctx.noise({ dur: 0.5, vol: 0.12, f: 400 }); snd('bf-boom', 0.8);
       for (const f of F) { f.hp = 100; if (f.down) { f.down = false; f.rev = 0; f.help.visible = false; f.inv = 2; } ctx.vibrate(f.seat, 200); }
-      title('THE BIG SPENDER IS DOWN', 'store credit: the whole crew is back on its feet', 2.6); spawnCrate(null, s.x + 1.6, s.z); spawnCrate(null, s.x - 1.6, s.z);
+      title('THE BIG SPENDER IS DOWN', 'everyone is back on their feet', 2.6); spawnCrate(null, s.x + 1.6, s.z); spawnCrate(null, s.x - 1.6, s.z);
       setTimeout(() => el.boss.classList.remove('on'), 2200);
     }
     const bossMode = (s, m) => { s.mode = m; s.mt = 0; };
@@ -402,7 +402,7 @@ export default {
         } else if (s.mode === 'leave') {
           const h = stepTo(distEX, s); if (h) { tx = h[0]; tz = h[1]; } else { tx = nearDoor(s.x) - s.x; tz = -1; } sp = BOSS.sp * 0.9 * hurtMul;
           if (s.z < OUT_Z) { // out the doors with her TVs
-            stolen += s.tvs; el.stolen.textContent = `${stolen} WALKED OUT`; bossOut = -1; title('THE BIG SPENDER GOT AWAY', `with ${s.tvs} TV${s.tvs === 1 ? '' : 's'} in her basket`, 2.4);
+            stolen += s.tvs; el.stolen.textContent = `${stolen} STOLEN`; bossOut = -1; title('THE BIG SPENDER GOT AWAY', `with ${s.tvs} TV${s.tvs === 1 ? '' : 's'} in her basket`, 2.4);
             s.tvs = 0; s.on = false; free.push(s.i); live--; bossRoot.visible = false; lane.visible = false; el.boss.classList.remove('on'); return;
           }
         }
@@ -427,7 +427,7 @@ export default {
       }
       const wob = s.hitT > 0 ? 1.04 : 1; bossRoot.position.set(s.x, Math.abs(Math.sin(T * 9)) * 0.04 * (Math.hypot(s.vx, s.vz) > 0.4 ? 1 : 0), s.z); bossRoot.rotation.set(0, s.face, s.stun > 0 ? Math.sin(T * 9) * 0.08 : 0, 'YXZ'); bossRoot.scale.setScalar(wob);
       bossRoot.userData.flag.rotation.y = Math.sin(T * 6) * 0.25; bossTVs.forEach((m, i) => { m.visible = i < s.tvs; });
-      el.bossBar.style.transform = `scaleX(${Math.max(0, s.hp / s.max).toFixed(3)})`; const tv = s.tvs ? `${s.tvs} TV${s.tvs === 1 ? '' : 'S'} IN HER BASKET` : s.stun > 0 ? 'DIZZY: HIT HER NOW' : s.mode === 'honk' ? 'GET OUT OF THE RED LANE' : 'ON A MOBILITY SCOOTER'; if (el.bossTv.textContent !== tv) el.bossTv.textContent = tv;
+      el.bossBar.style.transform = `scaleX(${Math.max(0, s.hp / s.max).toFixed(3)})`; const tv = s.tvs ? `${s.tvs} TV${s.tvs === 1 ? '' : 'S'} IN HER BASKET` : s.stun > 0 ? 'DIZZY: HIT HER NOW' : s.mode === 'honk' ? 'GET OUT OF THE RED LANE' : 'SHOOT HER TOGETHER'; if (el.bossTv.textContent !== tv) el.bossTv.textContent = tv;
     }
     function couponsStep(dt) { // her coupons fly out in a ring and sting
       let k = 0;
@@ -441,10 +441,11 @@ export default {
     // ----- the HUD -----
     const stars = r => r ? `<s>${'★'.repeat(r)}</s>` : '';
     hud.insertAdjacentHTML('beforeend', `<div class="sign"><small>STORE CLOSES IN</small><b>${fmt(CLOSE)}</b><em>${HOURS[0].t} · ${HOURS[0].name}</em></div><div class="inside"><b>0</b><small>SHOPPERS INSIDE</small></div>
-      <div class="stock"><b>${STOCK}</b><small>DOORBUSTER TVs</small><i>NONE WALKED OUT</i></div><div class="best"></div><div class="pa">ATTENTION SHOPPERS: FREE TVs IN AISLE 9</div><div class="boss"><b>THE BIG SPENDER</b><i><u></u></i><em>ON A MOBILITY SCOOTER</em></div>
+      <div class="stock"><b>${STOCK}</b><small>TVs LEFT</small><i>NONE STOLEN</i></div><div class="best"></div><div class="pa">ATTENTION SHOPPERS: FREE TVs IN AISLE 9</div><div class="boss"><b>THE BIG SPENDER</b><i><u></u></i><em>SHOOT HER TOGETHER</em></div>
       <div class="crew">${F.map(f => `<div style="--pc:${ctx.color(f.seat)}"><span>${f.seat.name}</span><i><b></b></i><em>${f.w.name}</em><u>0</u></div>`).join('')}</div><div class="title"></div>`);
     const el = { boss: hud.querySelector('.boss'), bossBar: hud.querySelector('.boss u'), bossTv: hud.querySelector('.boss em'), clock: hud.querySelector('.sign b'), sign: hud.querySelector('.sign'), hour: hud.querySelector('.sign em'), inside: hud.querySelector('.inside b'), stock: hud.querySelector('.stock'), stockN: hud.querySelector('.stock b'), stolen: hud.querySelector('.stock i'), best: hud.querySelector('.best'), pa: hud.querySelector('.pa'), rows: [...hud.querySelectorAll('.crew div')], title: hud.querySelector('.title') };
-    let titleT = 0; function title(a, b = '', secs = 1.8) { el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
+    let titleT = 0; function title(a, b = '', secs = 1.8) { if (b && !ctx.test) secs = Math.max(secs, 1 + 0.35 * `${a} ${b}`.split(/\s+/).length); // (long enough to read)
+      el.title.innerHTML = a + (b ? `<small>${b}</small>` : ''); el.title.classList.remove('on'); void el.title.offsetWidth; el.title.classList.add('on'); titleT = secs; }
     let best = 0; try { best = +localStorage.getItem('ae-bf-best') || 0; } catch (e) { }
     el.best.textContent = best ? `CREW BEST ${fmt(best)}` : 'NO CREW BEST YET';
 
@@ -456,8 +457,8 @@ export default {
       callBoss: () => callBoss(), bossHit: d => { if (boss && boss.on && !boss.fall) hurt(boss, d, F[0]); }, more: s => { CLOSE += s; }, get boss() { return boss; }, get bossOut() { return bossOut; },
       get stock() { return stock; }, get stolen() { return stolen; }, get carried() { return carried; }, get grabbed() { return grabbed; }, get saved() { return saved; },
     };
-    for (const f of F) { ctx.screen(f.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim (fires by itself)' }); ctx.status(f.seat, { msg: f.w.name }); }
-    title('The doors open at midnight', 'a line is forming outside', ctx.test ? 1 : 1.6);
+    for (const f of F) { ctx.screen(f.seat, { kind: 'two', hint: 'Walk', hint2: 'Aim' }); ctx.status(f.seat, { msg: `${f.w.name} shoots by itself` }); }
+    title('The doors open at midnight', 'get ready', ctx.test ? 1 : 1.6);
     // the line outside before midnight
     for (let d = 0; d < 3; d++) for (let k = 0; k < 8; k++) { const s = spawn(TYPES[k % 3 === 2 ? 1 : k % 4 === 3 ? 2 : 0], d); if (!s) break; s.hold = true; s.x = DOORS[d] + (k % 2 ? 0.45 : -0.45) + (Math.random() - 0.5) * 0.15; s.z = -11.7 - ((k / 2) | 0) * 0.7; s.face = 0; }
     if (rich) for (const [nm, f] of [['bf-thud', 'kenney-impact/impactSoft_medium_002.ogg'], ['bf-boom', 'kenney-impact/impactPunch_heavy_001.ogg'], ['bf-down', 'kenney-impact/impactBell_heavy_000.ogg']]) ctx.sound(nm, f);
@@ -515,12 +516,14 @@ export default {
       shot.aim(dt, { near: 21, far: 60, cx: 3, cz0: -6, cz1: 1 });
     }
     aim(0); G.resize = () => aim(0);
+    let told = false; // everyone gets a different weapon: each phone says what its own does, before the doors open
     G.update = dt => {
+      if (!told) { told = true; ctx.brief({ title: 'STOP THE SHOPPERS', text: 'Keep the TVs in the store until it closes.', each: s => { const w = F.find(f => f.seat === s).w; return { title: w.name, body: `${w.does}\n\nLeft stick: walk\nRight stick: aim\nIt shoots by itself.` }; } }); }
       T += dt; if ((titleT -= dt) <= 0) el.title.classList.remove('on');
       const play = phase === 'play';
       if (phase === 'intro') {
         pt -= dt; const c = Math.ceil(pt);
-        if (!ctx.test && c <= 3 && c >= 1 && c !== lastCount) { lastCount = c; title(String(c), 'they are pressing on the glass', 0.95); ctx.tone({ type: 'square', f0: 660, f1: 660, dur: 0.1, vol: 0.05 }); }
+        if (!ctx.test && c <= 3 && c >= 1 && c !== lastCount) { lastCount = c; title(String(c), '', 0.95); ctx.tone({ type: 'square', f0: 660, f1: 660, dur: 0.1, vol: 0.05 }); }
         if (pt <= 0) { phase = 'play'; T = 0; slideT = 0.001; for (const s of S) s.hold = false; ctx.banner('DOORS OPEN!', '', 1); ctx.sfx('ding'); }
       }
       else if (phase === 'over') { if ((pt -= dt) <= 0) G.done = true; }
@@ -533,7 +536,7 @@ export default {
         const wC = hour === 1 ? 0.7 : 0.35, wS = hour === 2 ? 0.62 : 0.25, wM = hour === 3 ? Math.max(0.08, T > 50 ? 0.05 + T * 0.0004 : 0) * 2.2 : T > 50 ? 0.05 + T * 0.0004 : 0, wR = (hour === 1 ? 0.38 : hour > 1 ? 0.22 : T > 10 ? 0.1 : 0) * LOOT, wT = 0.4 + wC + wS + wM + wR;
         while (spawnAcc >= 1) { spawnAcc -= 1; let r = Math.random() * wT; const k = (r -= 0.4) < 0 ? 0 : (r -= wC) < 0 ? 1 : (r -= wS) < 0 ? 2 : (r -= wM) < 0 ? 3 : 4; spawn(TYPES[k]); }
         if (!bossCalled && T >= BOSS_AT && BOSS_AT > 0) callBoss();
-        if (T >= nextBust) { nextBust += 45; const door = (Math.random() * 3) | 0; for (let i = 0; i < (20 + n * 6) * HORDE; i++) spawn(TYPES[i % 7 === 0 ? 3 : i % 3 === 0 ? 4 : 1], door); title('DOORBUSTER DEAL', `at the ${DOOR_NAME[door]} doors`, 1.8); ctx.sfx('ding', 0.6, 0.7); }
+        if (T >= nextBust) { nextBust += 45; const door = (Math.random() * 3) | 0; for (let i = 0; i < (20 + n * 6) * HORDE; i++) spawn(TYPES[i % 7 === 0 ? 3 : i % 3 === 0 ? 4 : 1], door); title('BIG RUSH', `at the ${DOOR_NAME[door]} door`, 1.8); ctx.sfx('ding', 0.6, 0.7); }
         if ((crateT -= dt) <= 0) { crateT = 14 + Math.random() * 6; spawnCrate(); }
         if (T >= CLOSE) end(true);
         // a slow machine draws fewer shoppers
@@ -565,7 +568,7 @@ export default {
         if (f.down) {
           st.move = 'tumble'; f.vx = f.vz = 0; const helper = F.find(o => o !== f && !o.down && Math.hypot(o.x - f.x, o.z - f.z) < 1.6);
           f.rev = helper ? f.rev + dt : Math.max(0, f.rev - dt * 0.5); f.help.visible = Math.floor(T * 4) % 2 === 0 || !!helper;
-          if (f.rev >= 2) { f.down = false; f.hp = 55; f.inv = 2; f.rev = 0; f.help.visible = false; title(`${helper.seat.name} got ${f.seat.name} back up`, 'back to work'); ctx.status(f.seat, { msg: 'Back on shift' }); ctx.vibrate(f.seat, 80); }
+          if (f.rev >= 2) { f.down = false; f.hp = 55; f.inv = 2; f.rev = 0; f.help.visible = false; title(`${helper.seat.name} got ${f.seat.name} back up`, ''); ctx.status(f.seat, { msg: 'You are back up!' }); ctx.vibrate(f.seat, 80); }
         } else if (!play) { st.move = phase === 'over' ? (won ? 'cheer' : 'sulk') : 'stand'; f.vx = f.vz = 0; if (f.gust) f.gust.visible = false; }
         else {
           const sp = f.jack > 0 ? 8.2 : 5.2;
@@ -616,7 +619,7 @@ export default {
             if (stock <= 0) s.goal = 'staff';
             if (Math.abs(s.x - PAL.x) < PAL.hx + 0.75 && Math.abs(s.z - PAL.z) < PAL.hz + 0.75) { // at the pallet: grab one
               go = false; look = PAL; s.grab += dt;
-              if (s.grab >= GRAB && stock > 0) { s.grab = 0; s.tv = true; stock--; grabbed++; showStock(); el.stock.classList.remove('save'); void el.stock.offsetWidth; el.stock.classList.add('hit'); ctx.noise && ctx.noise({ dur: 0.08, vol: 0.04, f: 500 }); if (titleT < 0.3) title('TV GRABBED', 'stop them before the doors', 1.1); }
+              if (s.grab >= GRAB && stock > 0) { s.grab = 0; s.tv = true; stock--; grabbed++; showStock(); el.stock.classList.remove('save'); void el.stock.offsetWidth; el.stock.classList.add('hit'); ctx.noise && ctx.noise({ dur: 0.08, vol: 0.04, f: 500 }); if (titleT < 0.3) title('TV GRABBED', 'stop them before they get out', 1.1); }
             } else {
               let tgt = null; for (const f of up) if (Math.hypot(f.x - s.x, f.z - s.z) < 1.4) tgt = f;
               const h = tgt || distTV[cz(s.z) * GW + cx(s.x)] === 0 ? null : stepTo(distTV, s); if (tgt) { tx = tgt.x - s.x; tz = tgt.z - s.z; } else if (h) { tx = h[0]; tz = h[1]; } else { tx = PAL.x - s.x; tz = PAL.z - s.z; }
@@ -645,8 +648,8 @@ export default {
           else if (s.vx * s.vx + s.vz * s.vz > 0.09) { let d = Math.atan2(s.vx, s.vz) - s.face; d = Math.atan2(Math.sin(d), Math.cos(d)); s.face += d * Math.min(1, dt * 8); }
           // out the doors with a TV: gone for good
           if (s.tv && s.z < OUT_Z) {
-            s.on = false; s.tv = false; free.push(s.i); live--; stolen++; carriedNow--; el.stolen.textContent = `${stolen} WALKED OUT`;
-            ctx.tone({ type: 'sawtooth', f0: 400, f1: 120, dur: 0.35, vol: 0.05 }); if (titleT < 0.6) title('A TV WALKED OUT', `${stock} left on the pallet`, 1.3);
+            s.on = false; s.tv = false; free.push(s.i); live--; stolen++; carriedNow--; el.stolen.textContent = `${stolen} STOLEN`;
+            ctx.tone({ type: 'sawtooth', f0: 400, f1: 120, dur: 0.35, vol: 0.05 }); if (titleT < 0.6) title('A TV IS GONE', `${stock} left`, 1.3);
             continue;
           }
           // grab at the staff (TV carriers are too busy)
@@ -673,7 +676,7 @@ export default {
         else if (f.hurtT > 2.5) f.hp = Math.min(100, f.hp + 12 * dt);
         if (f.hp <= 0) {
           f.hp = 0; f.down = true; f.downs++; f.rev = 0; f.sw = 0; f.task = null; if (f.gust) f.gust.visible = false; snd('bf-down', 0.6); ctx.vibrate(f.seat, 300);
-          ctx.status(f.seat, { msg: 'DOWN! A friend has to stand next to you' }); title(`${f.seat.name} got trampled`, n > 1 ? 'stand next to them' : 'that is the night');
+          ctx.status(f.seat, { msg: n > 1 ? 'DOWN! Wait for a friend' : 'DOWN!' }); title(`${f.seat.name} got trampled`, n > 1 ? 'stand next to them to help' : 'that is the night');
           // the shoppers who trampled them back off a little
           near(f.x, f.z, 2.4, s => { const dx = s.x - f.x, dz = s.z - f.z, d = Math.hypot(dx, dz) || 1; s.kx += dx / d * 6; s.kz += dz / d * 6; });
           if (F.every(o => o.down)) end(false, 'down');
@@ -741,9 +744,9 @@ export default {
       const slayer = bossOut === 1 ? F.reduce((a, f) => f.bd > a.bd ? f : a, F[0]) : null; if (boss && boss.on && !boss.fall) { lane.visible = false; CP.length = 0; }
       if (closed) for (const s of S) if (s.on && !s.fall) { s.slip = 99; }
       ctx.sfx('ding', 0.7, closed ? 1.2 : 0.6);
-      title(closed ? 'THE STORE IS CLOSED' : why === 'sold' ? 'SOLD OUT' : 'The store fell', closed ? `${stock} of ${STOCK} TVs still on the pallet` : why === 'sold' ? `every doorbuster TV walked out after ${fmt(lasted)}` : `you lasted ${fmt(lasted)}${newBest ? ', a new crew best' : ''}`, pt);
+      title(closed ? 'THE STORE IS CLOSED' : why === 'sold' ? 'SOLD OUT' : 'The store fell', closed ? `${stock} of ${STOCK} TVs still in the store` : why === 'sold' ? `every TV was stolen after ${fmt(lasted)}` : `you lasted ${fmt(lasted)}${newBest ? ', a new crew best' : ''}`, pt);
       G.results = F.map(f => ({ id: f.seat.uid, take: Math.min(3, f.downs) + crewSip + (bossOut === -1 ? 1 : 0), give: (tops.includes(f) ? (big ? 3 : 1) : 0) + (f === slayer ? 2 : 0), win: tops.includes(f), note: `Stopped ${f.ko} · ${RANKS[f.rank].name.toLowerCase()} · down ${f.downs}x${f === slayer ? ' · beat the boss' : ''}${crewSip ? ` · ${stolen} TVs gone` : ''}` }));
-      G.headline = closed ? `The crew held the store until closing with ${stock} TVs left${tops.length ? `, ${tops.map(f => f.seat.name).join(' & ')} stopped the most` : ''}` : why === 'sold' ? `Sold out: every doorbuster TV walked out after ${fmt(lasted)}` : `The shoppers took the store after ${fmt(lasted)}${newBest ? ' (a new crew best)' : ''}`;
+      G.headline = closed ? `The crew held the store until closing with ${stock} TVs left${tops.length ? `, ${tops.map(f => f.seat.name).join(' & ')} stopped the most` : ''}` : why === 'sold' ? `Sold out: every TV was stolen after ${fmt(lasted)}` : `The shoppers took the store after ${fmt(lasted)}${newBest ? ' (a new crew best)' : ''}`;
       for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: closed ? 'Store closed!' : why === 'sold' ? 'Sold out' : 'Overrun', body: `You stopped ${f.ko} shoppers, made ${RANKS[f.rank].name.toLowerCase()} and went down ${f.downs} time${f.downs === 1 ? '' : 's'}.` });
     }
     G.dispose = () => {
