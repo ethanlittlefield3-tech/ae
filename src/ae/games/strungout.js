@@ -4,7 +4,7 @@
 // bulb and you swing, LET GO and you fly. On a roof you run by yourself. The rules of the swing are in strungout-run.js:
 // there is always a bulb in reach, the string never drags you through a roof, and a wall is run up.
 // Skill is when you let go: the string glows gold on the way up, and that is the fast moment. Gold after gold makes you
-// faster and louder, every fourth in a row is a point, and for a moment after a gold one you are a cannonball: whoever
+// faster and louder, every eighth in a row is a point, and for a moment after a gold one you are a cannonball: whoever
 // you hit loses their string. Fall in the street (or the harbour): a sip, and you go on from the next roof.
 // Left behind by the camera: put back with the pack, no sip.
 // Three legs, each with its own trouble: DOWNTOWN has a police chopper whose searchlight takes your string (and is a
@@ -17,11 +17,11 @@ import { rng } from '../rng.js';
 import { TOWNS, makeTown, step, newRacer, putRacer, bulbAhead, lineAt, LINE, GOLD0, GOLD1 } from './strungout-run.js';
 
 const PI = Math.PI, SC = 1.45;
-const TRAIL = 14, FIRE = 360, STREAK = 90, PUFF = 72;
+const ROW = 8, TRAIL = 14, FIRE = 360, STREAK = 90, PUFF = 72;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const GOLD = { r: 1, g: 0.8, b: 0.2 }, BLUE = { r: 0.35, g: 0.85, b: 1 };
+const WHITE = new THREE.Color(1, 1, 0.92), GOLD = { r: 1, g: 0.8, b: 0.2 }, BLUE = { r: 0.35, g: 0.85, b: 1 };
 const ord = p => ['1st', '2nd', '3rd'][p - 1] || p + 'th';
 const LEGS = [
   { name: 'DOWNTOWN', bar: 'THE DRUNK TANK', trouble: 'Stay out of the searchlight.', ...TOWNS[0], sky: ['#120a2e', '#3b1650', '#b8406a'], wall: [0x3a3550, 0x4a3a3a, 0x2e3a4a, 0x4b4458], water: false, hz: 'cops' },
@@ -77,7 +77,9 @@ export default {
       return { map: mk(false), glow: mk(true) };
     })();
     const wallM = keep(new THREE.MeshStandardMaterial({ map: winTex.map, emissiveMap: winTex.glow, emissive: 0xffffff, emissiveIntensity: 0.85, vertexColors: true, roughness: 0.9 }));
+    const farM = keep(new THREE.MeshStandardMaterial({ map: winTex.map, emissiveMap: winTex.glow, emissive: 0xb9a8ff, emissiveIntensity: 0.26, vertexColors: true, roughness: 1 })); // (the far city's windows are dim, or the racers get lost in front of them)
     const glowM = keep(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const bulbM = keep(new THREE.MeshBasicMaterial({ toneMapped: false })), bulbG = keep(new THREE.SphereGeometry(0.26, 6, 4)), wireM = keep(new THREE.MeshBasicMaterial({ color: 0x4a4560, side: THREE.DoubleSide }));
     const ropeM = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }));
     const vcM = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
     const addM = () => keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
@@ -109,7 +111,7 @@ export default {
       body.add(P(new THREE.SphereGeometry(1.3, 14, 10), 0x1c2a5a, [0, 0, 0], { s: [1.6, 1, 1] }), P(new THREE.SphereGeometry(0.8, 12, 8), 0x9fd8ff, [1.3, 0.15, 0], { s: [1, 0.8, 0.9] }), P(new THREE.BoxGeometry(4.2, 0.35, 0.35), 0x1c2a5a, [-3.2, 0.3, 0]), P(new THREE.BoxGeometry(0.2, 1.4, 0.8), 0xeeeeee, [-5.2, 0.7, 0]), P(new THREE.BoxGeometry(2.8, 0.12, 0.12), 0x333333, [0, -1.4, 0.7]), P(new THREE.BoxGeometry(2.8, 0.12, 0.12), 0x333333, [0, -1.4, -0.7]), P(new THREE.BoxGeometry(2.6, 0.3, 0.05), 0xffffff, [0, -0.25, 1.05]), P(new THREE.BoxGeometry(0.25, 0.2, 0.2), 0xff2020, [0, 1.1, 0.4]), P(new THREE.BoxGeometry(0.25, 0.2, 0.2), 0x2050ff, [0, 1.1, -0.4]));
       bake(body, [], { shadows: false }); g.add(body); body.scale.setScalar(0.8);
       const rotor = new THREE.Mesh(keep(new THREE.BoxGeometry(7, 0.06, 0.35)), keep(new THREE.MeshBasicMaterial({ color: 0x222222 }))); rotor.position.y = 1.05; rotor.scale.setScalar(0.8); g.add(rotor);
-      const halfA = 0.17, Lb = 60, bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, -Math.tan(halfA) * Lb, -Lb, 0, Math.tan(halfA) * Lb, -Lb, 0]), 3)); bg.setAttribute('color', new THREE.BufferAttribute(new Float32Array([0.42, 0.4, 0.25, 0.05, 0.05, 0.03, 0.05, 0.05, 0.03]), 3)); keep(bg);
+      const halfA = 0.17, Lb = 60, bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, -Math.tan(halfA) * Lb, -Lb, 0, Math.tan(halfA) * Lb, -Lb, 0]), 3)); bg.setAttribute('color', new THREE.BufferAttribute(new Float32Array([0.3, 0.28, 0.17, 0.035, 0.035, 0.02, 0.035, 0.035, 0.02]), 3)); keep(bg);
       const beam = new THREE.Mesh(bg, addM()); beam.frustumCulled = false; const pivot = new THREE.Group(); pivot.position.set(0.8, -0.9, 0.9); pivot.add(beam); g.add(pivot);
       g.visible = false; scene.add(g); return { g, body, rotor, pivot, halfA, Lb, x: 0, y: 30, ang: 0, track: -1, lock: -1, t: 4, snap: 0 }; })();
     // a gull seen from the side: body, head, beak, and two wings in a V that rock open and shut as it flaps
@@ -154,31 +156,31 @@ export default {
     const skyBeams = new THREE.Mesh(skyG, keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, fog: false }))); skyBeams.frustumCulled = false; scene.add(skyBeams);
 
     // ----- the world of one leg: rebuilt at the start of each leg -----
-    let W = null, W_extra = []; // { T: the town (strungout-run.js), blds, cans, bolts, END, bar, meshes[] }
-    const dropLeg = () => { for (const m of W.meshes) { scene.remove(m); m.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); } W_extra.forEach(o => o.dispose()); W_extra = []; };
+    let W = null, W_extra = []; const BC = new THREE.Color(); // { T: the town (strungout-run.js), blds, cans, bolts, END, bar, meshes[] }
+    const dropLeg = () => { for (const m of W.meshes) { scene.remove(m); m.traverse(o => { if (o.isMesh && o.geometry !== bulbG) o.geometry.dispose(); }); } W_extra.forEach(o => o.dispose()); W_extra = []; };
     function buildLeg(k) {
       const D = LEGS[k], r = rng(seed * 7 + k * 101 + 3), LEN = Math.round(D.len * LEN_K);
       if (W) dropLeg();
-      paintSky(D.sky); scene.fog = new THREE.Fog(new THREE.Color(D.sky[2]).lerp(new THREE.Color(D.sky[1]), 0.55), 38, 150);
+      paintSky(D.sky); scene.fog = new THREE.Fog(new THREE.Color(D.sky[2]).lerp(new THREE.Color(D.sky[1]), 0.55), 34, 140);
       const T = makeTown(seed * 7 + k * 101 + 3, D, LEN), { blds, END, bar } = T;
-      const canAt = [], boltAt = [], walls = [], ads = [], vents = [], props = new THREE.Group(), glow = new THREE.Group();
+      const canAt = [], boltAt = [], walls = [], far = [], ads = [], vents = [], props = new THREE.Group(), glow = new THREE.Group();
       const rr = (a, b) => a + r() * (b - a), pick = a => a[Math.floor(r() * a.length)], tint = () => new THREE.Color(pick(D.wall)).multiplyScalar(0.8 + r() * 0.45);
       // a box of wall with windows: uv scaled so the windows stay the same size whatever the building
-      const wallBox = (x0, x1, y0, y1, z0, z1, col, wo = 0) => {
+      const wallBox = (x0, x1, y0, y1, z0, z1, col, wo = 0, to = walls) => {
         const w = x1 - x0, h = y1 - y0, d = z1 - z0, g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, U = 13, ou = r() * 8, ov = r() * 8;
         for (let f = 0; f < 6; f++) { const fw = f < 2 ? d : w, fh = f === 2 || f === 3 ? d : h; for (let i = 0; i < 4; i++) { const j = f * 4 + i; if (f === 2 || f === 3) uv.setXY(j, 0.01, 0.01); else uv.setXY(j, ou + uv.getX(j) * fw / U, ov + uv.getY(j) * fh / U + wo); } }
         g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
         const cl = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < cl.length; i += 3) { const top = g.attributes.position.getY(i / 3) > y1 - 0.01 && g.attributes.normal.getY(i / 3) > 0.5, s = top ? 0.55 : 1; cl[i] = col.r * s; cl[i + 1] = col.g * s; cl[i + 2] = col.b * s; }
-        g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); walls.push(g);
+        g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); to.push(g);
       };
       for (const { x0, x1, top } of blds) { wallBox(x0, x1, 0, top, -4, 1.6, tint().multiplyScalar(2));
         props.add(P(new THREE.BoxGeometry(x1 - x0 + 0.3, 0.35, 5.9), 0x1c1824, [(x0 + x1) / 2, top - 0.17, -1.2])); } // the roof lip
       // the string of party lights over the town: masts, the wire, a bulb every two units (what every swing hangs from)
-      const BULB = [0xffd23a, 0xff4fd8, 0x5ad8ff, 0x7aff7a, 0xff8a3a], bulbG = new THREE.SphereGeometry(0.23, 6, 5);
+      const BULB = [0xffd23a, 0xff4fd8, 0x5ad8ff, 0x7aff7a, 0xff8a3a];
       for (const m of T.masts) { const h = m.y - m.b.top; props.add(P(new THREE.CylinderGeometry(0.07, 0.13, h + 0.5, 6), 0x5b5870, [m.x, m.b.top + h / 2 + 0.2, -0.7]), P(new THREE.BoxGeometry(0.12, 0.12, 0.8), 0x5b5870, [m.x, m.y + 0.35, -0.35]), P(new THREE.BoxGeometry(0.9, 0.3, 0.9), 0x2a2838, [m.x, m.b.top + 0.15, -0.7])); }
-      T.bulbs.forEach((b, i) => { glow.add(P(bulbG.clone(), BULB[i % 5], [b.x, b.y, 0]));
-        const c = T.bulbs[i + 1]; if (c) props.add(P(new THREE.BoxGeometry(Math.hypot(c.x - b.x, c.y - b.y) + 0.05, 0.07, 0.07), 0x3a3648, [(b.x + c.x) / 2, (b.y + c.y) / 2 + 0.26, 0], { r: [0, 0, Math.atan2(c.y - b.y, c.x - b.x)] })); });
-      bulbG.dispose();
+      const B = T.bulbs, bulbs = new THREE.InstancedMesh(bulbG, bulbM, B.length), wp = new Float32Array(B.length * 6), wi = []; bulbs.frustumCulled = false;
+      B.forEach((b, i) => { bulbs.setMatrixAt(i, M4.makeTranslation(b.x, b.y, 0)); bulbs.setColorAt(i, BC.set(BULB[i % 5])); wp.set([b.x, b.y + 0.22, 0, b.x, b.y + 0.31, 0], i * 6); if (i) wi.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1); });
+      const wireG = new THREE.BufferGeometry(); wireG.setAttribute('position', new THREE.BufferAttribute(wp, 3)); wireG.setIndex(wi); const wire = new THREE.Mesh(wireG, wireM);
       // a fire escape down the front of a wall by a gap: landings and stairs, only to look at
       const escape = (xe, top) => { for (let y = 4; y < top - 2; y += 3.2) props.add(P(new THREE.BoxGeometry(2.4, 0.12, 0.9), 0x15131a, [xe, y, 2.05]), P(new THREE.BoxGeometry(2.4, 0.5, 0.05), 0x15131a, [xe, y + 0.3, 2.5]), P(new THREE.BoxGeometry(0.1, 3.6, 0.1), 0x15131a, [xe + 0.4, y + 1.6, 2.2], { r: [0, 0, 0.62] })); };
       // every roof and the gap before it: only to look at, but for the beer and the BOLT
@@ -209,21 +211,24 @@ export default {
       props.add(P(new THREE.BoxGeometry(4, 3, 0.4), 0x2a1a10, [END + 6, 1.5, 1.7]), P(new THREE.BoxGeometry(5, 0.3, 1.4), 0x7a1030, [END + 6, 3.4, 2.2]));
       glow.add(P(new THREE.BoxGeometry(26, 0.25, 0.25), 0xff4fd8, [END + 13, 12.1, 1.75]), P(new THREE.BoxGeometry(0.25, 12, 0.25), 0x5ad8ff, [END + 0.1, 6, 1.75]));
       // the far city: three rows of skyline behind, no rules, just windows
-      for (const [z, k2, hm] of [[-30, 1, 1.3], [-56, 1.5, 1.7], [-95, 2.2, 2.2]]) for (let fx = -60; fx < END + 120; fx += rr(5, 11) * k2) { const w = rr(7, 13) * k2, h = rr(D.h0, D.h1) * hm + rr(0, 14); wallBox(fx, fx + w, 0, h, z - 6 * k2, z, tint().multiplyScalar(0.5), 0.37); }
+      for (const [z, k2, hm] of [[-30, 1, 1.3], [-56, 1.5, 1.7], [-95, 2.2, 2.2]]) for (let fx = -60; fx < END + 120; fx += rr(5, 11) * k2) { const w = rr(7, 13) * k2, h = rr(D.h0, D.h1) * hm + rr(0, 14); wallBox(fx, fx + w, 0, h, z - 6 * k2, z, tint().multiplyScalar(0.62), 0.37, far); }
       // the street (or the harbour), a kerb, lamp posts
-      props.add(P(new THREE.BoxGeometry(END + 260, 0.2, 14), D.water ? 0x0a2a3a : 0x1a1a20, [END / 2 + 40, -0.1, 4]));
-      if (!D.water) { props.add(P(new THREE.BoxGeometry(END + 260, 0.25, 1.4), 0x4a4a52, [END / 2 + 40, 0.12, 2.3])); for (let lx = -20; lx < END + 120; lx += 22) { props.add(P(new THREE.CylinderGeometry(0.08, 0.1, 5, 6), 0x2a2a30, [lx, 2.5, 2.6])); glow.add(P(new THREE.SphereGeometry(0.28, 8, 6), 0xffe9a8, [lx, 5.1, 2.6])); } for (let lx = -40; lx < END + 120; lx += 6) props.add(P(new THREE.BoxGeometry(2.4, 0.03, 0.25), 0xd8c24a, [lx, 0.02, 4.8])); }
-      else for (let lx = -40; lx < END + 120; lx += 9) glow.add(P(new THREE.BoxGeometry(2 + (lx % 3), 0.04, 0.08), 0x2fa3a0, [lx, 0.03, 3 + (lx % 5) * 0.6]));
-      const wallsMesh = new THREE.Mesh(mergeGeometries(walls, false), wallM); walls.forEach(g => g.dispose());
+      props.add(P(new THREE.BoxGeometry(END + 360, 0.2, 14), D.water ? 0x0a2a3a : 0x1a1a20, [END / 2 + 40, -0.1, 4]), P(new THREE.BoxGeometry(END + 360, 0.2, 130), D.water ? 0x06202c : 0x0c0a14, [END / 2 + 40, -0.12, -68])); // (the ground goes on back to the far city, or the sky shows under it)
+      if (!D.water) { props.add(P(new THREE.BoxGeometry(END + 260, 0.25, 1.4), 0x4a4a52, [END / 2 + 40, 0.12, 2.3])); for (let lx = -20; lx < END + 120; lx += 22) { props.add(P(new THREE.CylinderGeometry(0.08, 0.1, 5, 6), 0x2a2a30, [lx, 2.5, 2.6])); glow.add(P(new THREE.SphereGeometry(0.28, 8, 6), 0xffe9a8, [lx, 5.1, 2.6]), P(new THREE.BoxGeometry(5, 0.02, 1.6), 0x6a5a3a, [lx, 0.02, 3.6]), P(new THREE.BoxGeometry(2.6, 0.02, 1), 0xa8905a, [lx, 0.04, 3.5])); } for (let lx = -40; lx < END + 120; lx += 6) props.add(P(new THREE.BoxGeometry(2.4, 0.03, 0.25), 0xd8c24a, [lx, 0.02, 4.8])); }
+      else for (let lx = -40; lx < END + 120; lx += 9) glow.add(P(new THREE.BoxGeometry(2 + (lx % 3), 0.04, 0.08), 0x1d6f74, [lx, 0.03, 3 + (lx % 5) * 0.6]));
+      if (D.water) for (let lx = -20; lx < END + 100; lx += rr(16, 30)) { const z = rr(3.5, 7), c = pick([0xb03a2e, 0x2e6da4, 0xd8d4c4, 0x2c7a5a]); // little boats at the quay, a lamp on each and its light on the water
+        props.add(P(new THREE.BoxGeometry(5.4, 0.9, 1.8), c, [lx, 0.35, z]), P(new THREE.BoxGeometry(1, 0.6, 1.5), c, [lx + 3, 0.6, z], { r: [0, 0, 0.35] }), P(new THREE.BoxGeometry(1.7, 1.3, 1.3), 0xe8e2d0, [lx - 0.8, 1.35, z]), P(new THREE.CylinderGeometry(0.05, 0.05, 3, 5), 0x4a4a52, [lx + 0.6, 2.2, z]));
+        glow.add(P(new THREE.SphereGeometry(0.17, 6, 5), 0xffe9a8, [lx + 0.6, 3.75, z]), P(new THREE.BoxGeometry(0.7, 0.4, 0.05), 0xffcf6a, [lx - 0.8, 1.5, z + 0.67]), P(new THREE.BoxGeometry(3.2, 0.02, 0.2), 0x8a7440, [lx + 0.6, 0.04, z + 1.6]), P(new THREE.BoxGeometry(1.8, 0.02, 0.16), 0x6a5a34, [lx + 0.9, 0.04, z + 2.3])); }
+      const wallsMesh = new THREE.Mesh(mergeGeometries(walls, false), wallM); walls.forEach(g => g.dispose()); const farMesh = new THREE.Mesh(mergeGeometries(far, false), farM); far.forEach(g => g.dispose());
       bake(props, [], { shadows: false }); bake(glow, [], { shadows: false }); const gm = glow.children[0]; if (gm) gm.material = glowM;
-      const meshes = [wallsMesh, props, glow];
+      const meshes = [wallsMesh, farMesh, props, glow, bulbs, wire];
       if (ads.length) { const am = new THREE.Mesh(mergeGeometries(ads, false), adM); ads.forEach(g => g.dispose()); meshes.push(am); }
       // the bar's sign
       const sc = document.createElement('canvas'); sc.width = 512; sc.height = 160; const sx = sc.getContext('2d');
       sx.font = '900 64px Oxanium, system-ui, sans-serif'; sx.textAlign = 'center'; sx.shadowColor = '#ff4fd8'; sx.shadowBlur = 22; sx.fillStyle = '#ffd6f6'; sx.fillText(D.bar, 256, 78, 490); sx.font = '800 34px Oxanium, system-ui, sans-serif'; sx.shadowColor = '#5ad8ff'; sx.fillStyle = '#d8f6ff'; sx.fillText('OPEN TIL 2', 256, 130);
       const signT = new THREE.CanvasTexture(sc); signT.colorSpace = THREE.SRGBColorSpace;
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.4), new THREE.MeshBasicMaterial({ map: signT, transparent: true, toneMapped: false, depthWrite: false })); sign.position.set(END + 9, 12 + 3.4, 0.5);
-      meshes.push(sign); W_extra = [signT, sign.material];
+      meshes.push(sign); W_extra = [signT, sign.material, { dispose() { bulbs.dispose(); } }];
       // uptown: a blimp drifts over the towers
       HZ.blimp = null;
       if (D.hz === 'wind') {
@@ -258,7 +263,7 @@ export default {
       for (let j = 0; j < 4; j++) ropeC.set([col.r, col.g, col.b], (i * 4 + j) * 3);
       rings.setColorAt(i, col);
       const tr = []; for (let j = 0; j < TRAIL; j++) tr.push({ x: 0, y: -50 });
-      return { ...newRacer(), i, seat, ch, tag, col, dn: false, down: 0, fin: 0, place: 0, pts: 0, legPts: 0, splats: 0, behind: 0, lasts: 0, beers: 0, bumps: 0, swings: 0, golds: 0, safe: 0, flip: 0, bumpT: 0, tipH: 3, tipG: 3, tipT: 0,
+      return { ...newRacer(), i, seat, ch, tag, col, dn: false, down: 0, fin: 0, place: 0, pts: 0, legPts: 0, splats: 0, behind: 0, lasts: 0, beers: 0, bumps: 0, swings: 0, golds: 0, safe: 0, flip: 0, bumpT: 0, tipH: 3, tipG: 3, tipA: 3, glow: false, tipT: 0,
         best: 0, style: 0, bolt: 0, boltN: 0, lit: 0, busts: 0, bustImm: 0, gulled: 0, gullImm: 0, ringK: 0, niceT: 0, tr, trT: 0, botS: 0.12 + Math.random() * 0.26, botA: 0.75, botW: 0 };
     });
     rings.instanceColor.needsUpdate = true;
@@ -280,7 +285,7 @@ export default {
       el.pops.appendChild(d); setTimeout(() => d.remove(), 1100);
     };
 
-    let shake = 0, slowT = 0, tickS = -1, adBuzz = 3; const kick = a => { shake = Math.max(shake, a); };
+    let niceAll = 0, shake = 0, slowT = 0, tickS = -1, adBuzz = 3; const kick = a => { shake = Math.max(shake, a); };
     let T = 0, phase = 'intro', pt = 0, pt0 = 1, leg = clamp(Math.round(ctx.opt('ssleg', 1)), 1, 3) - 1, legs = 0, tL = 0, callT = -1, nFin = 0, statusT = 0;
     const cam = { x: 0, y: 12, w: 40, v: 0 }, fly = { x0: 0, y0: 0, x1: 0, y1: 0 };
     const G = { scene, camera, done: false, results: [], headline: '', Cs, HZ, chop, gullL, cam, get W() { return W; }, get phase() { return phase; }, get leg() { return leg; }, get legs() { return legs; }, get callT() { return callT; }, get fireLive() { return fireLive; } };
@@ -326,8 +331,8 @@ export default {
       ctx.vibrate(c.seat, 300); ctx.status(c.seat, { msg: why === 'left' ? 'TOO SLOW · CATCH UP' : c.splats + c.busts > 3 ? 'YOU FELL' : 'YOU FELL · DRINK 1' });
     }
     function respawn(c) { // a fall goes on from the next roof; left behind, from a roof a bit in from the left edge of the picture
-      const from = Math.max(c.fell ? c.x : -1e9, cam.x - cam.w * 0.3), b = W.blds.find(b => b.x1 > from + 7 && b.kind !== 'bar') || W.blds[0];
-      place(c, clamp(from, b.x0 + 1.5, b.x1 - 6), b.kind === 'past' ? W.bar.top : b.top); if (b.kind === 'past') c.x = W.END - 12; c.down = 0; c.vx = 8; c.ch.st.move = 'stand';
+      const from = Math.max(c.fell ? c.x : -1e9, cam.x - cam.w * 0.3), roofs = W.blds.filter(b => b.kind !== 'bar' && b.kind !== 'past'), b = roofs.find(b => b.x1 > from + 7) || roofs[roofs.length - 1];
+      place(c, clamp(from, b.x0 + 1.5, b.x1 - 6), b.top); c.down = 0; c.vx = 8; c.ch.st.move = 'stand';
     }
     function arrive(c) {
       c.fin = T; nFin++; c.place = nFin; const p = [5, 3, 2][nFin - 1] || 1; c.pts += p; c.legPts += p; c.att = null; c.vx = c.vy = 0; c.bolt = 0; c.lit = 0;
@@ -360,8 +365,8 @@ export default {
       else if (what === 'let' && a === 'gold') {
         c.golds++; c.best = Math.max(c.best, c.chain); c.flip = 1; burst(c.x, c.y + 1.5, GOLD, 10, 2, 5, 0.35, 0); if (!seat.bot) ctx.vibrate(seat, 30);
         const f = 440 * Math.pow(2, scale[Math.min(10, c.chain - 1)] / 12); ctx.tone({ type: 'triangle', f0: f, f1: f, dur: 0.14, vol: seat.bot ? 0.025 : 0.055 });
-        if (c.chain >= 3) pop(c.x, c.y + 3.6, `×${c.chain}`, '#ffd23a', c.chain >= 5); else if (c.niceT < T) { c.niceT = T + 2; pop(c.x, c.y + 3, pickOf(['NICE', 'CLEAN', 'YEET', 'SEND IT']), col); }
-        if (c.chain % 4 === 0) { c.pts++; c.legPts++; c.style++; pop(c.x + 1.5, c.y + 4.8, 'STYLE +1', '#ffd23a', true); if (c.chain === 8 || c.chain === 12) say(pickOf(SAY.style(seat.name, c.chain))); board(); }
+        if (c.chain % ROW && c.niceT < T && niceAll < T) { c.niceT = T + 4; niceAll = T + 0.9; pop(c.x, c.y + 3, pickOf(['NICE', 'CLEAN', 'YEET', 'SEND IT']), col); }
+        if (c.chain % ROW === 0) { c.pts++; c.legPts++; c.style++; pop(c.x, c.y + 4, `×${c.chain}  +1`, '#ffd23a'); if (c.chain === ROW || c.chain === ROW * 2) say(pickOf(SAY.style(seat.name, c.chain))); board(); }
       }
       else if (what === 'let' && a === 'snap') { pop(c.x, c.y + 3, 'TOO LONG', '#fff'); ctx.tone({ type: 'sine', f0: 300, f1: 180, dur: 0.08, vol: 0.04 }); }
       else if (what === 'land' && a > 6) { c.ch.st.squash = 0.6; dust(c.x, c.y + 0.15, a > 15 ? 6 : 3, { sp: 1.5 + a * 0.12 }); }
@@ -374,7 +379,7 @@ export default {
       const D = W.D, hh = cam.w / camera.aspect / 2;
       // the police chopper: hovers near the top of the picture, sweeps its light; 0.7 s in the light and your string is gone
       if (chop.g.visible) {
-        const tx = cam.x + cam.w * 0.12 + Math.sin(T * 0.23) * cam.w * 0.28, ty = cam.y + hh - 4.4;
+        const tx = cam.x + cam.w * 0.12 + Math.sin(T * 0.23) * cam.w * 0.28, ty = cam.y + hh - 3.9;
         chop.x += cam.v * dt + (tx - chop.x) * Math.min(1, dt * 1.2); chop.y += (ty - chop.y) * Math.min(1, dt * 1.5);
         chop.g.position.set(chop.x, chop.y, 3); chop.rotor.rotation.y += dt * 30; chop.body.rotation.z = Math.sin(T * 0.9) * 0.08;
         // it sweeps for a few seconds, then locks on somebody in the air (the leader more often than not) and follows them
@@ -397,7 +402,7 @@ export default {
       // seagulls: a flock comes in from the right every few seconds, at the pack's height; touch one and it takes your string
       if (HAZ && D.hz === 'gulls' && racing) {
         HZ.gT -= dt;
-        if (HZ.gT <= 0 && HZ.gWarn < 0) { const live = Cs.filter(c => !c.fin && c.down <= 0); HZ.gY = live.length ? live.reduce((s, c) => s + c.y, 0) / live.length + 2 + Math.random() * 3 : cam.y; HZ.gWarn = 1.2; HZ.gT = 99; pop(cam.x + cam.w * 0.42, HZ.gY, 'SKRAW!', '#fff', true); ctx.tone({ type: 'sawtooth', f0: 1400, f1: 900, dur: 0.2, vol: 0.05 }); }
+        if (HZ.gT <= 0 && HZ.gWarn < 0) { const live = Cs.filter(c => !c.fin && c.down <= 0); HZ.gY = live.length ? live.reduce((s, c) => s + c.y, 0) / live.length + 2 + Math.random() * 3 : cam.y; HZ.gWarn = 1.2; HZ.gT = 99; pop(cam.x + cam.w * 0.27, HZ.gY, 'SKRAW!', '#fff', true); ctx.tone({ type: 'sawtooth', f0: 1400, f1: 900, dur: 0.2, vol: 0.05 }); }
         if (HZ.gWarn >= 0) { HZ.gWarn -= dt; if (HZ.gWarn < 0) { const k = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < k && gullL.length < 12; i++) gullL.push({ x: cam.x + cam.w * 0.55 + i * 1.6, y: HZ.gY + (i % 2 ? 1.2 : -1.2) * Math.ceil(i / 2), vx: -15 - Math.random() * 3, ph: Math.random() * 6 }); HZ.gT = 5 + Math.random() * 3; } }
       }
       for (let i = gullL.length - 1; i >= 0; i--) { const g = gullL[i]; g.x += g.vx * dt; g.y += Math.sin(T * 3 + g.ph) * dt * 1.5; if (g.x < cam.x - cam.w * 0.7) { gullL.splice(i, 1); continue; }
@@ -424,7 +429,7 @@ export default {
       T += dt; pt -= dt;
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
       if (phase === 'intro') {
-        const f = clamp(1 - pt / pt0, 0, 1), e = f < 0.25 ? 0 : (f - 0.25) / 0.75, s = e * e * (3 - 2 * e); cam.x = fly.x0 + (fly.x1 - fly.x0) * s; cam.y = fly.y0 + (fly.y1 - fly.y0) * s; cam.w = 48 + (42 - 48) * s;
+        const f = clamp(1 - pt / pt0, 0, 1), e = f < 0.25 ? 0 : (f - 0.25) / 0.75, s = e * e * (3 - 2 * e); cam.x = fly.x0 + (fly.x1 - fly.x0) * s; cam.y = fly.y0 + (fly.y1 - fly.y0) * s; cam.w = 48 + (40 - 48) * s;
         const cd = Math.ceil(pt), on = pt < 3 && !ctx.test; el.count.textContent = on ? cd : ''; el.count.className = on ? 'so-count on n' + cd : 'so-count';
         if (pt <= 0) { phase = 'race'; el.count.className = 'so-count'; ctx.banner('GO', '', 0.7); ctx.tone({ type: 'square', f0: 660, f1: 990, dur: 0.25, vol: 0.1 }); say(pickOf(SAY.start)); for (const c of Cs) { phoneScreen(c); ctx.vibrate(c.seat, 120); } }
       }
@@ -445,11 +450,12 @@ export default {
         if (c.fin) { c.ch.st.move = phase === 'race' ? 'drink' : c.ch.st.move; }
         else if (c.down > 0) { c.down -= dt; if (c.down <= 0) respawn(c); }
         else if (phase === 'race') {
-          const N = Math.max(1, Math.ceil(dt * 120 - 0.01)), h = dt / N, o = { boost: 1 + clamp((lead - c.x - 8) / 70, 0, 0.32), v: c.bolt > 0 ? 1.3 : 1, wind: HZ.wOn * HZ.wDir * 11, still: !c.seat.on };
+          const N = Math.max(1, Math.ceil(dt * 120 - 0.01)), h = dt / N, o = { boost: 1 + clamp((lead - c.x - 6) / 50, 0, 0.4), v: c.bolt > 0 ? 1.3 : 1, wind: HZ.wOn * HZ.wDir * 11, still: !c.seat.on };
           for (let s = 0; s < N; s++) { step(W.T, c, h, hold, o, (what, a) => did(c, what, a)); if (c.x >= W.END - 0.5 && c.y < W.bar.top + 30) { arrive(c); break; } if (c.y < 0.1) { splat(c, 'street'); break; } }
           // the first few times somebody needs it, the word itself
           if (!c.seat.bot && c.seat.on && !c.fin && c.down <= 0 && c.tipT <= 0) {
             if (c.att && c.th > GOLD0 && c.th < GOLD1 && c.tipG > 0) { c.tipG--; c.tipT = 0.8; pop(c.x, c.y + 3.4, 'LET GO!', '#ffd23a', true); }
+            else if (!c.att && c.need && hold && c.vy < -6 && c.tipA > 0) { c.tipA--; c.tipT = 0.8; pop(c.x, c.y + 3.4, 'PRESS AGAIN!', '#fff', true); }
             else if (!c.att && !c.ground && !c.wall && c.vy < -8 && c.tipH > 0 && !hold) { c.tipH--; c.tipT = 0.8; pop(c.x, c.y + 3.4, 'HOLD!', '#fff', true); }
           }
           if (!c.fin && c.down <= 0 && c.x < camL + 0.5 && c.safe <= 0) splat(c, 'left');
@@ -469,7 +475,7 @@ export default {
         const dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy > 1.8) continue;
         const ah = a.hot > 0 || a.bolt > 0, bh = b.hot > 0 || b.bolt > 0; if (ah === bh || Math.hypot(a.vx - b.vx, a.vy - b.vy) < 4) continue;
         const [hit, by] = ah ? [b, a] : [a, b];
-        cut(hit); hit.vy = 7; hit.vx = Math.max(6, hit.vx * 0.5); hit.flip = 1; by.bumps++; by.bumpT = 0.8; hit.bumpT = 3; kick(0.35); burst((a.x + b.x) / 2, (a.y + b.y) / 2 + 1.3, by.col, 14, 3, 6, 0.35, 0);
+        cut(hit); hit.cool = 0.75; hit.vy = Math.min(hit.vy, 0); hit.vx = Math.max(6, hit.vx * 0.45); hit.flip = 1; by.bumps++; by.bumpT = 0.8; hit.bumpT = 3; kick(0.35); burst((a.x + b.x) / 2, (a.y + b.y) / 2 + 1.3, by.col, 14, 3, 6, 0.35, 0);
         pop((a.x + b.x) / 2, (a.y + b.y) / 2 + 2.5, pickOf(['BAM!', 'OOF!', 'WHAM!']), ctx.color(by.seat), true);
         say(pickOf(SAY.bump(by.seat.name, hit.seat.name))); sfx('so-thud', 0.8); ctx.vibrate(hit.seat, 150);
       }
@@ -479,8 +485,8 @@ export default {
         for (const all of [false, true]) { if (m) break; for (const c of Cs) if (all || !c.fin && c.down <= 0) { m++; lo = Math.min(lo, c.x); hi = Math.max(hi, c.x); ylo = Math.min(ylo, c.y); vx += c.fin || c.down > 0 ? 0 : c.vx; } }
         // it rides along level with the lights, so the racers swing and the picture does not; a far spread keeps the leader in it
         cam.v += (vx / m - cam.v) * Math.min(1, dt * 2);
-        const asp = camera.aspect, base = x => lineAt(W.T, x) - 5, yb = (base(cam.x - 8) + base(cam.x) + base(cam.x + 8) + base(cam.x + 16)) / 4;
-        const wantW = clamp(Math.max(hi - lo + 18, (yb + 9 - ylo) * asp), 40, 64), hx = cam.w / 2, wantX = Math.max((lo + hi) / 2 + cam.w * 0.07, hi + 7 - hx) + cam.v * 0.22;
+        const asp = camera.aspect, hh0 = cam.w / asp / 2, base = x => lineAt(W.T, x) - 3 - hh0 * 0.33, yb = (base(cam.x - 8) + base(cam.x) + base(cam.x + 8) + base(cam.x + 16)) / 4;
+        const wantW = clamp(Math.max(hi - lo + 17, (yb + 9 - ylo) * asp), n > 2 ? 39 : 36, 64), hx = cam.w / 2, wantX = Math.max((lo + hi) / 2 + cam.w * 0.07, hi + 7 - hx) + cam.v * 0.22;
         cam.w += (wantW - cam.w) * Math.min(1, dt * 1.5); cam.x += (Math.max(wantX, cam.x - 6 * dt) - cam.x) * Math.min(1, dt * 4);
         const hh = cam.w / asp / 2, wantY = Math.max(hh - 2.5, Math.min(yb, ylo + hh - 2)); cam.y += (wantY - cam.y) * Math.min(1, dt * 2);
       }
@@ -504,15 +510,18 @@ export default {
             if (B[4].rotation.x || B[5].rotation.x) { B[4].rotation.set(-0.25 + 0.9 * s * k, 0, -0.12); B[5].rotation.set(-0.25 - 0.9 * s * k, 0, 0.12); } } // (wheels don't kick)
           else if (!c.ground && !c.wall && sp0 > 17 && c.flip <= 0) { B[2].rotation.set(-2.9, 0, -0.18); B[3].rotation.set(-2.9, 0, 0.18); if (B[4].rotation.x || B[5].rotation.x) { B[4].rotation.set(0.45, 0, -0.08); B[5].rotation.set(0.3, 0, 0.08); } }
         }
-        const o = c.i * 12, gold = c.att && c.th > GOLD0 && c.th < GOLD1; // the gold moment, for all to see: let go now
-        for (let j = 0; j < 4; j++) { const q = o + j * 3; ropeC[q] = gold ? 1 : c.col.r; ropeC[q + 1] = gold ? 0.85 : c.col.g; ropeC[q + 2] = gold ? 0.15 : c.col.b; }
-        if (c.att) { const hh = c.ch.height * SC + 0.1, hx = c.x - Math.sin(R.rotation.z) * hh, hy = c.y + Math.cos(R.rotation.z) * hh, dx = c.att.x - hx, dy = c.att.y - hy, l = Math.hypot(dx, dy) || 1, wd = (gold ? 0.17 : 0.07) + c.ringK * 0.13, nx = -dy / l * wd, ny = dx / l * wd;
+        // the gold moment, for all to see: the string warms up as it comes, flashes white as the glow begins (let go now) and burns down to orange
+        const o = c.i * 12, gold = c.att && c.th > GOLD0 && c.th < GOLD1, g1 = gold ? (c.th - GOLD0) / (GOLD1 - GOLD0) : 0, pre = c.att && !gold && c.th < GOLD0 ? clamp(1 - (GOLD0 - c.th) / 0.45, 0, 1) : 0, fl = gold ? Math.max(0, 1 - g1 * 3) : 0;
+        if (gold !== c.glow) { c.glow = gold; if (gold && !c.seat.bot) ctx.vibrate(c.seat, 25); }
+        BC.setRGB(1, 0.78 - g1 * 0.4, 0.1); if (gold) BC.lerp(WHITE, fl); else BC.lerpColors(c.col, BC, pre * 0.55);
+        for (let j = 0; j < 4; j++) { const q = o + j * 3; ropeC[q] = BC.r; ropeC[q + 1] = BC.g; ropeC[q + 2] = BC.b; }
+        if (c.att) { const hh = c.ch.height * SC + 0.1, hx = c.x - Math.sin(R.rotation.z) * hh, hy = c.y + Math.cos(R.rotation.z) * hh, dx = c.att.x - hx, dy = c.att.y - hy, l = Math.hypot(dx, dy) || 1, wd = (gold ? 0.17 + fl * 0.16 : 0.075 + pre * 0.05) + c.ringK * 0.1, nx = -dy / l * wd, ny = dx / l * wd;
           ropeP.set([hx - nx, hy - ny, 0.05, hx + nx, hy + ny, 0.05, c.att.x - nx, c.att.y - ny, 0.05, c.att.x + nx, c.att.y + ny, 0.05], o); }
         else ropeP.fill(0, o, o + 12);
-        const tg = c.fin || c.down > 0 || phase !== 'race' ? null : c.att ? c.ringK > 0 && c.att : c.seat.bot || c.wall ? null : bulbAhead(W.T, c);
+        const tg = c.fin || c.down > 0 || phase !== 'race' ? null : c.att ? (gold || c.ringK > 0) && c.att : c.seat.bot || c.wall ? null : bulbAhead(W.T, c);
         if (c.ringK > 0) c.ringK = Math.max(0, c.ringK - dt * 5);
-        if (tg) { V.set(tg.x, tg.y, 0.3); M4.compose(V, Q.identity(), S1.setScalar(c.att ? 1 + c.ringK * 1.3 : 0.75 + Math.sin(T * 8) * 0.12)); } else M4.copy(Z0);
-        rings.setMatrixAt(c.i, M4);
+        if (tg) { V.set(tg.x, tg.y, 0.3); M4.compose(V, Q.identity(), S1.setScalar(gold ? 1.6 + fl * 1.6 : c.att ? 1 + c.ringK * 1.3 : 0.75 + Math.sin(T * 8) * 0.12)); } else M4.copy(Z0);
+        rings.setMatrixAt(c.i, M4); rings.setColorAt(c.i, gold ? BC : c.col);
         // the trail: a fading ribbon of the last few places, bright when fast or on the BOLT
         c.trT -= dt; if (c.trT <= 0) { c.trT = 1 / 40; const p = c.tr.pop(); p.x = c.x; p.y = c.y + 1.3; c.tr.unshift(p); }
         const sp = Math.hypot(c.vx, c.vy), glowK = c.down > 0 || c.fin || phase !== 'race' ? 0 : c.bolt > 0 ? 1 : Math.max(clamp((sp - 18) / 14, 0, 0.5), Math.min(0.9, c.flow * 0.14));
@@ -521,7 +530,7 @@ export default {
           trailP[v] = px; trailP[v + 1] = py - w; trailP[v + 2] = -0.1; trailP[v + 3] = px; trailP[v + 4] = py + w; trailP[v + 5] = -0.1;
           trailC[v] = trailC[v + 3] = cr * f; trailC[v + 1] = trailC[v + 4] = cg * f; trailC[v + 2] = trailC[v + 5] = cb * f; }
       }
-      ropeG.attributes.position.needsUpdate = ropeG.attributes.color.needsUpdate = true; rings.instanceMatrix.needsUpdate = true; trailG.attributes.position.needsUpdate = true; trailG.attributes.color.needsUpdate = true;
+      ropeG.attributes.position.needsUpdate = ropeG.attributes.color.needsUpdate = true; rings.instanceMatrix.needsUpdate = rings.instanceColor.needsUpdate = true; trailG.attributes.position.needsUpdate = true; trailG.attributes.color.needsUpdate = true;
       for (let j = 0; j < cans.count; j++) { const b = W.cans[j]; if (b.got) M4.copy(Z0); else { V.set(b.x, b.y + Math.sin(T * 3 + j) * 0.2, 0); E.set(0.3, T * 3 + j, 0.2); M4.compose(V, Q.setFromEuler(E), S1.setScalar(1.25)); } cans.setMatrixAt(j, M4); }
       cans.instanceMatrix.needsUpdate = true;
       for (let j = 0; j < bolts.count; j++) { const b = W.bolts[j]; if (b.got) M4.copy(Z0); else { V.set(b.x, b.y + Math.sin(T * 4 + j) * 0.3, 0); E.set(0.5, T * 5 + j, -0.3); M4.compose(V, Q.setFromEuler(E), S1.setScalar(1.5 + Math.sin(T * 9) * 0.12)); } bolts.setMatrixAt(j, M4); }
@@ -542,7 +551,7 @@ export default {
       { let ld = null; if (phase === 'race') for (const c of Cs) if (!c.fin && c.down <= 0 && (!ld || c.x > ld.x)) ld = c;
         crown.visible = !!ld && n > 1; if (ld) { crown.position.set(ld.tag.position.x, ld.tag.position.y + 0.85 + Math.sin(T * 4) * 0.08, 0.5); crown.rotation.y = T * 2; } }
       // the city breathes: neon hums, an ad buzzes out now and then, searchlights sweep the sky
-      glowM.color.setScalar(0.82 + 0.18 * Math.sin(T * 2.7)); adBuzz -= dt; if (adBuzz < -0.14) adBuzz = 2 + Math.random() * 5; adM.color.setScalar(adBuzz < 0 ? (Math.random() < 0.5 ? 0.3 : 0.6) : 0.85);
+      glowM.color.setScalar(0.82 + 0.18 * Math.sin(T * 2.7)); bulbM.color.setScalar(0.9 + 0.1 * Math.sin(T * 3.3)); adBuzz -= dt; if (adBuzz < -0.14) adBuzz = 2 + Math.random() * 5; adM.color.setScalar(adBuzz < 0 ? (Math.random() < 0.5 ? 0.3 : 0.6) : 0.85);
       // (two beams leaning apart, never straight up)
       for (let i = 0; i < 2; i++) { const k = i ? 1 : -1, bx = cam.x * 0.9 + k * 45 + 20, a = k * (0.32 + 0.24 * Math.sin(T * 0.28 + i * 2.1)), L = 170, w = 7, ca = Math.cos(a), sa = Math.sin(a), o = i * 9;
         skyP[o] = bx; skyP[o + 1] = -10; skyP[o + 2] = -125; skyP[o + 3] = bx - w * ca - L * sa; skyP[o + 4] = -10 + L * ca - w * sa; skyP[o + 5] = -125; skyP[o + 6] = bx + w * ca - L * sa; skyP[o + 7] = -10 + L * ca + w * sa; skyP[o + 8] = -125; }

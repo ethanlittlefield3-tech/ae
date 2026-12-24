@@ -1,7 +1,9 @@
 // ---------- DR. NOBODY: the rules that need no screen (the holes in the patient, the junk in them, the bots, the drinks) ----------
 // Everything here is in the belly's own flat coordinates: x along the body (the head is at -x, the feet at +x), z across it.
 // A hole is a winding channel: a line of points from where the junk lies to the way out, and a half width. The junk is a
-// disc of radius r. It touches the side when its middle is further than (half width - r) from the channel's line.
+// disc of radius r. It touches the side when its middle is further than (half width - r) from the channel's line. The side
+// stops it (slide): it scrapes along for a moment (SCRAPE) and only then is it a BZZT, so a thumb that is a tenth of a
+// second late over the wifi has time to come off the wall. Slamming into the side is a BZZT at once.
 
 export const BELLY = { ax: 3.15, az: 1.95 }; // the belly is an ellipse this wide and this tall
 export const TOOLS = ['tweezers', 'magnet', 'plunger'];
@@ -22,11 +24,11 @@ export const JUNK = {
 };
 // the five holes. clear = room left round the junk on each side (the half width is r + clear). The middle one is for the big thing.
 export const HOLES = [
-  { id: 'throat', name: 'THROAT', pts: [[-2.15, -0.42], [-1.85, -0.95], [-1.5, -0.45], [-1.15, -0.95], [-0.95, -0.55]], clear: 0.12 },
-  { id: 'lung', name: 'LEFT LUNG', pts: [[-1.2, 0.48], [-2.05, 0.4], [-2.15, 0.85], [-1.85, 1.15], [-1.1, 1.12]], clear: 0.12 },
-  { id: 'gut', name: 'THE GUT', pts: [[0.15, 0.62], [-0.33, 0.25], [-0.1, -0.3], [0.38, -0.6], [0.42, -1.12]], clear: 0.17, big: true },
-  { id: 'liver', name: 'LIVER', pts: [[1.45, -0.35], [2.05, -0.3], [2.15, -0.8], [1.75, -1.15], [1.25, -0.98]], clear: 0.11 },
-  { id: 'bladder', name: 'BLADDER', pts: [[0.98, 0.42], [1.32, 0.9], [1.7, 0.42], [2.06, 0.88], [2.4, 0.48]], clear: 0.1 },
+  { id: 'throat', name: 'THROAT', pts: [[-2.15, -0.42], [-1.85, -0.95], [-1.5, -0.45], [-1.15, -0.95], [-0.95, -0.55]], label: [-1.55, -1.42], clear: 0.12 },
+  { id: 'lung', name: 'LEFT LUNG', pts: [[-1.2, 0.48], [-2.05, 0.4], [-2.15, 0.85], [-1.85, 1.15], [-1.1, 1.12]], label: [-1.62, -0.02], clear: 0.12 },
+  { id: 'gut', name: 'THE GUT', pts: [[0.15, 0.62], [-0.33, 0.25], [-0.1, -0.3], [0.38, -0.6], [0.42, -1.12]], label: [-0.42, -1.0], clear: 0.17, big: true },
+  { id: 'liver', name: 'LIVER', pts: [[1.45, -0.35], [2.05, -0.3], [2.15, -0.8], [1.75, -1.15], [1.25, -0.98]], label: [1.62, -1.5], clear: 0.11 },
+  { id: 'bladder', name: 'BLADDER', pts: [[0.98, 0.42], [1.32, 0.9], [1.7, 0.42], [2.06, 0.88], [2.4, 0.48]], label: [1.7, 1.38], clear: 0.1 },
 ];
 
 // ----- a channel's line: its length, the nearest point on it, the point a distance along it -----
@@ -50,7 +52,8 @@ export function pointAt(pts, s) {
   }
   return { x: pts[0][0], z: pts[0][1] };
 }
-export const halfWidth = (hole, r) => r + hole.clear;
+// (a hole two things come out of, one after the other, is cut once, for the bigger one: its half width is then its own, w)
+export const halfWidth = (hole, r) => hole.w ?? r + hole.clear;
 // where a piece of junk at x, z stands in its hole: 'out' (it reached the way out), 'touch' (it hit the side) or 'ok'
 export function check(hole, r, x, z) {
   const n = nearest(hole.pts, x, z), L = lengthOf(hole.pts), w = halfWidth(hole, r);
@@ -68,11 +71,33 @@ export function sweep(hole, r, ax, az, bx, bz, offA = [0, 0], offB = [0, 0]) {
   }
   return { k: 'ok', x: bx - offB[0], z: bz - offB[1], t: 1 };
 }
+// a move from a to b along the hole, as a hand feels it: the side stops the junk and it slides along. over = how far past the
+// wall the hand has got (a scrape is a little, a slam is a lot). Small steps, so it cannot hop into the next leg.
+export const SCRAPE = { grace: 0.2, heal: 0.7, slam: 0.16 };
+export function slide(hole, r, ax, az, bx, bz) {
+  const lim = halfWidth(hole, r) - r, n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.025)), dx = (bx - ax) / n, dz = (bz - az) / n;
+  let x = ax, z = az, touch = false;
+  for (let i = 0; i < n; i++) {
+    x += dx; z += dz; const c = check(hole, r, x, z);
+    if (c.k === 'out') return { k: 'out', x, z, over: 0 };
+    if (c.k === 'touch') { touch = true; const k = (lim - 1e-6) / c.n.d; x = c.n.x + (x - c.n.x) * k; z = c.n.z + (z - c.n.z) * k; }
+  }
+  return { k: touch ? 'touch' : 'ok', x, z, over: Math.hypot(bx - x, bz - z) };
+}
+// where a dropped thing lands: the last bend it has properly come round (the bottom, if it never came round one)
+export function backTo(hole, s) {
+  let acc = 0, b = 0;
+  for (let i = 1; i < hole.pts.length - 1; i++) { acc += Math.hypot(hole.pts[i][0] - hole.pts[i - 1][0], hole.pts[i][1] - hole.pts[i - 1][1]); if (s > acc + 0.12) b = acc; }
+  return b;
+}
 // is every hole, with the biggest junk that can go in it, well inside the belly
 export function fits(hole, r) { const w = halfWidth(hole, r); for (const [x, z] of hole.pts) for (let a = 0; a < 6.283; a += 0.4) { const px = x + Math.cos(a) * w, pz = z + Math.sin(a) * w; if ((px / BELLY.ax) ** 2 + (pz / BELLY.az) ** 2 > 0.92) return false; } return true; }
 
 // ----- what is in the patient tonight: one thing per hole, the big one in the gut, and every tool gets at least one -----
-export function deal(rnd = Math.random) {
+// Six surgeons empty five holes in half a minute, and half of them never get a turn. So for three surgeons and up some of
+// the small holes have something else under the first thing (under: true), one more for each tool.
+export const extrasFor = surgeons => surgeons >= 4 ? 3 : surgeons === 3 ? 2 : 0;
+export function deal(rnd = Math.random, surgeons = 1) {
   const by = t => Object.keys(JUNK).filter(k => JUNK[k].tool === t), bigs = Object.keys(JUNK).filter(k => JUNK[k].big);
   const tools = shuffle([...TOOLS, TOOLS[Math.floor(rnd() * 3)]], rnd), used = new Set(), out = [];
   let ti = 0;
@@ -82,6 +107,8 @@ export function deal(rnd = Math.random) {
     else { const list = by(tools[ti++]).filter(x => !used.has(x)); k = list[Math.floor(rnd() * list.length)]; }
     used.add(k); out.push({ hole: h.id, k });
   }
+  const under = shuffle(HOLES.filter(h => !h.big), rnd), more = shuffle([...TOOLS], rnd);
+  for (let i = 0; i < extrasFor(surgeons); i++) { const list = by(more[i]).filter(x => !used.has(x)), k = list[Math.floor(rnd() * list.length)]; used.add(k); out.push({ hole: under[i].id, k, under: true }); }
   return out;
 }
 function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -105,10 +132,14 @@ export function stepBody(b, dt, tx = 0, tz = 0) {
   return b;
 }
 
+// a surgeon with nothing to pull holds the patient down: how much of a squirm or a twitch is left with n of them on (two at most count)
+export const heldDown = n => [1, 0.62, 0.42][Math.min(2, Math.max(0, n))];
+
 // ----- the drinks -----
 // end: 'all' (all five out), 'flat' (flatline) or 'time'. surgeons: [{ id, out, zaps, active }]. patient: { id, active, twitches, caused }.
 // A seat that never did a thing is never handed a win.
-export const HP = { start: 100, zap: 15 };
+// One twitch can catch everybody at once: the first BZZT of it costs the full price, the others `chain`. A thing out does the patient good.
+export const HP = { start: 100, zap: 12, chain: 6, out: 4 };
 export function tally(end, surgeons, patient, killer = null) {
   const res = [];
   const mvp = end === 'all' ? [...surgeons].filter(s => s.active).sort((a, b) => b.out - a.out || a.zaps - b.zaps)[0] : null;

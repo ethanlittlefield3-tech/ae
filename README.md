@@ -56,13 +56,12 @@ A share adds its own delay between a thumb and the picture (a tenth of a second 
 | Game | View | Phone | Drinks |
 | --- | --- | --- | --- |
 | BLUE LIGHTS | side-scroller chase, cop scanner HUD | stick (flick up or down to change lane) + JUMP and DUCK; busted players get the police dog button | busted drink 1, the one who got away hands out 2 |
-| THE WILL | black-and-white funeral parlour, top-down | stick + SWING | longest hold hands out 2, shortest drinks 2 |
 | CUT THE RED ONE | first person at the bomb | cutter picks wires; readers get the manual scraps | BANG: everyone 1, cutter 2; defuse hands out 1 |
 | CRACK HEAD ALLEY | chopper cam behind the pack, live news HUD | stick steers left and right + HOP; boost arrows, baggies, ramps, oil and burning trash on the road; blown-up players get THROW OIL | every explosion is a sip, sprint winner hands out 3 |
 | BEAR CAMP | high top-down night forest, camcorder HUD | stick + SHOVE; eaten players become raccoons with TRIP | first eaten drinks 1, survivors hand out 2 |
 | DYNAMITE FISHING | side cutaway of the lake, postcard HUD | one HOLD button: hold to light, let go to throw | heaviest catch hands out 2, lightest drinks 2, a blast in your hand is a sip |
 | BLACK FRIDAY | tabletop view of a whole superstore, price-tag HUD; a horde of up to 300 shoppers (3 instanced meshes, flow field) | two sticks: walk, aim; the weapon fires by itself; crates give power-ups; stand next to a downed friend to revive | every down is a sip; top stopper hands out 1, or 3 when the crew lasts to closing or beats its best time |
-| THE FLOOR IS QUESO | dollhouse cutaway of the house, rising cheese, measuring-stick HUD | stick + JUMP; stairs and doors fit one; run into people to shove; in the cheese you are a bubble that POPs | the cheese costs a sip; last one dry each climb hands out 2 |
+| THE FLOOR IS QUESO | dollhouse cutaway of the house, rising cheese, measuring-stick HUD | stick + JUMP; stairs and doors fit one; run into people to shove, land on a head to bounce off it; in the cheese you are a bubble that POPs | the cheese costs a sip; last one dry each climb hands out 2 |
 | FIELD SOBRIETY | a traffic stop on the bodycam of the player who is the cop (a new cop each stop) | cop: pick the tests, stick aims the flashlight, HEY! startles; suspects: stick and the test's button (LEG UP, TOUCH, BLOW), EXCUSE does nothing | a sip per failed test; the cop hands out 1 per booking, books nobody and drinks 1 |
 
 ## Layout
@@ -109,7 +108,7 @@ npm run test:net   # build, then only the connection test: about three minutes
 
 ## Test switches (add to the address)
 
-`?nosplash=1` · `?net=local` · `?test=1` light mode · `?mute=1` · `?bots=N` · `?kb` keyboard seat · `?game=bluelights|will|redone|alley|bear|fishing|blackfriday|queso|sobriety&autostart=N` straight into a game · `?drinks=off` · `?seed=N` · `?code=XXXXX` room code · `?hold=MS` how long a kept seat waits for its phone after a TV reload · `?grace=MS` how long a seat waits before a closed phone counts as dropped (4000) · `?stats=1` the frame meter · BLUE LIGHTS `?runs=N` · THE WILL `?round=S` · CUT THE RED ONE `?bombs=N&fuse=S` · CRACK HEAD ALLEY `?wins=N&sprints=N&len=N&time=S` · BEAR CAMP `?rounds=N&round=S` · DYNAMITE FISHING `?casts=N` · BLACK FRIDAY `?close=S&horde=X&cap=N` · QUESO `?climbs=N&rise=X` · FIELD SOBRIETY `?wobble=X&sobstops=N&sobtests=N` · BAD TRIP `?bttrips=N&bttime=S&btshift=S` (trips, seconds a trip, seconds between the walls moving)
+`?nosplash=1` · `?net=local` · `?test=1` light mode · `?mute=1` · `?bots=N` · `?kb` keyboard seat · `?game=bluelights|redone|alley|bear|fishing|blackfriday|queso|sobriety&autostart=N` straight into a game · `?drinks=off` · `?seed=N` · `?code=XXXXX` room code · `?hold=MS` how long a kept seat waits for its phone after a TV reload · `?grace=MS` how long a seat waits before a closed phone counts as dropped (4000) · `?stats=1` the frame meter · BLUE LIGHTS `?runs=N` · CUT THE RED ONE `?bombs=N&fuse=S` · CRACK HEAD ALLEY `?wins=N&sprints=N&len=N&time=S` · BEAR CAMP `?rounds=N&round=S` · DYNAMITE FISHING `?casts=N` · BLACK FRIDAY `?close=S&horde=X&cap=N` · QUESO `?climbs=N&rise=X` · FIELD SOBRIETY `?wobble=X&sobstops=N&sobtests=N` · BAD TRIP `?bttrips=N&bttime=S&btshift=S` (trips, seconds a trip, seconds between the walls moving)
 
 ## Rules
 

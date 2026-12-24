@@ -1,23 +1,28 @@
 // ---------- SNOW GLOBE: a whole tiny town in a snow globe on a coffee table, and one friend has their mittens on it ----------
-// One friend is THE KID: the stick TILTS the globe (everything inside slides downhill), SHAKE throws everyone off their feet
-// into the water (and tilting while they float is how you get them), SPIN turns the town like a music box and flings
+// One friend is THE KID and holds the globe up over the table: the stick TILTS it (everything inside slides downhill), SHAKE
+// winds up for a moment (WIND) and then throws everyone off their feet into the water (and tilting while they float is how
+// you get them), SPIN turns the town like a music box and flings
 // whoever is far from the middle. Everyone else is a tiny person in the town. The edge of the town drops into the gutter
 // round the glass: fall in and you are out for the round (and you drink). HOLD ON grabs the tree, the lamp, the snowman or
-// the sign, but your grip runs out. The pond is ice. Presents and a big snowball slide about and bowl people over.
-// Fallen friends sit in the gutter and blow BUBBLES up under whoever is near the edge.
+// the sign, but your grip runs out, and each has room for only so many (`room`). The pond is ice. Presents and a big snowball slide about and bowl people over.
+// Fallen friends bob in the gutter in a swim ring and blow BUBBLES that roll across the town and lift whoever they hit.
 // Every friend gets a turn as the kid (up to 3 rounds). No physics engine: everyone is a circle on a tilted disc.
 import * as THREE from 'three';
 import { P, bake } from '../chars.js';
 import { rng, shuffle } from '../rng.js';
+import { halos } from '../dress.js';
 
 const PI = Math.PI;
 const R = 6, GUT = 6.75, DOME = 7.2, DOME_C = 2.6, BASE_H = 1.7;   // the town's disc, the gutter's outer edge, the glass, the base
-const RAD = 0.3, RUN = 3.3, MAXT = 0.42, TILT_V = 1.5, SLOPE = 11.5, AIR_G = 5.6, CH_S = 0.72;
-const GRIP_T = 3.2, SHAKE_CD = 4.2, SPIN_CD = 7, BUB_CD = 2.6;
+const RAD = 0.3, RUN = 3.3, MAXT = 0.42, TILT_V = 1.5, SLOPE = 11.5, AIR_G = 5.6, CH_S = 0.86;
+const LIFT = 4;   // how high the kid holds the globe: at full tilt the low side of its base still clears the table (it sank through it, and hid people)
+const GRIP_T = 3.2, GRIP_UP = 0.24, SHAKE_CD = 4, WIND = 0.42, SPIN_CD = 7, BUB_CD = 2.2, SWIM = 1.6;
+const REACH = 0.85, PULL = 2.1;   // HOLD ON grabs what is this close; from a little further it runs you there first
+const SHOT = { r: 0.55, v: 3.6, life: 3.4 };   // a bubble from the gutter: how big, how fast, how long it rolls
 // what stands in the town (x, z in the town's own frame): solid circles, and the ones you can HOLD ON to
 const SOLID = [
-  { n: 'THE TREE', x: 0, z: -0.4, r: 0.55, hold: true }, { n: 'THE TAVERN', x: -2.8, z: -2.1, r: 1.3 }, { n: 'THE LAMP', x: 3.1, z: -2.2, r: 0.16, hold: true },
-  { n: 'THE SNOWMAN', x: 2.6, z: 2.5, r: 0.55, hold: true }, { n: 'THE SIGN', x: -4.3, z: 0.5, r: 0.14, hold: true },
+  { n: 'THE TREE', x: 0, z: -0.4, r: 0.55, hold: true, room: 2 }, { n: 'THE TAVERN', x: -2.8, z: -2.1, r: 1.3 }, { n: 'THE LAMP', x: 3.1, z: -2.2, r: 0.16, hold: true, room: 1 },
+  { n: 'THE SNOWMAN', x: 2.6, z: 2.5, r: 0.55, hold: true, room: 1 }, { n: 'THE SIGN', x: -4.3, z: 0.5, r: 0.14, hold: true, room: 1 },
   { n: 'A PINE', x: 4.3, z: -0.1, r: 0.36 }, { n: 'A PINE', x: -0.5, z: -4.1, r: 0.36 },
 ];
 const POND = { x: -1.5, z: 2.5, r: 1.55 };
@@ -30,6 +35,7 @@ const SAY = {
   bowl: (a, n) => [`A ${a} BOWLED ${n} OVER`, `${n} GOT HIT BY A ${a}`, `STRIKE! (${n})`],
   bub: (a, n) => [`${a} BUBBLED ${n}`, `GLITTER ${a} STRIKES`, `${n} GOT BUBBLED`],
 };
+const HOLDS = SOLID.filter(s => s.hold);
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
 
 export default {
@@ -37,50 +43,65 @@ export default {
   tagline: 'A tiny town in a snow globe. One of you has the mittens on.',
   tags: ['One vs the rest', 'Last one standing', 'Everyone gets the mittens'],
   story: 'You live in a snow globe. One of you is the kid who shakes it.',
-  how: ['THE KID: tilt, SHAKE and SPIN the globe to throw everyone off.', 'EVERYONE ELSE: run uphill. Fall off the edge and you are out.', 'HOLD ON to a tree, a lamp, the snowman or the sign. Your grip does not last long.', 'Fell in? Blow BUBBLES under your friends.'],
+  how: ['THE KID: tilt, SHAKE and SPIN the globe to throw everyone off.', 'EVERYONE ELSE: run uphill. Fall off and you are out.', 'HOLD ON runs you to the nearest thing with a blue ring. Your grip runs out.', 'Fell in? Roll a BUBBLE at your friends to lift them.'],
   phone: 'THE KID\nStick: tilt\nSHAKE and SPIN\n\nIN TOWN\nStick: run\nHOLD ON and HOP\n\nFELL IN\nStick: swim\nBUBBLE',
   drinks: 'Fall in: drink 1. If half of you are still up, the kid drinks 1. The winner hands out 2.',
-  wins: 'Most points. Stay in town, or throw friends off as the kid.',
+  wins: 'Most points: still up at the end 2. The kid: 1 a friend thrown off.',
 
   create(ctx) {
-    const { players, hud } = ctx, n = players.length, TEST = ctx.test, L = ctx.quality.L();
+    const { players, hud } = ctx, n = players.length, TEST = ctx.test;
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
-    const ROUNDS = n === 1 ? 1 : Math.max(1, Math.min(n, ctx.opt('sgr', 3))), LIMIT = Math.max(10, ctx.opt('sgt', 50)), INTRO = TEST ? 1 : 3.2;
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1a1016);
+    const ROUNDS = n === 1 ? 1 : Math.max(1, Math.min(n, ctx.opt('sgr', 3))), LIMIT = Math.max(10, ctx.opt('sgt', 45)), INTRO = TEST ? 1 : 3.2;
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1c0f12);
     const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 1, 120);
     scene.add(new THREE.HemisphereLight(0xfff2e0, 0x3a2a30, 1.5));
     const key = new THREE.DirectionalLight(0xffe6c8, 1.5); key.position.set(-8, 18, 12); scene.add(key);
     const own = [], keep = o => { own.push(o); return o; };
-    ctx.canvas.style.filter = 'saturate(1.08) contrast(1.04)';
     if (!TEST) for (const [nm, f] of [['sg-shake', 'kenney-impact/impactGlass_light_002.ogg'], ['sg-splash', 'kenney-impact/impactSoft_medium_001.ogg'], ['sg-bell', 'kenney-jingles/jingles_PIZZI09.ogg'], ['sg-thud', 'kenney-impact/impactSoft_heavy_002.ogg']]) ctx.sound(nm, f);
     const S = (nm, alt, v = 0.8) => ctx.sfx(ctx.hasSound(nm) ? nm : alt, v);
 
-    // ----- the living room: a coffee table, a warm wall with a window and fairy lights (one painted backdrop) -----
+    // ----- the living room at night, seen from above: the coffee table with a runner on it, and past its edge the rug, the
+    // presents and the tree's lights, painted small so they come out soft, like something out of focus -----
+    const shade = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#000c'); g.addColorStop(0.55, '#0008'); g.addColorStop(1, '#0000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return keep(new THREE.CanvasTexture(c)); })();
+    const under = new THREE.Mesh(keep(new THREE.PlaneGeometry(24, 24)), keep(new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false })));
+    under.rotation.x = -PI / 2; under.position.y = 0.03; scene.add(under);
     {
-      const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d');
-      const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#3a1f2a'); g.addColorStop(1, '#22131a'); x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
-      for (let i = 0; i < 32; i++) { x.fillStyle = i % 2 ? '#3f2430' : '#371d28'; x.fillRect(i * 32, 0, 32, 512); }
-      // the window: night, snow, a moon
-      x.fillStyle = '#0d1a2e'; x.fillRect(640, 90, 250, 260); x.fillStyle = '#e8eef8'; x.beginPath(); x.arc(840, 140, 22, 0, PI * 2); x.fill();
-      for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`; x.fillRect(640 + Math.random() * 250, 90 + Math.random() * 260, 2, 2); }
-      x.strokeStyle = '#5a3a2a'; x.lineWidth = 12; x.strokeRect(640, 90, 250, 260); x.beginPath(); x.moveTo(765, 90); x.lineTo(765, 350); x.moveTo(640, 220); x.lineTo(890, 220); x.stroke();
-      // a picture frame and a clock
-      x.fillStyle = '#6a4a2a'; x.fillRect(150, 120, 170, 130); x.fillStyle = '#c8b48a'; x.fillRect(162, 132, 146, 106); x.fillStyle = '#7a8a6a'; x.beginPath(); x.moveTo(162, 238); x.lineTo(230, 160); x.lineTo(308, 238); x.fill();
-      // fairy lights along the top, soft and out of focus
-      const cols = ['#ff5a4a', '#ffd23a', '#57d26b', '#3aa8ff', '#ff6fb5'];
-      for (let i = 0; i < 26; i++) { const px = 20 + i * 40, py = 40 + Math.sin(i * 0.9) * 14, gr = x.createRadialGradient(px, py, 0, px, py, 26); gr.addColorStop(0, cols[i % 5]); gr.addColorStop(1, '#0000'); x.fillStyle = gr; x.globalAlpha = 0.85; x.fillRect(px - 26, py - 26, 52, 52); x.globalAlpha = 1; }
+      const c = document.createElement('canvas'); c.width = 192; c.height = 72; const x = c.getContext('2d'), spot = (px, py, r, col, a) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, col); g.addColorStop(1, '#0000'); x.globalAlpha = a; x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); x.globalAlpha = 1; };
+      x.fillStyle = '#241210'; x.fillRect(0, 0, 192, 72); for (let i = 0; i < 12; i++) { x.fillStyle = i % 2 ? '#2a1613' : '#20100e'; x.fillRect(0, i * 6, 192, 6); }
+      x.fillStyle = '#5a1f22'; x.beginPath(); x.ellipse(96, 60, 80, 34, 0, 0, PI * 2); x.fill(); x.strokeStyle = '#7a3a30'; x.lineWidth = 3; x.beginPath(); x.ellipse(96, 60, 74, 29, 0, 0, PI * 2); x.stroke();
+      spot(18, 20, 60, '#ff8a2a', 0.75); spot(10, 14, 26, '#ffd98a', 0.8); // the fire, to the left
+      x.fillStyle = '#123a24'; x.beginPath(); x.moveTo(170, -26); x.lineTo(134, 46); x.lineTo(206, 46); x.fill(); // the tree, to the right, and what is under it
+      for (const [bx, by, bw, bh, a, b] of [[128, 38, 16, 13, '#d8433a', '#ffe9b0'], [147, 42, 20, 11, '#2f7fc0', '#fff'], [170, 37, 15, 17, '#e0a92f', '#8a1f2a'], [114, 47, 11, 9, '#3a9a5a', '#ffe9b0']]) { x.fillStyle = a; x.fillRect(bx, by, bw, bh); x.fillStyle = b; x.fillRect(bx + bw * 0.4, by, bw * 0.2, bh); }
       const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace;
-      const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(120, 60)), keep(new THREE.MeshBasicMaterial({ map: tx, color: 0xbbbbbb }))); wall.position.set(0, 20, -40); scene.add(wall);
-      const t = document.createElement('canvas'); t.width = 512; t.height = 256; const y = t.getContext('2d');
-      y.fillStyle = '#6a3e24'; y.fillRect(0, 0, 512, 256); for (let i = 0; i < 40; i++) { y.strokeStyle = i % 3 ? '#5e361f' : '#77482b'; y.lineWidth = 1 + Math.random() * 3; y.beginPath(); const yy = Math.random() * 256; y.moveTo(0, yy); y.bezierCurveTo(170, yy + 10 - Math.random() * 20, 340, yy + 10 - Math.random() * 20, 512, yy); y.stroke(); }
-      const tt = keep(new THREE.CanvasTexture(t)); tt.colorSpace = THREE.SRGBColorSpace;
-      const table = new THREE.Mesh(keep(new THREE.BoxGeometry(70, 1.2, 40)), keep(new THREE.MeshLambertMaterial({ map: tt }))); table.position.set(0, -0.6, -4); scene.add(table);
-      // a mug of cocoa and a plate of cookies on the table (for scale: you are tiny)
-      const deco = new THREE.Group();
-      deco.add(P(new THREE.CylinderGeometry(1.7, 1.5, 3.4, 20), 0xd8433a, [-13.5, 1.7, -3]), P(new THREE.CylinderGeometry(1.55, 1.55, 0.1, 20), 0x5a2e1a, [-13.5, 3.3, -3]), P(new THREE.TorusGeometry(0.9, 0.26, 8, 16), 0xd8433a, [-15.2, 1.8, -3], { r: [0, 0, PI / 2] }));
-      deco.add(P(new THREE.CylinderGeometry(3.2, 3, 0.25, 26), 0xf2ede2, [13.5, 0.13, -1.5]));
-      for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; deco.add(P(new THREE.CylinderGeometry(0.95, 0.95, 0.28, 14), 0xc8904a, [13.5 + Math.cos(a) * 1.6, 0.45 + (i % 2) * 0.1, -1.5 + Math.sin(a) * 1.6])); }
+      const room = new THREE.Mesh(keep(new THREE.PlaneGeometry(118, 44)), keep(new THREE.MeshBasicMaterial({ map: tx }))); room.position.set(0, -10, -36); room.rotation.x = -0.72; scene.add(room);
+      const cols = [0xff5a4a, 0xffd23a, 0x57d26b, 0x3aa8ff, 0xff6fb5], lights = [];
+      for (let i = 0; i < 22; i++) { const k = (i + 0.5) / 22; lights.push([26 + Math.sin(i * 2.4) * (3 + k * 11), 4 - k * 15, -31 + k * 5, 0.9 + (i % 3) * 0.35, cols[i % 5], 0.75]); }
+      for (let i = 0; i < 17; i++) lights.push([-21 + i * 2.6, 0.35 + Math.sin(i * 1.7) * 0.12, -15.2 + Math.sin(i * 1.1) * 0.7, 0.85, cols[(i * 2) % 5], 0.8]); // and a string of them along the back of the table
+      scene.add(halos(keep, lights, { at: [0, 19, 17] }));
+      // the table: planks, and a knitted runner under the globe
+      const t = document.createElement('canvas'); t.width = 1024; t.height = 640; const y = t.getContext('2d');
+      for (let i = 0; i < 8; i++) { y.fillStyle = ['#8a5532', '#7f4d2c', '#935c37', '#855030'][i % 4]; y.fillRect(0, i * 80, 1024, 80); y.fillStyle = '#4a2a18'; y.fillRect(0, i * 80, 1024, 3); }
+      for (let i = 0; i < 150; i++) { const yy = Math.random() * 640, xx = Math.random() * 1024, w = 80 + Math.random() * 260; y.strokeStyle = i % 3 ? '#6e412455' : '#a9704455'; y.lineWidth = 1 + Math.random() * 2; y.beginPath(); y.moveTo(xx, yy); y.bezierCurveTo(xx + w * 0.3, yy + 5 - Math.random() * 10, xx + w * 0.7, yy + 5 - Math.random() * 10, xx + w, yy); y.stroke(); }
+      y.fillStyle = '#0004'; y.fillRect(300, 0, 436, 640); y.fillStyle = '#a3262b'; y.fillRect(306, 0, 412, 640);
+      for (const bx of [320, 684]) { y.fillStyle = '#f3e6cf'; y.fillRect(bx, 0, 20, 640); y.fillStyle = '#a3262b'; for (let i = 0; i < 40; i++) y.fillRect(bx + (i % 2 ? 0 : 10), i * 16, 10, 8); }
+      y.strokeStyle = '#f3e6cf'; y.lineWidth = 5; y.lineCap = 'round';
+      for (const [fx, fy, r] of [[400, 90, 30], [624, 90, 30], [512, 40, 22], [400, 550, 30], [624, 550, 30], [512, 600, 22], [390, 320, 26], [634, 320, 26]]) for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2, cx = Math.cos(a), sy = Math.sin(a); y.beginPath(); y.moveTo(fx, fy); y.lineTo(fx + cx * r, fy + sy * r); for (const d of [-0.6, 0.6]) { y.moveTo(fx + cx * r * 0.6, fy + sy * r * 0.6); y.lineTo(fx + cx * r * 0.6 + Math.cos(a + d) * r * 0.35, fy + sy * r * 0.6 + Math.sin(a + d) * r * 0.35); } y.stroke(); }
+      y.fillStyle = '#0000000a'; for (let i = 0; i < 64; i++) y.fillRect(306, i * 10, 412, 4);
+      const tt = keep(new THREE.CanvasTexture(t)); tt.colorSpace = THREE.SRGBColorSpace; tt.anisotropy = 4;
+      const wood = keep(new THREE.MeshLambertMaterial({ color: 0x6a3e24 })), top = keep(new THREE.MeshLambertMaterial({ map: tt }));
+      const table = new THREE.Mesh(keep(new THREE.BoxGeometry(50, 1.2, 32)), [wood, wood, top, wood, wood, wood]); table.position.set(0, -0.6, -0.8); scene.add(table);
+      // what is on the table (for scale: you are tiny): cocoa, cookies, candy canes, a present, a pine twig
+      const deco = new THREE.Group(), D = (...m) => deco.add(...m);
+      D(P(new THREE.CylinderGeometry(2.1, 1.8, 3.6, 24), 0x2f7f86, [-15, 1.8, -7]), P(new THREE.CylinderGeometry(1.9, 1.9, 0.1, 24), 0x5a2e1a, [-15, 3.55, -7]), P(new THREE.TorusGeometry(1.05, 0.3, 8, 18), 0x2f7f86, [-17.1, 1.9, -7]), P(new THREE.TorusGeometry(2.02, 0.14, 6, 28), 0xf3e6cf, [-15, 3.6, -7], { r: [PI / 2, 0, 0] }));
+      for (const [mx, mz] of [[-15.6, -6.6], [-14.5, -7.5], [-14.6, -6.2]]) D(P(new THREE.BoxGeometry(0.75, 0.5, 0.75), 0xfff6ea, [mx, 3.72, mz], { r: [0, mx * 3, 0.1] }));
+      D(P(new THREE.CylinderGeometry(3.9, 3.4, 0.3, 32), 0xf2ede2, [15.6, 0.16, -5]), P(new THREE.TorusGeometry(3.75, 0.12, 6, 36), 0xd8433a, [15.6, 0.34, -5], { r: [PI / 2, 0, 0] }));
+      for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2, r = i ? 2.05 : 0, cx = 15.6 + Math.cos(a) * r, cz = -5 + Math.sin(a) * r, cy = i ? 0.46 : 0.72; D(P(new THREE.CylinderGeometry(1.08, 1.12, 0.32, 16), i % 2 ? 0xc8904a : 0xb97f3c, [cx, cy, cz])); for (let k = 0; k < 5; k++) D(P(new THREE.SphereGeometry(0.13, 6, 5), i % 2 ? 0x4a2614 : [0xd8433a, 0x3a8a4a, 0xffffff][k % 3], [cx + Math.cos(k * 1.26) * 0.6, cy + 0.16, cz + Math.sin(k * 1.26) * 0.6])); }
+      for (const [cx, cz, a] of [[-15.5, 4.2, 0.5], [-14.2, 5.4, -0.6]]) for (let k = 0; k < 13; k++) { const t0 = k < 8 ? [0, (k - 4) * 0.62] : [0.85 - Math.cos((k - 7.6) / 5.4 * PI) * 0.85, 2.3 + Math.sin((k - 7.6) / 5.4 * PI) * 0.95], ca = Math.cos(a), sa = Math.sin(a); D(P(new THREE.SphereGeometry(0.37, 8, 6), k % 2 ? 0xffffff : 0xd8232f, [cx + t0[0] * ca - t0[1] * sa, 0.3, cz - t0[0] * sa - t0[1] * ca])); }
+      D(P(new THREE.BoxGeometry(4.4, 2.6, 4), 0x2f6fb0, [16.4, 1.3, 4.6], { r: [0, 0.5, 0] }), P(new THREE.BoxGeometry(4.46, 2.66, 0.7), 0xffe9b0, [16.4, 1.3, 4.6], { r: [0, 0.5, 0] }), P(new THREE.BoxGeometry(0.7, 2.66, 4.06), 0xffe9b0, [16.4, 1.3, 4.6], { r: [0, 0.5, 0] }));
+      for (const s of [-1, 1]) D(P(new THREE.TorusGeometry(0.62, 0.2, 6, 14), 0xffe9b0, [16.4 + s * 0.6, 2.95, 4.6], { r: [0.5, s * 0.6, 0], s: [1.1, 0.7, 1] }));
       bake(deco, [], { shadows: false }); scene.add(deco);
+      // a soft shadow under each, so nothing floats
+      for (const [dx, dz, dr] of [[-14.6, -6.4, 6.4], [15.9, -4.4, 9.4], [16.9, 5.2, 7.6]]) { const m = new THREE.Mesh(under.geometry, keep(new THREE.MeshBasicMaterial({ map: shade, transparent: true, opacity: 0.6, depthWrite: false }))); m.rotation.x = -PI / 2; m.scale.setScalar(dr / 24); m.position.set(dx, 0.02, dz); scene.add(m); }
     }
 
     // ----- the globe: a base, the town's disc, the gutter, the glass. globe tilts about its foot; town spins inside it -----
@@ -105,10 +126,17 @@ export default {
       x.fillStyle = '#f2f6fb'; x.fillRect(0, 0, 512, 512);
       for (let i = 0; i < 1600; i++) { x.fillStyle = Math.random() < 0.5 ? '#e4ecf5' : '#ffffff'; x.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 5, 2 + Math.random() * 5); }
       const u = v => (v / R) * 256 + 256;
+      x.setTransform(0, -1, 1, 0, 0, 512); // (a cylinder's top lays its picture a quarter turned: the path missed the tavern's door, and led nowhere)
       x.strokeStyle = '#d7dfe9'; x.lineWidth = 34; x.lineCap = 'round'; x.beginPath(); x.moveTo(u(-2.8), u(-0.9)); x.quadraticCurveTo(u(0), u(1.4), u(3.1), u(-1.8)); x.stroke();
       x.beginPath(); x.moveTo(u(0), u(0.4)); x.lineTo(u(0.4), u(5.6)); x.stroke();
+      // soft shade where things stand, and warm light on the snow from the tavern's window and the lamp
+      const soft = (px, pz, r, col) => { const g = x.createRadialGradient(u(px), u(pz), 0, u(px), u(pz), r / R * 256); g.addColorStop(0, col); g.addColorStop(1, col.slice(0, 7) + '00'); x.fillStyle = g; x.fillRect(0, 0, 512, 512); };
+      soft(-3.1, -0.7, 1.9, '#ffb84ad0'); soft(3.1, -1.9, 2.1, '#ffd070c0');
+      for (const o of SOLID) soft(o.x + 0.12, o.z + 0.15, o.r * 1.5 + 0.35, '#6f86a8b0');
+      for (let i = 0; i < 26; i++) { const k = i / 26, fx = -2.4 + k * 5.3, fz = -0.8 + Math.sin(k * PI) * 1.9 + (i % 2 ? 0.13 : -0.13); x.fillStyle = '#a9b9cf'; x.beginPath(); x.ellipse(u(fx), u(fz), 4, 2.6, 0.3, 0, PI * 2); x.fill(); } // footprints on the path
+      const rim = x.createRadialGradient(256, 256, 200, 256, 256, 256); rim.addColorStop(0, '#b9cbe200'); rim.addColorStop(1, '#a9c0dcc0'); x.fillStyle = rim; x.fillRect(0, 0, 512, 512);
       // the edge: a little worn ring so you can see where the town stops
-      x.strokeStyle = '#c8d4e2'; x.lineWidth = 10; x.beginPath(); x.arc(256, 256, 250, 0, PI * 2); x.stroke();
+      x.strokeStyle = '#8fa9c8'; x.lineWidth = 9; x.beginPath(); x.arc(256, 256, 250, 0, PI * 2); x.stroke();
       const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace;
       const disc = new THREE.Mesh(keep(new THREE.CylinderGeometry(R, R, 0.7, 48)), [keep(new THREE.MeshLambertMaterial({ color: 0xdfe7f0 })), keep(new THREE.MeshLambertMaterial({ map: tx })), keep(new THREE.MeshLambertMaterial({ color: 0xdfe7f0 }))]);
       disc.position.y = -0.35; town.add(disc);
@@ -141,18 +169,27 @@ export default {
       for (const rr of [TRACK - 0.2, TRACK + 0.2]) add(P(new THREE.TorusGeometry(rr, 0.035, 4, 72), 0x8a8e96, [0, 0.05, 0], { r: [PI / 2, 0, 0] }));
       for (let i = 0; i < 56; i++) { const a = i / 56 * PI * 2; add(P(new THREE.BoxGeometry(0.62, 0.05, 0.12), 0x6a4a2a, [Math.cos(a) * TRACK, 0.02, Math.sin(a) * TRACK], { r: [0, -a, 0] })); }
       // snow drifts here and there
-      for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2 + 0.3, r = 2 + rnd() * 2.2; add(P(new THREE.SphereGeometry(0.4 + rnd() * 0.3, 10, 6, 0, PI * 2, 0, PI / 2), 0xffffff, [Math.cos(a) * r, -0.05, Math.sin(a) * r], { s: [1.4, 0.35, 1] })); }
+      for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2 + 0.3, r = 2 + rnd() * 2.2; if (Math.hypot(Math.cos(a) * r - POND.x, Math.sin(a) * r - POND.z) < POND.r + 0.6) continue; add(P(new THREE.SphereGeometry(0.4 + rnd() * 0.3, 10, 6, 0, PI * 2, 0, PI / 2), 0xffffff, [Math.cos(a) * r, -0.05, Math.sin(a) * r], { s: [1.4, 0.35, 1] })); }
       bake(g, [], { shadows: false }); town.add(g);
     }
-    // the glass: a fresnel bubble (bright at the rim, clear in the middle) with a window glint
+    // the glass: a fresnel bubble (bright at the rim, clear in the middle), tinted with the water in it, and the room's window
+    // shining in its upper left. One mesh: the water had a second bubble of its own, so most of the picture was blended twice
     const glassM = keep(new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: { tint: { value: new THREE.Color(0xd8f2ff) }, frost: { value: 0 } },
       vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform vec3 tint; uniform float frost; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.2); vec3 h = normalize(vV + normalize(vec3(-0.5,0.7,0.6))); float s = pow(max(dot(vN,h),0.0), 90.0); float s2 = pow(max(dot(vN, normalize(vV + normalize(vec3(0.7,0.3,0.6)))),0.0), 200.0); gl_FragColor = vec4(tint + vec3(s + s2), clamp(0.04 + frost * 0.18 + f * 0.55 + s * 0.8 + s2 * 0.6, 0.0, 0.92)); }',
+      fragmentShader: `uniform vec3 tint; uniform float frost; varying vec3 vN; varying vec3 vV;
+        void main(){
+          vec3 n = normalize(vN), v = normalize(vV); float f = pow(1.0 - abs(dot(n, v)), 2.4);
+          vec3 r = reflect(-v, n), w = normalize(vec3(-0.62, 0.62, 0.48)), a = normalize(cross(vec3(0.0, 1.0, 0.0), w)), b = cross(w, a);
+          vec2 p = vec2(dot(r, a), dot(r, b)) / max(dot(r, w), 0.001) / vec2(0.34, 0.42); float on = step(0.0, dot(r, w));
+          vec2 e = smoothstep(1.0, 0.9, abs(p)) * smoothstep(0.05, 0.13, abs(p));
+          float win = on * e.x * e.y * (0.62 + 0.3 * p.y);
+          float glint = pow(max(dot(r, normalize(vec3(0.7, 0.45, 0.55))), 0.0), 260.0);
+          gl_FragColor = vec4(tint + vec3(win * 0.4 + glint), clamp(0.055 + frost * 0.12 + f * 0.6 + win * 0.42 + glint * 0.7, 0.0, 0.92));
+        }`,
     }));
     const glass = new THREE.Mesh(keep(new THREE.SphereGeometry(DOME, 48, 32, 0, PI * 2, 0, PI - Math.acos(DOME_C / DOME))), glassM); glass.position.y = DOME_C - 0.62; glass.renderOrder = 5; town.add(glass);
-    const water = new THREE.Mesh(keep(new THREE.SphereGeometry(DOME - 0.05, 32, 20, 0, PI * 2, 0, PI - Math.acos(DOME_C / DOME))), keep(new THREE.MeshBasicMaterial({ color: 0x7ab8e8, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.BackSide }))); water.position.copy(glass.position); water.renderOrder = 4; town.add(water);
 
     // the kid's mittens: they hold the base and tip with it (in the kid's colour)
     const mitM = keep(new THREE.MeshLambertMaterial({ color: 0xff6a2b })), cuffM = keep(new THREE.MeshLambertMaterial({ color: 0xffffff }));
@@ -165,11 +202,12 @@ export default {
     });
     // fallen snow and snow in the water: one Points cloud that lives in the town's frame
     const Z0 = () => new THREE.Matrix4().makeScale(0, 0, 0);
-    const FLAKES = TEST ? 260 : 700, fpos = new Float32Array(FLAKES * 3), fl = [];
+    const FLAKES = TEST ? 260 : 1000, flakesFor = l => Math.min(FLAKES, l === 'low' ? 380 : l === 'med' ? 700 : 1000), fpos = new Float32Array(FLAKES * 3), fl = [];
     for (let i = 0; i < FLAKES; i++) { const a = rnd() * PI * 2, r = Math.sqrt(rnd()) * (R - 0.2); fl.push({ x: Math.cos(a) * r, y: 0.04 + rnd() * 0.02, z: Math.sin(a) * r, vx: 0, vy: 0, vz: 0, ph: rnd() * 9, rest: true }); }
     const fgeo = keep(new THREE.BufferGeometry()); fgeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3)); fgeo.attributes.position.setUsage(THREE.DynamicDrawUsage);
     const flakeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(0.5, '#ffffffcc'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); const t = keep(new THREE.CanvasTexture(c)); return t; })();
     const flakes = new THREE.Points(fgeo, keep(new THREE.PointsMaterial({ size: 0.16, map: flakeTex, transparent: true, depthWrite: false, color: 0xffffff }))); flakes.frustumCulled = false; town.add(flakes);
+    let flakeN = flakesFor(ctx.quality.level); fgeo.setDrawRange(0, flakeN);
     let snowStir = 0;
 
     // ----- loose things: three presents and a big snowball. They slide, they bowl people over, they fall in the gutter -----
@@ -196,8 +234,9 @@ export default {
       BOOTS: () => [P(new THREE.BoxGeometry(0.16, 0.3, 0.18), 0x5a3a22, [-0.1, 0.17, 0]), P(new THREE.BoxGeometry(0.16, 0.1, 0.3), 0x5a3a22, [-0.1, 0.06, 0.06]), P(new THREE.BoxGeometry(0.16, 0.3, 0.18), 0x5a3a22, [0.1, 0.17, 0]), P(new THREE.BoxGeometry(0.16, 0.1, 0.3), 0x5a3a22, [0.1, 0.06, 0.06]), ...[-1, 1].flatMap(s => [0, 1, 2].map(k => P(new THREE.ConeGeometry(0.03, 0.07, 4), 0xd8dde6, [s * 0.1 + (k - 1) * 0.05, -0.02, 0.06 + (k % 2) * 0.1], { r: [PI, 0, 0] }))), P(new THREE.BoxGeometry(0.4, 0.05, 0.2), 0xffffff, [0, 0.33, 0])] };
     const picks = [0, 1].map(() => { const o = {}; for (const k in pickMesh) { const g = new THREE.Group(); g.add(...pickMesh[k]()); bake(g, [], { shadows: false }); g.scale.setScalar(1.3); g.visible = false; town.add(g); o[k] = g; } return { m: o, k: null, x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, life: 0 }; });
     const glowM = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
-    const auras = new THREE.InstancedMesh(keep(new THREE.RingGeometry(0.5, 0.66, 24)), glowM, n + 2); auras.frustumCulled = false; auras.instanceMatrix.setUsage(THREE.DynamicDrawUsage); town.add(auras);
-    for (let k = 0; k < n + 2; k++) { auras.setMatrixAt(k, Z0()); auras.setColorAt(k, new THREE.Color(0xffffff)); }
+    // rings on the snow: round each player with cocoa, boots or a grip, and round each thing there is room to hold
+    const AURAS = n + HOLDS.length, auras = new THREE.InstancedMesh(keep(new THREE.RingGeometry(0.5, 0.62, 28)), glowM, AURAS); auras.frustumCulled = false; auras.instanceMatrix.setUsage(THREE.DynamicDrawUsage); town.add(auras);
+    for (let k = 0; k < AURAS; k++) { auras.setMatrixAt(k, Z0()); auras.setColorAt(k, new THREE.Color(0xffffff)); }
     let pickT = 0;
     // ----- the cat: it sits on the table, watches, and swats the globe. A paw comes in from one side -----
     const paw = new THREE.Group(); paw.name = 'paw'; { const pm = keep(new THREE.MeshLambertMaterial({ color: 0xe8963a })), bm = keep(new THREE.MeshLambertMaterial({ color: 0xff9ab0 }));
@@ -208,24 +247,33 @@ export default {
       paw.visible = false; scene.add(paw); }
     const cat = { st: 'idle', t: 0, side: 1, hit: false, off: 0 };
     // blob shadows for everyone and everything (one instanced mesh)
-    const blob = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(1, 16)), keep(new THREE.MeshBasicMaterial({ color: 0x5a6a80, transparent: true, opacity: 0.3, depthWrite: false })), n + things.length);
+    const blob = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(1, 16)), keep(new THREE.MeshBasicMaterial({ color: 0x5a6a80, transparent: true, opacity: 0.34, depthWrite: false })), n * 2 + things.length);
     blob.frustumCulled = false; blob.instanceMatrix.setUsage(THREE.DynamicDrawUsage); blob.renderOrder = 1; town.add(blob);
     // bubbles from the gutter: a few rising spheres
-    const BUBS = 24, bubM = keep(new THREE.MeshPhongMaterial({ color: 0xcfefff, transparent: true, opacity: 0.55, shininess: 120, specular: 0xffffff, depthWrite: false }));
+    const TUNE = [659, 784, 880, 1047, 880, 784, 659, 0, 587, 659, 784, 659, 587, 523, 587, 0]; // what the town plays while it spins
+    const BUBS = 32, bubM = keep(new THREE.MeshPhongMaterial({ color: 0xcfefff, transparent: true, opacity: 0.55, shininess: 120, specular: 0xffffff, depthWrite: false }));
     const bubMesh = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.16, 10, 8)), bubM, BUBS); bubMesh.frustumCulled = false; bubMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); town.add(bubMesh);
     const bubs = Array.from({ length: BUBS }, () => ({ x: 0, y: -9, z: 0, v: 0, s: 1, t: 9 })); let bubI = 0;
-    const tmpC = new THREE.Color(), Z = new THREE.Matrix4().makeScale(0, 0, 0), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+    const tmpC = new THREE.Color(), v3c = new THREE.Color(0xffffff), Z = new THREE.Matrix4().makeScale(0, 0, 0), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
     for (let k = 0; k < BUBS; k++) bubMesh.setMatrixAt(k, Z);
+
+    // the big bubbles that roll across the town (one a player at most: BUB_CD is shorter than a bubble's life only at the far side)
+    const shotM = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(1, 18, 12)), keep(new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: 0.62, shininess: 160, specular: 0xffffff, depthWrite: false })), n);
+    shotM.frustumCulled = false; shotM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); shotM.renderOrder = 3; town.add(shotM);
+    // a swim ring for everyone in the gutter, in their colour, so the fallen can be seen and told apart
+    const rings = new THREE.InstancedMesh(keep(new THREE.TorusGeometry(0.4, 0.15, 8, 18)), keep(new THREE.MeshLambertMaterial({ color: 0xffffff })), n);
+    rings.frustumCulled = false; rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage); town.add(rings);
 
     // ----- the people -----
     const F = players.map(seat => {
       const ch = ctx.makeChar(seat.spec, { shadows: false }); ch.root.scale.setScalar(CH_S); town.add(ch.root);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.8 }); tag.position.y = ch.height + 0.55; ch.root.add(tag);
       return { seat, ch, tag, role: 'in', x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, h: 0, grip: 1, hold: null, holdA: 0, stun: 0, out: false, fallT: 0, ga: 0, bubCD: 0, hit: null, hitT: 0,
-        pts: 0, stood: 0, knocks: 0, assists: 0, falls: 0, take: 0, kidTake: 0, shown: '', botT: rnd() * 3, botH: 0 };
+        pts: 0, stood: 0, knocks: 0, assists: 0, falls: 0, take: 0, kidTake: 0, shown: '', shownMsg: '', botT: rnd() * 3, botH: 0, botR: 0, botY: false, i: 0, awake: false, shot: { on: false, x: 0, z: 0, dx: 0, dz: 0, t: 0 } };
     });
+    F.forEach((f, i) => { f.i = i; shotM.setMatrixAt(i, Z); shotM.setColorAt(i, tmpC.set(ctx.color(f.seat)).lerp(v3c, 0.55)); rings.setMatrixAt(i, Z); rings.setColorAt(i, tmpC.set(ctx.color(f.seat))); });
     const order = shuffle(players.map((_, i) => i), rnd);
-    let mom = false, T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, kid = null, shakeCD = 0, spinCD = 0, spinW = 0, spinA = 0, jolt = 0, firstOut = null, lastBeep = 99;
+    let mom = false, T = 0, phase = 'intro', pt = 0, round = 0, tR = 0, kid = null, shakeCD = 0, spinCD = 0, spinW = 0, spinA = 0, jolt = 0, lastBeep = 99, wind = 0, rise = 0, kidRest = 0, notes = 0, noteT = 0;
     const tilt = { x: 0, z: 0 }, grav = new THREE.Vector3(), kidBot = { t: 0, dx: 0, dz: 0, sh: 2 + rnd() * 2, sp: 6 + rnd() * 4 };
     const inside = () => F.filter(f => f !== kid);
     const standing = () => F.filter(f => f !== kid && !f.out);
@@ -236,57 +284,59 @@ export default {
     const $ = s => hud.querySelector(s);
     const el = { eyes: $('.sg-eyes'), kid: $('.sg-tag b'), round: $('.sg-round'), clock: $('.sg-clock b'), clockO: $('.sg-clock'), say: $('.sg-say'), roster: $('.sg-roster'), board: $('.sg-board'), flash: $('.sg-flash') };
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    let sayT = 0; const say = (t, hot) => { el.say.textContent = t; el.say.className = 'sg-say pop' + (hot ? ' hot' : ''); void el.say.offsetWidth; sayT = 2.6; };
+    let sayT = 0, clockN = -1; const say = (t, hot) => { el.say.textContent = t; el.say.className = 'sg-say'; void el.say.offsetWidth; el.say.className = 'sg-say pop' + (hot ? ' hot' : ''); sayT = 2.6; }; // (off, then on again: two in a row used to share one fade, and the second was gone before anyone read it)
     const flash = () => { el.flash.classList.remove('on'); void el.flash.offsetWidth; el.flash.classList.add('on'); };
     const paintRoster = () => { el.roster.innerHTML = inside().map(f => `<span style="--pc:${ctx.color(f.seat)}" class="${f.out ? 'out' : ''}">${f.out ? '❄ ' : ''}${esc(f.seat.name)}</span>`).join(''); };
 
     const G = {
       scene, camera, done: false, results: [], headline: '', F, things, tilt,
       get phase() { return phase; }, get round() { return round; }, get kid() { return kid ? F.indexOf(kid) : -1; }, get spin() { return spinW; }, get shakeCD() { return shakeCD; }, get tR() { return tR; },
-      get train() { return trainA; }, get picks() { return picks.filter(p => p.k).map(p => ({ k: p.k, x: p.x, z: p.z, y: p.y })); }, get cat() { return cat.st; }, get mom() { return mom; },
+      get train() { return trainA; }, get picks() { return picks.filter(p => p.k).map(p => ({ k: p.k, x: p.x, z: p.z, y: p.y })); }, get cat() { return cat.st; }, get mom() { return mom; }, get wind() { return wind; }, get auto() { return kidAuto(); }, room: i => roomIn(HOLDS[i]),
       drop: (k, x, z) => drop(k, x, z), swat: side => swat(side ?? 1), trainAt(a) { trainA = a; },
       place(i, x, z) { const f = F[i]; f.x = x; f.z = z; f.vx = f.vz = f.vy = 0; f.y = 0; f.hold = null; f.stun = 0; },
-      setTilt(x, z) { tilt.x = x; tilt.z = z; }, skip() { tR = LIMIT; }, shake: () => doShake(true), spinNow: () => doSpin(true), hold: i => grab(F[i]),
+      setTilt(x, z) { tilt.x = x; tilt.z = z; }, skip() { tR = LIMIT; }, shake: () => doShake(true), bubble: i => bubble(F[i]), nap() { kidRest = 2e9; }, // (nap: the kid's phone as if nobody had touched it for a while)
+      spinNow: () => doSpin(true), hold: i => grab(F[i]),
       get grav() { return [grav.x, grav.y, grav.z]; },
     };
 
     // ----- screens -----
-    const kidScreen = () => { if (!kid) return; ctx.screen(kid.seat, { kind: 'stick', hint: 'Tilt the globe', buttons: [{ label: 'SHAKE', sub: shakeCD > 0 ? 'wait…' : 'throw them in the air' }, { label: 'SPIN', sub: spinCD > 0 ? 'wait…' : 'fling them to the edge' }] }); kid.shown = (shakeCD > 0 ? 'w' : 'r') + (spinCD > 0 ? 'w' : 'r'); };
-    const inScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Run uphill', buttons: [{ label: 'HOLD ON', sub: 'to a tree or lamp' }, { label: 'HOP', sub: 'a small jump' }] }); ctx.status(f.seat, { msg: 'DON\'T FALL OFF' }); };
-    const outScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Swim', buttons: [{ label: 'BUBBLE', sub: 'under a friend at the edge' }] }); ctx.status(f.seat, { msg: 'YOU ARE OUT: BUBBLE YOUR FRIENDS' }); };
+    const kidScreen = () => { if (!kid) return; ctx.screen(kid.seat, { kind: 'stick', hint: 'Tilt the globe', buttons: [{ label: 'SHAKE', sub: shakeCD > 0 ? secs(shakeCD) : 'throw them in the air' }, { label: 'SPIN', sub: spinCD > 0 ? secs(spinCD) : 'fling them to the edge' }] }); kid.shown = secs(shakeCD) + secs(spinCD); };
+    const secs = t => t > 0 ? `in ${Math.ceil(t)}` : 'ready';
+    const inScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Run uphill', buttons: [{ label: 'HOLD ON', sub: 'the nearest blue ring' }, { label: 'HOP', sub: 'a small jump' }] }); ctx.status(f.seat, { msg: 'DON\'T FALL OFF' }); };
+    const outScreen = f => { ctx.screen(f.seat, { kind: 'stick', hint: 'Swim', buttons: [{ label: 'BUBBLE', sub: 'roll it at a friend' }] }); ctx.status(f.seat, { msg: 'YOU ARE OUT: BUBBLE YOUR FRIENDS' }); };
 
     // ----- rounds -----
     function startRound() {
-      round++; phase = 'intro'; pt = INTRO; tR = 0; shakeCD = TEST ? 0 : 2; spinCD = TEST ? 0 : 4; spinW = 0; jolt = 0; firstOut = null; lastBeep = 99; tilt.x = tilt.z = 0; hud.classList.remove('sg-hot', 'sg-mom'); mom = false; for (const p of picks) clearPick(p); pickT = 9 + rnd() * 4; cat.st = 'idle'; cat.t = 12 + rnd() * 5; paw.visible = false; el.eyes.className = 'sg-eyes'; trainA = rnd() * PI * 2;
+      round++; phase = 'intro'; pt = INTRO; tR = 0; shakeCD = TEST ? 0 : 2; spinCD = TEST ? 0 : 4; spinW = 0; jolt = 0; wind = 0; kidRest = 0; lastBeep = 99; tilt.x = tilt.z = 0; hud.classList.remove('sg-hot', 'sg-mom'); mom = false; for (const p of picks) clearPick(p); pickT = 9 + rnd() * 4; cat.st = 'idle'; cat.t = 12 + rnd() * 5; paw.visible = false; el.eyes.className = 'sg-eyes'; trainA = rnd() * PI * 2;
       kid = n === 1 ? null : F[order[(round - 1) % n]];
       mitM.color.set(kid ? ctx.color(kid.seat) : '#FF6A2B');
       const ins = inside(); let k = 0;
       for (const f of F) {
-        Object.assign(f, { out: false, fallT: 0, hold: null, grip: 1, stun: 0, vx: 0, vz: 0, vy: 0, y: 0, bubCD: 0, hit: null, hitT: 0, cocoa: 0, boots: 0, trainT: 0 });
+        Object.assign(f, { out: false, fallT: 0, hold: null, grip: 1, stun: 0, vx: 0, vz: 0, vy: 0, y: 0, bubCD: 0, hit: null, hitT: 0, cocoa: 0, boots: 0, trainT: 0, awake: false, shownMsg: '', botR: 0 }); f.shot.on = false;
         f.role = f === kid ? 'kid' : 'in'; f.ch.root.visible = f !== kid; f.ch.st.move = 'stand'; f.ch.root.rotation.set(0, 0, 0);
         if (f !== kid) { const a = k / ins.length * PI * 2 + 0.4, r = 2.6 + (k % 2) * 0.9; f.x = Math.cos(a) * r; f.z = Math.sin(a) * r; f.h = Math.atan2(-f.x, -f.z); k++; pushOut(f, RAD); inScreen(f); }
       }
       things.forEach((t, i) => { const a = i / things.length * PI * 2 + 1.1 + rnd(), r = 3.6 + rnd() * 1.2; Object.assign(t, { x: Math.cos(a) * r, z: Math.sin(a) * r, y: 0, vx: 0, vz: 0, vy: 0, gone: 0 }); pushOut(t, t.r); t.g.visible = true; });
-      for (const p of fl) { const a = rnd() * PI * 2, r = Math.sqrt(rnd()) * (R - 0.2); Object.assign(p, { x: Math.cos(a) * r, z: Math.sin(a) * r, y: 3 + rnd() * 5, vx: 0, vy: -0.3, vz: 0, rest: false }); }
+      for (const p of fl) { const a = rnd() * PI * 2, r = Math.sqrt(rnd()) * (R - 0.2); Object.assign(p, { x: Math.cos(a) * r, z: Math.sin(a) * r, y: 3 + rnd() * 5, vx: 0, vy: -0.3, vz: 0, rest: false, drawn: false }); }
       snowStir = 1;
       if (kid) { kidScreen(); ctx.status(kid.seat, { msg: 'YOU ARE THE KID: SHAKE THEM OFF' }); ctx.vibrate(kid.seat, 200); }
       el.kid.innerHTML = kid ? `<span style="color:${ctx.color(kid.seat)}">${esc(kid.seat.name)}</span>` : 'A COUSIN';
       el.round.textContent = `ROUND ${round} OF ${ROUNDS}`; el.board.className = 'sg-board'; paintRoster();
       ctx.banner(`ROUND ${round}`, kid ? `${kid.seat.name} is the kid` : 'Do not fall off the edge', TEST ? 0.8 : 2.8);
-      ctx.brief({ title: kid ? `${kid.seat.name} IS THE KID` : 'A KID HAS THE GLOBE', text: 'Everyone else: do not fall off the edge.', each: s => kid && s === kid.seat ? { title: 'YOU ARE THE KID', body: 'Throw everyone off the edge.\n\nStick: tilt the globe\nSHAKE: throw them in the air\nSPIN: fling them to the edge' } : { title: 'YOU LIVE IN THE GLOBE', body: 'Do not fall off the edge.\n\nStick: run uphill\nHOLD ON: to a tree or lamp\nHOP: a small jump' } });
+      ctx.brief({ title: kid ? `${kid.seat.name} IS THE KID` : 'A KID HAS THE GLOBE', text: 'Everyone else: do not fall off the edge.', each: s => kid && s === kid.seat ? { title: 'YOU ARE THE KID', body: 'Throw everyone off the edge.\n\nStick: tilt the globe\nSHAKE: throw them in the air\nSPIN: fling them to the edge' } : { title: 'YOU LIVE IN THE GLOBE', body: 'Do not fall off the edge.\n\nStick: run uphill\nHOLD ON: when the globe shakes\nHOP: a small jump' } });
       S('sg-bell', 'ding', 0.6);
     }
     function endRound(why) {
-      phase = 'over'; pt = TEST ? 1.2 : 4; hud.classList.remove('sg-hot'); spinW *= 0.3;
-      const ins = inside(), up = ins.filter(f => !f.out);
-      for (const f of up) { f.stood++; f.ch.st.move = 'cheer'; }
-      if (kid && ins.length && up.length * 2 >= ins.length) { kid.take++; kid.kidTake++; }
-      ctx.banner(up.length ? (up.length > 2 ? `${up.length} STILL STANDING` : `${up.map(f => f.seat.name).join(' & ')} STILL STANDING`) : 'EVERYONE FELL IN', why, pt);
+      phase = 'over'; pt = TEST ? 1.2 : 3.6; wind = 0; hud.classList.remove('sg-hot'); spinW *= 0.3;
+      const ins = inside(), left = ins.filter(f => !f.out);
+      for (const f of left) { if (f.awake || f.seat.bot) f.stood++; f.ch.st.move = 'cheer'; } // (a phone that never touched its stick is not paid for standing there)
+      if (kid && ins.length && left.length * 2 >= ins.length) { kid.take++; kid.kidTake++; }
+      ctx.banner(left.length ? (left.length > 2 ? `${left.length} STILL STANDING` : `${left.map(f => f.seat.name).join(' & ')} STILL STANDING`) : 'EVERYONE FELL IN', why, pt);
       S('sg-bell', 'ding', 0.8);
       const pts = f => f.stood * 2 + f.knocks + f.assists;
       el.board.innerHTML = `<b>POINTS</b>${[...F].sort((a, b) => pts(b) - pts(a)).map(f => `<p style="--pc:${ctx.color(f.seat)}"><span>${esc(f.seat.name)}</span><em>${pts(f)}</em></p>`).join('')}`; el.board.className = 'sg-board on';
       for (const f of F) {
-        const body = f === kid ? (up.length * 2 >= ins.length && ins.length ? `Still standing: ${up.length}. Drink 1.` : `Friends thrown off: ${f.knocks}.`) : f.out ? 'Drink 1.' : '2 points.';
+        const body = f === kid ? (left.length * 2 >= ins.length && ins.length ? `Still standing: ${left.length}. Drink 1.` : `Friends thrown off: ${f.knocks}.`) : f.out ? 'Drink 1.' : f.awake ? '2 points.' : 'You never moved. No points.';
         ctx.screen(f.seat, { kind: 'wait', title: f === kid ? 'Round over' : f.out ? 'You fell in' : 'You made it', body });
       }
     }
@@ -300,18 +350,24 @@ export default {
 
     // ----- the kid's moves -----
     function doShake(force) {
-      if (!force && (phase !== 'live' || shakeCD > 0)) return false;
-      shakeCD = SHAKE_CD * (mom ? 0.5 : 1); jolt = 0.7; mitP = 1; if (picks.some(p => !p.k)) drop(); snowStir = 1; flash(); say(pickOf(SAY.shake), true); S('sg-shake', 'thud', 0.9); ctx.tone({ type: 'triangle', f0: 1400, f1: 900, dur: 0.25, vol: 0.05 });
+      if (wind > 0 || !force && (phase !== 'live' || shakeCD > 0)) return false;
+      // the wind-up: the mittens squeeze and the globe goes up a little before it comes down hard, so the town can grab something
+      shakeCD = SHAKE_CD * (mom ? 0.5 : 1); wind = WIND; mitP = 1; say(pickOf(SAY.shake), true); ctx.tone({ type: 'triangle', f0: 260, f1: 880, dur: WIND, vol: 0.07 });
+      if (kid) { kidScreen(); if (!kid.seat.bot) ctx.vibrate(kid.seat, 60); }
+      for (const f of standing()) { f.botY = rnd() < 0.6; if (!f.seat.bot) ctx.vibrate(f.seat, 60); }
+      return true;
+    }
+    function shakeHits() {
+      jolt = 0.7; mitP = 1; if (picks.some(p => !p.k)) drop(); snowStir = 1; flash(); S('sg-shake', 'thud', 0.9); ctx.tone({ type: 'triangle', f0: 1400, f1: 900, dur: 0.25, vol: 0.05 });
       for (const f of standing()) {
-        if (f.hold) { if (!f.cocoa) f.grip -= 0.4; if (f.grip <= 0) letGo(f); continue; } // holding on: you stay down, but it costs grip
+        if (f.hold) { if (!f.cocoa) f.grip -= 0.45; if (f.grip <= 0) letGo(f); continue; } // holding on: you stay down, but it costs grip
         if (f.boots > 0 && f.y < 0.1) continue; // spiked boots: the shake does not lift you
         const a = rnd() * PI * 2, k = 0.6 + rnd() * 0.9; f.vy = 3.2 + rnd() * 1.2; f.y = Math.max(f.y, 0.05); f.vx += Math.cos(a) * k; f.vz += Math.sin(a) * k; f.stun = 0.4;
         if (!f.seat.bot) ctx.vibrate(f.seat, 160);
       }
       for (const t of things) if (!t.gone) { const a = rnd() * PI * 2; t.vy = 3 + rnd() * 2; t.y = Math.max(t.y, 0.05); t.vx += Math.cos(a) * 2; t.vz += Math.sin(a) * 2; }
       for (const p of fl) { const a = rnd() * PI * 2; p.rest = false; p.vx = Math.cos(a) * (1 + rnd() * 2.5); p.vz = Math.sin(a) * (1 + rnd() * 2.5); p.vy = 2 + rnd() * 5; }
-      if (kid) { kidScreen(); if (!kid.seat.bot) ctx.vibrate(kid.seat, 120); }
-      return true;
+      if (kid && !kid.seat.bot) ctx.vibrate(kid.seat, 160);
     }
     function doSpin(force) {
       if (!force && (phase !== 'live' || spinCD > 0)) return false;
@@ -345,31 +401,50 @@ export default {
       for (const p of fl) if (p.rest && rnd() < 0.5) { p.rest = false; p.vy = 1 + rnd() * 2; p.vx = lx * 2; p.vz = lz * 2; }
     }
     // ----- the people's moves -----
+    const roomIn = s => { let k = s.room; for (const f of F) if (f.hold === s) k--; return k; };
+    // the nearest thing to hold that is this close and has room left
+    const nearHold = (f, reach) => { let best = null, bd = reach; for (const s of HOLDS) { const d = Math.hypot(f.x - s.x, f.z - s.z) - s.r - RAD; if (d < bd && roomIn(s) > 0) { bd = d; best = s; } } return best; };
     function grab(f) {
       if (f.out || f.hold || f.grip < 0.3) return false;
-      let best = null, bd = 0.85; for (const s of SOLID) { if (!s.hold) continue; const d = Math.hypot(f.x - s.x, f.z - s.z) - s.r - RAD; if (d < bd) { bd = d; best = s; } }
-      if (!best) return false;
+      const best = nearHold(f, REACH); if (!best) return false;
       f.hold = best; f.holdA = Math.atan2(f.z - best.z, f.x - best.x); f.vx = f.vz = 0; return true;
     }
     function letGo(f) { f.hold = null; f.grip = Math.max(0, f.grip); }
     function fallIn(f) {
       f.out = true; f.falls++; f.take++; f.hold = null; f.fallT = 0; f.ga = Math.atan2(f.z, f.x); f.vy = 0; f.cocoa = f.boots = 0;
       for (let k = 0; k < 7; k++) { const b = bubs[bubI++ % BUBS]; Object.assign(b, { x: f.x + (rnd() - 0.5) * 0.6, z: f.z + (rnd() - 0.5) * 0.6, y: -0.6 + rnd() * 0.3, v: 1.5 + rnd() * 2.5, s: 0.5 + rnd() * 1.1, t: 0 }); } // splash
-      if (!firstOut) firstOut = f;
       // who gets the credit: a bubble or a bowl in the last few seconds, else the kid
-      if (f.hit && f.hitT > 0 && f.hit !== f) f.hit.assists++; else if (kid) kid.knocks++;
+      if (f.hit && f.hitT > 0 && f.hit !== f) f.hit.assists++; else if (kid && !kidAuto()) kid.knocks++;
       say(pickOf(SAY.fall(f.seat.name)), true); S('sg-splash', 'thud', 0.9); ctx.tone({ type: 'sine', f0: 900, f1: 200, dur: 0.5, vol: 0.08 });
       if (!f.seat.bot) ctx.vibrate(f.seat, 400);
       outScreen(f); paintRoster();
       if (kid) ctx.status(kid.seat, { msg: `THROWN OFF: ${kid.knocks}` });
     }
     function bubble(f) {
-      if (f.bubCD > 0) return false; f.bubCD = BUB_CD;
-      const bx = Math.cos(f.ga) * (R + 0.3), bz = Math.sin(f.ga) * (R + 0.3);
-      for (let k = 0; k < 5; k++) { const b = bubs[bubI++ % BUBS]; Object.assign(b, { x: bx + (rnd() - 0.5) * 0.5, z: bz + (rnd() - 0.5) * 0.5, y: -0.5 - k * 0.25, v: 2.2 + rnd() * 1.4, s: 0.6 + rnd() * 0.9, t: 0 }); }
-      ctx.tone({ type: 'sine', f0: 300, f1: 900, dur: 0.18, vol: 0.06 });
-      for (const o of standing()) { const d = Math.hypot(o.x - bx, o.z - bz); if (d < 1.9 && !o.hold && o.y < 0.3) { o.vy = 4.2; o.y = 0.05; o.vx += (rnd() - 0.5) * 2; o.vz += (rnd() - 0.5) * 2; o.stun = 0.4; o.hit = f; o.hitT = 3; say(pickOf(SAY.bub(f.seat.name, o.seat.name))); } }
+      if (f.bubCD > 0 || !f.out) return false; f.bubCD = BUB_CD;
+      // it goes for the nearest friend more or less in front of you, else across the middle (straight across, every one of them popped on the tree)
+      const c = Math.cos(f.ga), z = Math.sin(f.ga), sx = c * (R - 0.1), sz = z * (R - 0.1); let dx = -c, dz = -z, bd = 99;
+      for (const o of standing()) { const ex = o.x - sx, ez = o.z - sz, d = Math.hypot(ex, ez) || 1, face = (ex * -c + ez * -z) / d, blocked = SOLID.some(b => { const k = Math.max(0, Math.min(d, ((b.x - sx) * ex + (b.z - sz) * ez) / d)); return Math.hypot(sx + ex / d * k - b.x, sz + ez / d * k - b.z) < b.r + SHOT.r * 0.7; }), w = d + (o.hold || blocked ? 6 : 0); if (face > 0.5 && w < bd) { bd = w; dx = ex / d; dz = ez / d; } }
+      Object.assign(f.shot, { on: true, x: sx, z: sz, dx, dz, t: 0 });
+      for (let k = 0; k < 4; k++) { const b = bubs[bubI++ % BUBS]; Object.assign(b, { x: c * (R + 0.3) + (rnd() - 0.5) * 0.5, z: z * (R + 0.3) + (rnd() - 0.5) * 0.5, y: -0.5 - k * 0.2, v: 1.8 + rnd() * 1.2, s: 0.5 + rnd() * 0.7, t: 1 }); }
+      ctx.tone({ type: 'sine', f0: 300, f1: 900, dur: 0.18, vol: 0.06 }); if (!f.seat.bot) ctx.vibrate(f.seat, 40);
       return true;
+    }
+    function pop(f) {
+      const s = f.shot; s.on = false; for (let k = 0; k < 5; k++) { const b = bubs[bubI++ % BUBS]; Object.assign(b, { x: s.x + (rnd() - 0.5) * 0.8, z: s.z + (rnd() - 0.5) * 0.8, y: 0.2 + rnd() * 0.7, v: 1 + rnd() * 2, s: 0.4 + rnd() * 0.6, t: 1.6 }); }
+      ctx.tone({ type: 'sine', f0: 1200, f1: 1800, dur: 0.07, vol: 0.06 });
+    }
+    // a bubble rolls straight across the town: it lifts the first friend it meets (not one holding on, or hopping over it),
+    // and pops on anything that stands there
+    function rollBubbles(dt, st) {
+      for (const f of F) {
+        const s = f.shot; if (!s.on) continue; s.t += dt; s.x += s.dx * SHOT.v * dt; s.z += s.dz * SHOT.v * dt;
+        if (s.t > SHOT.life || Math.hypot(s.x, s.z) > R + 0.2 || SOLID.some(o => Math.hypot(o.x - s.x, o.z - s.z) < o.r + SHOT.r * 0.7)) { pop(f); continue; }
+        for (const o of st) {
+          if (o.hold || o.out || o.y > 0.7 || Math.hypot(o.x - s.x, o.z - s.z) > SHOT.r + RAD) continue;
+          o.vy = 3.9; o.y = 0.05; o.vx = o.vx * 0.3 + s.dx * 3.4; o.vz = o.vz * 0.3 + s.dz * 3.4; o.stun = 0.4; o.hit = f; o.hitT = 4.5; say(pickOf(SAY.bub(f.seat.name, o.seat.name))); if (!o.seat.bot) ctx.vibrate(o.seat, 180); if (!f.seat.bot) ctx.vibrate(f.seat, 90); pop(f); break;
+        }
+      }
     }
     function pushOut(o, r) {
       for (const s of SOLID) { const dx = o.x - s.x, dz = o.z - s.z, d = Math.hypot(dx, dz), m = s.r + r; if (d < m && d > 1e-4 && (o.y || 0) < 2.2) { o.x = s.x + dx / d * m; o.z = s.z + dz / d * m; const vn = (o.vx * dx + o.vz * dz) / d; if (vn < 0) { o.vx -= vn * dx / d * 1.4; o.vz -= vn * dz / d * 1.4; } } }
@@ -389,27 +464,35 @@ export default {
       const pk = picks.find(p => p.k && p.y < 0.5 && Math.hypot(p.x - f.x, p.z - f.z) < 2.5); if (pk) { mx = (pk.x - f.x) * 2; mz = (pk.z - f.z) * 2; }
       const train = cars.some(c => Math.hypot(c.x - f.x, c.z - f.z) < 1.1);
       const m = Math.hypot(mx, mz) || 1, sp = Math.min(1, m);
-      const wantHold = (shakeCD < 0.6 || gs > 0.3) && f.grip > 0.5, near = SOLID.some(s => s.hold && Math.hypot(f.x - s.x, f.z - s.z) - s.r < 1.1);
-      return { x: mx / m * sp, y: mz / m * sp, hold: wantHold && near, hop: train || rnd() < dt * 0.15 };
+      // the shake is winding up: most of them see it in time and go for the nearest thing with room
+      f.botR = wind > 0 && f.botY ? f.botR + dt : 0;
+      const wantHold = f.hold ? f.grip > 0.12 && (shakeCD > SHAKE_CD - 0.9 || gs > 0.3 && f.grip > 0.5) : f.botR > 0.12 && f.grip > 0.35;
+      if (!f.hold && shakeCD < 1.2 && f.grip > 0.5) { const s = nearHold(f, 3); if (s && Math.hypot(f.x - s.x, f.z - s.z) - s.r > 0.9) return { x: (s.x - f.x) / 2, y: (s.z - f.z) / 2, hold: false, hop: train }; }
+      const roll = F.some(o => o.shot.on && Math.hypot(o.shot.x - f.x, o.shot.z - f.z) < 1.3) && f.i % 2 === round % 2;
+      return { x: mx / m * sp, y: mz / m * sp, hold: wantHold, hop: train || roll || rnd() < dt * 0.15 };
     }
+    // the kid's phone is asleep, or nobody has touched it for a while: the globe goes on by itself, and nobody is paid for it
+    const kidAuto = () => !kid || !kid.seat.bot && (!kid.seat.on || kidRest > (TEST ? 1e9 : 7));
     function botKid(dt) {
       // tip the globe toward where most of them are standing, slosh back, shake when they are spread out
       const st = standing(); if (!st.length) return { x: 0, y: 0, shake: false, spin: false };
       // pick on whoever is furthest out: tip the globe their way, and shake once they are near the edge
-      if ((kidBot.t -= dt) <= 0) { kidBot.t = 1.4 + rnd() * 1.6; let tgt = null, br = -1; for (const f of st) { const r = Math.hypot(f.x, f.z) + rnd() * 1.5; if (r > br) { br = r; tgt = f; } } let cx = tgt.x, cz = tgt.z; if (Math.hypot(cx, cz) < 0.6 || rnd() < 0.2) { const a = rnd() * PI * 2; cx = Math.cos(a); cz = Math.sin(a); } const m = Math.hypot(cx, cz) || 1; kidBot.dx = cx / m; kidBot.dz = cz / m; kidBot.tgt = tgt; }
-      const far = kidBot.tgt && !kidBot.tgt.out && Math.hypot(kidBot.tgt.x, kidBot.tgt.z) > 3.2;
+      if ((kidBot.t -= dt) <= 0) { kidBot.t = 1.4 + rnd() * 1.6; let tgt = st[0], br = -99; for (const f of st) { const r = Math.hypot(f.x, f.z) + rnd() * 1.5 - (f.hold ? 3 : 0); if (r > br) { br = r; tgt = f; } } let cx = tgt.x, cz = tgt.z; if (Math.hypot(cx, cz) < 0.6 || rnd() < 0.2) { const a = rnd() * PI * 2; cx = Math.cos(a); cz = Math.sin(a); } const m = Math.hypot(cx, cz) || 1; kidBot.dx = cx / m; kidBot.dz = cz / m; kidBot.tgt = tgt; }
+      const far = kidBot.tgt && !kidBot.tgt.out && !kidBot.tgt.hold && Math.hypot(kidBot.tgt.x, kidBot.tgt.z) > 2;
       const c = Math.cos(spinA), s = Math.sin(spinA), wx = kidBot.dx * c + kidBot.dz * s, wz = -kidBot.dx * s + kidBot.dz * c;
-      return { x: wx, y: -wz, shake: shakeCD <= 0 && rnd() < dt * (far ? 2.5 : 0.3), spin: spinCD <= 0 && rnd() < dt * 0.25 };
+      return { x: wx, y: -wz, shake: shakeCD <= 0 && Math.hypot(tilt.x, tilt.z) > 0.25 && rnd() < dt * (far ? 2.5 : 0.6), spin: spinCD <= 0 && rnd() < dt * 0.25 };
     }
 
-    // ----- the camera: a little above the table, looking down into the globe, close enough that the town is close to half the
-    // TV's width (it was a third, and the people in it a few pixels tall); the glass's top and the mug may leave the picture,
-    // the town never does, even at full tilt -----
+    // ----- the camera: above the table, looking down into the globe, close enough that the town is over half of the TV's width
+    // (it was a third, and the people in it a few pixels tall). It goes up with the globe, and swings a little further over it
+    // when the town tips away from the couch: seen from the old spot the town was then a thin line. The glass's top and the
+    // table's things may leave the picture, the town never does, even at full tilt -----
     function fitCam() {
-      const a = Math.max(0.9, camera.aspect), h = 1 / a, K = 0.78, LY = 2.3;
-      camera.position.set(0, LY + (8.9 + h * 6) * K, (20 + h * 9) * K); camera.lookAt(0, LY, 0);
+      const a = Math.max(0.9, camera.aspect), d = 19.7 * Math.max(1, 1.62 / a), pitch = 0.68 + Math.max(-0.12, -tilt.x * 0.55), ly = BASE_H + 0.15 + rise * LIFT;
+      camera.position.set(0, ly + Math.sin(pitch) * d, Math.cos(pitch) * d); camera.lookAt(0, ly, 0);
     }
     G.resize = () => fitCam();
+    G.onQuality = l => { flakeN = flakesFor(l); fgeo.setDrawRange(0, flakeN); };
 
     G.update = dt => {
       T += dt; pt -= dt;
@@ -427,15 +510,25 @@ export default {
       let sx = 0, sy = 0;
       if (live) {
         if (!kid || kid.seat.bot) { const b = botKid(dt); sx = b.x; sy = b.y; if (b.shake) doShake(); if (b.spin) doSpin(); }
-        else { const k = ctx.ctl(kid.seat); sx = k.x; sy = k.y; if (k.pressed(0)) doShake(); if (k.pressed(1)) doSpin(); }
-        if (kid && kid.shown !== (shakeCD > 0 ? 'w' : 'r') + (spinCD > 0 ? 'w' : 'r')) kidScreen();
+        else {
+          const k = ctx.ctl(kid.seat); sx = k.x; sy = k.y; if (k.pressed(0)) doShake(); if (k.pressed(1)) doSpin();
+          kidRest = Math.hypot(sx, sy) > 0.1 || k.pressed(0) || k.pressed(1) ? 0 : kidRest + dt;
+          if (kidAuto()) { const b = botKid(dt); sx = b.x; sy = b.y; if (b.shake) doShake(); if (b.spin) doSpin(); }
+        }
+        if (wind > 0 && (wind -= dt) <= 0) { wind = 0; shakeHits(); }
+        if (kid && !kid.seat.bot && kid.shown !== secs(shakeCD) + secs(spinCD)) { if (shakeCD <= 0 && !kid.shown.startsWith('ready')) ctx.vibrate(kid.seat, 30); kidScreen(); }
       }
-      const m = Math.min(1, Math.hypot(sx, sy)), MT = MAXT * (mom ? 1.3 : 1), tz = -sx / (m || 1) * m * MT, tx = -sy / (m || 1) * m * MT; // stick right: the right side goes down; stick up: the far side goes down
+      const m = Math.min(1, Math.hypot(sx, sy)), MT = MAXT * (1.04 + 0.14 * Math.min(1, tR / 25) + (mom ? 0.08 : 0)), // (the kid gets bolder as the round goes on)
+        tz = -sx / (m || 1) * m * MT, tx = -sy / (m || 1) * m * MT; // stick right: the right side goes down; stick up: the far side goes down
       tilt.z += Math.max(-TILT_V * dt, Math.min(TILT_V * dt, (live ? tz : 0) - tilt.z)); tilt.x += Math.max(-TILT_V * dt, Math.min(TILT_V * dt, (live ? tx : 0) - tilt.x));
       spinW *= Math.exp(-dt * 0.55); if (Math.abs(spinW) < 0.02) spinW = 0; spinA += spinW * dt;
+      if (Math.abs(spinW) > 0.35 && (noteT -= dt * Math.abs(spinW)) <= 0) { noteT = 0.42; const f0 = TUNE[notes++ % TUNE.length]; if (f0) ctx.tone({ type: 'triangle', f0, f1: f0, dur: 0.22, vol: 0.05 }); } // a music box: the tune slows down with the town
       jolt = Math.max(0, jolt - dt);
       const jx = jolt > 0 ? Math.sin(T * 47) * jolt * 0.5 : 0, jy = jolt > 0 ? Math.abs(Math.sin(T * 31)) * jolt * 0.9 : 0;
-      globe.rotation.set(tilt.x + (jolt > 0 ? Math.sin(T * 39) * jolt * 0.06 : 0), 0, tilt.z + (jolt > 0 ? Math.sin(T * 43) * jolt * 0.06 : 0)); cat.off *= Math.exp(-dt * 3); globe.position.set(jx + cat.off, jy, 0); town.rotation.y = spinA;
+      globe.rotation.set(tilt.x + (jolt > 0 ? Math.sin(T * 39) * jolt * 0.06 : 0), 0, tilt.z + (jolt > 0 ? Math.sin(T * 43) * jolt * 0.06 : 0)); cat.off *= Math.exp(-dt * 3); // it turns about the middle of the town, held LIFT over the table: it used to turn about its foot, standing on the table, and the low side went through it
+      rise += ((phase === 'over' || phase === 'intro' && pt > INTRO * 0.6 ? 0 : 1) - rise) * Math.min(1, dt * (phase === 'over' ? 5 : 3.4)); const wk = wind > 0 ? 1 - wind / WIND : 0;
+      globe.position.set(0, -BASE_H, 0).applyQuaternion(globe.quaternion); globe.position.x += jx + cat.off; globe.position.y += BASE_H + rise * LIFT + jy + wk * wk * 0.8;
+      under.position.set(globe.position.x, 0.03, 0); under.scale.setScalar(0.92 + rise * 0.2); under.material.opacity = 1 - rise * 0.4; town.rotation.y = spinA;
       globe.updateMatrixWorld(true); town.getWorldQuaternion(q); grav.set(0, -1, 0).applyQuaternion(q.invert());
       const gx = grav.x * SLOPE, gz = grav.z * SLOPE, cen = spinW * spinW * 0.22;
       mitP = Math.max(0, mitP - dt * 1.6);
@@ -449,9 +542,9 @@ export default {
           // in the gutter: bob about, swim round, BUBBLE
           f.fallT += dt; f.bubCD = Math.max(0, f.bubCD - dt);
           let gm = 0, press = false;
-          if (live) { if (f.seat.bot) { const st = standing(); let tgt = null, bd = 9; for (const o of st) { const da = Math.abs(Math.atan2(Math.sin(Math.atan2(o.z, o.x) - f.ga), Math.cos(Math.atan2(o.z, o.x) - f.ga))), r = Math.hypot(o.x, o.z); if (r > R - 2.2 && da < bd) { bd = da; tgt = o; } } if (tgt) { const want = Math.atan2(tgt.z, tgt.x), da = Math.atan2(Math.sin(want - f.ga), Math.cos(want - f.ga)); gm = Math.max(-1, Math.min(1, da * 3)); press = Math.abs(da) < 0.25 && rnd() < dt * 1.5; } } else { const k = ctx.ctl(f.seat), [lx, lz] = toTown(k.x, -k.y), tx2 = -Math.sin(f.ga), tz2 = Math.cos(f.ga); gm = lx * tx2 + lz * tz2; press = k.pressed(0); } }
-          f.ga += gm * 0.9 * dt; if (press) bubble(f);
-          const r = (R + GUT) / 2 + Math.sin(T * 1.3 + f.ga) * 0.06; f.x = Math.cos(f.ga) * r; f.z = Math.sin(f.ga) * r; f.y = Math.max(-1.05, -0.2 - f.fallT * 3) + Math.sin(T * 3 + f.ga * 5) * 0.04;
+          if (live) { if (f.seat.bot) { const st = standing(); let tgt = null, bd = 9; for (const o of st) { const da = Math.abs(Math.atan2(Math.sin(Math.atan2(o.z, o.x) - f.ga), Math.cos(Math.atan2(o.z, o.x) - f.ga))), r = Math.hypot(o.x, o.z); if (r > 1.2 && !o.hold && da < bd) { bd = da; tgt = o; } } if (tgt) { const want = Math.atan2(tgt.z, tgt.x), da = Math.atan2(Math.sin(want - f.ga), Math.cos(want - f.ga)); gm = Math.max(-1, Math.min(1, da * 3)); press = Math.abs(da) < 0.8 && rnd() < dt * 1.2; } } else { const k = ctx.ctl(f.seat), [lx, lz] = toTown(k.x, -k.y), tx2 = -Math.sin(f.ga), tz2 = Math.cos(f.ga); gm = lx * tx2 + lz * tz2; press = k.pressed(0); } }
+          f.ga += gm * SWIM * dt; if (press) bubble(f);
+          const r = (R + GUT) / 2 + Math.sin(T * 1.3 + f.ga) * 0.06; f.x = Math.cos(f.ga) * r; f.z = Math.sin(f.ga) * r; f.y = Math.max(-0.95, -0.2 - f.fallT * 3) + Math.sin(T * 3 + f.ga * 5) * 0.05;
           f.ch.st.move = 'panic'; f.h = f.ga + PI / 2;
           continue;
         }
@@ -459,23 +552,27 @@ export default {
         let mx = 0, mz = 0, holdBtn = false, hop = false;
         if (live || phase === 'intro') {
           if (f.seat.bot) { const b = live ? botIn(f, dt) : { x: 0, y: 0 }; mx = b.x; mz = b.y; holdBtn = b.hold; hop = b.hop; }
-          else { const k = ctx.ctl(f.seat); [mx, mz] = toTown(k.x, -k.y); holdBtn = k.down(0); hop = k.pressed(1); }
+          else { const k = ctx.ctl(f.seat); [mx, mz] = toTown(k.x, -k.y); holdBtn = k.down(0); hop = k.pressed(1); if (holdBtn || hop || Math.hypot(k.x, k.y) > 0.1) f.awake = true; }
+          // HOLD ON from a little too far away runs you to it: the button does what it says without parking next to the thing first
+          if (holdBtn && !f.hold && f.stun <= 0 && f.grip >= 0.3) { const s = nearHold(f, PULL); if (s) { const dx = s.x - f.x, dz = s.z - f.z, d = Math.hypot(dx, dz) || 1; mx = dx / d; mz = dz / d; } }
         }
         // HOLD ON: grab while the button is down (if your grip has anything left), let go when it comes up or runs out
         if (holdBtn && !f.hold && f.y < 0.4) grab(f); else if (!holdBtn && f.hold) letGo(f);
         if (f.hold) {
           if (!f.cocoa) f.grip -= dt / GRIP_T; if (f.grip <= 0) { f.grip = 0; letGo(f); if (!f.seat.bot) ctx.vibrate(f.seat, 120); }
+        }
+        if (f.hold) { // (asked again: a grip that ran out just now left nothing to stand by, and that threw)
           const s = f.hold, rr = s.r + RAD + 0.02; f.x = s.x + Math.cos(f.holdA) * rr; f.z = s.z + Math.sin(f.holdA) * rr; f.vx = f.vz = 0; f.y = 0; f.vy = 0; f.h = Math.atan2(s.x - f.x, s.z - f.z);
           f.ch.st.move = 'tug';
         } else {
-          f.grip = Math.min(1, f.grip + dt * 0.35);
-          const air = f.y > 0.02 || f.vy > 0, ice = !air && onIce(f) && !f.boots, grip = air ? 1.3 : ice ? 0.9 : f.stun > 0 ? 1.5 : 7;
+          f.grip = Math.min(1, f.grip + dt * GRIP_UP);
+          const air = f.y > 0.02 || f.vy > 0, ice = !air && onIce(f) && !f.boots, grip = air ? 1.15 : ice ? 0.9 : f.stun > 0 ? 1.5 : 7;
           const mm = Math.min(1, Math.hypot(mx, mz)), wx = mx * RUN, wz = mz * RUN;
           if (mm > 0.12) f.h = Math.atan2(mx, mz);
           // run: your velocity eases toward where the stick points (fast on snow, barely on ice and in the water)
           f.vx += (wx - f.vx) * Math.min(1, grip * dt); f.vz += (wz - f.vz) * Math.min(1, grip * dt);
           // downhill, and outward while the town spins
-          const r = Math.hypot(f.x, f.z) || 1, slope = air ? 0.55 : ice ? 1.15 : f.boots ? 0.3 : 0.85; // floating in the water the slope pulls less, but nothing holds you
+          const r = Math.hypot(f.x, f.z) || 1, slope = air ? 0.68 : ice ? 1.15 : f.boots ? 0.3 : 0.85; // floating in the water the slope pulls less, but nothing holds you
           f.vx += (gx * slope + f.x / r * cen * r) * dt; f.vz += (gz * slope + f.z / r * cen * r) * dt;
           if (air) { f.vx *= Math.exp(-dt * 0.5); f.vz *= Math.exp(-dt * 0.5); }
           if (hop && !air && f.stun <= 0) { f.vy = 3.4; f.y = 0.02; }
@@ -516,10 +613,21 @@ export default {
         if (!cat.hit && k >= 0.45) { cat.hit = true; catHit(); }
         if (k >= 1) { cat.st = 'idle'; cat.t = 18 + rnd() * 8; paw.visible = false; }
       }
-      // ----- glow rings round whoever has cocoa (gold) or boots (blue) -----
-      { let ai = 0; for (const f of F) { const on = !f.out && f !== kid && (f.cocoa > 0 || f.boots > 0); auras.setMatrixAt(ai, on ? M4.compose(v3.set(f.x, 0.06 + f.y, f.z), q.setFromEuler(e3.set(-PI / 2, 0, T * 2)), s3.set(1 + Math.sin(T * 8) * 0.08, 1 + Math.sin(T * 8) * 0.08, 1)) : Z); if (on) auras.setColorAt(ai, tmpC.set(f.boots > 0 ? 0x6ad0ff : 0xffc23a)); ai++; } auras.instanceMatrix.needsUpdate = true; if (auras.instanceColor) auras.instanceColor.needsUpdate = true; }
+      // ----- rings on the snow: gold for cocoa, blue for boots, and for a grip one that shrinks and goes red as it runs out;
+      // and one round each thing there is still room to hold, that beats while a shake winds up -----
+      {
+        const ring = (k, x, y, z, sc, col) => { auras.setMatrixAt(k, M4.compose(v3.set(x, y, z), q.setFromEuler(e3.set(-PI / 2, 0, 0)), s3.set(sc, sc, 1))); auras.setColorAt(k, tmpC.set(col)); }, beat = 1 + Math.sin(T * 8) * 0.08;
+        for (const f of F) {
+          if (f.out || f === kid || !(f.cocoa > 0 || f.boots > 0 || f.hold)) auras.setMatrixAt(f.i, Z);
+          else if (f.boots > 0 || f.cocoa > 0) ring(f.i, f.x, 0.06 + f.y, f.z, beat, f.boots > 0 ? 0x2a9adf : 0xffb01a);
+          else ring(f.i, f.x, 0.06, f.z, 0.5 + f.grip * 0.55, f.grip > 0.5 ? 0x3fbf5a : f.grip > 0.25 ? 0xff9a1a : 0xff3b30);
+        }
+        HOLDS.forEach((o, k) => { if (phase !== 'over' && roomIn(o) > 0) ring(n + k, o.x, 0.05, o.z, (o.r * 2 + 0.95) * (wind > 0 ? 1.15 + Math.sin(T * 30) * 0.08 : 1), wind > 0 ? 0xff6a2b : 0x4aa3d8); else auras.setMatrixAt(n + k, Z); });
+        auras.instanceMatrix.needsUpdate = true; auras.instanceColor.needsUpdate = true;
+      }
       // people bump each other (nobody is solid for long)
       const st = standing();
+      if (live) rollBubbles(dt, st); else for (const f of F) f.shot.on = false;
       for (let i = 0; i < st.length; i++) for (let j = i + 1; j < st.length; j++) { const a = st[i], b = st[j]; if (Math.abs(a.y - b.y) > 0.8) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < RAD * 2 && d > 1e-4) { const p = (RAD * 2 - d) / 2, wa = a.hold ? 0 : b.hold ? 2 : 1, wb = 2 - wa; a.x -= dx / d * p * wa; a.z -= dz / d * p * wa; b.x += dx / d * p * wb; b.z += dz / d * p * wb; } }
       // ----- the loose things -----
       for (const t of things) {
@@ -537,18 +645,20 @@ export default {
       }
       // ----- the snow -----
       snowStir = Math.max(0, snowStir - dt * 0.12);
-      for (let i = 0; i < FLAKES; i++) {
-        const p = fl[i];
+      const slip = Math.abs(grav.x) + Math.abs(grav.z) > 0.25; let stirred = false;
+      for (let i = 0; i < flakeN; i++) {
+        const p = fl[i]; if (p.rest && !(slip && p.y > 0) && p.drawn) continue; // (lying still: nothing to work out or send)
+        stirred = true; p.drawn = p.rest;
         if (!p.rest) {
           p.vy += (-0.35 - p.vy) * Math.min(1, dt * 1.8); p.vx *= Math.exp(-dt * 1.2); p.vz *= Math.exp(-dt * 1.2);
           p.x += (p.vx + Math.sin(T * 1.3 + p.ph) * 0.25 + grav.x * 0.8) * dt; p.y += p.vy * dt; p.z += (p.vz + Math.cos(T * 1.1 + p.ph) * 0.25 + grav.z * 0.8) * dt;
           const r = Math.hypot(p.x, p.z), top = DOME_C - 0.62 + Math.sqrt(Math.max(0, DOME * DOME - r * r)) - 0.3; if (p.y > top) { p.y = top; p.vy = -0.2; }
           if (r > GUT - 0.15) { p.x *= (GUT - 0.15) / r; p.z *= (GUT - 0.15) / r; }
           const floor = r > R ? -0.6 : 0.03; if (p.y <= floor) { p.y = floor; p.rest = true; }
-        } else if (Math.abs(grav.x) + Math.abs(grav.z) > 0.25 && p.y > 0) { p.x += grav.x * dt * 0.6; p.z += grav.z * dt * 0.6; if (Math.hypot(p.x, p.z) > R) p.y = -0.6; }
+        } else if (slip && p.y > 0) { p.x += grav.x * dt * 0.6; p.z += grav.z * dt * 0.6; if (Math.hypot(p.x, p.z) > R) p.y = -0.6; }
         fpos[i * 3] = p.x; fpos[i * 3 + 1] = p.y; fpos[i * 3 + 2] = p.z;
       }
-      fgeo.attributes.position.needsUpdate = true;
+      if (stirred) fgeo.attributes.position.needsUpdate = true;
       // ----- bubbles -----
       for (let k = 0; k < BUBS; k++) { const b = bubs[k]; if (b.t > 3) { bubMesh.setMatrixAt(k, Z); continue; } b.t += dt; b.y += b.v * dt; b.x += Math.sin(T * 5 + k) * 0.01; const s = b.s * (b.y < 0 ? 0.6 : 1); bubMesh.setMatrixAt(k, M4.compose(v3.set(b.x, b.y, b.z), q.identity(), s3.set(s, s, s))); if (b.y > 6) b.t = 9; }
       bubMesh.instanceMatrix.needsUpdate = true;
@@ -561,18 +671,25 @@ export default {
         const sh = f.out ? 0 : Math.max(0.2, 1 - f.y / 4) * 0.42; blob.setMatrixAt(bi++, sh ? M4.compose(v3.set(f.x, 0.03, f.z), q.setFromEuler(e3.set(-PI / 2, 0, 0)), s3.set(sh, sh, 1)) : Z);
         f.tag.visible = true;
       }
+      for (const f of F) {
+        const o = f.shot, k = o.on ? SHOT.r * Math.min(1, 0.4 + o.t * 3) * (1 + Math.sin(T * 14 + f.i) * 0.05) : 0;
+        shotM.setMatrixAt(f.i, k ? M4.compose(v3.set(o.x, k + 0.04 + Math.abs(Math.sin(T * 5)) * 0.1, o.z), q.identity(), s3.set(k, k * 0.94, k)) : Z);
+        blob.setMatrixAt(bi++, k ? M4.compose(v3.set(o.x, 0.028, o.z), q.setFromEuler(e3.set(-PI / 2, 0, 0)), s3.set(k * 0.85, k * 0.85, 1)) : Z);
+        rings.setMatrixAt(f.i, f.out && f !== kid ? M4.compose(v3.set(f.x, Math.max(-0.5, f.y + 0.45), f.z), q.setFromEuler(e3.set(PI / 2 + Math.sin(T * 2 + f.i) * 0.12, 0, 0)), s3.set(1, 1, 1)) : Z);
+      }
+      shotM.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
       for (const t of things) {
         t.g.position.set(t.x, t.y, t.z); if (t.k === 'SNOWBALL') t.g.rotation.set(t.spin, Math.atan2(t.vx, t.vz), 0, 'YXZ'); else t.g.rotation.y = t.spin * 0.3;
         const sh = t.gone > 0 ? 0 : t.r * 1.3 * Math.max(0.2, 1 - t.y / 4); blob.setMatrixAt(bi++, sh ? M4.compose(v3.set(t.x, 0.025, t.z), q.setFromEuler(e3.set(-PI / 2, 0, 0)), s3.set(sh, sh, 1)) : Z);
       }
       blob.instanceMatrix.needsUpdate = true;
       // ----- phones: grip left, once in a while -----
-      if (live && Math.floor(T * 2) !== Math.floor((T - dt) * 2)) for (const f of standing()) { const msg = f.boots > 0 ? `SPIKED BOOTS · ${Math.ceil(f.boots)}s` : f.cocoa > 0 && !f.hold ? `COCOA: HOLD ON ALL YOU WANT · ${Math.ceil(f.cocoa)}s` : f.hold ? `HOLDING ON · GRIP ${Math.round(f.grip * 100)}%` : f.grip < 0.3 ? 'NO GRIP LEFT: RUN' : onIce(f) ? 'ICE: YOU SLIDE HERE' : Math.hypot(f.x, f.z) > R - 1.2 ? 'THE EDGE! RUN BACK!' : 'DON\'T FALL OFF'; if (msg !== f.shownMsg) { f.shownMsg = msg; ctx.status(f.seat, { msg }); } }
+      if (live && Math.floor(T * 2) !== Math.floor((T - dt) * 2)) for (const f of standing()) { const msg = f.boots > 0 ? `SPIKED BOOTS · ${Math.ceil(f.boots)}s` : f.cocoa > 0 && !f.hold ? `COCOA: HOLD ON ALL YOU WANT · ${Math.ceil(f.cocoa)}s` : f.hold ? `HOLDING ON · GRIP ${Math.round(f.grip * 100)}%` : wind > 0 ? 'SHAKE COMING! HOLD ON!' : f.grip < 0.3 ? 'NO GRIP LEFT: RUN' : onIce(f) ? 'ICE: YOU SLIDE HERE' : Math.hypot(f.x, f.z) > R - 1.2 ? 'THE EDGE! RUN BACK!' : 'DON\'T FALL OFF'; if (msg !== f.shownMsg) { f.shownMsg = msg; ctx.status(f.seat, { msg }); } }
       // ----- HUD -----
-      const left = Math.max(0, Math.ceil(live ? LIMIT - tR : phase === 'over' ? 0 : LIMIT)); el.clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; el.clockO.classList.toggle('hot', live && left <= 10);
+      const left = Math.max(0, Math.ceil(live ? LIMIT - tR : phase === 'over' ? 0 : LIMIT)); if (left !== clockN) { clockN = left; el.clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; } el.clockO.classList.toggle('hot', live && left <= 10);
       fitCam();
     };
-    G.dispose = () => { ctx.canvas.style.filter = ''; for (const f of F) f.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); if (o.isSprite) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); blob.dispose(); bubMesh.dispose(); auras.dispose(); for (const o of own) o.dispose && o.dispose(); };
+    G.dispose = () => { for (const f of F) f.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); if (o.isSprite) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); blob.dispose(); bubMesh.dispose(); shotM.dispose(); rings.dispose(); auras.dispose(); for (const o of own) o.dispose && o.dispose(); };
     startRound(); fitCam();
     return G;
   },

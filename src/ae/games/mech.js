@@ -24,6 +24,8 @@ const FIST_WIND = [0.5, 0.45, 0.4], FIST_R = 1.75, FIST_REACH = 6.4, FIST_ARC = 
 const ROCKET_T = 1.6, ROCKET_R = 1.7, JUMP_WIND = 0.55, JUMP_AIR = 0.8, JUMP_R = 3.9, JUMP_FAR = 10, LASER_WIND = 0.9, LASER_ON = 2.6, LASER_TURN = 0.85, LASER_W = 0.8;
 const POWER_CD = [6.5, 5, 6.5], POWER = ['ROCKETS', 'JUMP', 'LASER'], PIECE = ['ROCKET ARM', 'JUMP JETS', 'HEART'];
 const DOWN_T = 9, DIVE_T = 0.45, DIVE_CD = 1.1, DIVE_V = 10, THROW_RANGE = 9.5, BACK = PI * 0.69, RIP_TAP = 0.6, BUCK_TELL = 0.75, BUCK_CD = 2.1, SAFE_T = 1.3, LAP = 5.9;
+// GAP: the mech stays this far off the walls, so there is always a way round behind it. SOON: a press a moment too early still counts. UP_TAP: a flattened friend who mashes gets up sooner
+const GAP = 3.5, SOON = 0.35, UP_TAP = 0.22;
 const CAR_R = 1.2, CAR_HURT = 5.5;
 const SAY = {
   hit: n => [`${n} RANG ITS BELL`, `${n} FOUND A WEAK SPOT`, `NICE ONE ${n}`],
@@ -49,11 +51,11 @@ export default {
   id: 'mech', title: 'SUPER MECH', color: '#FF3B6B', phoneBg: '#14070C', music: 'battle', musicVol: 0.42,
   tagline: 'One of you built a giant mech in the garage. The rest of you have propane.',
   tags: ['Boss fight', 'One mech vs everyone', 'Until it drops'],
-  story: 'One of you drives a giant mech. Everyone else has to take it apart.',
-  how: ['THE PILOT: SMASH people. Your second button is a weapon, and it changes.', 'EVERYONE ELSE: grab a tank and THROW it at the mech. Its back is best.', 'Or grab the green hook and run around its legs to trip it.', 'Mech down? CLIMB on and mash RIP. Rip off three pieces to win.'],
-  phone: 'EVERYONE ELSE\nStick: run\nTHROW and DIVE\nOn the mech: mash RIP, then HOLD ON\n\nPILOT\nStick: walk\nSMASH, and your weapon',
-  drinks: 'Flattened: drink 1. Mech in pieces: the pilot drinks 3. Time runs out: everyone else drinks 1.',
-  wins: 'Rip off three pieces before time runs out. If you can not, the pilot wins.',
+  story: 'One of you drives a giant mech. Everyone else takes it apart.',
+  how: ['THE PILOT: SMASH people. Your second button is a weapon, and it changes.', 'EVERYONE ELSE: grab a tank and THROW it at the mech. Its back is best.', 'Or run the green hook around its legs to trip it. Flattened? Mash GET UP.', 'Mech down? CLIMB on and mash RIP to tear a piece off.'],
+  phone: 'EVERYONE ELSE\nStick: run\nTHROW and DIVE\nOn the mech: mash RIP, then HOLD ON\nFlattened: mash GET UP\n\nPILOT\nStick: walk\nSMASH, and your weapon',
+  drinks: 'Flattened: drink 1, 4 at most. Mech in pieces: the pilot drinks 3. Time runs out: everyone else drinks 1.',
+  wins: 'Three pieces off before time runs out. If not, the pilot wins.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, TEST = ctx.test;
@@ -82,6 +84,9 @@ export default {
       for (const [x, z] of [[-0.62, 0.85], [0.62, 0.85], [-0.62, -0.85], [0.62, -0.85]]) g.add(P(new THREE.CylinderGeometry(0.3, 0.3, 0.24, 12), DK, [x, 0.3, z], { r: [0, 0, PI / 2] }), P(new THREE.CylinderGeometry(0.15, 0.15, 0.26, 8), 0x9a9aa2, [x, 0.3, z], { r: [0, 0, PI / 2] }));
       return geoOf(g);
     })();
+    const wallGeo = geoOf(Gp( // a car in the walls: the same shape without what nobody can see from here (a hundred and more of them stand there)
+      P(new THREE.BoxGeometry(1.3, 0.5, 2.7), 0xffffff, [0, 0.55, 0]), P(cham(1.14, 0.46, 1.35, 0.16), 0xffffff, [0, 0.96, -0.15]), P(new THREE.BoxGeometry(1.18, 0.24, 0.98), 0x25303c, [0, 0.95, -0.15]), P(new THREE.BoxGeometry(0.98, 0.24, 1.38), 0x25303c, [0, 0.95, -0.15]), P(new THREE.BoxGeometry(1.24, 0.14, 2.8), 0x8a8a92, [0, 0.4, 0]),
+      ...[[-0.62, 0.85], [0.62, 0.85], [-0.62, -0.85], [0.62, -0.85]].map(([x, z]) => P(new THREE.CylinderGeometry(0.3, 0.3, 0.24, 8), 0x1c1c22, [x, 0.3, z], { r: [0, 0, PI / 2] }))));
     const PAINT = [0xc8452e, 0x2f7fb8, 0x7f9a3c, 0xd8a838, 0xb8b4ac, 0x7a4f96, 0xd87838, 0x3f9a92], PAINT2 = [0x8a3a2c, 0x34607c, 0x5a6a38, 0x8a7238, 0x77747a, 0x55406a, 0x8a5434, 0x3a6a66];
     {
       const c = document.createElement('canvas'); c.width = 1024; c.height = 640; const x = c.getContext('2d'), R = Math.random;
@@ -94,12 +99,12 @@ export default {
       const ground = new THREE.Mesh(keep(new THREE.PlaneGeometry(AX * 2 + 2, AZ * 2 + 2)), keep(new THREE.MeshLambertMaterial({ map: tx }))); ground.rotation.x = -PI / 2; ground.receiveShadow = true; scene.add(ground);
       const out = new THREE.Mesh(keep(new THREE.PlaneGeometry(200, 160)), keep(new THREE.MeshLambertMaterial({ color: 0x6e6460 }))); out.rotation.x = -PI / 2; out.position.y = -0.04; scene.add(out);
       scene.add(skyDome(keep, [[-1, 0x5a3440], [-0.05, 0xc8643c], [0.12, 0xe8905a], [0.4, 0x7a4a7c], [1, 0x2a2450]], { r: 120 }));
-      // the walls: crushed cars, three to six high, one instanced mesh for all of them
-      const walls = [], pile = (x0, z0, rot, h) => { let y = 0; for (let k = 0; k < h; k++) { const sq = 0.5 + rnd() * 0.25; walls.push([x0 + (rnd() - 0.5) * 0.4, y, z0 + (rnd() - 0.5) * 0.3, rot + (rnd() - 0.5) * 0.3 + (rnd() < 0.5 ? PI : 0), sq, (rnd() - 0.5) * 0.1]); y += 1.12 * sq; } };
-      for (let x0 = -AX - 1; x0 <= AX + 1; x0 += 3) { pile(x0, -AZ - 1.5, PI / 2, 2 + Math.floor(rnd() * 2)); pile(x0 + 0.6, -AZ - 3.2, PI / 2, 4 + Math.floor(rnd() * 3)); }
-      for (let z0 = -AZ + 0.4; z0 <= AZ; z0 += 3) for (const s of [-1, 1]) { pile(s * (AX + 1.6), z0, 0, 2 + Math.floor(rnd() * 2)); pile(s * (AX + 3.4), z0 - 0.7, 0, 3 + Math.floor(rnd() * 3)); }
-      const wm = new THREE.InstancedMesh(keep(wreckGeo), SKIN, walls.length); walls.forEach(([x0, y, z0, ry, sq, rz], i) => { wm.setMatrixAt(i, m4.compose(v3.set(x0, y, z0), q4.setFromEuler(e3.set(0, ry, rz)), s3.set(1.12, sq, 1.08))); wm.setColorAt(i, col.set(PAINT2[Math.floor(rnd() * PAINT2.length)])); });
-      wm.castShadow = wm.receiveShadow = true; scene.add(wm); insts.push(wm);
+      // the walls: crushed cars, three to six high; the outer row stands in nobody's light, so only the inner one casts a shadow
+      const inner = [], outer = [], pile = (x0, z0, rot, h, walls) => { let y = 0; for (let k = 0; k < h; k++) { const sq = 0.5 + rnd() * 0.25; walls.push([x0 + (rnd() - 0.5) * 0.4, y, z0 + (rnd() - 0.5) * 0.3, rot + (rnd() - 0.5) * 0.3 + (rnd() < 0.5 ? PI : 0), sq, (rnd() - 0.5) * 0.1]); y += 1.12 * sq; } };
+      for (let x0 = -AX - 1; x0 <= AX + 1; x0 += 3) { pile(x0, -AZ - 1.5, PI / 2, 2 + Math.floor(rnd() * 2), inner); pile(x0 + 0.6, -AZ - 3.2, PI / 2, 4 + Math.floor(rnd() * 3), outer); }
+      for (let z0 = -AZ + 0.4; z0 <= AZ; z0 += 3) for (const s of [-1, 1]) { pile(s * (AX + 1.6), z0, 0, 2 + Math.floor(rnd() * 2), inner); pile(s * (AX + 3.4), z0 - 0.7, 0, 3 + Math.floor(rnd() * 3), outer); }
+      keep(wallGeo); for (const walls of [inner, outer]) { const wm = new THREE.InstancedMesh(wallGeo, SKIN, walls.length); walls.forEach(([x0, y, z0, ry, sq, rz], i) => { wm.setMatrixAt(i, m4.compose(v3.set(x0, y, z0), q4.setFromEuler(e3.set(0, ry, rz)), s3.set(1.12, sq, 1.08))); wm.setColorAt(i, col.set(PAINT2[Math.floor(rnd() * PAINT2.length)])); });
+      wm.castShadow = walls === inner; wm.receiveShadow = true; scene.add(wm); insts.push(wm); }
       const yard = new THREE.Group(), add = (...m) => yard.add(...m);
       for (let x0 = -AX - 1; x0 <= AX + 1; x0 += 1.5) add(P(new THREE.TorusGeometry(0.46, 0.2, 6, 12), 0x2a262c, [x0, 0.2, AZ + 1.2], { r: [PI / 2, 0, 0] }), P(new THREE.TorusGeometry(0.46, 0.2, 6, 12), 0x343038, [x0 + 0.7, 0.24, AZ + 1.45], { r: [PI / 2, 0, 0] }));
       for (const s of [-1, 1]) add(P(new THREE.CylinderGeometry(0.16, 0.24, 9, 6), 0x55505a, [s * (AX + 1), 4.5, -AZ - 1]), P(new THREE.BoxGeometry(1.9, 0.9, 0.5), 0x2a2a2e, [s * (AX + 1), 9.1, -AZ - 1], { r: [-0.4, s * -0.8, 0] }));
@@ -112,7 +117,7 @@ export default {
 
     // ----- the mech, facing +z: legs, hips, a chest with a face, the hot tub on top, the glove on its spring, and the three
     // pieces that can be ripped off it: the rocket arm, the jump jets, the heart behind the grille -----
-    const M = { x: 0, z: -3, y: 0, h: 0, v: 0, walk: 0, dip: 0, knock: 0, down: 0, stage: 0, seg: 0, fist: null, fistCd: 1.2, powerCd: 3, jump: null, laser: null, buck: null, buckCd: 0, hits: 0, flash: 0, tx: 0, tz: 0, twist: 0, dead: false, idle: 0, auto: false, touched: false };
+    const M = { x: 0, z: -3, y: 0, h: 0, v: 0, walk: 0, dip: 0, knock: 0, down: 0, stage: 0, seg: 0, fist: null, fistCd: 1.2, powerCd: 3, jump: null, laser: null, buck: null, buckCd: 0, hits: 0, flash: 0, wantA: 0, wantB: 0, tx: 0, tz: 0, twist: 0, dead: false, idle: 0, auto: false, touched: false };
     const mech = new THREE.Group(), hips = new THREE.Group(), torso = new THREE.Group(), tub = new THREE.Group(), podArm = new THREE.Group(), jets = new THREE.Group(), cowl = new THREE.Group();
     mech.add(hips); hips.add(torso); torso.add(tub, podArm, jets, cowl); mech.scale.setScalar(MS); scene.add(mech);
     const RED = 0xe02a50, CREAM = 0xf4e4c4, DK = 0x2c2a34, GR = 0x7c7e8c;
@@ -154,7 +159,7 @@ export default {
     const hipH = 3.02, PIECES = [podArm, jets, cowl];
 
     // ----- things in the yard -----
-    const CARS = 9, carMesh = inst(wreckGeo.clone(), SKIN, CARS, true); carMesh.receiveShadow = true;
+    const CARS = 9, carMesh = inst(wreckGeo, SKIN, CARS, true); carMesh.receiveShadow = true;
     const cars = []; // { x, z, h, vx, vz, spin, y, hp, col, tip }
     const TANKS = 18, tankMesh = inst(geoOf(Gp(P(new THREE.CapsuleGeometry(0.29, 0.44, 4, 12), 0xf6f6f0, [0, 0, 0]), P(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 14), 0x2ad86a, [0, 0, 0]), P(new THREE.CylinderGeometry(0.16, 0.16, 0.16, 10), 0x9a9aa2, [0, 0.52, 0]), P(new THREE.TorusGeometry(0.14, 0.035, 5, 10), 0x55555a, [0, 0.62, 0], { r: [PI / 2, 0, 0] }))), SKIN, TANKS, true);
     const tanks = [], bombs = [], rockets = [];
@@ -173,6 +178,17 @@ export default {
     const scrap = (x, y, z, k, cs) => { for (let i = 0; i < k; i++) { const a = rnd() * TAU, v = 2 + rnd() * 5, j = bitI++ % BITS; Object.assign(bit[j], { t: 0, x, y, z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: 3 + rnd() * 5, r: rnd() * 6, w: 4 + rnd() * 9, s: 0.6 + rnd() * 1.1 }); bits.setColorAt(j, col.set(cs[i % cs.length])); } if (bits.instanceColor) bits.instanceColor.needsUpdate = true; };
     const blast = (x, y, z, r, T = 0.45) => { Object.assign(blasts[blastI++ % BLASTS], { x, y, z, r, t: 0, T }); puff(x, y + r * 0.4, z, r * 0.8, 0x4a4048, { vy: 1.8, T: 1.1, a: 0.6 }); };
     const waveM = flat(0xfff0c0, 0, true), wave = new THREE.Mesh(keep(new THREE.RingGeometry(0.8, 1, 48).rotateX(-PI / 2)), waveM); wave.position.y = 0.09; scene.add(wave); let waveT = 9, waveR = 4;
+    // what the fight leaves on the ground: a scorched dent under every punch, rocket, landing and burst car (the oldest goes first)
+    const MARKS = 22, markMesh = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 6, 64, 64, 60); g.addColorStop(0, 'rgba(34,24,30,.78)'); g.addColorStop(0.5, 'rgba(44,32,36,.5)'); g.addColorStop(0.78, 'rgba(52,40,42,.2)'); g.addColorStop(1, 'rgba(52,40,42,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+      x.strokeStyle = 'rgba(30,22,28,.34)'; x.lineWidth = 2; for (let i = 0; i < 7; i++) { let a = i / 7 * TAU + rnd() * 0.5, q = 10; x.beginPath(); x.moveTo(64 + Math.cos(a) * q, 64 + Math.sin(a) * q); for (let k = 0; k < 3; k++) { a += (rnd() - 0.5) * 0.7; q += 6 + rnd() * 6; x.lineTo(64 + Math.cos(a) * q, 64 + Math.sin(a) * q); } x.stroke(); }
+      return inst(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(c)), transparent: true, depthWrite: false })), MARKS); })(); let markI = 0;
+    const mark = (x, z, r) => { markMesh.setMatrixAt(markI++ % MARKS, m4.compose(v3.set(x, 0.02 + (markI % MARKS) * 0.0008, z), q4.setFromAxisAngle(UP, rnd() * TAU), s3.set(r, 1, r))); markMesh.instanceMatrix.needsUpdate = true; };
+    // its eyes light up the ground it is looking at: everyone can see from afar which way the glove points
+    const beamM = keep(new THREE.MeshBasicMaterial({ map: glowTex(keep), color: 0xffd870, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })), beam = new THREE.Mesh(keep(new THREE.PlaneGeometry(7.5, 8.5).rotateX(-PI / 2).translate(0, 0, 5.4)), beamM); beam.position.y = 0.04; scene.add(beam);
+    // a friend behind the mech shows through it as a shape in their own colour
+    const seeM = keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, depthFunc: THREE.GreaterDepth })), seeMesh = inst(new THREE.CapsuleGeometry(0.42, 0.95, 4, 12), seeM, 7); seeMesh.renderOrder = 6;
+    const hidden = f => { const cx = camera.position.x - f.x, cy = camera.position.y - 1, cz = camera.position.z - f.z; for (let k = 1; k <= 12; k++) { const q = k * 0.032, y = 1 + cy * q; if (y > 11 + M.y) return false; if (y > M.y && Math.hypot(f.x + cx * q - M.x, f.z + cz * q - M.z) < 2.7) return true; } return false; };
     // the laser: a strip on the ground and a sheet of light from the mouth down to it
     const stripM = flat(0xff3050, 0, true), strip = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, 0.5)), stripM), hotM = flat(0xffffff, 0), hot = new THREE.Mesh(strip.geometry, hotM), sheetG = keep(new THREE.BufferGeometry()); strip.position.y = 0.1; hot.position.y = 0.12; strip.renderOrder = 3; hot.renderOrder = 4;
     sheetG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); const sheet = new THREE.Mesh(sheetG, flat(0xff4a60, 0.5, true)); sheet.frustumCulled = false; sheet.renderOrder = 5; strip.visible = hot.visible = sheet.visible = false; scene.add(strip, hot, sheet);
@@ -187,14 +203,14 @@ export default {
     const F = players.map(seat => {
       const ch = ctx.makeChar(seat.spec, { shadows: L.sh && 'lite' }); ch.root.scale.setScalar(CS);
       const tag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1.7 }); tag.position.y = ch.height + 0.45; ch.root.add(tag); scene.add(ch.root);
-      return { seat, ch, tag, x: 0, z: 0, h: PI, vx: 0, vz: 0, held: '', ko: 0, kos: 0, safe: 0, dive: 0, diveCd: 0, dx: 0, dz: 0, climb: -1, hold: false, air: null, dmg: 0, pieces: 0, saves: 0, trips: 0, still: 0, y: 0, swing: 0, scr: '', ai: { t: 0, ox: 0, oz: 0, held: 0, dodge: 0, hold: false }, kills: 0 };
+      return { seat, ch, tag, x: 0, z: 0, h: PI, vx: 0, vz: 0, held: '', ko: 0, kos: 0, safe: 0, want: 0, wantDive: 0, dive: 0, diveCd: 0, dx: 0, dz: 0, climb: -1, hold: false, air: null, dmg: 0, pieces: 0, saves: 0, trips: 0, still: 0, y: 0, swing: 0, scr: '', kick: 0, ai: { t: 0, ox: 0, oz: 0, held: 0, dodge: 0, hold: false }, kills: 0 };
     });
     // the pilot: the player with the fewest wins tonight gets the mech (a seeded coin toss between equals); alone, the mech drives itself
     const pilot = n === 1 ? null : shuffle(F, rnd).sort((a, b) => (a.seat.wins || 0) - (b.seat.wins || 0))[0];
     if (pilot) { pilot.tag.visible = false; pilot.ch.root.scale.setScalar(1.35); pilot.ch.st.move = 'drive'; pilot.ch.root.position.set(0, 0.62, -0.1); tub.add(pilot.ch.root); }
     const crew = F.filter(f => f !== pilot), NC = crew.length, PN = pilot ? pilot.seat.name : 'THE MECH';
     const LONG = clamp(LIMIT / 200, 0.6, 1.5); // SHORT and LONG nights: a smaller or a bigger KNOCKDOWN bar
-    const SEG = Math.max(3, ctx.opt('smcore', (NC < 2 ? 8 : 4 + 11 * NC))), segHp = s => SEG * (1 + s * 0.15), knockMax = () => Math.max(3, Math.round(ctx.opt('smknock', (2 + NC * 3.8) * LONG) * (1 + M.stage * 0.22)));
+    const SEG = Math.max(3, ctx.opt('smcore', (NC < 2 ? 8 : 4 + 12 * NC))), segHp = s => SEG * (1 + s * 0.15), knockMax = () => Math.max(3, Math.round(ctx.opt('smknock', (NC < 2 ? 5.8 : 2 + NC * 5) * LONG) * (1 + M.stage * 0.22)));
     const TANK_MAX = Math.min(TANKS - NC - 3, 2 + NC), TANK_EVERY = 4 / (1 + NC * 0.28);
     // the mech against one friend is slow and patient, against six it does not stop
     const E = clamp((NC - 1) / 5, 0, 1), mix = (a, b) => a + (b - a) * E, PACE = mix(0.62, 1.08), WIND = FIST_WIND.map(w => w * mix(1.4, 0.95)), FCD = mix(1.8, 0.6), PCD = mix(1.7, 0.95), SALVO = Math.min(NC, 4), SIT = TEST ? 1.5 : mix(2.6, 5.5);
@@ -206,7 +222,7 @@ export default {
     hud.innerHTML = `<div class="mc-vig"></div>
       <div class="mc-boss"><div class="mc-name"><b>SUPER MECH</b><span class="mc-pilot"></span></div>
         <div class="mc-segs">${PIECE.map(p => `<div class="mc-seg"><i></i><span>${p}</span></div>`).join('')}</div>
-        <div class="mc-knock"><span>KNOCKDOWN</span><b><i></i></b></div><div class="mc-goal"></div></div>
+        <div class="mc-knock"><span>KNOCKDOWN</span><b><i></i></b></div></div><div class="mc-goal"></div>
       <div class="mc-clock">0:00</div><div class="mc-call"></div><div class="mc-log"></div><div class="mc-crew"></div><div class="mc-pops">${'<b></b>'.repeat(6)}</div>`;
     const $ = s => hud.querySelector(s);
     const el = { pilot: $('.mc-pilot'), segs: [...hud.querySelectorAll('.mc-seg')], knock: $('.mc-knock'), knockT: $('.mc-knock span'), knockI: $('.mc-knock i'), goal: $('.mc-goal'), clock: $('.mc-clock'), call: $('.mc-call'), log: $('.mc-log'), crew: $('.mc-crew'), boss: $('.mc-boss'), pops: [...hud.querySelectorAll('.mc-pops b')] };
@@ -222,12 +238,12 @@ export default {
     const near = f => Math.hypot(f.x - M.x, f.z - M.z) < THROW_RANGE;
     const crewScreen = f => {
       if (phase === 'over' || phase === 'intro') return; let key, ui, msg; const stick = (hint, a, as, b, bs) => ({ kind: 'stick', hint, buttons: [{ label: a, sub: as }, { label: b, sub: bs }] });
-      if (f.ko > 0) { key = 'ko'; ui = { kind: 'wait', title: 'FLATTENED', body: 'Drink 1. A friend can run to you and get you up.' }; msg = 'FLATTENED'; }
+      if (f.ko > 0) { key = 'ko'; ui = stick('FLATTENED: a friend can help you up', 'GET UP', 'mash it!', 'GET UP', 'mash it!'); msg = 'FLATTENED'; }
       else if (f.climb >= 0) { const b = !!M.buck; key = b ? 'buck' : 'climb'; ui = b ? stick('It is shaking you off', 'RIP', 'not now', 'HOLD ON!', 'keep it pressed') : stick('You are on the mech', 'RIP', 'mash it!', 'HOLD ON', 'when it shakes'); msg = b ? 'HOLD ON!' : 'MASH RIP!'; if (b && f.scr !== 'buck') ctx.vibrate(f.seat, 260); }
       else if (M.down > 0) { key = 'down'; ui = stick('Run to the mech', 'CLIMB', 'when you are next to it', 'DIVE', 'dodge'); msg = 'IT IS DOWN! CLIMB ON!'; }
       else if (f.held === 'hook') { const k = Math.min(9, Math.floor(Math.abs(C.acc) / LAP * 10)); key = 'hook' + k; ui = stick('Run around its legs', 'KEEP RUNNING', `${k * 10}% of a lap`, 'DIVE', 'dodge'); msg = `RUN ONE LAP AROUND IT: ${k * 10}%`; }
       else if (f.held) { const k = near(f); key = k ? 'held' : 'far'; ui = stick('Its back counts double', 'THROW', k ? 'at the mech!' : 'get closer first', 'DIVE', 'dodge'); msg = k ? 'THROW IT!' : 'GET CLOSER'; }
-      else { key = 'free'; ui = stick('Run over a tank or the hook', 'THROW', 'get a tank first', 'DIVE', 'dodge'); msg = 'GET A TANK OR THE HOOK'; }
+      else { key = 'free'; ui = stick('Run over a tank or the green hook', 'THROW', 'get a tank first', 'DIVE', 'dodge'); msg = 'GET A TANK OR THE HOOK'; }
       if (key === f.scr) return; f.scr = key; ctx.screen(f.seat, ui); ctx.status(f.seat, { msg });
     };
     const pilotScreen = () => {
@@ -245,7 +261,7 @@ export default {
       place(i, x, z, h) { const f = F[i]; if (f === pilot) { M.x = x; M.z = z; if (h != null) M.h = h; M.v = 0; } else { f.x = x; f.z = z; if (h != null) f.h = h; f.vx = f.vz = 0; } },
       tank: (x, z) => addTank(x, z), clearTanks() { tanks.length = 0; spawnT = 1e9; }, clearCars() { cars.length = 0; carT = 1e9; }, car: (x, z) => addCar(x, z, 0), hook(x = WX, z = -AZ + 1.4) { C.st = 'idle'; C.x = x; C.z = z; C.acc = 0; C.by = null; },
       goDown: () => goDown(null), hit: (side, by) => hitMech(side, by != null ? F[by] : null), skip() { tR = LIMIT; }, finishOff() { G.setStage(2); M.down = Math.max(M.down, 1); tearOff(null); }, quiet() { M.fistCd = M.powerCd = 1e9; },
-      smash: () => { M.fistCd = 0; return smash(); }, power: () => { M.powerCd = 0; return power(0, 0); }, setStage(s) { M.stage = s; M.seg = segHp(s); podArm.visible = s < 1; jets.visible = cowl.visible = s < 2; heart.visible = s >= 2; M.powerCd = 0; },
+      smash: () => { M.fistCd = 0; return smash(); }, power: () => { M.powerCd = 0; return power(0, 0); }, setStage(s) { M.stage = s; M.seg = segHp(s); podArm.visible = s < 1; jets.visible = cowl.visible = s < 2; heart.visible = s >= 2; M.powerCd = 0; M.y = 0; },
     };
 
     // ----- tanks and cars -----
@@ -254,7 +270,7 @@ export default {
     function addCar(x, z, y) { if (cars.length >= CARS) return null; const c = { x, z, y, vy: 0, h: rnd() * TAU, vx: 0, vz: 0, spin: 0, hp: 3, heat: 0, col: PAINT[Math.floor(rnd() * PAINT.length)] }; cars.push(c); return c; }
     function shove(c, vx, vz, spin = 6) { c.vx = vx; c.vz = vz; c.spin = (rnd() < 0.5 ? -1 : 1) * spin * (0.6 + rnd() * 0.7); c.hp--; if (Math.hypot(vx, vz) > 6) { snd('mc-car', 0.75); scrap(c.x, 1, c.z, 4, [c.col, 0x9a9aa2]); } }
     function wreckCar(c) {
-      const i = cars.indexOf(c); if (i < 0) return; cars.splice(i, 1); blast(c.x, 0.8, c.z, 2.2, 0.55); blast(c.x + 0.6, 1.4, c.z, 1.3, 0.4); scrap(c.x, 1, c.z, 12, [c.col, 0x3a3a40, 0x9a9aa2]); snd('mc-boom', 0.7); shake = Math.max(shake, 0.6);
+      const i = cars.indexOf(c); if (i < 0) return; cars.splice(i, 1); mark(c.x, c.z, 2); blast(c.x, 0.8, c.z, 2.2, 0.55); blast(c.x + 0.6, 1.4, c.z, 1.3, 0.4); scrap(c.x, 1, c.z, 12, [c.col, 0x3a3a40, 0x9a9aa2]); snd('mc-boom', 0.7); shake = Math.max(shake, 0.6);
       for (const f of crew) { const dx = f.x - c.x, dz = f.z - c.z, d = Math.hypot(dx, dz) || 1; if (d < 2.3) flatten(f, 'car', dx / d, dz / d, 4); }
     }
 
@@ -279,14 +295,13 @@ export default {
     }
     function goDown(by, how = '') {
       if (M.down > 0 || M.dead || phase !== 'fight') return;
-      if (M.jump) { M.x = M.jump.x1; M.z = M.jump.z1; M.y = 0; }
-      M.down = TEST ? Math.max(4, ctx.opt('smdown', 6)) : DOWN_T; M.knock = 0; M.fist = M.jump = M.laser = M.buck = null; M.buckCd = TEST ? 0.3 : 1.6; rockets.length = 0; snapCable(26);
+      M.down = TEST ? Math.max(4, ctx.opt('smdown', 6)) : DOWN_T; M.knock = 0; M.fist = M.jump = M.laser = M.buck = null; M.wantA = M.wantB = 0; M.buckCd = TEST ? 0.3 : 1.6; rockets.length = 0; snapCable(26);
       call(how ? 'TRIPPED!' : 'IT IS DOWN', 'climb on and rip', 'down'); log(how || (by ? `${by.seat.name} PUT IT ON ITS KNEES` : 'THE MECH IS ON ITS KNEES')); snd('mc-big', 0.9); shake = 1.1; if (!TEST) slow = 0.5; dust(M.x, M.z, 4, 12);
       for (const f of crew) ctx.vibrate(f.seat, 250); if (pilot) ctx.vibrate(pilot.seat, 500); screens();
     }
     function getUp(say) {
-      M.down = 0; M.knock = 0; M.buck = null; M.fistCd = 1.4; M.powerCd = 2.5; for (const f of crew) if (f.climb >= 0) throwOff(f, 5);
-      waveT = 0; waveR = 5; wave.position.set(M.x, 0.09, M.z); if (say) { call('IT GOT UP', 'knock it down again', ''); log(pickOf(SAY.up)); } screens();
+      M.down = 0; M.y = 0; M.knock = 0; M.buck = null; M.fistCd = 1.4; M.powerCd = 2.5; for (const f of crew) if (f.climb >= 0) throwOff(f, 5);
+      waveT = 0; waveR = 5; wave.position.set(M.x, 0.09, M.z); if (say) { call('IT GOT UP', `${Math.ceil(M.seg / segHp(M.stage) * 100)}% of the ${PIECE[M.stage].toLowerCase()} left`, ''); log(pickOf(SAY.up)); } screens();
     }
     function throwOff(f, far) { const a = Math.atan2(f.x - M.x, f.z - M.z) + (rnd() - 0.5) * 0.7; f.x = M.x; f.z = M.z; toss(f, Math.sin(a), Math.cos(a), far + MECH_R, 3.2, 0.95); f.safe = 2.2; f.hold = false; ctx.vibrate(f.seat, 200); crewScreen(f); }
     function rip(f) { if (M.dead || M.down <= 0) return; M.seg -= RIP_TAP; f.dmg += RIP_TAP; scrap(f.x, f.ch.root.position.y + 0.6, f.z, 1, [0xffd23a, 0x9a9aa2, RED]); if (M.seg <= 0) tearOff(f); }
@@ -334,7 +349,7 @@ export default {
       M.fist = { t: 0, a, x: clamp(M.x + Math.sin(a) * d, -AX, AX), z: clamp(M.z + Math.cos(a) * d, -AZ, AZ), hit: false }; snd('mc-clank', 0.35, 'click'); return true;
     }
     function punchLands() {
-      const P0 = M.fist, sx = Math.sin(P0.a), cz = Math.cos(P0.a); P0.hit = true; snd('mc-stomp', 0.85); shake = Math.max(shake, 0.75); dust(P0.x, P0.z, 2.4);
+      const P0 = M.fist, sx = Math.sin(P0.a), cz = Math.cos(P0.a); P0.hit = true; snd('mc-stomp', 0.85); shake = Math.max(shake, 0.75); dust(P0.x, P0.z, 2.4); mark(P0.x, P0.z, 1.7);
       for (const f of crew) if (Math.hypot(f.x - P0.x, f.z - P0.z) < FIST_R + CREW_R * 0.5) flatten(f, 'fist', sx, cz, 7);
       for (const c of cars) { if (c.y > 0 || Math.hypot(c.x - P0.x, c.z - P0.z) > FIST_R + CAR_R * 0.75) continue;
         // a punched car goes where the glove went, bent a little toward somebody who stands there
@@ -351,12 +366,12 @@ export default {
       if (M.stage === 1) { // it lands where the stick points; on somebody, if somebody is over there
         const m = Math.hypot(ix, iy), h = m > 0.25 ? Math.atan2(ix, -iy) : M.h; let tx = M.x + Math.sin(h) * 7, tz = M.z + Math.cos(h) * 7, bs = 1e9;
         for (const f of live) { const dx = f.x - M.x, dz = f.z - M.z, d = Math.hypot(dx, dz), r = Math.abs(ang(Math.atan2(dx, dz) - h)); if (d < JUMP_FAR && (m <= 0.25 || r < 0.75) && d + r * 5 < bs) { bs = d + r * 5; tx = f.x + f.vx * 0.4; tz = f.z + f.vz * 0.4; } }
-        M.jump = { t: 0, x0: M.x, z0: M.z, x1: clamp(tx, -AX + MECH_R, AX - MECH_R), z1: clamp(tz, -AZ + MECH_R, AZ - MECH_R), up: false }; M.powerCd = POWER_CD[1] * PCD; snd('mc-zap', 0.5, 'click'); return true;
+        M.jump = { t: 0, x0: M.x, z0: M.z, x1: clamp(tx, -AX + GAP, AX - GAP), z1: clamp(tz, -AZ + GAP, AZ - GAP), up: false }; M.powerCd = POWER_CD[1] * PCD; snd('mc-zap', 0.5, 'click'); return true;
       }
       M.laser = { t: 0, len: 0 }; M.powerCd = POWER_CD[2] * PCD; snd('mc-zap', 0.8, 'buzz'); log('LASER: GET BEHIND A CAR'); return true;
     }
     function slam(x, z, R, why) {
-      waveT = 0; waveR = R; wave.position.set(x, 0.09, z); snd('mc-stomp', 1); shake = 1.1; dust(x, z, R, 12);
+      waveT = 0; waveR = R; wave.position.set(x, 0.09, z); snd('mc-stomp', 1); shake = 1.1; dust(x, z, R, 12); mark(x, z, R * 0.85);
       for (const f of crew) { const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz) || 1; if (d < R) flatten(f, why, dx / d, dz / d, 6); }
       for (const c of cars) { const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1; if (d < R + 1.2 && c.y <= 0) shove(c, dx / d * 10, dz / d * 10); }
     }
@@ -393,8 +408,8 @@ export default {
 
     // ----- crew moves -----
     function throwTank(f) {
-      if (f.held !== 'tank') return false; f.held = ''; const dm = Math.hypot(M.x - f.x, M.z - f.z), home = dm <= THROW_RANGE, a = home ? Math.atan2(M.x - f.x, M.z - f.z) : f.h;
-      bombs.push({ by: f, x0: f.x, z0: f.z, t: 0, T: home ? 0.35 + dm * 0.035 : 0.6, home, lx: home ? M.x : f.x + Math.sin(a) * 7, lz: home ? M.z : f.z + Math.cos(a) * 7 }); f.h = a; f.swing = 0.35; if (!home) pop(f.x, 2, f.z, 'TOO FAR');
+      if (f.held !== 'tank') return false; const dm = Math.hypot(M.x - f.x, M.z - f.z); if (dm > THROW_RANGE) return false; // (out of reach: the tank stays in hand)
+      f.held = ''; bombs.push({ by: f, x0: f.x, z0: f.z, t: 0, T: 0.35 + dm * 0.035, lx: M.x, lz: M.z }); f.h = Math.atan2(M.x - f.x, M.z - f.z); f.swing = 0.35;
       ctx.tone({ type: 'triangle', f0: 300, f1: 180, dur: 0.15, vol: 0.05 }); crewScreen(f); return true;
     }
     function climbOn(f) {
@@ -413,9 +428,9 @@ export default {
     }
 
     // ----- camera: as close as it can stand with the mech and everybody in the picture -----
-    const shot = framer(camera, { pitch: 0.86, side: 0.9, top: 0.6, bottom: 0.82, pan: 2.4 });
+    const shot = framer(camera, { pitch: 0.93, side: 0.92, top: 0.69, bottom: 0.8, pan: 2.4 });
     function fitCam(dt) {
-      shot.clear(); const top = (7 - M.dip * 1.6) * MS + M.y * 0.6; for (const s of [-1, 1]) { shot.add(M.x + s * 3, top, M.z); shot.add(M.x + s * 3, 0, M.z + 1); }
+      shot.clear(); const top = (8.4 - M.dip * 1.6) * MS + M.y * 0.6; for (const s of [-1, 1]) { shot.add(M.x + s * 3, top, M.z); shot.add(M.x + s * 3, 0, M.z + 1); }
       if (tubFly) shot.add(tubFly.x1, 2, tubFly.z1);
       if (!(phase === 'intro' && pt > (TEST ? 0 : 1.6))) { for (const f of crew) { if (f.still > 8) continue; shot.add(f.x, 0, f.z + 0.4); shot.add(f.x, 2.4, f.z); } if (C.st === 'idle') shot.add(C.x, 0, C.z); }
       shot.aim(dt, { near: phase === 'intro' ? 19 : 25, far: 60, cx: 8, cz0: -9, cz1: 4, shake });
@@ -450,16 +465,17 @@ export default {
           if (Math.hypot(ix, iy) > 0.15 || a || b) { M.idle = 0; M.auto = false; M.touched = true; } else if (!TEST && (M.idle += dt) > (pilot.seat.on ? 12 : 3)) M.auto = true; // a phone that is asleep: the mech drives itself until somebody touches it
         } else { M.auto = true; if (pilot) M.touched = true; }
         if (M.auto) { const o = mechAI(dt); ix = o.x; iy = o.y; a = o.a; b = o.b; }
-        if (M.down > 0) { M.down -= dt; M.v = 0; if (a) buck(); if (M.down <= 0) getUp(true); }
+        if (M.down > 0) { M.down -= dt; M.v = 0; if (M.y > 0 && (M.y -= 22 * dt) <= 0) { M.y = 0; snd('mc-stomp', 0.9); shake = 1; dust(M.x, M.z, 4, 12); mark(M.x, M.z, 2.6); } if (a) buck(); if (M.down <= 0) getUp(true); }
         else {
-          if (a) smash(); if (b) power(ix, iy);
+          if (a) M.wantA = SOON; if (b) M.wantB = SOON; // a press just before the glove is back, or the weapon charged, is kept for a moment
+          if (M.wantA > 0) { M.wantA -= dt; if (smash()) M.wantA = 0; } if (M.wantB > 0) { M.wantB -= dt; if (power(ix, iy)) M.wantB = 0; }
           const m = Math.min(1, Math.hypot(ix, iy)), st = M.stage;
           if (M.jump) { M.v = 0; }
           else if (m > 0.15) {
             const dh = ang(Math.atan2(ix, -iy) - M.h), turn = M.laser ? LASER_TURN : M.fist ? 0.6 : MECH_TURN[st] * PACE; M.h += clamp(dh, -turn * dt, turn * dt);
             const tv = M.laser ? 0 : MECH_V[st] * PACE * m * (Math.max(0, Math.cos(Math.min(PI / 2, Math.abs(dh)))) * 0.85 + 0.15) * (M.fist ? 0.3 : 1); M.v += (tv - M.v) * Math.min(1, dt * 6);
           } else M.v += (0 - M.v) * Math.min(1, dt * 8);
-          M.x = clamp(M.x + Math.sin(M.h) * M.v * dt, -AX + MECH_R, AX - MECH_R); M.z = clamp(M.z + Math.cos(M.h) * M.v * dt, -AZ + MECH_R, AZ - MECH_R);
+          M.x = clamp(M.x + Math.sin(M.h) * M.v * dt, -AX + GAP, AX - GAP); M.z = clamp(M.z + Math.cos(M.h) * M.v * dt, -AZ + GAP, AZ - GAP);
           const ow = M.walk; M.walk += dt * M.v * 1.25; if (Math.floor(ow / PI) !== Math.floor(M.walk / PI) && M.v > 0.6) { snd('mc-step', 0.28); shake = Math.max(shake, 0.3); const s = Math.floor(M.walk / PI) % 2 ? 1 : -1; puff(M.x + Math.cos(M.h) * s * 1.4 + Math.sin(M.h), 0.3, M.z - Math.sin(M.h) * s * 1.4 + Math.cos(M.h), 0.7, 0xc8bca8, { vy: 0.5, T: 0.6 }); }
         }
       }
@@ -489,7 +505,7 @@ export default {
       if (waveT < 0.5) { waveT += dt; const k = Math.min(1, waveT / 0.5); wave.scale.setScalar(0.6 + k * waveR); waveM.opacity = (1 - k) * 0.9; } else waveM.opacity = 0;
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i]; r.t += dt; if (r.t < ROCKET_T) { danger(r.x, r.z, ROCKET_R, r.t / ROCKET_T); continue; }
-        rockets.splice(i, 1); blast(r.x, 0.4, r.z, ROCKET_R * 1.15, 0.5); snd('mc-boom', 0.6); shake = Math.max(shake, 0.5); dust(r.x, r.z, 2);
+        rockets.splice(i, 1); blast(r.x, 0.4, r.z, ROCKET_R * 1.15, 0.5); snd('mc-boom', 0.6); shake = Math.max(shake, 0.5); dust(r.x, r.z, 2); mark(r.x, r.z, 1.5);
         for (const f of crew) { const dx = f.x - r.x, dz = f.z - r.z, d = Math.hypot(dx, dz) || 1; if (d < ROCKET_R) flatten(f, 'rocket', dx / d, dz / d, 4); }
         for (const c of cars) { const dx = c.x - r.x, dz = c.z - r.z, d = Math.hypot(dx, dz) || 1; if (d < ROCKET_R + 0.7 && c.y <= 0) shove(c, dx / d * 7, dz / d * 7); }
       }
@@ -516,7 +532,8 @@ export default {
         f.diveCd -= dt; f.safe -= dt; if (f.swing > 0) f.swing -= dt;
         if (f.air) { const A = f.air; A.t += dt; const k = Math.min(1, A.t / A.T); f.x = A.x0 + (A.x1 - A.x0) * k; f.z = A.z0 + (A.z1 - A.z0) * k; f.y = A.y0 * (1 - k) + Math.sin(k * PI) * A.h; if (k >= 1) { f.air = null; f.y = 0; puff(f.x, 0.3, f.z, 0.8, 0xc8bca8, { T: 0.6 }); f.scr = ''; crewScreen(f); } }
         else if (f.ko > 0) {
-          f.ko -= dt; let by = null; if (fight) for (const o of crew) if (o !== f && able(o) && f.ko < SIT - 0.5 && Math.hypot(o.x - f.x, o.z - f.z) < 1.15) by = o;
+          f.ko -= dt; let by = null, up = false; if (fight) { if (f.seat.bot) up = rnd() < dt * 3.5; else { const k = ctx.ctl(f.seat); up = k.pressed(0) || k.pressed(1); if (Math.hypot(k.x, k.y) > 0.1 || up) f.still = 0; } }
+          if (up) { f.ko -= UP_TAP; f.kick = 0.16; if (!f.seat.bot) ctx.vibrate(f.seat, 15); } if (f.kick > 0) f.kick -= dt; if (fight) for (const o of crew) if (o !== f && able(o) && f.ko < SIT - 0.5 && Math.hypot(o.x - f.x, o.z - f.z) < 1.15) by = o;
           if (by) { by.saves++; f.ko = 0; log(pickOf(SAY.save(by.seat.name, f.seat.name))); pop(f.x, 2, f.z, 'UP!', 'good'); ctx.tone({ type: 'sine', f0: 500, f1: 900, dur: 0.12, vol: 0.06 }); }
           if (f.ko <= 0) { f.ko = 0; f.safe = SAFE_T; f.scr = ''; crewScreen(f); }
         } else if (fight) {
@@ -524,9 +541,10 @@ export default {
           if (f.seat.bot) { const o = crewAI(f, dt, i); jx = o.x; jy = o.y; a = o.a; b = o.b; f.hold = o.hold; } else { const k = ctx.ctl(f.seat); jx = k.x; jy = k.y; a = k.pressed(0); b = k.pressed(1); f.hold = k.down(1); f.still = Math.hypot(jx, jy) > 0.1 || a || b ? 0 : f.still + dt; } // (a phone that is asleep does not hold the camera back)
           if (f.climb >= 0) { if (a && !f.hold) { rip(f); ctx.vibrate(f.seat, 20); ctx.tone({ type: 'sawtooth', f0: 200 + rnd() * 200, f1: 90, dur: 0.07, vol: 0.03 }); } }
           else {
-            if (a) { if (M.down > 0) climbOn(f); else throwTank(f); }
+            if (a) f.want = SOON; if (b) f.wantDive = 0.2; // THROW and CLIMB pressed a step too early go off as soon as they can
+            if (f.want > 0) { f.want -= dt; if (M.down > 0 ? climbOn(f) : throwTank(f)) f.want = 0; else if (f.want <= 0 && (M.down > 0 || f.held === 'tank')) { f.want = 0; pop(f.x, 2, f.z, 'TOO FAR'); } }
             if (f.climb < 0) {
-              if (b && f.diveCd <= 0 && f.dive <= 0) { const m = Math.hypot(jx, jy); f.dive = DIVE_T; f.diveCd = DIVE_CD; if (m > 0.2) f.h = Math.atan2(jx, -jy); f.dx = Math.sin(f.h); f.dz = Math.cos(f.h); puff(f.x, 0.3, f.z, 0.6, 0xc8bca8, { T: 0.5 }); }
+              f.wantDive -= dt; if (f.wantDive > 0 && f.diveCd <= 0 && f.dive <= 0) { const m = Math.hypot(jx, jy); f.dive = DIVE_T; f.wantDive = 0; f.diveCd = DIVE_CD; if (m > 0.2) f.h = Math.atan2(jx, -jy); f.dx = Math.sin(f.h); f.dz = Math.cos(f.h); puff(f.x, 0.3, f.z, 0.6, 0xc8bca8, { T: 0.5 }); }
               if (f.dive > 0) { f.dive = Math.max(0, f.dive - dt); f.vx = f.dx * DIVE_V; f.vz = f.dz * DIVE_V; }
               else { const m = Math.min(1, Math.hypot(jx, jy)), sp = CREW_V * (f.held === 'hook' ? 0.86 : f.held ? 0.92 : 1), e = Math.min(1, dt * 18); f.vx += (jx * sp - f.vx) * e; f.vz += (-jy * sp - f.vz) * e; if (m > 0.15) f.h = Math.atan2(f.vx, f.vz); }
               f.x += f.vx * dt; f.z += f.vz * dt;
@@ -550,17 +568,16 @@ export default {
         if (C.st === 'wait' && M.down <= 0 && (C.t -= dt) <= 0) { C.st = 'idle'; C.acc = 0; C.x = WX; C.z = -AZ + 1.4; log('THE GREEN HOOK IS OUT: GRAB IT'); ctx.tone({ type: 'sine', f0: 700, f1: 1100, dur: 0.2, vol: 0.06 }); }
         if (C.st === 'drop' && (C.t -= dt) <= 0) { log('THE HOOK IS GONE FOR NOW'); snapCable(14); }
         if (C.st === 'run') {
-          const f = C.by, a = Math.atan2(f.x - M.x, f.z - M.z), d = Math.hypot(f.x - M.x, f.z - M.z); C.x = f.x; C.z = f.z; C.acc += ang(a - C.last); C.last = a;
-          if (d > 14) { log('TOO FAR: STAY CLOSE TO THE MECH'); dropHeld(f); C.t = 6; C.x = f.x; C.z = f.z; }
-          else if (Math.abs(C.acc) >= LAP) { f.trips++; f.held = ''; C.by = null; pop(f.x, 2, f.z, 'TRIPPED IT', 'good'); goDown(f, `${f.seat.name} TIED ITS LEGS TOGETHER`); }
+          const f = C.by, a = Math.atan2(f.x - M.x, f.z - M.z); C.x = f.x; C.z = f.z; C.acc += ang(a - C.last); C.last = a;
+          if (Math.abs(C.acc) >= LAP) { f.trips++; f.held = ''; C.by = null; pop(f.x, 2, f.z, 'TRIPPED IT', 'good'); goDown(f, `${f.seat.name} TIED ITS LEGS TOGETHER`); }
         }
       }
 
       // ----- thrown tanks -----
       for (let i = bombs.length - 1; i >= 0; i--) {
-        const bm = bombs[i]; bm.t += dt; if (bm.home && !M.dead) { bm.lx = M.x; bm.lz = M.z; }
+        const bm = bombs[i]; bm.t += dt; if (!M.dead) { bm.lx = M.x; bm.lz = M.z; }
         if (bm.t < bm.T) continue; bombs.splice(i, 1);
-        if (bm.home && !M.dead) { const d = Math.hypot(bm.x0 - M.x, bm.z0 - M.z) || 1; blast(M.x + (bm.x0 - M.x) / d * 1.7, 5.4 - M.dip * 2 + M.y, M.z + (bm.z0 - M.z) / d * 1.7, 1.5, 0.45); snd('mc-boom', 0.55); hitMech(sideOf(bm.x0, bm.z0), bm.by); }
+        if (!M.dead) { const d = Math.hypot(bm.x0 - M.x, bm.z0 - M.z) || 1; blast(M.x + (bm.x0 - M.x) / d * 1.7, 5.4 - M.dip * 2 + M.y, M.z + (bm.z0 - M.z) / d * 1.7, 1.5, 0.45); snd('mc-boom', 0.55); hitMech(sideOf(bm.x0, bm.z0), bm.by); }
         else { blast(bm.lx, 0.3, bm.lz, 1.1, 0.4); snd('mc-boom', 0.35); }
       }
 
@@ -582,17 +599,19 @@ export default {
         const hb = 1 + Math.pow(Math.max(0, Math.sin(T0 * (5 + (1 - M.seg / segHp(M.stage)) * 8))), 4) * 0.16; heart.scale.set(1.75 * hb, hb, 1.5 * hb); heartM.color.setHex(M.dead ? 0x2a1a22 : hurt || M.laser ? 0xffffff : 0xff4a78);
         if (M.stage > 0 && !M.dead && rnd() < dt * 6) puff(M.x + Math.cos(M.h) * 2.4, 7.4 - M.dip * 2 + M.y, M.z - Math.sin(M.h) * 2.4, 0.6, 0x5a5058, { vy: 1.6, T: 1.2, a: 0.5 }); if (!M.dead && rnd() < dt * 5) puff(M.x + (rnd() - 0.5) * 1.5, 8.6 - M.dip * 2 + M.y, M.z + (rnd() - 0.5) * 1.5, 0.45, 0xffffff, { vy: 1.1, T: 1.1, a: 0.3 });
         if (M.dead) { if (endT < 1.6 && rnd() < dt * 9) { blast(M.x + (rnd() - 0.5) * 4, 1 + rnd() * 6, M.z + (rnd() - 0.5) * 3, 1.2 + rnd() * 1.6, 0.5); scrap(M.x, 4, M.z, 5, [RED, CREAM, 0x3a3a40]); shake = Math.max(shake, 0.8); snd('mc-boom', 0.5); } else if (rnd() < dt * 8) puff(M.x + (rnd() - 0.5) * 2, 4.5, M.z + (rnd() - 0.5) * 2, 1.2, 0x4a4048, { vy: 2.4, T: 1.6 }); }
-        pilotTag.position.set(M.x, (hipH + 5.2 - M.dip * 1.5) * MS + M.y, M.z);
+        pilotTag.position.set(M.x, (hipH + 4.95 - M.dip * 1.5) * MS + M.y, M.z);
         if (tubFly) { const q = tubFly; q.t += dt; const k = Math.min(1, q.t / 1.5); tub.position.set(q.x0 + (q.x1 - q.x0) * k, q.y0 * (1 - k) + Math.sin(k * PI) * 7, q.z0 + (q.z1 - q.z0) * k); tub.rotation.set(0, k * TAU, k < 1 ? Math.sin(k * TAU) * 0.5 : 0); pilotTag.position.set(tub.position.x, tub.position.y + 4.6, tub.position.z); if (k >= 1 && !q.down) { q.down = true; shake = 0.9; snd('mc-stomp', 0.9); for (let i = 0; i < 12; i++) puff(q.x1 + (rnd() - 0.5) * 2, 1.4, q.z1 + (rnd() - 0.5) * 2, 0.7, 0x8ae6f6, { vx: (rnd() - 0.5) * 6, vz: (rnd() - 0.5) * 6, vy: 4, T: 0.8, a: 0.7 }); } }
         if (pilot) { pilot.ch.st.move = M.down > 0 || tubFly && !tubFly.down ? 'panic' : phase === 'over' ? (winner === 'mech' ? 'cheer' : 'sulk') : 'drive'; pilot.ch.st.steer = clamp(M.twist, -1, 1); pilot.ch.update(T0, dt); }
         for (const p of loose) { p.t += dt; const o = p.o; if (o.position.y > 0.6 || p.vy > 0) { p.vy -= 20 * dt; o.position.x = clamp(o.position.x + p.vx * dt, -AX, AX); o.position.z = clamp(o.position.z + p.vz * dt, -AZ, AZ); o.position.y = Math.max(0.6, o.position.y + p.vy * dt); o.rotation.x += p.w * dt; if (o.position.y <= 0.6) { dust(o.position.x, o.position.z, 2.4); snd('mc-car', 0.5); shake = Math.max(shake, 0.5); } } else if (p.t > 5) o.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); if (p.t > 7) o.visible = false; }
+        beam.position.x = M.x; beam.position.z = M.z; beam.rotation.y = M.h + M.twist; beamM.color.setHex(M.stage > 1 ? 0xff5a50 : 0xffd870); beamM.opacity += ((down || M.y > 0.5 || phase === 'over' ? 0 : 0.8) - beamM.opacity) * Math.min(1, dt * 8);
         wedge.position.x = M.x; wedge.position.z = M.z; wedge.rotation.y = M.h + PI; const armed = fight && M.down <= 0 && !M.jump && crew.some(f => f.held === 'tank'); wedgeM.opacity += ((armed ? 0.34 + Math.sin(T0 * 5) * 0.07 : 0) - wedgeM.opacity) * Math.min(1, dt * 6);
         if (fight && M.down > 0) ring(M.x, M.z, MECH_R + 1.6 + Math.sin(T0 * 6) * 0.15, 0x3aff8a);
       }
       // ----- draw: the crew -----
-      mech.updateMatrixWorld(true);
+      mech.updateMatrixWorld(true); let seen = 0;
       for (const f of crew) {
-        const ch = f.ch, st = ch.st; let y = f.y || 0;
+        const ch = f.ch, st = ch.st; let y = (f.y || 0) + (f.ko > 0 && f.kick > 0 ? Math.sin(f.kick / 0.16 * PI) * 0.25 : 0);
+        if (f.climb < 0 && hidden(f)) { seeMesh.setMatrixAt(seen, m4.compose(v3.set(f.x, y + 0.9, f.z), q4.identity(), s3.set(1, f.ko > 0 ? 0.6 : 1, 1))); seeMesh.setColorAt(seen++, col.set(ctx.color(f.seat))); }
         if (f.climb >= 0) {
           const a = f.climb / Math.max(1, NC) * TAU + 0.5; v3.set(Math.sin(a) * 1.75, 1.0 + (f.climb % 2) * 0.7, Math.cos(a) * 1.5); torso.localToWorld(v3); f.x = v3.x; f.z = v3.z; y = v3.y; ch.root.position.copy(v3); ch.root.rotation.y = M.h + a + PI; st.move = 'tug'; st.spin = 0;
         } else {
@@ -602,12 +621,13 @@ export default {
         }
         ch.body.visible = !(f.safe > 0 && fight && f.climb < 0 && !f.air && Math.sin(T0 * 30) > 0.3); ch.update(T0, dt);
       }
+      for (; seen < 7; seen++) seeMesh.setMatrixAt(seen, Z); seeMesh.instanceMatrix.needsUpdate = true; if (seeMesh.instanceColor) seeMesh.instanceColor.needsUpdate = true;
       // ----- draw: tanks, cars, rockets, the cable, the hook -----
       {
         let k = 0; const tk = (x, y, z, rx, rz) => { if (k < TANKS) tankMesh.setMatrixAt(k++, m4.compose(v3.set(x, y, z), q4.setFromEuler(e3.set(rx, 0, rz)), s3.set(1.1, 1.1, 1.1))); };
         for (const t of tanks) { tk(t.x, 0.62 + Math.sin(T0 * 3 + t.x) * 0.06, t.z, 0, 0); ring(t.x, t.z, 0.75 + Math.sin(T0 * 4 + t.x) * 0.08, 0x3aff8a); }
         for (const f of crew) if (f.held === 'tank' && f.ko <= 0) tk(f.x, f.ch.height * CS + 0.4, f.z, 0, PI / 2);
-        for (const bm of bombs) { const u = Math.min(1, bm.t / bm.T); tk(bm.x0 + (bm.lx - bm.x0) * u, Math.max(0.3, 2 + Math.sin(u * PI) * (1.6 + bm.T * 2.5) + (bm.home ? u * (3.2 - M.dip * 2 + M.y) : -u * 1.7)), bm.z0 + (bm.lz - bm.z0) * u, bm.t * 11, bm.t * 5); }
+        for (const bm of bombs) { const u = Math.min(1, bm.t / bm.T); tk(bm.x0 + (bm.lx - bm.x0) * u, Math.max(0.3, 2 + Math.sin(u * PI) * (1.6 + bm.T * 2.5) + u * (3.2 - M.dip * 2 + M.y)), bm.z0 + (bm.lz - bm.z0) * u, bm.t * 11, bm.t * 5); }
         for (; k < TANKS; k++) tankMesh.setMatrixAt(k, Z); tankMesh.instanceMatrix.needsUpdate = true;
         for (let i = 0; i < CARS; i++) { const c = cars[i]; if (!c) { carMesh.setMatrixAt(i, Z); continue; } const v = Math.hypot(c.vx, c.vz), j = v > 4 ? Math.abs(Math.sin(T0 * 18 + i)) * 0.25 : 0, hu = (3 - c.hp) * 0.09; carMesh.setMatrixAt(i, m4.compose(v3.set(c.x, c.y + j, c.z), q4.setFromEuler(e3.set(j * 0.5, c.h, hu * 0.5 + j * 0.6)), s3.set(1, 1 - hu, 1))); carMesh.setColorAt(i, c.heat > 0 ? col.set(c.col).lerp(e4, Math.min(1, c.heat / 0.8)) : col.set(c.col)); }
         carMesh.instanceMatrix.needsUpdate = true; if (carMesh.instanceColor) carMesh.instanceColor.needsUpdate = true;

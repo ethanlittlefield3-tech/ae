@@ -17,6 +17,7 @@ export const G_ = {
 // a little noise that tiles: a sum of sines (cheap, and the same on every machine)
 const wob = (x, y, z) => Math.sin(x * 3.1 + y * 1.7) * Math.sin(y * 2.3 - z * 2.9) * Math.sin(z * 1.9 + x * 2.2);
 export const wobble = wob;
+export const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 // the geometry of a group of shapes, baked into one (vertex colours), centred where the group's origin is
 export function geoOf(group) { bake(group, [], { shadows: false }); const m = group.children.find(c => c.userData.baked); const g = m.geometry; group.remove(m); return g; }
@@ -99,10 +100,39 @@ export function drillTex() {
   });
 }
 
+// a weak spot on the wall of fat: red hot in the middle, a dark crust round it, so it stands out on the yellow
+export function spotTex() {
+  return canvasTex(128, 128, (x, W) => {
+    const c = W / 2, g = x.createRadialGradient(c, c, 0, c, c, c); for (const [k, col] of [[0, '#fffbe0'], [0.22, '#ffe24a'], [0.42, '#ff5a1a'], [0.62, '#d01808'], [0.7, '#3a0a04'], [0.84, '#3a0a04e0'], [1, '#3a0a0400']]) g.addColorStop(k, col);
+    x.fillStyle = g; x.fillRect(0, 0, W, W);
+  });
+}
+
+// stomach acid: green, with paler foam in rings and rafts, tiled over the lake
+export function acidTex() {
+  const r = rnd(77);
+  return canvasTex(512, 512, (x, W, H) => {
+    x.fillStyle = '#7fb51e'; x.fillRect(0, 0, W, H);
+    const all = (px, py, rr, f) => { for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) if (px + ox + rr > 0 && px + ox - rr < W && py + oy + rr > 0 && py + oy - rr < H) f(px + ox, py + oy); };
+    for (let i = 0; i < 26; i++) { const rr = 40 + r() * 90, dark = r() < 0.5; all(r() * W, r() * H, rr, (a, b) => { const g = x.createRadialGradient(a, b, 0, a, b, rr); g.addColorStop(0, dark ? '#4c7c0c90' : '#b4e63c80'); g.addColorStop(1, dark ? '#4c7c0c00' : '#b4e63c00'); x.fillStyle = g; x.fillRect(a - rr, b - rr, rr * 2, rr * 2); }); }
+    for (let i = 0; i < 26; i++) { let px = r() * W, py = r() * H; const k = 5 + r() * 12 | 0; for (let j = 0; j < k; j++) { const rr = 3 + r() * 11; all(px, py, rr, (a, b) => { x.beginPath(); x.arc(a, b, rr, 0, 7); x.fillStyle = '#c8ee5a40'; x.fill(); x.lineWidth = 1.4; x.strokeStyle = '#e4ff9a80'; x.stroke(); }); px += (r() - 0.5) * 36; py += (r() - 0.5) * 24; } }
+  }, [4, 2.7]);
+}
+// a scorch mark: soft at the edge, so it reads as burnt skin and not as a hole
+export const scorchTex = () => canvasTex(64, 64, (x, W) => { const c = W / 2, g = x.createRadialGradient(c, c, 0, c, c, c); for (const [k, col] of [[0, '#2a0c06ff'], [0.35, '#4a160cd0'], [0.7, '#7a281860'], [1, '#7a281800']]) g.addColorStop(k, col); x.fillStyle = g; x.fillRect(0, 0, W, W); });
+// what is behind the heart valve: dark, with a red glow deep down
+export const deepTex = () => canvasTex(256, 256, (x, W) => { const c = W / 2, g = x.createRadialGradient(c, c * 1.05, 0, c, c, c); for (const [k, col] of [[0, '#ff6a6a'], [0.2, '#d0283c'], [0.6, '#6a0a1a'], [1, '#2a0408']]) g.addColorStop(k, col); x.fillStyle = g; x.fillRect(0, 0, W, W); });
+// the way out: the party seen through a nostril, out of focus
+export const partyTex = () => canvasTex(256, 256, (x, W) => {
+  const r = rnd(5), c = W / 2, g = x.createRadialGradient(c, c * 0.8, 10, c, c, c); g.addColorStop(0, '#fff8e4'); g.addColorStop(0.55, '#ffe2a8'); g.addColorStop(1, '#e8a860'); x.fillStyle = g; x.fillRect(0, 0, W, W);
+  for (let i = 0; i < 26; i++) { const px = 20 + r() * 216, py = 40 + r() * 180, rr = 8 + r() * 20, col = ['#ff8fb8', '#ffd23a', '#57d26b', '#3aa8ff', '#ffffff'][i % 5], q = x.createRadialGradient(px, py, rr * 0.6, px, py, rr); q.addColorStop(0, col + '88'); q.addColorStop(1, col + '00'); x.fillStyle = q; x.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
+});
+
 // ---------- a path through the body, and the wall around it ----------
 // run: a smooth path through points, sampled every `seg` units with a frame at each sample (t forward, u up, r right).
 // The frames are carried along the path without twisting (parallel transport), so "up" on the screen stays up.
-export function makeRun(pts, { seg = 0.5, up0 = [0, 1, 0], tension = 0.5 } = {}) {
+// level: the frame's up is the world's up instead (for a run that never points straight up or down)
+export function makeRun(pts, { seg = 0.5, up0 = [0, 1, 0], tension = 0.5, level = false } = {}) {
   const curve = new THREE.CatmullRomCurve3(pts.map(p => new V(p[0], p[1], p[2])), false, 'catmullrom', tension);
   const len = curve.getLength(), N = Math.max(3, Math.ceil(len / seg) + 1), step = len / (N - 1);
   const Pp = [], T = [], U = [], R = [];
@@ -111,7 +141,8 @@ export function makeRun(pts, { seg = 0.5, up0 = [0, 1, 0], tension = 0.5 } = {})
   up.addScaledVector(T[0], -up.dot(T[0])).normalize();
   const q = new THREE.Quaternion();
   for (let i = 0; i < N; i++) {
-    if (i) { q.setFromUnitVectors(T[i - 1], T[i]); up = up.clone().applyQuaternion(q); up.addScaledVector(T[i], -up.dot(T[i])).normalize(); }
+    if (level) up.set(0, 1, 0).addScaledVector(T[i], -T[i].y).normalize();
+    else if (i) { q.setFromUnitVectors(T[i - 1], T[i]); up = up.clone().applyQuaternion(q); up.addScaledVector(T[i], -up.dot(T[i])).normalize(); }
     U.push(up.clone()); R.push(new V().crossVectors(T[i], up).normalize());
   }
   return { curve, len, N, step, P: Pp, T, U, R };
@@ -263,7 +294,7 @@ export function makeGrampa() {
   );
   const pupils = Gp(...[-1, 1].map(s => P(G_.sph(0.06, 10, 8), 0x111111, [s * 0.22, 0.66, 0.63])));
   const xeyes = Gp(...[-1, 1].flatMap(s => [P(G_.box(0.2, 0.04, 0.02), 0x111111, [s * 0.22, 0.66, 0.65], { r: [0, 0, 0.8] }), P(G_.box(0.2, 0.04, 0.02), 0x111111, [s * 0.22, 0.66, 0.65], { r: [0, 0, -0.8] })]));
-  const jaw = Gp(P(G_.sph(0.42, 20, 10, 0), SKIN, [0, -0.02, 0.18], { s: [1, 0.5, 0.95] }), P(G_.box(0.4, 0.1, 0.1), 0x5a1020, [0, 0.12, 0.5]), P(G_.box(0.36, 0.06, 0.06), 0xfafaf0, [0, 0.16, 0.54]));
+  const jaw = Gp(P(G_.sph(0.42, 20, 10, 0), SKIN, [0, -0.02, 0.18], { s: [1, 0.5, 0.95] }), P(G_.sph(0.2, 18, 12), 0x4a0c18, [0, 0.1, 0.44], { s: [1.1, 0.5, 0.7] }), P(G_.cap(0.035, 0.24), 0xfafaf0, [0, 0.03, 0.57], { r: [0, 0, PI / 2] }));
   jaw.position.set(0, 0.25, 0.08); head.add(pupils, xeyes, jaw); xeyes.visible = false;
   // the arms: shoulders are pivots; at rest the hands sit on the chair arms
   const arm = s => { const a = new THREE.Group(); a.position.set(s * 0.95, 2.05, -0.1); a.add(P(G_.cap(0.2, 0.6), CARD, [0, -0.42, 0.1], { r: [0.25, 0, s * 0.15] }), P(G_.cap(0.17, 0.5), CARD, [s * 0.05, -0.78, 0.58], { r: [PI / 2 - 0.2, 0, 0] }), P(G_.sph(0.17, 12, 10), SKIN, [s * 0.06, -0.8, 0.98], { s: [1, 0.85, 1.15] })); body.add(a); return a; };

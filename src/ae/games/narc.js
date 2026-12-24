@@ -14,8 +14,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P, bake, randomSpec } from '../chars.js';
 import { rng } from '../rng.js';
+import { starField, moonCard } from '../dress.js';
 
-const PI = Math.PI, X0 = -13, X1 = 13, Z0 = -8, Z1 = 8, CELL = 0.5, GX = 52, GZ = 32, RAD = 0.34, SPEED = 3.2;
+const PI = Math.PI, X0 = -13, X1 = 13, Z0 = -8, Z1 = 8, CELL = 0.5, GX = 52, GZ = 32, RAD = 0.34, SPEED = 3.6;
 const TABLE = { id: 'TABLE', x: 0, z: 3.5 }, TSPOT = { id: 'TSPOT', x: 0, z: 5.0 };
 // ----- the house: walls (thick lines) with door gaps, and the furniture that blocks -----
 const BOX = [];
@@ -43,6 +44,8 @@ const ROOMS = [
   { id: 'LIVING ROOM', x0: -5, x1: 5, z0: Z0, z1: -1, col: '#7B4E8E' }, { id: 'KITCHEN', x0: -5, x1: 5, z0: -1, z1: Z1, col: '#D9C9A3' },
   { id: 'BEDROOM', x0: 5, x1: X1, z0: Z0, z1: 0, col: '#4E6A9E' }, { id: 'BACKYARD', x0: 5, x1: X1, z0: 0, z1: Z1, col: '#3F7A3A' },
 ];
+// close enough to the kitchen table to ring its bell (from the table's edge, so walking past it does not count)
+const byTable = o => Math.hypot(Math.max(0, Math.abs(o.x) - 1.3), Math.max(0, Math.abs(o.z - 3.5) - 0.75)) < 0.9;
 const roomOf = (x, z) => (ROOMS.find(r => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1) || ROOMS[3]).id;
 // ----- the places you hold USE at, and the chores made of them (two-stop chores carry something between the stops) -----
 const SPOTS = [
@@ -69,15 +72,15 @@ const DOGS = [{ id: 'DOG0', x: -5.6, z: -7.2, wx: -5.15, s: -1 }, { id: 'DOG1', 
 // every room has its own sabotage: the narc gets the one of the room it stands in
 const SABS = {
   GARAGE: { k: 'lights', t: 25, need: 1.5, spots: [FUSE], say: 'THE FUSE BLEW' },
-  'LIVING ROOM': { k: 'noise', t: 40, need: 2.5, spots: [SPOT.SPEAKER], lose: 1, say: 'FIX IT OR THE NARC WINS' },
-  KITCHEN: { k: 'fire', t: 35, need: 1.5, spots: EXT, lose: 1, say: 'FIX IT OR THE NARC WINS' },
+  'LIVING ROOM': { k: 'noise', t: 40, need: 2.5, spots: [SPOT.SPEAKER], lose: 1, say: 'THE NEIGHBOURS CALLED THE COPS' },
+  KITCHEN: { k: 'fire', t: 35, need: 1.5, spots: EXT, lose: 1, say: 'GREASE FIRE IN THE KITCHEN' },
   BATHROOM: { k: 'flood', t: 25, need: 2, spots: [SPOT.TOILET], say: 'THE TOILET EXPLODED' },
   BEDROOM: { k: 'locks', t: 12, say: 'SOMEBODY LOCKED EVERY DOOR' },
   BACKYARD: { k: 'fireworks', t: 10, say: 'FIREWORKS!' },
 };
-const NAME = { lights: 'LIGHTS OUT', noise: 'COPS CALLED', fire: 'FIRE', flood: 'FLOOD', locks: 'LOCKDOWN', fireworks: 'FIREWORKS' };
-const BREAK = { lights: 'cut the lights', noise: 'call the cops', fire: 'start a fire', flood: 'flood this side', locks: 'lock every door', fireworks: 'set off fireworks' }; // (what the narc's ALARM does in this room)
-const FIXED = { lights: 'LIGHTS BACK ON', noise: 'MUSIC DOWN. NO COPS.', fire: 'FIRE OUT', flood: 'FLOOD FIXED' };
+const NAME = { lights: 'LIGHTS OUT', noise: 'NOISE COMPLAINT', fire: 'GREASE FIRE', flood: 'FLOOD', locks: 'LOCKDOWN', fireworks: 'FIREWORKS' };
+const SHORT = { lights: 'LIGHTS', noise: 'COPS', fire: 'FIRE', flood: 'FLOOD', locks: 'LOCKS', fireworks: 'FIREWORKS' };
+const FIXED = { lights: 'LIGHTS BACK ON', noise: 'MUSIC DOWN. COPS CALLED OFF.', fire: 'FIRE OUT. NOBODY SAW THAT.', flood: 'TOILET PLUNGED. GROSS.' };
 const FW = [{ id: 'FW0', x: 6.6, z: 6.9 }, { id: 'FW1', x: 8.2, z: 7.2 }, { id: 'FW2', x: 10.6, z: 6.4 }, { id: 'FW3', x: 12.2, z: 5.0 }];
 // where a spot's name is painted on the floor, when straight below it would hide under a wall or the furniture
 const LBL = { FRIDGE: [-0.45, -0.8], TOWELS: [1.15, 0.1], CUPS: [0, -0.8], COOLER: [0.55, -0.8], EXT1: [0.65, 0.95], EXT2: [0.7, 0.95], DOG0: [-0.6, 0.85], DOG1: [-1.0, 0.85], DOG2: [0.65, 0.85], DOG3: [-0.65, 0.85] };
@@ -128,6 +131,27 @@ function stepTo(fd, x, z, tx, tz) {
   const cx = X0 + (best % GX + 0.5) * CELL, cz = Z0 + ((best / GX | 0) + 0.5) * CELL, dx = cx - x, dz = cz - z, d = Math.hypot(dx, dz) || 1;
   return { x: dx / d, z: dz / d, d: bv * CELL };
 }
+// the way to a place as an arrow for a phone: the farthest point of the path, up to three metres on, that a sheet reaches in a
+// straight line (aimed at a point round a corner, the arrow walks a player into the corner). A spirit goes straight, through the
+// walls. The mark behind each arrow keeps an iPhone from drawing it as a coloured emoji.
+const ARROWS = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'].map(a => a + '\uFE0E');
+const oct = (dx, dz) => Math.round(Math.atan2(-dz, dx) / (PI / 4)) & 7;
+const T1 = { x: 0, z: 0 };
+// can a sheet go l metres from (x, z) along (dx, dz) without a wall or furniture pushing it off its line?
+function clearWay(x, z, dx, dz, l) {
+  for (let t = 0.1; t < l + 0.1; t += 0.1) { const k = Math.min(t, l); T1.x = x + dx * k; T1.z = z + dz * k; const ax = T1.x, az = T1.z; pushOut(T1, RAD - 0.02); if (Math.abs(T1.x - ax) + Math.abs(T1.z - az) > 0.01) return false; }
+  return true;
+}
+function arrowTo(o, s, straight) {
+  if (straight) return ARROWS[oct(s.x - o.x, s.z - o.z)];
+  const fd = fieldFor(s.id, s.x, s.z); let x = o.x, z = o.z, a = -1;
+  for (let i = 0; i < 6; i++) {
+    const st = stepTo(fd, x, z, s.x, s.z); if (!st) break; const k = Math.min(0.5, st.d); x += st.x * k; z += st.z * k;
+    const dx = x - o.x, dz = z - o.z, l = Math.hypot(dx, dz); if (l < 0.05) continue; const w = oct(dx, dz), t = w * PI / 4;
+    if (a < 0 || (clearWay(o.x, o.z, dx / l, dz / l, l) && clearWay(o.x, o.z, Math.cos(t), -Math.sin(t), 0.5))) a = w;
+  }
+  return ARROWS[a < 0 ? oct(s.x - o.x, s.z - o.z) : a];
+}
 function pushOff(o, r, list) {
   for (let i = 0; i < list.length; i++) { // (every sheet against every wall in every frame: most are far off, and cost four comparisons)
     const b = list[i]; if (o.x <= b.x0 - r || o.x >= b.x1 + r || o.z <= b.z0 - r || o.z >= b.z1 + r) continue;
@@ -142,24 +166,24 @@ export default {
   id: 'narc', title: 'THE NARC', color: '#B07CFF', phoneBg: '#120B1A', music: 'narc', musicVol: 0.4,
   tagline: 'Everyone came as a bedsheet. One of them is a cop.',
   tags: ['Who did it', 'Narcs vs guests', '5 minutes'],
-  story: 'Everyone is a bedsheet ghost. One is secretly a cop: the NARC (two with 6 players or more).',
-  how: ['Your phone tells you who you are. Keep it secret.', 'GUESTS: walk to a chore and hold USE. Finish them all to win.', 'THE NARC: tap USE next to a ghost to bust them. Do not get seen.', 'Found a body? Stand by it and press ALARM. Talk, then vote someone out.'],
-  phone: 'Stick: walk\nUSE: hold at a chore. Narc: tap to bust someone\nALARM: by a body, call a meeting. Narc: break something in this room',
-  drinks: 'Narc wins: guests drink 2. Narc caught: the narc drinks 3. Wrong vote: drink 1.',
-  wins: 'Guests: finish the chores or catch the narc. Narc: last until the clock runs out.',
+  story: 'Everyone wears a bedsheet. One of you is secretly a cop: the NARC (two with 6 or more).',
+  how: ['Your phone says who you are. Keep it secret.', 'GUESTS: the top button points to a chore. Walk there and hold it.', 'THE NARC: get next to a guest and tap BUST. Do not get seen.', 'Found a body? Press REPORT next to it. Everyone talks, then votes someone out.'],
+  phone: 'GUEST\nStick: walk\nTop button: shows your next chore. Hold it when you get there\nREPORT: next to a body, calls a meeting\n\nNARC\nBUST: tap next to a guest\nSABOTAGE: break something in this room',
+  drinks: 'Narc wins: guests drink 2. Narc caught: the narc drinks 3. Wrong vote or first one busted: drink 1.',
+  wins: 'Guests: do every chore or vote the narc out. Narc: last until sunrise.',
 
   create(ctx) {
     const { players, hud } = ctx, n = players.length, L = ctx.quality.L(), TEST = !!ctx.test, SPD = TEST ? 3 : 1;
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0));
-    const CLOCK = Math.max(30, ctx.opt('narct', 300)), VOTE = Math.max(5, ctx.opt('ncvote', 60)), COOL = Math.max(1, ctx.opt('nccool', 25)), PER = Math.max(1, Math.min(8, ctx.opt('nctasks', 4)));
+    const CLOCK = Math.max(30, ctx.opt('narct', 300)), VOTE = Math.max(5, ctx.opt('ncvote', 60)), COOL = Math.max(1, ctx.opt('nccool', 20)), PER = Math.max(1, Math.min(8, ctx.opt('nctasks', n <= 4 ? 7 : 6)));
     const SABC = Math.max(1, ctx.opt('ncsab', 30)), ROLES = ctx.opt('ncroles', 1) > 0;
     const NN = Math.max(0, Math.min(n - 1, ctx.opt('narcs', n >= 6 ? 2 : n >= 2 ? 1 : 0)));
     const GUESTS = Math.max(0, Math.min(8, ctx.opt('ncguests', Math.max(4, 12 - n))));
     const scene = new THREE.Scene(), NIGHT = new THREE.Color(0x0c0812), DAWN = new THREE.Color(0x5a2f4a); scene.background = NIGHT.clone();
     const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 120), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
     const CAM = {
-      play: { p: V3(0, 27, 13.2), t: V3(0, 0, 0.7) }, meet: { p: V3(0, 5.3, 12.0), t: V3(0, -0.15, 1.6) }, over: { p: V3(0, 3.7, 10.3), t: V3(0, 1.45, 1.6) },
-      street: { p: V3(2.2, 2.3, 24.5), t: V3(0, 1.1, 7.5) }, pool: { p: V3(9.1, 4.4, 10.6), t: V3(9.1, 0.5, 3.0) },
+      play: { p: V3(0, 23.9, 11.9), t: V3(0, 0, 0.75) }, find: { p: V3(0, 13.2, 13.4), t: V3(0, 0, 4.7) }, meet: { p: V3(0, 5.3, 12.0), t: V3(0, -0.15, 1.6) }, over: { p: V3(0, 3.7, 10.3), t: V3(0, 1.45, 1.6) },
+      street: { p: V3(2.2, 2.0, 25.5), t: V3(-0.6, 3.3, 7.5) }, pool: { p: V3(9.1, 4.5, 11.4), t: V3(9.1, 1.1, 3.0) },
     };
     const camP = CAM.play.p.clone(), camT = CAM.play.t.clone(); camera.position.copy(camP); camera.lookAt(camT);
     const HEMI_N = new THREE.Color(0xe9e0ff), HEMI_D = new THREE.Color(0xffd2b0);
@@ -173,8 +197,13 @@ export default {
     const sfx = (k, alt, v = 1) => ctx.sfx(ctx.hasSound(k) ? k : alt, v);
 
     // ----- the floor: one painted canvas (rooms, tiles, grass, confetti, the chores' names, the fixes, the dog doors) -----
-    const YARD_N = new THREE.Color(0x1c1626), YARD_D = new THREE.Color(0x4a3348);
-    const yardM = keep(new THREE.MeshStandardMaterial({ color: YARD_N.clone(), roughness: 1 }));
+    const YARD_N = new THREE.Color(0x2b4038), YARD_D = new THREE.Color(0x7a6a5c);
+    const lawnTx = (() => { // mown grass, a tile of it
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#b9c4b4'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#ccd6c6'; x.fillRect(0, 0, 64, 128);
+      for (let i = 0; i < 900; i++) { x.fillStyle = Math.random() < 0.5 ? '#a3b19d' : '#dbe3d4'; x.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 4); }
+      const t = keep(new THREE.CanvasTexture(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(30, 20); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    })();
+    const yardM = keep(new THREE.MeshStandardMaterial({ color: YARD_N.clone(), roughness: 1, map: lawnTx }));
     {
       const PX = 40, c = document.createElement('canvas'); c.width = (X1 - X0) * PX; c.height = (Z1 - Z0) * PX; const x = c.getContext('2d');
       const R = (x0, z0, x1, z1) => [(x0 - X0) * PX, (z0 - Z0) * PX, (x1 - x0) * PX, (z1 - z0) * PX];
@@ -269,8 +298,40 @@ export default {
       house.add(P(new THREE.BoxGeometry(3.2, 0.55, 1.5), 0xB8403A, [-6.2, 0.5, 12.2]), P(new THREE.BoxGeometry(1.8, 0.5, 1.3), 0x2a2630, [-6.4, 1.0, 12.2]));
       for (const [wx, wz] of [[-7.3, 11.45], [-5.1, 11.45], [-7.3, 12.95], [-5.1, 12.95]]) house.add(P(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10), 0x141414, [wx, 0.3, wz], { r: [PI / 2, 0, 0] }));
       house.add(P(new THREE.BoxGeometry(0.08, 1.0, 0.08), 0x5a3a22, [3.6, 0.5, 9.4]), P(new THREE.BoxGeometry(0.45, 0.32, 0.3), 0x2b4b8a, [3.6, 1.1, 9.4]), P(new THREE.BoxGeometry(0.04, 0.2, 0.08), 0xD21F1F, [3.85, 1.25, 9.4]));
+      // the garden round the house: a path to the door, hedges down both sides and along the back, a few trees
+      house.add(P(new THREE.BoxGeometry(1.5, 0.02, 0.95), 0x8a8492, [0, 0.0, 8.65]));
+      const bush = (x, z, k) => house.add(P(new THREE.IcosahedronGeometry(0.62 * k, 1), [0x2f5a3c, 0x376846, 0x2a5038][Math.abs(Math.round(x * 3 + z * 5)) % 3], [x, 0.35 * k, z], { s: [1.15, 1, 1.05] }));
+      for (let i = 0; i < 15; i++) { bush(-14.2 - (i % 2) * 0.15, -8.4 + i * 1.15, 1); bush(14.2 + (i % 2) * 0.15, -8.4 + i * 1.15, 1); }
+      for (let i = 0; i < 25; i++) bush(-13.8 + i * 1.15, -9.1 - (i % 2) * 0.12, 0.95);
+      for (const [x, z, k] of [[-17.4, -5.5, 1.2], [-16.8, 3.6, 0.95], [17.3, -6.2, 1.1], [17.0, 2.4, 1.25]]) house.add(P(new THREE.CylinderGeometry(0.16, 0.22, 1.2 * k, 6), 0x4a3222, [x, 0.6 * k, z]), P(new THREE.IcosahedronGeometry(1.25 * k, 1), 0x2c5a40, [x, 1.9 * k, z]), P(new THREE.IcosahedronGeometry(0.85 * k, 1), 0x3a7050, [x - 0.35 * k, 2.75 * k, z + 0.2]));
       bake(house, [], { shadows: true }); house.traverse(m => { if (m.isMesh) m.receiveShadow = true; }); scene.add(house);
       const water = new THREE.Mesh(keep(new THREE.BoxGeometry(3.8, 0.04, 2.6)), keep(new THREE.MeshStandardMaterial({ color: 0x37b6e8, roughness: 0.15, metalness: 0.1, emissive: 0x0a3a55, emissiveIntensity: 0.6 }))); water.position.set(9.1, 0.11, 3.5); scene.add(water);
+    }
+    // ----- the front of the house, only for the opening shot from the street: a real house with the party in its windows -----
+    const front = new THREE.Group();
+    {
+      const f = new THREE.Group(), Z = 8.35, WALL = 0x6d5f93;
+      f.add(P(new THREE.BoxGeometry(17.4, 4.3, 0.3), WALL, [0, 2.15, Z])); for (let i = 1; i < 9; i++) f.add(P(new THREE.BoxGeometry(17.44, 0.035, 0.32), 0x574a78, [0, i * 0.47, Z]));
+      f.add(P(new THREE.ConeGeometry(0.7071, 1, 4).rotateY(PI / 4), 0x33263f, [0, 6.0, Z - 3.2], { s: [19.4, 3.4, 8.4] }), P(new THREE.BoxGeometry(18.4, 0.22, 0.9), 0xEDE3D2, [0, 4.35, Z + 0.1]), P(new THREE.BoxGeometry(0.9, 1.9, 0.9), 0x8a4a3e, [4.7, 6.3, Z - 2.6]), P(new THREE.BoxGeometry(1.1, 0.2, 1.1), 0x5e3029, [4.7, 7.3, Z - 2.6]));
+      f.add(P(new THREE.BoxGeometry(2.6, 1.9, 1.2), WALL, [0, 5.15, Z - 0.5]), P(new THREE.ConeGeometry(0.7071, 1, 4).rotateY(PI / 4), 0x33263f, [0, 6.55, Z - 0.5], { s: [3.3, 1.1, 2.2] })); // the attic window's box
+      f.add(P(new THREE.BoxGeometry(1.5, 2.5, 0.1), 0xEDE3D2, [0, 1.25, Z + 0.16]), P(new THREE.BoxGeometry(1.15, 2.25, 0.12), 0xB8322E, [0, 1.13, Z + 0.2]), P(new THREE.SphereGeometry(0.07, 8, 6), 0xFFD23A, [0.42, 1.1, Z + 0.3]), P(new THREE.BoxGeometry(2.2, 0.16, 0.8), 0x8a8492, [0, 0.08, Z + 0.5]), P(new THREE.BoxGeometry(2.6, 0.14, 1.0), 0xEDE3D2, [0, 2.75, Z + 0.55]));
+      const WIN = [[-6.6, 1.95, 2.2, 1.7], [-3.3, 1.95, 2.2, 1.7], [3.3, 1.95, 2.2, 1.7], [6.6, 1.95, 2.2, 1.7], [0, 5.2, 1.5, 1.2]];
+      for (const [x, y, w, h] of WIN) f.add(P(new THREE.BoxGeometry(w + 0.28, h + 0.28, 0.1), 0xEDE3D2, [x, y, Z + 0.13]), P(new THREE.BoxGeometry(w + 0.5, 0.12, 0.3), 0xEDE3D2, [x, y - h / 2 - 0.12, Z + 0.22]));
+      for (let i = 0; i < 30; i++) f.add(P(new THREE.SphereGeometry(0.075, 6, 5), [0xFFD23A, 0xFF6FB5, 0x57D26B, 0x3AA8FF][i % 4], [-8.6 + i * 0.593, 4.12 - Math.abs(Math.sin(i * 0.63)) * 0.3, Z + 0.4]));
+      for (const x of [-7.6, -6.4, -5.2, -4.0, -2.4, 2.4, 4.4, 5.6, 6.8, 7.9]) f.add(P(new THREE.IcosahedronGeometry(0.5, 1), 0x2f5a3c, [x, 0.3, Z + 0.6], { s: [1.3, 1, 0.9] }));
+      bake(f, [], { shadows: false }); front.add(f);
+      // the windows: light, and somebody in a sheet in most of them (one picture, five panes)
+      const cv = document.createElement('canvas'); cv.width = 640; cv.height = 128; const x = cv.getContext('2d');
+      const BG = [['#ffd98a', '#f0a545'], ['#ff9fd0', '#b3489a'], ['#a8d8ff', '#4f77d8'], ['#ffd98a', '#f0a545'], ['#c9f2a0', '#4ea85c']], WHO = [[[34, 1], [92, 0.8]], [[64, 1.1]], [[40, 0.85], [88, 1.05]], [[78, 1]], [[64, 1.15]]];
+      WIN.forEach((_, i) => {
+        x.save(); x.beginPath(); x.rect(i * 128, 0, 128, 128); x.clip(); x.translate(i * 128, 0); const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, BG[i][0]); g.addColorStop(1, BG[i][1]); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+        for (const [gx, k] of WHO[i]) { x.fillStyle = '#2a1838'; x.beginPath(); x.moveTo(gx - 27 * k, 130); x.quadraticCurveTo(gx - 24 * k, 128 - 82 * k, gx, 128 - 84 * k); x.quadraticCurveTo(gx + 24 * k, 128 - 82 * k, gx + 27 * k, 130); x.fill(); x.fillStyle = BG[i][0]; for (const e of [-8, 8]) { x.beginPath(); x.ellipse(gx + e * k, 128 - 58 * k, 4 * k, 6.5 * k, 0, 0, 7); x.fill(); } }
+        x.fillStyle = '#EDE3D2'; x.fillRect(61, 0, 6, 128); x.fillRect(0, 58, 128, 6); x.restore();
+      });
+      const wt = keep(new THREE.CanvasTexture(cv)); wt.colorSpace = THREE.SRGBColorSpace;
+      const panes = keep(mergeGeometries(WIN.map(([wx, y, w, h], i) => { const g = new THREE.PlaneGeometry(w, h).translate(wx, y, Z + 0.2), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, (i + uv.getX(k)) / 5); return g; })));
+      front.add(new THREE.Mesh(panes, keep(new THREE.MeshBasicMaterial({ map: wt }))), starField(keep, 220, { r: 60, size: 2 }), moonCard(keep, [9.6, 10.2, -4], 1.5, { at: [2.2, 2, 25.5] }));
+      scene.add(front);
     }
     // a chore that is done gets a little gold ring over it; the PARTY METER counts them
     const chkM = keep(new THREE.MeshBasicMaterial({ color: 0xFFD23A, transparent: true, opacity: 0.0, depthWrite: false }));
@@ -370,32 +431,41 @@ export default {
       const orb = new THREE.Group(), om = new THREE.Mesh(orbG, keep(new THREE.MeshBasicMaterial({ color: ctx.color(seat), transparent: true, opacity: 0.7, depthWrite: false }))); orb.add(om);
       const otag = ctx.nameTag(seat.name, ctx.color(seat), { scale: 1 }); otag.position.y = 0.55; orb.add(otag); orb.visible = false; scene.add(orb);
       return { seat, i, role, ch, tag, orb, x: 0, z: 0, h: 0, vx: 0, vz: 0, alive: true, out: '', jobs: role === 'guest' || role === 'nosy' ? pickJobs() : [], step: {}, done: [], prog: 0, at: null, atKey: null, carry: null, fixAt: null,
-        cool: Math.min(COOL, 10), bell: 1, num: 0, busts: 0, vote: null, wrong: 0, firstOut: 0, glit: 0, ventT: 0, sniff: 0, sniffs: [], sniffMsg: '', sniffT: 0, sniffNarc: null, booT: 0, room: '', trail: [], won: false, rtag: null,
-        botT: 0, botGo: null, botVoteT: null, w: null };
+        cool: Math.min(COOL, 18), bell: 1, num: 0, got: false, acted: !!seat.bot, goal: null, busts: 0, vote: null, wrong: 0, firstOut: 0, glit: 0, ventT: 0, sniff: 0, sniffs: [], sniffMsg: '', sniffT: 0, sniffNarc: null, booT: 0, room: '', trail: [], won: false, rtag: null,
+        botT: 0, botRest: 0, botGo: null, botVoteT: null, w: null };
     });
-    const guests = Array.from({ length: GUESTS }, (_, i) => ({ guest: true, name: GUEST_NAMES[i % GUEST_NAMES.length], x: 0, z: 0, h: 0, vx: 0, vz: 0, alive: true, go: null, wait: rnd() * 3, sp: 2.5 + rnd() * 0.7, num: 0, boost: 0, scream: 0, screamT: 0, ev: null, w: null }));
+    const guests = Array.from({ length: GUESTS }, (_, i) => ({ guest: true, name: GUEST_NAMES[i % GUEST_NAMES.length], x: 0, z: 0, h: 0, vx: 0, vz: 0, alive: true, go: null, wait: rnd() * 3, sp: 2.85 + rnd() * 0.8, num: 0, boost: 0, scream: 0, screamT: 0, ev: null, w: null }));
     // the sheets, in a shuffled order so the instance number tells nobody anything
     for (const o of [...F, ...guests]) { o.w = { o, bob: rnd() * 6, sway: 0, idle: 0, work: 0, style: Math.floor(rnd() * 3), groove: 0.6 + rnd() * 0.6, blink: 1 + rnd() * 4 }; W.push(o.w); }
     for (let i = W.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [W[i], W[j]] = [W[j], W[i]]; }
     const crew = () => F.filter(f => teamOf(f) === 'guest'), narcs = () => F.filter(f => f.role === 'narc');
     const partnerOf = f => F.find(o => o !== f && o.role === 'narc');
-    const meter = { done: 0, total: crew().reduce((a, f) => a + f.jobs.length, 0) };
+    // a phone that is asleep: nobody waits for its vote, and the chores it never did are not counted (they are again when it wakes)
+    const awake = f => !!(f.seat.bot || f.seat.kb || f.seat.on);
+    const meter = { done: 0, get total() { const c = crew(), any = c.some(awake); return c.reduce((a, f) => a + (any && !awake(f) ? f.done.length : f.jobs.length), 0); } };
     const won = f => f.role === 'narc' ? win === 'narcs' : f.role === 'uncle' ? f.won : win === 'guests';
 
     // ----- the HUD: a party flyer -----
-    hud.innerHTML = `<div class="nc-meter"><span>CHORES DONE</span><b><i></i></b><em>0%</em></div>
-      <div class="nc-clock"><span>${NN ? NN > 1 ? 'NARCS WIN IN' : 'NARC WINS IN' : 'SUNRISE IN'}</span><b></b></div><div class="nc-say"></div><div class="nc-alarm hide"></div><div class="nc-dark hide"></div><div class="nc-flash"></div>
+    hud.innerHTML = `<div class="nc-meter"><span>PARTY METER</span><b><i></i></b><em>0%</em><small>full: the guests win</small></div>
+      <div class="nc-clock"><span>SUNRISE IN</span><b></b>${NN ? '<small>0:00: the narcs win</small>' : ''}</div><div class="nc-say"></div><div class="nc-alarm hide"></div><div class="nc-dark hide"></div><div class="nc-flash"></div>
       <div class="nc-flyer hide"><small>YOU ARE INVITED</small><h1>GHOST PARTY</h1><p>Come as a bedsheet. BYOB.<br>Chores before sunrise.</p><em>NO COPS</em></div>
-      <div class="nc-meet hide"><h2>PARTY MEETING</h2><p class="nc-why"></p><div class="nc-row"><div class="nc-cards"></div><div class="nc-log"><h3>CLUES</h3><ol></ol></div></div><p class="nc-foot"></p></div>
-      <div class="nc-roster">${F.map(f => `<span style="--pc:${ctx.color(f.seat)}">${esc(f.seat.name)}</span>`).join('')}</div>`;
-    const $ = s => hud.querySelector(s), el = { meter: $('.nc-meter i'), pct: $('.nc-meter em'), clock: $('.nc-clock b'), say: $('.nc-say'), alarm: $('.nc-alarm'), dark: $('.nc-dark'), flash: $('.nc-flash'), flyer: $('.nc-flyer'), meet: $('.nc-meet'), why: $('.nc-why'), cards: $('.nc-cards'), log: $('.nc-log ol'), foot: $('.nc-foot'), roster: [...hud.querySelectorAll('.nc-roster span')] };
+      <div class="nc-brief hide"><div class="rows">
+        <div style="--rc:#57D26B"><b>GUESTS</b>Finish every chore, or vote the narcs into the pool.</div>
+        ${NN ? `<div style="--rc:#FF5A4A"><b>${NN > 1 ? NN + ' NARCS' : '1 NARC'}</b>Bust the guests, or stall them until sunrise.</div>` : ''}
+        ${roleOf.includes('nosy') ? '<div style="--rc:#5FE0FF"><b>NOSY NEIGHBOUR</b>A guest who can sniff out one sheet a round.</div>' : ''}
+        ${roleOf.includes('uncle') ? '<div style="--rc:#FFB23A"><b>DRUNK UNCLE</b>Wants you to vote him into the pool.</div>' : ''}
+      </div><p></p></div>
+      <div class="nc-meet hide"><h2>PARTY MEETING</h2><p class="nc-why"></p><div class="nc-row"><div class="nc-cards"></div><div class="nc-log"><h3>WHAT THE HOUSE HEARD</h3><ol></ol></div></div><p class="nc-foot"></p></div>
+      <div class="nc-roster">${NN ? '<em></em>' : ''}${F.map(f => `<span style="--pc:${ctx.color(f.seat)}">${esc(f.seat.name)}</span>`).join('')}</div>`;
+    const $ = s => hud.querySelector(s), el = { meter: $('.nc-meter i'), pct: $('.nc-meter em'), clock: $('.nc-clock b'), say: $('.nc-say'), alarm: $('.nc-alarm'), dark: $('.nc-dark'), flash: $('.nc-flash'), flyer: $('.nc-flyer'), brief: $('.nc-brief'), briefP: $('.nc-brief p'), left: $('.nc-roster em'), meet: $('.nc-meet'), why: $('.nc-why'), cards: $('.nc-cards'), log: $('.nc-log ol'), foot: $('.nc-foot'), roster: [...hud.querySelectorAll('.nc-roster span')] };
     let sayT = 0; const say = t => { el.say.textContent = t; el.say.classList.remove('pop'); void el.say.offsetWidth; el.say.classList.add('pop'); sayT = 3.2; };
-    const roster = () => el.roster.forEach((e, i) => { const f = F[i]; e.classList.toggle('out', !f.alive); e.dataset.out = f.out === 'pool' ? ' (POOL)' : f.out ? ' (BUSTED)' : ''; });
+    const roster = () => { if (el.left) { const k = narcs().filter(f => f.alive).length; el.left.textContent = `NARCS LEFT: ${k}`; } return rosterChips(); };
+    const rosterChips = () => el.roster.forEach((e, i) => { const f = F[i]; e.classList.toggle('out', !f.alive); e.dataset.out = f.out === 'pool' ? ' (POOL)' : f.out ? ' (BUSTED)' : ''; });
     const bump = () => { const m = el.meter.closest('.nc-meter'); m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); };
     const flashGo = () => { el.flash.classList.remove('go'); void el.flash.offsetWidth; el.flash.classList.add('go'); };
 
     let T = 0, phase = 'intro', pt = 0, et = 0, EJ = {}, clock = CLOCK, sab = null, sabCool = Math.min(15, SABC), bellCool = 0, meetT = 0, meeting = null, ejected = null, verdict = '', win = null, why = '', firstOut = null, meetings = 0, dark = 0, round = 1;
-    let introFirst = true, locked = false, doorS = 0, floodK = 0, fwT = 0, ringT = 0, alarmHTML = '', shake = 0, tick = 0, confT = 0;
+    let wasStreet = false, introFirst = true, introT = 0, numT = 0, whereT = 0, locked = false, doorS = 0, floodK = 0, fwT = 0, ringT = 0, alarmHTML = '', briefLine = '', shake = 0, tick = 0, confT = 0;
     const M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), WORK = [...SPOTS, FUSE, ...EXT];
     const bodies = [], heard = [];
     // the house's ears: what happened where, with the clock, but never who (shown at every meeting)
@@ -405,64 +475,83 @@ export default {
       get clock() { return clock; }, set clock(v) { clock = v; } };
 
     // ----- the phones -----
-    // the places still to go to, by the names on the TV's floor: what you carry goes first, and says where it goes
-    const todo = f => f.jobs.filter(id => !f.done.includes(id)).sort((a, b) => (f.step[b] || 0) - (f.step[a] || 0)).map(id => { const j = JOB[id], s = f.step[id] || 0; return s ? `${j.steps[s][0]} (${j.carry.toUpperCase()})` : j.steps[0][0]; });
-    // what each role has to know, a line a control: the brief before the masks go on (never on the TV: a role is a secret)
+    const jobText = id => { const j = JOB[id]; return j.steps.length > 1 ? `${j.steps[0][0]} then ${j.steps[1][0]}` : j.steps[0][0]; };
+    const todo = f => f.jobs.filter(id => !f.done.includes(id)).map(id => { const j = JOB[id], s = f.step[id] || 0; return s ? j.steps[s][0] : jobText(id); });
     function roleText(f) {
-      const p = partnerOf(f), list = `Chores: ${todo(f).join(', ')}`, call = 'ALARM: by a body, call a meeting';
-      if (f.role === 'narc') return { title: 'YOU ARE THE NARC', body: `${p ? `Partner: ${p.seat.name}\n` : ''}Get rid of the guests in secret.\n\nUSE: tap next to a ghost to bust them\nALARM: break the room you are in\nALARM at a DOG DOOR: sneak away` };
-      if (f.role === 'nosy') return { title: 'YOU ARE THE NOSY NEIGHBOUR', body: `A guest who can sniff out the narc.\n\nALARM: next to a ghost, sniff who it is (once a round)\nUSE: hold at a chore\n${list}` };
-      if (f.role === 'uncle') return { title: 'YOU ARE THE DRUNK UNCLE', body: `Get voted out and you win. Act guilty.\nGet busted and you lose.\n\n${call}\nYou have no chores. Fake some.` };
-      return { title: 'YOU ARE A GUEST', body: `${NN ? 'Do your chores. Spot the narc.' : 'Do your chores. No narc tonight.'}\n\nUSE: hold at a chore\n${call}\n${list}` };
+      const doIt = `Your chores: ${f.jobs.map(jobText).join(', ')}.\nThe top button points the way. Stand on the ring and hold it.`;
+      if (f.role === 'narc') { const p = partnerOf(f); return { title: 'YOU ARE THE NARC', body: `${p ? `Your partner is ${p.seat.name}.\n` : ''}Get next to a sheet when nobody is looking: BUST.\nSABOTAGE wrecks the room you stand in. A dog door is a way out.\nAt the meetings: lie.` }; }
+      if (f.role === 'nosy') return { title: 'YOU ARE THE NOSY NEIGHBOUR', body: `${doIt}\nOnce a round you can SNIFF the sheet next to you. BACON is a narc.` };
+      if (f.role === 'uncle') return { title: 'YOU ARE THE DRUNK UNCLE', body: 'Get voted into the pool and you win.\nSo act guilty, but not too guilty.\nYou have no chores. If a narc busts you, you lose.' };
+      return { title: 'YOU ARE A GUEST', body: `${doIt}\n${NN ? 'See a body? Go to it and press REPORT.' : 'No narcs tonight.'}` };
     }
-    // the two buttons keep their names, and the small line under them says what a press does right here (never a word that only a narc would see on the big label)
-    function padButtons(f) {
-      const d = p => Math.hypot(p.x - f.x, p.z - f.z), live = phase === 'play', narc = f.role === 'narc', guest = teamOf(f) === 'guest', wait = s => `wait ${Math.ceil(s)}s`;
-      let u = guest ? 'hold at a chore' : !f.alive ? 'does nothing now' : narc ? 'next to a ghost' : 'fake a chore', a = !f.alive ? 'scare the extras' : f.role === 'nosy' && f.sniff > 0 ? 'next to a ghost: sniff' : 'near a body', al = f.alive ? 'ALARM' : 'HAUNT';
-      if (live) {
-        const fx = f.alive && sab && sab.need && sab.spots.find(s => d(s) < 0.75), c = guest && choreAt(f), t = f.alive && nearestSheet(f, 1.15);
-        if (narc && f.alive && f.cool <= 0 && t) u = t.role === 'narc' ? 'that is your partner' : 'bust this ghost'; else if (fx) u = 'hold: FIX IT'; else if (c) u = 'hold: ' + c.s.id; else if (narc && f.alive && f.cool > 0) u = wait(f.cool);
-        const brk = sab ? 'wait' : sabCool > 0 ? wait(sabCool) : BREAK[(SABS[roomOf(f.x, f.z)] || SABS.GARAGE).k];
-        if (f.alive) {
-          if (bodies.some(b => d(b) < 1.6)) a = 'a body! call a meeting';
-          else if (d(TABLE) < 2.3 && f.bell > 0 && !sab && bellCool <= 0) a = 'call a meeting';
-          else if (narc) a = f.ventT <= 0 && DOGS.some(g => d(g) < 0.8) ? 'dog door: sneak away' : brk;
-          else if (f.role === 'nosy' && f.sniff > 0 && t) a = 'sniff this ghost';
-        } else if (narc) a = brk; else if (f.booT > 0) a = wait(f.booT);
+    // the chore a guest is sent to: the one in their hands first, then the nearest, and it only changes for one that is a lot nearer
+    function goalOf(f) {
+      let best = null, bd = 1e9;
+      for (const id of f.jobs) {
+        if (f.done.includes(id)) continue; const k = f.step[id] || 0, s = SPOT[JOB[id].steps[k][0]], v = f.alive ? fieldFor(s.id, s.x, s.z)[cellOf(f.x, f.z)] * CELL : Math.hypot(s.x - f.x, s.z - f.z);
+        const d = (v < 0 ? 40 : v) - (k ? 100 : 0) - (f.goal === s ? 4 : 0); if (d < bd) { bd = d; best = s; }
       }
-      return [{ label: 'USE', sub: u }, { label: al, sub: a }];
+      return f.goal = best;
     }
-    const playScreen = f => { f.btn = padButtons(f); f.btnK = JSON.stringify(f.btn); f.btnT = 0.25; ctx.screen(f.seat, { kind: 'stick', hint: f.alive ? `You are in: ${roomOf(f.x, f.z)}` : 'You float through walls', buttons: f.btn }); };
+    // what each button does right now, in plain words: the left one is your job (with an arrow that leads there), the right one everything else
+    function padButtons(f) {
+      const d = p => Math.hypot(p.x - f.x, p.z - f.z), guest = teamOf(f) === 'guest', close = !!nearestSheet(f, 1.15);
+      let u, a;
+      const fix = f.alive && sab && sab.need ? sab.spots.find(s => d(s) < 0.75) : null, c = guest && choreAt(f);
+      if (fix && !(f.role === 'narc' && f.cool <= 0 && close)) u = { label: 'HOLD', sub: sab.k === 'fire' ? 'both extinguishers at once' : 'fix it' };
+      else if (f.role === 'narc') u = !f.alive ? { label: 'NO HANDS', sub: 'spirits cannot bust' } : f.cool > 0 ? { label: 'BUST', sub: `ready in ${Math.ceil(f.cool)}` } : close ? { label: 'BUST!', sub: 'tap now' } : { label: 'BUST', sub: 'get next to a sheet' };
+      else if (c) u = { label: 'HOLD', sub: f.prog > 0 && f.at ? `${c.s.id} ${Math.round(f.prog / f.at.t * 10) * 10}%` : c.s.id };
+      else if (f.alive && sab && sab.need) { const s = sab.spots.slice().sort((p, q) => d(p) - d(q))[0]; u = { label: `FIX ${arrowTo(f, s)}`, sub: `${s === FUSE ? 'fuse box' : s.id.startsWith('EXT') ? 'extinguisher' : s.id}, ${roomOf(s.x, s.z)}` }; }
+      else if (guest) { const s = goalOf(f); u = s ? { label: `${s.id} ${arrowTo(f, s, !f.alive)}`, sub: f.carry && f.alive ? `bring the ${f.carry}` : roomOf(s.x, s.z) } : { label: 'ALL DONE', sub: f.alive ? 'now find the narc' : 'good spirit' }; }
+      else u = { label: 'USE', sub: f.alive ? 'pretend to do a chore' : 'nothing left to do' };
+      const wreck = () => ({ label: 'SABOTAGE', sub: sab ? 'one is going on' : sabCool > 0 ? `ready in ${Math.ceil(sabCool)}` : NAME[SABS[roomOf(f.x, f.z)].k] }), di = f.role === 'narc' && f.alive ? DOGS.findIndex(g => d(g) < 0.8) : -1;
+      if (!f.alive) a = f.role === 'narc' ? wreck() : { label: 'HAUNT', sub: f.booT > 0 ? 'catching breath' : 'scare the randoms' };
+      else if (bodies.some(b => d(b) < 1.6)) a = { label: 'REPORT', sub: 'call a meeting' };
+      else if (byTable(f) && f.bell > 0 && !sab) a = { label: 'MEETING', sub: bellCool > 0 ? `ready in ${Math.ceil(bellCool)}` : 'ring the bell, once' };
+      else if (di >= 0) { const g = DOGS[(di + 1) % DOGS.length]; a = { label: 'CRAWL', sub: f.ventT > 0 ? `ready in ${Math.ceil(f.ventT)}` : `to the ${roomOf(g.x, g.z)}` }; }
+      else if (f.role === 'narc') a = wreck();
+      else if (f.role === 'nosy' && f.sniff > 0) a = { label: 'SNIFF', sub: close ? 'tap now' : 'get next to a sheet' };
+      else a = { label: 'REPORT', sub: bodies.length ? 'get to the body' : 'when you find a body' };
+      return [u, a];
+    }
+    // (the words change in place on the phone, so a thumb on the stick or a held button is never let go)
+    function playScreen(f) {
+      const ui = { kind: 'stick', hint: f.alive ? `You are #${f.num} · ${roomOf(f.x, f.z)}` : 'You are a spirit', buttons: padButtons(f), links: [{ id: 'where', label: 'WHERE AM I?' }] }, k = JSON.stringify(ui);
+      f.btnT = 0.2; if (k === f.btnK) return; f.btnK = k; ctx.screen(f.seat, ui);
+    }
     function statusOf(f) {
-      if (phase === 'meeting' || phase === 'eject') return !f.alive ? 'YOU ARE OUT' : phase === 'eject' ? 'THE VOTE IS OVER' : 'TALK, THEN VOTE';
+      if (phase === 'eject') return 'WATCH THE TV';
+      if (phase === 'meeting') { const p = f.role === 'narc' && partnerOf(f); return !f.alive ? 'PASSED OUT' : f.role === 'uncle' ? 'VOTE · you WANT the pool' : f.role === 'narc' ? `VOTE · blame somebody else${p && p.alive ? `, not ${p.seat.name}` : ''}` : 'VOTE'; }
       if (phase === 'over') return won(f) ? 'YOU WIN' : 'YOU LOSE';
-      if (phase === 'intro') return f.alive ? `YOU ARE GHOST #${f.num}` : 'YOU ARE OUT';
-      if (f.sniffT > 0) return f.sniffMsg;
-      if (f.at && f.prog > 0) return `${f.at.j.name} ${Math.round(f.prog / f.at.t * 100)}%`;
-      if (f.role === 'narc') { const p = partnerOf(f); return !f.alive ? 'OUT. You can still break rooms.' : `NARC. ${!p ? 'Do not get caught.' : p.alive ? `Partner: ${p.seat.name}, ${roomOf(p.x, p.z)}` : 'Your partner is out.'}`; }
-      if (f.role === 'uncle') return f.alive ? 'DRUNK UNCLE. Get voted out.' : 'YOU ARE OUT';
-      const left = todo(f); return left.length ? `${f.alive ? '' : 'OUT. '}TO DO: ${left.join(', ')}` : 'CHORES DONE. Spot the narc.';
+      if (phase === 'intro') return f.alive ? `YOU ARE SHEET #${f.num}` : 'SPIRIT';
+      if (f.role === 'narc') { const p = partnerOf(f); return `${f.alive ? 'NARC' : 'GHOST COP'}${p ? ` · PARTNER ${p.seat.name}: ${p.alive ? roomOf(p.x, p.z) : 'OUT'}` : ''}`; }
+      if (f.role === 'uncle') return f.alive ? 'DRUNK UNCLE · get voted into the pool' : 'SPIRIT · the uncle stayed dry';
+      if (f.role === 'nosy' && f.sniffT > 0) return f.sniffMsg;
+      const left = todo(f); return left.length ? 'TO DO: ' + left.join(', ') : 'TO DO: nothing. Find the narc.';
     }
 
     // ----- the party starts (and starts again after every meeting): everyone around the table, numbers up -----
     function spawn() {
-      const ring = W.filter(w => w.o.alive); let k = 0;
+      const ring = W.filter(w => w.o.alive); let k = 0; // (a new place and a new number every round: a number somebody saw last round is worth nothing now)
+      for (let i = ring.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ring[i], ring[j]] = [ring[j], ring[i]]; }
       ring.forEach((w, i) => { const a = i / ring.length * PI * 2 + rnd() * 0.2, r = 2.35 + (i % 2) * 0.55; Object.assign(w.o, { x: TABLE.x + Math.cos(a) * r * 1.25, z: TABLE.z + Math.sin(a) * r, vx: 0, vz: 0, h: rnd() * PI * 2 }); pushOut(w.o, RAD); w.o.num = ++k; w.o.go = null; w.o.wait = 0.5 + rnd() * 2; });
-      for (const f of F) { f.prog = 0; f.at = null; f.atKey = null; f.glit = 0; if (!f.alive) { f.x = TABLE.x + (f.i - 3) * 0.7; f.z = TABLE.z - 2.2; } }
+      for (const f of F) { f.prog = 0; f.at = null; f.atKey = null; f.glit = 0; f.goal = null; f.btnK = ''; if (!f.alive) { f.x = TABLE.x + (f.i - 3) * 0.7; f.z = TABLE.z - 2.2; } }
       for (const g of guests) { g.boost = 0; g.scream = 0; g.screamT = 0; }
     }
     function startIntro(first) {
-      phase = 'intro'; introFirst = first; pt = TEST ? (first ? 1.5 : 1) : first ? 7.5 : 4.5; spawn(); bellCool = TEST ? 0 : 12;
+      phase = 'intro'; introFirst = first; introT = 0; spawn(); bellCool = TEST ? 0 : 12;
+      // time to read who you are: 18 seconds, or until every phone has pressed GOT IT (a room of bots does not read)
+      pt = TEST ? (first ? 1.5 : 1) : !first ? 4.5 : F.some(f => !f.seat.bot) ? 18 : 7.5;
       for (const f of F) {
         f.sniff = f.role === 'nosy' ? 1 : 0; f.trail = f.alive ? [roomOf(f.x, f.z)] : []; f.room = '';
-        if (f.alive) ctx.screen(f.seat, { kind: 'text', title: `YOU ARE GHOST #${f.num}`, body: `Find #${f.num} on the TV. That is you.` });
-        else ctx.screen(f.seat, { kind: 'text', title: 'YOU ARE OUT', body: `Do not tell who did it.\n${f.role === 'narc' ? 'HAUNT: break the room you are in.' : `${teamOf(f) === 'guest' ? 'USE: still do your chores.\n' : ''}HAUNT: scare the extra ghosts away.`}` });
-        ctx.status(f.seat, { msg: statusOf(f) });
+        if (f.alive) ctx.screen(f.seat, first ? { kind: 'pick', ...roleText(f), title: `${roleText(f).title} · #${f.num}`, options: [{ id: '_got', label: 'GOT IT', sub: `you are sheet #${f.num} on the TV: find it` }] } : { kind: 'text', title: `YOU ARE SHEET #${f.num}`, body: f.role === 'narc' ? 'Back to work, officer.' : f.role === 'uncle' ? 'Back to the party. Be shady.' : 'Back to the party. Watch the sheets.', sub: 'Masks back on…' });
+        else ctx.screen(f.seat, { kind: 'text', title: 'YOU ARE A SPIRIT', body: f.role === 'narc' ? 'You can still SABOTAGE the room you float in.' : 'You can still finish your chores. HAUNT scares the randoms away.\nNo telling who did it. (You will anyway.)' });
+        ctx.status(f.seat, { msg: f.alive ? `SHEET #${f.num}` : 'SPIRIT' });
       }
-      ctx.banner(first ? 'MASKS ON' : 'BACK TO THE PARTY', first ? 'Your number is on your phone. Find it.' : 'You have a new number. Check your phone.', TEST ? 0.8 : first ? 3 : 2.6);
-      if (first) { say(NN ? (NN > 1 ? 'TWO OF THESE GHOSTS ARE NARCS' : 'ONE OF THESE GHOSTS IS THE NARC') : 'NO NARC TONIGHT. JUST CHORES.'); camP.copy(CAM.street.p); camT.copy(CAM.street.t); ctx.brief({ title: 'LOOK AT YOUR PHONE', text: 'It says who you are. Do not show anyone.', each: s => roleText(F.find(f => f.seat === s)) }); }
+      ctx.banner(first ? 'MASKS ON' : 'BACK TO THE PARTY', first ? 'everybody came as a bedsheet' : 'new places, new numbers. find yours', TEST ? 0.8 : 2.6);
+      if (first) { say(NN ? (NN > 1 ? 'TWO OF THESE SHEETS ARE COPS' : 'ONE OF THESE SHEETS IS A COP') : 'NO NARCS TONIGHT. JUST CHORES.'); camP.copy(CAM.street.p); camT.copy(CAM.street.t); }
     }
-    function startPlay() { phase = 'play'; el.flyer.classList.add('hide'); for (const f of F) { f.room = f.alive ? roomOf(f.x, f.z) : 'SPIRIT'; playScreen(f); } for (const t of numTags) t.visible = false; }
+    function startPlay() { phase = 'play'; numT = TEST ? 0.5 : 3; el.flyer.classList.add('hide'); el.brief.classList.add('hide'); for (const f of F) { if (f.role === 'narc') f.cool = Math.max(f.cool, Math.min(COOL, 12)); f.room = f.alive ? roomOf(f.x, f.z) : 'SPIRIT'; playScreen(f); } }
 
     // ----- busting, and the randoms who saw it -----
     const sheetsNear = (x, z, r, but) => W.filter(w => w.o.alive && w.o !== but && Math.hypot(w.o.x - x, w.o.z - z) < r);
@@ -470,8 +559,8 @@ export default {
     function bust(by, o) {
       o.alive = false; by.cool = COOL; by.busts++; by.glit = 6; if (by.w) { const dx = o.x - by.x, dz = o.z - by.z, d = Math.hypot(dx, dz) || 1; by.w.lunge = 0.3; by.w.lx = dx / d; by.w.lz = dz / d; }
       let ch;
-      if (o.seat) { o.out = 'busted'; ch = o.ch; if (!firstOut) { firstOut = o; o.firstOut = 1; } ctx.vibrate(o.seat, 500); o.prog = 0; o.at = null; o.atKey = null; }
-      else { ch = ctx.makeChar(randomSpec(Math.floor(rnd() * 7)), { shadows: false }); const tg = ctx.nameTag(o.name, '#cfc8bd', { scale: 1.3 }); tg.position.y = ch.height + 0.35; ch.root.add(tg); scene.add(ch.root); o.ch = ch; }
+      if (o.seat) { o.out = 'busted'; ch = o.ch; o.tag.scale.set(2.9, 0.725, 1); if (!firstOut) { firstOut = o; o.firstOut = 1; } ctx.vibrate(o.seat, 500); o.prog = 0; o.at = null; o.atKey = null; }
+      else { ch = ctx.makeChar(randomSpec(Math.floor(rnd() * 7)), { shadows: false }); const tg = ctx.nameTag(o.name, '#cfc8bd', { scale: 1.7 }); tg.position.y = ch.height + 0.35; ch.root.add(tg); scene.add(ch.root); o.ch = ch; }
       ch.root.visible = true; ch.root.position.set(o.x, 0.25, o.z); ch.root.rotation.set(-PI / 2, 0, rnd() * PI * 2, 'YXZ'); ch.st.move = 'tumble';
       // the sheet comes off: it flies up, spins, and lands flat beside the body
       const sh = loose[looseK++ % LOOSE]; Object.assign(sh, { t: 0, x0: o.x, z0: o.z, x1: o.x + 0.6, z1: o.z + 0.25, ry: rnd() * PI * 2, spin: (rnd() < 0.5 ? -1 : 1) * (5 + rnd() * 4) });
@@ -482,14 +571,14 @@ export default {
       say(o.seat ? pickOf(SAY.bust) : pickOf(SAY.guest(o.name))); roster();
       // randoms in the same room who could see it (lights on) scream a moment later and run for the kitchen
       if (!(sab && sab.k === 'lights')) { const ev = { room, said: false }; for (const g of guests) if (g.alive && roomOf(g.x, g.z) === room && Math.hypot(g.x - o.x, g.z - o.z) < 5) { g.scream = 0.8 + rnd() * 0.5; g.ev = ev; } }
-      if (o.seat) { o.sniffMsg = 'BUSTED! You are out.'; o.sniffT = 5; playScreen(o); }
+      if (o.seat) playScreen(o);
     }
     // ----- sabotage: the narc's room decides which -----
     function sabotage(by, room) {
       const d = SABS[room] || SABS.GARAGE;
       sab = { k: d.k, t: d.t, T: d.t, fix: 0, need: d.need || 0, spots: d.spots || [], lose: !!d.lose, room, by };
       sabCool = SABC; shake = Math.max(shake, 0.3); sfx('nc-sab', 'buzz', 0.8); ctx.tone({ type: 'sawtooth', f0: 300, f1: 90, dur: 0.6, vol: 0.12 });
-      say(d.say); el.alarm.className = 'nc-alarm k-' + d.k; alarmHTML = ''; hear(`${NAME[d.k]}: started in the ${room}`);
+      say(d.say); el.alarm.className = 'nc-alarm k-' + d.k; alarmHTML = ''; hear(`${NAME[d.k]} · started in the ${room}`);
       for (const f of F) if (f.alive) ctx.vibrate(f.seat, 150);
       if (d.k === 'locks') { locked = true; sfx('nc-door', 'thud', 0.8); }
       if (d.k === 'fireworks') { fwT = 0; guests.forEach((g, i) => { if (g.alive) { g.go = FW[i % FW.length]; g.boost = 4; g.wait = 2 + rnd() * 2; } }); }
@@ -498,7 +587,7 @@ export default {
     function clearSab() { if (sab && sab.k === 'locks') locked = false; sab = null; el.alarm.classList.add('hide'); }
     function endSab(fixed) {
       if (!sab) return;
-      if (fixed) { say(FIXED[sab.k] || 'FIXED'); sfx('nc-done', 'ding', 0.8); hear(`${NAME[sab.k]}: fixed`); for (const s of sab.spots) emit(s.x, 0.8, s.z, 10, 0xFFD23A, { sp: 1.5, up: 2.5, life: 0.6, size: 0.7 }); }
+      if (fixed) { say(FIXED[sab.k] || 'FIXED'); sfx('nc-done', 'ding', 0.8); hear(`${NAME[sab.k]} · fixed`); for (const s of sab.spots) emit(s.x, 0.8, s.z, 10, 0xFFD23A, { sp: 1.5, up: 2.5, life: 0.6, size: 0.7 }); }
       else if (sab.k === 'locks') say('THE DOORS CLICK OPEN');
       clearSab(); sabCool = SABC;
     }
@@ -507,15 +596,15 @@ export default {
       const a = DOGS[i], b = DOGS[(i + 1) % DOGS.length];
       f.x = b.x; f.z = b.z; f.vx = f.vz = 0; f.ventT = 2.5; flapA[i] = 1; flapA[(i + 1) % DOGS.length] = 1;
       emit(a.x, 0.3, a.z, 8, 0x9a8a7a, { sp: 1.2, up: 1, life: 0.6, size: 1.2, grav: 1 }); emit(b.x, 0.3, b.z, 10, 0x9a8a7a, { sp: 1.4, up: 1.2, life: 0.7, size: 1.3, grav: 1 });
-      sfx('nc-flap', 'thud', 0.5); ctx.vibrate(f.seat, 40); hear(`a dog door flapped: ${roomOf(b.x, b.z)}`);
+      sfx('nc-flap', 'thud', 0.5); ctx.vibrate(f.seat, 40); hear(`a dog door flapped · ${roomOf(b.x, b.z)}`);
     }
     function sniff(f, o) {
       f.sniff--; let r;
-      if (!o.seat) r = 'Nobody plays this ghost.';
-      else if (o.role === 'narc') { r = `BACON! ${o.seat.name} is a NARC.`; f.sniffNarc = o.seat.uid; }
-      else if (o.role === 'uncle') r = `BOOZE. ${o.seat.name} is the UNCLE.`;
-      else r = `${o.seat.name} is a GUEST.`;
-      f.sniffs.push(r); f.sniffMsg = r; f.sniffT = 8; ctx.vibrate(f.seat, 120); ctx.tone({ type: 'sine', f0: 500, f1: 900, dur: 0.15, vol: 0.06 });
+      if (!o.seat) r = 'a STRANGER. Nobody plays that sheet.';
+      else if (o.role === 'narc') { r = `${o.seat.name} smells like BACON. NARC!`; f.sniffNarc = o.seat.uid; }
+      else if (o.role === 'uncle') r = `${o.seat.name} smells like BOOZE.`;
+      else r = `${o.seat.name} smells like a FRIEND.`;
+      f.sniffs.push(r); f.sniffMsg = 'SNIFF: ' + r; f.sniffT = 8; ctx.vibrate(f.seat, 120); ctx.tone({ type: 'sine', f0: 500, f1: 900, dur: 0.15, vol: 0.06 });
     }
     function boo(f) {
       f.booT = 8; emit(f.x, 1, f.z, 12, ctx.color(f.seat), { sp: 2.2, up: 1.2, life: 0.6, size: 1, grav: 0 }); ctx.tone({ type: 'sine', f0: 300, f1: 140, dur: 0.4, vol: 0.08 });
@@ -525,7 +614,7 @@ export default {
       const d = p => Math.hypot(p.x - f.x, p.z - f.z);
       if (f.alive) {
         const b = bodies.find(b => d(b) < 1.6); if (b) return callMeeting(f, b);
-        if (d(TABLE) < 2.3 && f.bell > 0 && !sab && bellCool <= 0) { f.bell--; return callMeeting(f, null); }
+        if (byTable(f) && f.bell > 0 && !sab) { if (bellCool <= 0) { f.bell--; return callMeeting(f, null); } return nope(f); }
         if (f.role === 'narc') {
           const di = DOGS.findIndex(g => d(g) < 0.8); if (di >= 0 && f.ventT <= 0) return vent(f, di);
           if (!sab && sabCool <= 0) return sabotage(f, roomOf(f.x, f.z));
@@ -533,8 +622,10 @@ export default {
         if (f.role === 'nosy' && f.sniff > 0) { const t = nearestSheet(f, 1.15); if (t) return sniff(f, t); }
       } else if (f.role === 'narc') { if (!sab && sabCool <= 0) return sabotage(f, roomOf(f.x, f.z)); }
       else if (f.booT <= 0) return boo(f);
-      ctx.vibrate(f.seat, 30); ctx.tone({ type: 'square', f0: 140, f1: 120, dur: 0.08, vol: 0.05 });
+      nope(f);
     }
+    // a press that does nothing right now still says it was felt
+    const nope = f => { ctx.vibrate(f.seat, 30); ctx.tone({ type: 'square', f0: 140, f1: 120, dur: 0.08, vol: 0.05 }); };
     // ----- chores -----
     function choreAt(f) {
       for (const id of f.jobs) { if (f.done.includes(id)) continue; const j = JOB[id], st = j.steps[f.step[id] || 0], s = SPOT[st[0]]; if (Math.hypot(s.x - f.x, s.z - f.z) < 0.75) return { j, s, t: st[1] }; }
@@ -544,7 +635,7 @@ export default {
       const j = c.j, s = (f.step[j.id] || 0) + 1; f.step[j.id] = s; f.prog = 0; f.at = null; f.atKey = null;
       if (s >= j.steps.length) {
         f.done.push(j.id); meter.done++; f.carry = null; const fl = flash[SPOTS.indexOf(c.s)]; fl.t = 1.2; emit(c.s.x, 0.7, c.s.z, 10, DC[meter.done % DC.length], { sp: 1.6, up: 3.2, life: 0.9, size: 0.6, grav: 5 }); bump();
-        sfx('nc-done', 'ding', 0.5); if (Math.random() < 0.35) say(pickOf(SAY.chore)); ctx.vibrate(f.seat, 80); hear(`a chore got done: ${roomOf(c.s.x, c.s.z)}`);
+        sfx('nc-done', 'ding', 0.5); if (Math.random() < 0.35) say(pickOf(SAY.chore)); ctx.vibrate(f.seat, 80); hear(`a chore got done · ${roomOf(c.s.x, c.s.z)}`);
       } else { f.carry = j.carry; ctx.vibrate(f.seat, 50); ctx.sfx('click', 0.5); emit(c.s.x, 0.9, c.s.z, 6, j.carry === 'ice' ? 0xBFEFFF : 0xFF7FB8, { sp: 1, up: 1.5, life: 0.5, size: 0.7 }); }
     }
 
@@ -558,7 +649,7 @@ export default {
       phase = 'meeting'; meetings++; meetT = VOTE; meeting = { by, body: body ? body.o : null, votes: new Map(), reveal: false };
       clearSab(); sabCool = Math.max(sabCool, Math.min(10, SABC));
       sfx('nc-bell', 'ding', 1); ctx.tone({ type: 'triangle', f0: 990, f1: 990, dur: 0.5, vol: 0.12 });
-      const whyT = body ? (body.o.seat ? `${by.seat.name} found ${body.o.seat.name}, busted, in the ${body.room}` : `${by.seat.name} found ${body.o.name} (nobody played them) in the ${body.room}`) : `${by.seat.name} rang the bell at the table`;
+      const whyT = body ? (body.o.seat ? `${by.seat.name} found ${body.o.seat.name}, busted, in the ${body.room}` : `${by.seat.name} found ${body.o.name} (a guest nobody knew) in the ${body.room}`) : `${by.seat.name} rang the bell at the table`;
       for (const b of bodies) { b.sh.t = -1; if (b.o.seat) b.ch.root.visible = false; else { scene.remove(b.ch.root); b.ch.dispose(); } }
       bodies.length = 0;
       const live = F.filter(f => f.alive);
@@ -566,34 +657,35 @@ export default {
       for (const f of F) { f.orb.visible = false; f.prog = 0; f.at = null; f.atKey = null; f.vote = null; f.botVoteT = null; }
       for (const g of guests) { g.scream = 0; g.screamT = 0; }
       el.why.textContent = whyT; paintLog(); el.meet.classList.remove('hide'); hud.classList.add('nc-in'); paintCards(); say(pickOf(SAY.meet(by.seat.name)));
-      ctx.banner('PARTY MEETING', 'Who is the narc? Talk, then vote.', TEST ? 0.8 : 2.2);
+      ctx.banner('PARTY MEETING', 'masks off. who is the narc?', TEST ? 0.8 : 2.2);
       for (const f of F) voteScreen(f);
     }
     function voteScreen(f) {
-      if (!f.alive) return ctx.screen(f.seat, { kind: 'wait', title: 'YOU ARE OUT', body: 'You cannot vote. Do not tell who did it.' });
-      const lines = [];
-      if (f.trail.length) lines.push('You were in: ' + f.trail.join(', '));
-      if (f.role === 'nosy') lines.push(f.sniffs.length ? 'You sniffed: ' + f.sniffs.join(' ') : 'You sniffed nobody yet.');
-      if (f.role === 'uncle') lines.push('Get voted out and you win.');
-      if (f.role === 'narc') { const p = partnerOf(f); lines.push(`Blame somebody else.${p ? ` Your partner: ${p.seat.name}${p.alive ? '' : ' (out)'}.` : ''}`); }
-      lines.push('Talk, then tap who to vote out.');
-      ctx.screen(f.seat, { kind: 'pick', title: 'WHO IS THE NARC?', body: lines.join('\n'), sel: f.vote, options: [...F.filter(o => o.alive && o !== f).map(o => ({ id: 'v:' + o.seat.uid, label: o.seat.name, color: ctx.color(o.seat) })), { id: 'skip', label: 'SKIP', sub: 'vote nobody out' }] });
+      if (!f.alive) return ctx.screen(f.seat, { kind: 'wait', title: 'You are passed out', body: 'Spirits do not vote. Drink quietly.' });
+      const lines = [`Your night (#${f.num}): ${f.trail.join(' › ')}`];
+      if (f.role === 'nosy') lines.push(f.sniffs.length ? 'Your nose: ' + f.sniffs.join(' / ') : 'You have not sniffed anybody yet.');
+      ctx.screen(f.seat, { kind: 'pick', title: 'WHO IS THE NARC?', body: lines.join('\n'), sub: 'Argue out loud. You can change your vote until time is up.', sel: f.vote, cols: F.filter(o => o.alive).length > 4 ? 3 : 2, options: [...F.filter(o => o.alive && o !== f).map(o => ({ id: 'v:' + o.seat.uid, label: o.seat.name, color: ctx.color(o.seat) })), { id: 'skip', label: 'SKIP', sub: 'no idea' }] });
     }
     function paintLog() {
       const rows = heard.filter(h => h.r === round).slice(-8);
-      el.log.innerHTML = rows.length ? rows.map(h => `<li><i>${mmss(h.c)}</i>${esc(h.txt)}</li>`).join('') : '<li class="none">No clues this time.</li>';
+      el.log.innerHTML = rows.length ? rows.map(h => `<li><i>${mmss(h.c)}</i>${esc(h.txt)}</li>`).join('') : '<li class="none">Nothing. Suspiciously quiet.</li>';
     }
     function paintCards() {
       const m = meeting; if (!m) return; const by = new Map(); let k = 0;
       for (const [uid, v] of m.votes) { const o = F.find(o => o.seat.uid === uid); if (!by.has(v)) by.set(v, []); by.get(v).push(`<s style="--vc:${ctx.color(o.seat)};animation-delay:${(0.2 + k++ * 0.2).toFixed(2)}s"></s>`); }
       const dots = id => (by.get(id) || []).join('');
-      el.cards.innerHTML = F.map(f => `<div class="nc-card${f.alive ? '' : ' dead'}${m.reveal && ejected === f ? ' out' : ''}" style="--pc:${ctx.color(f.seat)};--od:${(0.55 + m.votes.size * 0.2).toFixed(2)}s"><b>${esc(f.seat.name)}</b><small>${!f.alive && ejected !== f ? (f.out === 'pool' ? 'IN THE POOL' : 'BUSTED') : m.votes.has(f.seat.uid) ? 'VOTED' : 'NOT YET'}</small>${m.reveal ? `<i>${dots(f.seat.uid)}</i>` : ''}</div>`).join('') + (m.reveal ? `<div class="nc-card skip"><b>SKIP</b><i>${dots('skip')}</i></div>` : '');
+      el.cards.innerHTML = F.map(f => `<div class="nc-card${f.alive ? '' : ' dead'}${m.reveal && ejected === f ? ' out' : ''}" style="--pc:${ctx.color(f.seat)};--od:${(0.55 + m.votes.size * 0.2).toFixed(2)}s"><b>${esc(f.seat.name)}</b><small>${!f.alive && ejected !== f ? (f.out === 'pool' ? 'IN THE POOL' : 'BUSTED') : m.votes.has(f.seat.uid) ? 'VOTED' : 'thinking…'}</small>${m.reveal ? `<i>${dots(f.seat.uid)}</i>` : ''}</div>`).join('') + (m.reveal ? `<div class="nc-card skip"><b>SKIP</b><i>${dots('skip')}</i></div>` : '');
     }
     function onVote(f, id) {
       if (phase !== 'meeting' || !f.alive) return;
       const v = id === 'skip' ? 'skip' : id.startsWith('v:') ? id.slice(2) : null; if (!v || (v !== 'skip' && !F.some(o => o.alive && o.seat.uid === v && o !== f))) return;
       f.vote = v; meeting.votes.set(f.seat.uid, v); paintCards(); ctx.sfx('click', 0.6);
-      if (F.filter(o => o.alive).every(o => meeting.votes.has(o.seat.uid))) meetT = Math.min(meetT, TEST ? 0.5 : 2.5);
+      hurry();
+    }
+    // everybody who is awake has voted: done. One last slowpoke gets fifteen seconds more. (Phones that are asleep are not waited for)
+    function hurry() {
+      const left = F.filter(o => o.alive && awake(o) && !meeting.votes.has(o.seat.uid)).length;
+      if (!left) meetT = Math.min(meetT, TEST ? 0.5 : 2.5); else if (left === 1 && meeting.votes.size > 2) meetT = Math.min(meetT, 15);
     }
     function endVote() {
       const counts = new Map(); let skip = 0; for (const v of meeting.votes.values()) { if (v === 'skip') skip++; else counts.set(v, (counts.get(v) || 0) + 1); }
@@ -610,13 +702,18 @@ export default {
         ejected.alive = false; ejected.out = 'pool'; ejected.carry = null; if (uncle) ejected.won = true;
         if (!narc) for (const f of F) if (f.vote === ejected.seat.uid) f.wrong++;
         const left = narcs().filter(f => f.alive).length;
-        verdict = narc ? 'WAS A NARC' : uncle ? 'WAS THE UNCLE' : 'WAS NOT A NARC';
+        verdict = narc ? 'WAS A NARC' : uncle ? 'WANTED THAT' : 'WAS NOT A NARC';
         EJ.foot = `<b>${esc(ejected.seat.name)}</b> goes in the pool…`;
-        EJ.sub = narc ? (left ? `${left} narc left` : 'No narcs left') : uncle ? 'Getting voted out is how the uncle wins' : `${left} narc${left === 1 ? ' is' : 's are'} still here`;
+        EJ.sub = narc ? (left ? `${left} narc left` : 'no narcs left') : uncle ? 'the drunk uncle wins. the party goes on' : `${left} narc${left === 1 ? '' : 's'} still out there`;
       } else EJ.foot = tie ? 'A tie. Nobody goes in the pool.' : 'Skipped. Nobody goes in the pool.';
       el.foot.textContent = 'The votes are in…';
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: ejected ? `${ejected.seat.name} goes in the pool` : 'Nobody is voted out', body: ejected ? (ejected === f ? (f.role === 'uncle' ? 'You wanted that. You win!' : 'You are out.') : ejected.role === 'narc' ? 'That was a narc!' : ejected.role === 'uncle' ? 'That was the drunk uncle. The uncle wins.' : 'That was not a narc.') : 'Back to the party.' });
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: 'The votes are in', body: 'Watch the TV.' });
+      if (!ejected) roster();
+    }
+    // what they really were: on the phones, the name list and the count of narcs only once the TV has said it
+    function tellPhones() {
       roster();
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: `${ejected.seat.name} ${verdict}`, body: ejected === f ? (f.role === 'uncle' ? 'Cannonball! You win.' : 'Swim.') : ejected.role === 'narc' ? (f.role === 'narc' ? 'There goes your partner.' : 'One cop less.') : ejected.role === 'uncle' ? 'That was the drunk uncle.' : 'Oops. Innocent.' });
     }
     // the pool film: the crew lines up behind the pool, the loser is thrown in, splash, the verdict
     function poolScene() {
@@ -631,7 +728,7 @@ export default {
       const r = ejected.ch.root, e = et - EJ.at;
       if (e >= EJ_T0 && e < EJ_SPL) { const u = (e - EJ_T0) / (EJ_SPL - EJ_T0); ejected.ch.st.move = 'tumble'; r.position.set(6.3 + 2.8 * u, Math.sin(PI * u) * 2.4, 3.5); r.rotation.z += dt * SPD * 9; }
       else if (e >= EJ_SPL) {
-        if (!EJ.splash) { EJ.splash = 1; r.rotation.set(-PI / 2, 0, 0); ringT = 1; shake = 0.25; emit(9.1, 0.3, 3.5, 44, 0xBFEFFF, { sp: 2.6, up: 5, life: 1, size: 1.1, grav: 9 }); sfx('nc-splash', 'thud', 1); ctx.tone({ type: 'sine', f0: 180, f1: 60, dur: 0.4, vol: 0.12 }); ctx.banner(`${ejected.seat.name} ${verdict}`, EJ.sub, (EJ_END - EJ_SPL) / SPD); }
+        if (!EJ.splash) { EJ.splash = 1; r.rotation.set(-PI / 2, 0, 0); ringT = 1; shake = 0.25; emit(9.1, 0.3, 3.5, 44, 0xBFEFFF, { sp: 2.6, up: 5, life: 1, size: 1.1, grav: 9 }); sfx('nc-splash', 'thud', 1); tellPhones(); ctx.tone({ type: 'sine', f0: 180, f1: 60, dur: 0.4, vol: 0.12 }); ctx.banner(`${ejected.seat.name} ${verdict}`, EJ.sub, (EJ_END - EJ_SPL) / SPD); }
         r.position.set(9.1, 0.02 + Math.sin(T * 3) * 0.04, 3.5);
       }
     }
@@ -645,11 +742,11 @@ export default {
     // ----- who won -----
     function check() {
       if (win) return true; const nonNarc = F.filter(f => f.alive && f.role !== 'narc').length, narcLive = narcs().filter(f => f.alive).length;
-      if (meter.total > 0 && meter.done >= meter.total) return over('guests', 'EVERY CHORE IS DONE.');
+      if (meter.total > 0 && meter.done >= meter.total) return over('guests', 'THE PARTY IS LEGENDARY. Every chore done.');
       if (NN > 0 && narcLive === 0) return over('guests', 'EVERY NARC IS IN THE POOL.');
-      if (NN > 0 && (nonNarc === 0 || (n >= 4 && narcLive >= nonNarc))) return over('narcs', 'TOO FEW GUESTS LEFT.');
-      if (sab && sab.lose && sab.t <= 0) return over('narcs', sab.k === 'fire' ? 'NOBODY PUT THE FIRE OUT.' : 'NOBODY TURNED THE SPEAKER DOWN.');
-      if (clock <= 0) return over(NN ? 'narcs' : 'guests', NN ? 'TIME IS UP.' : 'TIME IS UP.');
+      if (NN > 0 && (nonNarc === 0 || (n >= 4 && narcLive >= nonNarc))) return over('narcs', 'THE NARCS OUTNUMBER THE GUESTS. Party\'s over.');
+      if (sab && sab.lose && sab.t <= 0) return over('narcs', sab.k === 'fire' ? 'THE KITCHEN BURNED DOWN. Party\'s over.' : 'THE COPS SHOWED UP. Nobody turned the music down.');
+      if (clock <= 0) return over(NN ? 'narcs' : 'guests', NN ? 'THE SUN CAME UP. The narcs outlasted the party.' : 'SUNRISE. Good enough.');
       return false;
     }
     function over(w, txt) {
@@ -664,39 +761,46 @@ export default {
       }
       const nn = narcs().map(f => f.seat.name).join(' & '), unc = F.find(f => f.role === 'uncle');
       confT = 2.4; ctx.banner(w === 'narcs' ? 'THE NARCS WIN' : 'THE GUESTS WIN', NN ? `the narc${NN > 1 ? 's were' : ' was'} ${nn}` : txt, pt); say(txt); sfx('nc-win', 'ding', 0.9);
-      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: won(f) ? 'YOU WIN' : 'YOU LOSE', body: `${txt}${NN ? `\nThe narc${NN > 1 ? 's were' : ' was'}: ${nn}.` : ''}${unc ? `\nThe drunk uncle was ${unc.seat.name}${unc.won ? ' (voted out: wins too)' : ''}.` : ''}` });
+      for (const f of F) ctx.screen(f.seat, { kind: 'wait', title: won(f) ? 'YOU WIN' : 'YOU LOSE', body: `${txt}${NN ? `\nThe narc${NN > 1 ? 's were' : ' was'}: ${nn}.` : ''}${unc ? `\nThe drunk uncle was ${unc.seat.name}${unc.won ? ' (and he got his swim)' : ''}.` : ''}` });
       return true;
     }
     function finish() {
       const best = Math.max(0, ...crew().map(f => f.done.length));
       G.results = F.map(f => {
-        const tm = teamOf(f), w = won(f), star = tm === 'guest' && w && best > 0 && f.done.length === best;
+        const tm = teamOf(f), w = won(f), did = f.acted, star = tm === 'guest' && w && did && best > 0 && f.done.length === best;
         let take = (tm === 'narc' && !w ? 3 : 0) + (tm === 'guest' && !w ? 2 : 0) + (tm === 'uncle' && !w ? 1 : 0) + Math.min(2, f.wrong) + f.firstOut;
-        const give = (tm === 'narc' && w ? 2 : 0) + (tm === 'uncle' && w ? 3 : 0) + (star ? 2 : 0);
-        const note = tm === 'narc' ? (w ? `Narc. Busted ${f.busts}. Not caught.` : 'Narc. Caught.') : tm === 'uncle' ? (w ? 'Drunk uncle. Got voted out.' : 'Drunk uncle. Never voted out.') : `${f.role === 'nosy' ? 'Nosy. ' : ''}${f.done.length}/${f.jobs.length} chores${f.wrong ? ` · voted out an innocent ×${f.wrong}` : ''}${f.firstOut ? ' · busted first' : ''}`;
-        return { id: f.seat.uid, take, give, win: w, note };
+        const give = (tm === 'narc' && w && did ? 2 : 0) + (tm === 'uncle' && w ? 3 : 0) + (star ? 2 : 0);
+        const note = tm === 'narc' ? (w ? `Narc. Busted ${f.busts}. Got away with it.` : 'Narc. Caught.') : tm === 'uncle' ? (w ? 'Drunk uncle. Got his swim.' : 'Drunk uncle. Stayed dry.') : `${f.role === 'nosy' ? 'Nosy. ' : ''}${f.done.length}/${f.jobs.length} chores${f.wrong ? ` · voted out an innocent ×${f.wrong}` : ''}${f.firstOut ? ' · busted first' : ''}`;
+        return { id: f.seat.uid, take, give, win: w && did, note }; // (a phone that slept all night wins nothing)
       });
       const unc = F.find(f => f.role === 'uncle' && f.won);
-      G.headline = (win === 'narcs' ? `${narcs().map(f => f.seat.name).join(' & ')} shut the party down` : NN ? `The guests caught ${narcs().map(f => f.seat.name).join(' & ')}` : 'The party was legendary') + (unc ? `, and ${unc.seat.name} got voted out on purpose` : '');
+      G.headline = (win === 'narcs' ? `${narcs().map(f => f.seat.name).join(' & ')} shut the party down` : NN ? `The guests caught ${narcs().map(f => f.seat.name).join(' & ')}` : 'The party was legendary') + (unc ? `, and ${unc.seat.name} got his swim` : '');
       G.done = true;
     }
 
     // ----- bots: guests do chores, fix sabotage and report bodies; narcs wander, bust the lonely, sabotage, use dog doors -----
-    function botWant(f) {
-      f.botT -= 1 / 60; const d = s => Math.hypot(s.x - f.x, s.z - f.z), tm = teamOf(f);
-      if (f.alive && tm !== 'narc') { const b = bodies.find(b => d(b) < 6); if (b) return { go: b.spot, alarm: d(b) < 1.4 }; }
+    function botWant(f, dt) {
+      f.botT -= dt; f.botRest -= dt; const d = s => Math.hypot(s.x - f.x, s.z - f.z), tm = teamOf(f);
+      if (f.alive && tm !== 'narc') { const b = bodies.find(b => d(b) < 3.5 || (d(b) < 7 && roomOf(b.x, b.z) === roomOf(f.x, f.z))); if (b) return { go: b.spot, alarm: d(b) < 1.4 }; }
       if (f.alive && tm === 'guest' && sab && sab.need) { const s = sab.k === 'fire' ? EXT[f.i % 2] : sab.spots[0]; if (d(s) < 13) return { go: s, use: d(s) < 0.6 }; }
       if (tm === 'guest') {
-        if (f.role === 'nosy' && f.alive && f.sniff > 0 && d(TABLE) > 3 && nearestSheet(f, 1.0) && rnd() < 0.02) return { go: null, alarm: true };
-        const s = G.spot(f.i); if (s) return { go: s, use: d(s) < 0.6 };
-        if (!f.alive) return { go: null, alarm: f.booT <= 0 && rnd() < 0.003 };
+        if (f.role === 'nosy' && f.alive && f.sniff > 0 && d(TABLE) > 3 && nearestSheet(f, 1.0) && rnd() < dt * 1.2) return { go: null, alarm: true };
+        if (f.done.length !== f.botDone) { f.botDone = f.done.length; f.botRest = 1.5 + rnd() * 5; } // a breather after each chore, like people
+        const s = G.spot(f.i); if (s) return f.botRest > 0 && !f.carry ? { go: null } : { go: s, use: d(s) < 0.6 };
+        if (!f.alive) return { go: null, alarm: f.booT <= 0 && rnd() < dt * 0.18 };
       }
-      if (!f.botGo || f.botT <= 0 || d(f.botGo) < 0.5) { f.botGo = tm === 'narc' && rnd() < 0.2 ? DOGS[Math.floor(rnd() * DOGS.length)] : SPOTS[Math.floor(rnd() * SPOTS.length)]; f.botT = 4 + rnd() * 5; }
+      if (!f.botGo || f.botT <= 0 || d(f.botGo) < 0.5) { 
+        f.botGo = tm === 'narc' && rnd() < 0.2 ? DOGS[Math.floor(rnd() * DOGS.length)] : SPOTS[Math.floor(rnd() * SPOTS.length)]; f.botT = 4 + rnd() * 5;
+        if (tm === 'narc' && f.alive && f.cool <= 3) { // time to hunt: go where some friend is on their own
+          const lone = F.filter(o => o.alive && o.role !== 'narc' && sheetsNear(o.x, o.z, 4, o).length <= 1), o = lone[Math.floor(rnd() * lone.length)];
+          if (o) { f.botGo = SPOTS.reduce((m, q) => Math.hypot(q.x - o.x, q.z - o.z) < Math.hypot(m.x - o.x, m.z - o.z) ? q : m); f.botT = 3; }
+        }
+      }
       if (tm !== 'narc') return { go: f.botGo, use: d(f.botGo) < 0.6 };
-      if (!f.alive) return { go: f.botGo, alarm: !sab && sabCool <= 0 && rnd() < 0.004 };
+      if (!f.alive) return { go: f.botGo, alarm: !sab && sabCool <= 0 && rnd() < dt * 0.24 };
       let use = false; if (f.cool <= 0) { const t = nearestSheet(f, 1.1); if (t && !(t.seat && t.role === 'narc') && sheetsNear(f.x, f.z, 4, f).length <= 1) use = true; }
       const dog = DOGS.find(g => d(g) < 0.7), far = d(TABLE) > 2.6;
-      return { go: f.botGo, use, alarm: far && ((dog && f.ventT <= 0 && rnd() < 0.05) || (!sab && sabCool <= 0 && rnd() < 0.004)) };
+      return { go: f.botGo, use, alarm: far && ((dog && f.ventT <= 0 && rnd() < dt * 3) || (!sab && sabCool <= 0 && rnd() < dt * 0.24)) };
     }
     function walkTo(o, go, dt, sp) {
       if (!go) { o.vx *= 0.8; o.vz *= 0.8; return true; }
@@ -710,21 +814,29 @@ export default {
       T += dt; pt -= dt; if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
       // lights out and sunrise
       dark += ((sab && sab.k === 'lights' ? 1 : 0) - dark) * Math.min(1, dt * 3);
-      hemi.intensity = 1.5 - dark * 1.42; sun.intensity = 1.3 * (1 - dark); eyeM.color.setRGB(0.08 + dark * 0.9, 0.06 + dark * 0.95, 0.09 + dark * 0.3); el.dark.classList.toggle('hide', dark < 0.05); el.dark.style.opacity = dark;
+      hemi.intensity = 1.5 - dark * 1.3; sun.intensity = 1.3 * (1 - dark); eyeM.color.setRGB(0.08 + dark * 0.9, 0.06 + dark * 0.95, 0.09 + dark * 0.3); el.dark.classList.toggle('hide', dark < 0.05); el.dark.style.opacity = dark;
       const dawn = Math.pow(Math.max(0, 1 - clock / CLOCK), 2); yardM.color.copy(YARD_N).lerp(YARD_D, dawn); scene.background.copy(NIGHT).lerp(DAWN, dawn); hemi.color.copy(HEMI_N).lerp(HEMI_D, dawn);
       // the camera: the street, the house from above, the kitchen table, the pool
-      const meetView = phase === 'meeting' || phase === 'eject' || phase === 'over';
-      let cv = CAM.play, rate = 2.5;
-      if (phase === 'intro' && introFirst) { if (pt > (TEST ? 1 : 4.6)) cv = CAM.street; else rate = 1.8; }
+      const meetView = phase === 'meeting' || phase === 'eject' || phase === 'over', onStreet = phase === 'intro' && introFirst && introT < (TEST ? 0.5 : 2.9);
+      let cv = CAM.play, rate = 2.5; if (phase === 'intro') introT += dt; front.visible = onStreet;
+      if (phase === 'intro') { cv = onStreet ? CAM.street : CAM.find; if (wasStreet && !onStreet) { camP.copy(CAM.play.p); camT.copy(CAM.play.t); } rate = 1.8; }
       else if (phase === 'meeting') cv = CAM.meet; else if (phase === 'over') cv = CAM.over;
       else if (phase === 'eject') cv = EJ.cut && ejected ? CAM.pool : CAM.meet;
+      wasStreet = onStreet;
       camP.lerp(cv.p, Math.min(1, dt * rate)); camT.lerp(cv.t, Math.min(1, dt * rate)); camera.position.copy(camP);
       shake = Math.max(0, shake - dt * 1.8); if (shake > 0.002) camera.position.add(V.set(Math.random() - 0.5, (Math.random() - 0.5) * 0.5, Math.random() - 0.5).multiplyScalar(shake)); camera.lookAt(camT);
-      el.flyer.classList.toggle('hide', !(phase === 'intro' && introFirst && pt > (TEST ? 0.5 : 3.4)));
+      el.flyer.classList.toggle('hide', !onStreet); hud.classList.toggle('nc-low', phase === 'intro' || phase === 'eject');
       // the phases
-      if (phase === 'intro') { if (pt <= 0) startPlay(); }
+      if (phase === 'intro') {
+        if (introFirst) {
+          el.brief.classList.toggle('hide', onStreet); const read = F.filter(f => !f.seat.bot && awake(f)), got = read.filter(f => f.got).length;
+          if (read.length && got === read.length && introT > 4.5 && !TEST) pt = Math.min(pt, 0.8);
+          const line = `Read your phone and find your number. Starts in ${Math.max(0, Math.ceil(pt))}${read.length ? ` · ${got} of ${read.length} got it` : ''}`; if (line !== briefLine) el.briefP.textContent = briefLine = line;
+        }
+        if (pt <= 0) startPlay();
+      }
       else if (phase === 'meeting') {
-        meetT -= dt; el.foot.textContent = `Talk, then vote on your phone: ${Math.max(0, Math.ceil(meetT))}`;
+        meetT -= dt; hurry(); el.foot.textContent = `Vote on your phone · ${Math.max(0, Math.ceil(meetT))}`;
         if (meeting.panicT > 0 && (meeting.panicT -= dt) <= 0 && meeting.by.alive) meeting.by.ch.st.move = 'stand';
         for (const f of F) if (f.alive) f.ch.root.rotation.y = Math.sin(T * 0.6 + f.i * 1.9) * 0.4 * Math.max(0, Math.sin(T * 0.23 + f.i));
         if (meetT <= 0) endVote();
@@ -735,7 +847,7 @@ export default {
         const roll = 0.3 + EJ.nv * 0.2;
         if (et < roll && (EJ.drum -= dt * SPD) <= 0) { EJ.drum = 0.085; ctx.tone({ type: 'triangle', f0: 120 + et * 50, f1: 80, dur: 0.06, vol: 0.05 }); }
         if (et >= roll + 0.25 && !EJ.said) { EJ.said = 1; el.foot.innerHTML = EJ.foot; ctx.tone({ type: 'square', f0: ejected ? 330 : 520, f1: ejected ? 165 : 520, dur: 0.3, vol: 0.08 }); if (ejected) { ejected.ch.st.move = 'panic'; ejected.ch.root.rotation.y = 0; } }
-        if (et >= Math.max(EJ_CUT, roll + 1.3) && !EJ.cut) { EJ.cut = 1; EJ.at = et; el.meet.classList.add('hide'); hud.classList.remove('nc-in'); if (ejected) poolScene(); else ctx.banner('NOBODY IS OUT', 'Back to the chores', 2 / SPD); }
+        if (et >= Math.max(EJ_CUT, roll + 1.3) && !EJ.cut) { EJ.cut = 1; EJ.at = et; el.meet.classList.add('hide'); hud.classList.remove('nc-in'); if (ejected) poolScene(); else ctx.banner('NOBODY GOES IN', 'the party goes on', 2 / SPD); }
         if (ejected && EJ.cut) ejectTick(dt);
         if (EJ.cut && et - EJ.at >= (ejected ? EJ_END : 1.8)) backToParty();
       }
@@ -747,24 +859,24 @@ export default {
       }
       const play = phase === 'play';
       if (play) {
-        clock -= dt; sabCool -= dt; bellCool -= dt;
+        clock -= dt; numT -= dt; whereT -= dt; sabCool -= dt; bellCool -= dt;
         for (const f of F) { if (f.role === 'narc') f.cool -= dt; f.ventT -= dt; f.booT -= dt; f.sniffT -= dt; f.glit -= dt; }
         if (sab) { sab.t -= dt; if (!sab.lose && sab.t <= 0) endSab(false); }
       }
       el.clock.textContent = mmss(Math.max(0, clock)); el.clock.parentElement.classList.toggle('late', clock < 60);
       if (sab) {
         const t = Math.max(0, Math.ceil(sab.t)), bar = sab.need ? `<i style="--k:${(sab.fix / sab.need).toFixed(2)}"></i>` : `<i style="--k:${(sab.t / sab.T).toFixed(2)}"></i>`;
-        const h = sab.k === 'lights' ? `<b>LIGHTS OUT</b> hold USE at FUSE BOX (GARAGE) ${bar}`
-          : sab.k === 'noise' ? `<b>COPS IN ${t}</b> hold USE at SPEAKER (LIVING ROOM) ${bar}`
-          : sab.k === 'fire' ? `<b>FIRE ${t}</b> 2 of you: hold USE at both FIRE EXT. ${bar}`
-          : sab.k === 'flood' ? `<b>FLOOD</b> hold USE at TOILET (BATHROOM) ${bar}`
-          : sab.k === 'locks' ? `<b>LOCKDOWN ${t}</b> all doors are locked ${bar}`
-          : `<b>FIREWORKS ${t}</b> the extra ghosts run outside ${bar}`;
+        const h = sab.k === 'lights' ? `<b>LIGHTS OUT</b> fix the FUSE BOX (GARAGE) ${bar}`
+          : sab.k === 'noise' ? `<b>COPS IN ${t}</b> turn the SPEAKER down (LIVING ROOM) ${bar}`
+          : sab.k === 'fire' ? `<b>GREASE FIRE ${t}</b> BOTH extinguishers at once ${bar}`
+          : sab.k === 'flood' ? `<b>FLOOD</b> plunge the TOILET (BATHROOM) ${bar}`
+          : sab.k === 'locks' ? `<b>LOCKDOWN ${t}</b> every door is locked ${bar}`
+          : `<b>FIREWORKS ${t}</b> everybody looks up ${bar}`;
         if (h !== alarmHTML) { alarmHTML = h; el.alarm.innerHTML = h; }
       }
       // ----- the players -----
       for (const f of F) {
-        const k = ctx.ctl(f.seat), bot = f.seat.bot && play ? botWant(f) : null, sl = slow(f);
+        const k = ctx.ctl(f.seat), bot = f.seat.bot && play ? botWant(f, dt) : null, sl = slow(f);
         let sx = 0, sy = 0, use = false, tap = false, alarm = false;
         if (bot) { walkTo(f, bot.go, dt, (f.alive ? SPEED * 0.92 : 4) * sl); use = !!bot.use; tap = use; alarm = !!bot.alarm; }
         else {
@@ -784,7 +896,7 @@ export default {
           if (f.alive && f.role === 'narc' && tap && f.cool <= 0) {
             const t = nearestSheet(f, 1.15);
             if (t && t.seat && t.role === 'narc') ctx.vibrate(f.seat, 60);
-            else if (t) { bust(f, t); busted = true; }
+            else if (t) { bust(f, t); busted = true; } else ctx.vibrate(f.seat, 30);
           }
           const fx = !busted && use && f.alive && sab && sab.need ? sab.spots.find(s => Math.hypot(s.x - f.x, s.z - f.z) < 0.75) : null;
           if (fx) { f.fixAt = fx; f.prog = 0; f.at = null; f.atKey = null; }
@@ -795,13 +907,14 @@ export default {
           } else { f.prog = 0; f.at = null; f.atKey = null; }
           if (alarm && phase === 'play') onAlarm(f);
           if (!f.seat.bot && phase === 'play') {
-            if ((f.btnT -= dt) <= 0) { const b = padButtons(f), k2 = JSON.stringify(b); if (k2 !== f.btnK) playScreen(f); }
+            if ((f.btnT -= dt) <= 0) playScreen(f);
+            if (!f.acted && (use || alarm || sx || sy)) f.acted = true;
             const here = !!((sab && sab.need && sab.spots.some(s => Math.hypot(s.x - f.x, s.z - f.z) < 0.75)) || (teamOf(f) === 'guest' && choreAt(f)));
             if (here && !f.here) ctx.vibrate(f.seat, 25); f.here = here;
             if (f.role === 'narc' && f.alive && f.cool <= 0 && f.coolWas > 0) ctx.vibrate(f.seat, 70); f.coolWas = f.cool;
           }
         }
-        ctx.status(f.seat, { msg: statusOf(f) });
+        if (!f.seat.bot && (f.statT = (f.statT || 0) - dt) <= 0) { f.statT = 0.15; ctx.status(f.seat, { msg: statusOf(f) }); }
       }
       // a fix fills while somebody holds USE at it (the fire needs both extinguishers at once), and drains when nobody does
       if (sab && sab.need && phase === 'play') {
@@ -814,7 +927,7 @@ export default {
         g.boost -= dt; g.screamT -= dt;
         if (g.scream > 0 && (g.scream -= dt) <= 0) {
           g.screamT = 2.6; g.go = TSPOT; g.boost = 3.5; g.wait = 3;
-          if (g.ev && !g.ev.said) { g.ev.said = true; hear(`a scream: ${g.ev.room}`); say(`SOMEBODY SCREAMED IN THE ${g.ev.room}`); ctx.tone({ type: 'sawtooth', f0: 900, f1: 1300, dur: 0.35, vol: 0.06 }); }
+          if (g.ev && !g.ev.said) { g.ev.said = true; hear(`a scream · ${g.ev.room}`); say(`SOMEBODY SCREAMED IN THE ${g.ev.room}`); ctx.tone({ type: 'sawtooth', f0: 900, f1: 1300, dur: 0.35, vol: 0.06 }); }
         }
         const sp = g.sp * (g.boost > 0 ? 1.55 : 1) * slow(g);
         if (!g.go) { g.wait -= dt; g.vx *= 0.8; g.vz *= 0.8; if (g.wait <= 0) { const k = Math.floor(rnd() * (SPOTS.length + 2)); g.go = k < SPOTS.length ? SPOTS[k] : TSPOT; g.wait = 1.5 + rnd() * 5; } }
@@ -847,7 +960,7 @@ export default {
         const gl = on && o.seat && o.glit > 0 && dark < 0.5 ? (0.55 + 0.45 * Math.sin(T * 13 + w.bob)) * Math.min(1, o.glit / 1.5) : 0;
         sheets.setColorAt(i, TC.setRGB(1, 1 - gl * 0.16, 1 - gl * 0.72));
         if (gl > 0.3 && Math.random() < dt * 14) emit(o.x + (Math.random() - 0.5) * 0.6, 0.6 + Math.random() * 0.9, o.z + (Math.random() - 0.5) * 0.6, 1, 0xFFD23A, { sp: 0.3, up: 0.8, life: 0.6, size: 0.55, grav: 1 });
-        const nt = numTags[i]; nt.visible = phase === 'intro' && on && !!o.num && !(introFirst && pt > (TEST ? 1 : 4.6)); if (nt.visible) { nt.position.set(o.x, 2.05, o.z); const c = nt.material.map.image.getContext('2d'); if (nt.userData.n !== o.num) { nt.userData.n = o.num; c.clearRect(0, 0, 256, 64); c.font = '800 38px Oxanium, system-ui, sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = '#0E1512'; c.strokeText('#' + o.num, 128, 45); c.fillStyle = '#FFE9B0'; c.fillText('#' + o.num, 128, 45); nt.material.map.needsUpdate = true; } }
+        const nt = numTags[i]; nt.visible = on && !!o.num && ((phase === 'intro' && !onStreet) || (phase === 'play' && numT > 0 && dark < 0.3)); if (nt.visible) { const nk = phase === 'play' ? 2 : 1.45; nt.scale.set(1.6 * nk, 0.4 * nk, 1); nt.position.set(o.x, 2.05, o.z); const c = nt.material.map.image.getContext('2d'); if (nt.userData.n !== o.num) { nt.userData.n = o.num; c.clearRect(0, 0, 256, 64); c.font = '800 38px Oxanium, system-ui, sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = '#0E1512'; c.strokeText('#' + o.num, 128, 45); c.fillStyle = '#FFE9B0'; c.fillText('#' + o.num, 128, 45); nt.material.map.needsUpdate = true; } }
       });
       loose.forEach((l, k) => {
         const i = Math.max(1, MAXW) + k;
@@ -929,13 +1042,21 @@ export default {
         if (f.botVoteT <= 0) {
           f.botVoteT = null; const others = F.filter(o => o.alive && o !== f); if (!others.length) { onVote(f, 'skip'); continue; }
           const sn = f.sniffNarc && others.find(o => o.seat.uid === f.sniffNarc), nk = others.filter(o => o.role === 'narc' && teamOf(f) === 'guest'), r = rnd();
-          onVote(f, sn ? 'v:' + sn.seat.uid : r < 0.25 ? 'skip' : 'v:' + (nk.length && r < 0.6 ? nk[0] : others[Math.floor(rnd() * others.length)]).seat.uid);
+          onVote(f, sn ? 'v:' + sn.seat.uid : r < 0.3 ? 'skip' : 'v:' + (nk.length && r < 0.45 ? nk[0] : others[Math.floor(rnd() * others.length)]).seat.uid);
         }
       }
     };
-    G.resize = () => { };
+    // a window narrower than the house's shape sees it from further away, so no room is ever cut off
+    G.resize = (w, h) => { const a = w && h ? w / h : camera.aspect; camera.fov = 2 * Math.atan(Math.tan(20 * PI / 180) * Math.max(1, 1.72 / a)) * 180 / PI; camera.updateProjectionMatrix(); };
+    G.resize(innerWidth, innerHeight);
     // bot seats vote through their own logic below (the seats' random picks would undo it)
-    G.onPick = (seat, id) => { const f = F.find(f => f.seat === seat); if (f && !seat.bot) onVote(f, id); };
+    G.onPick = (seat, id) => {
+      const f = F.find(f => f.seat === seat); if (!f || seat.bot) return; f.acted = true;
+      if (id === '_got') { f.got = true; ctx.sfx('click', 0.4); return; }
+      // WHERE AM I?: every sheet shows its number for a moment. Only you know which one is yours, so it gives nobody away
+      if (id === 'where') { if (phase !== 'play') return; if (whereT > 0 || (sab && sab.k === 'lights')) return nope(f); numT = 2.2; whereT = 5; ctx.tone({ type: 'triangle', f0: 620, f1: 880, dur: 0.12, vol: 0.05 }); return; }
+      onVote(f, id);
+    };
     // ----- test hooks -----
     G.place = (i, x, z) => { const f = F[i]; f.x = x; f.z = z; f.vx = f.vz = 0; };
     G.vote = (i, j) => { const f = F[i], o = F[j]; if (f && o) onVote(f, 'v:' + o.seat.uid); };
@@ -944,8 +1065,14 @@ export default {
     G.meet = i => { if (phase === 'play') callMeeting(F[i], bodies[0] || null); };
     G.sabotage = (room = 'GARAGE') => { if (phase === 'play' && !sab) sabotage(narcs()[0] || F[0], room); };
     G.chores = () => { for (const f of crew()) for (const j of f.jobs) if (!f.done.includes(j)) { f.done.push(j); f.step[j] = JOB[j].steps.length; meter.done++; } };
+    // walks a pretend guest by nothing but the arrow on the phone, from each room to each place, and says where it got to
+    G.follow = (i, dir) => ROOMS.flatMap(rm => SPOTS.map(sp => {
+      const o = { x: (rm.x0 + rm.x1) / 2, z: (rm.z0 + rm.z1) / 2 + 1.2 }; pushOut(o, RAD); let t = 0;
+      for (; t < 30 && Math.hypot(sp.x - o.x, sp.z - o.z) > 0.7; t += 0.2) { const d = dir[arrowTo(o, sp)[0]], l = Math.hypot(d[0], d[1]); for (let k = 0; k < 6; k++) { o.x += d[0] / l * SPEED / 30; o.z += d[1] / l * SPEED / 30; pushOut(o, RAD); } }
+      return { ok: t < 30, from: rm.id, to: sp.id, t: +t.toFixed(1), at: [+o.x.toFixed(1), +o.z.toFixed(1)] };
+    }));
     G.dispose = () => { for (const f of F) f.ch.dispose(); for (const b of bodies) if (!b.o.seat) b.ch.dispose(); for (const g of guests) if (g.ch && g.ch.root.parent) g.ch.dispose(); scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); sheets.dispose(); eyes.dispose(); for (const o of own) o.dispose && o.dispose(); };
-    startIntro(true);
+    roster(); startIntro(true);
     return G;
   },
 };

@@ -776,9 +776,9 @@ export function createGame({ renderer, net, couch, quality }) {
       if (dark) return;
       if (brief && !asking && !brief.wait) { brief.t -= dt; const i = $('ae-brief').querySelector('.bar i'); i.style.transform = `scaleX(${Math.max(0, brief.t / brief.t0)})`; if (brief.t > 0) { if (repaint && draw) { repaint = false; try { renderer.render(game.scene, game.camera); } catch (e) { failed(e, 'frame'); } } return; } endBrief(); }
       if (brief && brief.wait) brief.wait--; // (one more step, so the picture behind the card is the new scene's)
-      if (asking) { if (!repaint) return; repaint = false; dt = 1e-4; } // Esc: the last picture stands (drawn once more after the window changed size, which wipes it)
+      if (asking) { if (!repaint || !draw) return; dt = 1e-4; } // Esc: the last picture stands (drawn once more after the window changed size, which wipes it)
       let done = false;
-      try { game.update(dt); if ((onePassT -= dt) <= 0) { onePassT = 1; for (const sc of [game.scene, game.world]) if (sc && sc.isObject3D) onePass(sc); } if (draw) { declutter(dt); renderer.render(game.scene, game.camera); } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
+      try { game.update(dt); if ((onePassT -= dt) <= 0) { onePassT = 1; for (const sc of [game.scene, game.world]) if (sc && sc.isObject3D) onePass(sc); } if (draw) { declutter(dt); renderer.render(game.scene, game.camera); repaint = false; } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
       if (done) endGame();
       else if ((ran += dt) > (G.cap > 0 ? G.cap : limit)) overtime();
       return;

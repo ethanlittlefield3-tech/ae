@@ -56,7 +56,7 @@ export default {
     // ================= light and sky: a hard desert noon, and a sunset for the end =================
     const hemi = new THREE.HemisphereLight(0xfff0d8, 0x8a5a3a, 1.35), key = new THREE.DirectionalLight(0xfff0d0, 2.6), fill = new THREE.DirectionalLight(0x9ab8e8, 0.7);
     key.castShadow = L0.sh; key.shadow.mapSize.set(L0.map, L0.map); key.shadow.bias = -0.0006; scene.add(hemi, key, key.target, fill, fill.target);
-    const lightAt = (x, y, z, r = 14, far = 90) => { key.target.position.set(x, y, z); key.position.set(x + 10, y + 22, z + 14); fill.target.position.set(x, y, z); fill.position.set(x - 12, y + 6, z - 18); Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far }); key.shadow.camera.updateProjectionMatrix(); };
+    const lightAt = (x, y, z, r = 14, far = 90, sd = 1) => { shadeR = r; key.target.position.set(x, y, z); key.position.set(x + 10, y + 22, z + 14 * sd); fill.target.position.set(x, y, z); fill.position.set(x - 12, y + 6, z - 18 * sd); Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far }); key.shadow.camera.updateProjectionMatrix(); };
     function skyGeo(stops) {
       const g = keep(new THREE.SphereGeometry(1000, 32, 18)), p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), st = stops.map(([y, h]) => [y, new THREE.Color(h)]);
       for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 1000; let k = 0; while (k < st.length - 2 && y > st[k + 1][0]) k++; const [y0, a] = st[k], [y1, b] = st[k + 1]; c.copy(a).lerp(b, clamp((y - y0) / (y1 - y0), 0, 1)); col.set([c.r, c.g, c.b], i * 3); }
@@ -91,21 +91,36 @@ export default {
     const mesas = new THREE.Mesh(keep(A.mesasGeo(rng(9))), SKIN); scene.add(mesas);
     const _o = new THREE.Object3D(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _c = new THREE.Color();
     // everything that rushes past: instanced cacti, rocks, sagebrush, telegraph poles and tumbleweeds. Course things (the ride's) can be hit
+    // (nothing culls an instanced mesh piece by piece: paintScenery leaves out what is behind the camera, and puts what stands in
+    // the shadow's light first, so the shadow map draws those alone and not a hundred cacti out to the horizon)
+    const nearShadow = m => { let all = 0; m.onBeforeShadow = () => { all = m.count; m.count = m.userData.near; }; m.onAfterShadow = () => { m.count = all; }; };
     const inst = (geo, max, cast = true) => { const m = new THREE.InstancedMesh(keep(geo), ISKIN, max); m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
     const MESH = { cactus: inst(A.cactusGeo(), 140), rock: inst(A.rockGeo(), 140), bush: inst(A.bushGeo(), 120, false), pole: inst(A.poleGeo(), 40), weed: inst(A.weedGeo(), 12, false) };
-    const DEC = [], COURSE = [], SPAN = 560;
+    for (const k of ['cactus', 'rock', 'pole']) { MESH[k].userData.near = 0; nearShadow(MESH[k]); }
+    const DEC = [], COURSE = [], SPAN = 560, SEEN = { cactus: [], rock: [], bush: [], pole: [] }, _dir = new THREE.Vector3();
     { const r = rng(21);
       for (let i = 0; i < 300; i++) { const k = i < 70 ? 'cactus' : i < 140 ? 'rock' : 'bush', sd = r() < 0.5 ? -1 : 1; DEC.push({ k, x: (r() - 0.5) * SPAN, z: sd * (14 + r() * 130), s: k === 'rock' ? 0.6 + r() * 2.2 : 0.7 + r() * 0.7, r: r() * 6.28 }); }
       for (let i = 0; i < 24; i++) DEC.push({ k: 'pole', x: -SPAN / 2 + i * (SPAN / 24), z: -6, s: 1, r: 0 }); }
     const WEED = Array.from({ length: 6 }, (_, i) => ({ x: -60 + i * 40, z: 30 + i * 7, vz: -4 - i, y: 0.5, r: 0 }));
     let decorOn = false, weedsOn = false, polesOn = true;
+    let shadeR = 14; // how far the shadow's light reaches round key.target (lightAt)
+    function lookAtDecor(d) {
+      if (d.gone || (d.k === 'pole' && !polesOn)) return;
+      const kx = d.x - key.target.position.x, kz = d.z - key.target.position.z, near = d.k !== 'bush' && Math.abs(kx) < shadeR + 8 && Math.abs(kz) < shadeR + 8;
+      if (!near) { const x = d.x - camera.position.x, z = d.z - camera.position.z, l = Math.hypot(x, z); if (l > 14 && x * _dir.x + z * _dir.z < l * 0.5) return; } // (wider than any lens in the film)
+      d.near = near; SEEN[d.k].push(d);
+    }
     function paintScenery() {
-      const k = { cactus: 0, rock: 0, bush: 0, pole: 0 };
-      if (decorOn) for (const d of [...DEC, ...COURSE]) {
-        if (d.gone || (d.k === 'pole' && !polesOn)) continue; const m = MESH[d.k]; if (k[d.k] >= m.instanceMatrix.count) continue;
-        _o.position.set(d.x, d.y || 0, d.z); _o.rotation.set(d.tilt || 0, d.r, 0); _o.scale.setScalar(d.s); _o.updateMatrix(); m.setMatrixAt(k[d.k]++, _o.matrix);
+      for (const k in SEEN) SEEN[k].length = 0;
+      if (decorOn) { camera.getWorldDirection(_dir); _dir.y = 0; _dir.normalize(); for (const d of DEC) lookAtDecor(d); for (const d of COURSE) lookAtDecor(d); }
+      for (const kk in SEEN) {
+        const m = MESH[kk], L = SEEN[kk]; let k = 0;
+        for (let pass = 0; pass < 2; pass++) {
+          for (const d of L) { if (d.near !== !pass || k >= m.instanceMatrix.count) continue; _o.position.set(d.x, d.y || 0, d.z); _o.rotation.set(d.tilt || 0, d.r, 0); _o.scale.setScalar(d.s); _o.updateMatrix(); m.setMatrixAt(k++, _o.matrix); }
+          if (!pass) m.userData.near = k;
+        }
+        m.count = k; m.visible = k > 0; m.instanceMatrix.needsUpdate = true;
       }
-      for (const kk in k) { MESH[kk].count = k[kk]; MESH[kk].visible = k[kk] > 0; MESH[kk].instanceMatrix.needsUpdate = true; }
       let w = 0; if (weedsOn) for (const t of WEED) { _o.position.set(t.x, t.y, t.z); _o.rotation.set(t.r, t.r * 0.6, t.r * 0.3); _o.scale.setScalar(1.2); _o.updateMatrix(); MESH.weed.setMatrixAt(w++, _o.matrix); }
       MESH.weed.count = w; MESH.weed.visible = w > 0; MESH.weed.instanceMatrix.needsUpdate = true;
     }
@@ -138,7 +153,7 @@ export default {
       const R = []; for (const sd of [-1, 1]) R.push({ i: 2, p: [-3.5, 3.07, sd * 1.335], ry: sd > 0 ? 0 : PI, w: 4.2, h: 0.28 }); const rg = new THREE.Mesh(keep(A.signPlanes(R)), signMat); REAR.add(rg); }
     // the wheels of both trains, and the engines' coupling rods, in two instanced meshes
     const WL = []; for (const [car, list] of Object.entries(WHEELS)) for (const [x, r] of list) for (const sd of [-1, 1]) WL.push({ car, x, r, z: sd * 1.06 });
-    const wheels = inst(A.wheelGeo(), WL.length + 24), rods = inst(A.rodGeo(), 4, false);
+    const wheels = inst(A.wheelGeo(), WL.length + 24, false), rods = inst(A.rodGeo(), 4, false);
     const TRAINS = [{ g: TR, d: 0, lastX: 0, v: 0, cars: ['loco', 'tender', 'express', 'passenger', 'boxcar', 'caboose'] }, { g: LT, d: 0, lastX: 0, v: 0, cars: ['loco', 'passenger'] }];
     function paintWheels(dt) {
       let k = 0, rk = 0;
@@ -299,7 +314,7 @@ export default {
       camera.position.set(CAM.p.x + (Math.random() - 0.5) * s, CAM.p.y + (Math.random() - 0.5) * s, CAM.p.z + (Math.random() - 0.5) * s);
       camera.lookAt(CAM.t); if (CAM.roll) camera.rotateZ(CAM.roll);
       if (Math.abs(camera.fov - CAM.fov) > 0.01) { camera.fov = CAM.fov; camera.updateProjectionMatrix(); }
-      sky.position.copy(camera.position);
+      sky.position.copy(camera.position); camera.updateMatrixWorld(); // (now, not at the drawing: name tags and crosshairs are placed from it this same frame)
     }
 
     // ================= the gang: everyone's own body, with a gun belt, a neckerchief and a hat in their colour =================
@@ -358,7 +373,7 @@ export default {
     let subT = 0, bigT = 0;
     const readable = (hold, ...a) => (test ? hold : Math.max(hold, 1 + 0.35 * a.join(' ').split(' ').filter(Boolean).length)); // (nothing goes away before it can be read)
     function say(who, text, hold = 2.6) { hold = readable(hold, text); el.sub.innerHTML = (who ? `<b>${esc(who)}:</b> ` : '') + esc(text); el.sub.classList.remove('on'); void el.sub.offsetWidth; el.sub.classList.add('on'); subT = T + hold; }
-    function big(text, small = '', hold = 1.4, cls = '') { if (small) hold = readable(hold, text, small); el.big.className = 'big ' + cls; el.big.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); void el.big.offsetWidth; el.big.classList.add('on'); bigT = T + hold; }
+    function big(text, small = '', hold = 1.4, cls = '') { if (small) hold = readable(hold, text, small); el.big.className = 'big ' + cls; el.big.style.setProperty('--k', Math.min(1, 14.5 / text.length).toFixed(3)); el.big.innerHTML = esc(text) + (small ? `<small>${esc(small)}</small>` : ''); void el.big.offsetWidth; el.big.classList.add('on'); bigT = T + hold; }
     function flash(a = 0.6, col = '#fff') { el.flash.style.background = col; el.flash.style.transition = 'none'; el.flash.style.opacity = a; void el.flash.offsetWidth; el.flash.style.transition = 'opacity .35s'; el.flash.style.opacity = 0; }
     const POWS = ['POW!', 'BAM!', 'WHAM!', 'BONK!', 'SMACK!', 'THWACK!', 'KAPOW!', 'OOF!'];
     const powAt = [];
@@ -370,9 +385,9 @@ export default {
       el.pows.appendChild(d); while (el.pows.children.length > 8) el.pows.firstChild.remove(); setTimeout(() => d.remove(), 800);
     }
     let bounty = 0;
-    function earn(m, why, c) {
+    function earn(m, why, c, show = m) { // (show: what the little note says when it is a sum already shared out)
       m = Math.round(m); bounty += m; if (c) c.s.pts += m; el.boxB.textContent = money(bounty);
-      if (why) { const p = document.createElement('div'); p.className = m < 0 ? 'neg' : ''; p.textContent = `${m < 0 ? '−' : '+'}${money(Math.abs(m))} ${why}`; el.pops.prepend(p); while (el.pops.children.length > 4) el.pops.lastChild.remove(); setTimeout(() => p.remove(), 2200); }
+      if (why) { const p = document.createElement('div'); p.className = show < 0 ? 'neg' : ''; p.textContent = `${show < 0 ? '−' : '+'}${money(Math.abs(show))} ${why}`; el.pops.prepend(p); while (el.pops.children.length > 4) el.pops.lastChild.remove(); setTimeout(() => p.remove(), 2200); }
     }
     function meter(label, k, { zone = null, val = '', cls = '', mark = null } = {}) {
       if (label == null) { el.mtr.className = 'mtr'; return; }
@@ -383,7 +398,7 @@ export default {
     function card(m) {
       el.card.querySelector('em').textContent = `SCENE ${String(m.no).padStart(2, '0')}`; el.card.querySelector('h2').textContent = m.name; el.card.querySelector('p').textContent = m.tag;
       el.card.classList.remove('on'); void el.card.offsetWidth; el.card.classList.add('on');
-      el.objI.textContent = `${String(m.no).padStart(2, '0')} · ${m.name}`; el.objB.textContent = m.obj;
+      el.objI.textContent = `${String(m.no).padStart(2, '0')} · ${m.name}`; el.objB.textContent = m.obj; el.obj.classList.toggle('noclk', !!sc[m.id].noClk);
     }
     const _v3 = new THREE.Vector3();
     const toScreen = (x, y, z) => { _v3.set(x, y, z).project(camera); return { x: (_v3.x * 0.5 + 0.5) * innerWidth, y: (0.5 - _v3.y * 0.5) * innerHeight, z: _v3.z }; };
@@ -391,7 +406,8 @@ export default {
     function paintTags(dt) {
       TG.length = 0; PL.length = 0;
       for (const c of C) {
-        if (!tagsOn || !c.ch.root.visible || c.st === 'gone') { c.el.style.opacity = 0; c._oy = null; continue; }
+        if (!tagsOn || !c.ch.root.visible || c.st === 'gone' || (c.xh && T >= c.labT)) { // (with a crosshair up the name is on that: seven tags over the heads hid the very hats to shoot at)
+          c.el.style.opacity = 0; c._oy = null; continue; }
         const r = c.ch.root; r.updateWorldMatrix(true, false); _p.setFromMatrixPosition(r.matrixWorld);
         const p = toScreen(_p.x, _p.y + (c.ch.height + (c.hatOn ? 0.25 : 0)) * r.scale.y + 0.2, _p.z);
         if (p.z > 1) { c.el.style.opacity = 0; c._oy = null; continue; }
@@ -412,19 +428,24 @@ export default {
     // the list at the top: who has done what (the bridge's plunger, the split's picks)
     function paintList(title, rows) { if (!title) { el.list.classList.remove('on'); return; } el.list.innerHTML = `<h4>${esc(title)}</h4>` + rows.map(([c, t, cls = '']) => `<p class="${cls}" style="--pc:${c.col}"><b>${esc(c.seat.name)}</b>${esc(t)}</p>`).join(''); el.list.classList.add('on'); }
     // crosshairs: one per player in their colour, for the scenes with guns. hx, hy are screen pixels
-    function crosshairs(on) {
+    function crosshairs(on, flip = false) { // flip: the camera looks the other way, so the first of the gang stands on the right
       el.xhs.innerHTML = ''; for (const c of C) { c.xh = null; c.tool = on ? 'gun' : null; c.aim = on; }
-      if (!on) return; C.forEach((c, i) => { const d = document.createElement('div'); d.className = 'xh'; d.style.setProperty('--pc', c.col); d.innerHTML = `<b>${esc(c.seat.name)}</b>`; el.xhs.appendChild(d); c.xh = d; c.hx = innerWidth * (n > 1 ? 0.22 + 0.56 * i / (n - 1) : 0.5); c.hy = innerHeight * (0.5 + (i % 2) * 0.06); c.k.cd = 0; });
+      if (!on) return; C.forEach((c, i) => { const d = document.createElement('div'); d.className = 'xh'; d.style.setProperty('--pc', c.col); d.innerHTML = `<b>${esc(c.seat.name)}</b>`; el.xhs.appendChild(d); c.xh = d; c.hx = innerWidth * (n > 1 ? 0.22 + 0.56 * (flip ? n - 1 - i : i) / (n - 1) : 0.5); c.hy = innerHeight * (0.5 + (i % 2) * 0.06); c.k.cd = 0; });
     }
-    function paintXh() { for (const c of C) if (c.xh) { c.xh.style.transform = `translate(${c.hx.toFixed(0)}px,${c.hy.toFixed(0)}px)`; c.xh.classList.toggle('off', !!c.k.ducked || c.stun > 0); } }
+    function paintXh() { for (const c of C) if (c.xh) { c.xh.style.transform = `translate(${c.hx.toFixed(0)}px,${c.hy.toFixed(0)}px)`; c.xh.classList.toggle('off', !!c.k.duck || c.stun > 0); } }
     const focal = () => (innerHeight / 2) / Math.tan(camera.fov * PI / 360);
     // move a crosshair by the stick; bots ask for a point and glide to it
-    function steerXh(c, dt) { if (!Number.isFinite(c.hx) || !Number.isFinite(c.hy)) { c.hx = innerWidth / 2; c.hy = innerHeight / 2; } if (!Number.isFinite(c.I.x) || !Number.isFinite(c.I.y)) return; c.hx = clamp(c.hx + c.I.x * innerWidth * 0.72 * dt, innerWidth * 0.03, innerWidth * 0.97); c.hy = clamp(c.hy - c.I.y * innerHeight * 0.85 * dt, innerHeight * 0.1, innerHeight * 0.9); }
+    // what can be shot this frame, where it is on the screen and how wide its mark is there: worked out once for everybody
+    const MARKS = [];
+    function mark(x, y, z, r, o) { const p = toScreen(x, y, z); if (p.z > 1) return; const dist = Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z); MARKS.push({ x, y, z, o, sx: p.x, sy: p.y, R: Math.max(20, r * focal() / dist) + innerWidth * 0.014 }); }
+    // (over a mark a crosshair moves at half its speed: a thumb on glass can cross the screen quickly or stop on a hat, not both)
+    function steerXh(c, dt) { if (!Number.isFinite(c.hx) || !Number.isFinite(c.hy)) { c.hx = innerWidth / 2; c.hy = innerHeight / 2; } if (!Number.isFinite(c.I.x) || !Number.isFinite(c.I.y)) return; const k = !awake(c) && MARKS.some(m => Math.hypot(m.sx - c.hx, m.sy - c.hy) < m.R * 1.15) ? 0.5 : 1; c.hx = clamp(c.hx + c.I.x * innerWidth * 0.78 * k * dt, innerWidth * 0.03, innerWidth * 0.97); c.hy = clamp(c.hy - c.I.y * innerHeight * 0.95 * k * dt, innerHeight * 0.1, innerHeight * 0.9); }
     function botXh(c, tx, ty, dt) { if (!Number.isFinite(tx) || !Number.isFinite(ty)) return { x: 0, y: 0, near: 1e9 }; const dx = tx - c.hx, dy = ty - c.hy, d = Math.hypot(dx, dy) || 1, sp = Math.min(1, d / (innerWidth * 0.08)); return { x: dx / d * sp, y: -dy / d * sp, near: d }; }
-    // fire from the crosshair: answers the nearest target (a list of { x, y, z, r: metres, o }) under it, and shows the shot
-    function shoot(c, targets, floorPt) {
-      const hand = handOf(c); let best = null, bd = 1e9; const f = focal(); c.k.shots = (c.k.shots || 0) + 1;
-      for (const t of targets) { const p = toScreen(t.x, t.y, t.z); if (p.z > 1) continue; const dist = camera.position.distanceTo(_v3.set(t.x, t.y, t.z)), R = Math.max(20, t.r * f / dist) + innerWidth * 0.012, d = Math.hypot(p.x - c.hx, p.y - c.hy); if (d < R && d < bd) { bd = d; best = t; } }
+    // fire from the crosshair: answers the nearest mark under it (gone from the list: one shot each), and shows the shot
+    function shoot(c, floorPt) {
+      const hand = handOf(c); let best = null, bd = 1e9; c.k.shots = (c.k.shots || 0) + 1;
+      for (const m of MARKS) { const d = Math.hypot(m.sx - c.hx, m.sy - c.hy); if (d < m.R && d < bd) { bd = d; best = m; } }
+      if (best) MARKS.splice(MARKS.indexOf(best), 1);
       let end; if (best) end = V(best.x, best.y, best.z); else { const ray = new THREE.Raycaster(); ray.setFromCamera({ x: c.hx / innerWidth * 2 - 1, y: -(c.hy / innerHeight * 2 - 1) }, camera); end = ray.ray.at(floorPt || 40, new THREE.Vector3()); }
       line(hand, end, 0xfff2a0, 0.08); spark(hand.x, hand.y, hand.z, 0.5, 0xffd060, 0.08); bang(0.35); ctx.vibrate(c.seat, 25);
       if (c.xh) { c.xh.classList.remove('fire'); void c.xh.offsetWidth; c.xh.classList.add('fire'); }
@@ -510,8 +531,9 @@ export default {
       return g;
     };
     // the train's smoke, and the law's: a puff every few hundredths of a second, blown back by the speed
-    let smokeT = 0;
+    let smokeT = 0, chuffT = 0, chuffK = 0;
     function chimney(dt) {
+      chuffT -= dt; if (chuffT <= 0 && TR.visible && (scrollV || TRAINS[0].v)) { chuffT = 0.27; chuffK = (chuffK + 1) % 4; ctx.noise({ dur: 0.1, vol: chuffK ? 0.018 : 0.032, f: 420 }); } // four to the bar, the first one louder
       smokeT -= dt; if (smokeT > 0) return; smokeT = 0.07;
       const g = o => { if (!o.visible || !o.parent.visible) return; o.updateMatrixWorld(true); _p.set(30.9, 4.95, 0).applyMatrix4(o.matrixWorld); smokeS.add({ x: _p.x, y: _p.y, z: _p.z, vx: -scrollV * 0.75 + (Math.random() - 0.5), vy: 3 + Math.random(), vz: (Math.random() - 0.5) * 1.2, life: 2.0 + Math.random() * 0.6, s0: 0.8, s1: 4.2, c0: 0x2a2624, c1: 0x9a948e, a: 0.7, drag: 0.7, g: -0.3 }); };
       if (scrollV || TRAINS[0].v) g(carM.loco); if (TRAINS[1].v) g(LT.userData.loco);
@@ -529,7 +551,7 @@ export default {
       CAM.shake = 0; scrollV = 0; bitSlide = 0; bitFloor = 0; smokeS.clear(); fireS.clear();
       TR.position.set(0, 0, 0); TR.rotation.set(0, 0, 0); REAR.position.set(0, 0, 0); REAR.rotation.set(0, 0, 0); REAR.visible = true; for (const k in carM) carM[k].visible = true;
       LT.position.set(0, 0, 0); LT.rotation.set(0, 0, 0); TRAINS.forEach(t => { t.v = 0; }); fireM.visible = false; track.position.set(0, 0, 0);
-      NPC.length = 0; HAT.length = 0; LN.length = 0; EXTRA_RINGS = []; for (const h of HS) Object.assign(h, { on: false, gait: 1, rear: 0, sc: 1, y: 0, yaw: 0, rider: null, graze: 0 });
+      NPC.length = 0; HAT.length = 0; LN.length = 0; SOON.length = 0; EXTRA_RINGS = []; for (const h of HS) Object.assign(h, { on: false, gait: 1, rear: 0, sc: 1, y: 0, yaw: 0, rider: null, graze: 0 });
       skyMode(false); lightAt(0, ROOF, 0); crosshairs(false); paintList(null); el.posters.innerHTML = ''; el.fin.className = 'fin';
       si = i; const m = SCENES[i]; S = sc[m.id]; S.m = m; S.len = m.len * LEN; S.over = 0; st = 0; ending = -1; tagsOn = true; ringsOn = false; fxWind.set(0, 0, 0); CAM.wroll = 0; CAM.wfov = 50; CAM.rate = 3; meter(null);
       for (const c of C) {
@@ -551,8 +573,11 @@ export default {
       if (ending < 0 && st >= S.len && !S.over) { S.over = 1; const r = S.timeUp ? S.timeUp() : wrap(0.3); if (ending < 0 && r !== 'wait') wrap(2.5); }
       if (ending >= 0 && st >= ending) go(si + 1);
     }
-    const once = (k) => { S.did ??= {}; if (S.did[k]) return false; S.did[k] = true; return true; };
-    const names = list => list.map(c => c.seat.name).join(list.length > 2 ? ', ' : ' & ');
+    const names = list => (list.length > 3 ? `${list.length} outlaws` : list.map(c => c.seat.name).join(list.length > 2 ? ', ' : ' & ')); // (four names and more ran off the picture)
+    // something a moment from now, on the movie's own clock (it stops when the TV's picture does), and only within this scene
+    const SOON = [];
+    const soon = (secs, fn) => SOON.push({ t: secs, fn });
+    function stepLater(dt) { for (let i = SOON.length - 1; i >= 0; i--) if ((SOON[i].t -= dt) <= 0) SOON.splice(i, 1)[0].fn(); }
     const dirTo = (c, x, z, slow = 0.5) => { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz); return d < slow ? { x: dx / slow, y: -dz / slow, d } : { x: dx / d, y: -dz / d, d }; };
 
     // ---------- 1. THE RIDE: horses down the line, past the cactus and the rocks, and a jump for the roof ----------
@@ -608,7 +633,7 @@ export default {
             h.vz = ease(h.vz, I.x * 5.5, 6, dt); h.x += (h.v - VT) * dt; h.z = clamp(h.z + h.vz * dt, 2.2, 14);
             h.yaw = -Math.atan2(h.vz, h.v) * 1.6; h.gait = clamp(h.v / 22, 0.6, 1.25); h.rear = Math.max(0, h.rear - dt * 0.8);
             if (c.k.hop > 0) { c.k.hop -= dt; h.y = Math.max(0, Math.sin(PI * (1 - c.k.hop / 0.6))) * 1.3; if (c.k.hop <= 0) { h.y = 0; puff(h.x, 0.2, h.z, 0.8, 0.8); } }
-            const car = carAt(h.x), can = !!car && h.z < 3.4 && c.stun <= 0 && c.k.hop <= 0 && S.live;
+            const car = carAt(h.x), can = !!car && h.z < 3.9 && c.stun <= 0 && S.live;
             if (can !== c.k.can) { c.k.can = can; pad(c); }
             if (I.p0) { if (can) { leap(c); continue; } if (c.k.hop <= 0) { c.k.hop = 0.6; whoosh(0.1, 700, 0.3); } }
             for (const o of COURSE) {
@@ -655,6 +680,7 @@ export default {
 
     // ---------- 2. THE ROOF: railroad bulls up every ladder, and a low bridge every few seconds ----------
     const LADDERS = [-20.65, -10.85, -9.15, 2.15, 3.85, 14.15];
+    const AFT = -24.4; // as far back as the roof goes: behind it is the caboose's lookout, too high to duck under a bridge on
     const GD = []; // the guards: { p: their person, x, y, z, sd, st: climb walk wind cool stun fly ground gone, t, hp, big, face, vx, vy, vz }
     function addGuard(x, sd, big) { const p = { k: 'guard', x, y: 1.2, z: sd * 1.5, yaw: 0, sc: big ? 1.25 : 1, hat: null, hats: 0 }; NPC.push(p); const g = { p, x, y: 1.2, z: sd * 1.5, sd, st: 'climb', t: 0, hp: big ? 3 : 2, big, face: sd > 0 ? PI : 0, vx: 0, vy: 0, vz: 0, spin: 0 }; GD.push(g); return g; }
     const onRoof = g => g.st === 'walk' || g.st === 'wind' || g.st === 'cool' || g.st === 'stun';
@@ -672,7 +698,7 @@ export default {
           else if (g.st === 'wind' && g.t > 0.55) { g.st = 'cool'; g.t = 0; if (tg && bd < 1.7) clubbed(tg, g); whoosh(0.12, 600, 0.25); }
           else if (g.st === 'cool' && g.t > 0.75) { g.st = 'walk'; g.t = 0; }
           else if (g.st === 'stun') { g.x += g.vx * dt; g.vx *= 1 - Math.min(1, dt * 5); if (g.t > 0.55) { g.st = 'walk'; g.t = 0; } }
-          g.x = clamp(g.x, -29.5, 14.3); g.z = clamp(g.z, -1.15, 1.15); g.y = roofAt(g.x);
+          g.x = clamp(g.x, AFT, 14.3); g.z = clamp(g.z, -1.15, 1.15); g.y = roofAt(g.x);
         } else if (g.st === 'fly') { g.vy -= 14 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt; g.spin += dt * 9; if (g.y < 0 && Math.abs(g.z) > 1.5) { g.y = 0; g.st = 'ground'; g.t = 0; puff(g.x, 0.3, g.z, 1, 1); snd('tj-wood', 'thud', 0.3); } }
         else if (g.st === 'ground') { g.x -= scrollV * dt; if (g.x < -120) { g.st = 'gone'; p.hide = true; } }
         p.x = g.x; p.y = g.y; p.z = g.z; p.yaw = g.face;
@@ -687,11 +713,11 @@ export default {
     }
     function fallOff(c, sd) { c.st = 'off'; c.k.ft = 0; c.vy = 4.5; c.vz = sd * 4.5; c.vx = -2; c.s.fell++; tag(c, 'OFF THE TRAIN', 2.4); earn(-50, 'FELL OFF'); CAM.shake = Math.max(CAM.shake, 0.3); pad(c); }
     function roofMove(c, dt) {
-      const I = c.I; c.k.duck = I.d1 && c.stun <= 0; const max = c.k.duck ? 1.4 : 4.6;
+      const I = c.I; c.k.duck = I.d1 && c.stun <= 0; if (c.k.duck) c.k.duckT = st; const max = c.k.duck ? 1.4 : 4.6;
       if (c.inv > 0) c.inv -= dt;
       if (c.stun > 0) { c.stun -= dt; c.vx *= 1 - Math.min(1, dt * 4); c.vz *= 1 - Math.min(1, dt * 4); }
-      else { c.vx += (I.x * max - c.vx) * Math.min(1, dt * 10); c.vz += (-I.y * max - c.vz) * Math.min(1, dt * 10); if (Math.hypot(I.x, I.y) > 0.2 && !c.k.duck) c.face = Math.atan2(I.x, -I.y); }
-      const y0 = c.y; c.x = clamp(c.x + c.vx * dt, -29.6, 14.3); c.z = clamp(c.z + c.vz * dt, -1.15, 1.15); c.y = roofAt(c.x); if (Math.abs(c.y - y0) > 0.3) c.ch.st.squash = 0.8;
+      else { c.vx += (I.x * max - c.vx) * Math.min(1, dt * 15); c.vz += (-I.y * max - c.vz) * Math.min(1, dt * 15); if (Math.hypot(I.x, I.y) > 0.2 && !c.k.duck) c.face = Math.atan2(I.x, -I.y); }
+      const y0 = c.y; c.x = clamp(c.x + c.vx * dt, AFT, 14.3); c.z = clamp(c.z + c.vz * dt, -1.15, 1.15); c.y = roofAt(c.x); if (Math.abs(c.y - y0) > 0.3) c.ch.st.squash = 0.8;
     }
     function roofPose(c) {
       const ch = c.ch, pt = st - (c.k.punchT ?? -9); ch.root.position.set(c.x, c.y, c.z); ch.root.rotation.set(0, c.face, 0); ch.st.spin = 0;
@@ -713,7 +739,7 @@ export default {
         scrollV = VT; bitSlide = VT; GD.length = 0; ringsOn = true;
         S.total = Math.min(14, 4 + Math.round(1.5 * n)) * (test ? 0.5 : 1) | 0; S.left = S.total; S.cap = 3 + (n >> 1); S.spawnT = test ? 0.8 : 2.2; S.clear = false;
         S.hz = null; S.hzT = test ? 3 : 6; S.hzK = 0;
-        C.forEach((c, k) => { c.st = 'roof'; c.x = -26 + (k % 4) * 2.4 + (k >> 2) * 1.2; c.z = (k % 2 ? 0.5 : -0.5); c.y = roofAt(c.x); c.face = PI / 2; });
+        C.forEach((c, k) => { c.st = 'roof'; c.x = AFT + 0.4 + (k % 4) * 2.4 + (k >> 2) * 1.2; c.z = (k % 2 ? 0.5 : -0.5); c.y = roofAt(c.x); c.face = PI / 2; });
         rcam(); say('THE CONDUCTOR', 'Outlaws on the roof! Get up there, boys!', 2.6);
       },
       pad(c) { return c.st === 'roof' ? { kind: 'stick', hint: 'Move', buttons: [{ label: 'PUNCH', sub: 'knock guards off' }, { label: 'DUCK', sub: 'hold it for low bridges' }] } : { kind: 'wait', title: 'OFF THE TRAIN', body: 'You climb back on by yourself.' }; },
@@ -751,7 +777,7 @@ export default {
           const h = S.hz, x0 = h.x; h.x -= VT * dt; (h.k === 'bridge' ? HAZ.bridge : HAZ.tower).position.x = h.x;
           const front = on.length ? Math.max(...on.map(c => c.x)) : 0;
           if (!h.warned && h.x - front < 42) { h.warned = true; big(h.k === 'bridge' ? 'LOW BRIDGE!' : 'WATER TOWER!', 'DUCK!', 1.5, 'red'); snd('tj-bell', 'ding', 0.5); for (const c of on) tag(c, 'DUCK!', 1.8); }
-          for (const c of C) if (c.st === 'roof' && x0 > c.x && h.x <= c.x) { if (c.k.duck && c.y < ROOF + 0.6) { earn(25, '', c); pow(c.x, c.y + 1.5, c.z, 'PHEW', 'gold'); } else clothesline(c, h.k); }
+          for (const c of C) if (c.st === 'roof' && x0 > c.x && h.x <= c.x) { if (st - (c.k.duckT ?? -9) < 0.25) { earn(25, '', c); pow(c.x, c.y + 1.5, c.z, 'PHEW', 'gold'); } else clothesline(c, h.k); }
           for (const g of GD) if (onRoof(g) && x0 > g.x && h.x <= g.x) { guardOff(g, null, -7); earn(75, 'SWEPT'); g.p.tilt = -1.2; if (S.left > 0) {} }
           if (h.x < -70) { S.hz = null; S.hzT = test ? 3 : 7 + rnd() * 2.5; HAZ.bridge.visible = HAZ.tower.visible = false; }
         }
@@ -776,7 +802,7 @@ export default {
       if (c.inv > 0) c.inv -= dt;
       if (c.stun > 0) { c.stun -= dt; c.vx *= 1 - Math.min(1, dt * 3); c.vz *= 1 - Math.min(1, dt * 3); }
       else if (c.k.dive > 0) { c.k.dive -= dt; if (c.k.dive <= 0) { c.stun = 0.35; c.vx *= 0.2; c.vz *= 0.2; } }
-      else { const I = c.I; c.vx += (I.x * max - c.vx) * Math.min(1, dt * 10); c.vz += (-I.y * max - c.vz) * Math.min(1, dt * 10); if (Math.hypot(I.x, I.y) > 0.2) c.face = Math.atan2(I.x, -I.y); }
+      else { const I = c.I; c.vx += (I.x * max - c.vx) * Math.min(1, dt * 15); c.vz += (-I.y * max - c.vz) * Math.min(1, dt * 15); if (Math.hypot(I.x, I.y) > 0.2) c.face = Math.atan2(I.x, -I.y); }
       c.x = clamp(c.x + c.vx * dt, -6.1, 6.1); c.z = clamp(c.z + c.vz * dt, -2.3, 2.5);
       if (Math.abs(c.x - SAFE.x) < 1.25 && c.z < SAFE.z + 0.85) c.z = SAFE.z + 0.85; // the safe is solid
       for (const cv of COVER) { const hx = cv.k === 'sacks' ? 1.15 : 0.95, hz = 0.55; if (Math.abs(c.x - cv.x) < hx && Math.abs(c.z - cv.z) < hz) { const ox = hx - Math.abs(c.x - cv.x), oz = hz - Math.abs(c.z - cv.z); if (ox < oz) c.x = cv.x + Math.sign(c.x - cv.x || 1) * hx; else c.z = cv.z + Math.sign(c.z - cv.z || 1) * hz; } }
@@ -801,7 +827,7 @@ export default {
     sc.safe = {
       sets: ['car'],
       enter() {
-        ringsOn = true; GOLD.length = 0; S.ph = 'pack'; S.pack = 0; S.fuseAt = 9; S.boomAt = 14; S.slots = Math.max(1, n - 1); S.tiny = null; S.door = null;
+        ringsOn = true; GOLD.length = 0; S.ph = 'pack'; S.pack = 0; S.packT = 0; S.fuseAt = 9; S.boomAt = 14; S.slots = Math.max(1, n - 1); S.tiny = null; S.door = null;
         CAR.hinge.rotation.set(0, 0, 0); CAR.door.position.set(0, 0, 0); CAR.door.rotation.set(0, 0, 0); CAR.dyn.count = 0; SPOTS.forEach(s => { s.by = null; });
         C.forEach((c, k) => { c.st = 'drop'; c.x = -4.6 + (k % 4) * 1.4 + (k >> 2) * 0.7; c.z = 1.2 + (k % 2) * 0.7; c.y = 4.2 + k * 0.45; c.vy = 0; c.face = PI; c.k.held = 0; });
         lightAt(0, 0, 0, 9, 40); key.intensity = 1.7; hemi.intensity = 1.5; aim(V(0, 3.1, 9.9), V(0, 1.3, -0.4)); scene.fog = new THREE.Fog(0x000000, 1e4, 2e4); // (fog too far to see, not none: a cut out of fog and back had every shader in view made again)
@@ -829,7 +855,7 @@ export default {
           carMove(c, dt, c.k.held > 2 ? 3.4 : 4.2);
           if (S.ph === 'pack' && c.I.p0 && c.stun <= 0) {
             const d = Math.hypot(c.x - SAFE_AT.x, c.z - SAFE_AT.z);
-            if (d < 1.7) { c.k.packT = st; c.face = PI; S.pack += 1 / (4.5 * Math.max(1, n)); c.s.packs++; if (S.pack <= 1.05) earn(15, '', c); snd('tj-wood', 'thud', 0.25, 1.3); pow(c.x, 2.2, c.z, S.pack > 1.25 ? 'TOO MUCH!' : 'STUFF!', S.pack > 1.25 ? 'red' : 'gold'); }
+            if (d < 1.7) { c.k.packT = S.packT = st; c.face = PI; S.pack += 1 / (4.5 * Math.max(1, n)); c.s.packs++; if (S.pack <= 1.05) earn(15, '', c); snd('tj-wood', 'thud', 0.25, 1.3); pow(c.x, 2.2, c.z, S.pack > 1.25 ? 'TOO MUCH!' : 'STUFF!', S.pack > 1.25 ? 'red' : 'gold'); }
             else tag(c, 'GET TO THE SAFE', 0.8);
           }
           if (S.ph === 'fuse' && !c.k.cover) for (const s of SPOTS.slice(0, S.slots)) if (!s.by && Math.hypot(s.x - c.x, s.z - c.z) < 0.5) { s.by = c; c.k.cover = s; c.x = s.x; c.z = s.z; c.vx = c.vz = 0; c.face = Math.atan2(s.x - SAFE.x, s.z - SAFE.z) + PI; tag(c, 'SAFE', 1); break; }
@@ -847,7 +873,9 @@ export default {
           paintDyn(); const p = S.pack, v = p < 0.75 ? 'NEEDS MORE' : p <= 1.25 ? 'JUST RIGHT, STOP' : 'TOO MUCH!';
           meter('DYNAMITE', p / 1.5, { zone: [0.5, 1.25 / 1.5], val: v, cls: p > 1.25 ? 'hot' : '' });
           for (const c of C) bar(c, null);
+          if (t > 3 && p >= 0.75 && st - S.packT > 1.4) S.fuseAt = t; // packed, and nobody wants to add to it: no sense in waiting for the clock
           if (t >= S.fuseAt) {
+            S.boomAt = t + 5; S.len = Math.min(S.len, (S.boomAt + 16) * LEN);
             S.ph = 'fuse'; padAll(); big('FUSE IS LIT!', 'RUN TO A GOLD RING!', 1.6, 'red'); snd('tj-bell', 'ding', 0.5);
             EXTRA_RINGS = SPOTS.slice(0, S.slots).map(s => ({ x: s.x, z: s.z, col: 0xffd23a, s: 1.2 }));
             say('', S.slots < n ? `${S.slots} gold rings. ${n} of you.` : 'One gold ring each.', 2.4);
@@ -887,7 +915,7 @@ export default {
       else { S.door = { vx: 1.2, vy: 7, vz: 1.5, w: -6 }; if (p > 1.25) { big('TOO MUCH!', '', 1.4, 'red'); earn(-100, 'THE ROOF'); spray(0, 4, 0, 16, [0x5a3a22, 0x2a2622, 0x8a6a44], { sp: 8, up: 7, s: 0.2 }); } else big('KA-BOOM', 'GRAB THE GOLD!', 1.4, 'gold'); }
       for (let i = 0; i < gold; i++) addGold('bar', SAFE.x + (rnd() - 0.5) * 1.2, 1.0 + rnd() * 1.2, SAFE.z + 0.9);
       for (let i = 0; i < bags; i++) addGold('bag', SAFE.x + (rnd() - 0.5) * 0.8, 0.8, SAFE.z + 0.9);
-      if (p >= 0.55) { const pp = { k: 'guard', x: SAFE.x, y: 0, z: SAFE.z + 0.3, yaw: 0, sc: 0.5, hat: null, hats: 0 }; NPC.push(pp); S.tiny = { p: pp, x: SAFE.x, z: SAFE.z + 0.9, live: true, t: 0.6, tx: 0, tz: 1.5, vx: 0, vy: 0, vz: 0 }; setTimeout(() => { if (S && S.tiny && S.tiny.live) say('A VERY SMALL GUARD', 'You will never take me alive!', 2); }, 900); }
+      if (p >= 0.55) { const pp = { k: 'guard', x: SAFE.x, y: 0, z: SAFE.z + 0.3, yaw: 0, sc: 0.5, hat: null, hats: 0 }; NPC.push(pp); S.tiny = { p: pp, x: SAFE.x, z: SAFE.z + 0.9, live: true, t: 0.6, tx: 0, tz: 1.5, vx: 0, vy: 0, vz: 0 }; soon(0.9, () => { if (S.tiny && S.tiny.live) say('A VERY SMALL GUARD', 'You will never take me alive!', 2); }); }
       else S.tiny = null;
     }
 
@@ -896,9 +924,9 @@ export default {
     const PHAT = 0x6a4a2a, MHAT = 0x1c1c22;
     function addRider(k) {
       const h = horseFree(); if (!h) return null; const marshal = k === S.marshalAt, thrower = !marshal && k % 3 === 2;
-      Object.assign(h, { on: true, x: -75 - rnd() * 20, z: 7 + rnd() * 12, y: 0, yaw: 0, v: VT + 10, vz: 0, gait: 1.1, rear: 0, sc: 1, rider: 'npc', blanket: marshal ? 0x2a2a3a : 0x8a6a4a });
+      Object.assign(h, { on: true, x: -34 - rnd() * 14, z: 8 + rnd() * 9, y: 0, yaw: 0, v: VT + 12, vz: 0, gait: 1.1, rear: 0, sc: 1, rider: 'npc', blanket: marshal ? 0x2a2a3a : 0x8a6a4a });
       const p = { k: 'rider', x: h.x, y: 2, z: h.z, yaw: PI / 2, sc: 1, hat: marshal ? MHAT : PHAT, hats: marshal ? 3 : 1 }; NPC.push(p);
-      const r = { h, p, marshal, thrower, tx: -14 + rnd() * 36, tz: 7 + rnd() * 13, st: 'come', t: 0, ph: rnd() * 6 }; PS.push(r);
+      const r = { h, p, marshal, thrower, tx: -9 + rnd() * 25, tz: 8 + rnd() * 10, st: 'come', t: 0, ph: rnd() * 6 }; PS.push(r);
       if (marshal) { say('THE MARSHAL', 'Nobody robs a train in my county!', 2.4); big('THE MARSHAL', 'three hats. shoot them all.', 1.6, 'gold'); }
       return r;
     }
@@ -923,10 +951,10 @@ export default {
     sc.posse = {
       sets: ['desert', 'train'],
       enter() {
-        scrollV = VT; bitSlide = VT; PS.length = 0; DYN.length = 0; crosshairs(true); tagsOn = true; polesOn = false;
-        S.total = Math.max(4, Math.min(21, 7 + 2 * n) * (test ? 0.5 : 1) | 0); S.left = S.total; S.cap = 4 + Math.ceil(n / 2); S.spawnT = test ? 0.5 : 1.6; S.marshalAt = Math.floor(S.total * 0.6); S.clear = false;
+        scrollV = VT; bitSlide = VT; PS.length = 0; DYN.length = 0; crosshairs(true, true); tagsOn = true; polesOn = false;
+        S.total = Math.max(4, Math.min(21, 7 + 2 * n) * (test ? 0.5 : 1) | 0); S.left = S.total; S.cap = 4 + Math.ceil(n / 2); S.spawnT = test ? 0.5 : 0.7; S.marshalAt = Math.floor(S.total * 0.6); S.clear = false;
         C.forEach((c, k) => { c.st = 'gun'; c.x = (n > 1 ? -5.5 + 15 * k / (n - 1) : 4); c.z = -0.35; c.y = roofAt(c.x); c.face = 0; c.k.cd = 0; });
-        aim(V(3, ROOF + 4.4, -10.5), V(3, 1.6, 13)); CAM.wfov = 56; lightAt(3, 0, 6, 26);
+        aim(V(3.4, ROOF + 5.4, -9.8), V(3.4, 2.4, 13)); CAM.wfov = 56; lightAt(3, 0, 6, 26);
         say('', 'The posse. Fresh horses, fresh hats, and a grudge.', 2.4);
       },
       pad() { return { kind: 'stick', hint: 'Aim', buttons: [{ label: 'FIRE', sub: 'tap it to shoot' }] }; },
@@ -940,13 +968,13 @@ export default {
       },
       step(dt) {
         EXTRA_RINGS = []; // rebuilt every frame: aiming riders add theirs
+        MARKS.length = 0; for (const d of DYN) mark(d.x, d.y, d.z, 0.6, d); for (const r of PS) if (r.p.hats > 0) { const h = hatTop(r); mark(h.x, h.y, h.z, 0.55, r); } // (also riders still coming up: a hat that is in the picture can be shot)
         for (const c of C) {
           if (c.stun > 0) c.stun -= dt; c.k.kick = Math.max(0, (c.k.kick || 0) - dt * 6); c.k.cd -= dt; steerXh(c, dt);
           c.ch.root.position.set(c.x, c.y, c.z); c.ch.root.rotation.set(0, Math.atan2((c.hx / innerWidth - 0.5) * -1.2, 1), 0); c.ch.st.move = c.stun > 0 ? 'sit' : 'stand'; c.aim = c.stun <= 0;
           if (c.I.p0 && c.stun <= 0 && c.k.cd <= 0) {
             c.k.cd = 0.22; c.k.kick = 1;
-            const tg = [...DYN.map(d => ({ x: d.x, y: d.y, z: d.z, r: 0.6, o: d })), ...PS.filter(r => r.p.hats > 0 && r.st !== 'come').map(r => ({ ...hatTop(r).clone(), r: 0.55, o: r }))];
-            const hit = shoot(c, tg, 30); if (hit) { if (DYN.includes(hit.o)) dynBoom(hit.o, c); else hatShot(hit.o, c); }
+            const hit = shoot(c, 30); if (hit) { if (DYN.includes(hit.o)) dynBoom(hit.o, c); else hatShot(hit.o, c); }
           }
         }
         // riders: come up from behind, ride alongside, aim (a glint), shoot a hat off, or throw dynamite; hatless, they give up
@@ -955,7 +983,7 @@ export default {
         const standing = C.filter(c => c.stun <= 0);
         for (let i = PS.length - 1; i >= 0; i--) {
           const r = PS[i], h = r.h, p = r.p; r.t += dt; r.ph += dt;
-          if (r.st === 'come') { h.v = ease(h.v, VT + 9, 2, dt); if (h.x > r.tx - 3) { r.st = 'ride'; r.t = -0.5 - rnd(); } }
+          if (r.st === 'come') { h.v = ease(h.v, VT + 12, 2, dt); if (h.x > r.tx - 3) { r.st = 'ride'; r.t = -0.5 - rnd(); } }
           else if (r.st === 'ride' || r.st === 'aim') { h.v = ease(h.v, VT + (r.tx - h.x) * 0.5 + Math.sin(r.ph * 0.7) * 1.5, 2, dt); r.tz += Math.sin(r.ph * 0.9) * dt * 0.8; }
           else if (r.st === 'flee') { h.v = ease(h.v, VT - 9, 1.2, dt); r.tz += dt * 3; }
           h.vz = ease(h.vz, clamp(r.tz - h.z, -3, 3), 2, dt); h.x += (h.v - VT) * dt; h.z += h.vz * dt; h.yaw = -Math.atan2(h.vz, h.v) * 1.4; h.gait = clamp(h.v / 22, 0.5, 1.3);
@@ -987,7 +1015,7 @@ export default {
       sets: ['desert', 'train', 'law'],
       enter() {
         S.p = 0.4; S.gap = test ? 70 : 110; S.vG = speedOf(0.4); S.vL = 26; S.rearV = 0; S.cow = null; S.cowT = test ? 2 : 4; S.blowT = 0; S.slowT = 0; S.camT = 0; S.boardT = 0;
-        if (!cowM) { cowM = new THREE.Mesh(keep(A.cowGeo()), SKIN); cowM.castShadow = true; scene.add(cowM); } cowM.visible = false;
+        if (!cowM) { cowM = new THREE.Mesh(keep(A.cowGeo()), SKIN); cowM.castShadow = true; cowM.scale.setScalar(1.5); scene.add(cowM); } cowM.visible = false;
         C.forEach((c, k) => { c.st = 'coal'; c.x = 15.9 + (k >> 1) * 1.25; c.z = k % 2 ? 0.55 : -0.55; c.y = roofAt(c.x); c.tool = 'shovel'; });
         fireM.visible = true; scrollV = S.vG; bitSlide = scrollV; say('', 'Uncouple the cars. The law has a train too.', 2.4); snd('tj-metal', 'thud', 0.6);
         steamCam(true);
@@ -1007,10 +1035,11 @@ export default {
         S.p = Math.max(0, S.p - 0.11 * dt); S.blowT -= dt; S.slowT -= dt;
         for (const c of C) {
           if (c.stun > 0) c.stun -= dt; const pt = st - (c.k.shovT ?? -9);
+          { const go = c.stun <= 0 && pt > 0.32 ? 2.6 : 0; c.vx += (c.I.x * go - c.vx) * Math.min(1, dt * 12); c.vz += (-c.I.y * go - c.vz) * Math.min(1, dt * 12); c.x = clamp(c.x + c.vx * dt, 15.5, 20.1); c.z = clamp(c.z + c.vz * dt, -0.95, 0.95); } // (the stick walks you about on the coal)
           if (c.I.p0 && c.stun <= 0 && pt > 0.18) { c.k.shovT = st; S.p += 0.32 / Math.max(1, n); c.s.shovels++; if (S.p > 0.5 && S.p < 0.9) earn(10, '', c); spray(c.x + 0.8, c.y + 1.0, c.z, 3, [0x1d1b19, 0x2a2622], { sp: 1.2, up: 2, s: 0.12, life: 0.5 }); for (let k = 0; k < 2; k++) fireS.add({ x: CARS.loco[0] + 2.5, y: 1.9, z: (rnd() - 0.5) * 0.4, vx: -0.5, vy: 1.5, life: 0.4, s0: 0.5, s1: 1.1, c0: 0xffd060, c1: 0xff4010, a: 0.9, drag: 2 }); }
           if (c.I.p1) tootCow(c);
           const ch = c.ch; ch.root.position.set(c.x, c.y, c.z); ch.root.rotation.set(0, PI / 2, 0);
-          if (c.stun > 0) ch.st.move = 'sit'; else if (pt < 0.32) { ch.st.move = 'swing'; ch.st.swingT = pt / 0.32; } else ch.st.move = 'stand';
+          if (c.stun > 0) ch.st.move = 'sit'; else if (pt < 0.32) { ch.st.move = 'swing'; ch.st.swingT = pt / 0.32; } else { ch.st.move = Math.hypot(c.vx, c.vz) > 0.5 ? 'run' : 'stand'; ch.st.rate = 9; }
         }
         if (S.p > 1 && S.blowT <= 0) {
           S.blowT = 1.5; S.p = 0.45; earn(-100, 'BOILER'); big('BOILER BLEW!', 'too much coal', 1.4, 'red'); CAM.shake = 0.6; snd('tj-boom', 'thud', 0.5);
@@ -1029,7 +1058,7 @@ export default {
         const cw = S.cow;
         if (cw) {
           cw.x -= scrollV * dt;
-          if (!cw.warned && cw.x - NOSE < 95) { cw.warned = true; big('COW ON THE TRACK!', 'TAP WHISTLE!', 1.6, 'red'); ctx.noise({ dur: 0.3, vol: 0.08, f: 300 }); }
+          if (!cw.warned && cw.x - NOSE < 95) { cw.warned = true; aim(V(11, 8.6, 3.4), V(46, 1.2, 0), 9); CAM.wfov = 38; S.camT = 3.4; snap(); flash(0.2); big('COW ON THE TRACK!', 'TAP WHISTLE!', 1.6, 'red'); ctx.noise({ dur: 0.3, vol: 0.08, f: 300 }); }
           if (cw.gone) { cw.z += 5 * dt; cowM.rotation.y = 0; }
           else if (cw.fly) { cw.vy -= 12 * dt; cw.y += cw.vy * dt; cw.r += dt * 7; cw.x += (scrollV * 0.6) * dt; }
           else if (cw.x < NOSE + 1) { cw.fly = true; cw.vy = 11; S.slowT = 2; earn(-100, 'COW'); pow(NOSE, 3, 0, 'MOOOO!', 'red'); CAM.shake = 0.6; snd('tj-punch3', 'thud', 0.8); for (const c of C) if (rnd() < 0.5) { c.stun = 0.6; } }
@@ -1059,10 +1088,10 @@ export default {
     // ---------- 6. THE BRIDGE: the law's train comes over the trestle. Push the plunger: half the gang has to ----------
     let lawLate = false;
     sc.bridge = {
-      sets: ['canyon', 'train', 'law'], noPush: true,
+      sets: ['canyon', 'train', 'law'], noPush: true, noClk: true,
       enter() {
-        S.ph = 'cross'; S.v = 24; S.lawV = 15; S.law = false; S.blown = null; S.pressed = new Set(); S.need = Math.max(1, Math.ceil(n / 2)); S.fall = 0; S.endT = -1;
-        REAR.visible = false; TR.position.x = -150; TRAINS[0].v = S.v; LT.visible = false; ground.visible = false;
+        S.ph = 'cross'; S.v = 24; S.lawV = 16; S.law = false; S.blown = null; S.pressed = new Set(); S.need = Math.max(1, Math.ceil(n / 2)); S.fall = 0; S.endT = -1;
+        REAR.visible = false; TR.position.x = -92; TRAINS[0].v = S.v; LT.visible = false; ground.visible = false;
         CAN.mid.forEach((m, i) => { m.position.set(i ? 4 : -4, 0, 0); m.rotation.set(0, 0, 0); m.userData.vy = 0; }); CAN.handle.position.y = 0.4;
         C.forEach((c, k) => { c.st = 'plunger'; const a = -0.9 + 1.8 * (n > 1 ? k / (n - 1) : 0.5); c.x = PLUNGER.x + 1.6 + Math.cos(a) * 1.8; c.z = PLUNGER.z + 1.2 + Math.sin(a) * 2.2; c.y = 0; });
         aim(V(-12, 9, 62), V(4, -6, 0)); CAM.wfov = 48; lightAt(20, 0, 0, 70, 200);
@@ -1079,9 +1108,10 @@ export default {
         const t = tt(), k = dt / LEN;
         // the gang's train crosses and goes on without them
         if (TR.visible) { TR.position.x += S.v * k; TRAINS[0].v = S.v / LEN; if (TR.position.x > 360) TR.visible = false; }
-        if (S.ph === 'cross' && t > 6.5) { S.ph = 'wait'; S.law = true; LT.visible = true; LT.position.set(-262 - NOSE, 0, 0); aim(V(73, 5.2, 21), V(-18, -2, -1)); CAM.wfov = 42; snap(); flash(0.2); whistle(0.04); say('', 'Here comes the law. Wait for it…', 2.4); }
+        if (S.ph === 'cross' && t > 5.4) { S.ph = 'wait'; S.law = true; LT.visible = true; LT.position.set(-128 - NOSE, 0, 0); aim(V(66.5, 4.4, 17.5), V(4, 0.4, -1)); CAM.wfov = 40; snap(); flash(0.2); whistle(0.04); say('', 'Here comes the law. Wait for it…', 2.4); }
         if (S.law && !S.blown) { LT.position.x += S.lawV * k; TRAINS[1].v = S.lawV / LEN; }
         const nose = LT.position.x + NOSE;
+        if (S.law && !S.blown) { const d = Math.max(0, -nose); CAM.wfov = lerp(26, 40, clamp(d / 110, 0, 1)); meter('THE DYNAMITE', (110 - d) / 120, { zone: [(110 - 22) / 120, 110 / 120], val: `${Math.round(d)} M`, cls: d < 22 ? 'hot' : '' }); } else meter(null);
         // pushing the plunger
         for (const c of C) {
           const ch = c.ch; ch.root.position.set(c.x, 0, c.z); ch.root.rotation.set(0, -PI / 2 + 0.25, 0);
@@ -1098,15 +1128,15 @@ export default {
         if (S.blown) stepBlown(dt);
       },
       timeUp() { if (!S.blown) blowBridge(LT.position.x + NOSE); return 'wait'; },
-      exit() { paintList(null); LT.rotation.set(0, 0, 0); ground.visible = true; },
+      exit() { paintList(null); meter(null); LT.rotation.set(0, 0, 0); ground.visible = true; },
     };
     function blowBridge(nose) {
-      const g = bridgeGrade(-nose); S.blown = { g, t: st, nose, v: S.lawV, stop: null }; lawLate = g.k === 'late';
+      const g = bridgeGrade(-nose); S.blown = { g, t: st, nose, v: S.lawV, stop: null }; paintList(null); lawLate = g.k === 'late';
       blast(0, -0.4, 1.6, 5, 12, null); blast(-3, -2, 0, 3.5, 6); fireS.add({ x: 0, y: 2, z: 0, life: 0.5, s0: 18, s1: 26, c0: 0xffffff, c1: 0xffb050, a: 0.8, drag: 0, fade: 0.3 });
       for (const m of CAN.mid) m.userData.vy = 2 + rnd() * 2;
       const by = [...S.pressed]; if (!by.length) by.push(...C);
-      for (const c of by) { earn(g.pay / by.length, '', c); if (g.k === 'perfect') c.s.perfect++; if (g.k === 'early') { c.s.early++; tag(c, 'JUMPED THE GUN', 2); } }
-      earn(0, g.line); big(g.k === 'perfect' ? 'RIGHT ON THE EDGE!' : g.k === 'good' ? 'THE BRIDGE IS GONE' : g.k === 'early' ? 'A LITTLE EARLY…' : 'THEY JUMPED IT?!', money(g.pay), 2.2, g.k === 'perfect' || g.k === 'good' ? 'gold' : 'red');
+      let left = g.pay; by.forEach((c, i) => { const m = Math.round(left / (by.length - i)); left -= m; earn(m, '', c); if (g.k === 'perfect') c.s.perfect++; if (g.k === 'early') { c.s.early++; tag(c, 'JUMPED THE GUN', 2); } });
+      earn(0, g.line, null, g.pay); big(g.k === 'perfect' ? 'RIGHT ON THE EDGE!' : g.k === 'good' ? 'THE BRIDGE IS GONE' : g.k === 'early' ? 'A LITTLE EARLY…' : 'THEY JUMPED IT?!', money(g.pay), 2.2, g.k === 'perfect' || g.k === 'good' ? 'gold' : 'red');
       aim(V(-10, 6, 34), V(-4, -4, 0)); CAM.wfov = 50; snap(); CAM.shake = 1.3;
       // how the law's train stops: hard on the edge, short of it, well short, or not at all (and over it)
       const v = S.lawV; if (g.k === 'perfect') S.blown.dec = 40; else if (g.k === 'good') S.blown.dec = Math.min(60, v * v / (2 * Math.max(0.5, -9 - nose))); else if (g.k === 'early') S.blown.dec = Math.max(5, v * v / (2 * Math.max(1, -16 - nose))); else S.blown.dec = 0;
@@ -1124,7 +1154,7 @@ export default {
     // ---------- 7. END OF THE LINE: the brakes were more of a suggestion. Jump before the buffers ----------
     const STOP = -6;
     sc.crash = {
-      sets: ['ground', 'rails', 'train', 'station', 'town', 'weeds'], noPush: true,
+      sets: ['ground', 'rails', 'train', 'station', 'town', 'weeds'], noPush: true, noClk: true,
       enter() {
         REAR.visible = false; track.position.x = STOP - 1600; S.nose = -150; S.v = 24; S.hit = false; S.hitT = 0; S.slide = 0;
         C.forEach((c, k) => { c.st = 'roof'; c.lx = CARS.express[0] + 1.2 + (n > 1 ? 8.6 * k / (n - 1) : 4); c.z = (k % 2 ? 0.45 : -0.45); c.y = ROOF + 0.07; });
@@ -1166,7 +1196,7 @@ export default {
       const disc = v * v - 2 * a * d; if (disc < 0) return d / 8; return (v - Math.sqrt(disc)) / a;
     }
     function jumpOff(c, T0) {
-      c.st = 'jump'; c.x = TR.position.x + c.lx; c.vx = S.v * 0.8; c.vz = 5 + rnd() * 2; c.vy = 4.5; c.s.jumped++;
+      c.st = 'jump'; c.x = TR.position.x + c.lx; c.vx = S.v * 0.8; c.vz = -5 - rnd() * 2; c.vy = 4.5; c.s.jumped++;
       if (T0 > 2.6) { earn(50, 'TUMBLED', c); tag(c, 'TOO SOON', 1.6); }
       else if (T0 > 0.4) { earn(200 + (2.6 - T0) / 2.2 * 100, 'JUMPED', c); tag(c, 'NICE', 1.2); }
       else { earn(400, 'CLOSE ONE', c); tag(c, 'CLOSE ONE!', 1.6); pow(c.x, c.y + 2, c.z, 'WHOA!', 'gold'); }
@@ -1179,9 +1209,9 @@ export default {
       const rode = C.filter(c => c.st === 'roof');
       for (const c of rode) { c.st = 'rode'; c.x = TR.position.x + c.lx; c.vx = 14 + rnd() * 4; c.vz = (rnd() - 0.5) * 6; c.vy = 7; c.s.rode = 1; tag(c, 'RODE IT IN', 2.2); hatOff(c, 6, 0, 0); ctx.vibrate(c.seat, 300); pad(c); }
       big('END OF THE LINE', rode.length ? `${names(rode)} rode it in` : 'everybody off!', 2, rode.length ? 'red' : 'gold');
-      aim(V(-16, 6, 25), V(4, 2, 2)); snap(); CAM.wfov = 50;
+      aim(V(-27, 7, -23), V(-11, 1.4, 0)); CAM.wfov = 50; snap(); lightAt(-14, 0, 0, 30, 100, -1);
     }
-    function ccam(first) { if (S.hit) return; const x = S.nose; aim(V(x - 11, 5.2, 19), V(x - 4, 2.2, 0), first ? 9 : 5); lightAt(x - 6, 0, 0, 30, 100); if (first) snap(); }
+    function ccam(first) { if (S.hit) return; const x = S.nose; aim(V(x - 17, 5.6, -21), V(x - 13.5, 2.5, 0), first ? 9 : 5); lightAt(x - 12, 0, 0, 30, 100, -1); if (first) snap(); }
 
     // ---------- 8. MAIN STREET: deputies in every window. Shoot their hats off, duck when one draws a bead ----------
     const DEP = []; // deputies: { p, spot: [x, y, z, kind], y0, y1, st: rise up aim down hit gone, t, aimT, tg }
@@ -1218,15 +1248,16 @@ export default {
       step(dt) {
         EXTRA_RINGS = [];
         const cv = COVERS[S.cv];
+        MARKS.length = 0;
+        if (S.moving < 0) { for (const d of DEP) if (depLive(d) && d.p.hats > 0) { const h = depHat(d); mark(h.x, h.y, h.z, 0.55, d); } BOTTLES.forEach((b, i) => { if (S.bottles[i]) mark(b[0], b[1] + 0.15, b[2], 0.3, 'b' + i); }); if (S.bell) mark(BELL[0], BELL[1], BELL[2], 0.9, 'bell'); }
         for (const c of C) {
-          if (c.stun > 0) c.stun -= dt; c.k.kick = Math.max(0, (c.k.kick || 0) - dt * 6); c.k.cd -= dt; c.k.duck = c.I.d1 && c.stun <= 0 && S.moving < 0;
+          if (c.stun > 0) c.stun -= dt; c.k.kick = Math.max(0, (c.k.kick || 0) - dt * 6); c.k.cd -= dt; c.k.duck = c.I.d1 && c.stun <= 0 && S.moving < 0; if (c.k.duck) c.k.duckT = st;
           if (!c.k.duck) steerXh(c, dt);
           const ch = c.ch; ch.root.position.set(c.x, 0, c.z); ch.root.rotation.set(0, PI / 2 - (c.hx / innerWidth - 0.5) * 0.9, 0);
           ch.st.move = S.moving >= 0 ? 'run' : c.stun > 0 ? 'sit' : c.k.duck ? 'duck' : 'stand'; c.aim = S.moving < 0 && !c.k.duck && c.stun <= 0;
           if (c.I.p0 && c.aim && c.k.cd <= 0) {
             c.k.cd = 0.22; c.k.kick = 1;
-            const tg = [...DEP.filter(d => depLive(d) && d.p.hats > 0).map(d => ({ ...depHat(d), r: 0.55, o: d })), ...BOTTLES.map((b, i) => S.bottles[i] ? { x: b[0], y: b[1] + 0.15, z: b[2], r: 0.3, o: 'b' + i } : null).filter(Boolean), ...(S.bell ? [{ x: BELL[0], y: BELL[1], z: BELL[2], r: 0.9, o: 'bell' }] : [])];
-            const hit = shoot(c, tg, 40);
+            const hit = shoot(c, 40);
             if (hit) {
               if (hit.o === 'bell') { S.bell = false; earn(100, 'DING!', c); c.s.hats++; snd('tj-bell', 'ding', 0.8); pow(BELL[0], BELL[1] + 1, BELL[2], 'DING!', 'gold'); }
               else if (typeof hit.o === 'string') { const i = +hit.o.slice(1); S.bottles[i] = false; paintBottles(); earn(50, 'BOTTLE', c); snd('tj-glass', 'ding', 0.5); spray(hit.x, hit.y, hit.z, 6, [0x3a7a3a, 0x8acf8a], { sp: 3, up: 2, s: 0.06, life: 0.8 }); }
@@ -1245,8 +1276,8 @@ export default {
           else if (d.st === 'up' && d.t > d.up) { const L = C.filter(c => c.stun <= 0); d.st = 'aim'; d.t = 0; d.tg = L.length ? L[(rnd() * L.length) | 0] : C[0]; tag(d.tg, 'DUCK!', 1.3); }
           else if (d.st === 'aim') {
             EXTRA_RINGS.push({ x: p.x, y: d.y1 + 0.05, z: p.z, col: 0xff3030, s: 1.4 + Math.sin(T * 14) * 0.15 });
-            if (d.t > 1.2) { const c = d.tg; d.st = 'down'; d.t = 0; bang(0.3); spark(p.x, p.y + 1.3, p.z, 0.8, 0xffe08a, 0.08); line(V(p.x, p.y + 1.3, p.z), V(c.x, c.k.duck ? 0.8 : 2, c.z), 0xfff2a0, 0.08);
-              if (c.k.duck) { pow(cv.x, 1.6, c.z, 'PING!', 'gold'); spark(cv.x - 0.3, 1.2, c.z, 0.5); }
+            if (d.t > 1.2) { const c = d.tg; d.st = 'down'; d.t = 0; bang(0.3); spark(p.x, p.y + 1.3, p.z, 0.8, 0xffe08a, 0.08); const low = st - (c.k.duckT ?? -9) < 0.2; line(V(p.x, p.y + 1.3, p.z), V(c.x, low ? 0.8 : 2, c.z), 0xfff2a0, 0.08);
+              if (low) { pow(cv.x, 1.6, c.z, 'PING!', 'gold'); spark(cv.x - 0.3, 1.2, c.z, 0.5); }
               else if (c.hatOn) { hatOff(c, -3, 0, 0); c.s.hatoff++; tag(c, 'HAT GONE', 1.5); pow(c.x, 2.4, c.z, 'PTANG!', 'red'); ctx.vibrate(c.seat, 120); }
               else { c.stun = 0.8; tag(c, 'WINGED', 1.2); earn(-50, 'WINGED'); ctx.vibrate(c.seat, 160); } }
           }
@@ -1271,7 +1302,7 @@ export default {
     let SH = null;
     const LOSE = ['hat', 'gun', 'belt'];
     sc.noon = {
-      sets: ['town', 'ground'], noPush: true,
+      sets: ['town', 'ground'], noPush: true, noClk: true,
       enter() {
         if (!SH) { SH = A.makeSheriff(SKIN); scene.add(SH.root); }
         Object.assign(S, { round: 0, won: 0, ph: 'intro', t: 0, cutT: 0, drawSt: 0, sh: 0, fake: -1, runT: -1 });
@@ -1300,7 +1331,7 @@ export default {
         else if (S.ph === 'stare') {
           if (st > S.cutT) noonCut();
           if (S.fake > 0 && st > S.fake) { S.fake = -1; const crow = rnd() < 0.5; big(crow ? 'CAW!' : 'DING!', '', 0.6, 'fake'); if (crow) ctx.tone({ type: 'sawtooth', f0: 900, f1: 500, dur: 0.25, vol: 0.06 }); else snd('tj-bell', 'ding', 0.4, 1.6); }
-          if (st >= S.drawAt) { S.ph = 'draw'; S.drawSt = st; S.sh = G.shDraw ?? sheriffDraw(S.round, rnd); big('DRAW!', '', 0.9, 'draw'); snd('tj-sting', 'ding', 0.7); padAll(); aim(V(72, 2.0, 15), V(72, 2.0, 0)); CAM.wfov = 46; snap(); for (const c of C) c.tool = 'gun'; }
+          if (st >= S.drawAt) { S.ph = 'draw'; S.drawSt = st; S.sh = G.shDraw ?? sheriffDraw(S.round, rnd); big('DRAW!', '', 0.9, 'draw'); snd('tj-sting', 'ding', 0.7); padAll(); aim(V(71.6, 2.2, 18.5), V(71.6, 2.2, 0)); CAM.wfov = 46; snap(); for (const c of C) c.tool = 'gun'; }
         } else if (S.ph === 'draw') {
           const e = st - S.drawSt; SH.arms[1].rotation.x = -1.5 * clamp(e / S.sh, 0, 1);
           if (e >= S.sh) resolveRound();
@@ -1323,7 +1354,7 @@ export default {
       const k = (S.ck = (S.ck || 0) + 1) % 4, c = C[(rnd() * n) | 0]; S.cutT = st + (0.9 + rnd() * 0.6) * Math.max(0.4, Math.min(1, LEN));
       if (k === 1) { aim(V(79.2, 2.62, 0.3), V(82, 2.58, 0)); CAM.wfov = 22; }
       else if (k === 2) { c.head.updateWorldMatrix(true, false); const h = c.head.getWorldPosition(new THREE.Vector3()); aim(V(h.x + 2, h.y + 0.05, h.z + 0.25), h); CAM.wfov = 24; }
-      else if (k === 3) { aim(V(c.x + 1.8, 0.9, c.z + 1.3), V(c.x, 0.85, c.z)); CAM.wfov = 30; }
+      else if (k === 3) { aim(V(c.x - 1.5, 0.95, c.z - 0.95), V(82, 1.7, 0)); CAM.wfov = 34; } // past a hip and its holster, to the Sheriff
       else { aim(V(66, 0.5, 6.5), V(82, 2.4, 0)); CAM.wfov = 40; }
       snap();
     }
@@ -1349,7 +1380,7 @@ export default {
     // ---------- 10. THE SPLIT: sunset, a campfire, a pile of gold. Split it fair, or take it all ----------
     let splitRes = null;
     sc.split = {
-      sets: ['ground', 'hill'], noPush: true,
+      sets: ['ground', 'hill'], noPush: true, noClk: true,
       enter() {
         skyMode(true); lightAt(0, 0, 0, 14, 60); tagsOn = true; S.ph = 'talk'; S.t = 0; S.pick = new Map(); S.order = []; S.shown = 0; S.res = null; splitRes = { kind: 'honor', thieves: [] };
         C.forEach((c, k) => { c.st = 'camp'; const a = PI * 0.55 + (k + 0.5) / n * PI * 1.1; c.x = Math.cos(a) * 2.4; c.z = Math.sin(a) * 2.4; c.y = 0; c.face = Math.atan2(-c.x, -c.z); c.k.go = 0; });
@@ -1369,8 +1400,9 @@ export default {
         if (Math.random() < 0.25) fireS.add({ x: (rnd() - 0.5) * 0.3, y: 0.6, z: (rnd() - 0.5) * 0.3, vy: 1.6, life: 0.6, s0: 0.3, s1: 0.1, c0: 0xffc040, c1: 0xff3000, a: 0.8, drag: 0.5 });
         if (S.ph === 'talk' && S.t > 2.6 * L) { S.ph = 'pick'; S.t = 0; padAll(); big('SPLIT IT OR TAKE IT?', 'PICK ON YOUR PHONE', 1.8, 'gold'); paintList('THE GOLD', C.map(c => [c, '…'])); }
         else if (S.ph === 'pick') {
-          for (const c of C) { if (S.pick.has(c)) continue; if (awake(c)) { c.k.pt ??= 1 + rnd() * 2.4; if (S.t > c.k.pt * L) choose(c, rnd() < 0.15 ? 'take' : 'split'); } }
-          if (S.pick.size >= n || S.t > 12 * L) { for (const c of C) if (!S.pick.has(c)) choose(c, 'split'); S.ph = 'reveal'; S.t = 0; aim(V(3.4, 1.8, 3.6), V(-1.3, 1.0, -0.2)); CAM.wfov = 46; snap(); say('', 'Hands where everyone can see them.', 1.8); }
+          for (const c of C) { if (S.pick.has(c)) continue; if (awake(c)) { /* (a phone that is asleep splits: the lone thief always wins, and nobody wins by sleeping) */ c.k.pt ??= 1 + rnd() * 2.4; if (S.t > c.k.pt * L) choose(c, c.seat.bot && rnd() < 0.15 ? 'take' : 'split'); } }
+          if (S.pick.size >= n || S.t > (L < 0.5 ? 12 * L : Math.max(9.5, 12 * L))) { // (the short version still leaves time to think it over)
+            for (const c of C) if (!S.pick.has(c)) choose(c, 'split'); S.ph = 'reveal'; S.t = 0; aim(V(3.4, 1.8, 3.6), V(-1.3, 1.0, -0.2)); CAM.wfov = 46; snap(); say('', 'Hands where everyone can see them.', 1.8); }
         } else if (S.ph === 'reveal') {
           const k = Math.floor(S.t / (0.75 * L)); while (S.shown < Math.min(n, k)) { const c = C[S.shown++], take = S.pick.get(c) === 'take'; tag(c, take ? 'TAKE IT ALL' : 'SPLIT IT', 9); c.el.classList.toggle('thief', take); snd(take ? 'tj-metal' : 'tj-gold', 'ding', 0.4); paintList('THE GOLD', C.map(o => [o, C.indexOf(o) < S.shown ? (S.pick.get(o) === 'take' ? 'TAKE IT ALL' : 'SPLIT IT') : '…', C.indexOf(o) < S.shown ? (S.pick.get(o) === 'take' ? 'bad' : 'ok') : ''])); }
           if (S.shown >= n && S.t > (n * 0.75 + 1) * L) settle();
@@ -1387,18 +1419,19 @@ export default {
           c.aim = !!(r && r.kind === 'standoff' && thief); c.tool = c.aim ? 'gun' : null;
         }
       },
-      timeUp() { if (S.ph === 'pick' || S.ph === 'talk') { for (const c of C) if (!S.pick.has(c)) choose(c, 'split'); settle(); } if (S.ph !== 'fin') { posters(); verdict(); } wrap(test ? 1 : 4); return 'wait'; },
+      timeUp() { if (S.ph === 'pick' || S.ph === 'talk') { for (const c of C) if (!S.pick.has(c)) choose(c, 'split'); settle(); } if (S.ph !== 'fin') { posters(); verdict(); S.ph = 'fin'; S.t = 0; } wrap(test ? 1 : 4); return 'wait'; },
       exit() { HILL.flame.visible = false; paintList(null); for (const c of C) c.el.classList.remove('thief'); },
     };
     function choose(c, id) { S.pick.set(c, id); S.order.push(c); pad(c); paintList('THE GOLD', C.map(o => [o, S.pick.has(o) ? '✓' : '…', S.pick.has(o) ? 'ok' : ''])); }
     function settle() {
-      if (S.res) return; const picks = C.map(c => ({ id: c.s.id, take: S.pick.get(c) === 'take' })), r = split(picks); S.res = r; splitRes = r; S.ph = 'result'; S.t = 0;
+      if (S.res) return; const picks = C.map(c => ({ id: c.s.id, take: S.pick.get(c) === 'take' })), r = split(picks); S.res = r; splitRes = r; S.ph = 'result'; S.t = 0; paintList(null); for (const c of C) if (!r.thieves.includes(c.s.id)) c.labT = 0;
+      if (r.kind !== 'thief') aim(V(3.9, 1.9, 4.1), V(-1.3, 1.65, -0.2)); // (faces and names under the words)
       if (r.kind === 'honor') { earn(1000, 'HONOR AMONG THIEVES'); big('HONOR AMONG THIEVES', 'everybody splits it', 2.2, 'gold'); say('', 'Fair shares. Who knew.', 2.2); snd('tj-win', 'ding', 0.6); }
       else if (r.kind === 'thief') { const c = C.find(c => c.s.id === r.thieves[0]); earn(1500, 'TOOK IT ALL', c); big(`${c.seat.name} TAKES IT ALL`, 'and rides into the sunset', 2.4, 'red'); say('', `${c.seat.name} is gone with the gold before anyone can stand up.`, 2.6); snd('tj-lose', 'ding', 0.6); aim(V(-2, 3, 9), V(-14, 1.5, -4)); CAM.wfov = 50; }
-      else { const th = C.filter(c => r.thieves.includes(c.s.id)); for (const c of th) { earn(-500, '', c); } big('STANDOFF', `${names(th)} draw on each other`, 2.2, 'red'); say('', 'Nobody gets the gold. Everybody gets shot at.', 2.4); setTimeout(() => { if (!G.done) for (const c of th) { bang(0.4); hatOff(c, (rnd() - 0.5) * 4, (rnd() - 0.5) * 4, 0); c.s.hatoff++; } }, 900); snd('tj-lose', 'ding', 0.6); }
+      else { const th = C.filter(c => r.thieves.includes(c.s.id)); for (const c of th) { earn(-500, '', c); } big('STANDOFF', `${names(th)} draw on each other`, 2.2, 'red'); say('', 'Nobody gets the gold. Everybody gets shot at.', 2.4); soon(0.9, () => { for (const c of th) { bang(0.4); hatOff(c, (rnd() - 0.5) * 4, (rnd() - 0.5) * 4, 0); c.s.hatoff++; } }); snd('tj-lose', 'ding', 0.6); }
     }
     function posters() {
-      if (el.posters.children.length) return; tagsOn = false; paintList(null);
+      if (el.posters.children.length) return; hud.classList.add('end'); tagsOn = false; paintList(null);
       const best = Math.max(0, ...C.map(c => c.s.pts)), thieves = (S.res || { thieves: [] }).thieves;
       el.posters.innerHTML = C.map((c, i) => `<div class="pst" style="--pc:${c.col};--d:${(i * 0.12).toFixed(2)}s"><i>WANTED</i><em>DEAD OR ALIVE</em><b>${esc(c.seat.name)}</b><u>${money(Math.max(0, c.s.pts))}</u><p>${esc(credit(c.s))}</p>${c.s.pts === best && best > 0 ? '<s>MOST WANTED</s>' : thieves.includes(c.s.id) ? '<s class="th">THIEF</s>' : ''}</div>`).join('');
       el.posters.className = 'posters on n' + Math.min(7, n); snd('tj-sting', 'ding', 0.4);
@@ -1429,11 +1462,11 @@ export default {
       if (G.done) return;
       T += dt;
       for (const c of C) c.I = input(c, dt);
-      stepScene(dt); if (G.done) return;
+      stepLater(dt); stepScene(dt); if (G.done) return; stepCam(dt);
       for (const c of C) if (c.ch.root.visible) { c.ch.update(T, dt); if (c.saddle) straddle(c); if (c.aim) aimArm(c); }
-      chimney(dt); stepDesert(dt); paintScenery(); paintHorses(dt); paintPeople(); stepHats(dt); paintWheels(dt); paintTools(); stepFx(dt); stepLines(dt); stepCam(dt); paintTags(dt); paintRings(); paintXh();
+      chimney(dt); stepDesert(dt); paintScenery(); paintHorses(dt); paintPeople(); stepHats(dt); paintWheels(dt); paintTools(); stepFx(dt); stepLines(dt); paintTags(dt); paintRings(); paintXh();
       const left = Math.max(0, S.len - st); el.tm.style.transform = `scaleX(${clamp(left / S.len, 0, 1).toFixed(3)})`;
-      const s = Math.ceil(left), clk = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (clk !== lastClk) { lastClk = clk; el.clk.textContent = clk; el.obj.classList.toggle('hurry', s <= 8 && s > 0 && ending < 0); if (s <= 8 && s > 0 && ending < 0 && !test) beep(s <= 3 ? 1320 : 990, 0.05, 0.03); }
+      const s = Math.ceil(left), clk = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (clk !== lastClk) { lastClk = clk; el.clk.textContent = clk; el.obj.classList.toggle('hurry', s <= 8 && s > 0 && ending < 0); if (s <= 8 && s > 0 && ending < 0 && !test && !S.noClk) beep(s <= 3 ? 1320 : 990, 0.05, 0.03); }
       if (T > subT) el.sub.classList.remove('on'); if (T > bigT) el.big.classList.remove('on'); if (cutT && T > cutT) { cutT = 0; hud.classList.remove('cut'); }
     };
     G.dispose = () => {
@@ -1443,7 +1476,7 @@ export default {
       scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
       for (const o of own) o.dispose && o.dispose(); scene.fog = null;
     };
-    G.resize = (w, h) => { camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    G.resize = (w, h) => { for (const c of C) if (c.xh) { c.hx = clamp(c.hx, w * 0.03, w * 0.97); c.hy = clamp(c.hy, h * 0.1, h * 0.9); } camera.aspect = w / h; camera.updateProjectionMatrix(); };
     G.onQuality = (lv, Q) => { key.castShadow = Q.sh; key.shadow.mapSize.set(Q.map, Q.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } };
     // test hooks
     G.skip = () => { if (S && ending < 0) ending = st; };

@@ -4,7 +4,7 @@
 // the movie, in order. len: seconds at full length (the TV page scales them with ?hjlen=)
 export const SCENES = [
   { id: 'drop', no: 1, name: 'THE DROP', tag: '30,000 FEET. NO REFUNDS.', obj: 'JUMP WHEN THE LIGHT IS GREEN', len: 12 },
-  { id: 'fall', no: 2, name: 'FREEFALL', tag: 'THE TARGET IS THE BIG WHITE PLANE.', obj: 'LAND ON THE PLANE. PULL AT THE GREEN LINE', len: 27 },
+  { id: 'fall', no: 2, name: 'FREEFALL', tag: 'THE TARGET IS THE BIG WHITE PLANE.', obj: 'LAND ON THE PLANE. PULL IN THE GREEN', len: 27 },
   { id: 'roof', no: 3, name: 'THE ROOF', tag: 'IT IS VERY WINDY UP HERE.', obj: 'CRAWL TO THE HATCH. PLANT THE BOMB', len: 34 },
   { id: 'hold', no: 4, name: 'CARGO HOLD', tag: 'UNINVITED GUESTS.', obj: 'PUNCH THE BAD GUYS', len: 36 },
   { id: 'bank', no: 5, name: 'HARD BANK', tag: 'PLEASE STOW YOUR PIANO.', obj: 'DODGE THE SLIDING CARGO', len: 26 },
@@ -17,7 +17,7 @@ export const SCENES = [
 // what everyone reads as a scene with new buttons starts: the goal (also on the TV), then a line a control
 export const BRIEF = {
   drop: ['Jump out when the light turns green.', 'JUMP: only on green. Too slow and you get kicked out.'],
-  fall: ['Land on the big white plane, on the red X.', 'Stick: steer\nPULL: open your parachute at the green line\nStay away from the geese.'],
+  fall: ['Land on the big white plane, on the red X.', 'Stick: steer. Fly through cash, not geese\nPULL: open your parachute in the green'],
   roof: ['Crawl to the hatch and plant the bomb.', 'Stick right: crawl\nHOLD ON: hold it in a gust of wind\nPLANT: mash it at the hatch\nThen run back!'],
   hold: ['Punch all the bad guys.', 'Stick: move\nPUNCH: stand close and tap\nRed ring: a grenade. Move!'],
   bank: ['Do not get hit by the sliding cargo.', 'Stick: get out of its way\nJUMP: over low things'],
@@ -27,6 +27,14 @@ export const BRIEF = {
   pull: ['The plane is falling. Everyone pull it up.', 'Stick: pull DOWN and hold\nHEAVE: mash it'],
 };
 export const sceneIndex = id => SCENES.findIndex(s => s.id === id);
+
+// the skydive. a0: how high they start (heights are over the jet's roof), v: falling, chute: under a canopy, zone: where a pull is
+// clean, auto: where it opens by itself. A shorter movie falls from lower down, and the scene always lasts long enough for the
+// earliest pull there is (`early` over the zone) to float all the way to the jet: on SHORT it used to run out, and everybody missed.
+export const fallPlan = (len = 1) => {
+  const F = { a0: Math.max(112, Math.min(200, 150 * (1 + (len - 1) * 0.7))), v: 9.2, chute: 3.1, zone: [11, 34], early: 6, auto: 5 };
+  F.secs = (F.a0 - F.zone[1] - F.early) / F.v + (F.zone[1] + F.early + 3) / F.chute + 1.5; return F;
+};
 
 // what the crew asks the President, and what he says back
 export const ASKS = [
@@ -81,10 +89,11 @@ export function voted(votes) {
 }
 
 // the box office the crew has to earn for a perfect review: it grows with the crew, since more hands earn more
-export const target = n => 60 + 14 * Math.max(1, n);
+// (and with the length of the movie: some scenes are shorter in a short one, others are not)
+export const target = (n, len = 1) => (50 + 22 * Math.max(1, n)) * (0.65 + 0.35 * len);
 // the review: box office (in millions) against the target. 60% or more is FRESH.
-export function review(box, n) {
-  const pct = Math.max(8, Math.min(99, Math.round(12 + 88 * Math.max(0, box) / target(n))));
+export function review(box, n, len = 1) {
+  const pct = Math.max(8, Math.min(99, Math.round(12 + 88 * Math.max(0, box) / target(n, len))));
   const fresh = pct >= 60;
   const quote = pct >= 90 ? '"A MASTERPIECE OF STUPIDITY."' : pct >= 75 ? '"SOMEHOW, IT WORKED."' : pct >= 60 ? '"LOUD. DUMB. WE LOVED IT."' : pct >= 40 ? '"THE PLANE DESERVED BETTER."' : '"STRAIGHT TO VIDEO."';
   return { pct, fresh, quote };
@@ -95,7 +104,7 @@ export function credit(s) {
   const pl = (k, one, many) => (k === 1 ? one : many.replace('N', k));
   const c = [
     [s.kos >= 4 ? s.kos * 2 : 0, `${s.kos} KOs`], [s.hits >= 4 ? s.hits * 2 : 0, `${s.hits} goons shot`],
-    [s.bull ? 9 : 0, 'Bullseye'], [s.finish ? 7 : 0, 'Super kick'], [s.boss >= 6 ? 3 + s.boss / 10 : 0, `Hit him ${s.boss}x`],
+    [s.bull ? 9 : 0, 'Bullseye'], [s.cash >= 3 ? 4 + s.cash : 0, `Caught $${s.cash}M`], [s.finish ? 7 : 0, 'Super kick'], [s.boss >= 6 ? 3 + s.boss / 10 : 0, `Hit him ${s.boss}x`],
     [s.booted ? 8 : 0, 'Got booted'], [s.sucked ? 8 : 0, 'Sucked out'], [s.missed ? 7 : 0, 'Missed the jet'],
     [s.charred ? 6 : 0, 'Charred'], [s.off ? 6 : 0, 'Blown off'], [s.flat >= 1 ? 4 + s.flat : 0, pl(s.flat, 'Flattened', 'Flattened Nx')],
     [s.splat ? 5 : 0, 'Pulled late'], [s.blown ? 4 + s.blown : 0, pl(s.blown, 'Ate a grenade', 'Ate N grenades')], [s.plant >= 6 ? 3 : 0, 'Planted it'],

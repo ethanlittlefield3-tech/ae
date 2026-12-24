@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SKIN } from '../chars.js';
 import { rng } from '../rng.js';
-import { SCENES, BRIEF, sceneIndex, SEQUELS, BLAME, picksFor, topPick, voted, steer, noiseOf, needleAt, GREEN, inGreen, blowLift, review, tally, money } from './sub-logic.js';
+import { SCENES, BRIEF, sceneIndex, SEQUELS, BLAME, picksFor, topPick, voted, steer, noiseOf, needleAt, greenOf, inGreen, blowLift, review, tally, money } from './sub-logic.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
@@ -166,11 +166,11 @@ export default {
     const bg = new THREE.Color(0x041824); scene.background = bg;
     function mood(m) { // the colour of the world in each kind of scene
       const M = {
-        sky: { bg: 0x9fd0ee, fog: [0x9fd0ee, 60, 900], h: [0xcfe9ff, 0x2a5070, 1.25], k: [0xfff0d0, 2.3] },
+        sky: { bg: 0xe8b48a, fog: [0xe8b48a, 90, 1100], h: [0xcfe9ff, 0x2a5070, 1.25], k: [0xfff0d0, 2.3] },
         cut: { bg: 0x03141d, fog: [0x03141d, 30, 80], h: [0xe8f2ec, 0x33403c, 1.2], k: [0xfff1dc, 1.7] },
         red: { bg: 0x12040a, fog: [0x12040a, 30, 80], h: [0xffc4b4, 0x4a2020, 1.25], k: [0xffb090, 1.25] },
         deep: { bg: 0x0b4462, fog: [0x0b4462, 12, 110], h: [0x8fd8f0, 0x0a2230, 1.0], k: [0xbfe8ff, 1.3] },
-        dark: { bg: 0x05202e, fog: [0x05202e, 16, 72], h: [0x5a9ac8, 0x04121c, 0.75], k: [0x9ac4e8, 0.7] },
+        dark: { bg: 0x06293a, fog: [0x06293a, 18, 80], h: [0x6fb2dc, 0x0a2430, 1.05], k: [0xa8d4f4, 1.25] },
         lair: { bg: 0x0c0a24, fog: [0x0c0a24, 14, 120], h: [0x8a7aff, 0x0a0614, 0.85], k: [0x7ff0ff, 0.9] },
       }[m];
       bg.set(M.bg); scene.background = sky.visible ? null : bg; scene.fog = new THREE.Fog(M.fog[0], M.fog[1], M.fog[2]);
@@ -179,11 +179,16 @@ export default {
     // the sky: a gradient ball, warm at the horizon (only on the surface)
     const sky = new THREE.Group(); scene.add(sky);
     { const g = keep(new THREE.SphereGeometry(900, 32, 18)), p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
-      const stops = [[-1, 0x0d2a40], [-0.02, 0x4f87a8], [0, 0xffd6a0], [0.06, 0xffb48a], [0.2, 0x7fb2dc], [0.5, 0x3d78b8], [1, 0x1c3f7a]].map(([y, h]) => [y, new THREE.Color(h)]);
+      const stops = [[-1, 0x0d2a40], [-0.02, 0x4f87a8], [0, 0xffc070], [0.045, 0xff9a5a], [0.11, 0xe88a86], [0.22, 0x7a90c8], [0.5, 0x3564a8], [1, 0x1c3f7a]].map(([y, h]) => [y, new THREE.Color(h)]);
       for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 900; let k = 0; while (k < stops.length - 2 && y > stops[k + 1][0]) k++; const [y0, a] = stops[k], [y1, b] = stops[k + 1]; c.copy(a).lerp(b, clamp((y - y0) / (y1 - y0), 0, 1)); col.set([c.r, c.g, c.b], i * 3); }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3)); const m = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }))); m.renderOrder = -2; sky.add(m);
-      const sun = new THREE.Mesh(keep(new THREE.CircleGeometry(30, 32)), keep(new THREE.MeshBasicMaterial({ color: 0xfff0c0, fog: false, depthWrite: false }))); sun.renderOrder = -1;
-      sun.position.copy(V(-0.5, 0.09, -0.86).normalize().multiplyScalar(850)); sun.lookAt(0, 0, 0); sky.add(sun); }
+const SUN = V(-0.36, 0.085, -0.93).normalize().multiplyScalar(850), unlit = o => keep(new THREE.MeshBasicMaterial({ fog: false, depthWrite: false, ...o }));
+      const glow = new THREE.Mesh(keep(new THREE.PlaneGeometry(330, 330)), unlit({ map: keep(canvasTex(128, 128, x => { const g = x.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, 'rgba(255,226,150,.6)'); g.addColorStop(0.25, 'rgba(255,170,80,.26)'); g.addColorStop(1, 'rgba(255,150,90,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); })), transparent: true, blending: THREE.AdditiveBlending })); glow.renderOrder = -1; glow.position.copy(SUN); glow.lookAt(0, 0, 0); sky.add(glow);
+      const sun = new THREE.Mesh(keep(new THREE.CircleGeometry(30, 32)), unlit({ color: 0xfff6d8 })); sun.renderOrder = -1; sun.position.copy(SUN).multiplyScalar(0.99); sun.lookAt(0, 0, 0); sky.add(sun);
+      // long flat clouds low over the sea, lit from underneath: one mesh
+      const cl = keep(canvasTex(256, 64, (x, w, h) => { for (let i = 0; i < 26; i++) { const cx = 30 + (i * 53) % 196, cy = 34 + ((i * 29) % 17) - 8, r = 12 + (i * 7) % 14, g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, 'rgba(255,255,255,.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); } })), cg = [];
+      for (let i = 0; i < 11; i++) { const an = -1.15 + i * 0.23 + (i % 3) * 0.05, r = 820, y = 62 + (i * 67) % 120, w = 190 + (i * 41) % 170; cg.push(new THREE.PlaneGeometry(w, w * 0.2).rotateY(-an).translate(Math.sin(an) * r, y, -Math.cos(an) * r)); }
+      const clouds = new THREE.Mesh(keep(mergeGeometries(cg, false)), unlit({ map: cl, color: 0xffe0d0, transparent: true, opacity: 1 })); cg.forEach(g => g.dispose()); clouds.renderOrder = -1; sky.add(clouds); }
 
     // ================= effects: soft bubbles, smoke, fire, flying bits and shock rings =================
     const puffTex = keep(canvasTex(128, 128, x => {
@@ -304,7 +309,7 @@ export default {
     // ================= the crew: everyone's own body, in an orange life vest =================
     const vestG = keep(vestGeo()), C = players.map((seat, i) => {
       const ch = ctx.makeChar(seat.spec, { shadows: L0.sh && 'lite' }), vest = new THREE.Mesh(vestG, SKIN); ch.body.add(vest); scene.add(ch.root);
-      return { i, seat, ch, vest, col: ctx.color(seat), x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, face: 0, stun: 0, inv: 0, st: '', I: ZERO, pT: -1, lab: '', labT: 0, k: {}, s: { ...NOSTAT, id: seat.uid } };
+      return { i, seat, ch, vest, col: ctx.color(seat), actT: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, face: 0, stun: 0, inv: 0, st: '', I: ZERO, pT: -1, lab: '', labT: 0, k: {}, s: { ...NOSTAT, id: seat.uid } };
     });
     // a ring in each player's colour on the floor under them, so everybody finds themselves in the pile
     const rings = new THREE.InstancedMesh(keep(new THREE.RingGeometry(0.4, 0.55, 32).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false })), 7);
@@ -319,6 +324,7 @@ export default {
     function input(c, dt) {
       if (awake(c)) { const b = S && typeof S.bot === 'function' ? S.bot(c, dt) || ZERO : ZERO; if (b.pressed) { if (T - c.pT < 0.05) b.pressed = false; else c.pT = T; } return b; }
       const k = ctx.ctl(c.seat); let pressed = k.pressed(0); if (pressed) { if (T - c.pT < 0.05) pressed = false; else c.pT = T; } // one tap, one press, however many steps a slow frame takes
+      if (pressed || k.down(0) || Math.hypot(k.x, k.y) > 0.25) c.actT = T;
       return { x: k.x, y: k.y, down: k.down(0), pressed };
     }
     const tag = (c, text, secs = 1.6) => { c.lab = text; c.labT = T + secs; };
@@ -335,10 +341,10 @@ export default {
       <div class="gauge"><div class="dial"><s></s><b></b></div><i>DEPTH</i><em></em></div>
       <div class="sonar"><s></s><div class="dots"></div><i>SONAR</i></div>
       <div class="tubes"></div><div class="hpb"><i></i><div class="bar"><b></b></div></div>
-      <div class="sub"></div><div class="tags"></div><div class="pows"></div><div class="xhs"></div><div class="flash"></div><div class="big"></div><div class="fin"></div>`;
+      <div class="sub"></div><div class="tags"></div><div class="pows"></div><div class="xhs"></div><div class="ret"><s></s></div><div class="flash"></div><div class="big"></div><div class="fin"></div>`;
     const $ = s => hud.querySelector(s), el = { obj: $('.obj'), objI: $('.obj i'), objB: $('.obj b'), tm: $('.obj .tm u'), boxB: $('.box b'), pops: $('.box .pops'), card: $('.card'), mtr: $('.mtr'), mtrI: $('.mtr i'), mtrB: $('.mtr .bar b'), mtrU: $('.mtr .bar u'), mtrS: $('.mtr .bar s'), mtrE: $('.mtr em'),
       gauge: $('.gauge'), gNeedle: $('.gauge .dial b'), gZone: $('.gauge .dial s'), gE: $('.gauge em'), sonar: $('.sonar'), dots: $('.sonar .dots'), tubes: $('.tubes'), hpb: $('.hpb'), hpI: $('.hpb i'), hpB: $('.hpb .bar b'),
-      sub: $('.sub'), tags: $('.tags'), pows: $('.pows'), xhs: $('.xhs'), ink: $('.ink'), flash: $('.flash'), big: $('.big'), fin: $('.fin') };
+      sub: $('.sub'), tags: $('.tags'), pows: $('.pows'), xhs: $('.xhs'), ink: $('.ink'), ret: $('.ret'), flash: $('.flash'), big: $('.big'), fin: $('.fin') };
     for (const c of C) { c.el = document.createElement('div'); c.el.className = 'tg'; c.el.style.setProperty('--pc', c.col); c.el.innerHTML = `<i></i><b>${esc(c.seat.name)}</b><span class="pb"><u></u></span>`; el.tags.appendChild(c.el); c.elI = c.el.querySelector('i'); c.elP = c.el.querySelector('.pb u'); }
     let subT = 0, bigT = 0;
     const readable = (hold, ...a) => (test ? hold : Math.max(hold, 1 + 0.35 * a.join(' ').split(' ').filter(Boolean).length)); // (nothing goes away before it can be read)
@@ -349,9 +355,10 @@ export default {
     const powAt = [];
     function pow(x, y, z, text = POWS[(Math.random() * POWS.length) | 0], cls = '') {
       const p = toScreen(x, y, z); if (p.z > 1 || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight) return;
-      const near = innerWidth * 0.07; if (powAt.some(q => T - q.t < 0.3 && Math.abs(q.x - p.x) < near && Math.abs(q.y - p.y) < near)) return;
+      const wide = innerWidth * 0.13, tall = innerHeight * 0.075; // (a second one at the same place goes a line higher; a third is left out)
+      const hit = () => powAt.some(q => T - q.t < 0.8 && Math.abs(q.x - p.x) < wide && Math.abs(q.y - p.y) < tall); if (hit()) { p.y -= tall * 1.05; if (hit()) return; }
       powAt.push({ t: T, x: p.x, y: p.y }); if (powAt.length > 8) powAt.shift();
-      const d = document.createElement('div'); d.className = 'pow ' + cls; d.textContent = text; d.style.left = clamp(p.x, innerWidth * 0.1, innerWidth * 0.9).toFixed(0) + 'px'; d.style.top = clamp(p.y, innerHeight * 0.12, innerHeight * 0.9).toFixed(0) + 'px'; d.style.setProperty('--r', ((Math.random() - 0.5) * 26).toFixed(0) + 'deg');
+      const d = document.createElement('div'); d.className = 'pow ' + cls; d.textContent = text; d.style.left = clamp(p.x, innerWidth * 0.1, innerWidth * 0.9).toFixed(0) + 'px'; d.style.top = clamp(p.y, innerHeight * (p.x < innerWidth * 0.32 || p.x > innerWidth * 0.8 ? 0.27 : 0.14), innerHeight * 0.9).toFixed(0) + 'px'; d.style.setProperty('--r', ((Math.random() - 0.5) * 26).toFixed(0) + 'deg');
       el.pows.appendChild(d); while (el.pows.children.length > 8) el.pows.firstChild.remove(); setTimeout(() => d.remove(), 800);
     }
     let boxOffice = 0;
@@ -432,18 +439,21 @@ export default {
     const BUILD = {};
 
     // ----- the surface: a wavy sea near the camera, a flat one out to the sky -----
-    const OCN = 64, OSZ = 130; let ocean = null, oceanFar = null;
+    const OCN = 64, OSZ = 130; let ocean = null, oceanFar = null, glint = null; const GL = [];
     const waveH = (x, z, t) => 0.3 * Math.sin(0.32 * x + 1.1 * t) + 0.2 * Math.sin(0.45 * z - 0.8 * t + 0.3 * x) + 0.1 * Math.sin(1.2 * x + 1.5 * z + 2.1 * t);
     BUILD.ocean = () => {
       const g = new THREE.Group(), mat = keep(new THREE.MeshStandardMaterial({ color: 0x1d6a8c, roughness: 0.32, metalness: 0.08, flatShading: true }));
       ocean = new THREE.Mesh(keep(new THREE.PlaneGeometry(OSZ, OSZ, OCN, OCN).rotateX(-PI / 2)), mat); ocean.receiveShadow = true; g.add(ocean);
       oceanFar = new THREE.Mesh(keep(new THREE.RingGeometry(OSZ * 0.49, 1600, 48, 1).rotateX(-PI / 2)), keep(new THREE.MeshStandardMaterial({ color: 0x1d6a8c, roughness: 0.4, metalness: 0.08 }))); oceanFar.position.y = -0.02; g.add(oceanFar);
+      const NG = 90, r = rng(5), gl = glint = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(1, 0.3).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })), NG); gl.frustumCulled = false; gl.renderOrder = 1; g.add(gl);
+      for (let i = 0; i < NG; i++) { const d = 6 + r() * r() * 120; GL.push({ x: -0.39 * (d + 24) + (r() - 0.5) * (4 + d * 0.13), z: -d, s: 0.9 + d * 0.05, ph: r() * 6 }); }
       return g;
     };
     function stepOcean() {
       if (!ocean || !sets.ocean.visible) return; const p = ocean.geometry.attributes.position, h = OSZ / 2;
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = clamp((h - Math.max(Math.abs(x), Math.abs(z))) / 18, 0, 1); p.setY(i, waveH(x, z, T) * k); }
       p.needsUpdate = true;
+      GL.forEach((k, i) => { const s = k.s * Math.max(0, Math.sin(T * 1.7 + k.ph)); _o.position.set(k.x, 0.12 + Math.max(0, waveH(k.x, k.z, T)), k.z); _o.rotation.set(0, 0, 0); _o.scale.set(s * 1.6, 1, s * 1.6); _o.updateMatrix(); glint.setMatrixAt(i, _o.matrix); }); glint.instanceMatrix.needsUpdate = true;
     }
 
     // ----- the RUSTBUCKET from outside, big enough to walk on: deckG is the boat; the crew stand in it on the deck -----
@@ -455,7 +465,7 @@ export default {
       const lg = keep(hatchLidGeo()); [lidF, lidA] = HATCH.map(x => { const m = new THREE.Mesh(lg, SKIN); m.scale.setScalar(DSC); m.position.set(x - 0.42 * DSC, DECK + 0.04, 0); m.geometry.translate && 0; m.castShadow = true; g.add(m); return m; });
       // its name on both sides of the sail
       const name = keep(canvasTex(512, 96, (x, w, h) => { x.fillStyle = '#e9e3cf'; x.font = '900 64px Oxanium, Impact, sans-serif'; x.textAlign = 'center'; x.fillText('S.S. RUSTBUCKET', w / 2, 70, w - 16); }));
-      for (const sd of [-1, 1]) { const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(5.4, 1.0)), keep(new THREE.MeshBasicMaterial({ map: name, transparent: true, depthWrite: false }))); m.position.set(1.2, 4.6, sd * 0.92); if (sd < 0) m.rotation.y = PI; g.add(m); }
+      for (const sd of [-1, 1]) { const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(5.4, 1.0)), keep(new THREE.MeshBasicMaterial({ map: name, transparent: true, depthWrite: false }))); m.position.set(1.2, 5.38, sd * 0.93); if (sd < 0) m.rotation.y = PI; g.add(m); }
       deckG = g; return g;
     };
 
@@ -545,7 +555,7 @@ export default {
         const wr = shapes(); wr.add(box(0.5, 0.05, 0.08), 0x9aa2a5).add(torus(0.08, 0.03, 4, 10, PI * 1.5), 0x9aa2a5, [0.28, 0, 0], [PI / 2, 0, 0]); DROPG.push(keep(wr.geo()));
         const mug = shapes(); mug.add(cyl(0.1, 0.09, 0.2, 12), 0xffffff).add(torus(0.06, 0.02, 4, 8), 0xffffff, [0.11, 0, 0]).add(cyl(0.085, 0.085, 0.01, 12), 0x5a3a20, [0, 0.09, 0]); DROPG.push(keep(mug.geo()));
         const bb = shapes(); bb.add(ball(0.2, 14, 10), 0x2a3aa8).add(ball(0.03, 6, 4), 0x111111, [0.08, 0.13, 0.1]); DROPG.push(keep(bb.geo()));
-        dropM = [0, 1].map(() => { const m = new THREE.Mesh(DROPG[0], SKIN); m.castShadow = true; m.visible = false; g.add(m); return m; }); }
+        dropM = [0, 1, 2].map(() => { const m = new THREE.Mesh(DROPG[0], SKIN); m.castShadow = true; m.visible = false; g.add(m); return m; }); }
       // the periscope column: its own mesh, so it can go up and down
       { const q = shapes(); q.add(cyl(0.13, 0.13, 3.8, 12), 0x9aa2a5, [0, 1.9, 0]).add(box(0.5, 0.35, 0.3), 0x5d6a6e, [0, 1.5, 0.12]).add(box(0.7, 0.06, 0.06), 0x2a2a2a, [0, 1.35, 0.2]); periscope = q.mesh(SKIN, true); periscope.position.set(-0.6, 0, -0.35); g.add(periscope); }
       // the sea behind the boat: a gradient wall with light from the surface, far behind
@@ -570,9 +580,9 @@ export default {
     }
     const lvAt = x => LV[roomOf(x)] || 0;
     // the bulkhead doors: open (swung against the bulkhead) or shut, and anything in between
-    const DOOR = BULK.map(() => ({ k: 0, w: 0 }));
-    function paintDoors() {
-      if (!doors) return; BULK.forEach((bx, i) => { const d = DOOR[i]; _o.position.set(bx, 0, -0.6); _o.rotation.set(0, (1 - d.k) * -PI / 2 * 0.92, 0); _o.scale.setScalar(1); _o.updateMatrix(); doors.setMatrixAt(i, _o.matrix); });
+    const DOOR = BULK.map(() => ({ k: 0, w: 0 })); // k: 0 open, 1 shut (what stops a walker); w: how far it has swung on screen
+    function paintDoors(dt) {
+      if (!doors) return; BULK.forEach((bx, i) => { const d = DOOR[i]; d.w = ease(d.w, d.k, 14, dt); _o.position.set(bx, 0, -0.6); _o.rotation.set(0, (1 - d.w) * -PI / 2 * 0.92, 0); _o.scale.setScalar(1); _o.updateMatrix(); doors.setMatrixAt(i, _o.matrix); });
       doors.instanceMatrix.needsUpdate = true;
     }
     // the lamps: their colour, a flicker, the red alarm
@@ -634,7 +644,7 @@ export default {
       const dome = new THREE.Mesh(keep(new THREE.SphereGeometry(1, 18, 12, 0, PI * 2, 0, PI / 2)), keep(new THREE.MeshStandardMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.2, depthWrite: false }))); dome.position.set(1.6, 1.0, 0); dome.scale.set(1.5, 1.4, 1.0); goose.add(dome);
       goose.visible = false; scene.add(goose); }
     // the kraken: a mantle, two eyes that glow, a mouth that glows when it opens, and arms (the tentacles below)
-    const krak = new THREE.Group(), kMantle = new THREE.Mesh(keep(mantleGeo()), SKIN), kEyes = new THREE.Mesh(keep(eyesGeo()), keep(new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff })));
+    const krak = new THREE.Group(), kMantle = new THREE.Mesh(keep(mantleGeo()), keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, emissive: 0x7a2450, emissiveIntensity: 0.55 }))), kEyes = new THREE.Mesh(keep(eyesGeo()), keep(new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff })));
     const kMaw = new THREE.Mesh(keep(ball(0.5, 16, 12)), keep(new THREE.MeshBasicMaterial({ color: 0xff6a2b, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })));
     kMantle.castShadow = true; kMaw.position.set(0, -0.5, 0.9); krak.add(kMantle, kEyes, kMaw); krak.visible = false; scene.add(krak);
     // tentacles: every arm on screen is a chain of balls in ONE instanced mesh (unlit, so they can glow in a flashlight)
@@ -682,18 +692,22 @@ export default {
       if (S && S.exit) S.exit();
       if (i >= SCENES.length) { finish(); return; }
       CAM.shake = 0; CAM.sway = 0; CAM.wroll = 0; CAM.wfov = 42; CAM.rate = 3; fxDrift.set(0, 0, 0); fxFloor = 0; floodX = null; lampCol.set(0xfff2c8); lampFlick = 0;
-      tagsOn = true; ringsOn = false; crosshairs(false); tubes(false); meter(null); gauge(null); hpBar(null); sonar(null); el.ink.style.opacity = 0; skip.root.visible = false; scene.add(skip.root); TL.length = 0;
-      si = i; const m = SCENES[i]; S = sc[m.id]; S.m = m; S.len = m.len * LEN; S.over = 0; st = 0; ending = -1;
+      tagsOn = true; ringsOn = false; crosshairs(false); tubes(false); meter(null); gauge(null); hpBar(null); sonar(null); el.ret.classList.remove('on'); el.ink.style.opacity = 0; skip.root.visible = false; scene.add(skip.root); TL.length = 0;
+      si = i; const m = SCENES[i]; S = sc[m.id]; S.m = m; S.len = m.len * LEN; S.over = 0; st = 0; ending = -1; due.length = 0;
       for (const c of C) { home(c); c.stun = 0; c.inv = 0; c.k = {}; c.y = 0; c.vx = c.vy = c.vz = 0; c.st = ''; c.ch.st.squash = 0; c.ch.root.scale.setScalar(1); c.ch.root.rotation.set(0, 0, 0); c.ch.root.visible = true; c.ch.body.rotation.set(0, 0, 0); c.ch.st.spin = 0; c.lab = ''; c.labT = 0; c.ch.hold(null); c._ui = null; }
-      setsOn(S.sets); S.enter(); prep(i); snap(); if (!S.noPush) { const back = _p.copy(CAM.p).sub(CAM.t); CAM.p.addScaledVector(back, 0.2); CAM.p.y += 0.5; }
+      setsOn(S.sets); S.enter(); for (const d of DOOR) d.w = d.k; prep(i); snap(); if (!S.noPush) { const back = _p.copy(CAM.p).sub(CAM.t); CAM.p.addScaledVector(back, 0.2); CAM.p.y += 0.5; }
       card(m); flash(0.45, '#bff'); whoosh(0.18, 700, 0.4); if (i > 0) snd('sb-sting', 'ding', 0.5); cutT = T + 0.5; blub(0.12);
       for (const c of C) { pad(c); status(c, m.obj.split('. ')[0]); }
       hud.className = 'hud-sub cut sc-' + m.id;
       const b = BRIEF[m.id]; if (b) ctx.brief({ title: m.name, text: b[0], each: () => ({ title: m.name, body: b[0] + '\n\n' + b[1] }) });
     }
     const wrap = (delay = 1.2) => { if (ending < 0) ending = st + delay; };
+    // something this scene does a moment later, on the movie's own clock: a paused TV pauses it, and a cut drops it
+    const due = []; const later = (secs, fn) => due.push({ t: st + secs, fn });
+    // how many crew are really playing (a phone lying on the sofa is not): what a scene asks of "enough of us" counts these
+    const hands = () => Math.max(1, C.filter(c => awake(c) || T - c.actT < 25).length);
     function stepScene(dt) {
-      st += dt; S.step(dt); if (S === sc[SCENES[si].id]) padAll(); // a button that changes with where you stand reaches the phone (pad() sends only changes)
+      st += dt; for (let i = due.length - 1; i >= 0; i--) if (st >= due[i].t) due.splice(i, 1)[0].fn(); S.step(dt); if (S === sc[SCENES[si].id]) padAll(); // a button that changes with where you stand reaches the phone (pad() sends only changes)
       if (ending < 0 && st >= S.len && !S.over) { S.over = 1; const r = S.timeUp ? S.timeUp() : wrap(0.3); if (ending < 0 && r !== 'wait') wrap(2.5); }
       if (ending >= 0 && st >= ending) go(si + 1);
     }
@@ -819,7 +833,7 @@ export default {
     // ---------- 2. SILENT RUNNING: a destroyer is listening. Creep (a light thumb is quiet), catch whatever falls, don't sneeze ----------
     let destroyer = null, marks = [];
     function markAt(i, x, z, on, col = 0xffd23a) {
-      if (!marks.length) for (let k = 0; k < 2; k++) { const m = new THREE.Mesh(keep(new THREE.RingGeometry(0.55, 0.75, 32).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false }))); m.renderOrder = 2; m.visible = false; scene.add(m); marks.push(m); }
+      if (!marks.length) for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(keep(new THREE.RingGeometry(0.55, 0.75, 32).rotateX(-PI / 2)), keep(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false }))); m.renderOrder = 2; m.visible = false; scene.add(m); marks.push(m); }
       const m = marks[i]; m.visible = on; if (on) { m.position.set(x, 0.04, z); m.material.color.set(col); m.scale.setScalar(0.85 + 0.15 * Math.sin(T * 10)); }
     }
     function noiseHit(x, why) { // heard: the destroyer drops a can right over us
@@ -833,11 +847,13 @@ export default {
       sets: ['cut', 'snow', 'fish'],
       enter() {
         mood('cut'); hemi.intensity = 0.75; lampCol.set(0x7fb8ff); LV.fill(0); stage(); PATCH.length = 0; paintPatches(); holes && (holes.count = 0);
-        lineUp(ST0 + 0.6, ST1 - 0.6); S.noise = 0; S.heard = 0; S.drops = []; S.dropT = test ? 1.2 : 2.6; S.sneeze = null; S.snzT = test ? 99 : 7; S.cans = []; S.pingT = 2; S.dx = -48;
-        if (!destroyer) { const q = shapes(); q.add(box(22, 1.6, 2.6), 0x0a1216, [0, 0, 0]).add(box(6, 2.2, 2), 0x0a1216, [1, 1.8, 0]).add(box(2.2, 2.6, 1.4), 0x0a1216, [1.6, 3.8, 0]).add(cone(1.3, 3, 4), 0x0a1216, [11.5, 0, 0], [0, 0, -PI / 2]).add(cyl(0.1, 0.1, 3, 6), 0x0a1216, [1.6, 6.2, 0]);
+        lineUp(ST0 + 0.6, ST1 - 0.6); S.noise = 0; S.heard = 0; S.drops = []; S.dropT = test ? 1.2 : 2.6; S.sneeze = null; S.snzT = test ? 99 : 7; S.cans = []; S.pingT = 2; S.dx = -14;
+        if (!destroyer) { const q = shapes(), K = 0x0a1216, o = new THREE.Shape(); // its outline: a raked bow, guns fore and aft, a bridge, two funnels, a mast
+          [[-12, 1.3], [-12.4, 0.2], [-10.5, -1.2], [-2, -1.7], [8, -1.6], [10.5, -0.9], [13.4, 2.1], [8.6, 1.7], [8.4, 2.4], [6.8, 2.4], [6.6, 1.7], [4.6, 1.7], [4.6, 3.6], [3.8, 4.4], [2.2, 4.4], [2, 3], [0.6, 3], [0.4, 4.6], [-0.9, 4.6], [-1, 2.6], [-2.6, 2.6], [-2.7, 4.2], [-3.9, 4.2], [-4, 1.7], [-6.6, 1.7], [-6.8, 2.4], [-8.4, 2.4], [-8.6, 1.3]].forEach(([x, y], i) => i ? o.lineTo(x, y) : o.moveTo(x, y));
+          q.add(new THREE.ExtrudeGeometry(o, { depth: 2.4, bevelEnabled: false }), K, [0, 0, -1.2]).add(box(3.4, 0.16, 0.16), K, [9.8, 2.35, 0], [0, 0, 0.1]).add(box(3.4, 0.16, 0.16), K, [-9.8, 2.35, 0], [0, 0, -0.1]).add(cyl(0.1, 0.1, 4, 6), K, [2.6, 6.2, 0]).add(box(1.8, 0.12, 0.12), K, [2.6, 7.1, 0]).add(cyl(0.7, 0.7, 0.2, 10), K, [-11.4, -1.4, 0], ALONG);
           destroyer = q.mesh(keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), false); destroyer.visible = false; scene.add(destroyer); }
-        destroyer.visible = true; destroyer.position.set(S.dx, 19, -12);
-        lightAt(0, 1, 0, 20, 70, [-4, 14, 12]); cutCam(crewXs()); snap(); CAM.sway = 0.08;
+        destroyer.visible = true; destroyer.position.set(S.dx, 13, -12);
+        lightAt(0, 1, 0, 20, 70, [-4, 14, 12]); S.wide(); snap(); CAM.sway = 0.08;
         say('THE SKIPPER', 'Destroyer overhead. Silent running. Nobody. Make. A sound.', 3);
         meter('NOISE', 0, { val: 'quiet' });
       },
@@ -852,7 +868,7 @@ export default {
         return ZERO;
       },
       step(dt) {
-        S.dx += dt * (96 / S.len); destroyer.position.set(S.dx, 19 + Math.sin(T) * 0.2, -12);
+        S.dx += dt * (70 / S.len); destroyer.position.set(S.dx, 13 + Math.sin(T) * 0.2, -12);
         S.pingT -= dt; if (S.pingT <= 0) { S.pingT = 4.2; ping(0.035); }
         // the crew creep about
         for (const c of C) {
@@ -863,11 +879,13 @@ export default {
         bump();
         // things fall off the shelves: a ring shows where, and somebody has to be standing on it to catch it
         S.dropT -= dt;
-        if (S.dropT <= 0 && S.drops.length < (n >= 4 ? 2 : 1) && st < S.len - 3) {
-          const x = lerp(ST0 + 0.4, ST1 - 0.4, rnd()), z = -0.3, k = (rnd() * DROPG.length) | 0, i = [0, 1].find(i => !S.drops.some(d => d.i === i));
+        if (S.dropT <= 0 && S.drops.length < (n >= 6 ? 3 : n >= 3 ? 2 : 1) && st < S.len - 3) {
+          // near somebody who has nothing to do, a short creep away, so it can always be caught without running
+          const idle = C.filter(c => live(c) && !S.drops.some(o => o.who === c) && !(S.sneeze && S.sneeze.c === c)), a = idle.length ? idle[(rnd() * idle.length) | 0].x : 0; let sd = rnd() < 0.5 ? -1 : 1; if (a + sd * 2 < ST0 + 0.4 || a + sd * 2 > ST1 - 0.4) sd = -sd;
+          const x = clamp(a + sd * (1.2 + rnd() * 2), ST0 + 0.4, ST1 - 0.4), z = -0.3, k = (rnd() * DROPG.length) | 0, i = [0, 1, 2].find(i => !S.drops.some(d => d.i === i));
           let who = null, bd = 1e9; for (const c of C) { const d = Math.hypot(c.x - x, c.z - z); if (!S.drops.some(o => o.who === c) && !(S.sneeze && S.sneeze.c === c && !S.sneeze.done) && d < bd) { bd = d; who = c; } }
           S.drops.push({ i, x, z, k, t: 0, warn: test ? 1.6 : 2.6, who }); dropM[i].geometry = DROPG[k]; dropM[i].visible = true;
-          S.dropT = (test ? 1.4 : 3.2) + rnd() * 1.6; pow(x, 2.6, -1.6, '!', 'wht');
+          S.dropT = (test ? 1.4 : (n >= 6 ? 2.1 : 2.8) - st * 0.02) + rnd() * 1.4; pow(x, 2.6, -1.6, '!', 'wht');
         }
         for (let j = S.drops.length - 1; j >= 0; j--) {
           const d = S.drops[j], m = dropM[d.i]; d.t += dt; markAt(d.i, d.x, d.z, true, d.t > d.warn ? 0xff5a4a : 0xffd23a);
@@ -890,7 +908,7 @@ export default {
           c.k.pb = z.hold / 2.4; if (Math.random() < dt * 3) tag(c, z.held ? 'HNNNGH' : 'AH... AH...', 0.6);
           if (z.hold >= 2.4) { z.done = true; c.k.pb = null; tag(c, 'PHEW', 1.2); earn(1.5, 'HELD IT IN', c); pad(c); }
           else if ((!z.held && z.t > 1.8) || z.let > 0.35) { z.done = true; c.k.pb = null; c.s.achoo = 1; c.k.nz = 9; S.noise += 0.55; tag(c, 'ACHOO!', 1.6); pow(c.x, 1.8, c.z, 'ACHOO!', 'big'); ctx.noise({ dur: 0.4, vol: 0.2, f: 2400 }); c.ch.st.squash = 1; pad(c); }
-          if (z.done) setTimeout(() => { if (S === sc.quiet && S.sneeze === z) S.sneeze = null; }, 600);
+          if (z.done) later(0.6, () => { if (S.sneeze === z) S.sneeze = null; });
         }
         // the noise: it fades on its own; full, and they hear us
         S.noise = Math.max(0, S.noise - dt * 0.05);
@@ -899,13 +917,14 @@ export default {
         // depth charges for the noisy
         for (let j = S.cans.length - 1; j >= 0; j--) { const k = S.cans[j]; k.t += dt; k.y -= dt * 7; if (k.y <= 5.2) { blast(k.x, 5.4, -2.6, 2.6, true, 'cam'); snd('sb-boom2', 'thud', 0.9); lampFlick = 0.8; CAM.shake = 1; for (const c of C) if (live(c)) { c.stun = 0.5; c.vx += (Math.random() - 0.5) * 6; } S.cans.splice(j, 1); } }
         if (S.cans.length) { if (!S.canM) { S.canM = new THREE.Mesh(keep(cyl(0.45, 0.45, 1.1, 12)), keep(new THREE.MeshStandardMaterial({ color: 0x2a2e30 }))); scene.add(S.canM); } S.canM.visible = true; S.canM.position.set(S.cans[0].x, S.cans[0].y, -2.6); S.canM.rotation.z = T * 2; } else if (S.canM) S.canM.visible = false;
-        cutCam(crewXs().concat(S.drops.map(d => d.x)));
+        if (st < 2.3) this.wide(); else cutCam(crewXs().concat(S.drops.map(d => d.x)));
       },
+      wide() { aim(V(2, 7, 34), V(0, 5.6, 0), 2.4); }, // first the whole picture: the boat below, the destroyer above
       timeUp() {
         if (!S.heard) { earn(5, 'NOT A PEEP'); big('NOT A PEEP', '', 1.4, 'go'); }
         say('THE SKIPPER', S.heard ? 'They know we are here.' : 'He is moving off... wait. Who dropped THAT?', 2.4); snd('sb-pan', 'thud', 0.8); pow(5.5, 1.2, -0.3, 'CLANG!', 'big'); wrap(2.2);
       },
-      exit() { markAt(0, 0, 0, false); markAt(1, 0, 0, false); dropM.forEach(m => m.visible = false); if (destroyer) destroyer.visible = false; if (S.canM) S.canM.visible = false; C.forEach(c => c.k.pb = null); },
+      exit() { for (let i = 0; i < 3; i++) markAt(i, 0, 0, false); dropM.forEach(m => m.visible = false); if (destroyer) destroyer.visible = false; if (S.canM) S.canM.visible = false; C.forEach(c => c.k.pb = null); },
     };
 
     // ---------- 3. DEPTH CHARGES: the cans come down, the pipes burst. Stand at a leak and HOLD to weld it; a big one takes two ----------
@@ -924,7 +943,7 @@ export default {
       },
       pad() { return { kind: 'stick', hint: 'Run to a leak', buttons: [{ label: 'PATCH!', sub: 'hold it at a leak' }] }; },
       bot(c) {
-        let best = null, bd = 1e9; for (const l of S.leaks) { const crowd = C.filter(o => o !== c && Math.abs(o.x - l.x) < 0.9).length, need = l.big ? 2 : 1; const d = Math.abs(l.x - c.x) + (crowd >= need ? 6 : 0); if (d < bd) { bd = d; best = l; } }
+        let best = null, bd = 1e9; for (const l of S.leaks) { const crowd = C.filter(o => o !== c && o.k.lk === l).length, need = l.big ? 2 : 1; const d = Math.abs(l.x - c.x) + (crowd >= need ? 9 : 0) - (c.k.lk === l ? 1 : 0); if (d < bd) { bd = d; best = l; } } c.k.lk = best;
         if (!best) return ZERO; const s = toward(c, best.x + ((c.i % 3) - 1) * 0.3, -0.55); return { x: s.x, y: s.y, down: Math.abs(best.x - c.x) < 0.75, pressed: false };
       },
       step(dt) {
@@ -932,7 +951,7 @@ export default {
         if (S.boomT <= 0 && st < S.len - 2) {
           S.booms++; const x = lerp(ST0, ST1, rnd()); blast(x, 5.6 + rnd() * 1.2, -2.8, 3, true, 'cam'); snd(rnd() < 0.5 ? 'sb-boom2' : 'sb-boom3', 'thud', 1); lampFlick = 0.7; CAM.shake = 1.1; CAM.wroll = (rnd() - 0.5) * 0.05;
           for (const c of C) if (live(c)) { c.stun = 0.3; c.vx += (c.x - x) * 0.3; }
-          addLeak(n >= 2 && rnd() < 0.3); if (rnd() < 0.5 + n * 0.05) addLeak(false);
+          addLeak(hands() >= 2 && rnd() < 0.3); for (let k = 0.5 + n * 0.22; rnd() < k; k--) addLeak(k > 1 && rnd() < 0.2); // more hands, more holes
           S.boomT = (test ? 1.2 : 3.4) + rnd() * 1.2; if (S.booms === 2) say('THE SKIPPER', 'Two hands on the big ones!', 1.8);
         }
         for (const c of C) { walk(c, dt); c.k.pb = null; }
@@ -944,8 +963,8 @@ export default {
           for (const c of at) { c.k.pb = l.p; if (Math.random() < dt * 14) spark(l.x + (Math.random() - 0.5) * 0.3, l.y + (Math.random() - 0.5) * 0.3, l.z + 0.15, 0.25, 0x9fe8ff, 0.06); }
           if (at.length && Math.random() < dt * 2) ctx.tone({ type: 'sawtooth', f0: 90, f1: 110, dur: 0.08, vol: 0.02 });
           if (l.p >= 1) {
-            PATCH.push({ x: l.x, y: l.y, z: l.z + 0.02, col: at[0].col, r: rnd() * 0.6 - 0.3, s: l.big ? 1.4 : 1 }); paintPatches(); at.forEach(c => { c.s.patched++; c.s.pts += 1.5; c.k.pb = null; tag(c, l.big ? 'BIG WELD' : 'WELDED', 1); });
-            earn(1.5 * at.length, l.big ? 'BIG LEAK PATCHED' : 'PATCHED'); snd('sb-metal', 'thud', 0.5); spray(l.x, l.y, l.z + 0.2, 8, [0xffd23a, 0xffffff], { sp: 3, up: 3, s: 0.05, life: 0.6 }); S.leaks.splice(j, 1);
+            PATCH.push({ x: l.x, y: l.y, z: l.z + 0.02, col: at[0].col, r: rnd() * 0.6 - 0.3, s: l.big ? 1.4 : 1 }); paintPatches(); at.forEach(c => { c.s.patched++; c.s.pts += 1; c.k.pb = null; tag(c, l.big ? 'BIG WELD' : 'WELDED', 1); });
+            earn(l.big ? 2.5 : 1.2, l.big ? 'BIG LEAK PATCHED' : 'PATCHED'); snd('sb-metal', 'thud', 0.5); spray(l.x, l.y, l.z + 0.2, 8, [0xffd23a, 0xffffff], { sp: 3, up: 3, s: 0.05, life: 0.6 }); S.leaks.splice(j, 1);
           } else LV[roomOf(l.x)] = Math.min(1.7, LV[roomOf(l.x)] + dt * (l.big ? 0.075 : 0.04));
         }
         ROOMS.forEach((r, i) => { if (!S.leaks.some(l => roomOf(l.x) === i)) LV[i] = Math.max(0, LV[i] - dt * 0.015); });
@@ -978,19 +997,28 @@ export default {
       subOut.userData.prop.rotation.x += dt * 16;
       if (Math.random() < dt * 20) bubbles(S.sx, S.sy, SUBZ + 9.8, 1, { s: 0.14, sp: 1.5, up: 1.4, spread: 0.6 });
     }
-    function subCam(back = 22, up = 5.4, ahead = -30) { aim(V(S.sx * 0.7, S.sy + up, back), V(S.sx * 0.5, S.sy + 0.4, ahead), 4); }
+    // (from high enough behind that what the crew shoots at stands over their own sail, not behind it)
+    function subCam(back = 25, up = 9.5, ahead = -36) { aim(V(S.sx * 0.7, S.sy * 0.8 + up, back), V(S.sx * 0.45, S.sy * 0.55 + 0.2, ahead), 4); }
+    // the sight: where a torpedo fired now will cross the target's distance. It turns green and shuts when it would hit
+    function sight(z, on) {
+      if (z == null) { el.ret.classList.remove('on'); return; }
+      const p = toScreen(S.sx, S.sy - 0.5, z); el.ret.classList.add('on'); el.ret.classList.toggle('hot', on); el.ret.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+    }
+    // FIRE!: a thumb that comes down a moment before the tube is loaded still fires the moment it is
+    function trigger(c, rl) { if (c.I.pressed) c.k.want = st + 0.4; if (st < (c.k.want ?? -1) && st >= (c.k.cd ?? 0)) { c.k.want = -1; c.k.cd = st + rl; fire(c); } }
     function fire(c, { big: b = false } = {}) {
       torpMesh(); const off = (c.i - (n - 1) / 2) * 0.18;
       TP.push({ x: S.sx + off, y: S.sy - 0.5, z: NOSE, vz: -36, by: c, col: c.col, life: 2.2, big: b, bt: 0 });
       ctx.tone({ type: 'sine', f0: 300, f1: 90, dur: 0.3, vol: 0.06 }); whoosh(0.12, 500, 0.4); bubbles(S.sx + off, S.sy - 0.5, NOSE, 6, { s: 0.18, sp: 2 }); CAM.shake = Math.max(CAM.shake, 0.15);
     }
     function reloadBars(rl) { for (const c of C) if (c.tubeU) { const k = clamp(1 - ((c.k.cd ?? 0) - st) / rl, 0, 1); c.tubeU.style.transform = `scaleX(${k.toFixed(3)})`; c.tubeD.classList.toggle('rdy', k >= 1); } }
+    const GHX = 3.1, GHY = 2.1, FLY = (36 + NOSE) / 36; // how near the goose a torpedo has to pass, and how many seconds it takes to get there
     sc.duel = {
       sets: ['deep', 'sub', 'goose', 'snow'],
       enter() {
         mood('deep'); tagsOn = false; C.forEach(c => { c.ch.root.visible = false; c.st = 'in'; c.k.cd = 0; }); tubes(true); torpMesh(); TP.length = 0; MN.length = 0;
-        S.sx = 0; S.sy = 0; S.vx = S.vy = 0; S.spin = 0; S.gx = 0; S.gy = 1; S.gz = -38; S.hp = S.hp0 = test ? 3 : 4 + 2 * n; S.efT = test ? 2.5 : 4.5; S.mineT = 6; S.dead = false; S.last = null; S.juke = 0; S.hitT = -9;
-        goose.position.set(0, 1, S.gz); goose.rotation.set(0, -PI / 2, 0); goose.visible = true; goose.scale.setScalar(1);
+        S.sx = 0; S.sy = 0; S.vx = S.vy = 0; S.spin = 0; S.gx = 0; S.gy = 1; S.gz = -36; S.pgx = 0; S.pgy = 1; S.hp = S.hp0 = test ? 3 : 8 + 6 * n; S.efT = test ? 2.5 : 4.5; S.mineT = 6; S.dead = false; S.last = null; S.juke = 0; S.hitT = -9;
+        goose.position.set(0, 1, S.gz); goose.rotation.set(0, -PI / 2, 0); goose.visible = true; goose.scale.setScalar(1.6);
         lightAt(0, 0, -10, 30, 120, [-8, 24, 6]); subCam(); CAM.wfov = 55; snap(); hpBar('THE GOLDEN GOOSE', 1);
         say('THE BILLIONAIRE', 'That kraken is MINE, you floating tetanus shot!', 2.8);
       },
@@ -1009,10 +1037,10 @@ export default {
         if (!S.dead) { S.juke = Math.max(0, S.juke - dt); S.gx = ease(S.gx, 7 * Math.sin(st * 0.45) + 2.2 * Math.sin(st * 1.3) + (S.juke > 0 ? S.jx : 0), 1.5, dt); S.gy = ease(S.gy, 2.4 * Math.sin(st * 0.7) + 0.5, 1.5, dt); goose.position.set(S.gx, S.gy, S.gz); goose.rotation.set(Math.sin(T * 1.3) * 0.08, -PI / 2, 0); goose.userData.prop.rotation.x += dt * 18; }
         else { goose.position.y -= dt * 2.5; goose.rotation.x += dt * 0.6; goose.rotation.z += dt * 0.3; if (Math.random() < dt * 10) bubbles(goose.position.x, goose.position.y + 1, goose.position.z, 3, { s: 0.3, spread: 2 }); if (Math.random() < dt * 3) spray(goose.position.x, goose.position.y, goose.position.z, 3, [0xffd23a, 0xfff0a0], { sp: 4, up: 3, s: 0.12, g: 2 }); }
         // our tubes
-        for (const c of C) if (c.I.pressed && st >= (c.k.cd ?? 0) && !S.dead) { c.k.cd = st + RL; fire(c); }
+        if (!S.dead) for (const c of C) trigger(c, RL);
         reloadBars(RL);
         // the goose shoots back, then lays mines when it is hurting
-        if (!S.dead) { S.efT -= dt; if (S.efT <= 0) { const k = S.hp < S.hp0 * 0.5 ? 2 : 1; for (let j = 0; j < k; j++) TP.push({ x: S.gx + j * 1.2, y: S.gy - 0.4, z: S.gz + 9, vz: 19, foe: true, col: 0xff3b30, life: 4, ax: S.sx, ay: S.sy, home: 1.1, bt: 0 }); big('TORPEDO!', 'STEER AWAY!', 1, 'bad'); ctx.tone({ type: 'square', f0: 900, f1: 700, dur: 0.15, vol: 0.05 }); ctx.tone({ type: 'square', f0: 900, f1: 700, dur: 0.15, vol: 0.05, at: 0.2 }); S.efT = (test ? 2.5 : 4.4) + rnd(); }
+        if (!S.dead) { S.efT -= dt; if (S.efT <= 0) { const k = S.hp < S.hp0 * 0.5 ? 2 : 1; for (let j = 0; j < k; j++) TP.push({ x: S.gx + j * 1.2, y: S.gy - 0.4, z: S.gz + 9, vz: 14, foe: true, big: true, col: 0xff3b30, life: 5, home: 0.9, bt: 0 }); big('TORPEDO!', 'STEER AWAY!', 1, 'bad'); ctx.tone({ type: 'square', f0: 900, f1: 700, dur: 0.15, vol: 0.05 }); ctx.tone({ type: 'square', f0: 900, f1: 700, dur: 0.15, vol: 0.05, at: 0.2 }); S.efT = (test ? 2.5 : 4.4) + rnd(); }
           if (S.hp < S.hp0 * 0.65) { S.mineT -= dt; if (S.mineT <= 0) { MN.push({ x: S.gx + (rnd() - 0.5) * 3, y: S.gy, z: S.gz + 4, vz: 6, ph: rnd() * 6 }); S.mineT = 2.6 + rnd() * 1.5; if (MN.length === 1) say('THE BILLIONAIRE', 'Have some MINES! I have so many!', 2); } } }
         // torpedoes fly
         for (let j = TP.length - 1; j >= 0; j--) {
@@ -1020,7 +1048,7 @@ export default {
           if (t.foe && t.home > 0) { t.home -= dt; t.x = ease(t.x, S.sx, 1.2, dt); t.y = ease(t.y, S.sy, 1.2, dt); }
           const z0 = t.z; t.z += t.vz * dt; if (t.bt <= 0) { t.bt = 0.035; bubbles(t.x, t.y, t.z + (t.vz < 0 ? 0.8 : -0.8), 1, { s: 0.12, up: 0.8, sp: 0.5, life: 1.0 }); }
           if (!t.foe) {
-            if (!S.dead && z0 > S.gz && t.z <= S.gz + 0.5 && Math.abs(t.x - S.gx) < 2.6 && Math.abs(t.y - S.gy) < 1.7) { gooseHit(t); TP.splice(j, 1); continue; }
+            if (!S.dead && z0 > S.gz && t.z <= S.gz + 0.5 && Math.abs(t.x - S.gx) < GHX && Math.abs(t.y - S.gy) < GHY) { gooseHit(t); TP.splice(j, 1); continue; }
             const m = MN.find(m => Math.abs(m.z - t.z) < 1.4 && Math.hypot(m.x - t.x, m.y - t.y) < 1.4); if (m) { blast(m.x, m.y, m.z, 2.4, true, 'cam'); snd('sb-boom', 'thud', 0.7); earn(1, 'MINE POPPED', t.by); t.by.s.mines++; MN.splice(MN.indexOf(m), 1); TP.splice(j, 1); continue; }
           } else if (z0 < SUBZ && t.z >= SUBZ - 1 && (t.last || Math.hypot(t.x - S.sx, t.y - S.sy) < 1.8)) { /* his last one always finds us: the flood scene needs it, and a dodge left the duel running forever */ subHit(t.last ? 'HIS LAST TORPEDO' : 'HIT', t.last ? 0 : 3); TP.splice(j, 1); continue; }
           if (t.life <= 0 || t.z > 16 || t.z < -70) TP.splice(j, 1);
@@ -1028,16 +1056,19 @@ export default {
         for (let j = MN.length - 1; j >= 0; j--) { const m = MN[j]; m.z += m.vz * dt; if (Math.abs(m.z - SUBZ) < 1.5 && Math.hypot(m.x - S.sx, m.y - S.sy) < 1.9) { MN.splice(j, 1); subHit('MINE', 2); continue; } if (m.z > 16) MN.splice(j, 1); }
         paintTorps(); paintMines();
         sonar([{ x: (S.gx - S.sx) / 18, z: -0.8, k: S.dead ? 'dim' : 'foe' }, ...TP.filter(t => t.foe).map(t => ({ x: (t.x - S.sx) / 18, z: t.z / 45, k: 'tp' })), ...MN.map(m => ({ x: (m.x - S.sx) / 18, z: m.z / 45, k: 'mine' }))].slice(0, 12));
-        subCam(); if (S.last && S.last.done && ending < 0) wrap(1.6);
+        subCam();
+        { const k = Math.min(1, dt * 8), vx = dt > 0 ? (S.gx - S.pgx) / dt : 0, vy = dt > 0 ? (S.gy - S.pgy) / dt : 0; S.gvx = lerp(S.gvx || 0, vx, k); S.gvy = lerp(S.gvy || 0, vy, k); S.pgx = S.gx; S.pgy = S.gy;
+          if (S.dead) sight(null); else sight(S.gz, Math.abs(S.gx + S.gvx * FLY - S.sx) < GHX && Math.abs(S.gy + S.gvy * FLY - (S.sy - 0.5)) < GHY); }
+        if (S.last && S.last.done && ending < 0) wrap(1.6);
       },
       timeUp() { if (!S.dead) { say('THE BILLIONAIRE', 'This is not over! Have a parting gift!', 2); lastShot(); } return 'wait'; },
-      exit() { TP.length = 0; MN.length = 0; paintTorps(); paintMines(); goose.visible = false; C.forEach(c => { c.ch.root.visible = true; c.st = ''; }); },
+      exit() { TP.length = 0; MN.length = 0; paintTorps(); paintMines(); sight(null); goose.visible = false; C.forEach(c => { c.ch.root.visible = true; c.st = ''; }); },
     };
     function gooseHit(t) {
       S.hp--; S.juke = 0.9; S.jx = (rnd() - 0.5) * 8; t.by.s.hits++; earn(1.2, 'HIT', t.by); blast(t.x, t.y, S.gz + 1, 2, true, 'cam'); snd('sb-boom', 'thud', 0.8); spray(t.x, t.y, S.gz + 1, 5, [0xffd23a, 0xfff0a0], { sp: 4, up: 3, s: 0.1, g: 3 });
-      pow(t.x, t.y + 1, S.gz, ['BOOM!', 'KABLOOEY!', 'DIRECT HIT!'][(rnd() * 3) | 0], 'big'); hpBar('THE GOLDEN GOOSE', S.hp / S.hp0);
+      if (T > (S.powT || 0)) { S.powT = T + 1; pow(t.x + (t.x > S.sx ? 9 : -9), t.y + 3.5, S.gz, ['BOOM!', 'KABLOOEY!', 'DIRECT HIT!'][(rnd() * 3) | 0], 'big'); } // (beside the goose: over it, nobody could aim) hpBar('THE GOLDEN GOOSE', S.hp / S.hp0);
       if (S.hp === Math.ceil(S.hp0 / 2)) say('THE BILLIONAIRE', 'That paint was worth more than your boat!', 2);
-      if (S.hp <= 0) { S.dead = true; earn(8, 'SANK THE GOOSE'); big('GOOSE COOKED', '', 1.6, 'gold'); snd('sb-boom2', 'thud', 1); blast(S.gx, S.gy, S.gz, 4.5, true, 'cam'); setTimeout(() => { if (S === sc.duel) { say('THE BILLIONAIRE', 'Fine! One last present!', 1.8); lastShot(); } }, 900); }
+      if (S.hp <= 0) { S.dead = true; earn(8, 'SANK THE GOOSE'); big('GOOSE COOKED', '', 1.6, 'gold'); snd('sb-boom2', 'thud', 1); blast(S.gx, S.gy, S.gz, 4.5, true, 'cam'); later(0.9, () => { say('THE BILLIONAIRE', 'Fine! One last present!', 1.8); lastShot(); }); }
     }
     function lastShot() { if (S.last) return; S.last = { done: false }; TP.push({ x: goose.position.x, y: goose.position.y, z: goose.position.z + 9, vz: 24, foe: true, last: true, col: 0xffd23a, life: 5, home: 9, bt: 0 }); big('INCOMING', 'YOU CANNOT DODGE THIS ONE', 1.2, 'bad'); }
     function subHit(why, cost) {
@@ -1050,78 +1081,98 @@ export default {
     sc.flood = {
       sets: ['cut', 'snow'],
       enter() {
-        mood('red'); lampCol.set(0xff4a3a); LV.fill(0); DOOR.forEach(d => { d.k = 0; d.v = 0; }); PATCH.length = 0; paintPatches();
+        mood('red'); lampCol.set(0xff4a3a); LV.fill(0); DOOR.forEach(d => { d.k = 1; }); PATCH.length = 0; paintPatches();
         C.forEach((c, k) => { c.x = -15.6 + (k % 4) * 1.1 + (rnd() - 0.5) * 0.3; c.z = -0.3 + ((k >> 2) % 2) * 0.7; c.face = PI / 2; c.st = 'run'; c.y = 0; c.vy = 0; });
-        S.fx = XS + 0.4; S.v = test ? 2.2 : 1.2; S.hold = -1; S.sealN = BULK.map(() => 0); S.done = false; S.hit = 0;
+        S.fx = XS + 0.4; S.v = 0.62 + 0.38 * Math.min(1, (n - 1) / 4); /* (fewer hands on the wheels, a slower sea) */ S.hold = -1; S.ds = BULK.map(() => 'shut'); S.crankN = BULK.map(() => 0); S.crankT = BULK.map(() => 0); S.sealN = BULK.map(() => 0); S.done = false;
         if (!junk) { const q = shapes(); q.add(box(0.8, 1, 1.5), 0x7a6a44, [0, 0.5, 0]).add(box(0.85, 0.08, 1.55), 0x5a4a2a, [0, 0.98, 0]).add(box(0.1, 0.9, 1.4), 0x5a4a2a, [0.3, 0.5, 0]); junk = new THREE.InstancedMesh(q.geo(), ISKIN, JK.length); junk.castShadow = true; own.push(junk.geometry); sets.cut.add(junk); }
         JK.forEach((j, i) => { _o.position.set(j.x, 0, 0.1); _o.rotation.set(0, (i % 2 - 0.5) * 0.4, 0); _o.scale.set(1, j.h, 1); _o.updateMatrix(); junk.setMatrixAt(i, _o.matrix); }); junk.visible = true; junk.instanceMatrix.needsUpdate = true;
         lightAt(0, 1, 0, 20, 70, [-4, 14, 12]); cutCam(crewXs().concat([S.fx])); snap(); CAM.sway = 0.1;
         say('THE SKIPPER', 'We are flooding aft! Everybody to the BOW! Seal the doors behind you!', 3); awooga();
       },
-      pad(c) { const d = sealable(c); return { kind: 'stick', hint: 'Run right ▶', buttons: [d >= 0 ? { label: 'SEAL IT!', sub: 'mash it' } : { label: 'JUMP', sub: 'over junk' }] }; },
+      pad(c) { return { kind: 'stick', hint: 'Run right ▶', buttons: [crankable(c) >= 0 ? { label: 'CRANK IT!', sub: 'mash it to open' } : sealable(c) >= 0 ? { label: 'SEAL IT!', sub: 'mash it to shut' } : { label: 'JUMP', sub: 'over junk' }] }; },
       bot(c) {
-        const d = sealable(c); if (d >= 0) { const s = toward(c, BULK[d] + 0.7, 0.2); return { x: s.x, y: s.y, down: false, pressed: Math.random() < 0.45 }; }
+        if (crankable(c) >= 0) return { x: 0.3, y: 0, down: false, pressed: Math.random() < 0.14 };
+        const d = sealable(c); if (d >= 0) { const s = toward(c, BULK[d] + 0.7, 0.2); return { x: s.x, y: s.y, down: false, pressed: Math.random() < 0.14 }; }
         const ahead = JK.find(j => j.x > c.x && j.x - c.x < 1.1); const lane = (c.i % 3 - 1) * 0.35;
         return { x: 1, y: clamp((c.z - lane) * 0.8, -0.5, 0.5), down: false, pressed: !!ahead && c.y <= 0.01 };
       },
       step(dt) {
         if (Math.sin(T * 6) > 0) lampCol.set(0xff4a3a); else lampCol.set(0x5a1010);
-        // the sea: it runs along the boat; a sealed door holds it for a while, then bursts
-        const next = BULK.findIndex(b => b > S.fx), wall = next >= 0 && DOOR[next].k > 0.9 ? BULK[next] - 0.15 : null;
-        if (wall != null && S.fx >= wall - 0.05) { S.fx = wall; if (S.hold < 0) S.hold = next === BULK.length - 1 ? 1e9 : (test ? 2.5 : 6); S.hold -= dt; if (S.hold <= 0 && !S.done) { DOOR[next].k = 0; S.hold = -1; big('IT BURST!', 'RUN!', 1.2, 'bad'); snd('sb-boom3', 'thud', 0.8); blast(BULK[next] + 0.3, 1, 0, 1.6, true); for (const c of C) if (c.x < BULK[next] + 4) c.stun = 0.4; } else if (Math.random() < dt * 4) { jet(BULK[next] + 0.15, 0.4 + Math.random() * 1.5, -0.3 + Math.random() * 0.8, 1, 0, 0.6); snd('sb-metal2', 'thud', 0.15); } }
-        else if (!S.done) { S.fx += S.v * dt * (1 + st * 0.012); if (Math.random() < dt * 30) { jet(S.fx, 0.2 + Math.random() * 1.6, -1 + Math.random() * 2.2, 1, 0, 0.9); } if (Math.random() < dt * 8) bubbles(S.fx - 0.4, 0.5, rnd() * 2 - 1, 2, { s: 0.2 }); }
+        // the sea: it runs along the boat and never falls far behind the last one running; a shut door holds it for a while, then bursts
+        const next = BULK.findIndex(b => b > S.fx), wall = next >= 0 && DOOR[next].k > 0.5 ? BULK[next] - 0.15 : null;
+        if (wall != null && S.fx >= wall - 0.05) {
+          S.fx = wall; if (S.hold < 0) S.hold = S.ds[next] === 'sealed' ? (next === BULK.length - 1 ? 1e9 : test ? 2.5 : 4) : 7; S.hold -= dt;
+          if (S.hold <= 0 && !S.done) { DOOR[next].k = 0; S.ds[next] = 'gone'; S.hold = -1; big('IT BURST!', 'RUN!', 1.2, 'bad'); snd('sb-boom3', 'thud', 0.8); blast(BULK[next] + 0.3, 1, 0, 1.6, true); for (const c of C) if (Math.abs(c.x - BULK[next]) < 3) { c.stun = 0.3; c.vx += 5; } }
+          else if (Math.random() < dt * 4) { jet(BULK[next] + 0.15, 0.4 + Math.random() * 1.5, -0.3 + Math.random() * 0.8, 1, 0, 0.6); snd('sb-metal2', 'thud', 0.15); }
+        } else if (!S.done) {
+          S.hold = -1; let tail = 1e9; for (const c of C) if (c.x > S.fx) tail = Math.min(tail, c.x); if (tail > 1e8) tail = S.fx;
+          S.fx += S.v * dt * (st < 1.2 ? 0.6 : 1.0 + clamp((tail - S.fx - 4) * 0.5, 0, 2.8)); if (wall != null) S.fx = Math.min(S.fx, wall);
+          if (Math.random() < dt * 30) { jet(S.fx, 0.2 + Math.random() * 1.6, -1 + Math.random() * 2.2, 1, 0, 0.9); } if (Math.random() < dt * 8) bubbles(S.fx - 0.4, 0.5, rnd() * 2 - 1, 2, { s: 0.2 });
+          if (S.fx > BULK[BULK.length - 1] + 5 && ending < 0) { S.done = true; big('THE BOW IS WET', 'EVERYTHING IS WET', 1.6, 'bad'); earn(-3, 'NO DRY ROOM LEFT'); say('THE SKIPPER', 'Well. At least it is the same water everywhere.', 2.4); wrap(2.4); }
+        }
         ROOMS.forEach((r, i) => { const full = S.fx >= r.x1 ? 2.1 : S.fx > r.x0 ? lerp(1.0, 1.8, clamp((S.fx - r.x0) / (r.x1 - r.x0), 0, 1)) : 0; LV[i] = ease(LV[i], full, 2.5, dt); }); floodX = S.fx;
         // everyone runs (and jumps)
+        S.crankN.forEach((k, i) => { if (k && S.ds[i] === 'shut') S.crankT[i] += dt; });
         for (const c of C) {
-          const d = sealable(c);
-          if (c.I.pressed && d >= 0) { S.sealN[d]++; c.k.seal = (c.k.seal || 0) + 1; DOOR[d].k = Math.min(0.85, S.sealN[d] / (test ? 2 : 5) * 0.85); snd('sb-metal2', 'click', 0.25); tag(c, 'HNNG', 0.4);
-            if (S.sealN[d] >= (test ? 2 : 5)) { DOOR[d].k = 1; c.s.sealed++; earn(3, 'SEALED', c); big('SEALED!', '', 1, 'go'); snd('sb-door', 'thud', 0.9); CAM.shake = 0.3; if (d === BULK.length - 1) { S.done = true; earn(4, 'THE BOW IS DRY'); say('THE SKIPPER', 'Bow is dry! ...Why are we still going DOWN?', 2.6); wrap(2.4); } } }
+          const o = crankable(c), d = o >= 0 ? -1 : sealable(c), CR = test ? 3 : 5 + 3 * hands(), SL = test ? 2 : 5;
+          const cr = o >= 0 ? Math.min(S.crankN[o] / CR, S.crankT[o] / (test ? 0.3 : 1.9)) : 0; // (a rusty wheel: it takes its two seconds however many hands are on it)
+          c.k.pb = o >= 0 && S.crankN[o] ? cr : d >= 0 && S.sealN[d] ? S.sealN[d] / SL : null;
+          if (c.I.pressed && o >= 0) { S.crankN[o]++; c.k.tug = T + 0.35; snd('sb-metal2', 'click', 0.25); spark(BULK[o] - 0.1, 1 + Math.random() * 0.4, 0.3, 0.3, 0xffd23a, 0.08); }
+          if (cr >= 1) { S.ds[o] = 'open'; DOOR[o].k = 0; earn(1.5, 'DOOR OPEN', c); snd('sb-hatch', 'thud', 0.7); tag(c, 'GO GO GO', 1); }
+          else if (c.I.pressed && d >= 0) { S.sealN[d]++; c.k.tug = T + 0.35; DOOR[d].k = Math.min(0.45, S.sealN[d] / SL * 0.45); snd('sb-metal2', 'click', 0.25);
+            if (S.sealN[d] >= SL) { DOOR[d].k = 1; S.ds[d] = 'sealed'; c.s.sealed++; earn(3, 'SEALED', c); big('SEALED!', '', 1, 'go'); snd('sb-door', 'thud', 0.9); CAM.shake = 0.3; if (d === BULK.length - 1) { S.done = true; earn(4, 'THE BOW IS DRY'); say('THE SKIPPER', 'Bow is dry! ...Why are we still going DOWN?', 2.6); wrap(2.4); } } }
           else if (c.I.pressed && c.y <= 0.01 && c.stun <= 0) { c.vy = 6.4; c.ch.st.squash = 0.6; }
           c.vy -= 20 * dt; c.y = Math.max(0, c.y + c.vy * dt); if (c.y <= 0) c.vy = 0;
           const x0 = c.x; walk(c, dt, { max: 4.8 });
           for (const j of JK) if (c.y < j.h - 0.05 && Math.abs(c.x - j.x) < 0.5 && Math.abs(c.z - 0.1) < 0.9) c.x = x0 <= j.x ? Math.min(c.x, j.x - 0.5) : Math.max(c.x, j.x + 0.5);
+          if (c.x < S.fx - 0.4) c.x = Math.min(ease(c.x, S.fx - 0.4, 5, dt), S.fx); // the sea takes along whoever it catches
           if (c.x < S.fx && !c.s.soaked) { c.s.soaked = 1; tag(c, 'SOAKED!', 1.4); earn(-0.5, 'SOAKED'); blub(0.25); }
-          pose(c, c.y > 0.05 ? 'air' : null); c.ch.root.position.y = c.y;
+          pose(c, c.y > 0.05 ? 'air' : c.k.tug > T ? 'tug' : null); c.ch.root.position.y = c.y;
         }
-        bump(); meter('THE SEA', clamp((S.fx - XS) / (XB - XS), 0, 1), { val: wall != null ? 'THE DOOR IS HOLDING' : 'RUN!', cls: 'bad' });
-        cutCam(crewXs().concat([S.fx + 1.5]), { minW: 12 });
+        bump(); meter('THE SEA', clamp((S.fx - XS) / (XB - XS), 0, 1), { val: S.done ? '' : wall != null && S.fx >= wall - 0.1 ? 'THE DOOR IS HOLDING' : 'RUN!', cls: 'bad' });
+        { const xs = crewXs(), ac = S.ds.findIndex(d => d === 'shut'), lead = C.find(c => crankable(c) >= 0), sl = C.find(c => sealable(c) >= 0); cutCam(xs.concat([S.fx + 1.5, Math.min(XB - 1, Math.max(...xs) + 2.5)]), { minW: 12 });
+          // rings where hands are needed: yellow at the door to crank open, green behind the one to seal
+          markAt(0, BULK[ac] - 0.75, 0.2, ac >= 0 && !S.done, lead ? 0xff9a3a : 0xffd23a); const si = sl ? sealable(sl) : -1; markAt(1, BULK[si] + 0.75, 0.2, si >= 0, 0x3dffb0); }
       },
       timeUp() { if (!S.done) { DOOR[BULK.length - 1].k = 1; say('THE SKIPPER', 'I sealed it myself. You are welcome.', 2); snd('sb-door', 'thud', 0.8); } wrap(2); },
-      exit() { if (junk) junk.visible = false; floodX = null; },
+      exit() { markAt(0, 0, 0, false); markAt(1, 0, 0, false); if (junk) junk.visible = false; floodX = null; C.forEach(c => c.k.pb = null); },
     };
-    // the door this crew member can seal now: everyone alive is past it and the sea is not
+    // the shut door this crew member stands at, to crank open
+    function crankable(c) { return S !== sc.flood || S.done || !live(c) || c.y > 0.3 ? -1 : BULK.findIndex((bx, i) => S.ds[i] === 'shut' && c.x < bx && bx - c.x < 1.3); }
+    // the open door this crew member can seal now: everyone is past it (or swimming already) and the sea is not
     function sealable(c) {
       if (S !== sc.flood || S.done) return -1;
-      for (let i = BULK.length - 1; i >= 0; i--) { const bx = BULK[i]; if (DOOR[i].k >= 1 || S.fx > bx) continue; if (Math.abs(c.x - (bx + 0.7)) < 1.1 && C.every(o => !live(o) || o.x > bx + 0.35)) return i; }
+      for (let i = BULK.length - 1; i >= 0; i--) { const bx = BULK[i]; if (S.ds[i] !== 'open' || S.fx > bx) continue; if (Math.abs(c.x - (bx + 0.7)) < 1.1 && C.every(o => !live(o) || o.x > bx + 0.35 || o.x < S.fx + 0.1)) return i; }
       return -1;
     }
 
     // ---------- 6. CRUSH DEPTH: sinking. Get to a red wheel and BLOW the tanks when the needle is in the green ----------
-    const PERIOD = 1.6, CRUSH = 500, SAFE = 220;
+    const PERIOD = 2, CRUSH = 500, SAFE = 220;
+    // the green moves after every second sweep. A press counts by what the screen showed a moment ago, too: a phone and a TV are both a little late
+    const greenAt = t => greenOf(Math.floor(t / PERIOD)), onGreen = t => inGreen(needleAt(t, PERIOD), greenAt(t)) || inGreen(needleAt(Math.max(0, t - 0.13), PERIOD), greenAt(Math.max(0, t - 0.13)));
     const valveOf = c => { let b = -1, bd = 1.0; VALVES.forEach((v, i) => { const d = Math.abs(c.x - v.x); if (d < bd && c.z < 0.5) { bd = d; b = i; } }); return b; };
     sc.crush = {
       sets: ['cut', 'snow'],
       enter() {
-        mood('cut'); hemi.intensity = 0.85; LV.fill(0.12); stage(); lineUp(ST0 + 0.4, ST1 - 0.4); S.depth = 330; S.vel = 0; S.wheel = VALVES.map(() => 0); S.breach = 0; S.safe = false; S.creakT = 1; S.cyc = -1;
+        mood('cut'); hemi.intensity = 0.85; LV.fill(0.12); stage(); lineUp(ST0 + 0.4, ST1 - 0.4); S.depth = 360; S.vel = 0; S.wheel = VALVES.map(() => 0); S.breach = 0; S.safe = false; S.creakT = 1; S.cyc = -1;
         lightAt(0, 1, 0, 20, 70, [-4, 14, 12]); cutCam(crewXs(), { minW: 18 }); snap(); CAM.sway = 0.15;
         say('THE SKIPPER', 'We are sinking! Get on the red wheels and BLOW THE TANKS on my green!', 3);
       },
       pad(c) { const v = valveOf(c); return { kind: 'stick', hint: 'Run to a red wheel', buttons: [v >= 0 ? { label: 'BLOW!', sub: 'tap it on green' } : { label: 'BLOW!', sub: 'run to a red wheel first' }] }; },
       bot(c) {
         const v = VALVES[c.i % VALVES.length], s = toward(c, v.x + ((c.i / VALVES.length | 0) - 0.5) * 0.4, -0.55), at = valveOf(c) >= 0;
-        const nd = needleAt(st + (Math.random() - 0.5) * 0.12, PERIOD), cyc = Math.floor(st / PERIOD);
-        return { x: s.x, y: s.y, down: false, pressed: at && inGreen(nd) && c.k.cyc !== cyc && Math.random() < 0.7 };
+        const cyc = Math.floor(st / PERIOD);
+        return { x: s.x, y: s.y, down: false, pressed: at && c.k.cyc !== cyc && (onGreen(st) ? Math.random() < 0.09 : Math.random() < 0.002) };
       },
       step(dt) {
         const nd = needleAt(st, PERIOD), cyc = Math.floor(st / PERIOD);
-        if (!S.safe) { S.depth += dt * (7 + st * 0.18); }
+        if (!S.safe) { S.depth += dt * (6.5 + st * 0.1); }
         for (const c of C) {
-          walk(c, dt); const v = valveOf(c);
+          walk(c, dt); const v = valveOf(c); pose(c, c.k.tug > T ? 'tug' : null);
           if (c.I.pressed && v >= 0 && !S.safe && c.stun <= 0) {
-            if (inGreen(nd) && c.k.cyc !== cyc) { c.k.cyc = cyc; S.depth -= blowLift(n) * 1.5; S.wheel[v] += 2.2; c.s.blows++; earn(0.4, '', c); tag(c, 'BLOW!', 0.6); bubbles(VALVES[v].x, VALVES[v].y + 0.4, -0.9, 6, { s: 0.16, up: 3, sp: 2 }); ctx.noise({ dur: 0.35, vol: 0.1, f: 1800 }); c.k.tug = T + 0.5; }
-            else { c.s.wrong++; c.stun = 0.6; c.k.cyc = cyc; tag(c, c.k.cyc === cyc && inGreen(nd) ? 'ONE PER GREEN' : 'NOT ON GREEN', 1.1); for (let i = 0; i < 5; i++) smokeS.add({ x: VALVES[v].x, y: VALVES[v].y + 0.2, z: -0.8, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random(), vz: 2 + Math.random() * 2, life: 0.9, s0: 0.3, s1: 1.2, c0: 0xffffff, c1: 0xdde8e8, a: 0.7, drag: 1.5 }); ctx.noise({ dur: 0.5, vol: 0.12, f: 3200 }); }
+            if (onGreen(st)) { if (c.k.cyc === cyc) continue; c.k.cyc = cyc; S.depth -= blowLift(n); S.wheel[v] += 2.2; c.s.blows++; earn(0.25, '', c); tag(c, 'BLOW!', 0.6); bubbles(VALVES[v].x, VALVES[v].y + 0.4, -0.9, 6, { s: 0.16, up: 3, sp: 2 }); ctx.noise({ dur: 0.35, vol: 0.1, f: 1800 }); c.k.tug = T + 0.5; }
+            else { c.s.wrong++; c.stun = 0.5; c.k.cyc = cyc; { const z = greenAt(st), up = Math.floor(st / PERIOD) % 2 === 0; tag(c, (up ? nd < z[0] : nd > z[1]) ? 'TOO EARLY' : 'TOO LATE', 1.1); } for (let i = 0; i < 5; i++) smokeS.add({ x: VALVES[v].x, y: VALVES[v].y + 0.2, z: -0.8, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random(), vz: 2 + Math.random() * 2, life: 0.9, s0: 0.3, s1: 1.2, c0: 0xffffff, c1: 0xdde8e8, a: 0.7, drag: 1.5 }); ctx.noise({ dur: 0.5, vol: 0.12, f: 3200 }); }
           }
-          pose(c, c.k.tug > T ? 'tug' : null);
         }
         bump();
         S.wheel.forEach((w, i) => { S.wheel[i] = Math.max(0, w - dt * 3); });
@@ -1132,7 +1183,7 @@ export default {
         if (S.depth >= CRUSH && !S.safe) { S.breach++; S.depth = 440; earn(-6, 'HULL BREACH'); big('HULL BREACH', 'TOO DEEP', 1.6, 'bad'); blast(rnd() * 20 - 10, 2, -1.8, 2.2, true); snd('sb-boom2', 'thud', 1); lampFlick = 1; for (const c of C) c.stun = 0.5; LV.forEach((_, i) => LV[i] = Math.min(1.2, LV[i] + 0.3)); }
         if (!S.safe && S.depth <= SAFE) { S.safe = true; earn(8, 'BLEW THE TANKS'); big('YOU DID IT', 'THE SUB IS RISING', 1.6, 'go'); snd('sb-win', 'ding', 0.6); say('THE SKIPPER', 'We are going up... into a cave? Why is the cave breathing?', 3); wrap(3); for (const c of C) c.k.tug = T + 3; }
         S.depth = Math.max(0, S.depth); lampFlick = Math.max(lampFlick, k > 0.85 && Math.random() < dt * 2 ? 0.2 : 0);
-        meter(S.safe ? 'SAFE' : 'PRESS BLOW ON THE GREEN', 0, { zone: GREEN, needle: nd, val: S.safe ? 'RISING' : inGreen(nd) ? 'NOW!' : '…', cls: inGreen(nd) && !S.safe ? 'go' : '' });
+        meter(S.safe ? 'SAFE' : 'PRESS BLOW ON THE GREEN', 0, { zone: greenAt(st), needle: nd, val: S.safe ? 'RISING' : onGreen(st) ? 'NOW!' : '…', cls: onGreen(st) && !S.safe ? 'go' : '' });
         gauge(S.depth / CRUSH, `${Math.round(S.depth)} M`, 0.84);
         cutCam(crewXs(), { minW: 19, pad: 2.2 });
       },
@@ -1145,17 +1196,21 @@ export default {
     const _ray = new THREE.Raycaster(), _nd = new THREE.Vector2();
     function aimPoint(hx, hy, z = 0.6) { _nd.set(hx / innerWidth * 2 - 1, 1 - hy / innerHeight * 2); _ray.setFromCamera(_nd, camera); const o = _ray.ray.origin, d = _ray.ray.direction, t = Math.abs(d.z) > 1e-3 ? clamp((z - o.z) / d.z, 0, 80) : 20; return V(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t); }
     const SUBY = FLOORY + 1.75;
+    const inView = p => Math.abs(p.x) < 9.6 && p.y < SUBY + 5.4;
     function newCreep() {
-      const sd = rnd() < 0.5 ? -1 : 1, top = rnd() < 0.3, gx = (rnd() - 0.5) * 13, gy = SUBY + (rnd() - 0.3) * 2.2;
+      const sd = S.side = -(S.side || 1), top = rnd() < 0.35, gx = (rnd() - 0.5) * 13, gy = SUBY + (rnd() - 0.3) * 2.2;
       const b = top ? V(gx * 1.4, SUBY + 15, -5) : V(sd * 24, SUBY + rnd() * 6, -6 + rnd() * 3);
-      S.creeps.push({ b, tip: b.clone().lerp(V(gx, gy, 1.2), 0.08), goal: V(gx, gy + (rnd() - 0.5) * 0.6, 1.25), hp: test ? 0.5 : 1.0 + n * 0.08, st: 'creep', t: 0, ph: rnd() * 6, by: new Map(), sp: (test ? 3 : 1.4) + rnd() * 0.5 });
+      S.creeps.push({ b, tip: b.clone().lerp(V(gx, gy, 1.2), 0.08), goal: V(gx, gy + (rnd() - 0.5) * 0.6, 1.25), hp: test ? 0.5 : 1.6 + n * 0.26, st: 'creep', t: 0, ph: rnd() * 6, by: new Map(), sp: (test ? 3 : 1.4) + rnd() * 0.5 });
     }
+    // a flashlight's beam: from that crew member's porthole to where they point, all in one draw call
+    const beams = new THREE.InstancedMesh(keep(cyl(1, 0.06, 1, 14, true).translate(0, 0.5, 0)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })), 7); beams.frustumCulled = false; beams.visible = false; scene.add(beams); C.forEach((c, i) => beams.setColorAt(i, _c.set(c.col))); let nBeam = 0;
+    function beam(c, p) { _a.set(lerp(-4.4, 4.4, n > 1 ? c.i / (n - 1) : 0.5), SUBY + 0.35, 1.3); _b.copy(p).sub(_a); const len = _b.length() || 1; _o.position.copy(_a); _o.quaternion.setFromUnitVectors(_w.set(0, 1, 0), _b.divideScalar(len)); _o.scale.set(LR * 0.8, len, LR * 0.8); _o.updateMatrix(); beams.setMatrixAt(nBeam, _o.matrix); beams.setColorAt(nBeam++, _c.set(c.col).lerp(_tc.set(0xfff2d0), 0.5)); }
     sc.dark = {
       sets: ['deep', 'sub', 'snow'],
       enter() {
         mood('dark'); tagsOn = false; C.forEach(c => { c.ch.root.visible = false; c.st = 'in'; }); paintDeep(-deepZ);
         subOut.rotation.order = 'XYZ'; subOut.position.set(0, SUBY, 0); subOut.rotation.set(0.05, 0, 0.03); subOut.userData.beam.visible = false;
-        crosshairs(true, 'torch'); S.creeps = []; S.spawnT = 0.5; S.burnt = 0; S.eye = null; S.eyeAt = test ? 99 : S.len * 0.45; S.grip = 0;
+        crosshairs(true, 'torch'); S.creeps = []; S.spawnT = 0.5; S.burnt = 0; S.cost = 0; S.angry = false; S.eye = null; S.eyeAt = test ? 99 : S.len * 0.45; S.grip = 0;
         lightAt(0, SUBY, 0, 16, 60, [-2, 14, 8]); aim(V(0, SUBY + 3, 21), V(0, SUBY + 0.6, 0), 3); CAM.wfov = 44; CAM.sway = 0.1;
         say('THE SKIPPER', 'Power is gone. Flashlights. Whatever is out there, it does not like light.', 3);
         for (let i = 0; i < Math.min(2, n); i++) newCreep();
@@ -1168,35 +1223,37 @@ export default {
         return { x: clamp(dx / (H * 0.1), -1, 1) + w, y: clamp(-dy / (H * 0.1), -1, 1), down: Math.hypot(dx, dy) < H * 0.09, pressed: false };
       },
       step(dt) {
-        const W = innerWidth, H = innerHeight, spots = [];
+        const W = innerWidth, H = innerHeight, spots = [], few = 1 / Math.max(1, C.filter(c => c.I.down).length * 0.6), dim = few * Math.min(1, dt / 0.04); // (seven lights on one spot would burn the picture white, and so would a fast TV, which lays more of them over each other)
         for (const c of C) {
-          c.hx = clamp(c.hx + c.I.x * 0.9 * H * dt, W * 0.03, W * 0.97); c.hy = clamp(c.hy - c.I.y * 0.9 * H * dt, H * 0.1, H * 0.88);
+          { const m = Math.min(1, Math.hypot(c.I.x, c.I.y)), v = Math.pow(m, 0.6) * 1.05 * H * dt; c.hx = clamp(c.hx + c.I.x * v, W * 0.03, W * 0.97); c.hy = clamp(c.hy - c.I.y * v, H * 0.1, H * 0.88); } // (a light thumb aims finely)
           c.xh.style.transform = `translate(${c.hx.toFixed(1)}px,${c.hy.toFixed(1)}px)`; c.xh.classList.toggle('on', !!c.I.down);
-          if (c.I.down) { const p = aimPoint(c.hx, c.hy); spots.push({ c, p }); glowS.add({ x: p.x, y: p.y, z: p.z, life: 0.07, s0: LR * 2.6, s1: LR * 2.6, c0: c.col, c1: c.col, a: 0.32, drag: 0, fade: 0.9, still: true }); glowS.add({ x: p.x, y: p.y, z: p.z + 0.1, life: 0.07, s0: LR * 1.2, s1: LR * 1.2, c0: 0xfff6d8, c1: 0xfff6d8, a: 0.4, drag: 0, fade: 0.9, still: true }); }
+          if (c.I.down) { const p = aimPoint(c.hx, c.hy); spots.push({ c, p }); beam(c, p); glowS.add({ x: p.x, y: p.y, z: p.z, life: 0.07, s0: LR * 2.6, s1: LR * 2.6, c0: c.col, c1: c.col, a: 0.32 * dim, drag: 0, fade: 0.9, still: true }); glowS.add({ x: p.x, y: p.y, z: p.z + 0.1, life: 0.07, s0: LR * 1.2, s1: LR * 1.2, c0: 0xfff6d8, c1: 0xfff6d8, a: 0.4 * dim, drag: 0, fade: 0.9, still: true }); }
         }
+        beams.count = nBeam; beams.visible = nBeam > 0; beams.material.opacity = 0.085 * Math.sqrt(few); beams.instanceMatrix.needsUpdate = true; if (beams.instanceColor) beams.instanceColor.needsUpdate = true; nBeam = 0;
         // the sub's emergency lights blink red
         if (Math.sin(T * 4) > 0.6) for (const x of [-5, 0, 5]) glowS.add({ x, y: SUBY + 1.4, z: 1.3, life: 0.06, s0: 0.9, s1: 0.9, c0: 0xff2a2a, c1: 0xff2a2a, a: 0.9, drag: 0, fade: 0.9, still: true });
+        // (they come quickly to the edge of the picture, and creep from there)
         // the arms: creep to the hull, hold on (and squeeze), and burn in the light
-        S.spawnT -= dt; const cap = Math.min(6, 2 + Math.ceil(n * 0.6)) + (S.angry ? 2 : 0);
-        if (S.spawnT <= 0 && S.creeps.filter(k => k.st !== 'flee').length < cap && st < S.len - 2) { newCreep(); S.spawnT = (test ? 1.4 : 3.0) + rnd() * 1.5 - (S.angry ? 1 : 0); }
+        S.spawnT -= dt; const cap = Math.min(7, 2 + Math.ceil(n * 0.6)) + (S.angry ? 2 : 0);
+        if (S.spawnT <= 0 && S.creeps.filter(k => k.st !== 'flee').length < cap && st < S.len - 2) { newCreep(); S.spawnT = (test ? 1.4 : 3.2 - n * 0.24) + rnd() * 1.2 - (S.angry ? 0.6 : 0); }
         let grips = 0;
         for (let j = S.creeps.length - 1; j >= 0; j--) {
           const k = S.creeps[j]; k.t += dt;
-          if (k.st === 'creep') { const d = k.tip.distanceTo(k.goal); if (d < 0.2) { k.st = 'grip'; k.t = 0; snd('sb-soft', 'thud', 0.5); CAM.shake = 0.3; pow(k.goal.x, k.goal.y + 0.4, k.goal.z, 'SQUELCH', 'red'); } else k.tip.addScaledVector(_a.copy(k.goal).sub(k.tip).normalize(), Math.min(d, k.sp * dt)); }
+          if (k.st === 'creep') { const d = k.tip.distanceTo(k.goal); if (d < 0.2) { k.st = 'grip'; k.t = 0; snd('sb-soft', 'thud', 0.5); CAM.shake = 0.3; pow(k.goal.x, k.goal.y + 0.4, k.goal.z, 'SQUELCH', 'red'); } else k.tip.addScaledVector(_a.copy(k.goal).sub(k.tip).normalize(), Math.min(d, k.sp * dt * (inView(k.tip) ? 1 : 3.5))); }
           else if (k.st === 'grip') { grips++; k.tip.copy(k.goal).add(_a.set(Math.sin(T * 3 + k.ph) * 0.15, Math.cos(T * 2.3 + k.ph) * 0.1, 0)); }
           else if (k.st === 'flee') { k.tip.lerp(k.b, Math.min(1, dt * 2.5)); if (k.tip.distanceTo(k.b) < 2) { S.creeps.splice(j, 1); continue; } }
           if (k.st !== 'flee') {
-            let lit = 0; for (const s of spots) if (Math.hypot(s.p.x - k.tip.x, s.p.y - k.tip.y) < LR * 0.85) { lit++; k.by.set(s.c, (k.by.get(s.c) || 0) + dt); }
+            let lit = 0; if (inView(k.tip)) for (const s of spots) if (Math.hypot(s.p.x - k.tip.x, s.p.y - k.tip.y) < LR * 0.85) { lit++; k.by.set(s.c, (k.by.get(s.c) || 0) + dt); }
             if (lit) { k.hp -= dt * lit; if (Math.random() < dt * 18) fireS.add({ x: k.tip.x, y: k.tip.y, z: k.tip.z + 0.4, vy: 1.5, life: 0.4, s0: 0.3, s1: 0.8, c0: 0xffe0a0, c1: 0xff4a2a, a: 0.8, drag: 1 }); if (Math.random() < dt * 4) ctx.noise({ dur: 0.15, vol: 0.04, f: 4200 }); }
-            if (k.hp <= 0) { k.st = 'flee'; S.burnt++; let best = null, bt = 0; for (const [c, t] of k.by) { c.s.burns++; if (t > bt) { bt = t; best = c; } } earn(1.5, 'BURNED', best); pow(k.tip.x, k.tip.y + 0.6, k.tip.z, ['SIZZLE!', 'SKREEE!', 'TSSSS!'][(rnd() * 3) | 0], 'big'); snd('sb-zap', 'click', 0.4); bubbles(k.tip.x, k.tip.y, k.tip.z, 8, { s: 0.2, sp: 2 }); }
+            if (k.hp <= 0) { k.st = 'flee'; S.burnt++; let best = null, bt = 0; for (const [c, t] of k.by) { c.s.burns++; if (t > bt) { bt = t; best = c; } } earn(1.5, 'BURNED', best); pow(k.tip.x, k.tip.y + 0.6, k.tip.z, ['SIZZLE!', 'SKREEE!', 'TSSSS!'][(rnd() * 3) | 0]); snd('sb-zap', 'click', 0.4); bubbles(k.tip.x, k.tip.y, k.tip.z, 8, { s: 0.2, sp: 2 }); }
           }
           const mid = _b.copy(k.b).lerp(k.tip, 0.5); mid.y += 2.5; mid.z -= 1;
           arm({ b: k.b, c: mid.clone(), t: k.tip, r0: 0.6, r1: 0.12, wave: k.st === 'grip' ? 0.15 : 0.5, w: V(0, 1, 0.3), ph: k.ph, col: 0xb23a5a, tipGlow: true, litAt: p => { let l = 0.3 + (k.st === 'grip' ? 0.08 : 0); for (const s of spots) { const d = Math.hypot(s.p.x - p.x, s.p.y - p.y); if (d < LR) l = Math.max(l, 1.25 - d / LR * 0.6); } return l; } });
         }
-        if (grips) { S.grip += dt * grips; earn(-0.35 * grips * dt, ''); if (Math.random() < dt * grips * 0.6) { ctx.tone({ type: 'sawtooth', f0: 60, f1: 40, dur: 0.5, vol: 0.05 }); CAM.shake = Math.max(CAM.shake, 0.25); } }
+        if (grips) { S.grip += dt * grips; const cost = Math.min(0.3 * grips * dt, Math.max(0, 9 - S.cost)); S.cost += cost; earn(-cost, ''); if (Math.random() < dt * grips * 0.6) { ctx.tone({ type: 'sawtooth', f0: 60, f1: 40, dur: 0.5, vol: 0.05 }); CAM.shake = Math.max(CAM.shake, 0.25); } }
         meter('ARMS ON THE HULL', grips / 4, { val: grips ? `${grips} holding on` : 'clear', cls: grips >= 3 ? 'bad' : '' });
         // the eye: it opens in the dark. Light it up with enough flashlights at once and it blinks first
-        if (!S.eye && st >= S.eyeAt) { S.eye = { p: V((rnd() - 0.5) * 12, SUBY + 5.5, -14), t: 0, open: true, burn: 0, need: Math.max(1, Math.ceil(n * 0.4)), who: new Set() }; big('AN EYE', `HOLD ${S.eye.need} LIGHT${S.eye.need > 1 ? 'S' : ''} ON IT`, 1.6, 'bad'); say('THE SKIPPER', 'Is that... an EYE? Light it up! All of you!', 2.6); snd('sb-comp', 'click', 0.4);
+        if (!S.eye && st >= S.eyeAt) { S.eye = { p: V((rnd() - 0.5) * 12, SUBY + 5.5, -14), t: 0, open: true, burn: 0, need: Math.max(1, Math.ceil(hands() * 0.4)), who: new Set() }; big('AN EYE', `HOLD ${S.eye.need} LIGHT${S.eye.need > 1 ? 'S' : ''} ON IT`, 1.6, 'bad'); say('THE SKIPPER', 'Is that... an EYE? Light it up! All of you!', 2.6); snd('sb-comp', 'click', 0.4);
           if (!bigEye) { bigEye = new THREE.Mesh(keep(eyesGeo()), kEyes.material); scene.add(bigEye); } }
         if (S.eye) {
           const e = S.eye; e.t += dt; bigEye.visible = true; bigEye.position.copy(e.p).add(_a.set(0, 0, 0)); bigEye.position.x -= 0.55 * 9; bigEye.scale.set(9, 9 * (e.open ? Math.min(1, e.t * 2) : Math.max(0.02, 1 - (e.t - e.shutT) * 4)), 9);
@@ -1210,17 +1267,18 @@ export default {
         CAM.wt.set(0, SUBY + 0.6, 0);
       },
       timeUp() { say('THE SKIPPER', 'They are letting go... no. NO. They are coming THROUGH!', 2.4); for (const k of S.creeps) k.st = 'flee'; wrap(2.2); },
-      exit() { crosshairs(false); if (bigEye) bigEye.visible = false; subOut.userData.beam.visible = true; C.forEach(c => { c.ch.root.visible = true; c.st = ''; }); },
+      exit() { crosshairs(false); beams.visible = false; if (bigEye) bigEye.visible = false; subOut.userData.beam.visible = true; C.forEach(c => { c.ch.root.visible = true; c.st = ''; }); },
     };
 
     // ---------- 8. BOARDED: arms punch through the hull. They rear up, slam down and grab. PUNCH them out; if you're grabbed, WRIGGLE ----------
     const HOLEX = [-8.6, -6.0, -2.6, 0.7, 4.3, 6.2, 8.0];
     function newGrab() {
-      const used = S.arms.map(a => a.hx), free = HOLEX.filter(x => !used.includes(x) && !S.done.includes(x)); if (!free.length) return;
+      const used = S.arms.filter(a => a.st !== 'gone').map(a => a.hx); let free = HOLEX.filter(x => !used.includes(x) && !S.done.includes(x)); if (!free.length) free = HOLEX.filter(x => !used.includes(x)); // no wall left: through a patch
+      if (!free.length) return false;
       const hx = free[(rnd() * free.length) | 0], hy = 1.45, hz = hullZ(hy) + 0.05;
       S.arms.push({ hx, hy, hz, tip: V(hx, hy, hz), aim: V(hx, 1.6, 0.2), st: 'burst', t: 0, hp: (test ? 2 : 4 + Math.floor(n / 3)), tg: null, held: null, ph: rnd() * 6, k: 0, hit: 0 });
-      const p = holes && S.holes; S.holes.push({ x: hx, y: hy, z: hz }); paintHoles();
-      blast(hx, hy, hz + 0.3, 1.5, true); spray(hx, hy, hz + 0.3, 12, [0x9aa2a5, 0x5d6a6e, 0x2d4446], { sp: 5, up: 3, s: 0.09 }); snd('sb-metal', 'thud', 1); snd('sb-boom3', 'thud', 0.5); CAM.shake = 0.6; void p;
+      if (!S.holes.some(h => h.x === hx)) S.holes.push({ x: hx, y: hy, z: hz }); paintHoles(); for (let i = PATCH.length - 1; i >= 0; i--) if (PATCH[i].x === hx) PATCH.splice(i, 1); paintPatches();
+      blast(hx, hy, hz + 0.3, 1.5, true); spray(hx, hy, hz + 0.3, 12, [0x9aa2a5, 0x5d6a6e, 0x2d4446], { sp: 5, up: 3, s: 0.09 }); snd('sb-metal', 'thud', 1); snd('sb-boom3', 'thud', 0.5); CAM.shake = 0.6; return true;
     }
     function paintHoles() { if (!holes) return; S.holes.forEach((h, i) => { _o.position.set(h.x, h.y, h.z + 0.02); _o.rotation.set(0, 0, i); _o.scale.setScalar(1); _o.updateMatrix(); holes.setMatrixAt(i, _o.matrix); }); holes.count = S.holes.length; holes.instanceMatrix.needsUpdate = true; }
     // how close a crew member is to an arm (to its nearest ball)
@@ -1243,16 +1301,16 @@ export default {
       },
       step(dt) {
         S.spawnT -= dt; const cap = Math.min(3, 1 + Math.ceil(n / 3));
-        if (S.left > 0 && S.spawnT <= 0 && S.arms.filter(a => a.st !== 'gone').length < cap) { S.left--; newGrab(); S.spawnT = test ? 0.8 : 2.6 + rnd(); }
+        if (S.left > 0 && S.spawnT <= 0 && S.arms.filter(a => a.st !== 'gone').length < cap) { if (newGrab()) S.left--; S.spawnT = test ? 0.8 : 2.2 + rnd(); }
         for (const c of C) {
-          if (c.st === 'out') { c.ch.root.visible = false; continue; }
+          if (c.st === 'out') { c.ch.root.visible = false; if (T > c.k.outT && ending < 0) { c.st = 'walk'; c.x = 0.5; c.z = 0.3; c.y = 0; c.vx = c.vz = 0; c.stun = 0.5; c.ch.root.visible = true; c.ch.st.squash = 1; tag(c, 'FLUSHED BACK IN', 1.8); jet(0.5, 3, -0.2, 0, 0.3, 2); spray(0.5, 2.6, 0.2, 10, [0x2b8fbf, 0xffffff], { sp: 4, up: 1, s: 0.08 }); blub(0.3); pad(c); } continue; }
           if (c.st === 'held') { const a = S.arms.find(a => a.held === c); if (!a) { c.st = 'walk'; continue; } c.x = a.tip.x; c.z = a.tip.z; c.y = Math.max(0, a.tip.y - 1.3); c.ch.root.position.set(c.x, c.y, c.z); c.ch.root.rotation.set(0, T * 3, Math.sin(T * 8) * 0.3); c.ch.st.move = 'panic';
             if (c.I.pressed) { c.k.wr = (c.k.wr || 0) + 1; c.ch.st.squash = 0.4; tag(c, 'WRIGGLE', 0.4); if (c.k.wr >= (test ? 2 : 7)) { a.held = null; a.st = 'stuck'; a.t = 0; c.st = 'walk'; c.y = 0; c.stun = 0.3; c.k.wr = 0; c.ch.root.rotation.set(0, 0, 0); tag(c, 'FREE!', 1.2); earn(1, 'WRIGGLED FREE', c); pad(c); } }
             continue; }
           walk(c, dt); c.y = 0;
           if (c.I.pressed && c.stun <= 0) { // a punch: the arm in reach takes it
             c.k.pT = T; let hitA = null, bd = 1.3; for (const a of S.arms) { if (a.st === 'gone' || a.st === 'flee' || a.st === 'burst') continue; const d = armDist(a, c.x + Math.sin(c.face) * 0.4, 1.0, c.z + Math.cos(c.face) * 0.4); if (d < bd) { bd = d; hitA = a; } }
-            if (hitA) { const dmg = hitA.st === 'stuck' ? 2 : 1; hitA.hp -= dmg; hitA.hit = 0.2; smack(0.6); pow(hitA.tip.x, hitA.tip.y + 0.6, hitA.tip.z, dmg > 1 ? 'CRITICAL!' : undefined); spark(c.x + Math.sin(c.face) * 0.6, 1.1, c.z + Math.cos(c.face) * 0.6, 0.5, 0xffffff, 0.08); spray(c.x + Math.sin(c.face) * 0.6, 1.1, c.z, 3, [0xb23a5a, 0x6e1838], { sp: 2, up: 2, s: 0.06 }); c.k.last = hitA;
+            if (hitA) { c.face = Math.atan2(hitA.tip.x - c.x, hitA.tip.z - c.z); const dmg = hitA.st === 'stuck' ? 2 : 1; hitA.hp -= dmg; hitA.hit = 0.2; smack(0.6); pow(hitA.tip.x, hitA.tip.y + 0.6, hitA.tip.z, dmg > 1 ? 'CRITICAL!' : undefined); spark(c.x + Math.sin(c.face) * 0.6, 1.1, c.z + Math.cos(c.face) * 0.6, 0.5, 0xffffff, 0.08); spray(c.x + Math.sin(c.face) * 0.6, 1.1, c.z, 3, [0xb23a5a, 0x6e1838], { sp: 2, up: 2, s: 0.06 }); c.k.last = hitA;
               if (hitA.hp <= 0) { hitA.st = 'flee'; hitA.t = 0; S.kos++; c.s.kos++; earn(2, 'TENTACLE KO', c); big('KO!', '', 0.8, 'gold'); if (hitA.held) { const h = hitA.held; hitA.held = null; h.st = 'walk'; h.y = 0; h.ch.root.rotation.set(0, 0, 0); c.s.freed++; earn(1.5, 'SAVED ' + h.seat.name, c); tag(h, 'SAVED', 1.2); pad(h); } } }
             else whoosh(0.05, 1500, 0.15);
           }
@@ -1274,38 +1332,38 @@ export default {
               else { a.st = 'stuck'; a.t = 0; pow(a.tip.x, 0.8, a.tip.z, 'MISSED!', 'wht'); } } }
           else if (a.st === 'stuck') { a.tip.y = 0.35 + Math.sin(T * 12) * 0.03; if (a.t > 1.6) { a.st = 'hunt'; a.t = 0; a.tg = null; } }
           else if (a.st === 'drag') { a.tip.lerp(_b.set(a.hx, 1.7, a.hz + 0.3), Math.min(1, dt * (test ? 0.6 : 0.28))); a.tip.y = ease(a.tip.y, 2.2, 3, dt);
-            if (a.tip.distanceTo(_b.set(a.hx, 1.7, a.hz + 0.3)) < 0.45 && a.held) { const h = a.held; a.held = null; h.st = 'out'; h.s.dragged = 1; earn(-2, 'DRAGGED OUT'); big(h.seat.name, 'DRAGGED OUTSIDE', 1.4, 'bad'); pad(h); a.st = 'flee'; a.t = 0; S.done.push(a.hx); } }
+            if (a.tip.distanceTo(_b.set(a.hx, 1.7, a.hz + 0.3)) < 0.45 && a.held) { const h = a.held; a.held = null; h.st = 'out'; h.k.outT = T + 6; h.s.dragged = 1; earn(-2, 'DRAGGED OUT'); big(h.seat.name, 'DRAGGED OUTSIDE', 1.4, 'bad'); pad(h); a.st = 'flee'; a.t = 0; S.done.push(a.hx); } }
           else if (a.st === 'flee') { a.k = Math.max(0, a.k - dt * 2); a.tip.lerp(H0, Math.min(1, dt * 5)); if (a.k <= 0 || a.t > 1.2) { a.st = 'gone'; PATCH.push({ x: a.hx, y: a.hy, z: a.hz + 0.06, col: 0x9aa2a5, r: rnd() - 0.5, s: 2.6 }); paintPatches(); S.done.push(a.hx); snd('sb-metal2', 'thud', 0.4); } }
-          if (a.st === 'rear') markAt(0, a.aim.x, a.aim.z, true, 0xff3b30);
+          { const on = a.st === 'rear', i = on ? S.arms.filter(o => o.st === 'rear').indexOf(a) : -1; if (on && i < 3) markAt(i, a.aim.x, a.aim.z, true, 0xff3b30); }
           const base = V(a.hx, a.hy, a.hz - 1.2), bend = _b.copy(H0).lerp(a.tip, 0.5); bend.y += 1.0; bend.z += 0.3;
           a.draw = { b: base, c: bend.clone(), t: a.tip.clone(), r0: 0.42, r1: 0.12, wave: a.st === 'hunt' ? 0.3 : 0.1, w: V(0, 1, 0), ph: a.ph, col: a.hit > 0 ? 0xffffff : 0xb23a5a, tipGlow: a.st === 'rear', lit: 1, k: 1 };
           if (a.st !== 'gone') arm(a.draw);
           if (a.st !== 'burst' && a.st !== 'gone' && Math.random() < dt * 2) jet(a.hx, a.hy - 0.5, a.hz + 0.2, (Math.random() - 0.5), 1, 0.7);
         }
-        if (!S.arms.some(a => a.st === 'rear')) markAt(0, 0, 0, false);
+        for (let i = S.arms.filter(a => a.st === 'rear').length; i < 3; i++) markAt(i, 0, 0, false); // a ring for every arm that is about to come down
         if (S.left <= 0 && S.arms.length && S.arms.every(a => a.st === 'gone') && ending < 0) { earn(3, 'BOAT CLEARED'); big('THEY LET GO', '', 1.4, 'go'); say('THE SKIPPER', 'They let go. Which means the big one is coming herself.', 2.6); wrap(2.6); }
         meter('ARMS LEFT', (S.left + S.arms.filter(a => a.st !== 'gone').length) / (test ? 2 : 3 + n), { val: `${S.kos} KO`, cls: 'bad' });
         cutCam(crewXs().concat(S.arms.filter(a => a.st !== 'gone').map(a => a.tip.x)), { minW: 13 });
       },
       timeUp() { for (const a of S.arms) if (a.st !== 'gone') { a.st = 'flee'; a.t = 0; if (a.held) { const h = a.held; a.held = null; h.st = 'walk'; } } say('THE SKIPPER', 'Hold on to something. Here she comes.', 2); wrap(2.2); },
-      exit() { markAt(0, 0, 0, false); ringsOn = false; },
+      exit() { for (let i = 0; i < 3; i++) markAt(i, 0, 0, false); ringsOn = false; },
     };
 
     // ---------- 9. THE KRAKEN: everyone steers, everyone fires. Hit the eyes, dodge the swipes, shake loose, then ALL TUBES on the mark ----------
-    const KZ = -38, KS = 9; let laneM = null;
-    const kEye = sd => V(sd * 0.55 * KS, krak.position.y - 0.12 * KS, KZ + 0.78 * KS);
+    const KZ = -38, KS = 9, EYER = 2.2; let laneM = null;
+    const kEye = sd => V(krak.position.x + sd * 0.55 * KS, krak.position.y - 0.12 * KS, KZ + 0.78 * KS);
     sc.kraken = {
       sets: ['deep', 'lair', 'sub', 'kraken', 'snow'],
       enter() {
         mood('lair'); tagsOn = false; C.forEach(c => { c.ch.root.visible = false; c.st = 'in'; c.k.cd = 0; }); tubes(true); torpMesh(); TP.length = 0; paintDeep(-deepZ);
-        S.sx = 0; S.sy = 0; S.vx = S.vy = 0; S.spin = 0; S.hp = S.hp0 = test ? 6 : 22 + 6 * n; S.atk = null; S.atkT = test ? 1.5 : 3.5; S.open = 1; S.flinch = 0; S.held = false; S.fin = null; S.grabs = 0; S.inkT = 0;
+        S.sx = 0; S.sy = 0; S.vx = S.vy = 0; S.spin = 0; S.hp = S.hp0 = test ? 6 : 30 + 11 * n; S.atk = null; S.atkT = test ? 1.5 : 3.5; S.open = 1; S.flinch = 0; S.held = false; S.fin = null; S.grabs = 0; S.inkT = 0;
         krak.position.set(0, FLOORY + 11, KZ); krak.scale.setScalar(KS); krak.rotation.set(0, 0, 0); kMaw.material.opacity = 0;
         if (!laneM) { laneM = new THREE.Mesh(keep(new THREE.PlaneGeometry(40, 4.2)), keep(new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }))); laneM.position.z = -3; scene.add(laneM); }
-        lightAt(0, 0, -16, 34, 120, [-6, 26, 10]); subCam(23, 5.4, -32); CAM.wfov = 56; snap(); hpBar('THE KRAKEN', 1);
+        lightAt(0, 0, -16, 34, 120, [-6, 26, 10]); subCam(); CAM.wfov = 55; snap(); hpBar('THE KRAKEN', 1);
         say('THE SKIPPER', 'That is not a cave. That is HER. Every tube! Aim for the eyes!', 3); ctx.tone({ type: 'sawtooth', f0: 70, f1: 40, dur: 1.6, vol: 0.08 });
       },
       noPush: true,
-      pad() { return { kind: 'stick', hint: S.held ? 'Mash SHAKE' : 'Steer together', buttons: [S.held ? { label: 'SHAKE!', sub: 'mash it' } : S.fin && S.fin.ph === 'now' ? { label: 'FIRE NOW!', sub: 'everyone together' } : { label: 'FIRE!', sub: 'shoot the eyes' }] }; },
+      pad() { return { kind: 'stick', hint: S.held ? 'Mash SHAKE' : 'Steer together', buttons: [S.held ? { label: 'SHAKE!', sub: 'mash it' } : S.fin && S.fin.ph === 'now' ? { label: 'FIRE NOW!', sub: 'everyone together' } : S.fin ? { label: 'WAIT…', sub: 'fire when it says NOW' } : { label: 'FIRE!', sub: 'shoot the eyes' }] }; },
       bot(c) {
         if (S.held) return { x: Math.sin(T * 20 + c.i) , y: 0, down: false, pressed: Math.random() < 0.35 };
         if (S.fin) return { x: 0, y: 0, down: false, pressed: S.fin.ph === 'now' && !S.fin.got.has(c) && Math.random() < 0.25 };
@@ -1337,7 +1395,7 @@ export default {
           if (!a) { S.atkT -= dt; if (S.atkT <= 0) { const pool = ['swipe', 'swipe', ...(S.hp < S.hp0 * 0.8 ? ['ink'] : []), ...(S.hp < S.hp0 * 0.6 && S.grabs < 2 ? ['grab'] : [])], k = pool[(rnd() * pool.length) | 0];
               if (k === 'swipe') { S.atk = { k, ph: 'warn', t: 0, high: rnd() < 0.5, side: rnd() < 0.5 ? -1 : 1, arm: rnd() < 0.5 ? 2 : 5 }; big(S.atk.high ? 'SWIPE HIGH' : 'SWIPE LOW', S.atk.high ? 'GO DOWN!' : 'GO UP!', 1.2, 'bad'); ctx.tone({ type: 'sawtooth', f0: 120, f1: 60, dur: 0.8, vol: 0.06 }); }
               else if (k === 'ink') { S.atk = { k, t: 0 }; S.inkT = 3.4; el.ink.style.opacity = 0.92; big('INK!', 'KEEP SHOOTING', 1, 'bad'); blub(0.3); for (let j = 0; j < 14; j++) smokeS.add({ x: S.sx + (Math.random() - 0.5) * 10, y: S.sy + (Math.random() - 0.5) * 6, z: -6 - Math.random() * 10, vx: (Math.random() - 0.5) * 2, vy: Math.random(), vz: 2, life: 3.4, s0: 3, s1: 8, c0: 0x0a0612, c1: 0x1a1024, a: 0.85, drag: 0.5 }); }
-              else { S.atk = { k: 'grab', t: 0 }; S.held = true; S.grabs++; S.shake = 0; S.need = test ? 3 : 4 * n; big('SHE HAS US', 'MASH SHAKE!', 1.4, 'bad'); padAll(); snd('sb-soft', 'thud', 0.9); CAM.shake = 0.8; } } }
+              else { S.atk = { k: 'grab', t: 0 }; S.held = true; S.grabs++; S.shake = 0; S.need = test ? 3 : 4 * hands(); big('SHE HAS US', 'MASH SHAKE!', 1.4, 'bad'); padAll(); snd('sb-soft', 'thud', 0.9); CAM.shake = 0.8; } } }
           else { a.t += dt;
             if (a.k === 'swipe') { laneM.position.set(0, a.high ? 2.6 : -2.6, -3); laneM.material.opacity = a.ph === 'warn' ? 0.12 + 0.12 * Math.sin(T * 14) : 0.25;
               if (a.ph === 'warn' && a.t > (test ? 0.7 : 1.3)) { a.ph = 'go'; a.t = 0; whoosh(0.3, 400, 0.6); }
@@ -1353,7 +1411,7 @@ export default {
         if (S.inkT > 0) { S.inkT -= dt; if (S.inkT <= 0) el.ink.style.opacity = 0; }
         if (!S.atk && laneM) laneM.material.opacity = 0;
         // our tubes
-        if (!S.held && !S.fin) for (const c of C) if (c.I.pressed && st >= (c.k.cd ?? 0)) { c.k.cd = st + RL; fire(c); }
+        if (!S.held && !S.fin) for (const c of C) trigger(c, RL);
         reloadBars(S.fin ? 1 : RL);
         for (let j = TP.length - 1; j >= 0; j--) { const t = TP[j]; const z0 = t.z; t.z += t.vz * dt; t.bt -= dt; if (t.bt <= 0) { t.bt = 0.035; bubbles(t.x, t.y, t.z + 0.8, 1, { s: 0.14, up: 0.8, sp: 0.5, life: 1 }); }
           const kz = KZ + 0.7 * KS; if (z0 > kz && t.z <= kz) { krakHit(t); TP.splice(j, 1); continue; } if (t.z < -80) TP.splice(j, 1); }
@@ -1363,25 +1421,26 @@ export default {
         if (S.fin) {
           const f = S.fin; f.t += dt; kMaw.material.opacity = Math.min(0.9, f.t * 0.5); kMaw.scale.setScalar(1 + f.t * 0.12); f.pull = Math.min(14, f.pull + dt * (f.ph === 'pull' ? 2 : f.ph === 'now' ? 2.5 : 0)); S.open = 1;
           if (f.ph === 'pull' && f.t > (test ? 1 : 2.6)) { f.ph = 'now'; f.t = 0; big('NOW!', 'EVERYONE FIRE!', 1.4, 'go'); ctx.tone({ type: 'square', f0: 880, f1: 880, dur: 0.3, vol: 0.07 }); padAll(); C.forEach(c => ctx.vibrate(c.seat, 200)); }
-          else if (f.ph === 'now') { for (const c of C) if (c.I.pressed && !f.got.has(c)) { f.got.add(c); c.s.final = 1; fire(c, { big: true }); tag(c, 'FIRE', 1); } meter('ALL TUBES', f.got.size / Math.max(1, Math.ceil(n * 0.6)), { val: `${f.got.size}/${n}`, cls: 'go' });
-            if (f.t > (test ? 2 : 1.8) || f.got.size >= n) { f.ph = 'boom'; f.t = 0; meter(null); f.win = f.got.size >= Math.ceil(n * 0.6); if (!f.win) { say('THE SKIPPER', 'Not enough! RAMMING SPEED!', 1.6); } } }
+          else if (f.ph === 'now') { for (const c of C) if (c.I.pressed && !f.got.has(c)) { f.got.add(c); c.s.final = 1; fire(c, { big: true }); tag(c, 'FIRE', 1); } meter('ALL TUBES', f.got.size / Math.max(1, Math.ceil(hands() * 0.6)), { val: `${f.got.size}/${n}`, cls: 'go' });
+            if (f.t > 2.6 || f.got.size >= n) { f.ph = 'boom'; f.t = 0; meter(null); f.win = f.got.size >= Math.ceil(hands() * 0.6); if (!f.win) { say('THE SKIPPER', 'Not enough! RAMMING SPEED!', 1.6); } } }
           else if (f.ph === 'boom') {
-            if (f.t > 0.6 && !f.blown) { f.blown = true; const mp = kMaw.getWorldPosition(V(0, 0, 0)); for (let j = 0; j < 5; j++) setTimeout(() => { if (S === sc.kraken) { blast(mp.x + (Math.random() - 0.5) * 6, mp.y + (Math.random() - 0.5) * 5, mp.z + 2, 6, true, 'cam'); snd(j % 2 ? 'sb-boom' : 'sb-boom2', 'thud', 1); } }, j * 220);
+            if (f.t > 0.6 && !f.blown) { f.blown = true; const mp = kMaw.getWorldPosition(V(0, 0, 0)); for (let j = 0; j < 5; j++) later(j * 0.22, () => { blast(mp.x + (Math.random() - 0.5) * 6, mp.y + (Math.random() - 0.5) * 5, mp.z + 2, 6, true, 'cam'); snd(j % 2 ? 'sb-boom' : 'sb-boom2', 'thud', 1); });
               earn(f.win ? 15 : 6, f.win ? 'KRAKEN DOWN' : 'RAMMED HER'); big(f.win ? 'KRAKEN DOWN' : 'RAMMED HER', f.win ? 'ALL TUBES' : 'IT WORKED?', 2.2, 'gold'); hpBar('THE KRAKEN', 0); for (let j = 0; j < 20; j++) smokeS.add({ x: mp.x + (Math.random() - 0.5) * 16, y: mp.y + (Math.random() - 0.5) * 10, z: mp.z, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 3, vz: 3, life: 3, s0: 4, s1: 12, c0: 0x0a0612, c1: 0x2a1a34, a: 0.8, drag: 0.6 }); wrap(4); }
             if (f.blown) { krak.position.y -= dt * 2.5; krak.rotation.x += dt * 0.3; kMaw.material.opacity *= Math.exp(-dt * 2); }
           }
-          subCam(23 - f.pull * 0.4, 5, -32);
-        } else subCam(23, 5.4, -32);
+          subCam(25 - f.pull * 0.4, 9);
+        } else subCam();
+        { const kz = KZ + 0.7 * KS; if (S.fin || S.held) sight(null); else sight(kz, S.open > 0.5 && [-1, 1].some(sd => { const e = kEye(sd); return Math.hypot(S.sx - e.x, S.sy - 0.5 - e.y) < EYER; })); }
         if (S.held) subOut.position.x = S.sx + Math.sin(T * 30) * 0.12;
       },
       timeUp() { return 'wait'; },
-      exit() { TP.length = 0; paintTorps(); if (laneM) laneM.material.opacity = 0; el.ink.style.opacity = 0; krak.visible = false; C.forEach(c => { c.ch.root.visible = true; c.st = ''; }); },
+      exit() { TP.length = 0; paintTorps(); sight(null); if (laneM) laneM.material.opacity = 0; el.ink.style.opacity = 0; krak.visible = false; C.forEach(c => { c.ch.root.visible = true; c.st = ''; }); },
     };
     function krakHit(t) {
       if (S.fin) { blast(t.x, t.y, t.z, 2.6, true, 'cam'); return; }
-      const eyeHit = S.open > 0.5 && [-1, 1].some(sd => { const e = kEye(sd); return Math.hypot(t.x - e.x, t.y - e.y) < 2.0; });
+      const eyeHit = S.open > 0.5 && [-1, 1].some(sd => { const e = kEye(sd); return Math.hypot(t.x - e.x, t.y - e.y) < EYER; });
       const body = Math.hypot(t.x - krak.position.x, (t.y - (krak.position.y + 1)) * 0.75) < KS * 1.05;
-      if (eyeHit) { S.hp -= 3; S.flinch = 1.6; t.by.s.eyes++; t.by.s.hits++; earn(1.5, 'EYE SHOT', t.by); pow(t.x, t.y + 1.5, t.z + 2, 'EYE SHOT!', 'big'); snd('sb-boom', 'thud', 0.9); blast(t.x, t.y, t.z + 1, 2.6, true, 'cam'); ctx.tone({ type: 'sawtooth', f0: 200, f1: 60, dur: 0.6, vol: 0.07 }); }
+      if (eyeHit) { S.hp -= 3; S.flinch = 1.6; t.by.s.eyes++; t.by.s.hits++; earn(1.5, 'EYE SHOT', t.by); pow(t.x + (t.x > krak.position.x ? 8 : -8), t.y + 3, t.z + 2, 'EYE SHOT!', 'big'); snd('sb-boom', 'thud', 0.9); blast(t.x, t.y, t.z + 1, 2.6, true, 'cam'); ctx.tone({ type: 'sawtooth', f0: 200, f1: 60, dur: 0.6, vol: 0.07 }); }
       else if (body) { S.hp -= 1; t.by.s.hits++; earn(0.5, '', t.by); blast(t.x, t.y, t.z + 1, 1.8, true, 'cam'); snd('sb-boom', 'thud', 0.6); spray(t.x, t.y, t.z + 1, 4, [0xb23a5a, 0x6e1838], { sp: 4, up: 3, s: 0.12, g: 2 }); }
       else { bubbles(t.x, t.y, t.z, 6, { s: 0.2 }); return; }
       hpBar('THE KRAKEN', Math.max(0, S.hp) / S.hp0); if (S.hp <= S.hp0 * 0.5 && !S.half) { S.half = true; say('THE SKIPPER', 'She is hurt! Keep it up!', 1.8); }
@@ -1410,6 +1469,8 @@ export default {
         say('THE SKIPPER', 'Blow everything! Up, up, UP!', 2);
       },
       noPush: true,
+      // the bar under the scene's name: how long a vote is still open, or how far the scene is
+      clock() { return S.ph === 'sequel' || S.ph === 'blame' ? 1 - S.pt / (test ? (S.ph === 'blame' ? 8 : 6) : 14) : 1; },
       pad(c) {
         if (S.ph === 'sequel') return { kind: 'pick', title: 'Name the sequel', body: 'Pick a name. The one picked most wins.', cols: 1, options: c.k.opts.map(i => ({ id: 'q' + i, label: SEQUELS[i] })) };
         if (S.ph === 'blame' && n > 1) return { kind: 'pick', title: S.q, body: ctx.drinksOn ? 'Pick a friend. Most votes drinks.' : 'Pick a friend.', cols: 2, options: C.filter(o => o !== c).map(o => ({ id: 'v' + o.i, label: o.seat.name, color: o.col })) };
@@ -1424,7 +1485,7 @@ export default {
         // the boat comes up like a cork, and settles
         S.cy = ease(S.cy, -0.9, ph === 'rise' ? 1.6 : 3, dt); deckG.position.y = S.cy + Math.sin(T * 1.1) * 0.08; deckG.rotation.z = ease(deckG.rotation.z, Math.sin(T * 0.9) * 0.012, 1.5, dt); deckG.rotation.x = Math.sin(T * 0.7) * 0.015; propB.rotation.x += dt * 2; deckG.updateMatrixWorld(true);
         if (ph === 'rise' && S.cy > -3 && once('splash')) { for (let i = 0; i < 30; i++) smokeS.add({ x: (Math.random() - 0.5) * 30, y: 0.3, z: (Math.random() - 0.5) * 4, vx: (Math.random() - 0.5) * 6, vy: 4 + Math.random() * 6, vz: (Math.random() - 0.5) * 6, life: 1.4, s0: 0.6, s1: 2.4, c0: 0xffffff, c1: 0xdff4ff, a: 0.85, drag: 0.8, g: 9 }); snd('sb-boom3', 'thud', 0.6); whoosh(0.4, 600, 1); CAM.shake = 0.6; }
-        if (ph === 'rise' && S.pt > 2.6) { S.ph = 'out'; S.pt = 0; lidF.rotation.z = lidA.rotation.z = 1.9; snd('sb-hatch', 'click', 0.5); }
+        if (ph === 'rise' && S.pt > 2.2) { S.ph = 'out'; S.pt = 0; lidF.rotation.z = lidA.rotation.z = 1.9; snd('sb-hatch', 'click', 0.5); }
         else if (ph === 'out') {
           const k = Math.floor(S.pt / 0.45); for (let i = S.outN; i < Math.min(n, k); i++) { const c = C[i]; c.st = 'pop'; c.ch.root.visible = true; c.k.t = 0; c.k.x0 = c.x; S.outN++; snd('sb-soft', 'click', 0.3); if (i === 0) say(c.seat.name, 'AIR! Sweet, salty air!', 1.6); }
           if (S.outN >= n && S.pt > n * 0.45 + 1.2) { S.ph = 'medal'; S.pt = 0; skip.root.visible = true; snd('sb-hatch', 'click', 0.4); }
@@ -1434,24 +1495,24 @@ export default {
           else { if (S.pt > 2.4 && once('medal')) { say('THE SKIPPER', `${m.seat.name}. Catch.`, 1.6); S.toss = { t: 0, a: dW(1.4, 2.98 * DSC + 1.6, 0).clone() }; }
             if (S.toss && !S.toss.done) { S.toss.t += dt; const u = Math.min(1, S.toss.t / 1.0), b = dW(m.x, DECK + 1.5, m.z), p = _a.copy(S.toss.a).lerp(b, u); p.y += Math.sin(u * PI) * 3; if (!skip.medal.parent || skip.medal.parent === skip.root) { scene.add(skip.medal); skip.medal.visible = true; skip.medal.scale.setScalar(1.6); } skip.medal.position.copy(p); skip.medal.rotation.y += dt * 12;
               if (u >= 1) { S.toss.done = true; m.ch.body.add(skip.medal); skip.medal.position.set(0, 0.45, 0.3); skip.medal.rotation.set(0, 0, 0); skip.medal.scale.setScalar(1); tag(m, 'MVP', 6); snd('sb-win', 'ding', 0.6); big(m.seat.name, 'MVP · THE MEDAL OF MOSTLY FLOATING', 2.2, 'gold'); } }
-            if (S.pt > 6.2) { S.ph = 'sequel'; S.pt = 0; } }
+            if (S.pt > 5.4) { S.ph = 'sequel'; S.pt = 0; } }
         } else if (ph === 'sequel') {
-          if (once('sequel')) { say('THE SKIPPER', 'Hollywood called. They want a sequel. Name it.', 2.6); big('NAME THE SEQUEL', 'PICK ONE ON YOUR PHONE', 1.8, 'gold'); padAll(); }
+          if (once('sequel')) { obj('NAME THE SEQUEL'); say('THE SKIPPER', 'Hollywood called. They want a sequel. Name it.', 2.6); big('NAME THE SEQUEL', 'PICK ONE ON YOUR PHONE', 1.8, 'gold'); padAll(); }
           for (const c of C) if (awake(c) && !S.picks.has(c) && S.pt > c.k.botAt) this.onPick(c, 'q' + c.k.opts[(rnd() * c.k.opts.length) | 0]);
           const all = C.every(c => S.picks.has(c) || (!c.seat.bot && !c.seat.on));
-          if ((all && S.pt > 2) || S.pt > (test ? 6 : 15)) { let q = topPick(S.order.map(c => S.picks.get(c))); if (q < 0) q = (rnd() * SEQUELS.length) | 0; sequel = SEQUELS[q]; big('SUBMARINE 2', sequel, 2.6, 'gold'); if (qsEl) qsEl.classList.remove('on'); S.ph = 'title'; S.pt = 0; padAll(); }
+          if ((all && S.pt > 2) || S.pt > (test ? 6 : 14)) { let q = topPick(S.order.map(c => S.picks.get(c))); if (q < 0) q = (rnd() * SEQUELS.length) | 0; sequel = SEQUELS[q]; big('SUBMARINE 2', sequel, 2.6, 'gold'); if (qsEl) qsEl.classList.remove('on'); S.ph = 'title'; S.pt = 0; padAll(); }
         } else if (ph === 'title') { if (S.pt > 2.8) { S.ph = n > 1 ? 'blame' : 'baby'; S.pt = 0; } }
         else if (ph === 'blame') {
-          if (once('blame')) { say('THE SKIPPER', 'One more thing. ' + S.q, 30); padAll(); }
+          if (once('blame')) { obj('BLAME SOMEBODY'); say('THE SKIPPER', 'One more thing. ' + S.q, 14); padAll(); }
           for (const c of C) if (awake(c) && !S.votes.has(c) && S.pt > c.k.botAt + 0.5) { const os = C.filter(o => o !== c); this.onPick(c, 'v' + os[(rnd() * os.length) | 0].i); }
           const all = C.every(c => S.votes.has(c) || (!c.seat.bot && !c.seat.on));
-          if ((all && S.pt > 2.5) || S.pt > (test ? 8 : 15)) { const ids = voted([...S.votes.values()].map(o => o.s.id)); blamed = ids; const picked = C.filter(c => ids.includes(c.s.id));
+          if ((all && S.pt > 2.5) || S.pt > (test ? 8 : 14)) { const ids = voted([...S.votes.values()].map(o => o.s.id)); blamed = ids; const picked = C.filter(c => ids.includes(c.s.id));
             if (picked.length) { const names = picked.map(c => c.seat.name).join(' & '); big(names, ctx.drinksOn ? "SKIPPER'S ORDERS: DRINK" : "SKIPPER'S ORDERS", 2.8, 'gold'); say('THE SKIPPER', `${names}. Knew it.`, 2.4); picked.forEach(c => tag(c, 'GUILTY', 4)); }
             else say('THE SKIPPER', 'Nobody? Fine. I will drink.', 2.4);
             if (qsEl) qsEl.classList.remove('on'); S.ph = 'baby'; S.pt = 0; padAll(); }
         } else if (ph === 'baby') {
           // a baby kraken pops up beside the boat and inks whoever got blamed
-          if (once('baby')) { S.bab = { t: 0 }; if (!baby) { baby = new THREE.Mesh(kMantle.geometry, SKIN); const e = new THREE.Mesh(kEyes.geometry, kEyes.material); baby.add(e); scene.add(baby); } baby.visible = true; snd('sb-soft', 'click', 0.5); }
+          if (once('baby')) { obj('THE END?'); S.bab = { t: 0 }; if (!baby) { baby = new THREE.Mesh(kMantle.geometry, SKIN); const e = new THREE.Mesh(kEyes.geometry, kEyes.material); baby.add(e); scene.add(baby); } baby.visible = true; snd('sb-soft', 'click', 0.5); }
           const b = S.bab; b.t += dt; const bp = dW(-3, 0, 2.6); baby.position.set(bp.x, Math.min(0.4, -1.2 + b.t * 2) + Math.sin(T * 3) * 0.1, bp.z + 1.2); baby.scale.setScalar(0.7); baby.rotation.set(0, Math.sin(T * 2) * 0.3, 0);
           const bb = baby.position; for (let i = 0; i < 6; i++) { const an = i / 6 * PI * 2 + T; arm({ b: V(bb.x + Math.cos(an) * 0.5, bb.y - 0.4, bb.z + Math.sin(an) * 0.5), c: V(bb.x + Math.cos(an) * 1.2, bb.y - 0.4, bb.z + Math.sin(an) * 1.2), t: V(bb.x + Math.cos(an) * 1.8, bb.y + (i === 2 ? 1.5 + Math.sin(T * 8) * 0.5 : -0.6), bb.z + Math.sin(an) * 1.8), r0: 0.16, r1: 0.04, wave: 0.2, w: V(0, 1, 0), ph: i, col: 0xd8607a, lit: 1 }); }
           if (b.t > 1.4 && once('babysay')) { say('', 'Mama?', 1.6); big('...MAMA?', '', 1.4, 'gold'); }
@@ -1490,8 +1551,8 @@ export default {
       stepScene(dt); if (G.done) return;
       for (const c of C) { if (c.ch.root.visible) c.ch.update(T, dt); }
       if (TL.length) { drawArms(); TL.length = 0; } else if (TENT.visible) { TENT.visible = false; TENT.count = 0; }
-      stepOcean(); stepLamps(dt); paintWater(); paintDoors(); paintLair(); stepFish(dt); stepSnow(dt); stepFx(dt); stepCam(dt); paintTags(dt); paintRings();
-      const left = Math.max(0, S.len - st); el.tm.style.transform = `scaleX(${clamp(left / S.len, 0, 1).toFixed(3)})`;
+      stepOcean(); stepLamps(dt); paintWater(); paintDoors(dt); paintLair(); stepFish(dt); stepSnow(dt); stepFx(dt); stepCam(dt); paintTags(dt); paintRings();
+      const left = Math.max(0, S.len - st); el.tm.style.transform = `scaleX(${clamp(S.clock ? S.clock() : left / S.len, 0, 1).toFixed(3)})`; el.obj.classList.toggle('hurry', S.clock ? S.clock() < 0.3 : left < 6 && ending < 0);
       if (T > subT) el.sub.classList.remove('on'); if (T > bigT) el.big.classList.remove('on'); if (cutT && T > cutT) { cutT = 0; hud.classList.remove('cut'); }
     };
     G.dispose = () => {
@@ -1499,13 +1560,14 @@ export default {
       for (const k in sets) sets[k].traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.geometry.dispose(); if (o.material !== SKIN && o.material.dispose) { o.material.map && o.material.map.dispose(); o.material.dispose(); } } });
       for (const o of [skip.root, subOut, goose, krak, destroyer, baby, bigEye]) if (o) o.traverse(m => { if (m.isMesh) m.geometry.dispose(); });
       if (qsEl) qsEl.remove(); for (const m of marks) { m.geometry.dispose(); m.material.dispose(); }
-      for (const o of own) o.dispose && o.dispose(); bits.dispose(); TENT.dispose(); fishes.dispose(); rings.dispose(); if (torps) torps.dispose(); if (mines) mines.dispose(); if (junk) junk.dispose();
+      for (const o of own) o.dispose && o.dispose(); bits.dispose(); TENT.dispose(); fishes.dispose(); rings.dispose(); beams.dispose(); if (torps) torps.dispose(); if (mines) mines.dispose(); if (junk) junk.dispose();
       scene.fog = null;
     };
     G.resize = (w, h) => { camera.aspect = w / h; camera.updateProjectionMatrix(); };
     G.onQuality = (lv, Q) => { key.castShadow = Q.sh; key.shadow.mapSize.set(Q.map, Q.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } };
     // test hooks
     G.needle = () => (S && S.m.id === 'crush' ? needleAt(st, PERIOD) : -1);
+    G.greenIn = secs => S && S.m.id === 'crush' && onGreen(st) && inGreen(needleAt(st + secs, PERIOD), greenAt(st + secs)); // green now and still in secs
     G.skip = () => { if (S) { if (ending < 0) ending = st; } };
     G.goto = id => { const i = sceneIndex(id); if (i >= 0) go(i); };
     G.earn = earn; G.blast = blast; G.markAt = markAt;

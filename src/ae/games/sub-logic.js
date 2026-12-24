@@ -7,7 +7,7 @@ export const SCENES = [
   { id: 'quiet', no: 2, name: 'SILENT RUNNING', tag: 'THERE IS A DESTROYER UP THERE.', obj: 'WALK SLOW. CATCH WHAT FALLS', len: 34 },
   { id: 'charges', no: 3, name: 'DEPTH CHARGES', tag: 'THEY HEARD THE PAN.', obj: 'PATCH THE LEAKS', len: 34 },
   { id: 'duel', no: 4, name: 'TORPEDO DUEL', tag: 'A GOLD SUBMARINE. OF COURSE.', obj: 'SINK THE GOLD SUB', len: 46 },
-  { id: 'flood', no: 5, name: 'FLOODING', tag: 'HIS LAST TORPEDO GOT US.', obj: 'RUN RIGHT AND SEAL THE DOORS', len: 32 },
+  { id: 'flood', no: 5, name: 'FLOODING', tag: 'HIS LAST TORPEDO GOT US.', obj: 'OPEN DOORS. SEAL THEM BEHIND YOU', len: 32 },
   { id: 'crush', no: 6, name: 'CRUSH DEPTH', tag: 'GOING DOWN. FAST.', obj: 'PRESS BLOW ON THE GREEN', len: 28 },
   { id: 'dark', no: 7, name: 'LIGHTS OUT', tag: 'SOMETHING IS ON THE HULL.', obj: 'BURN THE TENTACLES WITH LIGHT', len: 36 },
   { id: 'board', no: 8, name: 'BOARDED', tag: 'IT GOT IN.', obj: 'PUNCH THE TENTACLES', len: 38 },
@@ -19,12 +19,12 @@ export const BRIEF = {
   dive: ['Get everyone down a hatch when the alarm goes.', 'Stick: run to a hatch\nDIVE IN: tap it at the hatch\nOnly one fits at a time.'],
   quiet: ['Be quiet. There is a warship above you.', 'Stick: walk. Push it only a little\nCATCH: tap it on a ring when something falls\nAbout to sneeze? Hold the button.'],
   charges: ['Patch every leak before the sub fills up.', 'Stick: run to a leak\nPATCH: hold it\nBig leaks need two people.'],
-  duel: ['Sink the gold sub. Dodge its red torpedoes.', 'Stick: steer. The sub goes where most of you point\nFIRE: shoot your own torpedo'],
-  flood: ['Run right, away from the water. Seal the doors behind you.', 'Stick: run\nJUMP: over junk\nSEAL IT: mash it at a door once everyone is through'],
+  duel: ['Sink the gold sub. Dodge its red torpedoes.', 'Stick: steer. The sub goes where most of you point\nFIRE: shoot when the sight is green'],
+  flood: ['Run right, away from the water. Every door is shut.', 'CRANK IT: mash it to open a door\nSEAL IT: mash it to shut the door when everyone is through\nJUMP: over junk'],
   crush: ['The sub is sinking. Press BLOW when the needle is on green.', 'Stick: run to a red wheel\nBLOW: once on every green\nMiss the green and you lose time.'],
   dark: ['Tentacles are on the sub. Burn them off with light.', 'Stick: aim your flashlight\nLIGHT: hold it on a tentacle\nA big eye? All shine on it.'],
   board: ['Tentacles got in. Punch them all.', 'Stick: move\nPUNCH: stand close and tap\nGrabbed? Mash WRIGGLE.'],
-  kraken: ['Shoot the kraken in the eyes. Get out of the red lane.', 'Stick: steer. The sub goes where most of you point\nFIRE: shoot your own torpedo\nGrabbed? Mash SHAKE.'],
+  kraken: ['Shoot the kraken in the eyes. Get out of the red lane.', 'Stick: steer. The sub goes where most of you point\nFIRE: shoot when the sight is green\nGrabbed? Mash SHAKE.'],
 };
 export const sceneIndex = id => SCENES.findIndex(s => s.id === id);
 
@@ -67,12 +67,13 @@ export function voted(votes) {
   const top = Math.max(0, ...n.values()); return top ? [...n.keys()].filter(k => n.get(k) === top) : [];
 }
 
-// everyone steers the sub at once: the stick that wins is the crew's average, so the room has to agree.
-// A small dead zone per stick, so a thumb resting on the glass does not drag the boat.
+// everyone steers the sub at once: the stick that wins is the average of the sticks being pushed, so the room has to agree.
+// A small dead zone per stick, so a thumb resting on the glass does not drag the boat, and a thumb at rest leaves it to the
+// others: once half the crew is pushing they have the whole boat. Fewer than that move it by their share.
 export function steer(sticks, dead = 0.18) {
-  let x = 0, y = 0, k = 0;
-  for (const s of sticks) { if (!s) continue; k++; const m = Math.hypot(s.x || 0, s.y || 0); if (m < dead) continue; const f = Math.min(1, (m - dead) / (1 - dead)) / m; x += (s.x || 0) * f; y += (s.y || 0) * f; }
-  return k ? { x: x / k, y: y / k } : { x: 0, y: 0 };
+  let x = 0, y = 0, k = 0, on = 0;
+  for (const s of sticks) { if (!s) continue; k++; const m = Math.hypot(s.x || 0, s.y || 0); if (m < dead) continue; on++; const f = Math.min(1, (m - dead) / (1 - dead)) / m; x += (s.x || 0) * f; y += (s.y || 0) * f; }
+  const d = Math.max(on, k / 2); return on ? { x: x / d, y: y / d } : { x: 0, y: 0 };
 }
 
 // SILENT RUNNING: how much noise a step makes. Creeping (a light thumb) is nearly silent; running is loud.
@@ -81,12 +82,15 @@ export const noiseOf = speed => (speed < 1.4 ? 0.06 * speed : 0.08 + (speed - 1.
 // CRUSH DEPTH: the needle sweeps back and forth; a press is good when it is inside the green
 export const needleAt = (t, period = 1.6) => { const u = (t / period) % 2; return u < 1 ? u : 2 - u; };
 export const GREEN = [0.4, 0.62];
+// the green moves to another place after every second sweep (the same places every time, so a retake is learnable)
+const AT = [0.51, 0.66, 0.36, 0.56, 0.3, 0.7, 0.46];
+export const greenOf = cyc => { const c = AT[(Math.max(0, cyc) >> 1) % AT.length], w = (GREEN[1] - GREEN[0]) / 2; return [c - w, c + w]; };
 export const inGreen = (v, zone = GREEN) => v >= zone[0] && v <= zone[1];
 // metres one good blow lifts the boat: shared out so a small crew and a big one need about as long
-export const blowLift = n => 36 / (Math.max(1, n) + 1);
+export const blowLift = n => 50 / (Math.max(1, n) + 0.4);
 
 // the box office the crew has to earn for a perfect review: it grows with the crew, since more hands earn more
-export const target = n => 62 + 14 * Math.max(1, n);
+export const target = n => 165 + 38 * Math.max(1, n);
 // the review: box office (in millions) against the target. 60% or more is FRESH.
 export function review(box, n) {
   const pct = Math.max(8, Math.min(99, Math.round(12 + 88 * Math.max(0, box) / target(n))));
@@ -103,7 +107,7 @@ export function credit(s) {
     [s.final ? 9 : 0, 'Final torpedo'], [s.eyes >= 2 ? 6 + s.eyes : 0, `${s.eyes} eye shots`], [s.hits >= 3 ? s.hits * 1.5 : 0, `${s.hits} torpedo hits`],
     [s.kos >= 2 ? s.kos * 2 : 0, `${s.kos} tentacles KO`], [s.burns >= 3 ? s.burns * 1.5 : 0, `Burned ${s.burns}`], [s.patched >= 3 ? s.patched * 1.5 : 0, `Patched ${s.patched}`],
     [s.dragged ? 8 : 0, 'Dragged out'], [s.wet ? 7 : 0, 'Left on deck'], [s.achoo ? 7 : 0, 'Sneezed'], [s.clang ? 5 + s.clang : 0, pl(s.clang, 'Dropped a pan', 'Dropped N pans')],
-    [s.loud ? 6 : 0, 'Too loud'], [s.soaked ? 5 : 0, 'Soaked'], [s.wrong >= 3 ? 4 + s.wrong / 2 : 0, 'Wrong valve'], [s.sealed ? 4 + s.sealed : 0, pl(s.sealed, 'Sealed a door', 'Sealed N doors')],
+    [s.loud ? 6 : 0, 'Too loud'], [s.soaked ? 5 : 0, 'Soaked'], [s.wrong >= 3 ? 4 + s.wrong / 2 : 0, 'Bad timing'], [s.sealed ? 4 + s.sealed : 0, pl(s.sealed, 'Sealed a door', 'Sealed N doors')],
     [s.catches ? 3 + s.catches : 0, pl(s.catches, 'Caught a pan', 'Caught N things')], [s.blows >= 4 ? 3 : 0, 'Blew the tanks'], [s.grabbed ? 3 : 0, 'Got grabbed'],
     [s.hits ? s.hits : 0, pl(s.hits, '1 torpedo hit', 'N torpedo hits')], [s.kos ? s.kos : 0, pl(s.kos, '1 tentacle KO', 'N tentacle KOs')],
   ].filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
