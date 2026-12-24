@@ -143,6 +143,11 @@ try {
     const [bx, by] = await mid('.bigb'), [sx, sy] = await mid('#zl'), c0 = await ph.evaluate(() => PAD.S.c[0]);
     await quickTaps(ph, bx, by, 4);
     ok('Four quick taps on a big button are four presses', await waitFor(ph, c => ((PAD.S.c[0] - c) & 255) === 4, c0, 3000), ((await ph.evaluate(() => PAD.S.c[0])) - c0) + ' presses');
+    { // a screen that is one big button, drawn anew a few times (each used to add a listener of its own: one tap, four presses)
+      for (const l of ['A', 'B', 'C']) { await tv$(l => { const s = AE.seats.list[1]; window.__ui1 ??= s.ui; AE.seats.screen(s, { kind: 'one', label: l }); }, l); await waitFor(ph, l => document.querySelector('.bigb')?.textContent.trim() === l, l, 5000); }
+      const c1 = await ph.evaluate(() => PAD.S.c[0]); await ph.locator('.bigb').click(); await ph.waitForTimeout(150);
+      const n = await ph.evaluate(c => (PAD.S.c[0] - c) & 255, c1); ok('One tap is one press, however often the button was drawn', n === 1, n + ' presses');
+      await tv$(() => AE.seats.screen(AE.seats.list[1], window.__ui1)); await waitFor(ph, () => !!document.getElementById('zl'), null, 5000); }
     await likeSafari(ph);
     const [tx, ty] = await mid('#pbar'); await pinch(ph, cdp, tx, ty, 20, 120);
     ok('Two fingers moving apart do not zoom the phone page, even in a browser that ignores the page\'s settings as an iPhone does', (await zoomOf(ph)) === 1, 'zoom ' + await zoomOf(ph));
