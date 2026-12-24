@@ -131,6 +131,7 @@ export default {
     const dj = new THREE.Group(); dj.add(P(new THREE.SphereGeometry(0.34, 14, 10), 0xe8e8f4, [0, 1.05, 0]), P(new THREE.CylinderGeometry(0.3, 0.38, 0.8, 12), 0xff3fae, [0, 0.4, 0]), P(new THREE.TorusGeometry(0.36, 0.05, 6, 16, PI), 0x111118, [0, 1.08, 0]), P(new THREE.SphereGeometry(0.13, 8, 6), 0x37e6ff, [-0.36, 1.05, 0]), P(new THREE.SphereGeometry(0.13, 8, 6), 0x37e6ff, [0.36, 1.05, 0]), P(new THREE.BoxGeometry(0.44, 0.13, 0.1), 0x111118, [0, 1.1, 0.29]));
     bake(dj, [], { shadows: false }); dj.position.set(0, 1.3, -7.75); scene.add(dj);
     const NB = 14, bars = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.26, 1, 0.08)), keep(new THREE.MeshBasicMaterial({ fog: false })), NB); bars.frustumCulled = false; scene.add(bars);
+    for (let i = 0; i < NB; i++) bars.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i < 7 ? -8.5 : 6.7) + (i % 7) * 0.3, 2.4, -8.1));
     for (let i = 0; i < NB; i++) bars.setColorAt(i, new THREE.Color(0xff3fae).lerp(new THREE.Color(0x37e6ff), i / (NB - 1)));
 
     // ----- the disco ball and the light it throws: one InstancedMesh of coloured spots that wheel round the floor -----
@@ -142,6 +143,8 @@ export default {
     for (let i = 0; i < NS; i++) { spotA.push(rnd() * PI * 2); spotR.push(1.2 + rnd() * 9.5); spots.setColorAt(i, SPOTC[i % SPOTC.length]); }
     spots.frustumCulled = false; scene.add(spots);
     const _o = new THREE.Object3D();
+    // something flat on the floor, written straight into its mesh (sixty lights a frame through an Object3D left a lot to clean up)
+    const flat = (mesh, i, x, y, z, s) => { const m = mesh.instanceMatrix.array, k = i * 16; m[k] = s; m[k + 1] = m[k + 2] = m[k + 3] = m[k + 4] = m[k + 5] = m[k + 7] = m[k + 8] = m[k + 10] = m[k + 11] = 0; m[k + 6] = -s; m[k + 9] = s; m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1; };
 
     // ----- the hiding places: one person each, for a few seconds -----
     const [table0, booth0, suit0] = props;
@@ -443,11 +446,11 @@ export default {
       T += dt; pt -= dt;
       // the disco ball and its spots
       ball.rotation.y += dt * 0.8; const turnA = T * 0.35;
-      for (let i = 0; i < NS; i++) { const a = spotA[i] + turnA, r = spotR[i]; _o.position.set(Math.cos(a) * r * 1.15, 0.03, 0.4 + Math.sin(a) * r * 0.62); _o.rotation.set(-PI / 2, 0, 0); _o.scale.setScalar(0.8 + 0.4 * Math.sin(T * 3 + i)); _o.updateMatrix(); spots.setMatrixAt(i, _o.matrix); }
+      for (let i = 0; i < NS; i++) { const a = spotA[i] + turnA, r = spotR[i]; flat(spots, i, Math.cos(a) * r * 1.15, 0.03, 0.4 + Math.sin(a) * r * 0.62, 0.8 + 0.4 * Math.sin(T * 3 + i)); }
       spots.instanceMatrix.needsUpdate = true;
       const late = phase === 'play' && clock < 10; // the last ten seconds: the room goes pink and beats
       pink.intensity = late ? 30 + Math.abs(Math.sin(T * PI)) * 26 : 42 + Math.sin(T * 2.1) * 12; cyan.intensity = late ? pink.intensity : 50 + Math.cos(T * 1.7) * 14; cyan.color.lerp(rc.setHex(late ? 0xff3fae : 0x37e6ff), Math.min(1, dt * 3));
-      for (let i = 0; i < NB; i++) { const y = 0.25 + 1.35 * Math.abs(Math.sin(T * (3.1 + (i * 7 % 5) * 0.6) + i * 1.7)) * (0.55 + 0.45 * Math.abs(Math.sin(T * 6.2))); _o.position.set((i < 7 ? -8.5 : 6.7) + (i % 7) * 0.3, 1.9 + y / 2, -8.1); _o.rotation.set(0, 0, 0); _o.scale.set(1, y, 1); _o.updateMatrix(); bars.setMatrixAt(i, _o.matrix); }
+      for (let i = 0; i < NB; i++) { const y = 0.25 + 1.35 * Math.abs(Math.sin(T * (3.1 + (i * 7 % 5) * 0.6) + i * 1.7)) * (0.55 + 0.45 * Math.abs(Math.sin(T * 6.2))); bars.instanceMatrix.array[i * 16 + 5] = y; bars.instanceMatrix.array[i * 16 + 13] = 1.9 + y / 2; }
       bars.instanceMatrix.needsUpdate = true; dj.position.y = 1.3 + Math.abs(Math.sin(T * 6.2)) * 0.12; dj.rotation.z = Math.sin(T * 3.1) * 0.12;
       if ((sayT -= dt) <= 0) el.say.classList.remove('pop');
       if (phase === 'intro') { if (pt <= 0) { phase = 'play'; firstZ.wake = TEST ? 0.3 : WAKE_T; firstZ.ch.st.move = 'sit'; ctx.banner('RUN', '', 0.8); ctx.tone({ type: 'sawtooth', f0: 140, f1: 55, dur: 0.9, vol: 0.16 }); } }
@@ -486,8 +489,8 @@ export default {
         if (!c.z_ && c.shA > 0 && c.stun <= 0) for (const a of c.arms) { a.rotation.x = -1.6; a.rotation.z = Math.sign(a.position.x) * 0.12; }
         // the ring: faint until SHOVE or BITE is ready again, white while nobody can knock this one over, jumping when a zombie is close
         const hot = playing && !c.z_ && !c.hid && c.near < 2.2; rc.copy(c.z_ ? GREEN : c.col); if (playing && c.tough > 0 && c.stun <= 0) rc.setHex(0xffffff); if (playing && c.cd > 0) rc.multiplyScalar(0.4);
-        const q = c.i < 0 ? n : c.i; ringI.setColorAt(q, rc); _o.rotation.set(-PI / 2, 0, 0); _o.position.set(c.x, 0.05, c.z); _o.scale.setScalar(c.hid ? 0 : hot ? 1.1 + Math.abs(Math.sin(T * 8)) * 0.35 : 1); _o.updateMatrix(); ringI.setMatrixAt(q, _o.matrix);
-        _o.position.y = 0.04; _o.scale.setScalar(c.z_ ? 1 + Math.sin(T * 3 + c.x) * 0.08 : 0); _o.updateMatrix(); auraI.setMatrixAt(q, _o.matrix);
+        const q = c.i < 0 ? n : c.i; ringI.setColorAt(q, rc); flat(ringI, q, c.x, 0.05, c.z, c.hid ? 0 : hot ? 1.1 + Math.abs(Math.sin(T * 8)) * 0.35 : 1);
+        flat(auraI, q, c.x, 0.04, c.z, c.z_ ? 1 + Math.sin(T * 3 + c.x) * 0.08 : 0);
         if (c.z_ && c.turn <= 0 && (c.stink -= dt) <= 0) { c.stink = 0.4 + Math.random() * 0.2; puffAt(c.x, 1.5, c.z, (Math.random() - 0.5) * 0.5, 0.7, (Math.random() - 0.5) * 0.5, 0.26, 0.9, 0x7ad038, 0.34); }
         if (c.turn > 0) c.ch.body.rotation.z = Math.sin(T * 30) * 0.12; // the shakes
       }
@@ -497,11 +500,10 @@ export default {
       if (conf.visible) { cf.forEach((f, i) => { f[4] -= 9 * dt; if (f[4] < -1.6) f[4] = -1.6; f[0] += f[3] * dt; f[1] = Math.max(0.05, f[1] + f[4] * dt); f[2] += f[5] * dt; if (f[1] <= 0.05) f[3] = f[5] = 0; else _o.rotation.set(T * 5 + i, i, T * 3); if (f[1] <= 0.05) _o.rotation.set(-PI / 2, 0, i); _o.position.set(f[0], f[1], f[2]); _o.scale.setScalar(1); _o.updateMatrix(); conf.setMatrixAt(i, _o.matrix); }); conf.instanceMatrix.needsUpdate = true; }
       // the hiding places: the dots run out with the time left, and what somebody hides in shakes (the TV's only clue), hard near the end
       HIDES.forEach((h, j) => {
-        h.wig = Math.max(0, h.wig - dt * 0.5); const o = h.occ, k = o ? o.hideT / HIDE_MAX : h.lock > 0 ? 1 - h.lock / HIDE_LOCK : 1, on = Math.ceil(k * ND - 1e-4), col = o ? (o.hideT < 1.5 ? DOT.late : o.hideT > HIDE_MAX - HIDE_SAFE ? DOT.safe : DOT.open) : h.lock > 0 ? DOT.lock : DOT.free, R = 0.64 + (o || h.lock > 0 ? 0 : Math.sin(T * 4) * 0.03);
-        _o.rotation.set(-PI / 2, 0, 0); for (let i = 0; i < ND; i++) { const a = -PI / 2 + i / ND * PI * 2; _o.position.set(h.x + Math.cos(a) * R, 0.045, h.z + Math.sin(a) * R); _o.scale.setScalar(i < on ? 1 : 0.35); _o.updateMatrix(); dots.setMatrixAt(j * ND + i, _o.matrix); dots.setColorAt(j * ND + i, i < on ? col : DOT.lock); }
+        h.wig = Math.max(0, h.wig - dt * 0.5); const o = h.occ, k = o ? o.hideT / HIDE_MAX : h.lock > 0 ? 1 - h.lock / HIDE_LOCK : 1, on = Math.ceil(k * ND - 1e-4), col = o ? (o.hideT < 1.5 ? DOT.late : o.hideT > HIDE_MAX - HIDE_SAFE ? DOT.safe : DOT.open) : h.lock > 0 ? DOT.lock : DOT.free;
+        if (h.on !== on || h.col !== col) { h.on = on; h.col = col; dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true; for (let i = 0; i < ND; i++) { const a = -PI / 2 + i / ND * PI * 2; flat(dots, j * ND + i, h.x + Math.cos(a) * 0.64, 0.045, h.z + Math.sin(a) * 0.64, i < on ? 1 : 0.35); dots.setColorAt(j * ND + i, i < on ? col : DOT.lock); } }
         if (h.prop) h.prop.rotation.z = o ? Math.sin(T * 38) * (0.012 + h.wig * 0.12) : 0;
       });
-      dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true;
       // the crown: on the floor it bobs and glows; on a head it rides there
       if (crown.on) {
         const w = ALL.find(c => c.crown);
