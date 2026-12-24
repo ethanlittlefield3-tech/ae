@@ -284,7 +284,7 @@ export default {
     let T = 0, phase = 'intro', pt = 0, pt0 = 1, leg = clamp(Math.round(ctx.opt('ssleg', 1)), 1, 3) - 1, legs = 0, tL = 0, callT = -1, nFin = 0, statusT = 0;
     const cam = { x: 0, y: 12, w: 40, v: 0 }, fly = { x0: 0, y0: 0, x1: 0, y1: 0 };
     const G = { scene, camera, done: false, results: [], headline: '', Cs, HZ, chop, gullL, cam, get W() { return W; }, get phase() { return phase; }, get leg() { return leg; }, get legs() { return legs; }, get callT() { return callT; }, get fireLive() { return fireLive; } };
-    const phoneScreen = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'STRING', sub: 'HOLD to swing · LET GO to fly' } });
+    const phoneScreen = c => ctx.screen(c.seat, { kind: 'one', label: { label: 'STRING', sub: 'HOLD, THEN LET GO' } });
 
     function place(c, x, y) { putRacer(c, x, y); Object.assign(c, { safe: 1, flip: 0, down: 0 }); c.ch.st.spin = 0; c.ch.root.rotation.z = 0; for (const p of c.tr) { p.x = x; p.y = y + 1.3; } }
     function startLeg() {
