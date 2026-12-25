@@ -848,7 +848,8 @@ export default {
     G.onQuality = (lv, Lq) => { sun.castShadow = Lq.sh; sun.shadow.mapSize.set(Lq.map, Lq.map); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } };
     G.dispose = () => {
       dead = true; for (const c of C) c.ch.dispose();
-      scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); for (const o of own) o.dispose && o.dispose();
+      scene.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); cs.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); }); lampMesh.dispose();
+      for (const o of own) o.dispose && o.dispose();
       if (ph) { try { ph.world.free(); } catch { } }
     };
     // test hooks: put a sandwich bit under a claw, or the claw over the plate

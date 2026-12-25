@@ -21,19 +21,32 @@ mkdirSync('tests/out', { recursive: true });
 // parts are cut so that they take about as long: the longest section first, each to the part with the least so far.
 const COST = { lobby: 7, menu: 3, gauntlet: 2, kinds: 8, bluelights: 84, alley: 40, bear: 29, fishing: 57, blackfriday: 77, queso: 24, sobriety: 115, van: 22, robot: 52, pallbearers: 18, highjack: 71, narc: 33, strungout: 29, russian: 35, gorilla: 27, battle: 22, prophunt: 37, liquid: 52, trench: 27, pixel: 19, buzzkill: 19, abduction: 30, surgeon: 26, wedding: 28, godseye: 14, mech: 40, basement: 36, nightshift: 65, sub: 47, moonheist: 50, grampa: 72, trainjob: 57, snowglobe: 21, mower: 22, dronestrike: 18, chasecam: 36, orbit: 18, minigolf: 20, parachute: 11, shapeup: 16, badtrip: 27, standoff: 21, kaiju: 20, zombieprom: 20, babysitter: 36, nobody: 37, broke: 12, random: 37, flow: 15, late: 5, twice: 11, fit: 60 };
 const [SHARD, SHARDS] = (process.env.AE_SHARD || '1/1').split('/').map(Number), ONLY = (process.env.AE_ONLY || '').split(',').filter(Boolean);
+// A name that is no section would play nothing and say it passed (CUT THE RED ONE's checks, for one, are in bluelights).
+{ const no = ONLY.filter(id => !(id in COST));
+  if (no.length) { console.error(`tests/ae.mjs: AE_ONLY names no section: ${no.join(', ')}. The sections: ${Object.keys(COST).join(' ')} (CUT THE RED ONE is played in bluelights)`); process.exit(2); }
+  if (!(SHARDS >= 1 && SHARD >= 1 && SHARD <= SHARDS)) { console.error(`tests/ae.mjs: AE_SHARD=${process.env.AE_SHARD} is no part of the night (2/6 is the second sixth)`); process.exit(2); } }
 const mine = (() => {
   const load = Array(SHARDS).fill(0), at = {};
   for (const id of Object.keys(COST).sort((a, b) => COST[b] - COST[a] || (a < b ? -1 : 1))) { const k = load.indexOf(Math.min(...load)); at[id] = k + 1; load[k] += COST[id]; }
   return id => ONLY.length ? ONLY.includes(id) : at[id] === SHARD;
 })();
 let secId = null, secT = Date.now();
-const failedIn = new Set(), done = new Set(); // (sections with a failed check, sections played to their end)
+const failedIn = new Set(), done = new Set(), played = []; // (sections with a failed check, sections played to their end, and all of them in the order they were begun)
 const lap = () => { if (secId) done.add(secId); if (secId) console.log(`      [${secId}: ${Math.round((Date.now() - secT) / 1000)} s]`); secId = null; secT = Date.now(); };
-const section = id => { lap(); if (!(id in COST)) throw new Error('tests/ae.mjs: section ' + id + ' has no line in COST'); if (mine(id)) secId = id; return !!secId; };
+const section = id => { lap(); if (!(id in COST)) throw new Error('tests/ae.mjs: section ' + id + ' has no line in COST'); if (mine(id)) { secId = id; played.push(id); } return !!secId; };
 const peer = spawn(process.execPath, ['tools/peerserver.cjs'], { stdio: 'ignore', env: { ...process.env, PORT: String(PEER) } });
 const http = serve(process.env.AE_DIST || 'dist', PORT); // (AE_DIST: a copy of the build, so that a long run is not disturbed by the next build)
 await new Promise(r => setTimeout(r, 800));
 
+// What the whole night is asked at its end, and also when a crash ends it early: the errors may be an earlier section's.
+let ended = false;
+async function endChecks() {
+  if (ended) return; ended = true; secId = null;
+  ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  // the shell catches what a game throws, so that the night goes on: here it still counts as a failure (but for the errors the test made itself)
+  const threw = await tv$(() => Array.isArray(AE.threw) ? AE.threw.filter(x => !/^test: /.test(x.msg)).map(x => `${x.game} (${x.where}): ${x.msg}`) : ['AE.threw is missing']).catch(e => [String(e)]);
+  ok('No game threw an error', threw.length === 0, threw.slice(0, 3).join(' | '));
+}
 const results = []; const ok = (name, pass, info = '') => { results.push(!!pass); if (!pass) failedIn.add(secId || ''); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  (' + info + ')' : ''}`); };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errors = [];
@@ -121,7 +134,8 @@ try {
   await phones[3].locator('[data-use]').click();
   ok('USE THIS FACE puts the drawing on the TV: the Your drawing head, three strokes', await waitFor(tv, () => { const s = AE.seats.list[3]; return s.spec.head === AE.parts.face && !!s.spec.face && s.spec.face.split('.').length === 3 && s.ch && s.ch.spec.face === s.spec.face; }), await tv$(() => JSON.stringify(AE.seats.list[3].spec).slice(0, 160)));
   ok('...on a paper plate with the picture on it (one picture a body)', await tv$(() => { let n = 0; AE.seats.list[3].ch.root.traverse(o => { if (o.isMesh && o.material.map && o.material.map.isCanvasTexture) n++; }); return n === 1; }));
-  ok('The phone keeps its body and its face for next time', await phones[3].evaluate(() => { const m = JSON.parse(localStorage.getItem('nk-me') || '{}'); return !!m.body && m.body.head === 12 && typeof m.body.face === 'string' && m.body.face.split('.').length === 3; }));
+  ok('The phone keeps its body and its face for next time', await phones[3].evaluate(() => { const b = JSON.parse(localStorage.getItem('ae-body') || 'null'); return !!b && b.head === 12 && typeof b.face === 'string' && b.face.split('.').length === 3; }));
+  ok('...under a key of its own: the name and colour the other studio games share hold no body, and no colour of AE\'s', await phones[3].evaluate(() => { const m = JSON.parse(localStorage.getItem('nk-me') || '{}'); return !('body' in m) && !('color' in m) && typeof m.name === 'string'; }), await phones[3].evaluate(() => localStorage.getItem('nk-me')));
   ok('Back on the form, the head row says Your drawing', await waitFor(phones[3], () => /Your drawing/.test((document.querySelector('.frow[data-r="head"] b') || {}).textContent || '')));
   { const was = await tv$(() => JSON.stringify(AE.seats.list[2].spec)); await phones[2].locator('[data-draw]').click(); // a phone held sideways: the plate beside the buttons
     ok('The plate fits a phone held sideways, and BACK leaves the body as it was', await waitFor(phones[2], () => { const c = document.querySelector('.dcan'), u = document.querySelector('[data-use]'); if (!c || !u) return false; const a = c.getBoundingClientRect(), b = u.getBoundingClientRect(); return a.width > 200 && a.bottom <= innerHeight + 1 && b.bottom <= innerHeight + 1 && b.left >= a.right; })
@@ -794,6 +808,10 @@ try {
     ok('Reaching THE GOAT PASS is a rest stop: leg 2, and 15 more seconds on the clock', await waitFor(tv, c => AE.game.leg === 1 && AE.game.clock > c + 10, c0, 6000), JSON.stringify(await tv$(() => [AE.game.leg, AE.game.clock, AE.game.s]))); }
   // (a goat walks across in front of the front pair; another one if it misses)
   ok('A goat walks across the pass and headbutts a pallbearer (a sip)', await waitFor(tv, () => { const G = AE.game; if (G.phase === 'climb' && !G.goats.some(g => g.on)) G.goat(-G.F[0].pz + 0.7, 1); return G.F.some(f => f.goats > 0); }, null, 15000));
+  // (its head went on tossing for the rest of the climb: the line that wears the toss off stood behind a remark. A goat held where it stands, so it is still there to look at)
+  { await tv$(() => { const G = AE.game, g = G.goats.find(g => g.on) || G.goat(G.s + 20, 1); window.__goat = g; g.stand = 9; g.stop = g.x; g.bump = 0.4; });
+    ok('...and the goat stops tossing its head when the butt is over', await waitFor(tv, () => window.__goat.bump === 0, null, 6000), await tv$(() => window.__goat.bump));
+    await tv$(() => { const g = window.__goat; g.stand = 0; if (!g.hit.size) { g.on = false; g.g.visible = false; } }); }
   { const [l0, dir] = await tv$(() => { const d = AE.game.lat > 0 ? -1 : 1; AE.game.gust(d); return [AE.game.lat, d]; });
     ok('A gust of wind shoves the coffin sideways', await waitFor(tv, ([l, d]) => d * (AE.game.lat - l) > 0.4, [l0, dir], 5000), JSON.stringify(await tv$(() => [AE.game.lat, AE.game.wind]))); }
   await waitFor(tv, () => AE.game.wind.blow <= 0 && AE.game.phase === 'climb', null, 6000);
@@ -1017,7 +1035,7 @@ try {
     ok('PULL on an empty chamber: click, the shooter scores, a CLICK bet pays 1, a BANG bet pays nothing', await waitFor(tv, ([s, a, b, p]) => AE.game.phase === 'reveal' && AE.game.Cs[s].pts > p && !AE.game.Cs[s].out && AE.game.Cs[a].last && AE.game.Cs[a].last.gain === 1 && AE.game.Cs[b].last && !AE.game.Cs[b].last.right, [RS, RB, RB2, p0], 15000), JSON.stringify(await tv$(() => [AE.game.phase, AE.game.Cs.map(c => [c.pts, c.bet, c.last])])));
     ok('...and the gun slides to the next chair', await waitFor(tv, a => AE.game.turn && AE.game.turn.s.i === a && AE.game.phase === 'choose', RB, 15000));
     await waitFor(phones[RB2], () => !!document.querySelector('.opts button[data-id="bang"]'), null, 6000); await tapOpt(phones[RB2], 'bang');
-    await waitFor(phones[RB], () => !!document.querySelector('.opts button[data-id="spin"]'), null, 6000); await tv$(() => AE.game.rig(true));
+    await waitFor(phones[RB], () => !!document.querySelector('.opts button[data-id="spin"]'), null, 6000); await tv$(() => { AE.game.rig(true); AE.game.gun.ch.fill(true); }); // (every chamber full, to see below that Boris empties the drum before he loads it)
     await tv$(i => { // what the TV shows from the trigger on, a frame at a time: the flag first, then the fall, and what the odds box says
       const G = AE.game, c = G.Cs[i], up = G.update, f = window.__ruFall = { flagFirst: false, words: new Set() };
       G.update = (dt, d) => { up(dt, d); if (c.out && c.fall < 0 && G.gunFlag.visible) f.flagFirst = true; if (c.out && G.phase === 'reveal') f.words.add(document.querySelector('.hud-russian .ru-odds b').textContent); };
@@ -1030,6 +1048,8 @@ try {
     await tv.screenshot({ path: 'tests/out/tv-russian-bang.png' });
     ok('The one on the floor still bets from their phone', await waitFor(phones[RB], () => /out, but you still bet/i.test(document.getElementById('scr').textContent), null, 15000));
     ok('The gun skips the empty chair', await waitFor(tv, b => AE.game.turn && AE.game.turn.s.i === b && AE.game.phase === 'choose', RB2, 15000));
+    // (he loaded it on top of what was left: the line that empties the drum stood behind a remark, so the TV said 2 BANGS over a drum with 3 or 4 by the end of a game)
+    ok('Boris empties the drum before he loads it again: it holds as many bangs as the TV says', await tv$(() => AE.game.gun.ch.filter(Boolean).length === AE.game.gun.B), JSON.stringify(await tv$(() => [AE.game.gun.ch, AE.game.gun.B])));
     await waitFor(phones[RB2], () => !!document.querySelector('.opts button[data-id="aim"]'), null, 6000); await tv$(() => AE.game.rig(false));
     await tapOpt(phones[RB2], 'aim');
     ok('AIM AT A FRIEND lists only who is still sitting', await waitFor(phones[RB2], s => !!document.querySelector(`.opts button[data-id="t:${s}"]`) && document.querySelectorAll('.opts button').length === 6, RS, 6000));
@@ -1813,6 +1833,8 @@ try {
     { const za = await phones[4].locator('#zl').boundingBox(), ax = za.x + za.width / 2, ay = za.y + za.height / 2;
       await phones[4].mouse.move(ax, ay); await phones[4].mouse.down(); await phones[4].mouse.move(ax + 60, ay, { steps: 4 });
       ok('One stick pushing right moves the whole boat right (the average of those who push)', await waitFor(tv, () => AE.game.S.sx > 0.6, null, 8000), await tv$(() => AE.game.S.sx)); await phones[4].mouse.up(); }
+    { const hp = await tv$(() => { const G = AE.game, S = G.S, c = G.C[3]; G.TP.push({ x: S.gx, y: S.gy, z: S.gz + 0.6, vz: -36, by: c, col: c.col, life: 2, big: false, bt: 0 }); return S.hp; }); // (a torpedo put right in front of the goose)
+      ok("A torpedo that finds the goose takes its share off the bar over it (the bar stood full to the end)", await waitFor(tv, h => { const S = AE.game.S; return S.hp < h && document.querySelector('.hud-sub .hpb .bar b').style.transform === `scaleX(${(S.hp / S.hp0).toFixed(3)})`; }, hp, 6000), JSON.stringify(await tv$(() => [AE.game.S.hp, AE.game.S.hp0, document.querySelector('.hud-sub .hpb .bar b').style.transform]))); }
     await tv.screenshot({ path: 'tests/out/tv-sub-duel.png' });
     ok('SUBMARINE (outside) draws in under 150 draw calls', (await draws()) < 150, await draws());
     await tv$(() => AE.game.goto('flood'));
@@ -2626,6 +2648,7 @@ try {
       await tv$(i => { const G = AE.game, s = G.openSpot(); G.place(i, s.x, s.z); G.F[i].safe = 0; G.ringOn(s.x, s.z); G.gi.cd = 0; }, h1); await tv.waitForTimeout(150);
       await tapB(phones[M], 0, 110 + k); await waitFor(tv, i => AE.game.F[i].stomped > 0, h1, 3000); }
     ok('STOMP leaps a stride ahead and comes down on the tiny friend standing in the ring (red: the open street)', await tv$(i => AE.game.F[i].stomped === 1, h1), JSON.stringify(await tv$(i => [AE.game.F[i].stomped, AE.game.lands, AE.game.gi.cd], h1)));
+    ok('...and the giant sees its own boot on the street for a moment after it lands (it was gone the moment it came down)', await tv$(() => AE.game.gi.bootT < 8), await tv$(() => AE.game.gi.bootT));
     ok('...the giant scores it, and the phone says STOMPED', await waitFor(tv, m => AE.game.F[m].stomps >= 1, M, 3000) && await waitFor(phones[h1], () => /STOMPED/.test(document.getElementById('pmsg').textContent), null, 6000));
     // in an alley the foot does not fit: it lands on a roof, and the tiny friend lives
     { const h = H[2], r0 = await tv$(() => AE.game.roofs);
@@ -3134,16 +3157,16 @@ try {
   // (this TV's window was never covered: a game held for want of a picture would be the TV taking its own slowness for that, and a press made meanwhile is dropped)
   console.log(`      the TV held a game for want of a picture ${await tv$(() => AE.darks).catch(() => '?')} times this night`);
   lap();
-  ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
-  // the shell catches what a game throws, so that the night goes on: here it still counts as a failure (but for the errors the test made itself)
-  { const threw = await tv$(() => Array.isArray(AE.threw) ? AE.threw.filter(x => !/^test: /.test(x.msg)).map(x => `${x.game} (${x.where}): ${x.msg}`) : ['AE.threw is missing']).catch(e => [String(e)]);
-    ok('No game threw an error', threw.length === 0, threw.slice(0, 3).join(' | ')); }
-} catch (e) { ok('Test ran to the end', false, e.message.split('\n').filter(l => l.trim() && !/^\s*-\s*(waiting for|retrying|attempting click|scrolling into|done scrolling|performing click|element is visible, enabled and stable)/.test(l)).slice(0, 8).join(' / ').slice(0, 900)); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } }
+  await endChecks();
+} catch (e) { ok('Test ran to the end', false, e.message.split('\n').filter(l => l.trim() && !/^\s*-\s*(waiting for|retrying|attempting click|scrolling into|done scrolling|performing click|element is visible, enabled and stable)/.test(l)).slice(0, 8).join(' / ').slice(0, 900)); try { await tv.screenshot({ path: 'tests/out/tv-fail.png' }); } catch { } await endChecks().catch(() => { }); }
 finally { await browser.close(); http.close(); peer.kill(); }
 const pass = results.filter(Boolean).length;
 console.log(`\n${pass}/${results.length} AE checks passed`);
 // What a second try has to play: the sections with a failed check and the ones a crash kept from being played. A failure
 // outside any section (the seats, an error on a page) leaves the list empty: everything is played again.
-{ const again = failedIn.has('') && done.size === Object.keys(COST).filter(mine).length ? [] : Object.keys(COST).filter(id => mine(id) && (failedIn.has(id) || !done.has(id)));
+// A game that failed is played after the game that was played before it, as it was the first time and as it is on a real
+// night: alone it would be the first game of a fresh night, and something the game before left behind would pass.
+{ const bad = id => mine(id) && (failedIn.has(id) || !done.has(id)), i0 = id => played.indexOf(id);
+  const again = failedIn.has('') ? [] : Object.keys(COST).filter(id => bad(id) || (played.includes(id) && i0(id) + 1 < played.length && failedIn.has(played[i0(id) + 1])));
   writeFileSync('tests/out/again.txt', again.join(',')); if (pass !== results.length) console.log(`to play again: ${again.join(', ') || 'everything'}`); }
 process.exit(pass === results.length ? 0 : 1);

@@ -65,6 +65,7 @@ export function createSeats({ net, couch, max = 7, canFree = () => false, staleM
         if (s._ctl !== ZERO) feel(s, dt);
       }
       taps.clear();
+      if (waiting.size && (askT -= dt) <= 0) { askT = 1; if (list.length < max || canFree()) for (const id of [...waiting]) { if (net.players.has(id)) seat(id); else waiting.delete(id); } }
     },
   };
   // ----- the shared stick feel, for every game: a round dead zone, finer control near the middle, and a short glide
@@ -82,21 +83,25 @@ export function createSeats({ net, couch, max = 7, canFree = () => false, staleM
   const mk = (x, y, b, p) => ({ x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)), down: i => !!b[i], pressed: i => !!p[i] });
 
   // ----- phones -----
-  couch.on('join', id => {
-    const pl = net.players.get(id) || {}, uid = pl.uid || id, old = S.byUid(uid);
+  // A phone that found no seat (FULL HOUSE) stays in the room, and is asked again about once a second while a seat can be had:
+  // it was told once, when it joined, and sat on that screen for the rest of the night, also after a bot's seat came free.
+  const waiting = new Set(); let askT = 0;
+  const seat = id => {
+    const pl = net.players.get(id) || {}, uid = pl.uid || id, old = S.byUid(uid), told = waiting.delete(id);
     if (old) { const wasOn = old.on; clearTimeout(old._goneT); old.id = id; old.on = true; old.hold = 0; if (old.ui) couch.screen(id, old.ui); couch.status(id, { ...(old.st || {}), name: old.name, color: COLORS[old.spec.color] }); emit('back', old, wasOn); return; } // wasOn: its page came again before the old one was missed
     let s = sit(uid, id, pl.name === 'Player' ? '' : pl.name);
     if (!s && canFree()) { // a full house between games: a real phone takes a bot's seat, or the seat of a phone that has been asleep a while
       const now = performance.now(), out = list.find(x => x.bot) || list.filter(x => !x.on && !x.kb && !x.bot && now - (x.goneAt || now) > staleMs).sort((a, b) => a.goneAt - b.goneAt)[0];
       if (out) { S.remove(out); s = sit(uid, id, pl.name === 'Player' ? '' : pl.name); }
     }
-    if (!s) couch.screen(id, { kind: 'wait', title: 'FULL HOUSE', body: 'Seven is the limit. Fight someone for their phone.' });
-  });
+    if (!s) { waiting.add(id); if (!told) couch.screen(id, { kind: 'wait', title: 'FULL HOUSE', body: 'Seven is the limit. Fight someone for their phone.' }); }
+  };
+  couch.on('join', seat);
   // A phone whose page was reloaded, or that hung up on a link it took for dead, is back within a second or two. Nobody
   // needs to hear it was gone (the TV would call out a drop, the pick would pass to somebody else): the seat waits graceMs
   // (4 s) first, steering nothing. A phone that said nothing for 15 s has had its wait already.
   couch.on('leave', (id, why) => {
-    const s = list.find(s => s.id === id && !s.kb && !s.bot); if (!s) return;
+    waiting.delete(id); const s = list.find(s => s.id === id && !s.kb && !s.bot); if (!s) return;
     const gone = () => { if (s.id === id && s.on && list.includes(s)) { s.on = false; s.goneAt = performance.now(); emit('gone', s); } };
     clearTimeout(s._goneT); if (why === 'silent' || why === 'kicked' || graceMs <= 0) gone(); else s._goneT = setTimeout(gone, graceMs);
   });

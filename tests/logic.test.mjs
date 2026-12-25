@@ -1128,3 +1128,20 @@ test('QUESO: stairs are solid from the room and their rail holds a climber; LEFT
   for (const x of [6.2, 6.6, 7.2, 7.9, 8.6]) assert.ok(walk(body(x, 12, 0), 0, 1, 4, f => f.y > 14.9).y > 14.9, 'UP climbs the ladder from x ' + x);
   assert.ok(walk(body(5.5, 0, 0.5), 1, -1, 1).y < 0.1, 'DOWN keeps you off the stairs'); assert.ok(H.steer(body(-5, 0, 0), 1, 0, out).z === 0); // nothing ahead: the stick is the stick
 });
+
+// ----- a remark must not hide code (tools/remarks.mjs, which the build runs over src, tests and tools) -----
+// Five games lost a statement that way in one day: RUSSIAN's gun was never emptied before Boris loaded it again (it held
+// more bangs than the TV said), SUBMARINE's goose bar never moved, KAIJU's stomp shook nothing, CHASE CAM's subway had no
+// roof and PALLBEARERS' goat never stopped shaking.
+const { hidden, check } = await import('../tools/remarks.mjs');
+test('remarks: code typed behind a // on the same line is found, because it no longer runs', () => {
+  assert.equal(hidden('gun.load(n); // (fuller as the table empties) gun.empty();').length, 1, 'a statement behind the remark');
+  assert.equal(hidden('if (a) { b(); } // (why) c = 1; }').length, 1, 'and one that takes the closing bracket with it');
+  assert.deepEqual(hidden('a();\nb(); // why c();\nd();').map(h => h[0]), [2], 'with the line it is on');
+});
+test('remarks: an ordinary remark is left alone', () => {
+  for (const ok of ['a(); // why', '// b();', 'x = 1; // see foo()', 'a(); // one; two', 'const u = "http://x.y/z;"; f();', 'const r = /\\/\\//.test(s); go();', 'f(); /* g(); */ h();', 'x = a / b; // half; of it'])
+    assert.equal(hidden(ok).length, 0, ok);
+});
+test('remarks: no line of AE, its tests or its tools hides code behind a remark', () => assert.deepEqual(check(), []));
+

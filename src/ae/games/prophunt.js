@@ -607,7 +607,7 @@ export default {
     }
 
     // ----- the frame -----
-    G.update = dt => {
+    G.update = (dt, draw = true) => {
       t += dt; phaseT -= dt; fireCd = Math.max(0, fireCd - dt); if (sayT > 0 && (sayT -= dt) <= 0) el.say.classList.remove('pop');
       glowM.opacity = 0.5 + Math.sin(t * 7) * 0.06 + Math.sin(t * 17.3) * 0.05; roomM.opacity = 0.1 + Math.sin(t * 5.1) * 0.02 + Math.sin(t * 11.7) * 0.015;
       FL.forEach(([fx, fh, fw, ph], i) => { const h = fh * (1 + Math.sin(t * 7.3 + ph) * 0.13 + Math.sin(t * 12.1 + ph * 2) * 0.07), lean = Math.sin(t * 4.7 + ph) * 0.11; mtx.compose(v.set(fx - Math.sin(lean) * h / 2, FLOOR + 0.5 + h / 2, 0), q.setFromAxisAngle(ZA, lean), sc.set(fw, h, 1)); flames.setMatrixAt(i, mtx); }); flames.instanceMatrix.needsUpdate = true;
@@ -682,8 +682,8 @@ export default {
       for (const e of E) line(e);
       glow.renderOrder = dark > 0 ? 7.5 : 1; dimA += ((dark > 0 ? 0.87 : 0.32) - dimA) * Math.min(1, dt * 14); dimM.opacity = dimA;
       drawThings(dt);
-      // the scope: aim, then a zoomed render of the wall for the disc
-      if (disc.visible) {
+      // the scope: aim, then a zoomed render of the wall for the disc (only for a frame that is drawn: a slow frame is made up in steps, and each step drew the wall again)
+      if (disc.visible && draw) {
         const p = aimPoint(); disc.position.x = ring.position.x = p.x; disc.position.y = ring.position.y = p.y;
         const r = RS / ZOOM; Object.assign(zcam, { left: p.x - r, right: p.x + r, top: p.y + r, bottom: p.y - r }); zcam.updateProjectionMatrix();
         scopeOn(false); const shown = E.filter(e => e.tag.visible); for (const e of shown) e.tag.visible = false;

@@ -72,7 +72,7 @@ awake(); document.addEventListener('visibilitychange', awake); for (const ev of 
   const frame = now => {
     requestAnimationFrame(frame); drawn++;
     let dt = Math.min(0.17, (now - last) / 1000); last = now; const real = dt;
-    quality.tick(real, game.state === 'game'); // before the frame is drawn: a change of picture size clears the canvas
+    quality.tick(real, game.state === 'game' && !game.asking && !game.brief); // before the frame is drawn: a change of picture size clears the canvas
     couch.update(dt);
     if (dt <= STEP * 1.5) game.frame(dt, true);
     else { let n = Math.min(5, Math.ceil(dt / STEP)); const d = dt / n; while (n-- > 0) { game.frame(d, n === 0); couch.clearEdges(); } } // a tap is one press, not one per step
