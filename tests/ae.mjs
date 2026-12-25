@@ -1259,10 +1259,14 @@ try {
     ok('Landing on the plow throws you up and on, it does not flatten you', await waitFor(tv, () => AE.game.R[6].plowHops > 0, null, 4000) && await tv$(n => AE.game.R[6].splats === n, n0), JSON.stringify(await tv$(() => { const r = AE.game.R[6]; return [r.st, r.s, r.y, r.vs, r.splats, r.plowHops, r.lefts]; }))); }
   await tv.screenshot({ path: 'tests/out/tv-liquid.png' });
   ok('LIQUID draws in under 150 draw calls', (await draws()) < 150, await draws());
-  await tv$(() => { const G = AE.game; G.place(0, 0, G.FIN - 1.5, { vs: 12 }); });
+  // Nobody else is carried down to the bowl: with the winner 1.5 m from it, everyone far behind was lifted to 15 m short of
+  // it, and whether they then ran in before LAST DROP's 6 seconds were up went by the machine's pace (two did on GitHub,
+  // and the check below, which is about those who never get there, failed twice in a row).
+  await tv$(() => { const G = AE.game; for (let i = 1; i < G.R.length; i++) G.R[i].grace = 1e9; G.place(0, 0, G.FIN - 1.5, { vs: 12 }); });
   ok('First into the punch bowl wins and starts LAST DROP', await waitFor(tv, () => AE.game.R[0].place === 1 && AE.game.lastT > 0, null, 6000));
   ok('LAST DROP runs out, and the drinks card opens', await waitFor(tv, () => AE.state === 'drinks' && !!AE.card, null, 40000));
-  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win])); ok('First into the bowl hands out 3; anyone who never got there drinks 2 or more; the splat is a sip more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => x[0] >= 2 && !x[2]) && r[3][0] >= 3, JSON.stringify(r)); }
+  // (the fourth of each row: never got there. One who took a drain earlier can still run in by itself, and drinks by its own rule)
+  { const r = await tv$(() => AE.card.rows.map(r => [r.take, r.give, !!r.win, /Never made it/.test(r.note || '')])); ok('First into the bowl hands out 3; anyone who never got there drinks 2 or more; the splat is a sip more', r[0][1] === 3 && r[0][2] && r.slice(1).every(x => !x[2] && (!x[3] || x[0] >= 2)) && r.slice(1).some(x => x[3]) && r[3][0] >= (r[3][3] ? 3 : 1), JSON.stringify(r)); }
   }
   // ================= TRENCH =================
   if (section('trench')) {
