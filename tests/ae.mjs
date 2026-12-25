@@ -139,8 +139,12 @@ try {
   // that never comes does not end the whole run: the check that follows says what went wrong. The release never waits:
   // when the press itself changed the phone's screen the button is gone, and the release goes to the page, which is
   // what a thumb lifting off the glass does. (Waiting there for a button to come back made checks start seconds late.)
+  // A tap also waits for the TV's picture: while the TV has none (GitHub's slowest machines go three seconds without a
+  // frame a few times a night) the game waits and every phone says so over its buttons, so no thumb could have pressed
+  // one, and a press sent then is not counted. The test taps the button under that sign, which a thumb cannot.
   const tapB = async (ph, i = 0, id = 20) => {
     const sel = `.bigb[data-i="${i}"]`, ev = { pointerId: id, pointerType: 'touch', bubbles: true };
+    await tv.waitForFunction(() => !(window.AE && AE.dark), null, { timeout: 8000 * SLOW, polling: 50 }).catch(() => { });
     try { await ph.locator(sel).dispatchEvent('pointerdown', ev, { timeout: 10000 * SLOW }); } catch { return false; }
     await ph.evaluate(([sel, ev]) => { (document.querySelector(sel) || window).dispatchEvent(new PointerEvent('pointerup', ev)); }, [sel, ev]).catch(() => { });
     return true;
@@ -1981,9 +1985,11 @@ try {
   await tv$(() => { AE.game.PS.lock = true; AE.game.flat(); });
   await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'zap', null, 6000); await tv$(() => { if (AE.game.ev) AE.game.ev.t = 60; }); // (time for a slow TV to count the taps: the event is ended below, once they are in)
   ok('His heart stops: FLATLINE, and every phone says ZAP', await waitFor(tv, () => AE.game.ev && AE.game.ev.k === 'zap' && AE.game.deaths === 1, null, 6000) && (await Promise.all(phones.map(p => waitFor(p, () => /ZAP/.test(document.getElementById('scr').textContent), null, 6000)))).every(Boolean));
-  for (let k = 0; k < 9 && (await tv$(() => !!AE.game.ev && AE.game.ev.presses < 14)); k++) for (let i = 0; i < 7; i++) { await tapB(phones[i], 0, 130 + k * 7 + i); await tv.waitForTimeout(40); } // (two each: a slow TV merges or drops taps)
-  await tv$(() => { if (AE.game.ev) AE.game.ev.t = Math.min(AE.game.ev.t, 0.3); }); // (its six seconds were game time: GitHub's slowest TV took over 35 s to play them, with the check waiting)
-  ok('Mashing ZAP brings him back', await waitFor(tv, () => !AE.game.ev && AE.game.heart > 16 && AE.game.deaths === 1, null, 12000), JSON.stringify(await tv$(() => [AE.game.heart, AE.game.deaths, AE.game.ev && AE.game.ev.presses])));
+  // (Two taps each, and on until the TV has counted them: a slow TV merges taps, and one with no picture counts none.
+  // GitHub once played all nine rounds into such a gap: no tap counted, his heart came back at 16 and not a hair over.)
+  for (let k = 0; k < 24 && (await tv$(() => !!AE.game.ev && AE.game.ev.presses < 14)); k++) for (let i = 0; i < 7; i++) { await tapB(phones[i], 0, 130 + k * 7 + i); await tv.waitForTimeout(40); }
+  const zapped = await tv$(() => { const e = AE.game.ev, n = e ? e.presses : -1; if (e) e.t = Math.min(e.t, 0.3); return n; }); // (its six seconds were game time: GitHub's slowest TV took over 35 s to play them, with the check waiting)
+  ok('Mashing ZAP brings him back', await waitFor(tv, () => !AE.game.ev && AE.game.heart > 16 && AE.game.deaths === 1, null, 12000), JSON.stringify(await tv$(() => [AE.game.heart, AE.game.deaths, AE.game.ev && AE.game.ev.presses])) + `, taps counted ${zapped}, the TV without a picture ${await tv$(() => AE.darks)} times`);
   // the clog: crack it, then the pilot RAMs it
   await tv$(() => { AE.game.goto('clog'); AE.game.skip(); });
   ok('The clog: the pill stops at the wall of bacon fat', await waitFor(tv, () => AE.game.S.phase === 'blast', null, 12000));
