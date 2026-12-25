@@ -15,7 +15,13 @@ for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { live =
 export function setVolume(v) { A.vol = v; if (A.master) A.master.gain.value = v; }
 // a Kenney interface sound from the library: await libSound('click', 'kenney-interface/click_001.ogg')
 export const libSound = (name, path) => loadSound(name, CONFIG.library + 'audio/' + path);
-export async function loadSound(name, url) { const b0 = fetch(url).then(r => r.arrayBuffer()); await unlocked; const c = ctx(); if (!c) return; const b = await b0; A.buf.set(name, await c.decodeAudioData(b)); }
+// One decoded copy a file, whatever names ask for it: the games share files under names of their own, and a game played again decodes nothing.
+const SND = new Map();
+export async function loadSound(name, url) {
+  let p = SND.get(url);
+  if (!p) { const b0 = fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }); p = (async () => { await unlocked; const c = ctx(); if (!c) return null; return c.decodeAudioData(await b0); })(); SND.set(url, p); p.catch(() => { if (SND.get(url) === p) SND.delete(url); }); b0.catch(() => { }); }
+  const buf = await p; if (buf) A.buf.set(name, buf);
+}
 // small synthesized sounds so a new game makes noise before it has any sound files
 const SYN = {
   click: [['square', 660, 990, 0.05, 0.15]],
@@ -46,9 +52,11 @@ export async function music(url, vol = 0.5) {
     if (!MUS.raw.has(url)) MUS.raw.set(url, fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }));
     let raw; try { raw = await MUS.raw.get(url); } catch (e) { MUS.raw.delete(url); throw e; } // (a file that did not come is asked for again next time, not silent for the rest of the night)
     await unlocked; const c = ctx(); if (!c) return;
-    let buf = MUS.dec.get(url); if (buf) MUS.dec.delete(url); else buf = await c.decodeAudioData(raw.slice(0));
-    MUS.dec.set(url, buf); for (const k of MUS.dec.keys()) if (MUS.dec.size > MUS.KEEP && k !== url && k !== MUS.url) MUS.dec.delete(k); // newest last; the oldest go first
-    if (MUS.want !== url) return; stop();
+    // Every call made before the page was first touched wakes here at once: only the track still wanted is decoded, and once.
+    if (MUS.want !== url) return;
+    let dec = MUS.dec.get(url); if (dec) MUS.dec.delete(url); else { const d = dec = c.decodeAudioData(raw.slice(0)); d.catch(() => { if (MUS.dec.get(url) === d) MUS.dec.delete(url); }); }
+    MUS.dec.set(url, dec); const buf = await dec; for (const k of MUS.dec.keys()) if (MUS.dec.size > MUS.KEEP && k !== url && k !== MUS.url) MUS.dec.delete(k); // newest last; the oldest go first
+    if (MUS.want !== url) return; if (MUS.url === url) { if (MUS.gain) MUS.gain.gain.value = vol; return; } stop();
     const n = c.createBufferSource(), g = c.createGain(); n.buffer = buf; n.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(vol, c.currentTime, 0.3); n.connect(g).connect(A.master); n.start();
     MUS.node = n; MUS.gain = g; MUS.url = url;
   } catch (e) { console.warn('[audio] music', url, e); }

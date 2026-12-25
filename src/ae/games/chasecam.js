@@ -46,7 +46,7 @@ export default {
   wins: 'Most points. Be the last one in the picture, or first to the end.',
 
   create(ctx) {
-    const { players, hud } = ctx, n = players.length, L = ctx.quality.L();
+    const { players, hud } = ctx, n = players.length, L = ctx.quality.L(); LOG.length = 0;
     const SCENES = Math.max(1, Math.min(3, ctx.opt('ccscenes', n === 1 ? 1 : 3))), LEN = Math.max(80, ctx.opt('cclen', 380)), CAP = Math.max(10, ctx.opt('cct', 95)), FORCE = ctx.opt('ccset', -1);
     const rnd = rng(ctx.opt('seed', (Math.random() * 1e9) | 0)), pick = a => a[Math.floor(rnd() * a.length)];
     const scene = new THREE.Scene(); scene.background = new THREE.Color(SETS[0].bg); scene.fog = new THREE.Fog(SETS[0].bg, 26, 74);
@@ -217,7 +217,7 @@ export default {
         }
       } else {
         // the subway: tiled walls, a low ceiling with strip lights, the yellow line, the tracks beyond the far wall
-        mesh(band(HW + 0.6, 4.2, HW + 0.6, 0), sideM); mesh(band(-HW - 0.6, 0, -HW - 0.6, 4.2), sideM); // (seen from inside) mesh(band(-HW - 0.6, 4.2, HW + 0.6, 4.2), roofM, false);
+        mesh(band(HW + 0.6, 4.2, HW + 0.6, 0), sideM); mesh(band(-HW - 0.6, 0, -HW - 0.6, 4.2), sideM); mesh(band(-HW - 0.6, 4.2, HW + 0.6, 4.2), roofM, false); // (seen from inside)
         for (const sd of [1, -1]) {
           for (let d = 0; d < END + 25; d += 3) bx(side, 3, 0.25, 0.05, 0xf4f4f4, ii(d), sd * (HW + 0.57), 1.2);
           for (let d = 0; d < END + 25; d += 8) { bx(side, 0.4, 2.6, 0.06, pick([0xff3d5a, 0xffd23a, 0x3aa8ff, 0x57d26b]), ii(d + 4), sd * (HW + 0.56), 2.1); bx(side, 1.8, 1.1, 0.05, 0xe8e0c8, ii(d + 1.5), sd * (HW + 0.55), 2.2); bx(side, 1.6, 0.9, 0.06, pick([0xff6a2b, 0x3a6aa8, 0x2a2a2a, 0xb07cff]), ii(d + 1.5), sd * (HW + 0.54), 2.2); }

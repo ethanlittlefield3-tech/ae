@@ -3,9 +3,11 @@
 import * as esbuild from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { check } from './remarks.mjs';
 const dev = process.argv.includes('--dev');
 const PAGES = [['src/main.js', 'src/shell.html', 'index.html'], ['src/viewer.js', 'src/viewer.html', 'viewer.html'], ['src/pad.js', 'src/pad.html', 'pad.html']];
 export async function build() {
+  const hid = check(); if (hid.length) throw new Error(`a remark hides code: the rest of its line does not run (see tools/remarks.mjs)\n  ${hid.join('\n  ')}`);
   const kit = readFileSync('src/kit/ui.css', 'utf8'), own = readFileSync('src/ae/ae.css', 'utf8'), css = kit + '\n' + own; // the kit's look, then AE's own
   // the phone page draws none of the TV's pages: it gets the kit's look and the fonts, a third of a megabyte less to fetch before a phone can join
   const padCss = kit + '\n' + (own.match(/@font-face\s*\{[^}]*\}/g) || []).join('\n');

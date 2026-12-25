@@ -204,7 +204,7 @@ export default {
     const allIn = () => Cs.every(c => c === turn.s || c.bet || (!c.seat.on && !c.seat.bot));
     const nextAfter = c => { for (let k = 1; k <= n; k++) { const o = Cs[(c.i + k) % n]; if (!o.out) return o; } return null; };
     function load(spin = true) {
-      const live = alive().length; gunS.B = n <= 2 || live > (n > 6 ? 5 : 4) ? 1 : live === 2 && n > 4 ? 3 : 2; // (fuller as the table empties: the first one out waits for the end of the game) gunS.ch.fill(false);
+      const live = alive().length; gunS.B = n <= 2 || live > (n > 6 ? 5 : 4) ? 1 : live === 2 && n > 4 ? 3 : 2; gunS.ch.fill(false); // (fuller as the table empties: the first one out waits for the end of the game)
       const pos = [...Array(CH).keys()]; for (let b = 0; b < gunS.B; b++) gunS.ch[pos.splice(Math.floor(rnd() * pos.length), 1)[0]] = true;
       if (spin) { gunS.idx = Math.floor(rnd() * CH); gunS.k = 0; gun.spinV = 30; }
     }

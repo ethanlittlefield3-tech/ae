@@ -1075,6 +1075,7 @@ export default {
     }
     G.dispose = () => {
       dead = true; stage.onAfterRender = () => { }; ctx.renderer.setScissorTest(false); for (const c of C) c.ch.dispose();
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
       if (legG) legG.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.userData.own) { o.material.map && o.material.map.dispose(); o.material.dispose(); } } });
       if (boat) boat.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       for (const k of R) k.van.body.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });

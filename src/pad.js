@@ -23,10 +23,15 @@ const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.
 // address opened in a browser means nothing.
 if (APP && !mem('nk-uid') && QS.get('me')) { const m = readMe(QS.get('me')); if (m) { mem('nk-uid', m.uid); saved = m.me; mem('nk-me', JSON.stringify(m.me)); if (m.room) mem('nk-room', JSON.stringify(m.room)); if (m.side != null) mem('nk-side', m.side ? '1' : '0'); } }
 let uid = mem('nk-uid'); if (!uid || QS.get('newuid')) { uid = Math.random().toString(36).slice(2, 12); if (!QS.get('newuid')) mem('nk-uid', uid); }
-const me = { name: QS.get('name') || saved.name || '', color: saved.color ?? 0, pad: true, uid };
-// the body this phone built last time (head, arms, legs and a drawn face): put back on the TV's form once, when it shows
-let body = saved.body && typeof saved.body === 'object' ? saved.body : null;
-const save = () => mem('nk-me', JSON.stringify({ name: me.name, color: me.color, ...(body ? { body } : {}) }));
+// 'nk-me' is every studio game's (they are served from one site, so one phone has one of it): a name and a colour, which the
+// others read as 0xRRGGBB. AE's colour is a place in a list, so AE writes none there (it did: its friends turned up black in the
+// other games), and takes out one it wrote before.
+if (Number.isInteger(saved.color) && saved.color >= 0 && saved.color < 16) delete saved.color;
+const me = { name: QS.get('name') || saved.name || '', color: 0, pad: true, uid };
+// the body this phone built last time (head, arms, legs and a drawn face): put back on the TV's form once, when it shows.
+// It has a key of AE's own: the other games write 'nk-me' back as a name and a colour, and the body and its drawing were gone
+let body = null; try { body = JSON.parse(mem('ae-body') || 'null'); } catch { } if (!body || typeof body !== 'object') { body = saved.body && typeof saved.body === 'object' ? saved.body : null; if (body) mem('ae-body', JSON.stringify(body)); } // (a body from before it had its own key moves over)
+const save = () => { mem('nk-me', JSON.stringify({ name: me.name, ...(saved.color != null ? { color: saved.color } : {}) })); if (body) mem('ae-body', JSON.stringify(body)); };
 let net = null;
 
 // ----- the join screen: only seen without a QR code, or when joining failed -----
@@ -51,6 +56,7 @@ async function joinNow() {
     await net.joinRoom(code, me); $('pjerr').textContent = ''; document.body.classList.add('playing'); document.body.classList.remove('lost'); stayOut = false; hold('');
     mem('nk-room', JSON.stringify({ c: code, t: Date.now() })); layout();
     S.v = -1; // the host counts this phone's screens from 1 again: whatever it sends first is new, even with a number seen before
+    S.restored = false; // (and the seat may be a new one, with a body made up for it: see form)
     $('pname').textContent = me.name; net.send({ t: 'padev', e: 'hello' });
   } catch (e) { $('pjerr').textContent = APP && /No room|reach that room/.test(String(e)) ? 'That room is closed. Type the code on the big screen.' : String(e); net = null; try { n.leave(); } catch { } }
   $('pjgo').disabled = false;
@@ -63,12 +69,12 @@ function lost(why, kind) {
   document.body.classList.add('lost'); const old = net; net = null; try { old && old.leave(); } catch { } letGo();
   stayOut = kind === 'kicked' || kind === 'moved'; // the host's own doing: joining again unasked would only start a fight with the other page
   $('plostwhy').textContent = (why || 'The connection dropped.') + (stayOut ? '' : ' Joining again…'); $('prejoin').textContent = kind === 'moved' ? 'Play on this page' : 'Join again';
-  if (!stayOut) { tries = 0; retry(); }
+  if (!stayOut) { tries = 0; retry(); } else sleepOk();
 }
 // quick tries first (the wifi blinked), then one every 8 s for about five minutes (the TV is being reloaded, or woke up late)
 function retry() {
   clearTimeout(retryT); if (document.visibilityState !== 'visible') return; // a sleeping phone tries again when it wakes
-  if (tries >= 30) { $('plostwhy').textContent = 'Could not get back in. Check the wifi, then tap Join again.'; return; }
+  if (tries >= 30) { $('plostwhy').textContent = 'Could not get back in. Check the wifi, then tap Join again.'; sleepOk(); return; }
   retryT = setTimeout(async () => { if (joining || net) return; tries++; $('plostwhy').textContent = `Joining again… (try ${tries})`; await join(); if (!net) retry(); }, tries < 4 ? 900 * 2 ** tries : 8000);
 }
 document.addEventListener('visibilitychange', () => {
@@ -261,11 +267,14 @@ function form(ui, scr) {
   const V = S.form = { ...(ui.values || {}) }; let done = !!ui.done, t = 0;
   const push = now => { clearTimeout(t); t = setTimeout(() => ev('form', { values: V, done }), now ? 0 : 80); };
   const keep = () => { if (!(ui.rows || []).some(r => r.id === 'head')) return; body = { head: V.head | 0, arms: V.arms | 0, legs: V.legs | 0, ...(cleanFace(V.face) ? { face: V.face } : {}) }; save(); };
-  if (body && !S.restored && (ui.rows || []).some(r => r.id === 'head')) { // the first body form since the page opened: last time's body
+  // the first body form since this phone joined: last time's body. (Since it joined, not since the page opened: a phone that lost
+  // its seat while its page stayed open, 35 seconds in another app on the line-up, sat down again in a made-up body, and the
+  // first arrow it tapped then saved that body over its own, drawing and all)
+  if (body && !S.restored && (ui.rows || []).some(r => r.id === 'head')) {
     S.restored = true; let changed = false;
     for (const r of ui.rows) { const k = r.id, v = body[k]; if (Number.isInteger(v) && v >= 0 && v < r.options.length && v !== V[k]) { V[k] = v; changed = true; } }
     if (cleanFace(body.face) && body.face !== V.face) { V.face = body.face; changed = true; }
-    if (changed) { done = false; push(true); }
+    if (changed) { done = false; ev('form', { values: { head: V.head, arms: V.arms, legs: V.legs, ...(V.face ? { face: V.face } : {}) }, done }); } // (only what was put back: a form the TV sends again holds the name it was first built with)
   }
   const paint = () => {
     scr.innerHTML = `<div class="sheet">${ui.title ? `<h2>${esc(ui.title)}</h2>` : ''}
@@ -281,7 +290,7 @@ function form(ui, scr) {
   };
   paint();
   const drawn = f => { // back from the plate: f is the drawing (null: BACK, nothing changes)
-    if (f != null) { if (f) { V.face = f; V.head = ui.drawHead | 0; } else delete V.face; done = false; keep(); push(true); }
+    if (f != null) { if (f) { V.face = f; V.head = ui.drawHead | 0; } else V.face = ''; done = false; keep(); push(true); }
     paint();
   };
   scr.onclick = e => {
@@ -289,7 +298,7 @@ function form(ui, scr) {
     const b = e.target.closest('button'); if (!b) return; if (navigator.vibrate) navigator.vibrate(8);
     const row = b.closest('.frow');
     if (row) { const r = ui.rows.find(x => x.id === row.dataset.r), n = r.options.length; V[r.id] = ((V[r.id] | 0) + +b.dataset.d + n) % n; row.querySelector('b').textContent = r.options[V[r.id]]; done = false; scr.querySelector('.go').className = 'go'; scr.querySelector('.go').textContent = ui.submit || 'DONE'; keep(); push(); }
-    else if (b.dataset.c != null) { V.color = +b.dataset.c; done = false; setColor(ui.colors[V.color]); me.color = V.color; save(); paint(); push(); }
+    else if (b.dataset.c != null) { V.color = +b.dataset.c; done = false; setColor(ui.colors[V.color]); me.color = V.color; paint(); push(); }
     else if (b.dataset.rand != null) { for (const r of ui.rows || []) { const n = r.options.length - (r.id === 'head' && ui.draw != null && !cleanFace(V.face) && (ui.drawHead | 0) === r.options.length - 1 ? 1 : 0); V[r.id] = Math.floor(Math.random() * n); } done = false; keep(); paint(); push(); } // (no drawing yet: the plate head is left out)
     else if (b.dataset.draw != null) { S.pad = null; facePad(V, scr, drawn); }
     else if (b.dataset.app != null) appSheet(true);
@@ -355,6 +364,7 @@ window.PAD = { S, send, held, get net() { return net; }, uid, joinLink, appUrl, 
 
 // ----- keep the phone awake and full screen while it is a controller -----
 let lock = null;
+function sleepOk() { if (lock) lock.release().catch(() => { }); } // (a phone that has given up on the room, or was sent away: it lay lit on the table until somebody locked it. The next touch keeps it awake again)
 async function wake() { try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch { } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.classList.contains('playing')) wake(); });
 function fullscreen() { if (QS.get('nofs')) return; try { const el = document.documentElement, p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : null; if (p && p.catch) p.catch(() => { }); } catch { } }

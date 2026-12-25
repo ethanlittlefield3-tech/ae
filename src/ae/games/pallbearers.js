@@ -641,7 +641,7 @@ export default {
 
       // ----- goats: walk across, headbutt carriers (and the pastor) on the way -----
       for (const g of goats) {
-        if (!g.on) continue; const stare = g.stand > 0 && (g.stop - g.x) * g.dir <= 0; if (stare) g.stand -= dt; else g.x += g.dir * g.v * dt; // (it walks out in front of them, stops and stares, then goes on: a goat that only crossed was gone before they got there) g.bump = Math.max(0, g.bump - dt);
+        if (!g.on) continue; const stare = g.stand > 0 && (g.stop - g.x) * g.dir <= 0; if (stare) g.stand -= dt; else g.x += g.dir * g.v * dt; g.bump = Math.max(0, g.bump - dt); // (it walks out in front of them, stops and stares, then goes on: a goat that only crossed was gone before they got there)
         const gy0 = ground(g.s, g.x); g.g.position.set(g.x, gy0 + (stare ? 0 : Math.abs(Math.sin(T * 9)) * 0.05), -g.s); const face = stare ? 0 : g.dir * PI / 2; g.ry += (face - g.ry) * Math.min(1, dt * 7); g.g.rotation.y = g.ry + (g.bump > 0 ? Math.sin(T * 30) * 0.3 : 0);
         if (climbing && !g.hit.size) for (const f of F) { if (f.fallT > 0) continue; const gap = g.s + f.pz, side = Math.abs(f.px - g.x);
           if (side < 0.7 && gap > 0 && gap < 1.05 && push > 0.35 && awake(f) && f.rockT <= 0 && f.brace <= 0 && f.slipT <= 0 && !g.seen) { g.seen = f; heads(f, 1, 'GOAT! DIG IN!'); }

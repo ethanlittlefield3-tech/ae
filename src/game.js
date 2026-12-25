@@ -195,7 +195,7 @@ export function createGame({ renderer, net, couch, quality }) {
 
   // ================= states =================
   // who picks the next game: the thirstiest player. While the table is dry it is the captain. A bot picks only when nobody else can.
-  function whoPicks() { const live = seats.list.filter(s => s.on && !s.late), people = live.filter(s => !s.bot), from = people.length ? people : live; return from.some(s => s.sips > 0) ? seats.byUid(nextPicker(from)) : (seats.captain && seats.captain.on ? seats.captain : from[0]) || null; }
+  function whoPicks() { const live = seats.list.filter(s => s.on && !s.late), people = live.filter(s => !s.bot), from = people.length ? people : live; return from.some(s => s.sips > 0) ? seats.byUid(nextPicker(from)) : (seats.captain && seats.captain.on && !seats.captain.late ? seats.captain : from[0]) || null; }
   function set(s) { endBrief(true); if (state === 'lobby' && s !== 'lobby' && pg) { pg.reset(); pg.show(false); } for (const c of [...document.body.classList]) if (c.startsWith('st-')) document.body.classList.remove(c); document.body.classList.add('st-' + s); state = s; rdy = new Set(); rdyAll = false; leaving(false); }
   const NAMEROWS = [{ id: 'head', label: 'Head', options: HEADS.map(h => h.name) }, { id: 'arms', label: 'Arms', options: ARMS.map(h => h.name) }, { id: 'legs', label: 'Legs', options: LEGS.map(h => h.name) }];
   function lobbyScreen(s, fresh) {
@@ -209,6 +209,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function goLobby() {
     for (const s of seats.list) s.late = false; set('lobby'); want.x = 0.21; want.y = 0.03; want.ty = 1.05; music(MUSIC('menu'), 0.45); card = null; if (pg) pg.show(true);
+    { const now = performance.now(); for (const s of seats.list) if (!s.on) s.hold = Math.max(s.hold || 0, now + 90000); } // (back here in the middle of a night: a phone asleep for 20 seconds lost its seat, its sips and its wins on the first frame, under a card that says everyone keeps them)
     for (const s of seats.list) lobbyScreen(s, true); who();
   }
   function who() {
@@ -304,7 +305,7 @@ export function createGame({ renderer, net, couch, quality }) {
     return seats.list.map(s => { if (!gaunt.base.has(s.uid)) gaunt.base.set(s.uid, { w: s.wins, s: s.sips }); const b = gaunt.base.get(s.uid); return { s, w: s.wins - b.w, sips: s.sips - b.s }; }).sort((a, b) => b.w - a.w || a.sips - b.sips);
   }
   function gauntEnd() { // the crown: most wins hands out 3, fewest wins drinks 2
-    const g = gaunt; if (!g) { goMenu(); return; } const st = standing(), played = g.random ? g.played : Math.min(g.i, g.ids.length); gaunt = null;
+    const g = gaunt; if (!g) { goMenu(); return; } const st = standing(), played = g.played || 0; gaunt = null; // (the games that were played to their end: END THE GAUNTLET after the first one said "1 of 0")
     const top = Math.max(...st.map(x => x.w)), low = Math.min(...st.map(x => x.w)), champs = st.filter(x => x.w === top && top > 0), last = st.length > 1 && low < top ? st.filter(x => x.w === low) : [];
     const results = st.map(x => ({ id: x.s.uid, give: champs.includes(x) ? 3 : 0, take: last.includes(x) ? 2 : 0, win: champs.includes(x), note: `${x.w} win${x.w === 1 ? '' : 's'}${drinksOn ? ` · ${x.sips} sips` : ''}` }));
     const games = `${played} game${played === 1 ? '' : 's'}`;
@@ -511,6 +512,8 @@ export function createGame({ renderer, net, couch, quality }) {
   function closeGame() {
     endBrief(true);
     const sc = game.scene; try { game.dispose(); } catch (e) { console.warn(e); }
+    // (a draw of a game's own that threw half way left the renderer as that draw had set it: every later game drew over the last picture, or into one corner)
+    try { renderer.autoClear = true; renderer.info.autoReset = true; renderer.setScissorTest(false); const sz = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, sz.x, sz.y); } catch (e) { console.warn(e); }
     freeDrawn(sc); for (const m of shadowKeep.splice(0)) m.dispose(); game = null; tagList = []; hud.innerHTML = ''; hud.className = ''; canvas.style.filter = ''; renderer.setClearColor(0x000000, 1); // (tagList: the old game's name tags held its whole scene until the next game began)
     for (const s of seats.list) if (s.st && s.st.msg) seats.status(s, { name: s.name, color: seats.color(s), msg: '' }); // the top of each phone said what the game said last, all through the drinks card, the menu and the next story card
   }
@@ -622,13 +625,13 @@ export function createGame({ renderer, net, couch, quality }) {
   const toastEl = document.createElement('div'); toastEl.id = 'ae-toast'; document.body.appendChild(toastEl); let toastT = 0;
   function toast(html) { toastEl.innerHTML = html; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 4500); }
   seats.on('back', (s, wasOn) => { // wasOn: the same phone came in on a new page before the old one was missed
-    if (state === 'boot') return; if (state !== 'lobby' && !wasOn) toast(`<b>${esc(s.name)}</b> is back`); if (state === 'lobby') { lobbyScreen(s, true); who(); } else if (s.late) lateScreen(s); else if (state === 'menu') menuScreens();
+    if (state === 'boot') return; if (state !== 'lobby' && !wasOn) toast(`<b>${esc(s.name)}</b> is back`); if (state === 'lobby') { lobbyScreen(s, true); for (const o of seats.list) if (o !== s && o.ready) lobbyScreen(o); who(); } else if (s.late) lateScreen(s); else if (state === 'menu') { if (!picker || !picker.on || picker.late || !seats.list.includes(picker)) picker = whoPicks(); menuScreens(); } // (every phone asleep at once left the menu with no picker: nobody got one back when they woke, and the menu has no clock)
     else if (voting()) counted(); // one more to ask
     readyCheck();
   });
   // the picker's phone slept or died: hand the pick to someone still here, so the night never stalls
   seats.on('gone', s => {
-    if (state === 'lobby') { who(); return; }
+    if (state === 'lobby') { for (const o of seats.list) if (o !== s && o.ready) lobbyScreen(o); who(); return; } // (START goes to the next captain's phone with the TV's words, not 20 seconds later)
     toast(`<b>${esc(s.name)}</b>'s phone dropped · it joins again by itself`);
     if (s === picker && (state === 'menu' || state === 'story' || (state === 'drinks' && card && card.phase === 'tally'))) {
       picker = whoPicks();
@@ -692,7 +695,7 @@ export function createGame({ renderer, net, couch, quality }) {
     else if (e.code === 'Escape') { const now = performance.now(); if (now - autoAsk < 700) return; leaving(!asking); } // (autoAsk: this same press already closed full screen and opened the card)
     else if (asking && /^Arrow|^Key[ADWS]$/.test(e.code)) { const b = [...exitEl.querySelectorAll('button')], i = b.indexOf(document.activeElement), d = /Right|Down|KeyD|KeyS/.test(e.code) ? 1 : -1; b[(i + d + b.length) % b.length].focus(); e.preventDefault(); }
     else if (state === 'game' && e.code === 'KeyQ') { const now = performance.now(); if (now - quitAt < 3000) { quitAt = 0; stopGame(); } else { quitAt = now; toast('Press <b>Q</b> again to stop this game'); } }
-    else if (gaunt && gaunt.random && (state === 'story' || state === 'drinks') && e.code === 'KeyQ') { const now = performance.now(); if (now - quitAt < 3000) { quitAt = 0; gaunt = null; goMenu(); toast('<b>RANDOM</b> stopped'); } else { quitAt = now; toast('Press <b>Q</b> again to stop RANDOM'); } }
+    else if (gaunt && gaunt.random && (state === 'story' || state === 'drinks') && e.code === 'KeyQ') { const now = performance.now(); if (now - quitAt < 3000) { quitAt = 0; if (state === 'drinks' && card && card.phase === 'give') tally(); gaunt = null; goMenu(); toast('<b>RANDOM</b> stopped'); } else { quitAt = now; toast('Press <b>Q</b> again to stop RANDOM'); } }
   });
   // ----- Esc on the host computer: the way out of a game, and out of anything after it -----
   // The night stands still and a card asks: go on, skip this game (in a gauntlet or a random run), or exit to the menu. Esc
@@ -714,6 +717,7 @@ export function createGame({ renderer, net, couch, quality }) {
     const b = e.target.closest('button'); if (!b || !asking) return; const x = b.dataset.x, was = state; leaving(false); if (x === 'stay') return;
     if (was === 'menu') { goLobby(); return; }
     if (x === 'skip' && gaunt) { if (was === 'game') stopGame(); else { gaunt.i++; gauntNext(); } return; }
+    if (was === 'drinks' && card && card.phase === 'give') tally(); // (the game was played to its end: leaving while its sips were still being handed out threw its wins and sips away)
     if (was === 'game' && game) closeGame(); sfx('back', 0.6); gaunt = null; goMenu();
   });
   // In full screen the browser keeps Esc for itself. Chrome and Edge hand it over when asked (a long press still leaves
@@ -778,7 +782,7 @@ export function createGame({ renderer, net, couch, quality }) {
       if (brief && brief.wait) brief.wait--; // (one more step, so the picture behind the card is the new scene's)
       if (asking) { if (!repaint || !draw) return; dt = 1e-4; } // Esc: the last picture stands (drawn once more after the window changed size, which wipes it)
       let done = false;
-      try { game.update(dt); if ((onePassT -= dt) <= 0) { onePassT = 1; for (const sc of [game.scene, game.world]) if (sc && sc.isObject3D) onePass(sc); } if (draw) { declutter(dt); renderer.render(game.scene, game.camera); repaint = false; } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
+      try { game.update(dt, draw); if ((onePassT -= dt) <= 0) { onePassT = 1; for (const sc of [game.scene, game.world]) if (sc && sc.isObject3D) onePass(sc); } if (draw) { declutter(dt); renderer.render(game.scene, game.camera); repaint = false; } done = !!game.done; fails = 0; } catch (e) { failed(e, 'frame'); return; }
       if (done) endGame();
       else if ((ran += dt) > (G.cap > 0 ? G.cap : limit)) overtime();
       return;
@@ -800,7 +804,18 @@ export function createGame({ renderer, net, couch, quality }) {
     if (draw) stageFrame(dt);
   }
   function resize(w, h) { W = w; H = h; repaint = true; cam.aspect = w / h; cam.updateProjectionMatrix(); if (state === 'story') fitStory(); if (game) try { if (game.camera.isPerspectiveCamera) { game.camera.aspect = w / h; game.camera.updateProjectionMatrix(); } game.resize && game.resize(w, h); } catch (e) { failed(e, 'resize'); } }
-  function onQuality(level, L) { key.castShadow = L.sh; key.shadow.mapSize.set(L.map, L.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } if (game && game.onQuality) try { game.onQuality(level, L); } catch (e) { failed(e, 'quality'); } }
+  function onQuality(level, L) { repaint = true; /* (a new picture size clears the canvas: under the Esc card or a brief nothing drew it again) */ key.castShadow = L.sh; key.shadow.mapSize.set(L.map, L.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } if (game && game.onQuality) try { game.onQuality(level, L); } catch (e) { failed(e, 'quality'); } if (game) shadowsFor(L.sh); }
+  // The renderer stops drawing shadow maps at Low, but a light that still casts keeps every material looking at the last
+  // map drawn: the shadows lay where they were while everybody walked away. Sixteen games had no answer of their own.
+  function shadowsFor(on) {
+    for (const sc of [game.scene, game.world]) if (sc && sc.isObject3D) try {
+      sc.traverse(o => {
+        if (!o.isLight || !o.shadow) return;
+        if (!on && o.castShadow) { o.castShadow = false; o.userData.aeSh = 1; if (o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } }
+        else if (on && o.userData.aeSh) { o.castShadow = true; o.userData.aeSh = 0; }
+      });
+    } catch (e) { console.warn(e); }
+  }
   function start() {
     roomNews(); goLobby();
     for (let i = 0; i < +(QS.get('bots') || 0); i++) seats.addBot();

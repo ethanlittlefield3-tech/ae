@@ -1066,7 +1066,7 @@ const SUN = V(-0.36, 0.085, -0.93).normalize().multiplyScalar(850), unlit = o =>
     };
     function gooseHit(t) {
       S.hp--; S.juke = 0.9; S.jx = (rnd() - 0.5) * 8; t.by.s.hits++; earn(1.2, 'HIT', t.by); blast(t.x, t.y, S.gz + 1, 2, true, 'cam'); snd('sb-boom', 'thud', 0.8); spray(t.x, t.y, S.gz + 1, 5, [0xffd23a, 0xfff0a0], { sp: 4, up: 3, s: 0.1, g: 3 });
-      if (T > (S.powT || 0)) { S.powT = T + 1; pow(t.x + (t.x > S.sx ? 9 : -9), t.y + 3.5, S.gz, ['BOOM!', 'KABLOOEY!', 'DIRECT HIT!'][(rnd() * 3) | 0], 'big'); } // (beside the goose: over it, nobody could aim) hpBar('THE GOLDEN GOOSE', S.hp / S.hp0);
+      if (T > (S.powT || 0)) { S.powT = T + 1; pow(t.x + (t.x > S.sx ? 9 : -9), t.y + 3.5, S.gz, ['BOOM!', 'KABLOOEY!', 'DIRECT HIT!'][(rnd() * 3) | 0], 'big'); } hpBar('THE GOLDEN GOOSE', S.hp / S.hp0); // (the POW beside the goose: over it, nobody could aim)
       if (S.hp === Math.ceil(S.hp0 / 2)) say('THE BILLIONAIRE', 'That paint was worth more than your boat!', 2);
       if (S.hp <= 0) { S.dead = true; earn(8, 'SANK THE GOOSE'); big('GOOSE COOKED', '', 1.6, 'gold'); snd('sb-boom2', 'thud', 1); blast(S.gx, S.gy, S.gz, 4.5, true, 'cam'); later(0.9, () => { say('THE BILLIONAIRE', 'Fine! One last present!', 1.8); lastShot(); }); }
     }

@@ -560,7 +560,7 @@ export default {
       o.alive = false; by.cool = COOL; by.busts++; by.glit = 6; if (by.w) { const dx = o.x - by.x, dz = o.z - by.z, d = Math.hypot(dx, dz) || 1; by.w.lunge = 0.3; by.w.lx = dx / d; by.w.lz = dz / d; }
       let ch;
       if (o.seat) { o.out = 'busted'; ch = o.ch; o.tag.scale.set(2.9, 0.725, 1); if (!firstOut) { firstOut = o; o.firstOut = 1; } ctx.vibrate(o.seat, 500); o.prog = 0; o.at = null; o.atKey = null; }
-      else { ch = ctx.makeChar(randomSpec(Math.floor(rnd() * 7)), { shadows: false }); const tg = ctx.nameTag(o.name, '#cfc8bd', { scale: 1.7 }); tg.position.y = ch.height + 0.35; ch.root.add(tg); scene.add(ch.root); o.ch = ch; }
+      else { ch = ctx.makeChar(randomSpec(Math.floor(rnd() * 7)), { shadows: false }); const tg = ctx.nameTag(o.name, '#cfc8bd', { scale: 1.7 }); keep(tg.material.map); keep(tg.material); tg.position.y = ch.height + 0.35; ch.root.add(tg); scene.add(ch.root); o.ch = ch; }
       ch.root.visible = true; ch.root.position.set(o.x, 0.25, o.z); ch.root.rotation.set(-PI / 2, 0, rnd() * PI * 2, 'YXZ'); ch.st.move = 'tumble';
       // the sheet comes off: it flies up, spins, and lands flat beside the body
       const sh = loose[looseK++ % LOOSE]; Object.assign(sh, { t: 0, x0: o.x, z0: o.z, x1: o.x + 0.6, z1: o.z + 0.25, ry: rnd() * PI * 2, spin: (rnd() < 0.5 ? -1 : 1) * (5 + rnd() * 4) });

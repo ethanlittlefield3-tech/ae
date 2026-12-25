@@ -471,7 +471,7 @@ export default {
     }
     function land() {
       const x = gi.x, z = gi.z, b = coverAt(x, z); G.lands++; if (b) G.roofs++;
-      gi.cd = (rage ? RAGE_CD : STOMP_CD) + Math.max(0, 5 - tinies().length) * 0.45; // (with two or three to look for, the giant catches its breath longer) gi.bootT = 0; gi.ch.st.squash = 1; quake(x, z, 1);
+      gi.cd = (rage ? RAGE_CD : STOMP_CD) + Math.max(0, 5 - tinies().length) * 0.45; gi.bootT = 0; gi.ch.st.squash = 1; quake(x, z, 1); // (the wait: with two or three to look for, the giant catches its breath longer)
       for (const c of CARS) { const d = hyp(c.x - x, c.z - z); if (d < 10 && c.y === 0 && !c.flip) { c.vy = 13 - d; c.flip = 1; } }
       if (b) {
         b.hp = rage ? 0 : b.hp - 1; b.shake = 1; addDust(x, b.h, z, 5, 3); addChunks(b, 6); sfx('kj-roof', 'thud', 0.7, 0.6);

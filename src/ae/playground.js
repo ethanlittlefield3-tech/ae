@@ -55,7 +55,7 @@ export async function createPlayground({ stage, sfx = () => { }, tone = () => { 
     else p.body.setLinvel({ x: fx * 1.5, y: 1, z: fz * 1.5 }, true);
     onHold(m.s, null);
   }
-  PG.leave = s => { const m = M.get(s.uid); if (!m) return; drop(m, false); m.C.free(); M.delete(s.uid); if (s.ch) { s.ch.root.rotation.set(0, 0, 0); s.ch.st.spin = 0; } };
+  PG.leave = s => { const m = M.get(s.uid); if (!m) return; drop(m, false); m.C.free(); M.delete(s.uid); if (s.ch) { s.ch.root.rotation.set(0, 0, 0); s.ch.root.position.y = 0; s.ch.st.spin = 0; } };
   PG.reset = () => {
     for (const m of [...M.values()]) PG.leave(m.s);
     for (const p of props) { p.body.setBodyType(R.RigidBodyType.Dynamic, true); p.col.setSensor(false); p.body.setTranslation({ x: p.home[0], y: p.home[1], z: p.home[2] }, true); p.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true); p.by = null; p.thrown = 0; }
