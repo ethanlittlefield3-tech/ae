@@ -209,7 +209,7 @@ export function createGame({ renderer, net, couch, quality }) {
   }
   function goLobby() {
     for (const s of seats.list) s.late = false; set('lobby'); want.x = 0.21; want.y = 0.03; want.ty = 1.05; music(MUSIC('menu'), 0.45); card = null; if (pg) pg.show(true);
-    { const now = performance.now(); for (const s of seats.list) if (!s.on) s.hold = Math.max(s.hold || 0, now + 90000); } // (back here in the middle of a night: a phone asleep for 20 seconds lost its seat, its sips and its wins on the first frame, under a card that says everyone keeps them)
+    { const now = performance.now(), keep = +(QS.get('hold') || 90000); for (const s of seats.list) if (!s.on) s.hold = Math.max(s.hold || 0, now + keep); } // (back here in the middle of a night: a phone asleep for 20 seconds lost its seat, its sips and its wins on the first frame, under a card that says everyone keeps them)
     for (const s of seats.list) lobbyScreen(s, true); who();
   }
   function who() {
